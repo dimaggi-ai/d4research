@@ -1,4 +1,7 @@
-import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import {
+  appendNiaSystemNotices,
+  prependNiaEarlierSessions,
+} from "@d4research/client-runtime/d4-agent-timeline";
 import { AuthOrchestrationOperateScope } from "@d4research/contracts";
 import { useEnvironmentScope } from "../../state/session";
 import { useThreadRequests } from "../../state/use-selected-thread-requests";
@@ -6,6 +9,7 @@ import { PendingApprovalCard } from "../threads/PendingApprovalCard";
 import { PendingUserInputCard } from "../threads/PendingUserInputCard";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { useSharedValue, useDerivedValue } from "react-native-reanimated";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { deriveThreadCheckpointSummaries } from "@d4research/client-runtime/state/thread-checkpoints";
 import {
@@ -553,10 +557,30 @@ function NiaThreadFeed({
       ? state.brainContext
       : state.openSessions?.find((session) => session.threadId === threadId)?.context;
   const items = projection?.visibleTurnItems ?? [];
+  // Earlier sessions sit above the thread's first item, so they wait until it is loaded.
+  const earlierSessionsEnd =
+    threadId === state.threadId && !detail.history.hasMoreHistory && thread
+      ? DateTime.toEpochMillis(thread.createdAt)
+      : undefined;
   const feed = buildThreadFeed(
     context === undefined
       ? items
-      : appendNiaSystemNotices(items, state.transcript ?? [], environmentId, threadId, context),
+      : appendNiaSystemNotices(
+          earlierSessionsEnd === undefined
+            ? items
+            : prependNiaEarlierSessions(
+                items,
+                state.transcript ?? [],
+                environmentId,
+                threadId,
+                context,
+                earlierSessionsEnd,
+              ),
+          state.transcript ?? [],
+          environmentId,
+          threadId,
+          context,
+        ),
     {
       attempts: projection?.attempts,
       nodes: projection?.nodes,

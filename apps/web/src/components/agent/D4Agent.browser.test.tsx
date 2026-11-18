@@ -61,6 +61,7 @@ const mocks = vi.hoisted(() => ({
   identityMissing: false,
   identityPending: false,
   routeShellMissing: false,
+  shellCreatedAt: undefined as string | undefined,
   stateUnavailable: false,
   statePending: false,
   nativeRoute: vi.fn(),
@@ -286,6 +287,7 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useAnyEnvironmentHiding: () => false,
   useThreadRefs: () => [],
   useQuietThreadShell: () => null,
+  useThreadHistory: () => ({ hasMoreHistory: false }),
   useThreadShell: () =>
     mocks.routeShellMissing
       ? null
@@ -293,6 +295,7 @@ vi.mock("../../state/entities", async (importOriginal) => ({
           projectId: mocks.routeProjectId ?? mocks.state?.projectId,
           runtime: mocks.running ? { status: "running" } : null,
           hasPendingApprovals: mocks.pendingRequests !== null,
+          createdAt: mocks.shellCreatedAt,
         },
   useProjects: () => mocks.projects,
   readProjects: () => mocks.projects,
@@ -562,6 +565,7 @@ async function setupNia() {
   mocks.identityMissing = false;
   mocks.identityPending = false;
   mocks.routeShellMissing = false;
+  mocks.shellCreatedAt = undefined;
   mocks.stateUnavailable = false;
   mocks.statePending = false;
   mocks.nativeRoute.mockClear();
@@ -1185,8 +1189,17 @@ it("renders the selected Nia thread's projected history instead of the side tran
         createdAt: "2026-10-24T12:00:00.000Z",
         links: [],
       },
+      {
+        id: "earlier",
+        role: "user",
+        context: "YB",
+        text: "Asked in an earlier YB session",
+        createdAt: "2026-10-24T12:00:00.000Z",
+        links: [],
+      },
     ],
   };
+  mocks.shellCreatedAt = "2026-10-25T00:00:00.000Z";
   mocks.turnItemsByThread[oldThreadId] = projectedReply("Global projected history");
   mocks.turnItemsByThread[threadId] = projectedReply("YB projected history");
   await screen.rerender(
@@ -1197,13 +1210,20 @@ it("renders the selected Nia thread's projected history instead of the side tran
   expect(container.textContent).toContain("Global projected history");
   expect(container.textContent).not.toContain("YB projected history");
   expect(container.textContent).not.toContain("Stale side transcript");
+  expect(container.textContent).not.toContain("Asked in an earlier YB session");
   expect(container.textContent).not.toContain("Native route fallback");
   await screen.rerender(
     <D4AgentRoute environmentId={environmentId} threadId={threadId}>
       <p>Native route fallback</p>
     </D4AgentRoute>,
   );
-  expect(container.textContent).toContain("YB projected history");
+  // The active session continues its context's earlier sessions, oldest first.
+  await vi.waitFor(() =>
+    expect(container.textContent).toMatch(
+      /Asked in an earlier YB session[\s\S]*YB projected history/,
+    ),
+  );
+  expect(container.textContent).not.toContain("Stale side transcript");
   expect(container.textContent).not.toContain("Global projected history");
   expect(mocks.send).not.toHaveBeenCalled();
 });

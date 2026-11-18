@@ -2,6 +2,7 @@ import {
   type D4AgentTranscriptEntry,
   type D4BrainContext,
   type EnvironmentId,
+  MessageId,
   type OrchestrationV2ProjectedTurnItem,
   type ThreadId,
   TurnItemId,
@@ -76,4 +77,119 @@ export function appendNiaSystemNotices(
     else result.splice(insertion, 0, row);
   }
   return result ?? items;
+}
+
+// Older transcripts carry session bookkeeping posts; they are not messages for the user.
+const SESSION_NOTICE =
+  /^(New session\.|Resumed \S+ session\.|Context changed to \S+\. New session\.|Session size limit reached\. New \S+ session\.)$/;
+
+// Nia's state is refetched on a timer. Reusing a row whose entry did not change keeps the feed
+// caches, which key on row identity, from rebuilding the whole history on every refetch.
+const earlierRows = new Map<string, { signature: string; row: OrchestrationV2ProjectedTurnItem }>();
+
+function earlierRow(
+  entry: D4AgentTranscriptEntry,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): OrchestrationV2ProjectedTurnItem {
+  const links = entry.links.flatMap((link) =>
+    link.threadId === null || entry.text.includes(link.threadId)
+      ? []
+      : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
+  );
+  const text = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
+  const key = `${environmentId}\u0000${threadId}\u0000${entry.id}`;
+  const signature = `${entry.role}\u0000${entry.createdAt}\u0000${entry.attachments?.length ?? 0}\u0000${text}`;
+  const cached = earlierRows.get(key);
+  if (cached?.signature === signature) return cached.row;
+  const id = TurnItemId.make(entry.id);
+  const at = DateTime.makeUnsafe(entry.createdAt);
+  const base = {
+    id,
+    threadId,
+    runId: null,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 0,
+    status: "completed" as const,
+    startedAt: at,
+    completedAt: at,
+    updatedAt: at,
+  };
+  const summary = entry.text.split("\n")[0]?.trim() || entry.text;
+  const row: OrchestrationV2ProjectedTurnItem = {
+    position: 0,
+    visibility: "synthetic",
+    sourceThreadId: threadId,
+    sourceItemId: id,
+    item:
+      entry.role === "user"
+        ? {
+            ...base,
+            title: null,
+            type: "user_message",
+            messageId: MessageId.make(entry.id),
+            createdBy: "user",
+            creationSource: "web",
+            inputIntent: "turn_start",
+            text,
+            attachments: entry.attachments ?? [],
+          }
+        : entry.role === "assistant"
+          ? {
+              ...base,
+              title: null,
+              type: "assistant_message",
+              messageId: MessageId.make(entry.id),
+              text,
+              streaming: false,
+            }
+          : {
+              ...base,
+              title: summary,
+              type: "notification",
+              source: { kind: "system" },
+              outcome: "completed",
+              summary,
+              detail: text,
+            },
+  };
+  if (earlierRows.size >= 2_000) earlierRows.clear();
+  earlierRows.set(key, { signature, row });
+  return row;
+}
+
+/**
+ * Nia starts a new thread for every session, so one thread holds only the latest part of the
+ * conversation. This puts what was said in earlier sessions ahead of the thread's own items.
+ */
+export function prependNiaEarlierSessions(
+  items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  transcript: ReadonlyArray<D4AgentTranscriptEntry>,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  context: D4BrainContext,
+  threadCreatedAtMs: number,
+): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
+  const own = new Set<string>(
+    items.flatMap((row) =>
+      row.item.type === "user_message" || row.item.type === "assistant_message"
+        ? [row.item.id, row.sourceItemId, row.item.messageId]
+        : [row.item.id, row.sourceItemId],
+    ),
+  );
+  const earlier = transcript.filter(
+    (entry) =>
+      entry.context === context &&
+      entry.text.trim() !== "" &&
+      Date.parse(entry.createdAt) < threadCreatedAtMs &&
+      !own.has(entry.id) &&
+      !(entry.role === "system" && SESSION_NOTICE.test(entry.text)),
+  );
+  return earlier.length === 0
+    ? items
+    : [...earlier.map((entry) => earlierRow(entry, environmentId, threadId)), ...items];
 }

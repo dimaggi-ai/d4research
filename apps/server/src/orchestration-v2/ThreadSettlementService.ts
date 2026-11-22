@@ -29,6 +29,7 @@ import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
+import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -410,12 +411,15 @@ export const make = Effect.gen(function* () {
           // The store returns a subagent only once its parent is done, so it
           // settles with the parent and never runs its own lookup.
           const uuid = yield* random.uuidV4();
-          yield* orchestrator.dispatch({
-            type: "thread.auto-settle",
-            commandId: CommandId.make(`server:auto-settle:${thread.id}:${uuid}`),
-            threadId: thread.id,
-            snapshotAt: thread.updatedAt,
-          });
+          // Nia's subagents are d4-agent threads; the server origin lets them settle with Nia.
+          yield* orchestrator
+            .dispatch({
+              type: "thread.auto-settle",
+              commandId: CommandId.make(`server:auto-settle:${thread.id}:${uuid}`),
+              threadId: thread.id,
+              snapshotAt: thread.updatedAt,
+            })
+            .pipe(Effect.provideService(D4AgentAccess.DispatchOrigin, "internal-server"));
           return null;
         }
         // thread.auto-settle does not recheck settings, so read them per decision; reads are cached.

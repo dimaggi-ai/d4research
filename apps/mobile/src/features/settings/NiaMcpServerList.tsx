@@ -82,7 +82,9 @@ export function NiaMcpServerList({
       className="px-4 py-3"
       onPress={onPress}
     >
-      <Text className={destructive ? "text-base text-destructive" : "text-base text-accent"}>
+      <Text
+        className={destructive ? "text-base text-danger-foreground" : "text-base text-primary-text"}
+      >
         {label}
       </Text>
     </Pressable>
@@ -137,7 +139,7 @@ export function NiaMcpServerList({
         Saved values stay on this environment and show here as ••••••. Leave •••••• to keep a value.
       </Text>
       {error ? (
-        <Text accessibilityRole="alert" className="text-sm text-destructive">
+        <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
           {error}
         </Text>
       ) : null}

@@ -20,11 +20,11 @@ export function PickerSheet(props: {
       presentationStyle="pageSheet"
       onRequestClose={props.onClose}
     >
-      <View className="flex-1 bg-background pt-6">
+      <View className="flex-1 bg-screen pt-6">
         <View className="flex-row items-center justify-between px-5 pb-4">
           <Text className="text-lg font-t3-semibold text-foreground">{props.title}</Text>
           <Pressable accessibilityRole="button" className="p-2" onPress={props.onClose}>
-            <Text className="text-base text-accent">Done</Text>
+            <Text className="text-base text-primary-text">Done</Text>
           </Pressable>
         </View>
         <ScreenScrollView contentContainerClassName={props.contentContainerClassName}>

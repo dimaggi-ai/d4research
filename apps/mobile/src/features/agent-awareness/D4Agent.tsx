@@ -1,9 +1,11 @@
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as Clipboard from "expo-clipboard";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
-import { environmentThreadShells } from "../../state/threads";
+import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useD4AgentState } from "./useD4AgentState";
 import {
@@ -13,6 +15,7 @@ import {
   actionHeading,
   approveLabel,
   launchTag,
+  niaTrackingNotices,
 } from "./d4AgentPresentation";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
@@ -27,6 +30,7 @@ import {
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Pressable, View, ScrollView, TextInput, useWindowDimensions } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
+import { RequestActionButton } from "../threads/RequestActionButton";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject } from "../../state/entities";
@@ -53,6 +57,17 @@ function actionScheduleLabel(
     : "Daily";
   return `${days} at ${schedule.timeOfDay} (server time)`;
 }
+
+// Nia's cards follow the thread approval card (PendingApprovalCard).
+const CARD = "gap-2.5 rounded-[20px] border border-border bg-card-alt p-4";
+const ROW_CARD = "gap-2 rounded-[14px] border border-border bg-card-alt p-3";
+const DETAIL_BOX = "gap-2 rounded-[14px] border border-border bg-card p-3";
+const EYEBROW = "font-t3-bold text-2xs uppercase tracking-[1.1px] text-foreground-secondary";
+const LABEL = "font-sans text-xs text-foreground-muted";
+const BODY = "font-sans text-sm leading-normal text-foreground";
+const NOTE = "font-sans text-sm leading-5 text-foreground-muted";
+const ALERT = "font-sans text-sm leading-5 text-danger-foreground";
+const LINK = "font-t3-bold text-sm text-primary-text";
 
 // The route resolves Nia from server state, so a late shell only delays opening.
 const AGENT_SHELL_WAIT_MS = 3_000;
@@ -185,7 +200,7 @@ export function D4AgentEntry({
             className="self-start py-2"
             onPress={() => openSettings(navigation, "SettingsThreads")}
           >
-            <Text className="text-sm text-accent">Settings</Text>
+            <Text className="text-sm text-primary-text">Settings</Text>
           </Pressable>
         </View>
       ) : null}
@@ -195,9 +210,12 @@ export function D4AgentEntry({
 export function D4AgentPanel({
   environmentId,
   threadId,
+  showHistory,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
+  /** Set when the screen's app bar owns the History button; the panel then shows no button. */
+  showHistory?: boolean;
 }) {
   const config = useEnvironmentServerConfig(environmentId);
   const identity = useEnvironmentQuery(
@@ -206,15 +224,21 @@ export function D4AgentPanel({
       : null,
   );
   return config?.settings.d4Agent.enabled && identity.data?.threadId === threadId ? (
-    <D4AgentPanelContent environmentId={environmentId} threadId={threadId} />
+    <D4AgentPanelContent
+      environmentId={environmentId}
+      threadId={threadId}
+      showHistory={showHistory}
+    />
   ) : null;
 }
 function D4AgentPanelContent({
   environmentId,
   threadId,
+  showHistory: controlledHistory,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
+  showHistory: boolean | undefined;
 }) {
   const query = useD4AgentState(environmentId);
   const resolveProposal = useAtomCommand(serverEnvironment.resolveD4AgentMemoryProposal);
@@ -233,9 +257,12 @@ function D4AgentPanelContent({
     message: string;
     error: boolean;
   } | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  const [ownHistory, setShowHistory] = useState(false);
+  const showHistory = controlledHistory ?? ownHistory;
   const [showReminders, setShowReminders] = useState(false);
+  const liveThread = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
   const { height: windowHeight } = useWindowDimensions();
+  const linkTo = useLinkTo();
   const state = query.data;
   if (!state || state.threadId !== threadId) return null;
   const proposals = (state.memoryProposals ?? []).filter(
@@ -245,9 +272,22 @@ function D4AgentPanelContent({
     (proposal) => proposal.status === "pending",
   ).length;
   const pendingProposals = Math.max(state.memoryProposalCount ?? 0, shownPendingProposals);
+  const notices = niaTrackingNotices(state);
+  const overviews = (liveThread?.visibleTurnItems ?? [])
+    .flatMap((row) =>
+      row.item.type === "notification" && row.item.source.kind === "system" ? [row.item] : [],
+    )
+    .reverse();
+  const hasHistory =
+    notices.length > 0 ||
+    overviews.length > 0 ||
+    state.actionLog.some((record) => record.status !== "pending");
+  const historyButton = controlledHistory === undefined && hasHistory;
   const hasContent =
     (state.reminders ?? []).length > 0 ||
-    state.actionLog.length > 0 ||
+    state.actionLog.some((record) => record.status === "pending") ||
+    historyButton ||
+    (hasHistory && showHistory) ||
     !state.modelAvailable ||
     proposals.some((proposal) => proposal.status !== "rejected") ||
     (state.otherContextProposalCounts ?? []).length > 0 ||
@@ -255,7 +295,7 @@ function D4AgentPanelContent({
   if (!hasContent) return null;
   return (
     <View
-      className="border-b border-border bg-surface"
+      className="border-b border-border bg-card"
       // A pending decision needs its reason and full request readable, so it may take most of a
       // short window (iPad split view, the app on a Mac) instead of the 256pt status strip.
       style={{
@@ -265,28 +305,32 @@ function D4AgentPanelContent({
       }}
     >
       <ScrollView contentContainerClassName="gap-2 px-4 py-2">
-        <View className="flex-row flex-wrap items-center gap-2">
-          {(state.reminders ?? []).length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showReminders }}
-              className="self-start rounded-full border border-border px-3 py-2"
-              onPress={() => setShowReminders(!showReminders)}
-            >
-              <Text className="text-sm text-accent">Reminders · {state.reminders?.length}</Text>
-            </Pressable>
-          ) : null}
-          {state.actionLog.some((record) => record.status !== "pending") ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showHistory }}
-              className="self-start rounded-full border border-border px-3 py-2"
-              onPress={() => setShowHistory(!showHistory)}
-            >
-              <Text className="text-sm text-accent">History</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        {(state.reminders ?? []).length > 0 || historyButton ? (
+          <View className="flex-row flex-wrap items-center gap-2">
+            {(state.reminders ?? []).length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showReminders }}
+                className="self-start rounded-full border border-border px-3 py-2"
+                onPress={() => setShowReminders(!showReminders)}
+              >
+                <Text className="text-sm text-primary-text">
+                  Reminders · {state.reminders?.length}
+                </Text>
+              </Pressable>
+            ) : null}
+            {historyButton ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showHistory }}
+                className="self-start rounded-full border border-border px-3 py-2"
+                onPress={() => setShowHistory(!showHistory)}
+              >
+                <Text className="text-sm text-primary-text">History</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {showReminders
           ? state.reminders?.map((reminder) => (
               <Text key={reminder.id} className="text-sm text-foreground">
@@ -312,6 +356,50 @@ function D4AgentPanelContent({
                 />
               ))
           : null}
+        {showHistory && notices.length > 0 ? (
+          <View className="gap-2">
+            <Text className={EYEBROW}>Task updates</Text>
+            {notices.slice(0, 20).map((notice) => (
+              <View key={notice.id} className={ROW_CARD}>
+                <Text className={LABEL}>{new Date(notice.createdAt).toLocaleString()}</Text>
+                <Text selectable className={BODY}>
+                  {notice.text}
+                </Text>
+                {notice.links.map((link) =>
+                  link.threadId === null ? null : (
+                    <Pressable
+                      key={link.threadId}
+                      accessibilityRole="link"
+                      className="self-start py-1"
+                      onPress={() =>
+                        linkTo(
+                          `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(link.threadId!)}`,
+                        )
+                      }
+                    >
+                      <Text className={LINK}>{link.label}</Text>
+                    </Pressable>
+                  ),
+                )}
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {showHistory && overviews.length > 0 ? (
+          <View className="gap-2">
+            <Text className={EYEBROW}>Overview</Text>
+            {overviews.slice(0, 10).map((item) => (
+              <View key={item.id} className={ROW_CARD}>
+                <Text className={LABEL}>
+                  {DateTime.toDate(item.startedAt ?? item.updatedAt).toLocaleString()}
+                </Text>
+                <Text selectable className={BODY}>
+                  {item.detail ?? item.summary}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         {!state.modelAvailable ? (
           <Text className="text-sm text-foreground-muted">
             {agentUnavailableMessage(state.unavailableReason)}
@@ -319,9 +407,7 @@ function D4AgentPanelContent({
         ) : null}
         {proposals.some((proposal) => proposal.status !== "rejected") ? (
           <View className="gap-2 py-2">
-            <Text className="font-t3-semibold text-foreground">
-              Memory proposals · {pendingProposals} pending
-            </Text>
+            <Text className={EYEBROW}>Memory proposals · {pendingProposals} pending</Text>
             {pendingProposals > shownPendingProposals ? (
               <Text className="text-xs text-foreground-muted">
                 Showing the oldest {shownPendingProposals}. Review them to see the rest.
@@ -330,21 +416,21 @@ function D4AgentPanelContent({
             {proposals
               .filter((proposal) => proposal.status !== "rejected")
               .map((proposal) => (
-                <View key={proposal.id} className="gap-2 rounded border border-border p-2">
-                  <Text className="text-xs text-foreground-muted">
+                <View key={proposal.id} className={CARD}>
+                  <Text className={LABEL}>
                     {proposal.context} · {proposal.createdAt ?? "Creation time unavailable"} ·{" "}
                     {proposal.status}
                   </Text>
-                  <Text selectable className="text-sm text-foreground">
+                  <Text selectable className={BODY}>
                     {proposal.text}
                   </Text>
                   {proposal.status === "pending" ? (
-                    <View className="flex-row gap-4">
+                    <View className="gap-2">
                       {[true, false].map((approve) => (
-                        <Pressable
+                        <RequestActionButton
                           key={String(approve)}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: !canResolveProposal || busy }}
+                          label={approve ? "Approve" : "Reject"}
+                          tone={approve ? "primary" : "danger"}
                           disabled={!canResolveProposal || busy}
                           onPress={async () => {
                             setBusy(true);
@@ -361,14 +447,13 @@ function D4AgentPanelContent({
                               .catch(() => setActionError("Could not review this memory proposal."))
                               .finally(() => setBusy(false));
                           }}
-                        >
-                          <Text className="text-accent">{approve ? "Approve" : "Reject"}</Text>
-                        </Pressable>
+                        />
                       ))}
                     </View>
                   ) : proposal.status === "approved" ? (
                     <Pressable
                       accessibilityRole="button"
+                      className="self-start py-1"
                       onPress={() => {
                         void Clipboard.setStringAsync(proposal.text).catch(() =>
                           setActionError(
@@ -377,7 +462,7 @@ function D4AgentPanelContent({
                         );
                       }}
                     >
-                      <Text className="text-accent">Copy text</Text>
+                      <Text className={LINK}>Copy text</Text>
                     </Pressable>
                   ) : null}
                 </View>
@@ -385,7 +470,7 @@ function D4AgentPanelContent({
           </View>
         ) : null}
         {(state.otherContextProposalCounts ?? []).map(({ context, count }) => (
-          <Text key={context} className="text-xs text-foreground-muted">
+          <Text key={context} className={LABEL}>
             Pending memory proposals · {context}: {count}
           </Text>
         ))}
@@ -431,13 +516,23 @@ function D4AgentPanelContent({
               }}
             />
           ))}
-        {query.error ? <Text accessibilityRole="alert">{query.error}</Text> : null}
-        {actionError ? <Text accessibilityRole="alert">{actionError}</Text> : null}
+        {query.error ? (
+          <Text accessibilityRole="alert" className={ALERT}>
+            {query.error}
+          </Text>
+        ) : null}
+        {actionError ? (
+          <Text accessibilityRole="alert" className={ALERT}>
+            {actionError}
+          </Text>
+        ) : null}
         {decisionState?.error &&
         !state.actionLog.some(
           (record) => record.id === decisionState.id && record.status === "pending",
         ) ? (
-          <Text accessibilityRole="alert">{decisionState.message}</Text>
+          <Text accessibilityRole="alert" className={ALERT}>
+            {decisionState.message}
+          </Text>
         ) : null}
       </ScrollView>
     </View>
@@ -474,6 +569,7 @@ function AgentActionRecord({
   const [editing, setEditing] = useState(false);
   const [editedText, setEditedText] = useState<string | null>(null);
   const linkTo = useLinkTo();
+  const { height: windowHeight } = useWindowDimensions();
   const config = useEnvironmentServerConfig(environmentId);
   const tag = launchTag(record.type);
   const project = useProject(
@@ -516,112 +612,15 @@ function AgentActionRecord({
       detail.data.action.type === "prepare-routine")
       ? detail.data.action
       : null;
-  return (
-    <View className="gap-2 py-2">
-      <View className="flex-row items-center gap-2">
-        {tag ? (
-          <Text className="rounded bg-accent/15 px-1.5 py-0.5 text-xs text-accent">{tag}</Text>
-        ) : null}
-        <Text className="shrink text-sm text-foreground">
-          {record.createdAt} · {heading.title} · {record.status}
-        </Text>
-      </View>
-      {record.failure ? (
-        <Text selectable className="text-sm text-foreground">
-          Failed · {record.failure}
-        </Text>
-      ) : null}
-      {record.note ? (
-        <View className="gap-1">
-          <Text selectable className="text-sm text-foreground">
-            <Text className="text-foreground-muted">Why · </Text>
-            {record.note.why}
-          </Text>
-          <Text selectable className="text-sm text-foreground">
-            <Text className="text-foreground-muted">Effect · </Text>
-            {record.note.effect}
-          </Text>
-        </View>
-      ) : null}
-      {record.status === "pending" ? (
-        <View className="flex-row gap-4">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !canApprove }}
-            disabled={!canApprove || (sendAction !== null && !finalText.trim())}
-            onPress={() =>
-              void onResolve(
-                "approve",
-                sendAction && editedText !== null ? { editedText } : undefined,
-              )
-            }
-          >
-            <Text className="text-accent">{approveLabel(record.type)}</Text>
-          </Pressable>
-          {sendAction?.originalText ? (
-            <Pressable
-              accessibilityRole="button"
-              disabled={!canApprove}
-              onPress={() => void onResolve("approve", { sendOriginal: true })}
-            >
-              <Text className="text-accent">Send original</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            disabled={!allowed || busy}
-            onPress={() => void onResolve("deny")}
-          >
-            <Text className="text-accent">Deny</Text>
-          </Pressable>
-        </View>
-      ) : null}
-      {feedback ? (
-        <Text accessibilityRole={feedback.error ? "alert" : "text"}>{feedback.message}</Text>
-      ) : null}
-      {record.status === "pending" && !allowed ? (
-        <Text accessibilityRole="alert">This connection cannot approve or deny actions.</Text>
-      ) : null}
-      {record.status === "pending" &&
-      allowed &&
-      !detail.data &&
-      detail.isPending &&
-      !detail.error ? (
-        <Text accessibilityRole="text">Loading action details…</Text>
-      ) : null}
-      {record.status === "pending" && detail.data && detail.data.status !== "pending" ? (
-        <Text accessibilityRole="text">This action is no longer pending. Refresh its status.</Text>
-      ) : null}
-      {record.status === "pending" && !detail.data && detail.isSuccess ? (
-        <Text>This action is no longer pending or available. Refresh its status.</Text>
-      ) : null}
-      {record.status === "pending" &&
-      (feedback?.error ||
-        detail.error ||
-        (detail.isSuccess && (!detail.data || detail.data.status !== "pending"))) ? (
-        <Pressable
-          accessibilityRole="button"
-          disabled={busy}
-          onPress={() => {
-            detail.refresh();
-            onRefresh?.();
-          }}
-        >
-          <Text>Refresh status</Text>
-        </Pressable>
-      ) : null}
+  const details = (
+    <>
       {heading.detail && !(open && (sendAction || launchAction)) ? (
-        <Text selectable className="text-sm text-foreground-muted">
+        <Text selectable className={NOTE}>
           {(pending ? fullText : null) ?? heading.detail}
         </Text>
       ) : null}
-      {pending ? null : (
-        <Pressable accessibilityRole="button" onPress={() => setReviewing(!reviewing)}>
-          <Text className="text-accent">{reviewing ? "Hide action details" : "Review action"}</Text>
-        </Pressable>
-      )}
       {reviewing && detail.data && !sendAction && !launchAction && !switchAction ? (
-        <Text className="text-xs text-foreground-muted">
+        <Text selectable className="font-mono text-xs text-foreground-secondary">
           {JSON.stringify(
             {
               context: detail.data.context,
@@ -634,93 +633,216 @@ function AgentActionRecord({
         </Text>
       ) : null}
       {reviewing && typeof detail.data?.result === "string" ? (
-        <Text selectable className="text-xs text-foreground-muted">
+        <Text selectable className={NOTE}>
           {detail.data.result}
         </Text>
       ) : null}
       {open && launchAction ? (
-        <View className="gap-2 rounded border border-border p-3">
-          <Text className="text-xs text-foreground-muted">
-            Target project · {project?.title ?? launchAction.projectId}
-          </Text>
+        <View className={DETAIL_BOX}>
+          <Text className={LABEL}>Target project · {project?.title ?? launchAction.projectId}</Text>
           {"pipelineId" in launchAction && launchAction.pipelineId ? (
-            <Text className="text-xs text-foreground-muted">
-              Pipeline · {launchAction.pipelineId}
-            </Text>
+            <Text className={LABEL}>Pipeline · {launchAction.pipelineId}</Text>
           ) : null}
-          <Text className="text-xs text-foreground-muted">
+          <Text className={LABEL}>
             Model · {formatModelSelectionLabel(config?.providers, launchAction.modelSelection)}
           </Text>
           {launchAction.modelSelection.options?.map((option) => (
-            <Text key={option.id} className="text-xs text-foreground-muted">
+            <Text key={option.id} className={LABEL}>
               Task model option · {option.id}: {String(option.value)}
             </Text>
           ))}
           {"schedule" in launchAction ? (
-            <Text className="text-xs text-foreground-muted">
-              Schedule · {actionScheduleLabel(launchAction.schedule)}
-            </Text>
+            <Text className={LABEL}>Schedule · {actionScheduleLabel(launchAction.schedule)}</Text>
           ) : null}
-          <Text className="text-xs text-foreground-muted">Final prompt</Text>
-          <Text selectable className="text-sm text-foreground">
+          <Text className={LABEL}>Final prompt</Text>
+          <Text selectable className={BODY}>
             {launchAction.text}
           </Text>
         </View>
       ) : null}
       {open && switchAction ? (
-        <View className="gap-2 rounded border border-border p-3">
-          <Text className="text-xs text-foreground-muted">
+        <View className={DETAIL_BOX}>
+          <Text className={LABEL}>
             {switchAction.originalText
               ? `Request to resend in ${switchAction.targetContext ?? "the new context"}`
               : "No request will be resent."}
           </Text>
           {switchAction.originalText ? (
-            <Text selectable className="text-sm text-foreground">
+            <Text selectable className={BODY}>
               {switchAction.originalText}
             </Text>
           ) : null}
         </View>
       ) : null}
       {open && sendAction ? (
-        <View className="gap-2 rounded border border-border p-3">
+        <View className={DETAIL_BOX}>
           {sendAction.originalText !== undefined ? (
             <>
-              <Text className="text-xs text-foreground-muted">Original</Text>
-              <Text selectable className="text-sm text-foreground">
+              <Text className={LABEL}>Original</Text>
+              <Text selectable className={BODY}>
                 {sendAction.originalText}
               </Text>
             </>
           ) : null}
-          <Text className="text-xs text-foreground-muted">Rewritten prompt</Text>
+          <Text className={LABEL}>Rewritten prompt</Text>
           {editing ? (
             <TextInput
               accessibilityLabel="Edit rewritten prompt"
               multiline
               value={finalText}
               onChangeText={setEditedText}
-              className="min-h-24 rounded border border-border p-3 text-foreground"
+              className="min-h-24 rounded-[14px] border border-border bg-card-alt p-3 font-sans text-sm text-foreground"
             />
           ) : (
-            <Text selectable className="text-sm text-foreground">
+            <Text selectable className={BODY}>
               {finalText}
             </Text>
           )}
-          {record.status === "pending" ? (
+          {pending ? (
             <Pressable
               accessibilityRole="button"
+              className="self-start py-1"
               disabled={!canApprove}
               onPress={() => setEditing(!editing)}
             >
-              <Text className="text-accent">{editing ? "Done editing" : "Edit"}</Text>
+              <Text className={LINK}>{editing ? "Done editing" : "Edit"}</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
-      {detail.error ? <Text accessibilityRole="alert">{detail.error}</Text> : null}
+    </>
+  );
+  return (
+    <View className={pending ? CARD : ROW_CARD}>
+      <View className="flex-row flex-wrap items-center gap-2">
+        <Text className={EYEBROW}>{pending ? "Approval needed" : record.status}</Text>
+        {tag ? (
+          <Text className="rounded-md bg-primary/15 px-1.5 py-0.5 font-t3-bold text-2xs text-primary-text">
+            {tag}
+          </Text>
+        ) : null}
+      </View>
+      <Text className={cn("font-t3-bold text-foreground", pending ? "text-base" : "text-sm")}>
+        {heading.title}
+      </Text>
+      <Text className={LABEL}>{new Date(record.createdAt).toLocaleString()}</Text>
+      {record.failure ? (
+        <Text selectable className={ALERT}>
+          Failed · {record.failure}
+        </Text>
+      ) : null}
+      {record.note ? (
+        <View className="gap-1">
+          <Text selectable className={BODY}>
+            <Text className="text-foreground-muted">Why · </Text>
+            {record.note.why}
+          </Text>
+          <Text selectable className={BODY}>
+            <Text className="text-foreground-muted">Effect · </Text>
+            {record.note.effect}
+          </Text>
+        </View>
+      ) : null}
+      {pending ? (
+        // The full request scrolls inside the card so the decision buttons stay visible.
+        <ScrollView style={{ maxHeight: Math.max(140, windowHeight * 0.25) }} nestedScrollEnabled>
+          <View className="gap-2">{details}</View>
+        </ScrollView>
+      ) : (
+        details
+      )}
+      {pending ? (
+        <View className="gap-2">
+          <RequestActionButton
+            label={approveLabel(record.type)}
+            tone="primary"
+            disabled={!canApprove || (sendAction !== null && !finalText.trim())}
+            onPress={() =>
+              void onResolve(
+                "approve",
+                sendAction && editedText !== null ? { editedText } : undefined,
+              )
+            }
+          />
+          {sendAction?.originalText ? (
+            <RequestActionButton
+              label="Send original"
+              tone="secondary"
+              disabled={!canApprove}
+              onPress={() => void onResolve("approve", { sendOriginal: true })}
+            />
+          ) : null}
+          <RequestActionButton
+            label="Deny"
+            tone="danger"
+            disabled={!allowed || busy}
+            onPress={() => void onResolve("deny")}
+          />
+        </View>
+      ) : null}
+      {feedback ? (
+        <Text
+          accessibilityRole={feedback.error ? "alert" : "text"}
+          className={feedback.error ? ALERT : NOTE}
+        >
+          {feedback.message}
+        </Text>
+      ) : null}
+      {pending && !allowed ? (
+        <Text accessibilityRole="alert" className={NOTE}>
+          This connection cannot approve or deny actions.
+        </Text>
+      ) : null}
+      {pending && allowed && !detail.data && detail.isPending && !detail.error ? (
+        <Text accessibilityRole="text" className={NOTE}>
+          Loading action details…
+        </Text>
+      ) : null}
+      {pending && detail.data && detail.data.status !== "pending" ? (
+        <Text accessibilityRole="text" className={NOTE}>
+          This action is no longer pending. Refresh its status.
+        </Text>
+      ) : null}
+      {pending && !detail.data && detail.isSuccess ? (
+        <Text className={NOTE}>
+          This action is no longer pending or available. Refresh its status.
+        </Text>
+      ) : null}
+      {pending &&
+      (feedback?.error ||
+        detail.error ||
+        (detail.isSuccess && (!detail.data || detail.data.status !== "pending"))) ? (
+        <Pressable
+          accessibilityRole="button"
+          className="self-start py-1"
+          disabled={busy}
+          onPress={() => {
+            detail.refresh();
+            onRefresh?.();
+          }}
+        >
+          <Text className={LINK}>Refresh status</Text>
+        </Pressable>
+      ) : null}
+      {pending ? null : (
+        <Pressable
+          accessibilityRole="button"
+          className="self-start py-1"
+          onPress={() => setReviewing(!reviewing)}
+        >
+          <Text className={LINK}>{reviewing ? "Hide action details" : "Review action"}</Text>
+        </Pressable>
+      )}
+      {detail.error ? (
+        <Text accessibilityRole="alert" className={ALERT}>
+          {detail.error}
+        </Text>
+      ) : null}
       {(record.type === "auto-archive" || record.type === "archive") &&
       record.status === "executed" ? (
         <Pressable
           accessibilityRole="button"
+          className="self-start py-1"
           disabled={!canUndoArchive || undoing}
           onPress={async () => {
             setUndoing(true);
@@ -735,20 +857,25 @@ function AgentActionRecord({
             setUndoing(false);
           }}
         >
-          <Text className="text-accent">{undoing ? "Restoring…" : "Undo archive"}</Text>
+          <Text className={LINK}>{undoing ? "Restoring…" : "Undo archive"}</Text>
         </Pressable>
       ) : null}
-      {undoError ? <Text accessibilityRole="alert">Could not restore this thread.</Text> : null}
+      {undoError ? (
+        <Text accessibilityRole="alert" className={ALERT}>
+          Could not restore this thread.
+        </Text>
+      ) : null}
       {createdThreadId ? (
         <Pressable
           accessibilityRole="link"
+          className="self-start py-1"
           onPress={() =>
             linkTo(
               `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(createdThreadId)}`,
             )
           }
         >
-          <Text className="text-accent">Open thread</Text>
+          <Text className={LINK}>Open thread</Text>
         </Pressable>
       ) : null}
     </View>

@@ -59,8 +59,15 @@ export async function notesFlows({ page, context, app, screenshotDir }) {
     const request = async (tag, payload) => {
       const id = nextId++;
       return new Promise((resolve, reject) => {
+        let pending = "";
         const receive = (event) => {
-          const packet = JSON.parse(event.data);
+          // The server splits large RPC frames when the client negotiates frameParts.
+          if (event.data.startsWith("\u001e")) {
+            pending += event.data.slice(1);
+            return;
+          }
+          const packet = JSON.parse(pending + event.data);
+          pending = "";
           if (packet._tag !== "Exit" || Number(packet.requestId) !== id) return;
           deadline.removeEventListener("abort", onTimeout);
           socket.removeEventListener("message", receive);

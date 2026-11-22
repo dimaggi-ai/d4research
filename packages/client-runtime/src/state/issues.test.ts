@@ -6,7 +6,7 @@ import {
   type IssueCommentsPage,
   type IssueListEntry,
   type IssueListResult,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "@effect/vitest";
 import {

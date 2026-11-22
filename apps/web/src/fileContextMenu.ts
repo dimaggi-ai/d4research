@@ -6,7 +6,7 @@ import {
   type EditorId,
   type EnvironmentId,
   type ContextMenuSource,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import { contextMenuSourceOf } from "./contextMenuSource";
 import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";

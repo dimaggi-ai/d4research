@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentServerConfig } from "@d4research/client-runtime/connection";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
   type AgentFeedbackMode,
   AuthSettingsWriteScope,
   type EnvironmentId,
   isManagedSettingPath,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { msg } from "gt-i18n";
 
 import { useMessages } from "../../i18n/messages.ts";

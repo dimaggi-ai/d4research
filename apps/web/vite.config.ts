@@ -12,7 +12,7 @@ import * as Hash from "effect/Hash";
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
-import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
+import { DEV_PROXIED_PATH_PREFIXES } from "@d4research/shared/devProxy";
 
 import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
@@ -445,7 +445,7 @@ export default defineConfig(({ command, mode }) => {
         "@pierre/diffs/edit",
         "@pierre/diffs/react",
         "@pierre/diffs/worker/worker.js",
-        "@t3tools/client-runtime > @zip.js/zip.js/index-native.cjs",
+        "@d4research/client-runtime > @zip.js/zip.js/index-native.cjs",
         "effect/Array",
         "effect/Order",
         "react-dom/client",

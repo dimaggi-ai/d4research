@@ -1,15 +1,15 @@
-import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
+import { resolveUserMessagePresentation } from "@d4research/client-runtime/user-message";
 import {
   EnvironmentContextRecord,
   type OrchestrationMessageContext,
   ThreadContextRecord,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
+} from "@d4research/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@d4research/shared/composerInlineTokens";
 import { Schema } from "effect";
 import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";

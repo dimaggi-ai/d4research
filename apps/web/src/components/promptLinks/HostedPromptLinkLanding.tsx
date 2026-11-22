@@ -1,11 +1,11 @@
-import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
+import { parseNewThreadLink } from "@d4research/client-runtime/prompt-links";
 import {
   type LinkedPrompt,
   promptLinkAppPath,
   promptLinkDeepLink,
   promptLinkRepositoryName,
-} from "@t3tools/shared/promptLinks";
-import { parseThreadLinkPrompt } from "@t3tools/shared/promptLinksCopy";
+} from "@d4research/shared/promptLinks";
+import { parseThreadLinkPrompt } from "@d4research/shared/promptLinksCopy";
 import { useLocation } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";

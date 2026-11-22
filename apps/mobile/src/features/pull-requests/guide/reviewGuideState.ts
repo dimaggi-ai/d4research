@@ -1,5 +1,5 @@
-import { reviewGuideState } from "@t3tools/client-runtime/review-guide-tour";
-import type { PullRequestReviewGuideResult } from "@t3tools/contracts";
+import { reviewGuideState } from "@d4research/client-runtime/review-guide-tour";
+import type { PullRequestReviewGuideResult } from "@d4research/contracts";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../../i18n/messages";

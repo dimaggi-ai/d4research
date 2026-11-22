@@ -1364,7 +1364,7 @@ const program = Effect.gen(function* () {
                 sources: [
                   { type: "url", url: "https://t3.codes" },
                   { type: "url", url: "https://t3.codes" },
-                  { type: "url", url: "https://github.com/pingdotgg/t3code" },
+                  { type: "url", url: "https://github.com/dimaggi-ai/d4research" },
                 ],
               },
               id: "grok-web-search",
@@ -1819,7 +1819,7 @@ const program = Effect.gen(function* () {
             status: "completed",
             rawOutput: {
               exitCode: 0,
-              stdout: '{ "name": "t3" }',
+              stdout: '{ "name": "d4research" }',
               stderr: "",
             },
           },

@@ -1,4 +1,4 @@
-import { ProjectId, type ThreadPullRequestLink } from "@t3tools/contracts";
+import { ProjectId, type ThreadPullRequestLink } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolveThreadPrSource } from "./thread-pr-presentation";
@@ -9,7 +9,7 @@ function linkedPr(
 ): ThreadPullRequestLink {
   return {
     host: "github.com",
-    repository: "t3tools/t3code",
+    repository: "d4research/t3code",
     number,
     url: `https://github.com/t3tools/t3code/pull/${number}`,
     source: "manual",
@@ -31,7 +31,7 @@ function linkedPr(
 describe("resolveThreadPrSource compatibility", () => {
   const legacyRef = {
     projectId: ProjectId.make("project"),
-    repository: "t3tools/t3code",
+    repository: "d4research/t3code",
     number: 1,
     url: "https://github.com/t3tools/t3code/pull/1",
   };

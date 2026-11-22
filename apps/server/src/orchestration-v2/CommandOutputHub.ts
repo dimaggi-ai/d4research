@@ -4,7 +4,7 @@ import {
   type OrchestrationV2CommandOutputFrame,
   type OrchestrationV2SubscribeCommandOutputInput,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   appendTerminalOutputScreen,
   EMPTY_TERMINAL_OUTPUT_SCREEN,
@@ -13,8 +13,8 @@ import {
   type TerminalOutputScreenState,
   TERMINAL_OUTPUT_TAIL_CHARS,
   terminalOutputResumeText,
-} from "@t3tools/shared/terminalOutput";
-import { commandItemOutput } from "@t3tools/shared/commandOutput";
+} from "@d4research/shared/terminalOutput";
+import { commandItemOutput } from "@d4research/shared/commandOutput";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -61,7 +61,7 @@ export interface CommandOutputHubShape {
 }
 
 export class CommandOutputHub extends Context.Service<CommandOutputHub, CommandOutputHubShape>()(
-  "t3/orchestration-v2/CommandOutputHub",
+  "d4research/orchestration-v2/CommandOutputHub",
 ) {}
 
 const isCommandOutputError = Schema.is(OrchestrationV2CommandOutputError);

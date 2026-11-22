@@ -7,7 +7,7 @@ import {
   type ProviderInteractionMode,
   type RuntimeMode,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 
 import { isTransportConnectionErrorMessage } from "../errors/transport.ts";

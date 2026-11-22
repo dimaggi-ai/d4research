@@ -10,8 +10,8 @@ import {
   type WorkflowBeat,
   type WorkflowFeedRow,
   type WorkflowRunNode,
-} from "@t3tools/client-runtime/workflows";
-import type { WorkflowQuestion } from "@t3tools/contracts";
+} from "@d4research/client-runtime/workflows";
+import type { WorkflowQuestion } from "@d4research/contracts";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

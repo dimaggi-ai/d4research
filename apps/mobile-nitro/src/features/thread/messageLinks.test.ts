@@ -1,4 +1,4 @@
-import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@d4research/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import { messageLinkTarget, threadLinkRef } from "./messageLinks.ts";
@@ -24,7 +24,7 @@ describe("messageLinkTarget", () => {
       [
         "t3-thread://v2/env-there/thread-1",
         "https://app.t3.codes/threads/env-there/thread-1",
-        "https://github.com/pingdotgg/t3code/pull/49508",
+        "https://github.com/dimaggi-ai/d4research/pull/49508",
         "//example.com/docs",
         "http://localhost:3000/page",
         "http://0.0.0.0:5173",
@@ -45,7 +45,7 @@ describe("messageLinkTarget", () => {
     ).toEqual([
       "thread env-there thread-1",
       "thread env-there thread-1",
-      "web https://github.com/pingdotgg/t3code/pull/49508",
+      "web https://github.com/dimaggi-ai/d4research/pull/49508",
       "web https://example.com/docs",
       "loopback http://localhost:3000/page",
       "loopback http://localhost:5173/",

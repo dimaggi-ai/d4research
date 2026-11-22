@@ -70,7 +70,7 @@ permissions:
 jobs:
   android:
     name: Android ${{ matrix.abi }}${{ matrix.app == 'nitro' && ' (Nitro)' || '' }}
-    if: github.repository == 'pingdotgg/t3code' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'android')
+    if: github.repository == 'dimaggi-ai/d4research' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'android')
     runs-on: blacksmith-32vcpu-ubuntu-2404
     timeout-minutes: 45
     strategy:
@@ -179,7 +179,7 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
-          install-args: --filter=@t3tools/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@t3tools/scripts...
+          install-args: --filter=@d4research/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@d4research/scripts...
 
       - name: Cache T3Markdown vendor
         if: matrix.app == 'nitro'
@@ -242,7 +242,7 @@ jobs:
 
   ios:
     name: iOS simulator${{ matrix.app == 'nitro' && ' (Nitro)' || '' }}
-    if: github.repository == 'pingdotgg/t3code' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'ios')
+    if: github.repository == 'dimaggi-ai/d4research' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'ios')
     runs-on: blacksmith-12vcpu-macos-27
     timeout-minutes: 60
     strategy:
@@ -318,7 +318,7 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
-          install-args: --filter=@t3tools/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@t3tools/scripts...
+          install-args: --filter=@d4research/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@d4research/scripts...
 
       - name: Cache T3Markdown vendor
         if: matrix.app == 'nitro'

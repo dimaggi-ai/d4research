@@ -3,8 +3,8 @@ import {
   workflowReferenceLabel,
   workflowReferencePullRequest,
   workflowReferenceThreadId,
-} from "@t3tools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunSubject } from "@t3tools/contracts";
+} from "@d4research/client-runtime/workflows";
+import type { EnvironmentId, WorkflowRunSubject } from "@d4research/contracts";
 import { StackActions, useNavigation } from "@react-navigation/native";
 
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

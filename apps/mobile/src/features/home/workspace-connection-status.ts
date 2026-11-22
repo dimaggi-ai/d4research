@@ -1,9 +1,9 @@
-import * as Workspace from "@t3tools/client-runtime/state/workspace";
+import * as Workspace from "@d4research/client-runtime/state/workspace";
 
 import { m } from "../../i18n/messages";
 import type { WorkspaceState } from "../../state/workspaceModel";
 
-export type { WorkspaceConnectionStatusPresentation } from "@t3tools/client-runtime/state/workspace";
+export type { WorkspaceConnectionStatusPresentation } from "@d4research/client-runtime/state/workspace";
 
 export function workspaceConnectionStatusPresentation(state: WorkspaceState, resolve = m) {
   return Workspace.workspaceConnectionStatusPresentation(state, resolve);

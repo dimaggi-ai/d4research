@@ -1,21 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
-import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
+import { formatComposerModelMention } from "@d4research/client-runtime/composer-model-mentions";
 import {
   isProviderSkillUserInvocable,
   resolveProviderSkillsForCwd,
-} from "@t3tools/client-runtime/providerSkills";
+} from "@d4research/client-runtime/providerSkills";
 import {
   type ActiveTurnComposerAction,
   composerRunsDraftLocally,
-} from "@t3tools/client-runtime/state/composer-dispatch";
-import type { ThreadPendingApproval } from "@t3tools/client-runtime/state/thread-requests";
-import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+} from "@d4research/client-runtime/state/composer-dispatch";
+import type { ThreadPendingApproval } from "@d4research/client-runtime/state/thread-requests";
+import { parseCodexFeedbackCommand } from "@d4research/client-runtime/state/threads";
 import {
   pastedTextDisposition,
   replaceTextSelection,
   wouldTextPasteExceedLimit,
   PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES,
-} from "@t3tools/client-runtime/text-paste";
+} from "@d4research/client-runtime/text-paste";
 import {
   type AssistantCitation,
   AuthOrchestrationOperateScope,
@@ -23,29 +23,29 @@ import {
   type OrchestrationMessageContext,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   collectAssistantCitations,
   serializeAssistantCitation,
   withAssistantCitationComment,
-} from "@t3tools/shared/assistantCitations";
+} from "@d4research/shared/assistantCitations";
 import {
   collectComposerContextReferences,
   isInsideMarkdownCode,
   restoreAttachmentOnlyBootstrapPrompt,
-} from "@t3tools/shared/composerContextReferences";
+} from "@d4research/shared/composerContextReferences";
 import {
   collectComposerInlineTokens,
   type ComposerInlineToken,
-} from "@t3tools/shared/composerInlineTokens";
+} from "@d4research/shared/composerInlineTokens";
 import {
   type ComposerTrigger,
   detectComposerTrigger,
   isClearComposerCommand,
   parseSideChatCommand,
   replaceTextRange,
-} from "@t3tools/shared/composerTrigger";
-import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
+} from "@d4research/shared/composerTrigger";
+import { isUsageLimitsCommand } from "@d4research/shared/usageLimits";
 import { msg } from "gt-i18n";
 import * as Cause from "effect/Cause";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/issue-tracker-jira",
+  "name": "@d4research/issue-tracker-jira",
   "private": true,
   "type": "module",
   "exports": {
@@ -13,8 +13,8 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/source-control-core": "workspace:*",
+    "@d4research/contracts": "workspace:*",
+    "@d4research/source-control-core": "workspace:*",
     "effect": "catalog:",
     "remark-gfm": "catalog:",
     "remark-parse": "catalog:",

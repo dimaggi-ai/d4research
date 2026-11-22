@@ -6,22 +6,22 @@ import {
   connectionRouteId,
   connectionRouteLabelText,
   connectionRoutes,
-} from "@t3tools/client-runtime/connection";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+} from "@d4research/client-runtime/connection";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   runAtomCommand,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
-import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
+} from "@d4research/client-runtime/state/runtime";
+import { managedUpdatesDenial } from "@d4research/client-runtime/contract-labels";
+import { serverUpdateFailureText } from "@d4research/client-runtime/state/server";
 import {
   AuthEnvironmentMaintainScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   type EnvironmentId,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";

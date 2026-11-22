@@ -1,13 +1,13 @@
-import { threadPullRequestLinkMode } from "@t3tools/client-runtime/thread-pull-request-compatibility";
-import type { PullRequestDetail } from "@t3tools/contracts";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { threadPullRequestLinkMode } from "@d4research/client-runtime/thread-pull-request-compatibility";
+import type { PullRequestDetail } from "@d4research/contracts";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useMemo } from "react";
 import { useEnvironmentServerConfig, useNavigationThreadShells } from "../../state/entities";
 import { pullRequestStackAtom } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
-import { savedPullRequestStack } from "@t3tools/client-runtime/pull-request-stack";
+import { savedPullRequestStack } from "@d4research/client-runtime/pull-request-stack";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 
 const NOT_ANSWERED = Atom.make(false);

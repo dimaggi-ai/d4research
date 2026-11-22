@@ -1,8 +1,8 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { isCommandAvailable, resolveSpawnCommand } from "@t3tools/shared/shell";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { isCommandAvailable, resolveSpawnCommand } from "@d4research/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
@@ -151,8 +151,8 @@ const clientApps = {
   expo: {
     name: "expo",
     directory: "apps/mobile",
-    packageName: "@t3tools/mobile",
-    bundleId: { ios: "com.t3tools.t3code.dev", android: "com.t3tools.t3code.dev" },
+    packageName: "@d4research/mobile",
+    bundleId: { ios: "ai.dimaggi.d4research.dev", android: "ai.dimaggi.d4research.dev" },
     artifactNames: { ios: "T3CodeDev.app", android: "app-debug.apk" },
     variant: "development",
     install: "vp run mobile:install",
@@ -161,8 +161,8 @@ const clientApps = {
   nitro: {
     name: "nitro",
     directory: "apps/mobile-nitro",
-    packageName: "@t3tools/mobile-nitro",
-    bundleId: { ios: "com.t3tools.nitrotrial.dev", android: "com.t3tools.nitrotrial" },
+    packageName: "@d4research/mobile-nitro",
+    bundleId: { ios: "ai.dimaggi.nitrotrial.dev", android: "ai.dimaggi.nitrotrial" },
     artifactNames: { ios: "ReactNitro.app", android: "app-debug.apk" },
     variant: "nitro-development",
     install: "vp run mobile:install --app nitro",
@@ -1030,7 +1030,7 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
       yield* Console.error("gh is not installed, so Blacksmith cannot build this client.");
       return false;
     }
-    const repository = environment.T3_NATIVE_CLIENT_REPOSITORY ?? "pingdotgg/t3code";
+    const repository = environment.T3_NATIVE_CLIENT_REPOSITORY ?? "dimaggi-ai/d4research";
     const { repo } = yield* roots;
     const sha = yield* command("git", ["rev-parse", "HEAD"], false, repo);
     const pushed = yield* command(

@@ -1,8 +1,8 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect's Crypto has no generateKeyPairSync.
 import * as NodeCrypto from "node:crypto";
 
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import type { RelayAgentActivityAggregateState } from "@t3tools/contracts/relay";
+import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { RelayAgentActivityAggregateState } from "@d4research/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -154,7 +154,7 @@ describe("ApnsClient", () => {
       teamId: "team-spans",
       keyId: "key-spans",
       privateKey: Redacted.make(privateKey),
-      bundleId: "com.t3tools.test",
+      bundleId: "ai.dimaggi.test",
       environment: "sandbox",
     } satisfies ApnsCredentials;
     const spans: Array<Tracer.NativeSpan> = [];

@@ -3,9 +3,9 @@ import {
   type EnvironmentId,
   type ProjectReadFileResult,
   type T3ProjectFile,
-} from "@t3tools/contracts";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/contracts";
+import { parseT3ProjectFile } from "@d4research/shared/t3ProjectFile";
+import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 

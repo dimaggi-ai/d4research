@@ -1,4 +1,4 @@
-import { makeProviderSettingsSchema, SourceControlProviderKind } from "@t3tools/contracts";
+import { makeProviderSettingsSchema, SourceControlProviderKind } from "@d4research/contracts";
 import {
   buildCommitUrl,
   changeRequestUrlBelow,
@@ -12,7 +12,7 @@ import {
   projectChangeRequestHost,
   repositoryUrlFromPagePath,
   type SourceControlMediaUrl,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@d4research/source-control-core/shared/definition";
 
 import { icon } from "./icon.ts";
 

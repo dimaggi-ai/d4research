@@ -27,7 +27,7 @@ const app = createOxlintRuleHarness("t3code/no-rpc-permission-bypass", {
 });
 app.invalid(
   "blocks guard imports through the barrel",
-  'import { RpcPermissionGuard as Guard } from "@t3tools/client-runtime/rpc";',
+  'import { RpcPermissionGuard as Guard } from "@d4research/client-runtime/rpc";',
 );
 app.invalid(
   "blocks raw client destructuring",
@@ -36,7 +36,7 @@ app.invalid(
 
 rpc.invalid(
   "raw client allowance does not permit installing the guard",
-  'import { RpcPermissionGuard } from "@t3tools/client-runtime/rpc";',
+  'import { RpcPermissionGuard } from "@d4research/client-runtime/rpc";',
 );
 const boundary = createOxlintRuleHarness("t3code/no-rpc-permission-bypass", {
   filename: "fixture.ts",
@@ -44,7 +44,7 @@ const boundary = createOxlintRuleHarness("t3code/no-rpc-permission-bypass", {
 });
 boundary.valid(
   "permits guard installation when configured",
-  'import { RpcPermissionGuard } from "@t3tools/client-runtime/rpc"; RpcPermissionGuard.of({ authorize });',
+  'import { RpcPermissionGuard } from "@d4research/client-runtime/rpc"; RpcPermissionGuard.of({ authorize });',
 );
 boundary.invalid(
   "guard installation allowance does not permit raw clients",

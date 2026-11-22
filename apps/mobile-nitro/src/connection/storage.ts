@@ -1,11 +1,11 @@
-import { TokenStore } from "@t3tools/client-runtime/authorization";
+import { TokenStore } from "@d4research/client-runtime/authorization";
 import {
   ConnectionTransientError,
   CredentialStore,
   makePullRequestRoutingPermissions,
   ProfileStore,
   PullRequestRoutingPermissions,
-} from "@t3tools/client-runtime/connection";
+} from "@d4research/client-runtime/connection";
 import {
   ConnectionCatalogDocument,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
@@ -17,7 +17,7 @@ import {
   replaceCatalogValue,
   setConnectionEnabledInCatalog,
   setRoutesInCatalog,
-} from "@t3tools/client-runtime/platform";
+} from "@d4research/client-runtime/platform";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

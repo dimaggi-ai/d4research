@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/state/shell";
 import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
@@ -12,8 +12,8 @@ import {
   threadListInboxReturns,
   threadListV2LayoutTime,
   type ThreadListV2ThreadListItem,
-} from "@t3tools/client-runtime/state/thread-list";
-import { computeThreadMoveAvailability } from "@t3tools/client-runtime/state/thread-order";
+} from "@d4research/client-runtime/state/thread-list";
+import { computeThreadMoveAvailability } from "@d4research/client-runtime/state/thread-order";
 import {
   filterSearchableThreads,
   groupProjectIdsByEnvironment,
@@ -22,31 +22,31 @@ import {
   threadSearchSubject,
   type EnvironmentThreadSearchMatch,
   type ShownOrder,
-} from "@t3tools/client-runtime/state/thread-search";
+} from "@d4research/client-runtime/state/thread-search";
 import {
   deriveHomeEmptyState,
   workspaceConnectionStatusPresentation,
-} from "@t3tools/client-runtime/state/workspace";
+} from "@d4research/client-runtime/state/workspace";
 import {
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
-} from "@t3tools/client-runtime/state/home-project-scopes";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { createThreadRowProviderInstanceResolver } from "@t3tools/client-runtime/state/thread-provider-instance";
+} from "@d4research/client-runtime/state/home-project-scopes";
+import { pickableProjectGroups } from "@d4research/client-runtime/state/project-grouping";
+import { createThreadRowProviderInstanceResolver } from "@d4research/client-runtime/state/thread-provider-instance";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@d4research/client-runtime/thread-row-layout";
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ProjectId,
   THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@t3tools/contracts";
-import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
+} from "@d4research/contracts";
+import { foldSearchQuery, rankMessageMatches } from "@d4research/shared/paletteSearch";
 import { msg } from "gt-i18n";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Platform } from "nitro-ui-core";

@@ -25,9 +25,9 @@ import java.util.concurrent.Executors
 internal object T3AndroidWidgetStore {
   const val PREFS_NAME = "t3-widgets"
   const val EXPIRY_PREFS_NAME = "t3-widget-expiry"
-  const val ACTION_EXPIRE_PREFIX = "com.t3tools.nitrotrial.WIDGET_EXPIRE."
-  const val EXTRA_KIND = "com.t3tools.nitrotrial.WIDGET_KIND"
-  const val EXTRA_DEADLINES = "com.t3tools.nitrotrial.WIDGET_DEADLINES"
+  const val ACTION_EXPIRE_PREFIX = "ai.dimaggi.nitrotrial.WIDGET_EXPIRE."
+  const val EXTRA_KIND = "ai.dimaggi.nitrotrial.WIDGET_KIND"
+  const val EXTRA_DEADLINES = "ai.dimaggi.nitrotrial.WIDGET_DEADLINES"
 
   private val ioExecutor = Executors.newSingleThreadExecutor { r ->
     Thread(r, "t3-widget-sync").apply { isDaemon = true }
@@ -321,7 +321,7 @@ internal object T3AndroidIncomingShareStore {
 }
 
 internal object T3AndroidAppShortcutsStore {
-  const val EXTRA_SHORTCUT_HREF = "com.t3tools.nitrotrial.SHORTCUT_HREF"
+  const val EXTRA_SHORTCUT_HREF = "ai.dimaggi.nitrotrial.SHORTCUT_HREF"
 
   private val ioExecutor = Executors.newSingleThreadExecutor { r ->
     Thread(r, "t3-shortcuts").apply { isDaemon = true }

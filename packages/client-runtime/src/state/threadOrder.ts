@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@d4research/contracts";
 import { mFallback, msg, type M } from "gt-i18n";
 
 import type { EnvironmentThreadShell } from "./models.ts";

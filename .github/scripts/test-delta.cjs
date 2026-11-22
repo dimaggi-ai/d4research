@@ -112,7 +112,7 @@ function render(delta) {
   }
   lines.push(
     "",
-    "Proof of a fix is not automatically a permanent CI test—keep new tests only when they clear the keep bar in [Testing](https://github.com/pingdotgg/t3code/blob/main/docs/internals/15_testing.md).",
+    "Proof of a fix is not automatically a permanent CI test—keep new tests only when they clear the keep bar in [Testing](https://github.com/dimaggi-ai/d4research/blob/main/docs/internals/15_testing.md).",
   );
   return lines.join("\n");
 }

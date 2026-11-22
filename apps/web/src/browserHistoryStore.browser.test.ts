@@ -1,3 +1,4 @@
+import { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { resetBrowserHistoryForTests, useBrowserHistoryStore } from "./browserHistoryStore";

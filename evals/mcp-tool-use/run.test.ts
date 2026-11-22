@@ -7,6 +7,13 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient } from "effect/http";
 import { assert, expect, it } from "@effect/vitest";
+import {
+  ComposerContextId,
+  EnvironmentId,
+  PreviewAutomationUnavailableError,
+  ThreadId,
+} from "@d4research/contracts";
+import { projectComposerContextForProvider } from "@d4research/shared/composerContextReferences";
 
 import {
   answerToolCall,

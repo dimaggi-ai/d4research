@@ -1,4 +1,22 @@
 import { assert, describe, it } from "@effect/vitest";
+import { ProviderInstanceId } from "@d4research/contracts";
+import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
+import * as ProviderEventLoggers from "@d4research/provider-core/server/ProviderEventLoggers";
+import * as TestProviderHost from "@d4research/provider-testing/TestProviderHost";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+
+import { KiroSettings } from "../settings.ts";
+import { buildKiroAcpSpawnInput } from "./acpSupport.ts";
+import { KiroDriver } from "./driver.ts";
 import { kiroAuthFromWhoami } from "./status.ts";
 
 describe("KiroDriver", () => {

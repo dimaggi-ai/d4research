@@ -1,7 +1,7 @@
 import {
   makeSourceControlDefinitionRegistry,
   recognizeRemoteWith,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@d4research/source-control-core/shared/definition";
 import { describe, expect, it } from "vite-plus/test";
 
 import { definition } from "./definition.ts";
@@ -12,7 +12,7 @@ describe("GitLab change request URLs", () => {
   it("reads a merge request on any host, nested groups and all", () => {
     expect(parse("https://gitlab.com/t3tools/platform/t3code/-/merge_requests/42")).toEqual({
       host: "gitlab.com",
-      repository: "t3tools/platform/t3code",
+      repository: "d4research/platform/t3code",
       number: 42,
       repositoryUrl: "https://gitlab.com/t3tools/platform/t3code",
     });

@@ -3,7 +3,7 @@ import {
   EnvironmentId,
   type AuthSessionState,
   type ProjectReadFileResult,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 

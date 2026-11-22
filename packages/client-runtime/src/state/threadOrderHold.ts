@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off -- the hold re-reads the list's sections at the wall clock, like the list.
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@d4research/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { deadlineStore, minuteTick } from "../clock.ts";

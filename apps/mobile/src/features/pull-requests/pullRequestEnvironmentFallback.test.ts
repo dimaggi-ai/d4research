@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/models";
+import type { EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
+import { EnvironmentId } from "@d4research/contracts";
 import { pullRequestFallbackEnvironment } from "./pullRequestEnvironmentFallback";
 
 const project = (environmentId: string, id: string, canonicalKey: string) =>
@@ -12,14 +12,14 @@ const project = (environmentId: string, id: string, canonicalKey: string) =>
   }) as unknown as EnvironmentProject;
 
 const projects = [
-  project("laptop", "t3", "github.com/pingdotgg/t3code"),
+  project("laptop", "t3", "github.com/dimaggi-ai/d4research"),
   project("desktop", "other", "github.com/pingdotgg/other"),
-  project("server", "t3-copy", "github.com/pingdotgg/t3code"),
+  project("server", "t3-copy", "github.com/dimaggi-ai/d4research"),
 ];
 const target = {
   environmentId: "laptop",
   projectId: "t3",
-  repository: "pingdotgg/t3code",
+  repository: "dimaggi-ai/d4research",
   host: "github.com",
 };
 const environment = (

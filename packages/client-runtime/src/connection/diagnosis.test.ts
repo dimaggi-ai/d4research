@@ -1,7 +1,8 @@
+import { EnvironmentAuthInvalidError } from "@d4research/contracts";
 import {
   RelayEnvironmentEndpointUnavailableError,
   type RelayProtectedError,
-} from "@t3tools/contracts/relay";
+} from "@d4research/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 
 import { presentConnectionDiagnosis } from "./diagnosis.ts";

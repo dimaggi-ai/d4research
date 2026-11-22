@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as NetService from "@d4research/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -150,6 +150,124 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       expect(lines.map(String).filter((line) => line.includes("other devices"))).toEqual(
         input.installed ? [] : [`Run \`${up.command}\` to choose how your other devices reach it.`],
       );
+    }),
+  );
+
+  it.effect("protect refuses root before creating any T3 directories", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-cli-test-" });
+      const baseDir = `${parent}/t3`;
+      vi.spyOn(BootService, "layer").mockReturnValue(
+        Layer.succeed(BootService.BootService, makeTestService(status).service),
+      );
+
+      const output = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
+        "protect",
+        "--base-dir",
+        baseDir,
+      ]).pipe(
+        Effect.andThen(TestConsole.logLines),
+        Effect.map((lines) => lines.join("\n")),
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(HostProcess.UserId, 0),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+      );
+      expect(output).toContain("without sudo");
+      expect(yield* fs.exists(baseDir)).toBe(false);
+    }),
+  );
+
+  // regression: #13239 a stale nvm-installed CLI reported "already using" its own version
+  it.effect.each(["install", "update"] as const)(
+    "%s names the CLI that found nothing to change",
+    (command) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-cli-test-" });
+        const { service, installOptions } = makeTestService(status);
+        vi.spyOn(BootService, "layer").mockReturnValue(
+          Layer.succeed(BootService.BootService, service),
+        );
+        const node = "/home/me/.nvm/versions/node/v26.8.2/bin/node";
+        const script = "/home/me/.nvm/versions/node/v26.8.2/lib/node_modules/d4research/dist/bin.mjs";
+
+        const output = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
+          command,
+          "--base-dir",
+          baseDir,
+        ]).pipe(
+          Effect.andThen(TestConsole.logLines),
+          Effect.map((lines) => lines.join("\n")),
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(HostProcess.IsExecutable, false),
+          Effect.provideService(HostProcess.ExecutablePath, node),
+          Effect.provideService(HostProcess.Arguments, [node, script, "service", command]),
+          Effect.provide(
+            Layer.mergeAll(
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+              Layer.fresh(TestConsole.layer),
+            ),
+          ),
+        );
+        expect(output).toContain(`d4research@${packageJson.version}`);
+        expect(output).toContain(script);
+        expect(installOptions).toEqual([]);
+      }),
+  );
+
+  it.effect.each([
+    {
+      label: "a missing service",
+      status: { ...status, installed: false },
+      hint: "service install",
+      args: [],
+    },
+    { label: "a newer service", status: newerServiceStatus, hint: "update", args: ["999.0.0"] },
+    {
+      label: "a stopped service",
+      status: { ...status, problems: ["service-stopped"] as const },
+      hint: "service install",
+      args: [],
+    },
+    {
+      label: "a restart-pending service",
+      status: { ...status, problems: ["restart-pending"] as const },
+      hint: "service restart",
+      args: [],
+    },
+  ])("status of $label names its next step with --base-dir", (input) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-cli-test-" });
+      vi.spyOn(BootService, "layer").mockReturnValue(
+        Layer.succeed(BootService.BootService, makeTestService(input.status).service),
+      );
+
+      const [lines, next] = yield* Command.runWith(serviceCommand, {
+        version: packageJson.version,
+      })(["status", "--base-dir", baseDir]).pipe(
+        Effect.andThen(
+          Effect.all([
+            TestConsole.logLines,
+            resolveHostCliCommand(input.hint, ["--base-dir", baseDir, ...input.args]),
+          ]),
+        ),
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+      );
+      expect(lines.join("\n")).toContain(`\`${next.command}\``);
     }),
   );
 

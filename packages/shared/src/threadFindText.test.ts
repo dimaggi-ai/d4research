@@ -1,3 +1,4 @@
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts";
 import { expect, it } from "vite-plus/test";
 import { searchableMessageSegments, searchablePlanSegments } from "./threadFindText.ts";
 

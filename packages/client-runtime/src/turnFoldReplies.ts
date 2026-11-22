@@ -1,5 +1,5 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
-import { looksLikeInterimNarration } from "@t3tools/shared/orchestrationV2Timeline";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts";
+import { looksLikeInterimNarration } from "@d4research/shared/orchestrationV2Timeline";
 
 type AssistantMessagePhase = Extract<
   OrchestrationV2TurnItem,

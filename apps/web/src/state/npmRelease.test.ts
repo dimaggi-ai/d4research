@@ -1,6 +1,6 @@
 import * as NodeAssert from "node:assert/strict";
 
-import { EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import { EnvironmentId, ServerConfig } from "@d4research/contracts";
 import { expect, it } from "@effect/vitest";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import * as Effect from "effect/Effect";

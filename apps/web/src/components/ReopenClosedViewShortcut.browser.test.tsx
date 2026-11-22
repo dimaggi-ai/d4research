@@ -1,6 +1,6 @@
-import { EnvironmentId } from "@t3tools/contracts";
-import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@t3tools/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { EnvironmentId } from "@d4research/contracts";
+import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@d4research/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -235,12 +235,12 @@ describe("root reopen shortcut", () => {
       kind: "panel-tab",
       threadRef: PULL_REQUESTS_PANEL_REF,
       surface: {
-        id: "pull-request:remote:project-1:github.com:pingdotgg/t3code#42",
+        id: "pull-request:remote:project-1:github.com:dimaggi-ai/d4research#42",
         kind: "pull-request",
         environmentId: "remote",
         projectId: "project-1",
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "dimaggi-ai/d4research",
         number: 42,
       },
     });
@@ -277,7 +277,7 @@ describe("root reopen shortcut", () => {
     expect(router.state.location.search).toEqual({
       involvement: "reviewing",
       state: "merged",
-      repository: "pingdotgg/t3code",
+      repository: "dimaggi-ai/d4research",
       number: 42,
       selectedProjectId: "project-1",
       selectedHost: "github.com",

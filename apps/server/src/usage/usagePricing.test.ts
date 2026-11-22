@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { UsageSpeed } from "@t3tools/provider-core/server/usage";
+import type { UsageSpeed } from "@d4research/provider-core/server/usage";
 import {
   cacheSavingsUsd,
   createOverrideRateTable,

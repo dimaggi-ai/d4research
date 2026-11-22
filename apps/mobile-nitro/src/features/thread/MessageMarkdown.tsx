@@ -1,24 +1,24 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
-import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
-import { resolveMarkdownLinkPath, resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
-import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
+import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import { offersLinkedEnvironments } from "@d4research/client-runtime/link-request";
+import { resolveLinkedThreadOpen } from "@d4research/client-runtime/linked-thread";
+import { formatFilePathForClipboard } from "@d4research/client-runtime/media-actions";
+import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
+import { renderCodexInlineDirectivesAsMarkdown } from "@d4research/shared/codexMarkdownDirectives";
+import { resolveMarkdownLinkPath, resolvePathLinkTarget } from "@d4research/shared/fileLinks";
+import { hostPreviewMimeTypeFromExtension } from "@d4research/shared/filePreview";
 import {
   fileBasename,
   isAbsolutePath,
   resolveWorkspaceFilePath,
   workspaceRelativeFilePath,
-} from "@t3tools/shared/path";
+} from "@d4research/shared/path";
 import {
   hostedThreadLink,
   parseThreadLinkHref,
   type ThreadLink,
   threadLinkCandidates,
-} from "@t3tools/shared/threadLinks";
+} from "@d4research/shared/threadLinks";
 import { msg } from "gt-i18n";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

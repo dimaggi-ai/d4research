@@ -1,5 +1,5 @@
 import { useGT, useMessages } from "gt-react-native";
-import { OPTIONAL_NAVIGATION_ENTRIES } from "@t3tools/client-runtime/navigation-entries";
+import { OPTIONAL_NAVIGATION_ENTRIES } from "@d4research/client-runtime/navigation-entries";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";

@@ -1,3 +1,4 @@
+import { resolveLocale } from "@d4research/client-runtime/locales";
 import { getTranslationsSnapshot } from "gt-react";
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";

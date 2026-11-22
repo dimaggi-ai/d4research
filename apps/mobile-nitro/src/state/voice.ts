@@ -1,5 +1,5 @@
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import { createRuntimeCommand } from "@d4research/client-runtime/state/runtime";
 import {
   cancelEnvironmentSpeechModelDownload,
   getCloudSpeechKeys,
@@ -13,7 +13,7 @@ import {
   transcribeCloudPcm,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
-} from "@t3tools/client-runtime/voice-input";
+} from "@d4research/client-runtime/voice-input";
 import {
   AuthOrchestrationOperateScope,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
@@ -22,8 +22,8 @@ import {
   type EnvironmentId,
   type SettingsSecretValue,
   type VoiceTranscriptionDestination,
-} from "@t3tools/contracts";
-import { effectiveSpeechLanguage } from "@t3tools/shared/speech";
+} from "@d4research/contracts";
+import { effectiveSpeechLanguage } from "@d4research/shared/speech";
 import { T3Voice } from "app-t3voice";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";

@@ -2,15 +2,15 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   createOutdatedServerDescriptionCommand,
   createOutdatedServerUpdateCommand,
-} from "@t3tools/client-runtime/state/outdatedServerUpdate";
-import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
-import { createEnvironmentSessionAtoms } from "@t3tools/client-runtime/state/session";
+} from "@d4research/client-runtime/state/outdatedServerUpdate";
+import { createServerEnvironmentAtoms } from "@d4research/client-runtime/state/server";
+import { createEnvironmentSessionAtoms } from "@d4research/client-runtime/state/session";
 import {
   type AuthEnvironmentScope,
   type AuthSessionState,
   type EnvironmentId,
   sessionGrantsScope,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime, serverConfigOptions } from "../connection/runtime.ts";

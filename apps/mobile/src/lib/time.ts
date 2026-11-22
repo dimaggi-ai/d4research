@@ -1,4 +1,4 @@
-import { relativeTime as sharedRelativeTime } from "@t3tools/client-runtime/state/thread-list";
+import { relativeTime as sharedRelativeTime } from "@d4research/client-runtime/state/thread-list";
 
 import { m, type MessageResolver } from "../i18n/messages";
 

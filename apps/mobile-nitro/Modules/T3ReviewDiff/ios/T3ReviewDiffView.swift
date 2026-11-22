@@ -347,7 +347,7 @@ private struct ReviewDiffNativeStyle: Equatable {
 
 final class T3ReviewDiffView: UIView, UIScrollViewDelegate {
   private let payloadDecodeQueue = DispatchQueue(
-    label: "com.t3tools.review-diff.payload-decode",
+    label: "ai.dimaggi.review-diff.payload-decode",
     qos: .userInitiated
   )
   private let scrollView = UIScrollView()

@@ -1,14 +1,14 @@
 // @effect-diagnostics globalTimers:off - The retry backoff runs outside an Effect runtime.
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
+import { asLaunchingThread } from "@d4research/client-runtime/state/thread-inbox";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
   pendingThreadCreationShell,
   resolveThreadOutboxDeliveryAction,
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
-} from "@t3tools/client-runtime/state/thread-outbox";
+} from "@d4research/client-runtime/state/thread-outbox";
 import {
   AuthOrchestrationOperateScope,
   CommandId,
@@ -20,9 +20,9 @@ import {
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
-import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
-import { buildTemporaryWorktreeBranchName } from "@t3tools/shared/git";
+} from "@d4research/contracts";
+import { restoreAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
+import { buildTemporaryWorktreeBranchName } from "@d4research/shared/git";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

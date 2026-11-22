@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EnvironmentProject } from "./models.ts";
@@ -73,7 +73,7 @@ const repositoryIdentity = {
     remoteUrl: "https://github.com/t3tools/t3code.git",
   },
   provider: SourceControlProviderKind.make("github"),
-  owner: "t3tools",
+  owner: "d4research",
   name: "t3code",
   displayName: "T3 Code",
 };

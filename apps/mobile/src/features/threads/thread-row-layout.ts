@@ -3,7 +3,7 @@ import {
   MOBILE_DEFAULT_STORED_LAYOUT,
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@d4research/client-runtime/thread-row-layout";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 

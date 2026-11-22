@@ -1,4 +1,4 @@
-import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
+import { parseNewThreadLink } from "@d4research/client-runtime/prompt-links";
 import { describe, expect, it } from "vite-plus/test";
 
 import { promptLinkSearchFromParams, stepPendingPromptLink } from "./prompt-link-model";
@@ -7,7 +7,7 @@ describe("promptLinkSearchFromParams", () => {
   it("round-trips decoded route params into the shared parser", () => {
     const search = promptLinkSearchFromParams({
       prompt: "Fix the bug & add tests = done?",
-      repo: ["pingdotgg/t3code", "ignored/second"],
+      repo: ["dimaggi-ai/d4research", "ignored/second"],
       provider: "codex",
       screen: "NewTask",
     });
@@ -19,8 +19,8 @@ describe("promptLinkSearchFromParams", () => {
         prompt: { text: "Fix the bug & add tests = done?", hiddenCharacters: 0 },
         repository: {
           host: "github.com",
-          path: "pingdotgg/t3code",
-          url: "https://github.com/pingdotgg/t3code",
+          path: "dimaggi-ai/d4research",
+          url: "https://github.com/dimaggi-ai/d4research",
         },
         provider: "codex",
         model: null,
@@ -30,7 +30,7 @@ describe("promptLinkSearchFromParams", () => {
 });
 
 describe("stepPendingPromptLink", () => {
-  const waiting = "repo=t3tools%2Ft3code";
+  const waiting = "repo=d4research%2Ft3code";
 
   it("holds a link on its screen until its target is ready, then resolves it once", () => {
     expect(stepPendingPromptLink(waiting, { screenOnStack: true, ready: false })).toEqual({

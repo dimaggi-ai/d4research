@@ -1,4 +1,4 @@
-import { THREAD_LIST_SETTLED_PAGE_COUNT } from "@t3tools/client-runtime/state/thread-list";
+import { THREAD_LIST_SETTLED_PAGE_COUNT } from "@d4research/client-runtime/state/thread-list";
 import { msg, plural, part } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

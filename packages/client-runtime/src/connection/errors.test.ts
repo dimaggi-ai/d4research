@@ -1,4 +1,4 @@
-import { RelayEnvironmentConnectNotAuthorizedError } from "@t3tools/contracts/relay";
+import { RelayEnvironmentConnectNotAuthorizedError } from "@d4research/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 
 import { mapManagedRelayError } from "./errors.ts";

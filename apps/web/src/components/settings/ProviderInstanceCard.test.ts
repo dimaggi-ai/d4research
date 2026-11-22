@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { SecretProviderId } from "@t3tools/contracts";
+import { SecretProviderId } from "@d4research/contracts";
 
 import {
   nextProviderEnvironmentWithFieldSecret,

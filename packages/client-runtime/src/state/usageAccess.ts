@@ -5,7 +5,7 @@ import {
   type SessionGrantInput,
   type UsageAccessRequest,
   type UsageSummary,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { mFallback, msg } from "gt-i18n";

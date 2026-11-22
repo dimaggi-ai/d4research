@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   pullRequestReviewKey,
   reviewDraftReplacement,
-} from "@t3tools/client-runtime/pull-request-review-drafts";
+} from "@d4research/client-runtime/pull-request-review-drafts";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useMemo, useRef, useState } from "react";
@@ -34,7 +34,7 @@ import {
   usePullRequestFilesViewed,
   withoutTestFiles,
 } from "./pullRequestDiff.ts";
-import { guideFocusedRows } from "@t3tools/client-runtime/review-guide-tour";
+import { guideFocusedRows } from "@d4research/client-runtime/review-guide-tour";
 import { annotatePullRequestDiff, reviewPosition } from "./pullRequestDiffComments.ts";
 import { usePullRequestPermissions } from "./pullRequestPermissions.ts";
 

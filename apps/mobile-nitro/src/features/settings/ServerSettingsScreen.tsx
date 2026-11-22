@@ -1,5 +1,5 @@
-import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { supportsSharedSettingsSync } from "@d4research/client-runtime/state/shared-settings";
+import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import {
   AuthSettingsWriteScope,
   BranchNamingMode,
@@ -15,7 +15,7 @@ import {
   type ServerSettingsPatch,
   type ThreadEnvMode,
   type WorktreeSubmodules,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { msg, part, plural, type Msg } from "gt-i18n";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";

@@ -352,7 +352,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				APP_DISPLAY_NAME = "T3Nitro Dev";
 				APP_URL_SCHEME = "t3nitro-dev";
-				PRODUCT_BUNDLE_IDENTIFIER = com.t3tools.nitrotrial.dev;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.dimaggi.nitrotrial.dev;
 				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 47;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -388,7 +388,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				APP_DISPLAY_NAME = T3Nitro;
 				APP_URL_SCHEME = t3nitro;
-				PRODUCT_BUNDLE_IDENTIFIER = com.t3tools.nitrotrial;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.dimaggi.nitrotrial;
 				MARKETING_VERSION = 1.0.0;
 				CURRENT_PROJECT_VERSION = 47;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -432,7 +432,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.t3tools.nitrotrial.dev.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.dimaggi.nitrotrial.dev.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -460,7 +460,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.t3tools.nitrotrial.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.dimaggi.nitrotrial.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -488,7 +488,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.t3tools.nitrotrial.dev.share;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.dimaggi.nitrotrial.dev.share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -516,7 +516,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 1.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.t3tools.nitrotrial.share;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.dimaggi.nitrotrial.share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;

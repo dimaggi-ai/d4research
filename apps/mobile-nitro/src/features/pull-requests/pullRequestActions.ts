@@ -1,10 +1,10 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import type {
   PullRequestAction,
   PullRequestDetail,
   PullRequestUpdateMethod,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { msg, select } from "gt-i18n";
 import { useCallback, useMemo, useRef, useState } from "react";
 

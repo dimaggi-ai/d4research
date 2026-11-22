@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { msg } from "gt-i18n";
 import { useMemo } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

@@ -151,7 +151,7 @@ describe("parseAppLink", () => {
   it("extracts prompt-prefill query params for /new and /threads/:env/:id", () => {
     expect(
       parseAppLink(
-        "https://app.t3.codes/new?prompt=Fix+the+bug&repo=pingdotgg/t3code&provider=codex&model=gpt-5",
+        "https://app.t3.codes/new?prompt=Fix+the+bug&repo=dimaggi-ai/d4research&provider=codex&model=gpt-5",
       ),
     ).toEqual({
       kind: "new-chat",

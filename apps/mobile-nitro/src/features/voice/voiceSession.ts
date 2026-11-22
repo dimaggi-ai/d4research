@@ -11,7 +11,7 @@ import {
   type VoiceInputState,
   type VoiceRecorder,
   type VoiceTranscriber,
-} from "@t3tools/client-runtime/voice-input";
+} from "@d4research/client-runtime/voice-input";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";

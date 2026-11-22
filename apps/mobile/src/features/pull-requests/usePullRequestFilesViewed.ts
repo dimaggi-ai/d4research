@@ -1,8 +1,8 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@t3tools/contracts";
+import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import type { PullRequestDetail } from "@d4research/contracts";
 import { msg } from "gt-react-native";
 import { use, useState } from "react";
 import {
@@ -13,7 +13,7 @@ import {
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
-import { pullRequestReviewKey } from "@t3tools/client-runtime/pull-request-review-drafts";
+import { pullRequestReviewKey } from "@d4research/client-runtime/pull-request-review-drafts";
 import { viewedOverlay, type ViewedState } from "./pullRequestFilesViewed";
 import { m } from "../../i18n/messages";
 

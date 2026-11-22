@@ -3,16 +3,16 @@ import {
   type OrchestrationMessageContext,
   type ReviewCommentContextRecord,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
+} from "@d4research/contracts";
+import { upgradeLegacyContextMessage } from "@d4research/shared/composerContextLegacy";
 import {
   formatComposerContextReference,
   reidentifyComposerContext,
-} from "@t3tools/shared/composerContextReferences";
+} from "@d4research/shared/composerContextReferences";
 import {
   formatReviewCommentContext,
   type ReviewCommentTarget,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@d4research/shared/reviewCommentFormat";
 import { Atom } from "effect/reactivity";
 
 import { randomUUID } from "../platform/native.ts";

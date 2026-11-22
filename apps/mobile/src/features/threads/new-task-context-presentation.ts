@@ -1,7 +1,7 @@
-import { foldRefSearchText, sanitizeNewRefName } from "@t3tools/shared/git";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { foldRefSearchText, sanitizeNewRefName } from "@d4research/shared/git";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import { resolveSendEnvMode } from "@t3tools/shared/projectSettings";
+import { resolveSendEnvMode } from "@d4research/shared/projectSettings";
 import { msg, select, part } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

@@ -1,4 +1,4 @@
-import { ChatAttachmentId, ComposerContextId, EnvironmentId } from "@t3tools/contracts";
+import { ChatAttachmentId, ComposerContextId, EnvironmentId } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { composerFileNeedsReattach } from "~/composerDraftStore";

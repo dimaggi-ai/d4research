@@ -2,7 +2,7 @@ import { create } from "zustand";
 import {
   readSearchQueryHistory,
   rememberSearchQuery,
-} from "@t3tools/client-runtime/search-query-history";
+} from "@d4research/client-runtime/search-query-history";
 
 import { subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 

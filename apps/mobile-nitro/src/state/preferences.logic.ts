@@ -1,10 +1,10 @@
-import { HostPressureDismissal } from "@t3tools/client-runtime/host-pressure-dismissals";
+import { HostPressureDismissal } from "@d4research/client-runtime/host-pressure-dismissals";
 import {
   PullRequestListControls,
   PullRequestSavedView,
-} from "@t3tools/client-runtime/pull-request-list";
-import { SavedViewIdentity } from "@t3tools/client-runtime/saved-views";
-import { readSearchQueryHistory } from "@t3tools/client-runtime/search-query-history";
+} from "@d4research/client-runtime/pull-request-list";
+import { SavedViewIdentity } from "@d4research/client-runtime/saved-views";
+import { readSearchQueryHistory } from "@d4research/client-runtime/search-query-history";
 import {
   EnvironmentId,
   IssueInvolvement,
@@ -12,11 +12,11 @@ import {
   IssueListState,
   PullRequestMergeMethod,
   SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
-import { ToolCallVisibility } from "@t3tools/contracts/settings";
+} from "@d4research/contracts";
+import { ToolCallVisibility } from "@d4research/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { MOBILE_THEME_IDS, type MobileThemeId } from "@t3tools/shared/mobileTheme";
+import { MOBILE_THEME_IDS, type MobileThemeId } from "@d4research/shared/mobileTheme";
 
 import { NAVIGATION_TAB_ORDER, type NavigationTab } from "../navigation/navigationTabs.ts";
 

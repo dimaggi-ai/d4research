@@ -2,7 +2,7 @@ import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2ThreadProjection,
   ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { sameData } from "./sameData.ts";

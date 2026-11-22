@@ -22,13 +22,13 @@ import {
   cliReleaseIndexPageUrl,
   type CliArchivePlatformKey,
   parseChecksums,
-} from "@t3tools/shared/cliRelease";
+} from "@d4research/shared/cliRelease";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as HttpObservability from "@d4research/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+import { windowsPowerShellPath } from "@d4research/shared/windowsSystem";
 import { isExactServiceVersion, parseServiceState, SERVICE_STATE_FILE } from "./serviceProtocol.ts";
 
 const PINNED_RUNTIME_DIR = "runtime";
@@ -219,7 +219,7 @@ const resolveGithubReleaseAssets = Effect.fn("cloud.pinned_runtime.resolve_githu
       if (releases.length === 0) break;
     }
     return yield* new PinnedRuntimeInstallError({
-      step: `finding t3@${version} in GitHub releases`,
+      step: `finding d4research@${version} in GitHub releases`,
     });
   },
 );

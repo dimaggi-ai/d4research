@@ -378,7 +378,7 @@ describe("change request media urls", () => {
     ["/api/attachments/attach_1", "https://git.cafe/api/attachments/attach_1"],
     ["docs/a.png", "docs/a.png"],
   ])("resolves %s against the forge", (url, expected) => {
-    expect(resolveChangeRequestMediaUrl(url, "https://git.cafe/pingdotgg/t3code/pulls/31251")).toBe(
+    expect(resolveChangeRequestMediaUrl(url, "https://git.cafe/dimaggi-ai/d4research/pulls/31251")).toBe(
       expected,
     );
   });

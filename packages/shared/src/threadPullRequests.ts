@@ -1,4 +1,4 @@
-import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@t3tools/contracts";
+import type { ThreadLinkedPullRequest, ThreadPullRequestLink } from "@d4research/contracts";
 
 import { parseUrl } from "./url.ts";
 

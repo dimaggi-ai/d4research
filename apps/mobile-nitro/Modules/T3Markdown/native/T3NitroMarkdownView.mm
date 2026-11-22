@@ -47,7 +47,7 @@ static os_log_t T3MarkdownPerformanceLog()
   static os_log_t log;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    log = os_log_create("com.t3tools.nitrotrial", "markdown");
+    log = os_log_create("ai.dimaggi.nitrotrial", "markdown");
   });
   return log;
 }
@@ -2159,7 +2159,7 @@ static void T3RunIdleWarmStep(void)
     sIdleWarmQueue = [NSMutableArray array];
     dispatch_queue_attr_t attr =
         dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
-    parseQueue = dispatch_queue_create("com.t3tools.t3markdown.prewarm", attr);
+    parseQueue = dispatch_queue_create("ai.dimaggi.t3markdown.prewarm", attr);
   });
 
   if ([sPrewarmInFlightKeys containsObject:docKey]) {

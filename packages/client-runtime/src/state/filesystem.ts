@@ -4,9 +4,9 @@ import {
   WS_METHODS,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { request } from "../rpc/client.ts";
-import { scoreQueryMatch } from "@t3tools/shared/searchRanking";
+import { scoreQueryMatch } from "@d4research/shared/searchRanking";
 import { Atom } from "effect/reactivity";
 
 import { mFallback, msg } from "gt-i18n";

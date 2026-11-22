@@ -7,8 +7,8 @@ import {
   type McpGatewayServer,
   type McpServerConfig,
   type McpServerTransport,
-} from "@t3tools/contracts";
-import { AuthSettingsWriteScope, isManagedSettingPath } from "@t3tools/contracts";
+} from "@d4research/contracts";
+import { AuthSettingsWriteScope, isManagedSettingPath } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { EllipsisIcon, PlusIcon } from "lucide-react";

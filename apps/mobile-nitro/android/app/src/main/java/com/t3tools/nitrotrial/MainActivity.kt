@@ -1,4 +1,4 @@
-package com.t3tools.nitrotrial
+package ai.dimaggi.nitrotrial
 
 import android.content.Intent
 import android.os.Bundle

@@ -6,8 +6,8 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import type {
   IssueTrackerCredential,
   StandaloneIssueTrackerApi,
-} from "@t3tools/source-control-core/server/IssueTracker";
-import * as IssueTrackerHost from "@t3tools/source-control-core/server/IssueTrackerHost";
+} from "@d4research/source-control-core/server/IssueTracker";
+import * as IssueTrackerHost from "@d4research/source-control-core/server/IssueTrackerHost";
 
 import * as JiraApi from "./JiraApi.ts";
 import * as JiraIssueTracker from "./JiraIssueTracker.ts";
@@ -423,7 +423,7 @@ describe("JiraIssueTracker", () => {
     }),
   );
 
-  // https://github.com/pingdotgg/t3code/pull/38003#issuecomment-7101618257
+  // https://github.com/dimaggi-ai/d4research/pull/38003#issuecomment-7101618257
   it.effect(
     "posts a service desk comment as an internal note unless it replies to the customer",
     () =>

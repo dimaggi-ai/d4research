@@ -1,3 +1,5 @@
+/// <reference lib="dom" />
+import type { IssueDetail, IssueRef } from "@d4research/contracts";
 import { expect } from "e2e";
 
 import { stubIssueDetail } from "./issue-link-picker-fixture.ts";

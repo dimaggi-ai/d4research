@@ -5,7 +5,7 @@ import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import {
   allWorkflowRunNodes,
   groupWorkflowRuns,
@@ -16,8 +16,8 @@ import {
   type WorkflowQuestionChoice,
   type WorkflowRunNode,
   withWorkflowRun,
-} from "@t3tools/client-runtime/workflows";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+} from "@d4research/client-runtime/workflows";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import {
   EnvironmentId,
   ThreadId,
@@ -25,7 +25,7 @@ import {
   type WorkflowRunSubject,
   WorkflowRequestError,
   type WorkflowStep,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { part, plural, T, useGT, Var } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -96,7 +96,7 @@ const workflowReasonsAtom = Atom.family((_environmentId: EnvironmentId) =>
 const EVERY_KIND = "*";
 const EVERY_WORKFLOW = "";
 const SKELETON_ROWS = Array.from({ length: 14 }, (_, index) => index);
-const WORKFLOWS_GUIDE_URL = "https://github.com/pingdotgg/t3code/blob/main/docs/user/workflows.md";
+const WORKFLOWS_GUIDE_URL = "https://github.com/dimaggi-ai/d4research/blob/main/docs/user/workflows.md";
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

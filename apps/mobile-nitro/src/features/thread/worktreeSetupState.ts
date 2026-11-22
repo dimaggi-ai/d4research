@@ -1,10 +1,10 @@
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
+import type { ThreadFeedEntry } from "@d4research/client-runtime/work-log/thread-feed";
 import {
   holdWorktreeSetupSnapshot,
   type HeldWorktreeSetup,
   worktreeSetupSettledTurn,
-} from "@t3tools/client-runtime/worktree-setup";
-import type { ThreadId, WorktreeSetupSnapshot } from "@t3tools/contracts";
+} from "@d4research/client-runtime/worktree-setup";
+import type { ThreadId, WorktreeSetupSnapshot } from "@d4research/contracts";
 
 /** A subscription can close or replay an older value during the setup handoff. */
 export function resolveWorktreeSetupSnapshot(

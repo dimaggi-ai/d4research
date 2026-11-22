@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-  namespace = "com.t3tools.nitrotrial"
+  namespace = "ai.dimaggi.nitrotrial"
   compileSdk = 36
   ndkVersion = "29.0.14206865"
   defaultConfig {
-    applicationId = "com.t3tools.nitrotrial"
+    applicationId = "ai.dimaggi.nitrotrial"
     minSdk = 26
     targetSdk = 36
     versionCode = 1

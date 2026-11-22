@@ -6,8 +6,8 @@ import {
   pullRequestReactionName,
   pullRequestReactionsSignature,
   retainPendingPullRequestReactions,
-} from "@t3tools/client-runtime/pull-request-reactions";
-import type { PullRequestReaction, PullRequestReactionContent } from "@t3tools/contracts";
+} from "@d4research/client-runtime/pull-request-reactions";
+import type { PullRequestReaction, PullRequestReactionContent } from "@d4research/contracts";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { Text, View } from "nitro-ui-renderer";

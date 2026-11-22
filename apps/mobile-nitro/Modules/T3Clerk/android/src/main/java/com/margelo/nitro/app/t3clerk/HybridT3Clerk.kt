@@ -915,8 +915,8 @@ private object ClerkClientState {
 
 private object ClerkTokenStore {
   private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
-  private const val KEY_ALIAS = "com.t3tools.nitrotrial.clerk.v1"
-  private const val PREFS_NAME = "com.t3tools.nitrotrial.clerk"
+  private const val KEY_ALIAS = "ai.dimaggi.nitrotrial.clerk.v1"
+  private const val PREFS_NAME = "ai.dimaggi.nitrotrial.clerk"
   private const val KEY_CLIENT_TOKEN = "client_token"
   private const val AES_GCM = "AES/GCM/NoPadding"
   private const val IV_BYTES = 12

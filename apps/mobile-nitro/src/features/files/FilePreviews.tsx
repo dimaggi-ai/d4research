@@ -1,6 +1,6 @@
-import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
-import { imageMimeType } from "@t3tools/shared/image";
-import { videoMimeType } from "@t3tools/shared/video";
+import type { AssetResource, EnvironmentId } from "@d4research/contracts";
+import { imageMimeType } from "@d4research/shared/image";
+import { videoMimeType } from "@d4research/shared/video";
 import { msg } from "gt-i18n";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "nitro-ui-core";

@@ -17,7 +17,7 @@ import {
   type ThreadPullRequestLink,
   type RuntimeMode,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -29,7 +29,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import { McpSchema, type Tool } from "effect/ai";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 
 import * as GitManager from "../../../git/GitManager.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
@@ -126,7 +126,7 @@ function makeLink(
   const { headBranch, baseBranch, ...rest } = overrides;
   return {
     host: "github.com",
-    repository: "t3tools/t3code",
+    repository: "d4research/t3code",
     number,
     url: `https://github.com/t3tools/t3code/pull/${number}`,
     source: "manual",
@@ -288,7 +288,7 @@ describe("pull request toolkit handlers", () => {
       });
       expect(result).toEqual({
         host: "github.com",
-        repository: "t3tools/t3code",
+        repository: "d4research/t3code",
         number: 123,
         url: "https://github.com/T3Tools/T3Code/pull/123/files",
         alreadyLinked: false,
@@ -298,7 +298,7 @@ describe("pull request toolkit handlers", () => {
           type: "thread.pull-request.link",
           threadId: THREAD_ID,
           host: "github.com",
-          repository: "t3tools/t3code",
+          repository: "d4research/t3code",
           number: 123,
           source: "agent",
         },
@@ -365,12 +365,12 @@ describe("pull request toolkit handlers", () => {
             : null,
       });
       const linked = yield* harness.call("unlink_pull_request", {
-        repository: "t3tools/t3code",
+        repository: "d4research/t3code",
         number: 5,
       });
       expect(linked).toEqual({
         host: "github.com",
-        repository: "t3tools/t3code",
+        repository: "d4research/t3code",
         number: 5,
         wasLinked: true,
       });
@@ -394,8 +394,8 @@ describe("pull request toolkit handlers", () => {
         urls: [url(1), url(2), url(3), url(3), "https://example.com/not-a-pr"],
       });
       expect(result).toEqual({
-        linked: [{ host: "github.com", repository: "t3tools/t3code", numbers: [2, 3] }],
-        alreadyLinked: [{ host: "github.com", repository: "t3tools/t3code", numbers: [1] }],
+        linked: [{ host: "github.com", repository: "d4research/t3code", numbers: [2, 3] }],
+        alreadyLinked: [{ host: "github.com", repository: "d4research/t3code", numbers: [1] }],
         linkedCount: 3,
         invalidUrls: ["https://example.com/not-a-pr"],
       });
@@ -426,8 +426,8 @@ describe("pull request toolkit handlers", () => {
       });
       expect(result).toEqual({
         unlinked: [
-          { host: "github.com", repository: "t3tools/t3code", state: "merged", numbers: [1] },
-          { host: "github.com", repository: "t3tools/t3code", state: "closed", numbers: [3] },
+          { host: "github.com", repository: "d4research/t3code", state: "merged", numbers: [1] },
+          { host: "github.com", repository: "d4research/t3code", state: "closed", numbers: [3] },
         ],
         unlinkedCount: 2,
         remaining: 2,
@@ -454,7 +454,7 @@ describe("pull request toolkit handlers", () => {
       expect(result.pullRequests.map((entry) => entry.number)).toEqual([1, 2, 3, 10]);
       expect(result.pullRequests[2]).toEqual({
         host: "github.com",
-        repository: "t3tools/t3code",
+        repository: "d4research/t3code",
         number: 3,
         url: "https://github.com/t3tools/t3code/pull/3",
         source: "agent",
@@ -525,7 +525,7 @@ describe("pull request guide tools", () => {
         const result = yield* harness.call("write_pull_request_guides", {
           pullRequests: [
             { url: "https://github.com/acme/web/pull/7" },
-            { repository: "t3tools/t3code", number: 12 },
+            { repository: "d4research/t3code", number: 12 },
             { url: "https://github.com/someone/else/pull/1" },
             { url: "https://github.com/someone/web/pull/3" },
           ],
@@ -534,7 +534,7 @@ describe("pull request guide tools", () => {
           result.guides.map((guide) => [guide.repository, guide.number, guide.outcome]),
         ).toEqual([
           ["acme/web", 7, "started"],
-          ["t3tools/t3code", 12, "started"],
+          ["d4research/t3code", 12, "started"],
           ["someone/else", 1, "failed"],
           ["someone/web", 3, "started"],
         ]);
@@ -556,7 +556,7 @@ describe("source control tools", () => {
     worktreePath: "/workspace/worktree",
     branchPullRequest: {
       projectId: PROJECT_ID,
-      repository: "t3tools/t3code",
+      repository: "d4research/t3code",
       number: 42,
       url: "https://github.com/t3tools/t3code/pull/42",
     },
@@ -635,7 +635,7 @@ describe("source control tools", () => {
       expect(asked[1]).toEqual({
         projectId: PROJECT_ID,
         host: "github.com",
-        repository: "t3tools/t3code",
+        repository: "d4research/t3code",
         number: 42,
         allowStale: false,
       });
@@ -733,7 +733,7 @@ describe("source control tools", () => {
                 entries: [],
                 errors: [],
                 truncated: input.cursors === undefined,
-                nextCursors: input.cursors === undefined ? { "t3tools/t3code": "page-2" } : {},
+                nextCursors: input.cursors === undefined ? { "d4research/t3code": "page-2" } : {},
               }),
             ),
         },
@@ -761,7 +761,7 @@ describe("source control tools", () => {
       yield* harness.call("pull_request_list", { cursor: page.nextCursor! });
       expect(listed.map((input) => input.cursors)).toEqual([
         undefined,
-        { "t3tools/t3code": "page-2" },
+        { "d4research/t3code": "page-2" },
       ]);
       const invalid = yield* harness
         .call("pull_request_read", { cursor: "not-a-cursor" })

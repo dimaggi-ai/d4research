@@ -2,7 +2,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentThemeFile,
   ServerSettingsError,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

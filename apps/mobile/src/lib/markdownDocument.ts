@@ -2,18 +2,18 @@ import type { Root, RootContent } from "mdast";
 import { unified, type Processor } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
-import { remarkKeepWindowsProsePaths } from "@t3tools/shared/markdownWindowsPaths";
+import { remarkKeepWindowsProsePaths } from "@d4research/shared/markdownWindowsPaths";
 import {
   isBareLink,
   remarkEndAutolinksAtScriptPunctuation,
-} from "@t3tools/shared/markdownScriptPunctuationAutolinks";
+} from "@d4research/shared/markdownScriptPunctuationAutolinks";
 import {
   absoluteFilePathMatches,
   inlineCodeFilePathCandidate,
   parseMarkdownFileLink,
-} from "@t3tools/shared/markdownLinks";
-import { isWindowsAbsolutePath } from "@t3tools/shared/path";
-import { hasRightToLeftLetter, textDirection } from "@t3tools/shared/textDirection";
+} from "@d4research/shared/markdownLinks";
+import { isWindowsAbsolutePath } from "@d4research/shared/path";
+import { hasRightToLeftLetter, textDirection } from "@d4research/shared/textDirection";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsProsePaths);
 export type MarkdownNode = Root | RootContent;

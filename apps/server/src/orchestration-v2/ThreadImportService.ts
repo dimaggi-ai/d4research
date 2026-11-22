@@ -12,8 +12,8 @@ import {
   type RunId,
   type RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
+} from "@d4research/contracts";
+import * as KeyedLock from "@d4research/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";

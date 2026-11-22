@@ -1,7 +1,7 @@
 import {
   type CodexFeedbackSubmission,
   codexFeedbackNotice,
-} from "@t3tools/client-runtime/state/threads";
+} from "@d4research/client-runtime/state/threads";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

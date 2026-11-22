@@ -8,7 +8,7 @@ import {
   type ModelSelection,
   type ServerConfig,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import {
   buildModelOptions,
@@ -20,6 +20,7 @@ import {
   resolveSelectableModelSelection,
   type ModelOption,
 } from "./modelOptions";
+import { groupModelsBySubProvider } from "@d4research/client-runtime/providerSubProviders";
 
 describe("mobile model options", () => {
   it("reuses options for the same config and rebuilds them for a pushed one", () => {

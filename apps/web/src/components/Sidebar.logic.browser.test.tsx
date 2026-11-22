@@ -1,3 +1,5 @@
+import { EnvironmentId, ThreadId, type ResolvedKeybindingsConfig } from "@d4research/contracts";
+import { compileResolvedKeybindingsConfig, isMacPlatform } from "@d4research/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";

@@ -17,6 +17,7 @@ import {
   t3SubagentContext,
   t3SystemAppend,
 } from "./run.ts";
+import { DeviceOperationError, LOCAL_DEVICE_HOST_ID } from "@d4research/contracts";
 
 const MAC = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const IPHONE = "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB";

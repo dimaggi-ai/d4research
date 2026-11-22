@@ -3,7 +3,7 @@ import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
   type VoiceTranscriber,
-} from "@t3tools/client-runtime/voice-input";
+} from "@d4research/client-runtime/voice-input";
 import { msg } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";

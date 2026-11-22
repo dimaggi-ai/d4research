@@ -11,7 +11,7 @@ private struct SharePayloadRecord: Codable, Sendable {
 }
 
 final class ShareViewController: UIViewController {
-  private static let appGroupId = "group.com.t3tools.nitrotrial"
+  private static let appGroupId = "group.ai.dimaggi.nitrotrial"
   private static let payloadsKey = "t3.incomingShare.payloads"
   private var started = false
 

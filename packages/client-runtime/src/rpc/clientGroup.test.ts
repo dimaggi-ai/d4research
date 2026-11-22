@@ -2,7 +2,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2ThreadShell,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Predicate from "effect/Predicate";
 import { RpcSchema } from "effect/rpc";
 import * as Schema from "effect/Schema";

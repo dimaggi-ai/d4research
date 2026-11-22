@@ -1,4 +1,4 @@
-import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+import * as ThreadUndo from "@d4research/client-runtime/state/thread-undo";
 import { msg } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";

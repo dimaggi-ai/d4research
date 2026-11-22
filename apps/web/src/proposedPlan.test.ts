@@ -1,4 +1,4 @@
-import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
+import { stripDisplayedPlanMarkdown } from "@d4research/shared/proposedPlanText";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildCollapsedProposedPlanPreviewMarkdown } from "./proposedPlan";

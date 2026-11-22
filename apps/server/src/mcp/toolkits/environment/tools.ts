@@ -11,7 +11,7 @@ import {
   SecretRef,
   ServerSettingsPatch,
   TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";

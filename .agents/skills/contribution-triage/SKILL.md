@@ -9,7 +9,7 @@ Enforce [CONTRIBUTING.md](../../../CONTRIBUTING.md), the authoritative eligibili
 close PRs with established violations and send eligible PRs to Macroscope for deeper review.
 Carry out authorized moderation through completion, without per-PR approval requests.
 This skill does not define automatic closure rules for issues or discussions.
-End-user `npx t3 triage` diagnostics belong to
+End-user `npx d4research triage` diagnostics belong to
 [the support playbook](../../../.github/triage/PLAYBOOK.md).
 
 ## Determine invocation mode and scope
@@ -38,7 +38,7 @@ This skill does not authorize merging, changing service settings, or creating sc
 
 ## Load trusted policy and submission evidence
 
-For every live run, freshly resolve `refs/heads/main` in the trusted upstream `pingdotgg/t3code`
+For every live run, freshly resolve `refs/heads/main` in the trusted upstream `dimaggi-ai/d4research`
 repository to a commit SHA. Use read-only GitHub tools or `gh` to load this skill, `CONTRIBUTING.md`,
 the documentation rules in `AGENTS.md`, [.github/TRIAGE_EXEMPTIONS.td](../../../.github/TRIAGE_EXEMPTIONS.td),
 [.github/VOUCHED.td](../../../.github/VOUCHED.td), and any other policy dependencies from that same SHA;
@@ -125,7 +125,7 @@ comment text but do not write to GitHub. Keep the eligibility finding separate f
 - **Closure warranted.** The assessment is complete and establishes a specific policy violation.
   Prepare a clear explanation under [closure and reconsideration](../../../CONTRIBUTING.md#closure-and-reconsideration),
   post it, then read the repository variable `PR_LIMITS_ENFORCE`
-  (`gh variable get PR_LIMITS_ENFORCE -R pingdotgg/t3code`). When it prints `true`, apply
+  (`gh variable get PR_LIMITS_ENFORCE -R dimaggi-ai/d4research`). When it prints `true`, apply
   `triage:closing` as the last thing you do to the PR, verify that the explanation and the label
   are present, and do not close the PR yourself:
   [pr-limits.yml](../../../.github/workflows/pr-limits.yml) closes it 72 hours after the label. Any

@@ -1,4 +1,4 @@
-import type { DailyTotals } from "@t3tools/shared/usageMerge";
+import type { DailyTotals } from "@d4research/shared/usageMerge";
 import { useMemo } from "react";
 
 import { useTheme } from "../../ui/theme.ts";

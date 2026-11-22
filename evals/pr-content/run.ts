@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import * as NodeUtil from "node:util";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
+import { CodexSettings, ProviderInstanceId } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -98,7 +98,7 @@ const fixtures = [
   },
   {
     id: "conventional-commits-title",
-    source: "pingdotgg/t3code#40562: Conventional Commits style dropped the prefix from PR titles",
+    source: "dimaggi-ai/d4research#40562: Conventional Commits style dropped the prefix from PR titles",
     launchArgs: undefined,
     titlePrefix: undefined,
     producedBy: undefined,
@@ -125,7 +125,7 @@ const fixtures = [
   {
     id: "empty-body-instructions",
     source:
-      "pingdotgg/t3code#48743: custom instructions for an empty description still got Summary and Testing",
+      "dimaggi-ai/d4research#48743: custom instructions for an empty description still got Summary and Testing",
     launchArgs: undefined,
     titlePrefix: undefined,
     producedBy: undefined,

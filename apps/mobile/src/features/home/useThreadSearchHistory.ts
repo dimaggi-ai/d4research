@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { rememberSearchQuery } from "@t3tools/client-runtime/search-query-history";
+import { rememberSearchQuery } from "@d4research/client-runtime/search-query-history";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import type { AppBarMenu } from "../../components/ui/AppBar.types";

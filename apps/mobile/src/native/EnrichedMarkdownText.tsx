@@ -1,4 +1,9 @@
-import { decodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
+import { decodeComposerContextFragment } from "@d4research/shared/composerContextClipboard";
+import {
+  collectComposerContextReferences,
+  formatComposerContextHref,
+  formatComposerContextReference,
+} from "@d4research/shared/composerContextReferences";
 import {
   markdownForNativeRendering,
   markdownWithFileEmbeds,

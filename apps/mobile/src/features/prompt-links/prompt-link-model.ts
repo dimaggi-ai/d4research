@@ -1,3 +1,4 @@
+import type { PromptLinkRepository } from "@d4research/shared/promptLinks";
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";

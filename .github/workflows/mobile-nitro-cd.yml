@@ -1,7 +1,7 @@
 name: Mobile Nitro CD
 
 # On pushes to main that affect apps/mobile-nitro, uploads the Nitro UI iOS app
-# (com.t3tools.nitrotrial) to TestFlight and builds the Android release APK as a
+# (ai.dimaggi.nitrotrial) to TestFlight and builds the Android release APK as a
 # workflow artifact. A manual dispatch builds either platform or both. A push
 # that leaves the iOS app's native inputs and JavaScript bundle as the last
 # upload had them uploads nothing.
@@ -52,7 +52,7 @@ permissions:
 jobs:
   ios-testflight:
     name: iOS TestFlight
-    if: github.repository == 'pingdotgg/t3code' && (github.event_name == 'push' || inputs.platform == 'ios' || inputs.platform == 'all')
+    if: github.repository == 'dimaggi-ai/d4research' && (github.event_name == 'push' || inputs.platform == 'ios' || inputs.platform == 'all')
     runs-on: blacksmith-12vcpu-macos-27
     timeout-minutes: 60
     permissions:
@@ -107,7 +107,7 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
-          install-args: --filter=@t3tools/mobile-nitro...
+          install-args: --filter=@d4research/mobile-nitro...
 
       - name: Cache T3Markdown vendor
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -126,7 +126,7 @@ jobs:
             nitro-swiftpm-v1-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Prepare native iOS project
-        run: vp run --filter @t3tools/mobile-nitro prepare:native
+        run: vp run --filter @d4research/mobile-nitro prepare:native
 
       # The trigger paths cover every package the app might import, so most pushes change
       # nothing it ships. The identity is the native inputs plus the release bundle; the
@@ -160,7 +160,7 @@ jobs:
       - name: Compute next TestFlight build number
         id: build_number
         env:
-          ASC_BUNDLE_ID: com.t3tools.nitrotrial
+          ASC_BUNDLE_ID: ai.dimaggi.nitrotrial
           PBXPROJ_PATH: apps/mobile-nitro/ios/ReactNitro.xcodeproj/project.pbxproj
           BUILD_NUMBER_OVERRIDE: ${{ inputs.build_number }}
           APPLE_API_KEY_PATH: ${{ env.NITRO_ASC_KEY_PATH }}
@@ -295,7 +295,7 @@ jobs:
 
           {
             echo "### Nitro iOS TestFlight upload"
-            echo "- Bundle ID: \`com.t3tools.nitrotrial\`"
+            echo "- Bundle ID: \`ai.dimaggi.nitrotrial\`"
             echo "- Build number: \`$NEXT_BUILD\`"
             echo "- Commit: \`$GITHUB_SHA\`"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -329,7 +329,7 @@ jobs:
 
   android-apk:
     name: Android Release APK
-    if: github.repository == 'pingdotgg/t3code' && (github.event_name == 'push' || inputs.platform == 'android' || inputs.platform == 'all')
+    if: github.repository == 'dimaggi-ai/d4research' && (github.event_name == 'push' || inputs.platform == 'android' || inputs.platform == 'all')
     runs-on: blacksmith-32vcpu-ubuntu-2404
     timeout-minutes: 45
     permissions:
@@ -388,7 +388,7 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
-          install-args: --filter=@t3tools/mobile-nitro...
+          install-args: --filter=@d4research/mobile-nitro...
 
       - name: Cache T3Markdown vendor
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -397,7 +397,7 @@ jobs:
           key: nitro-t3markdown-vendor-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/mobile-nitro/Modules/T3Markdown/scripts/vendor.sh', 'apps/mobile/deps/react-native-enriched-markdown-*.tgz', 'apps/mobile/assets/link-icons/**', 'apps/mobile/assets/file-icons/**') }}
 
       - name: Prepare native Android project
-        run: vp run --filter @t3tools/mobile-nitro prepare:native
+        run: vp run --filter @d4research/mobile-nitro prepare:native
 
       - name: Build Android release APK
         working-directory: apps/mobile-nitro/android

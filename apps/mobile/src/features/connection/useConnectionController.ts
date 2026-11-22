@@ -1,3 +1,4 @@
+import { unregisterEnvironmentApns } from "../agent-awareness/ApnsDeviceRegistration";
 import type { EnvironmentId } from "@d4research/contracts";
 import { useCallback, useMemo } from "react";
 
@@ -39,12 +40,21 @@ export function useConnectionController() {
     [connectPairingUrlMutation],
   );
   const removeEnvironment = useCallback(
-    (environmentId: EnvironmentId) => removeEnvironmentMutation(environmentId),
+    async (environmentId: EnvironmentId) => {
+      await unregisterEnvironmentApns(environmentId).catch((error) => console.error(error));
+      return removeEnvironmentMutation(environmentId);
+    },
     [removeEnvironmentMutation],
   );
   const setEnvironmentEnabled = useCallback(
-    (environmentId: EnvironmentId, enabled: boolean) =>
-      setEnvironmentEnabledMutation({ environmentId, enabled }),
+    async (environmentId: EnvironmentId, enabled: boolean) => {
+      if (!enabled) {
+        await unregisterEnvironmentApns(environmentId, false).catch((error) =>
+          console.error(error),
+        );
+      }
+      return setEnvironmentEnabledMutation({ environmentId, enabled });
+    },
     [setEnvironmentEnabledMutation],
   );
   const updateEnvironment = useCallback(

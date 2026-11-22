@@ -256,6 +256,9 @@ const config: ExpoConfig = {
     bundleIdentifier: iosBundleIdentifier,
     appleTeamId: repoEnv.T3CODE_IOS_APPLE_TEAM_ID || "CR2PTQ345T",
     associatedDomains: [`applinks:${HOSTED_APP_HOST}`],
+    entitlements: {
+      "aps-environment": APP_VARIANT === "development" ? "development" : "production",
+    },
     infoPlist: {
       UISupportedInterfaceOrientations: [
         "UIInterfaceOrientationPortrait",

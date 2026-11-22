@@ -104,6 +104,30 @@ describe("extractAgentNotificationDeepLink", () => {
     ).toBe("/threads/env/thread");
   });
 
+  it("routes the body envelope serialized by Expo iOS for remote notifications", () => {
+    const payload = {
+      aps: {
+        alert: { title: "Thread needs attention", body: "Open the thread to review its status." },
+      },
+      body: {
+        environmentId: "environment",
+        threadId: "thread",
+        deepLink: "/threads/environment/thread",
+      },
+    };
+    // Expo NotificationContentRecord maps remote userInfo.body to content.data.
+    const response = responseWithData(payload.body, "apns-alert");
+    expect(extractAgentNotificationDeepLink(response)).toBe("/threads/environment/thread");
+    expect(
+      extractAgentNotificationDeepLink(
+        responseWithData({
+          deepLink: "/settings/thread-preferences",
+          environmentId: "environment",
+        }),
+      ),
+    ).toBe("/settings/thread-preferences");
+  });
+
   it("normalizes explicit thread deep links from APNs payload data", () => {
     expect(
       extractAgentNotificationDeepLink(

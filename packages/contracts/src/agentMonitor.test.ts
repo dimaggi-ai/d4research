@@ -136,3 +136,13 @@ it("validates notification classes and bounded stuck thresholds", () => {
   expect(() => decode({ stuckAfterMinutes: 241 })).toThrow();
   expect(() => decode({ notifyClasses: ["unknown"] })).toThrow();
 });
+
+it("guards APNs registration, removal and status with read access", () => {
+  for (const method of [
+    WS_METHODS.apnsRegisterDevice,
+    WS_METHODS.apnsUnregisterDevice,
+    WS_METHODS.apnsGetStatus,
+  ]) {
+    expect(clientRpcRequiredScopes(method, {})).toEqual([AuthOrchestrationReadScope]);
+  }
+});

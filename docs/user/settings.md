@@ -222,7 +222,30 @@ client closes after claiming but before displaying an alert, that device can mis
 it; the attention item remains visible. Alerts expire after five minutes of eligibility so
 reconnecting does not replay old problems. A new attention episode can alert again.
 
-The server persists monitor episodes and delivery claims across restarts. Mobile
-alerts use reports the app has received; delivery while iOS suspends the app is not
-guaranteed. No hosted push service is added. Turn off the corresponding chat,
-monitor, heartbeat, or probe setting to stop that feature.
+The server persists monitor episodes and delivery claims across restarts. To receive
+alerts while the iPhone or iPad app is in the background, install an Apple Push
+Notification service (APNs) signing key on each environment's server:
+
+```sh
+d4research apns configure --key-file /absolute/path/AuthKey_KEYID.p8 --key-id KEYID
+d4research apns test
+```
+
+Replace the path and `KEYID` with your key file and its Apple key ID. Use
+`--base-dir PATH` on both commands if the server uses a custom data directory.
+The Apple team ID defaults to `CR2PTQ345T`; set `--team-id` during configuration
+if your app uses a different team. Open the app, connect to the environment, and
+enable attention notifications before sending a test push.
+Run `d4research apns status` to check whether a key is configured, how many devices
+are registered, and the last delivery error.
+
+The key stays in the server's secret store. The server sends alerts directly to
+Apple; push payloads omit thread titles and conversation content and include the
+identifiers needed to open the alert. Local and push notifications share the same
+device claim. A delivery failure after claiming can still cause a missed alert.
+Without a configured key, mobile alerts require the app's live connection.
+Android continues to use local notifications.
+
+Turn off attention notifications while connected to unregister that device, or run
+`d4research apns disable` to stop pushes from an environment. Turn off the
+corresponding chat, monitor, heartbeat, or probe setting to stop that feature.

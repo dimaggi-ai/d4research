@@ -1,3 +1,4 @@
+import * as Apns from "./notifications/Apns.ts";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Struct from "effect/Struct";
 import { ProjectSearchCodeError } from "@d4research/contracts";
@@ -1576,6 +1577,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
   const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const agentMonitor = yield* AgentMonitorReactor.AgentMonitorReactor;
+  const apns = yield* Apns.Apns;
   const d4Agent = yield* D4Agent.D4Agent;
   const secondBrain = yield* SecondBrain.SecondBrainService;
   const almanac = yield* Almanac.AlmanacService;
@@ -2748,6 +2750,11 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.secondBrainLint]: () => secondBrain.lint(),
     [WS_METHODS.secondBrainRegenerateIndex]: () => secondBrain.regenerateIndex(),
     [WS_METHODS.agentMonitorClaimAttention]: (input) => agentMonitor.claimAttention(input),
+    [WS_METHODS.apnsRegisterDevice]: (input) =>
+      apns.register(input, currentSessionId, currentSession.scopes),
+    [WS_METHODS.apnsUnregisterDevice]: (input) =>
+      apns.unregister(input, currentSessionId, currentSession.scopes),
+    [WS_METHODS.apnsGetStatus]: () => apns.status,
     [WS_METHODS.d4AgentGetState]: () => d4Agent.getState(),
     [WS_METHODS.d4AgentSwitchContext]: (input) => d4Agent.switchContext(input),
     [WS_METHODS.d4AgentNewSession]: () => d4Agent.newSession(),

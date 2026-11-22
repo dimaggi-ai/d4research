@@ -231,6 +231,8 @@ describe("runMigrations", () => {
         [118, "IssueTrackerAdditionalScopes"],
         [119, "ProjectionProjectsTrackedFolders"],
         [120, "TaskFolders"],
+        [121, "ApnsRegistrations"],
+        [122, "ApnsSessionOwnership"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),

@@ -77,6 +77,13 @@ import * as Projections from "../orchestration-v2/ProjectionStore.ts";
 import * as Projects from "../project/ProjectService.ts";
 import * as Monitor from "../orchestration-v2/AgentMonitorReactor.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- The system APNs case signs locally generated credentials.
+import * as NodeCrypto from "node:crypto";
+import * as NodeHttp2 from "node:http2";
+import * as AuthSessions from "../persistence/AuthSessions.ts";
+import { AuthSessionId } from "@d4research/contracts";
+import * as Apns from "../notifications/Apns.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 const targetId = ThreadId.make("target");
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "chosen" };
@@ -1221,7 +1228,22 @@ it.effect("an existing chat opens while its model is unavailable", () =>
 
 it.effect("system baseline is silent and repeated episodes get new durable claims", () =>
   Effect.gen(function* () {
-    const { service, checks, state } = yield* fixture();
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "apns-system-" });
+    const configLayer = Config.layerTest(process.cwd(), directory);
+    const config = yield* Config.ServerConfig.pipe(Effect.provide(configLayer));
+    const store = yield* Store.D4AgentStore.pipe(
+      Effect.provide(Store.layer.pipe(Layer.provide(configLayer))),
+    );
+    const { service, checks } = yield* fixture(
+      "read-only",
+      true,
+      undefined,
+      store.workspace,
+      true,
+      {},
+      store,
+    );
     yield* Ref.set(checks, [
       {
         id: "root-disk",
@@ -1263,13 +1285,134 @@ it.effect("system baseline is silent and repeated episodes get new durable claim
       { concurrency: 2 },
     );
     assert.equal(claims.filter((entry) => entry.claimed).length, 1);
-    assert.equal((yield* Ref.get(state)).systemClaims.length, 1);
+    assert.equal((yield* store.get).systemClaims.length, 1);
+    const credentials = new TextEncoder().encode(
+      JSON.stringify({
+        privateKey: NodeCrypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+          .privateKey.export({ type: "pkcs8", format: "pem" })
+          .toString(),
+        keyId: "ABCDEFGHIJ",
+        teamId: "CR2PTQ345T",
+      }),
+    );
+    let incoming = Promise.withResolvers<{ stream: NodeHttp2.ServerHttp2Stream; body: string }>();
+    let requestCount = 0;
+    const endpoint = yield* Effect.acquireRelease(
+      Effect.promise(async () => {
+        const server = NodeHttp2.createServer();
+        const sessions = new Set<NodeHttp2.ServerHttp2Session>();
+        server.on("session", (session) => {
+          sessions.add(session);
+          session.on("close", () => sessions.delete(session));
+          session.on("error", () => {});
+        });
+        server.on("stream", (stream) => {
+          requestCount += 1;
+          let body = "";
+          stream.setEncoding("utf8");
+          stream.on("data", (chunk: string) => {
+            body += chunk;
+          });
+          stream.on("end", () => incoming.resolve({ stream, body }));
+        });
+        await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const address = server.address();
+        if (!address || typeof address === "string")
+          throw new Error("Expected a local TCP address.");
+        return { server, sessions, url: `http://127.0.0.1:${address.port}` };
+      }),
+      ({ server, sessions }) =>
+        Effect.promise(async () => {
+          for (const session of sessions) session.destroy();
+          await new Promise<void>((resolve) => server.close(() => resolve()));
+        }),
+    );
+    yield* Effect.gen(function* () {
+      const apns = yield* Apns.Apns;
+      const sessions = yield* AuthSessions.AuthSessionRepository;
+      const sessionId = AuthSessionId.make("push-owner");
+      const issuedAt = yield* DateTime.now;
+      yield* sessions.create({
+        sessionId,
+        subject: "phone",
+        scopes: ["orchestration:read"],
+        method: "bearer-access-token",
+        client: {
+          label: null,
+          ipAddress: null,
+          userAgent: null,
+          deviceType: "mobile",
+          os: null,
+          browser: null,
+        },
+        issuedAt,
+        expiresAt: DateTime.add(issuedAt, { hours: 1 }),
+      });
+      for (const deviceId of ["one", "push-device"])
+        yield* apns.register(
+          {
+            deviceId,
+            deviceToken: (deviceId === "one" ? "ab" : "cd").repeat(32),
+            topic: "ai.dimaggi.d4research.dev",
+            environment: "sandbox",
+            environmentId: "environment-one",
+          },
+          sessionId,
+          ["orchestration:read"],
+        );
+      const sending = yield* apns.sweep.pipe(Effect.forkChild);
+      const request = yield* Effect.promise(() => incoming.promise);
+      assert.equal(requestCount, 1);
+      const persisted = JSON.parse(
+        yield* fs.readFileString(`${config.stateDir}/d4-agent/state.json`),
+      );
+      assert.equal(persisted.systemClaims.length, 2);
+      assert.isFalse(
+        (yield* service.claimSystemAttention({
+          reportKey: episode.reportKey,
+          clientId: "push-device",
+        })).claimed,
+      );
+      const payload = JSON.parse(request.body);
+      assert.equal(payload.aps.alert.title, "System needs attention");
+      assert.equal(payload.body.deepLink, "/settings/thread-preferences");
+      request.stream.respond({ ":status": 429 });
+      request.stream.end(JSON.stringify({ reason: "TooManyRequests" }));
+      yield* Fiber.join(sending);
+      assert.equal((yield* store.get).systemClaims.length, 1);
+      incoming = Promise.withResolvers();
+      const retry = yield* apns.sweep.pipe(Effect.forkChild);
+      const retried = yield* Effect.promise(() => incoming.promise);
+      retried.stream.respond({ ":status": 200 });
+      retried.stream.end();
+      yield* Fiber.join(retry);
+      yield* apns.sweep;
+      assert.equal(requestCount, 2);
+      assert.equal((yield* store.get).systemClaims.length, 2);
+    }).pipe(
+      Effect.provideService(Agent.D4Agent, service),
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(Monitor.AgentMonitorReactor)({ snapshot: Effect.succeed([]) }),
+          Layer.mergeAll(Apns.layer({ endpoint: endpoint.url }), AuthSessions.layer).pipe(
+            Layer.provideMerge(
+              Layer.mergeAll(
+                Sqlite.layerMemory,
+                Layer.mock(ServerSecretStore.ServerSecretStore)({
+                  get: () => Effect.succeed(Option.some(credentials)),
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     yield* TestClock.adjust("6 minutes");
     assert.isFalse(
       (yield* service.claimSystemAttention({ reportKey: episode.reportKey, clientId: "two" }))
         .claimed,
     );
-  }),
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([

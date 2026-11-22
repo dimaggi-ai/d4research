@@ -1,3 +1,4 @@
+import { apnsCommand } from "./cli/apns.ts";
 import { doctorCommand } from "./cli/doctor.ts";
 import { policyCommand } from "./cli/policy.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -59,6 +60,7 @@ export const makeCli = () =>
       serveCommand,
       appCommand,
       pairCommand,
+      apnsCommand,
       authCommand,
       environmentCommand,
       browserCommand,

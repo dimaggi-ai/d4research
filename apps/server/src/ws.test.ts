@@ -1,3 +1,4 @@
+import * as Apns from "./notifications/Apns.ts";
 import * as D4AgentService from "./d4Agent/D4Agent.ts";
 import * as AlmanacService from "./almanac/AlmanacService.ts";
 import * as SecondBrainService from "./second-brain/SecondBrainService.ts";
@@ -972,6 +973,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({}),
   Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
   Layer.mock(AgentMonitor.AgentMonitorReactor)({}),
+  Layer.mock(Apns.Apns)({}),
   Layer.mock(D4AgentService.D4Agent)({}),
   Layer.mock(SecondBrainService.SecondBrainService)({}),
   Layer.mock(AlmanacService.AlmanacService)({}),

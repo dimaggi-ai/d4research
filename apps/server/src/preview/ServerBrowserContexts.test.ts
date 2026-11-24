@@ -330,6 +330,29 @@ describe("ServerBrowserContexts", () => {
     await pool.close();
   });
 
+  it("shows a visible browser with its own identity and scale and reuses its startup tab", async () => {
+    const startup = { isClosed: () => false, close: vi.fn(async () => {}) };
+    const context = makeContext();
+    context.pages.mockReturnValue([startup] as never);
+    launches.persistent.mockResolvedValue(context as unknown as BrowserContext);
+    const pool = new ServerBrowserContexts({ ...options(), visible: true });
+    const opened = await pool.contextFor("default");
+    const [, launch] = launches.persistent.mock.calls[0] as [
+      string,
+      { headless: boolean; args: string[] },
+    ];
+    expect(launch.headless).toBe(false);
+    expect(launch.args.some((arg) => /^--(user-agent|force-device-scale-factor)=/.test(arg))).toBe(
+      false,
+    );
+    // Closing it would quit the browser, which exits with its last window.
+    expect(startup.close).not.toHaveBeenCalled();
+    expect(await pool.newPage(opened)).toBe(startup);
+    await pool.newPage(opened);
+    expect(context.newPage).toHaveBeenCalledOnce();
+    await pool.close();
+  });
+
   it("retries a failed startup on a later request with sandboxing still enabled", async () => {
     const browser = makeBrowser();
     launches.launch

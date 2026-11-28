@@ -30,7 +30,8 @@ interface JsonObject {
 export interface ToolGuardManagedPaths {
   readonly root: string;
   readonly manifest: string;
-  readonly binary: string;
+  // Older installs copied Core here; removing it keeps a stale copy from ever running.
+  readonly legacyBinaryDir: string;
   readonly hook: string;
   readonly agyHook: string;
   readonly profiles: string;
@@ -56,7 +57,7 @@ export function managedToolGuardPaths(
   return {
     root,
     manifest: path.join(root, "manifest.json"),
-    binary: path.join(root, "bin", windows ? "tg.exe" : "tg"),
+    legacyBinaryDir: path.join(root, "bin"),
     hook: path.join(root, "scripts", `t3research-tool-guard-hook${windows ? ".ps1" : ""}`),
     agyHook: path.join(root, "scripts", `t3research-tool-guard-agy-hook${windows ? ".ps1" : ""}`),
     profiles: path.join(root, "profiles"),
@@ -297,9 +298,7 @@ const validateProviderHookConfigs = Effect.fn("validateProviderHookConfigs")(fun
   yield* Effect.forEach(externalToolGuardHookPaths(home, path), readJson, { discard: true });
 });
 
-export const findToolGuardBinary = Effect.fn("findToolGuardBinary")(function* (
-  managedBinary?: string,
-) {
+export const findToolGuardBinary = Effect.fn("findToolGuardBinary")(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
@@ -313,7 +312,6 @@ export const findToolGuardBinary = Effect.fn("findToolGuardBinary")(function* (
     .filter(Boolean)
     .map((entry) => path.join(entry, binaryName));
   const candidates = [
-    managedBinary,
     environment.T3RESEARCH_TOOL_GUARD_BIN,
     ...pathCandidates,
     home ? path.join(home, "workspace", "github", "tool-guard-core", "bin", binaryName) : undefined,
@@ -376,13 +374,23 @@ export const readToolGuardManifest = Effect.fn("readToolGuardManifest")(function
   };
 });
 
+const enableToolGuardRuntime = Effect.fn("enableToolGuardRuntime")(function* (
+  managed: ToolGuardManagedPaths,
+) {
+  const binary = yield* findToolGuardBinary();
+  setToolGuardRuntimeEnabled(true, managed.hook, binary ?? undefined);
+});
+
 export const initializeToolGuardRuntime = Effect.fn("initializeToolGuardRuntime")(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
   const platform = yield* HostProcess.Platform;
   const managed = managedToolGuardPaths(config.stateDir, path, platform);
+  yield* fileSystem.remove(managed.legacyBinaryDir, { recursive: true, force: true });
   const manifest = yield* readToolGuardManifest(managed.manifest);
-  setToolGuardRuntimeEnabled(manifest?.enabled === true, managed.hook);
+  if (manifest?.enabled === true) yield* enableToolGuardRuntime(managed);
+  else setToolGuardRuntimeEnabled(false);
 });
 
 export const manageToolGuard = Effect.fn("manageToolGuard")(
@@ -405,8 +413,7 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
             "An external Tool Guard hook is already configured. Remove it before installing the d4research-managed integration.",
         };
       }
-      const sourceBinary = yield* findToolGuardBinary();
-      if (!sourceBinary) {
+      if (!(yield* findToolGuardBinary())) {
         return {
           ok: false,
           message: `Tool Guard Core was not found. Install it from ${TOOL_GUARD_CORE_URL}/releases or set T3RESEARCH_TOOL_GUARD_BIN, then retry.`,
@@ -422,10 +429,7 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
       if (action === "replace-external" && !externalHookDetected) {
         return { ok: false, message: "No external Tool Guard hook was found to replace." };
       }
-      yield* fileSystem.makeDirectory(path.dirname(managed.binary), { recursive: true });
       yield* fileSystem.makeDirectory(path.dirname(managed.hook), { recursive: true });
-      yield* fileSystem.copyFile(sourceBinary, managed.binary);
-      yield* fileSystem.chmod(managed.binary, 0o755);
       yield* fileSystem.copy(resources.profiles, managed.profiles, { overwrite: true });
       yield* fileSystem.copyFile(
         path.join(
@@ -453,7 +457,7 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
         installedAt,
       });
       yield* setManagedHooksEnabled(true, managed.hook, managed.agyHook);
-      setToolGuardRuntimeEnabled(true, managed.hook);
+      yield* enableToolGuardRuntime(managed);
       const codexWarning = yield* trustManagedCodexHook(managed.hook);
       return {
         ok: true,
@@ -466,7 +470,7 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
     if (action === "enable") {
       yield* writeJson(managed.manifest, { ...manifest, version: 1, enabled: true });
       yield* setManagedHooksEnabled(true, managed.hook, managed.agyHook);
-      setToolGuardRuntimeEnabled(true, managed.hook);
+      yield* enableToolGuardRuntime(managed);
       const codexWarning = yield* trustManagedCodexHook(managed.hook);
       return {
         ok: true,

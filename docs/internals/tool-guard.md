@@ -90,9 +90,12 @@ and pushes, GitHub publishing actions, npm publishes, and privileged Docker use.
 [`http.ts`](../../apps/server/src/http.ts) next to `GET /api/tool-guard/status` and the
 `GET`/`PUT` pair on `/api/tool-guard/policy`.
 
-- **install** copies the detected Core binary, the platform hook wrappers, and the profiles into
-  the environment's d4research data directory (a versioned manifest records `enabled` and
-  `installedAt`), then writes the managed hook entries into the provider configs. Install refuses
+- **install** copies the platform hook wrappers and the profiles into the environment's
+  d4research data directory (a versioned manifest records `enabled` and `installedAt`), then
+  writes the managed hook entries into the provider configs. It never copies Core: the server
+  resolves the system `tg` (`findToolGuardBinary`) at startup and on enable, and passes its
+  absolute path to provider processes as `T3RESEARCH_TOOL_GUARD_BIN`, so replacing that file
+  updates every provider at once. Startup deletes the `bin/` copy that older installs made. Install refuses
   to run while an external (non-managed) Tool Guard hook is present.
 - **replace-external** removes only hook entries identified as Tool Guard from the provider
   configs, preserves unrelated hooks, then installs the managed integration. Removed external

@@ -14,6 +14,7 @@ import {
   type ServerProvider,
 } from "@d4research/contracts";
 import type { ThreadLaunchWorkspaceStrategy } from "../orchestration-v2/ThreadLaunchService.ts";
+import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 
 export function modelAvailability(
   settings: D4AgentSettings,
@@ -65,6 +66,8 @@ export function taskModelAvailability(
   const exhausted = provider.usageLimits?.windows.some(
     (window) =>
       window.usedPercent >= 100 &&
+      windowLimitsModel(window, selection.model) &&
+      (window.modelIds === undefined || window.modelIds.includes(selection.model)) &&
       (window.resetsAt === undefined || Date.parse(window.resetsAt) > now),
   );
   return exhausted ? "provider-unavailable" : null;

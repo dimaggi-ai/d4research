@@ -154,6 +154,32 @@ describe("d4 Agent policies", () => {
       ),
       "provider-unavailable",
     );
+    // A spent allowance scoped to another model (Claude's "Weekly · Fable") leaves this one free.
+    const spentFor = (window: { id: string; modelIds?: string[] }) =>
+      taskModelAvailability(
+        settings,
+        [
+          {
+            ...provider,
+            usageLimits: {
+              checkedAt: "2026-10-28T11:59:00Z",
+              windows: [
+                {
+                  label: "Weekly · Fable",
+                  kind: "weekly",
+                  usedPercent: 100,
+                  resetsAt: "2026-10-30T13:00:00Z",
+                  ...window,
+                },
+              ],
+            },
+          },
+        ],
+        Date.parse("2026-10-28T12:00:00Z"),
+      );
+    assert.equal(spentFor({ id: "seven_day_fable" }), null);
+    assert.equal(spentFor({ id: "weekly", modelIds: ["other"] }), null);
+    assert.equal(spentFor({ id: "seven_day_chosen" }), "provider-unavailable");
   });
   it("refuses providers whose native tool isolation is unsupported", () => {
     for (const driver of ["cursor", "grok", "antigravity", "agy"])

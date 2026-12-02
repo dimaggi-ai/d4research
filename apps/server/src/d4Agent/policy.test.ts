@@ -1,5 +1,6 @@
 import {
   D4_AGENT_PREFIX,
+  D4_AGENT_TOOLS,
   NIA_USER_INSTRUCTIONS,
 } from "@d4research/provider-core/server/d4AgentPolicy";
 import { assert, describe, it } from "@effect/vitest";
@@ -309,6 +310,7 @@ describe("d4 Agent policies", () => {
       isAllowedAgentMcpRequest([{ method: "tools/call", params: { name: "d4_agent_action" } }]),
     );
     for (const name of [
+      "d4_agent_briefing",
       "d4_agent_list",
       "d4_agent_environment",
       "d4_agent_read_host",
@@ -415,6 +417,15 @@ it("Nia instructions require resource-based choices while preserving user contro
   assert.include(D4_AGENT_PREFIX, "Never push, publish, deploy, post externally");
   assert.notInclude(D4_AGENT_PREFIX, "For cancelled or interrupted pipeline runs, draft resume");
   assert.notMatch(D4_AGENT_PREFIX, /switch to (Claude|Codex|Grok|Ollama)/i);
+});
+
+it("Nia is the chief of staff in the main chat and briefs from the briefing tool first", () => {
+  assert.include(D4_AGENT_PREFIX, "chief of staff");
+  assert.include(D4_AGENT_PREFIX, "call d4_agent_briefing first");
+  assert.include(D4_AGENT_PREFIX, "needsYou, pending approval cards, running, recentlyFinished");
+  assert.include(D4_AGENT_PREFIX, "at most three concrete next actions");
+  assert.include(D4_AGENT_PREFIX, "never a cause or outcome");
+  assert.include(D4_AGENT_TOOLS.join(","), "d4_agent_briefing");
 });
 
 it("normal Nia chat instructions stay short and data-bound", () => {

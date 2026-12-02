@@ -12870,6 +12870,7 @@ it("d4 Agent exposes exactly the bounded tools and keeps native capabilities dis
     "d4_agent_pipelines",
     "d4_agent_research",
     "d4_agent_pipeline",
+    "d4_agent_briefing",
     "d4_agent_list",
     "d4_agent_environment",
     "d4_agent_read_tail",

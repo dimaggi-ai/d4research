@@ -3198,11 +3198,16 @@ function ChatViewContent(props: ChatViewProps) {
   };
   const handlePreparedPullRequestThreadStable = useStableCallback(handlePreparedPullRequestThread);
 
+  // Settings already come from the route environment; providers and config must come from
+  // that same environment, never the primary one, or instance ids shared by two environments
+  // collide and one environment's models become unselectable in the other.
+  const routeEnvironment = environmentById.get(environmentId) ?? null;
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
-    : (primaryEnvironment?.serverConfig ?? null);
-  const providerEnvironmentId = (activeThread ? activeEnvironment : primaryEnvironment)
-    ?.environmentId;
+    : (routeEnvironment?.serverConfig ?? primaryEnvironment?.serverConfig ?? null);
+  const providerEnvironmentId = (
+    activeThread ? activeEnvironment : (routeEnvironment ?? primaryEnvironment)
+  )?.environmentId;
   const gitCwd = activeProject
     ? projectScriptCwd({
         project: { cwd: activeProject.workspaceRoot },

@@ -5,7 +5,7 @@ import {
 } from "@d4research/contracts";
 import { useGT } from "gt-react";
 
-import { mergeEnvironmentSettings } from "../../hooks/useSettings";
+import { getClientSettings, mergeEnvironmentSettings } from "../../hooks/useSettings";
 import {
   getCustomModelOptionsByInstance,
   getTextGenerationModelOptionsByInstance,
@@ -65,7 +65,9 @@ export function useScopedModelDisabledReason(
         ? getTextGenerationModelOptionsByInstance
         : getCustomModelOptionsByInstance;
       const options = optionsForInstance(
-        mergeEnvironmentSettings(candidate.settings, settings),
+        // The candidate's own settings plus this client's globals, never another
+        // environment's merged settings: instance ids repeat across environments.
+        mergeEnvironmentSettings(candidate.settings, getClientSettings()),
         providers,
       ).get(instanceId);
       if (

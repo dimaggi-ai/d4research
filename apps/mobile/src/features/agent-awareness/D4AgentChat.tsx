@@ -1,4 +1,5 @@
 import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import { AuthOrchestrationOperateScope } from "@d4research/contracts";
 import { useEnvironmentScope } from "../../state/session";
 import { useThreadRequests } from "../../state/use-selected-thread-requests";
@@ -99,12 +100,10 @@ function taskFailureMessage(
   if (!isD4AgentError(failure)) return "Could not send this message. Your draft is preserved.";
   if (failure.reason === "provider-unavailable") {
     const provider = providers.find((entry) => entry.instanceId === selection.instanceId);
+    // Model-scoped: an exhausted OpenCode Go window does not make a local model out of quota.
     const quotaExhausted =
-      provider?.usageLimits?.windows.some(
-        (window) =>
-          window.usedPercent >= 100 &&
-          (window.resetsAt === undefined || Date.parse(window.resetsAt) > Date.now()),
-      ) === true;
+      provider !== undefined &&
+      exhaustedUsageWindow(provider, Date.now(), selection.model) !== undefined;
     return quotaExhausted
       ? "The selected task provider is out of quota. Choose another task model or try again after the quota resets. Your draft is preserved."
       : "The selected task provider is unavailable or not authenticated. Check the provider connection or choose another task model. Your draft is preserved.";

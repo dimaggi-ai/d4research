@@ -156,6 +156,48 @@ describe("d4 Agent policies", () => {
       "provider-unavailable",
     );
   });
+  it("an exhausted OpenCode Go window blocks Go models but never a local model on the same instance", () => {
+    const openCode: ServerProvider = {
+      ...provider,
+      instanceId: ProviderInstanceId.make("opencode"),
+      driver: ProviderDriverKind.make("opencode"),
+      models: [
+        { slug: "opencode-go/kimi-k2", name: "Kimi K2", isCustom: false, capabilities: null },
+        {
+          slug: "qwen-local/Qwen3.8-Flash-Next:IQ3_S",
+          name: "Qwen local",
+          isCustom: false,
+          capabilities: null,
+        },
+      ],
+      usageLimits: {
+        checkedAt: "2026-10-28T11:59:00Z",
+        windows: [
+          {
+            id: "go_rolling",
+            label: "Go rolling",
+            kind: "session",
+            usedPercent: 100,
+            resetsAt: "2026-10-28T13:00:00Z",
+          },
+        ],
+      },
+    };
+    const now = Date.parse("2026-10-28T12:00:00Z");
+    const withModel = (model: string): D4AgentSettings => ({
+      ...settings,
+      modelSelection: { instanceId: openCode.instanceId, model },
+      taskModelSelection: { instanceId: openCode.instanceId, model },
+    });
+    assert.equal(
+      taskModelAvailability(withModel("qwen-local/Qwen3.8-Flash-Next:IQ3_S"), [openCode], now),
+      null,
+    );
+    assert.equal(
+      taskModelAvailability(withModel("opencode-go/kimi-k2"), [openCode], now),
+      "provider-unavailable",
+    );
+  });
   it("refuses providers whose native tool isolation is unsupported", () => {
     for (const driver of ["cursor", "grok", "antigravity", "agy"])
       assert.equal(

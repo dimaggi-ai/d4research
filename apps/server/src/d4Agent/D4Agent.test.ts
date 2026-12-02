@@ -713,6 +713,82 @@ it.effect(
     }),
 );
 
+it.effect(
+  "briefing groups scoped shells, pending cards, and ignores reports when the monitor is off",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture("ask", true, undefined, "/isolated/d4-agent", false, {
+        projectContexts: { [target.projectId]: "YB", [ProjectId.make("other")]: "Dimaggi" },
+      });
+      yield* Ref.set(f.shells, [
+        { ...target, id: ThreadId.make("running"), status: "running" },
+        { ...target, id: ThreadId.make("failed"), status: "failed" },
+        {
+          ...target,
+          id: ThreadId.make("done"),
+          status: "completed",
+          latestRunId: RunId.make("done-run"),
+          latestRunCompletedAt: now,
+        },
+        {
+          ...target,
+          id: ThreadId.make("sibling"),
+          projectId: ProjectId.make("other"),
+          title: "sibling secret",
+          status: "failed",
+        },
+      ]);
+      yield* f.service.switchContext({ context: "YB" });
+      yield* f.service.requestAction({
+        type: "interrupt",
+        threadId: ThreadId.make("running"),
+      });
+      const briefing = yield* f.service.briefing();
+      assert.equal(briefing.boundContext, "YB");
+      assert.equal(briefing.monitorEnabled, false);
+      assert.deepEqual(
+        briefing.needsYou.map((entry) => entry.threadId),
+        ["failed"],
+      );
+      assert.deepEqual(
+        briefing.running.map((entry) => entry.threadId),
+        ["running"],
+      );
+      assert.deepEqual(
+        briefing.recentlyFinished.map((entry) => entry.threadId),
+        ["done"],
+      );
+      assert.equal(briefing.counts.pendingActions, 1);
+      assert.equal(briefing.pendingActions[0]?.type, "interrupt");
+      assert.notInclude(JSON.stringify(briefing), "sibling secret");
+      yield* Ref.set(f.monitorUpdates, [
+        {
+          threadId: ThreadId.make("running"),
+          revision: 1,
+          report: {
+            schemaVersion: 1,
+            runId: null,
+            attemptId: null,
+            classification: "wedged",
+            reason: "progress_stale",
+            attentionRequired: true,
+            notificationEligible: true,
+            reportKey: "briefing-wedged",
+            observedAt: "1970-01-01T00:00:00Z",
+            runStatus: "running",
+            pendingRequestId: null,
+          },
+        },
+      ]);
+      const offBriefing = yield* f.service.briefing();
+      assert.deepEqual(
+        offBriefing.running.map((entry) => entry.threadId),
+        ["running"],
+      );
+      assert.isEmpty(offBriefing.needsYou.filter((entry) => entry.threadId === "running"));
+    }),
+);
+
 it.effect.each(["read-only", "ask", "act"] as const)(
   "memory proposal permission matrix (%s) never changes vault bytes",
   (mode) =>

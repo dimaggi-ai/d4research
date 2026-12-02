@@ -1408,7 +1408,9 @@ export const layer = Layer.effect(
             config.overviewSources[item.source] === item.context) &&
           Overview.overviewVisible(item, state.brainContext) &&
           item.resolvedAt === null &&
-          item.status !== "acknowledged",
+          item.status !== "acknowledged" &&
+          (item.status !== "snoozed" || (item.snoozedUntil !== null && item.snoozedUntil <= now)) &&
+          (item.expiresAt === undefined || Date.parse(item.expiresAt) > now),
       );
       return buildBriefing({
         now,
@@ -1432,6 +1434,8 @@ export const layer = Layer.effect(
             thread.pendingRuntimeRequest.blocking !== false,
           pendingRequestKind: thread.pendingRuntimeRequest?.kind ?? null,
           hasActionableProposedPlan: thread.hasActionableProposedPlan,
+          hasBackgroundTasks: (thread.pendingBackgroundTasks?.length ?? 0) > 0,
+          hasPendingGuestMessage: (thread.pendingGuestMessageCount ?? 0) > 0,
           settledAt:
             thread.settledAt !== null
               ? DateTime.toEpochMillis(thread.settledAt)
@@ -1442,7 +1446,12 @@ export const layer = Layer.effect(
         })),
         reports,
         pendingActions: state.actions
-          .filter((entry) => entry.status === "pending" && entry.context === state.brainContext)
+          .filter(
+            (entry) =>
+              entry.status === "pending" &&
+              entry.context === state.brainContext &&
+              now - Date.parse(entry.createdAt) < PENDING_ACTION_TTL_MS,
+          )
           .map((entry) => ({ id: entry.id, type: entry.action.type, createdAt: entry.createdAt })),
         overview: {
           critical: overviewItems.filter((item) => item.severity === "critical").length,

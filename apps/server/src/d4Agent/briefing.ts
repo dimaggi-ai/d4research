@@ -15,6 +15,8 @@ export type BriefingThread = {
   readonly hasPendingRequest: boolean;
   readonly pendingRequestKind?: string | null;
   readonly hasActionableProposedPlan: boolean;
+  readonly hasBackgroundTasks?: boolean;
+  readonly hasPendingGuestMessage?: boolean;
   readonly settledAt?: number | null;
   /** Effective snooze (ThreadSettlementService.isSnoozed), computed by the caller. */
   readonly snoozed?: boolean;
@@ -63,8 +65,24 @@ const entry = (thread: BriefingThread, needsReason?: string, report?: BriefingRe
   ...(report === undefined ? {} : { reportClassification: report.classification }),
   updatedAt: iso(thread.updatedAt),
 });
+const STALE_REPORT_SECONDS = 120;
 export function buildBriefing(input: BriefingInput) {
   const byReport = new Map(input.reports.map((report) => [report.threadId, report]));
+  // A fresh report whose runId differs from the parent shell is a subagent rollup; an old one
+  // is a stale pre-completion report from the sweep lag. Neither may label another bucket.
+  const currentReport = (thread: BriefingThread): BriefingReport | undefined => {
+    if (!input.monitorEnabled) return undefined;
+    const report = byReport.get(thread.threadId);
+    if (report === undefined) return undefined;
+    if (
+      report.runId != null &&
+      thread.latestRunId != null &&
+      report.runId !== thread.latestRunId &&
+      (report.ageSeconds ?? 0) > STALE_REPORT_SECONDS
+    )
+      return undefined;
+    return report;
+  };
   const needsYou: ReturnType<typeof entry>[] = [];
   const running: ReturnType<typeof entry>[] = [];
   const recentlyFinished: ReturnType<typeof entry>[] = [];
@@ -82,11 +100,15 @@ export function buildBriefing(input: BriefingInput) {
       snoozedCount += 1;
       continue;
     }
-    const report = byReport.get(thread.threadId);
+    const report = currentReport(thread);
     if (thread.hasPendingRequest) {
       needsYou.push(
         entry(thread, `awaiting your answer (${thread.pendingRequestKind ?? "request"})`, report),
       );
+      continue;
+    }
+    if (thread.hasPendingGuestMessage === true && !settled) {
+      needsYou.push(entry(thread, "guest message waiting to be sent", report));
       continue;
     }
     if (thread.hasActionableProposedPlan && !settled) {
@@ -102,13 +124,13 @@ export function buildBriefing(input: BriefingInput) {
       report.attentionRequired &&
       MONITOR_NEEDS_YOU.has(report.classification) &&
       !settled &&
-      // A report for an older run is stale during the monitor sweep lag.
-      (report.runId == null || thread.latestRunId == null || report.runId === thread.latestRunId)
+      // Stuck/wedged only describe a live run; on a terminal shell they are sweep lag.
+      (!["suspected_stuck", "wedged"].includes(report.classification) || LIVE.has(thread.status))
     ) {
       needsYou.push(entry(thread, `monitor: ${report.classification}`, report));
       continue;
     }
-    if (LIVE.has(thread.status)) {
+    if (LIVE.has(thread.status) || thread.hasBackgroundTasks === true) {
       running.push(entry(thread, undefined, report));
       continue;
     }

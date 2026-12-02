@@ -104,6 +104,86 @@ describe("chief-of-staff briefing", () => {
     assert.equal(JSON.stringify(result).includes("latestVisibleMessage"), false);
   });
 
+  it("handles rollups, stale reports, guest messages, background work, and a disabled monitor", () => {
+    const rollup = buildBriefing({
+      ...base,
+      monitorEnabled: true,
+      threads: [
+        thread({
+          threadId: "parent",
+          status: "completed",
+          latestRunId: "run-parent",
+          latestRunCompletedAt: now - 1000,
+        }),
+      ],
+      reports: [
+        {
+          threadId: "parent",
+          classification: "needs_user",
+          attentionRequired: true,
+          runId: "run-child",
+          ageSeconds: 10,
+        },
+      ],
+    });
+    assert.deepEqual(
+      rollup.needsYou.map((e) => e.threadId),
+      ["parent"],
+    );
+    const stale = buildBriefing({
+      ...base,
+      monitorEnabled: true,
+      threads: [
+        thread({
+          threadId: "done",
+          status: "completed",
+          latestRunId: "run-2",
+          latestRunCompletedAt: now - 1000,
+        }),
+      ],
+      reports: [
+        {
+          threadId: "done",
+          classification: "needs_user",
+          attentionRequired: true,
+          runId: "run-1",
+          ageSeconds: 3600,
+        },
+      ],
+    });
+    assert.deepEqual(
+      stale.recentlyFinished.map((e) => e.threadId),
+      ["done"],
+    );
+    assert.equal(stale.recentlyFinished[0]?.reportClassification, undefined);
+    const misc = buildBriefing({
+      ...base,
+      threads: [
+        thread({ threadId: "guest", hasPendingGuestMessage: true }),
+        thread({ threadId: "bg", status: "completed", hasBackgroundTasks: true }),
+      ],
+    });
+    assert.deepEqual(
+      misc.needsYou.map((e) => e.threadId),
+      ["guest"],
+    );
+    assert.deepEqual(
+      misc.running.map((e) => e.threadId),
+      ["bg"],
+    );
+    const off = buildBriefing({
+      ...base,
+      monitorEnabled: false,
+      threads: [thread({ threadId: "live", status: "running" })],
+      reports: [{ threadId: "live", classification: "wedged", attentionRequired: true }],
+    });
+    assert.deepEqual(
+      off.running.map((e) => e.threadId),
+      ["live"],
+    );
+    assert.isEmpty(off.needsYou);
+  });
+
   it("keeps a settled plan out of needs-you and truncates long titles", () => {
     const result = buildBriefing({
       ...base,

@@ -1,4 +1,5 @@
 import { D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
+import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import {
   canStartProviderTurn,
@@ -62,12 +63,9 @@ export function taskModelAvailability(
   );
   if (availability !== null) return availability;
   const provider = providers.find((entry) => entry.instanceId === selection.instanceId)!;
-  const exhausted = provider.usageLimits?.windows.some(
-    (window) =>
-      window.usedPercent >= 100 &&
-      (window.resetsAt === undefined || Date.parse(window.resetsAt) > now),
-  );
-  return exhausted ? "provider-unavailable" : null;
+  // Quota windows are scoped to the models they serve (shared exhaustedUsageWindow): an
+  // exhausted OpenCode Go window must not block a local model on the same instance.
+  return exhaustedUsageWindow(provider, now, selection.model) ? "provider-unavailable" : null;
 }
 
 export function selectionsEqual(a: ModelSelection, b: ModelSelection): boolean {

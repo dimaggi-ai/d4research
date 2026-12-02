@@ -23,8 +23,9 @@ saving.
 
 ## Nia
 
-Nia is the environment's local system-overview agent. Ask about threads, scheduled work,
-system health, and highlights from configured local sources.
+Nia is the environment's chief of staff in the main chat. Ask for a briefing on all
+sessions, what needs you, what is running, or what finished. Nia can also report on
+scheduled work, system health, and highlights from configured local sources.
 
 In web or desktop Settings → General, select an environment and open **Nia**.
 On iPhone or iPad, use Settings → Nia and threads. Settings are shared

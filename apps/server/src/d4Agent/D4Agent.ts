@@ -4,6 +4,8 @@ import * as NiaRequestRecovery from "./NiaRequestRecovery.ts";
 import { providerDecisionContext } from "./providerContext.ts";
 import * as OverviewThreads from "./OverviewThreads.ts";
 import * as Overview from "./overview.ts";
+import { buildBriefing, type D4Briefing } from "./briefing.ts";
+import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as OverviewInbox from "./OverviewInbox.ts";
 import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as SessionManager from "../orchestration-v2/ProviderSessionManager.ts";
@@ -189,6 +191,7 @@ export class D4Agent extends Context.Service<
       action: D4AgentAction,
       note?: D4AgentActionNote,
     ) => Effect.Effect<D4AgentActionRecord, D4AgentError>;
+    readonly briefing: () => Effect.Effect<D4Briefing, D4AgentError>;
     readonly list: () => Effect.Effect<
       {
         readonly counts: Record<string, number>;
@@ -1376,6 +1379,77 @@ export const layer = Layer.effect(
         })),
         omittedThreads: Math.max(0, topLevel.length - 200),
       };
+    });
+    const briefing = Effect.fn("D4Agent.briefing")(function* () {
+      const { state, config } = yield* bound();
+      const allSettings = yield* settingsService.getSettings.pipe(Effect.mapError(storageError));
+      const now = yield* Clock.currentTimeMillis;
+      const visible = (yield* scopedThreads()).filter(
+        (thread) =>
+          thread.deletedAt === null &&
+          thread.archivedAt === null &&
+          thread.id !== state.threadId &&
+          thread.lineage.relationshipToParent !== "subagent" &&
+          thread.lineage.sideChat !== true,
+      );
+      const visibleIds = new Set(visible.map((thread) => thread.id));
+      const reports = (yield* monitor.snapshot.pipe(Effect.mapError(threadError)))
+        .filter((update) => visibleIds.has(update.threadId) && update.report !== null)
+        .map((update) => ({
+          threadId: String(update.threadId),
+          classification: update.report!.classification,
+          attentionRequired: update.report!.attentionRequired,
+          runId: update.report!.runId === null ? null : String(update.report!.runId),
+          ageSeconds: Math.max(0, Math.floor((now - Date.parse(update.report!.observedAt)) / 1000)),
+        }));
+      const overviewItems = (state.overviewItems ?? []).filter(
+        (item) =>
+          (["threads", "scheduled", "system", "cto"].includes(item.source) ||
+            config.overviewSources[item.source] === item.context) &&
+          Overview.overviewVisible(item, state.brainContext) &&
+          item.resolvedAt === null &&
+          item.status !== "acknowledged",
+      );
+      return buildBriefing({
+        now,
+        boundContext: state.brainContext,
+        monitorEnabled: allSettings.agentMonitor.enabled,
+        threads: visible.map((thread) => ({
+          threadId: String(thread.id),
+          title: thread.title,
+          status: thread.status,
+          projectId: String(thread.projectId),
+          context: config.projectContexts[thread.projectId] ?? "Global",
+          updatedAt: DateTime.toEpochMillis(thread.updatedAt),
+          latestRunCompletedAt:
+            thread.latestRunCompletedAt == null
+              ? null
+              : DateTime.toEpochMillis(thread.latestRunCompletedAt),
+          latestRunId: thread.latestRunId === null ? null : String(thread.latestRunId),
+          hasPendingRequest:
+            thread.pendingRuntimeRequest !== null &&
+            thread.pendingRuntimeRequest.kind !== "dynamic_tool_call" &&
+            thread.pendingRuntimeRequest.blocking !== false,
+          pendingRequestKind: thread.pendingRuntimeRequest?.kind ?? null,
+          hasActionableProposedPlan: thread.hasActionableProposedPlan,
+          settledAt:
+            thread.settledAt !== null
+              ? DateTime.toEpochMillis(thread.settledAt)
+              : thread.settledOverride === "settled"
+                ? DateTime.toEpochMillis(thread.updatedAt)
+                : null,
+          snoozed: isSnoozed(thread, now),
+        })),
+        reports,
+        pendingActions: state.actions
+          .filter((entry) => entry.status === "pending" && entry.context === state.brainContext)
+          .map((entry) => ({ id: entry.id, type: entry.action.type, createdAt: entry.createdAt })),
+        overview: {
+          critical: overviewItems.filter((item) => item.severity === "critical").length,
+          attention: overviewItems.filter((item) => item.severity === "attention").length,
+          info: overviewItems.filter((item) => item.severity === "info").length,
+        },
+      });
     });
     const environment = Effect.fn("D4Agent.environment")(function* () {
       const { state, config } = yield* bound();
@@ -4468,6 +4542,7 @@ export const layer = Layer.effect(
         withDocumentText(requestAction(action, note)),
       ),
       tasks,
+      briefing: Effect.fn("D4Agent.briefing")(() => lock.withPermits(1)(briefing())),
       list: Effect.fn("D4Agent.list")(() => lock.withPermits(1)(list())),
       environment: Effect.fn("D4Agent.environment")(() => lock.withPermits(1)(environment())),
       systemHealth: Effect.fn("D4Agent.systemHealth")(() =>

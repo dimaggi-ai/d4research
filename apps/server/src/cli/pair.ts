@@ -8,9 +8,7 @@ import {
 import { resolveWorktreeT3Home } from "@d4research/shared/devHome";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { formatHostForUrl, isWildcardHost } from "@d4research/shared/hostClassification";
-import { DEFAULT_SIGNAL_EXPORT } from "@d4research/shared/observability";
 import { buildPairingAppLink } from "@d4research/shared/remote";
-import * as OtelEnvironment from "@d4research/shared/otelEnvironment";
 import {
   buildTailscaleHttpsBaseUrl,
   DEFAULT_TAILSCALE_SERVE_PORT,
@@ -362,13 +360,6 @@ const makePairServerConfig = Effect.fn(function* (input: {
     traceBatchWindowMs: 1_000,
     traceMaxBytes: 10 * 1024 * 1024,
     traceMaxFiles: 10,
-    otlpTracesUrl: undefined,
-    otlpMetricsUrl: undefined,
-    otlpLogsUrl: undefined,
-    otlpTracesExport: DEFAULT_SIGNAL_EXPORT,
-    otlpMetricsExport: DEFAULT_SIGNAL_EXPORT,
-    otlpLogsExport: DEFAULT_SIGNAL_EXPORT,
-    otelEnvironment: OtelEnvironment.none,
     mode: "web",
     port: state.port,
     host: state.host,

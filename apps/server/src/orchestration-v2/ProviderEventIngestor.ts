@@ -8,12 +8,6 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type ModelSelection,
-  type OrchestrationV2Actor,
-  type OrchestrationV2CreationSource,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2RunAttempt,
-  type ProviderInteractionMode,
-  type RuntimeMode,
   ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
@@ -86,65 +80,6 @@ export const ProviderEventIngestorV2Error = Schema.Union([
   ProviderEventPublishError,
 ]);
 export type ProviderEventIngestorV2Error = typeof ProviderEventIngestorV2Error.Type;
-
-// Optional local observation only; the fork has no hosted telemetry layer.
-/**
- * Where the run's starting message came from. Most turns start without a
- * person (provider continuations, agent sends, delegated subagents), so
- * reports need this to tell user turns apart.
- */
-export interface ProviderTurnOrigin {
-  readonly createdBy: OrchestrationV2Actor;
-  readonly creationSource: OrchestrationV2CreationSource;
-  readonly scheduled: boolean;
-  readonly subagent: boolean;
-}
-
-/** What started this provider turn inside its run. */
-export type ProviderTurnSegment =
-  | OrchestrationV2RunAttempt["reason"]
-  | "continuation"
-  | "native_child";
-
-export interface ProviderTurnAnalyticsContext {
-  readonly runId?: RunId;
-  readonly modelSelection: ModelSelection;
-  readonly runtimeMode?: RuntimeMode;
-  readonly interactionMode?: ProviderInteractionMode;
-  readonly origin?: ProviderTurnOrigin;
-  readonly segment?: ProviderTurnSegment;
-  readonly restartContinuation?: boolean;
-}
-
-export interface ProviderTurnReport {
-  readonly driver: string;
-  readonly providerTurn: OrchestrationV2ProviderTurn;
-  readonly context?: ProviderTurnAnalyticsContext;
-}
-
-export interface RunSettledReport {
-  readonly runId: RunId;
-  readonly status: OrchestrationV2ProviderTurn["status"];
-  readonly completedAt: DateTime.Utc;
-  // Run-owned children were still open when the run settled; their later turns are not added.
-  readonly childrenRunning: boolean;
-}
-
-export class ProviderTurnAnalytics extends Context.Reference<{
-  readonly runStarted: (input: {
-    readonly runId: RunId;
-    readonly driver: string;
-    readonly context: ProviderTurnAnalyticsContext;
-  }) => Effect.Effect<void>;
-  readonly turnCompleted: (report: ProviderTurnReport) => Effect.Effect<void>;
-  readonly runSettled: (report: RunSettledReport) => Effect.Effect<void>;
-}>("d4research/orchestration-v2/ProviderTurnAnalytics", {
-  defaultValue: () => ({
-    runStarted: () => Effect.void,
-    turnCompleted: () => Effect.void,
-    runSettled: () => Effect.void,
-  }),
-}) {}
 
 type TodoListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
 
@@ -263,7 +198,6 @@ export interface ProviderEventIngestInput {
   readonly nodeId?: NodeId;
   readonly rawEventId?: RawEventId;
   readonly event: ProviderAdapter.ProviderAdapterV2Event;
-  readonly analyticsContext?: ProviderTurnAnalyticsContext;
 }
 
 export interface ProviderEventIngestorV2Shape {
@@ -315,12 +249,10 @@ export const layer: Layer.Layer<
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
-    const analytics = yield* ProviderTurnAnalytics;
     const agentScope = yield* AgentScope;
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const usageLimitResets = yield* UsageLimitResetFallback;
     const scope = yield* Effect.scope;
-    const completedTurnAnalytics = new Set<string>();
 
     const makeDomainEvent =
       /* This helper runs for individual orchestration events; the enclosing operation owns the span. */
@@ -923,34 +855,6 @@ export const layer: Layer.Layer<
                           }),
                       ),
                     ),
-              ),
-              Effect.tap((storedEvents) =>
-                Effect.gen(function* () {
-                  if (storedEvents.length === 0 || input.event.type !== "provider_turn.updated")
-                    return;
-                  const providerTurn = input.event.providerTurn;
-                  if (
-                    providerTurn.status !== "completed" &&
-                    providerTurn.status !== "failed" &&
-                    providerTurn.status !== "interrupted" &&
-                    providerTurn.status !== "cancelled"
-                  )
-                    return;
-                  const key = `${input.providerInstanceId}:${providerTurn.id}`;
-                  if (completedTurnAnalytics.has(key)) return;
-                  completedTurnAnalytics.add(key);
-                  if (completedTurnAnalytics.size > 4096) {
-                    const oldest = completedTurnAnalytics.values().next().value;
-                    if (oldest !== undefined) completedTurnAnalytics.delete(oldest);
-                  }
-                  yield* analytics.turnCompleted({
-                    driver: input.event.driver,
-                    providerTurn,
-                    ...(input.analyticsContext === undefined
-                      ? {}
-                      : { context: input.analyticsContext }),
-                  });
-                }),
               ),
               (effect) =>
                 input.event.type === "app_thread.created"

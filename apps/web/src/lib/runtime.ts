@@ -6,13 +6,11 @@ import * as Socket from "effect/socket/Socket";
 import { layerRemoteHttpClient } from "@d4research/client-runtime/rpc";
 import * as PrimaryEnvironmentHttpClient from "../environments/primary/httpClient";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
-import * as ClientTracer from "../observability/clientTracer";
 import { cryptoLayer } from "../connection/crypto";
 
 const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
 type RuntimeLayerSource =
   | typeof layerHttpClient
-  | typeof ClientTracer.layer
   | typeof cryptoLayer
   | typeof Socket.layerWebSocketConstructorGlobal;
 
@@ -39,7 +37,6 @@ export function __setPrimaryHttpRunnerForTests(runner?: PrimaryHttpEffectRunner)
 
 const runtimeLayer = Layer.mergeAll(
   layerHttpClient,
-  ClientTracer.layer,
   cryptoLayer,
   Socket.layerWebSocketConstructorGlobal,
 );

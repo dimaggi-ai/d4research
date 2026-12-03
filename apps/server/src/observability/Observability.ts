@@ -1,8 +1,5 @@
 import * as HttpObservability from "@d4research/shared/httpObservability";
 import { makeLocalFileTracer, makeTraceSink } from "@d4research/shared/observability";
-import * as SharedObservability from "@d4research/shared/observability";
-import * as OtelEnvironment from "@d4research/shared/otelEnvironment";
-import * as OtlpExporter from "effect/observability/OtlpExporter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
@@ -19,10 +16,6 @@ export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
 
-    const traces = config.otlpTracesExport;
-    // The trace serializer stays in the returned context because the browser
-    // trace forwarder exports on the same signal.
-    const layerSerialization = SharedObservability.layerOtlpSerialization(traces.protocol);
     const attribution = yield* ResourceAttribution.ResourceAttribution;
 
     const layerTraceReferences = Layer.mergeAll(
@@ -65,18 +58,8 @@ export const layer = Layer.unwrap(
           BrowserTraceCollector.layer(sink),
         );
       }),
-    ).pipe(Layer.provide(OtlpExporter.layerFlusher), Layer.provideMerge(layerSerialization));
-
-    // Logged once the server's loggers are installed, so the warnings use them.
-    const layerOtelWarnings = Layer.effectDiscard(
-      Effect.forEach(config.otelEnvironment.warnings, (warning) => Effect.logWarning(warning)),
     );
 
-    return layerOtelWarnings.pipe(
-      Layer.provideMerge(Layer.mergeAll(ServerLogger.layer, layerTraceReferences, layerTracer)),
-      Layer.provide(
-        OtelEnvironment.layerResourceAttributes(config.otelEnvironment.resourceAttributes),
-      ),
-    );
+    return Layer.mergeAll(ServerLogger.layer, layerTraceReferences, layerTracer);
   }),
 );

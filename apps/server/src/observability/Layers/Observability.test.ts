@@ -10,21 +10,14 @@ import * as ServerConfig from "../../config.ts";
 import * as ResourceAttribution from "../../resourceTelemetry/ResourceAttribution.ts";
 import { layer } from "../Observability.ts";
 
-it.effect("keeps diagnostics local even with legacy external exporter settings", () =>
+it.effect("keeps diagnostics local", () =>
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     const fs = yield* FileSystem.FileSystem;
     const fetchFn = vi.fn<typeof fetch>();
     fetchFn.mockResolvedValue(new Response(null, { status: 204 }));
-    const legacyConfig = ServerConfig.layer({
-      ...config,
-      otlpTracesUrl: "https://collector.example.test/v1/traces",
-      otlpMetricsUrl: "https://collector.example.test/v1/metrics",
-      otlpTracesExport: { ...config.otlpTracesExport, exportIntervalMs: 1 },
-      otlpMetricsExport: { ...config.otlpMetricsExport, exportIntervalMs: 1 },
-    });
     const observability = layer.pipe(
-      Layer.provide(legacyConfig),
+      Layer.provide(ServerConfig.layer(config)),
       Layer.provide(ResourceAttribution.layer),
       Layer.provide(
         FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetchFn))),

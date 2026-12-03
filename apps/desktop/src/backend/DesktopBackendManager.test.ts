@@ -68,11 +68,10 @@ const baseConfig: DesktopBackendManager.DesktopBackendStartConfig = {
   preflightFailure: Option.none(),
 };
 
-const configWithObservability: DesktopBackendBootstrapValue = {
+const configWithTelemetryFd: DesktopBackendBootstrapValue = {
   ...baseConfig.bootstrap,
   tailscaleServeEnabled: true,
   desktopTelemetryFd: 4,
-  otlpTracesUrl: "http://127.0.0.1:4318/v1/traces",
 };
 
 function makeProcess(options?: {
@@ -312,7 +311,7 @@ describe("DesktopBackendManager", () => {
       const instance = yield* makeTestInstance({
         config: {
           ...baseConfig,
-          bootstrap: configWithObservability,
+          bootstrap: configWithTelemetryFd,
         },
         spawnerLayer: layerSpawner,
         desktopTelemetryStream: Stream.encodeText(
@@ -350,7 +349,7 @@ describe("DesktopBackendManager", () => {
         5_000,
       );
 
-      assert.deepEqual(yield* decodeBootstrap(bootstrapJson), configWithObservability);
+      assert.deepEqual(yield* decodeBootstrap(bootstrapJson), configWithTelemetryFd);
       assert.equal(
         telemetryJson,
         '{"version":1,"type":"desktopTelemetryHello","electronPid":123}\n',

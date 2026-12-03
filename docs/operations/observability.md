@@ -137,9 +137,9 @@ Provider event NDJSON files still exist for provider runtime streams. Those are 
 
 ## Run The Server In Instrumented Mode
 
-Diagnostics stay on the environment you connect to. Browser spans are sent to that environment's
-local trace collector, not an external analytics service. Legacy `T3CODE_OTLP_*` configuration and
-saved exporter URLs no longer enable exports. Provider CLIs are separate processes; their own
+Diagnostics stay on the environment you connect to. d4research has no exporter for an external
+collector or analytics service. It ignores `T3CODE_OTLP_*` and `OTEL_*` variables and exporter
+URLs saved by earlier versions. Provider CLIs are separate processes; their own
 telemetry settings are outside this guarantee.
 
 ### Local Traces
@@ -337,14 +337,7 @@ Use traces when the question is:
 ### "Why do I have spans locally but nothing in Grafana?"
 
 d4research does not export traces to Grafana or another external collector. Inspect the local
-NDJSON file. Setting legacy `T3CODE_OTLP_*` variables does not enable remote export.
-
-If metrics arrive but logs or traces have gaps, read `t3_otlp_export_attempt_failures_total` by
-`signal` and `reason` (`status_<code>`, `transport`, `encode`). The exporter drops a batch once it
-fails (transport errors and 408, 429, 500, 502, 503 and 504 after 3 retries; other statuses and
-encoding at once) and then drops that signal for 60 s, logging it only at Debug, so at the default
-log level this counter is the only record. Every retry counts, so one dropped batch reads as up to
-four.
+NDJSON file. d4research ignores `T3CODE_OTLP_*` and `OTEL_*` variables.
 
 ## How To Think About Adding Tracing To Future Code
 

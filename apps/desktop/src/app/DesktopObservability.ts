@@ -1,6 +1,5 @@
 import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@d4research/contracts";
 import { makeLocalFileTracer, makeTraceSink } from "@d4research/shared/observability";
-import * as OtelEnvironment from "@d4research/shared/otelEnvironment";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -524,8 +523,6 @@ const layerBackendOutputLogFactory = Layer.effect(
 const layerTelemetry = Layer.unwrap(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    // Telemetry stays on this machine: the fork ships no OTLP exporters.
-    const otel = yield* OtelEnvironment.load;
     const layerLogger = Logger.layer([Logger.consolePretty(), Logger.tracerLogger], {
       mergeWithExisting: false,
     });
@@ -553,15 +550,7 @@ const layerTelemetry = Layer.unwrap(
       }),
     );
 
-    // Logged once the loggers above are installed, so the warnings use them.
-    const layerOtelWarnings = Layer.effectDiscard(
-      Effect.forEach(otel.warnings, (warning) => Effect.logWarning(warning)),
-    );
-
-    return layerOtelWarnings.pipe(
-      Layer.provideMerge(Layer.mergeAll(layerLogger, layerTracer)),
-      Layer.provide(OtelEnvironment.layerResourceAttributes(otel.resourceAttributes)),
-    );
+    return Layer.mergeAll(layerLogger, layerTracer);
   }),
 );
 

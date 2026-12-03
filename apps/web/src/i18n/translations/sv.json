@@ -11082,7 +11082,6 @@
   "a5f1fe10ef6373fd": "Ange en HTTP- eller HTTPS-slutpunkt, eller lämna tomt för att inaktivera export.",
   "5b928a84a624e831": "Körs: {url}",
   "b07718fe86a16cc6": "Körning: inaktiverad",
-  "6d0831556a517821": "Skicka spårningar, mätvärden och loggar till en OTLP HTTP-mottagare. Starta om servern för att tillämpa. Miljövariabler åsidosätter de här inställningarna.",
   "f7c3ae7a79ede728": "Testa",
   "b93d2ec53e944576": [
     "Körs: ",
@@ -11846,7 +11845,6 @@
   "6310b97b04ef239f": "Välkomstsida",
   "df9fa3a9cb004b9b": "introduktion konfiguration första start kom igång agenter importera projekt",
   "3188bc3b3c4508bc": "Integritetspolicy",
-  "82136480255a5106": "OTel OTLP telemetri export slutpunkter loggar spår mätvärden Grafana",
   "659d081051faf7ff": "loggar spår processer resurshistorik fel spans cpu minne",
   "f537f91e1ee41d47": "kortkommandon snabbtangenter kommandon tangentbindningar json",
   "1ba01e7ceed64b95": "fönster fånga skärmbild",

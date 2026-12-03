@@ -11075,7 +11075,6 @@
   "a5f1fe10ef6373fd": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
   "5b928a84a624e831": "Aktiv: {url}",
   "b07718fe86a16cc6": "Laufend: Deaktiviert",
-  "6d0831556a517821": "Traces, Metriken und Logs an einen OTLP-HTTP-Empfänger senden. Starte den Server neu, um es anzuwenden. Umgebungsvariablen überschreiben diese Einstellungen.",
   "f7c3ae7a79ede728": "Testen",
   "b93d2ec53e944576": [
     "Aktiv: ",
@@ -11840,7 +11839,6 @@
   "6310b97b04ef239f": "Willkommensseite",
   "df9fa3a9cb004b9b": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "3188bc3b3c4508bc": "Datenschutzerklärung",
-  "82136480255a5106": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "659d081051faf7ff": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
   "f537f91e1ee41d47": "tastenkürzel hotkeys befehle tastenzuweisungen json",
   "1ba01e7ceed64b95": "fenster aufnahme bildschirmfoto",

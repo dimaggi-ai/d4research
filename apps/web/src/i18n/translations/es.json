@@ -11069,7 +11069,6 @@
   "a5f1fe10ef6373fd": "Introduce un endpoint HTTP o HTTPS, o déjalo vacío para desactivar la exportación.",
   "5b928a84a624e831": "En ejecución: {url}",
   "b07718fe86a16cc6": "En ejecución: desactivado",
-  "6d0831556a517821": "Envía trazas, métricas y registros a un receptor OTLP HTTP. Reinicia el servidor para aplicarlo. Las variables de entorno anulan estos ajustes.",
   "f7c3ae7a79ede728": "Probar",
   "b93d2ec53e944576": [
     "En ejecución: ",
@@ -11833,7 +11832,6 @@
   "6310b97b04ef239f": "Página de bienvenida",
   "df9fa3a9cb004b9b": "bienvenida configuración primer inicio primeros pasos agentes importar proyectos",
   "3188bc3b3c4508bc": "Política de privacidad",
-  "82136480255a5106": "OTel OTLP telemetría exportar endpoints registros trazas métricas Grafana",
   "659d081051faf7ff": "registros trazas procesos historial de recursos fallos spans cpu memoria",
   "f537f91e1ee41d47": "atajos de teclado teclas rápidas comandos combinaciones json",
   "1ba01e7ceed64b95": "ventana captura captura de pantalla",

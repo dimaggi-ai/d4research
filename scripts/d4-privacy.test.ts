@@ -37,12 +37,8 @@ it("keeps product source and manifests free of tracking SDKs and external trace 
       const source = await NodeFSP.readFile(NodePath.join(repoRoot, root, file), "utf8");
       const tracking =
         /(?:@clerk\/|AnalyticsService|collects anonymous usage data|@sentry\/|posthog-js|posthog-node|@segment\/analytics|mixpanel-browser|@amplitude\/analytics|@vercel\/analytics|googletagmanager\.com|google-analytics\.com|api\.axiom\.co|navigator\.sendBeacon\s*\()/i;
-      // The browser sends diagnostic spans only to its paired environment, never a vendor.
       const externalExporter = /Otlp(?:Tracer|Metrics|Logger)\.(?:make|layer)\s*\(/;
-      if (
-        tracking.test(source) ||
-        (externalExporter.test(source) && file !== "web/src/observability/clientTracing.ts")
-      )
+      if (tracking.test(source) || externalExporter.test(source))
         violations.push(`${root}/${file}`);
     }
   }

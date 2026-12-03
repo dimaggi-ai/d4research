@@ -1,5 +1,7 @@
 import {
+  D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   type D4AgentTranscriptEntry,
+  isD4OverviewSilentReply,
   type D4BrainContext,
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
@@ -9,13 +11,42 @@ import {
 import { formatThreadLink } from "@d4research/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 
-export function appendNiaSystemNotices(
+// An Overview heartbeat turn shows only Nia's finished last reply, and nothing when that reply is
+// the silent marker: its prompt, its work and its earlier narration never reach the chat.
+function withoutHeartbeatTrace(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
+  const lastReply = new Map<string, TurnItemId | null>();
+  for (const { item } of items)
+    if (
+      item.type === "user_message" &&
+      item.runId !== null &&
+      item.messageId.startsWith(D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX)
+    )
+      lastReply.set(item.runId, null);
+  if (lastReply.size === 0) return items;
+  for (const { item } of items)
+    if (item.type === "assistant_message" && item.runId !== null && lastReply.has(item.runId))
+      lastReply.set(item.runId, item.id);
+  return items.filter(
+    ({ item }) =>
+      item.runId === null ||
+      !lastReply.has(item.runId) ||
+      (item.type === "assistant_message" &&
+        lastReply.get(item.runId) === item.id &&
+        !item.streaming &&
+        !isD4OverviewSilentReply(item.text)),
+  );
+}
+
+export function appendNiaSystemNotices(
+  allItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   transcript: ReadonlyArray<D4AgentTranscriptEntry>,
   environmentId: EnvironmentId,
   threadId: ThreadId,
   context: D4BrainContext,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
+  const items = withoutHeartbeatTrace(allItems);
   const ids = new Set(items.flatMap((row) => [row.item.id, row.sourceItemId]));
   const notices = transcript.filter(
     (entry) =>

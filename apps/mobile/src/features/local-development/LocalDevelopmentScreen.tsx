@@ -391,7 +391,7 @@ export function LocalDevelopmentScreen() {
               }}
               className="p-3"
             >
-              <Text className={filePath === path ? "text-accent-foreground" : "text-foreground"}>
+              <Text className={filePath === path ? "text-primary-text" : "text-foreground"}>
                 {filePath}
               </Text>
             </Pressable>
@@ -674,7 +674,7 @@ function Field(props: {
         multiline={props.multiline}
         autoCapitalize="none"
         autoCorrect={false}
-        className="rounded-lg border border-border bg-surface p-3 text-foreground"
+        className="rounded-lg border border-border bg-card p-3 text-foreground"
         style={props.multiline ? { minHeight: 140, textAlignVertical: "top" } : undefined}
       />
     </View>

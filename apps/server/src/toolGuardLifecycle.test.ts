@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
@@ -39,7 +40,7 @@ describe("Tool Guard hook configuration", () => {
 
   it("builds native managed paths and hook commands for Windows", () => {
     const paths = managedToolGuardPaths("C:\\state", NodePath.win32, "win32");
-    expect(paths.binary).toBe("C:\\state\\tool-guard\\integration\\bin\\tg.exe");
+    expect(paths.legacyBinaryDir).toBe("C:\\state\\tool-guard\\integration\\bin");
     expect(paths.hook).toBe(
       "C:\\state\\tool-guard\\integration\\scripts\\t3research-tool-guard-hook.ps1",
     );
@@ -182,6 +183,16 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
       expect(yield* Effect.promise(() => NodeFSP.readFile(managed.manifest, "utf8"))).toContain(
         '"enabled": true',
       );
+      // Core runs from its system location, never from a private copy, so a tg update applies.
+      expect(toolGuardEnvironment({}, "auto").T3RESEARCH_TOOL_GUARD_BIN).toBe(binary);
+      expect(
+        yield* Effect.promise(() =>
+          NodeFSP.access(managed.legacyBinaryDir).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      ).toBe(false);
       expect(
         yield* Effect.promise(() =>
           NodeFSP.readFile(NodePath.join(home, ".claude/settings.json"), "utf8"),

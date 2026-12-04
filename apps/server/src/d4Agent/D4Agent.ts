@@ -173,6 +173,9 @@ export class D4Agent extends Context.Service<
       context?: D4BrainContext;
       operation: "status" | "brief";
     }) => Effect.Effect<unknown, D4AgentError>;
+    readonly releaseSystemAttention: (
+      input: D4AgentClaimSystemAttentionInput,
+    ) => Effect.Effect<void, D4AgentError>;
     readonly claimSystemAttention: (
       input: D4AgentClaimSystemAttentionInput,
     ) => Effect.Effect<{ readonly claimed: boolean }, D4AgentError>;
@@ -1595,17 +1598,17 @@ export const layer = Layer.effect(
     const claimSystemAttention = (input: D4AgentClaimSystemAttentionInput) =>
       lock.withPermits(1)(
         Effect.gen(function* () {
+          const previous = yield* store.get;
+          if (
+            previous.systemClaims.some(
+              (entry) => entry.clientId === input.clientId && entry.reportKey === input.reportKey,
+            )
+          )
+            return { claimed: false };
           const checks = yield* systemHealth();
           if (
             !checks.some(
               (entry) => entry.reportKey === input.reportKey && entry.notificationEligible,
-            )
-          )
-            return { claimed: false };
-          const state = yield* store.get;
-          if (
-            state.systemClaims.some(
-              (entry) => entry.clientId === input.clientId && entry.reportKey === input.reportKey,
             )
           )
             return { claimed: false };
@@ -1617,6 +1620,17 @@ export const layer = Layer.effect(
           return { claimed: true };
         }),
       );
+    const releaseSystemAttention = Effect.fn("D4Agent.releaseSystemAttention")(
+      (input: D4AgentClaimSystemAttentionInput) =>
+        lock.withPermits(1)(
+          store.update((value) => ({
+            ...value,
+            systemClaims: value.systemClaims.filter(
+              (entry) => entry.clientId !== input.clientId || entry.reportKey !== input.reportKey,
+            ),
+          })),
+        ),
+    );
     const captureUsage = usageLock.withPermits(1)(
       Effect.gen(function* () {
         const state = yield* store.get;
@@ -4554,6 +4568,7 @@ export const layer = Layer.effect(
       ),
       getState,
       claimSystemAttention,
+      releaseSystemAttention,
       ensureThread: Effect.fn("D4Agent.ensureThread")(() =>
         lock.withPermits(1)(ensure(undefined, true)),
       ),

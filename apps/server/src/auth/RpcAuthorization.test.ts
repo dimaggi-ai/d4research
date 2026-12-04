@@ -1020,9 +1020,14 @@ it.effect("requires settings-write before any memory mutation handler", () =>
 );
 
 it("allows read access for durable monitor delivery claims", () => {
-  expect(requiredScopeForRpcMethod(WS_METHODS.agentMonitorClaimAttention)).toBe(
-    AuthOrchestrationReadScope,
-  );
+  for (const method of [
+    WS_METHODS.agentMonitorClaimAttention,
+    WS_METHODS.apnsRegisterDevice,
+    WS_METHODS.apnsUnregisterDevice,
+    WS_METHODS.apnsGetStatus,
+  ]) {
+    expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationReadScope);
+  }
 });
 
 it.effect(

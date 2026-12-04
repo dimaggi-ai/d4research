@@ -1615,6 +1615,14 @@ export function createServerEnvironmentAtoms<R, E>(
       onSettled: ({ environmentId }, registry) =>
         Effect.sync(() => registry.refresh(d4AgentState({ environmentId, input: {} }))),
     }),
+    registerApnsDevice: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:register-apns-device",
+      tag: WS_METHODS.apnsRegisterDevice,
+    }),
+    unregisterApnsDevice: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:unregister-apns-device",
+      tag: WS_METHODS.apnsUnregisterDevice,
+    }),
     claimMonitorAttention: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:claim-monitor-attention",
       tag: WS_METHODS.agentMonitorClaimAttention,

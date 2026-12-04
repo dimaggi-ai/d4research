@@ -1471,6 +1471,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     }
   }
 
+  /* The strip paints its own glass: the card's glass stops at the card, so a strip taller than
+     one row never exposes a full-width band of the card's surface below it. */
   .chat-composer-context-strip {
     position: relative;
     isolation: isolate;
@@ -1485,7 +1487,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
             rgb(0 0 0 / 18%) 1rem,
             transparent calc(1rem + 10px)
           ),
-          rgb(255 255 255 / 2%);
+          linear-gradient(rgb(255 255 255 / 2%), rgb(255 255 255 / 2%)),
+          color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent);
         box-shadow: 0 14px 32px -18px rgb(0 0 0 / 75%);
       }
     }
@@ -1497,6 +1500,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     inset: 0;
     border: 1px solid var(--chat-composer-outline);
     border-radius: 0 0 16px 16px;
+    background: color-mix(
+      in srgb,
+      var(--chat-composer-glass-surface) var(--glass-opacity),
+      transparent
+    );
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     /* Start the strip outline exactly where the composer's 22px curve reaches its tangent. */
     -webkit-mask-image: linear-gradient(
       to bottom,
@@ -1508,73 +1518,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     content: "";
   }
 
-  .chat-composer-glass-shell:is(
-      .chat-composer-glass-shell-attached,
-      :has(
-        :is(
-          .chat-composer-top-drawer,
-          .chat-composer-shoulder-tab,
-          [data-composer-banner-surface="attached"]
-        )
-      )
-    )
-    .chat-composer-context-strip {
-    &::before {
-      background: color-mix(
-        in srgb,
-        var(--chat-composer-glass-surface) var(--glass-opacity),
-        transparent
-      );
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-    }
-
-    @variant dark {
-      &::before {
-        background:
-          linear-gradient(
-            to bottom,
-            transparent 0 1rem,
-            rgb(0 0 0 / 18%) 1rem,
-            transparent calc(1rem + 10px)
-          ),
-          linear-gradient(rgb(255 255 255 / 2%), rgb(255 255 255 / 2%)),
-          color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent);
-      }
-    }
-  }
-
   @supports not (clip-path: shape(from 0 0, line to 1px 1px)) {
     .chat-composer-glass-shell-with-context::before {
       inset-block-end: var(--chat-composer-context-extension);
       border-radius: 22px;
       clip-path: none;
-    }
-
-    .chat-composer-context-strip::before {
-      background: color-mix(
-        in srgb,
-        var(--chat-composer-glass-surface) var(--glass-opacity),
-        transparent
-      );
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-    }
-
-    .chat-composer-context-strip {
-      @variant dark {
-        &::before {
-          background:
-            linear-gradient(
-              to bottom,
-              transparent 0 1rem,
-              rgb(0 0 0 / 18%) 1rem,
-              transparent calc(1rem + 10px)
-            ),
-            linear-gradient(rgb(255 255 255 / 2%), rgb(255 255 255 / 2%)),
-            color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent);
-        }
-      }
     }
   }
 

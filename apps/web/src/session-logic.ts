@@ -692,6 +692,19 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const createdAt = projectedItemCreatedAt(row);
     const attempt = resolveAttempt(item);
     const attemptMetadata = attempt === undefined ? {} : { attempt };
+    // Runless notifications are the thread's own records: Nia's system messages (CTO answers,
+    // reminders, host-command results) and state-only notices. They read as chat cards, not as
+    // work-log rows inside a turn fold.
+    if (item.type === "notification" && item.runId === null) {
+      entries.push({
+        id: item.id,
+        kind: "event",
+        createdAt,
+        projectedItem: row,
+        ...attemptMetadata,
+      });
+      continue;
+    }
     if (item.type === "notification") {
       entries.push({
         id: item.id,

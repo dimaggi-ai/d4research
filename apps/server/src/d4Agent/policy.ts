@@ -15,6 +15,7 @@ import {
   type ServerProvider,
 } from "@d4research/contracts";
 import type { ThreadLaunchWorkspaceStrategy } from "../orchestration-v2/ThreadLaunchService.ts";
+import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 
 export function modelAvailability(
   settings: D4AgentSettings,
@@ -64,8 +65,16 @@ export function taskModelAvailability(
   if (availability !== null) return availability;
   const provider = providers.find((entry) => entry.instanceId === selection.instanceId)!;
   // Quota windows are scoped to the models they serve (shared exhaustedUsageWindow): an
-  // exhausted OpenCode Go window must not block a local model on the same instance.
-  return exhaustedUsageWindow(provider, now, selection.model) ? "provider-unavailable" : null;
+  // exhausted OpenCode Go window must not block a local model on the same instance, and a
+  // model-scoped Claude allowance blocks only its own model.
+  const windows = provider.usageLimits?.windows.filter((window) =>
+    windowLimitsModel(window, selection.model),
+  );
+  const scoped =
+    provider.usageLimits && windows
+      ? { ...provider, usageLimits: { ...provider.usageLimits, windows } }
+      : provider;
+  return exhaustedUsageWindow(scoped, now, selection.model) ? "provider-unavailable" : null;
 }
 
 export function selectionsEqual(a: ModelSelection, b: ModelSelection): boolean {

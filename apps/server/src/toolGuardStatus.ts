@@ -56,7 +56,7 @@ export const readToolGuardStatus = Effect.fn("readToolGuardStatus")(function* ()
   const environment = yield* HostProcess.Environment;
   const managed = managedToolGuardPaths(config.stateDir, path, platform);
   const manifest = yield* readToolGuardManifest(managed.manifest);
-  const binaryPath = yield* findToolGuardBinary(managed.binary);
+  const binaryPath = yield* findToolGuardBinary();
   const home =
     platform === "win32"
       ? (environment.USERPROFILE ?? environment.HOME ?? "")

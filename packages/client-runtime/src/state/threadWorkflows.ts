@@ -103,6 +103,21 @@ export function threadSteersDuringCompaction(projection: Projection | null | und
   );
 }
 
+/**
+ * A status ping must not disturb the work it asks about. It steers only providers whose steering
+ * keeps the running turn's tools alive; Claude's cancels pending tools and ACP providers restart
+ * the turn, so there it waits for the turn to end. An idle thread starts it either way.
+ */
+export function statusPingDispatchMode(
+  projection: Projection | null | undefined,
+): "auto" | "queue" {
+  const turns =
+    projection == null ? undefined : resolveThreadProviderSession(projection)?.capabilities.turns;
+  return turns?.supportsActiveSteering === true && turns.activeSteeringInterruptsTools !== true
+    ? "auto"
+    : "queue";
+}
+
 export function threadSupportsProviderHandoff(projection: Projection | null | undefined): boolean {
   if (projection == null) return false;
   const session = resolveThreadProviderSession(projection);

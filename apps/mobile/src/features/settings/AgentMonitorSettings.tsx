@@ -303,7 +303,7 @@ function EnvironmentMonitorSettings({
                 })
               }
             >
-              <Text className="text-base text-accent">
+              <Text className="text-base text-primary-text">
                 {`${server.title} setup ${setup.has(server.id) ? "▴" : "▾"}`}
               </Text>
             </Pressable>

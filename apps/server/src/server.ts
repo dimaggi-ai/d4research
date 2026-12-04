@@ -1,3 +1,4 @@
+import * as Apns from "./notifications/Apns.ts";
 import * as D4OverviewThreads from "./d4Agent/OverviewThreads.ts";
 import * as D4OverviewInbox from "./d4Agent/OverviewInbox.ts";
 import * as D4Agent from "./d4Agent/D4Agent.ts";
@@ -158,6 +159,7 @@ import * as PreviewManager from "./preview/Manager.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as PreviewTunnel from "./preview/PreviewTunnel.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
+import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
 import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
@@ -711,6 +713,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* messaging.start();
     }),
   ),
+  Layer.effectDiscard(Apns.Apns.use((service) => service.start())),
   layerThreadSettlementWorker,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
@@ -760,6 +763,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 )
   .pipe(
+    Layer.provideMerge(Apns.layer()),
     Layer.provideMerge(PeerThreadMessaging.layer),
     Layer.provideMerge(
       PeerThreads.layer.pipe(
@@ -940,6 +944,7 @@ const layerMakeRoutes = Layer.mergeAll(
     GuestHttp.layer,
     LinkThreadHttp.layer,
     DeviceHubProxy.layer,
+    ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     staticAndDevRouteLayer,
     Ws.layer,

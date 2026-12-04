@@ -51,7 +51,7 @@ export async function composerSurfaceOcclusion({ page, app, screenshotDir }) {
       // Positive control: ensure the probe really reaches these pixels when the surface is removed.
       const control = await page.addStyleTag({
         content:
-          '[data-slot="composer-shell"]::before { display:none!important } [data-chat-composer-form] { visibility:hidden!important }',
+          ':is([data-slot="composer-shell"], [data-slot="composer-host"])::before { display:none!important } [data-chat-composer-form] { visibility:hidden!important }',
       });
       const uncoveredRed = await capture("rgb(255,0,0)");
       const uncoveredBlue = await capture("rgb(0,0,255)");

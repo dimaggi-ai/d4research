@@ -12452,5 +12452,8 @@
   "b7df38b7d8792d78": "Öppna guiden",
   "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
   "d8aaf932f90429c4": "Flytta det här kommandot först i kön ({shortcut})",
-  "425ab15036aec8a4": "Flytta det här kommandot först i kön"
+  "425ab15036aec8a4": "Flytta det här kommandot först i kön",
+  "e51dac64d1baea32": "Ping",
+  "1641f071dd3f93a8": "Fråga tråden om status",
+  "27500a6436b47fae": "Det gick inte att pinga tråden."
 }

@@ -4,6 +4,7 @@ import type {
   D4AgentState,
   D4AgentSystemCheck,
   D4BrainContext,
+  OrchestrationV2ProjectedTurnItem,
   ProjectId,
   D4AgentSettings,
 } from "@d4research/contracts";
@@ -182,4 +183,27 @@ export function agentOpenFailureMessage(failure: unknown): string {
     }
   }
   return "Could not open Nia. Try again.";
+}
+
+/** Task status events Nia records outside the conversation. They belong to History, not the chat. */
+// The server posts these into Nia's thread on its own (Overview). The chat shows the
+// conversation only; History lists them.
+export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
+  return row.item.type === "notification" && row.item.source.kind === "system";
+}
+
+export function niaTrackingNotices<
+  Entry extends { id: string; role: string; context: string },
+>(state: {
+  readonly brainContext: string;
+  readonly transcript?: ReadonlyArray<Entry> | undefined;
+}): ReadonlyArray<Entry> {
+  return (state.transcript ?? [])
+    .filter(
+      (entry) =>
+        entry.role === "system" &&
+        entry.context === state.brainContext &&
+        /^(?:action-created|report|archived):/.test(entry.id),
+    )
+    .reverse();
 }

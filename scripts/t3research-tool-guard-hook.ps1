@@ -21,7 +21,7 @@ $dataDirectory = if ($env:T3RESEARCH_TOOL_GUARD_DATA_DIR) {
 $guardBinary = if ($env:T3RESEARCH_TOOL_GUARD_BIN) {
   $env:T3RESEARCH_TOOL_GUARD_BIN
 } else {
-  Join-Path (Join-Path $integrationDirectory "bin") "tg.exe"
+  "tg.exe"
 }
 
 New-Item -ItemType Directory -Force -Path $dataDirectory | Out-Null

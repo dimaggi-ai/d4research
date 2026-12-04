@@ -6,6 +6,7 @@ import {
   deriveThreadQueueWorkflowState,
   getUserQueuedThreadRuns,
   resolveLatestMergeBackRun,
+  statusPingDispatchMode,
   threadSupportsProviderHandoff,
 } from "./threadWorkflows.ts";
 
@@ -419,4 +420,35 @@ describe("thread workflows", () => {
       expect(resolveLatestMergeBackRun(projection)).toBeNull();
     },
   );
+
+  it.each([
+    [
+      "steers a provider whose steering keeps tools running",
+      { supportsActiveSteering: true },
+      "auto",
+    ],
+    [
+      "queues behind a provider whose steering cancels pending tools",
+      { supportsActiveSteering: true, activeSteeringInterruptsTools: true },
+      "queue",
+    ],
+    [
+      "queues behind a provider that steers by restarting the turn",
+      { supportsActiveSteering: false, supportsSteeringByInterruptRestart: true },
+      "queue",
+    ],
+    ["queues when no provider session is known", null, "queue"],
+  ] as const)("status ping %s", (_name, turns, expected) => {
+    const projection = {
+      thread: { id: "thread", activeProviderThreadId: "provider-thread" },
+      runs: [{ id: "active", status: "running", providerThreadId: "provider-thread" }],
+      providerThreads: [
+        { id: "provider-thread", appThreadId: "thread", providerSessionId: "session" },
+      ],
+      providerSessions:
+        turns === null ? [] : [{ id: "session", status: "running", capabilities: { turns } }],
+    } as never;
+
+    expect(statusPingDispatchMode(projection)).toBe(expected);
+  });
 });

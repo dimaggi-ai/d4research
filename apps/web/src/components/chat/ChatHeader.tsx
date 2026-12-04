@@ -11,7 +11,7 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ActivityIcon, ChevronDownIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -22,6 +22,7 @@ import {
 } from "react";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
@@ -55,6 +56,8 @@ interface ChatHeaderProps {
   rightPanelOpen: boolean;
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
+  /** Absent where a thread cannot take a status ping at all. */
+  statusPing?: { readonly available: boolean; readonly onPing: () => void } | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -73,9 +76,10 @@ function resolveRenameCommit(input: {
 // double-click interval.
 const TITLE_MENU_OPEN_DELAY_MS = 500;
 
-// Room for the fixed titlebar controls that float over the header's right edge.
+// Room for the fixed titlebar controls that float over the header's right edge: up to five
+// 32px buttons (Files, Tasks, thread details, terminal, right panel) with their gaps.
 export const chatHeaderControlsInset = (rightPanelOpen: boolean) =>
-  rightPanelOpen ? "pr-10" : "pr-24";
+  rightPanelOpen ? "pr-10" : "pr-48";
 export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,
@@ -89,6 +93,7 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onExportResearch,
+  statusPing,
 }: ChatHeaderProps) {
   const gt = useGT();
   const activeProjectName = activeProject?.isScratch ? gt("No project") : activeProject?.title;
@@ -300,6 +305,25 @@ export const ChatHeader = memo(function ChatHeader({
           environmentId={activeThreadEnvironmentId}
           threadId={activeThreadId}
         />
+      ) : null}
+      {statusPing ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!statusPing.available || !canOperateThread}
+                aria-label={gt("Ping thread for status")}
+                onClick={statusPing.onPing}
+              />
+            }
+          >
+            <ActivityIcon className="size-3.5" />
+            {gt("Ping")}
+          </TooltipTrigger>
+          <TooltipPopup side="bottom">{gt("Ping thread for status")}</TooltipPopup>
+        </Tooltip>
       ) : null}
       <WorkspaceBreadcrumb
         ariaLabel={gt("Thread breadcrumb")}

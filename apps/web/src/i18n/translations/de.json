@@ -12445,5 +12445,8 @@
   "b7df38b7d8792d78": "Leitfaden öffnen",
   "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
   "d8aaf932f90429c4": "Diesen Befehl an den Anfang der Warteschlange verschieben ({shortcut})",
-  "425ab15036aec8a4": "Diesen Befehl an den Anfang der Warteschlange verschieben"
+  "425ab15036aec8a4": "Diesen Befehl an den Anfang der Warteschlange verschieben",
+  "e51dac64d1baea32": "Ping",
+  "1641f071dd3f93a8": "Thread nach Status fragen",
+  "27500a6436b47fae": "Thread konnte nicht angepingt werden."
 }

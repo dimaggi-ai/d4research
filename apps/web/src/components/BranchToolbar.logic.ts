@@ -95,14 +95,13 @@ export function shouldShowComposerContextStrip(input: {
   /** The strip also carries the resting composer controls on started threads. */
   hostsRestingComposerControls?: boolean;
 }): boolean {
-  // A new thread always shows the strip, since it names the permissions the first send uses.
+  // A new thread always shows a strip that has something in it; an empty one reads as a stray tray.
   return (
     input.hasActiveProject &&
-    (input.isDraftHeroState ||
-      (input.persistInActiveThreads &&
-        (input.isGitRepo ||
-          input.showEnvironmentIndicator ||
-          input.hostsRestingComposerControls === true)))
+    (input.isDraftHeroState || input.persistInActiveThreads) &&
+    (input.isGitRepo ||
+      input.showEnvironmentIndicator ||
+      input.hostsRestingComposerControls === true)
   );
 }
 

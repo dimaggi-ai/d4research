@@ -5743,18 +5743,11 @@ type WorkEntryRowProps = {
 
 function SimpleWorkEntryRow(props: WorkEntryRowProps) {
   return (
-    <SubagentNotificationLink
-      parentRef={scopeThreadRef(ctx.activeThreadEnvironmentId, item.threadId)}
-      childThreadId={childThreadId}
-      taskIds={item.source.kind === "delegated_task" ? item.source.taskIds : undefined}
-      outcome={item.outcome}
-      createdAt={props.workEntry.createdAt}
-      timestampFormat={ctx.timestampFormat}
-      onOpenThread={ctx.onOpenThread}
-      fallback={<WorkEntryLogRow {...props} />}
-    />
+    <SharedTimelineRowBridge>
+      <UpstreamSimpleWorkEntryRow {...props} />
+    </SharedTimelineRowBridge>
   );
-});
+}
 
 function WorkEntryLogRow(props: WorkEntryRowProps) {
   const { workEntry, workspaceRoot, displayLabel } = props;

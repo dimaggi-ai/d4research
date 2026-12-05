@@ -7330,6 +7330,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       isComposerApprovalState && "min-h-10",
                     )}
                     placeholderClassName={cn(
+                      "max-sm:truncate",
                       isComposerResting &&
                         "flex items-center overflow-hidden whitespace-nowrap leading-8",
                     )}

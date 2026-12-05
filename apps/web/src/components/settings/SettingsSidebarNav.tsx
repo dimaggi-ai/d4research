@@ -244,12 +244,14 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       {...navArea}
       role="navigation"
       className={cn(
-        "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-14",
+        "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-14 max-sm:w-full max-sm:border-e-0 max-sm:border-b",
         compactSearchOpen &&
           "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-10 max-md:w-full",
       )}
     >
-      <SidebarContent className="overflow-x-hidden">
+      <SidebarContent
+        className={cn("overflow-x-hidden", !compactSearchOpen && "max-sm:overflow-x-auto max-sm:overflow-y-hidden")}
+      >
         <SidebarGroup>
           <div className="flex flex-col gap-2">
             <div
@@ -349,9 +351,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 ))}
               </SidebarMenu>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className={cn("flex flex-col gap-4", !compactSearchOpen && "max-sm:flex-row")}>
                 {compactSearchOpen ? null : (
-                  <SidebarMenu className="md:hidden">
+                  <SidebarMenu className="w-auto shrink-0 md:hidden">
                     <SidebarMenuItem>
                       <SidebarMenuButton
                         aria-label="Search settings"
@@ -366,14 +368,17 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   {...sectionNavigation.containerProps}
                   role="tree"
                   aria-label="Settings sections"
-                  className="flex flex-col gap-4"
+                  className={cn("flex flex-col gap-4", !compactSearchOpen && "max-sm:flex-row")}
                 >
                   {SETTINGS_NAV_GROUPS.map((group, index) => (
                     <div
                       key={group.heading ?? index}
                       role="group"
                       aria-label={group.heading ?? undefined}
-                      className="flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-4 max-md:first:border-t-0 max-md:first:pt-0"
+                      className={cn(
+                        "flex flex-col gap-1 max-md:border-t max-md:border-sidebar-border max-md:pt-4 max-md:first:border-t-0 max-md:first:pt-0",
+                        !compactSearchOpen && "max-sm:shrink-0 max-sm:border-t-0 max-sm:pt-0",
+                      )}
                     >
                       {group.heading ? (
                         // The group carries this label; a heading is not a valid tree child.
@@ -387,7 +392,10 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                           {group.heading}
                         </h3>
                       ) : null}
-                      <SidebarMenu role="presentation">
+                      <SidebarMenu
+                        role="presentation"
+                        className={cn(!compactSearchOpen && "max-sm:w-auto max-sm:flex-row")}
+                      >
                         {group.paths.map((to) => {
                           const Icon = SETTINGS_SECTION_ICONS[to];
                           const isActive = activePath === to || activePath.startsWith(`${to}/`);

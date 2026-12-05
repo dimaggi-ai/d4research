@@ -1596,11 +1596,7 @@ it.effect("thread listing omits opaque report keys that heartbeats still track",
     yield* f.service.tick;
     const overview = (yield* f.service.overview()).find((item) => item.source === "threads");
     assert.equal(overview?.deliveredRevision, overview?.revision);
-    const heartbeat = (yield* Ref.get(f.sends)).at(-1)?.text ?? "";
-    assert.include(heartbeat, "Overview is already visible");
-    assert.include(heartbeat, "needs_user");
-    assert.notInclude(heartbeat, "dedupe:");
-    assert.notInclude(heartbeat, "reportKey");
+    assert.isEmpty(yield* Ref.get(f.sends));
   }),
 );
 
@@ -4444,7 +4440,7 @@ it.effect(
       const globalInputs = (yield* Ref.get(f.sends)).filter(
         (send) => send.threadId === globalThread,
       );
-      assert.include(JSON.stringify(globalInputs), "Private medical invoice");
+      assert.isEmpty(globalInputs);
       assert.notInclude(JSON.stringify(globalInputs), "private body marker");
       assert.notInclude(JSON.stringify(yield* f.service.overview()), "private body marker");
       const visible = JSON.stringify(yield* f.service.getState());
@@ -4685,7 +4681,7 @@ it.effect("Overview ack, snooze, and reopen keep their context and control deliv
   }),
 );
 
-it.effect("a failed Overview judgement retries after restart without reposting the Overview", () =>
+it.effect("Overview remains delivered after restart without an acknowledgment turn", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
@@ -4703,8 +4699,7 @@ it.effect("a failed Overview judgement retries after restart without reposting t
       (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview").length,
       1,
     );
-    assert.equal((yield* Ref.get(f.sends)).length, 1);
-    assert.include((yield* Ref.get(f.sends))[0]!.text, "Overview is already visible");
+    assert.isEmpty(yield* Ref.get(f.sends));
   }),
 );
 
@@ -4739,25 +4734,23 @@ it.effect("Global tools see every overview context; work-context tools only thei
   }),
 );
 
-it.effect(
-  "deterministic Overview remains visible while model judgement waits for its provider",
-  () =>
-    Effect.gen(function* () {
-      const f = yield* overviewFixture;
-      yield* Ref.set(f.catalog, []);
-      yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
-      yield* f.service.tick;
-      assert.lengthOf(
-        (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
-        1,
-      );
-      assert.lengthOf((yield* Ref.get(f.state)).overviewJudgements ?? [], 1);
-      assert.isEmpty(yield* Ref.get(f.sends));
-      yield* Ref.set(f.catalog, [provider]);
-      yield* f.service.tick;
-      assert.lengthOf(yield* Ref.get(f.sends), 1);
-      assert.isEmpty((yield* Ref.get(f.state)).overviewJudgements ?? []);
-    }),
+it.effect("Overview delivery needs no model and does not queue a reply", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    yield* Ref.set(f.catalog, []);
+    yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
+    yield* f.service.tick;
+    assert.lengthOf(
+      (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
+      1,
+    );
+    assert.isEmpty((yield* Ref.get(f.state)).overviewJudgements ?? []);
+    assert.isEmpty(yield* Ref.get(f.sends));
+    yield* Ref.set(f.catalog, [provider]);
+    yield* f.service.tick;
+    assert.isEmpty(yield* Ref.get(f.sends));
+    assert.isEmpty((yield* Ref.get(f.state)).overviewJudgements ?? []);
+  }),
 );
 it.effect("internal overview collection waits for the next window even when no items arrive", () =>
   Effect.gen(function* () {
@@ -5543,7 +5536,7 @@ it.effect("an unavailable default worker does not block the independent manager 
     ]);
     yield* TestClock.adjust("16 minutes");
     yield* f.service.tick;
-    assert.include((yield* Ref.get(f.sends)).at(-1)?.text ?? "", "Overview is already visible");
+    assert.isEmpty(yield* Ref.get(f.sends));
 
     const proposal = yield* Effect.result(
       f.service.requestAction({
@@ -5756,7 +5749,7 @@ it.effect("a pending card nobody answered expires after 24 hours", () =>
   }),
 );
 
-it.effect("the heartbeat judges an Overview item once per day unless it got worse", () =>
+it.effect("Overview changes and severity escalation do not launch unsolicited reply turns", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
     const judgements = () =>
@@ -5768,7 +5761,7 @@ it.effect("the heartbeat judges an Overview item once per day unless it got wors
       );
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 1);
+    assert.equal(yield* judgements(), 0);
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot("Disk still needs attention")]);
     yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
@@ -5776,13 +5769,13 @@ it.effect("the heartbeat judges an Overview item once per day unless it got wors
       (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
       2,
     );
-    assert.equal(yield* judgements(), 1);
+    assert.equal(yield* judgements(), 0);
     yield* Ref.set(f.inboxSnapshots, [
       { ...healthSnapshot(), items: [{ key: "disk", severity: "critical", title: "Disk full" }] },
     ]);
     yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 2);
+    assert.equal(yield* judgements(), 0);
     yield* Ref.set(f.inboxSnapshots, [
       {
         ...healthSnapshot(),
@@ -5791,7 +5784,7 @@ it.effect("the heartbeat judges an Overview item once per day unless it got wors
     ]);
     yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 2);
+    assert.equal(yield* judgements(), 0);
     yield* Ref.set(f.inboxSnapshots, [
       {
         ...healthSnapshot(),
@@ -5800,7 +5793,7 @@ it.effect("the heartbeat judges an Overview item once per day unless it got wors
     ]);
     yield* TestClock.adjust("24 hours");
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 3);
+    assert.equal(yield* judgements(), 0);
   }),
 );
 
@@ -6417,4 +6410,21 @@ it.effect(
         "pipeline-changed",
       );
     }),
+);
+
+it.effect("Overview delivery does not ask the model for unsolicited acknowledgments", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
+    yield* f.service.tick;
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    assert.isEmpty(yield* Ref.get(f.sends));
+    assert.lengthOf(
+      (yield* Ref.get(f.systemMessages)).filter((m) => m.title === "Overview"),
+      1,
+    );
+    yield* f.send({ text: "Please acknowledge this explicitly." });
+    assert.lengthOf(yield* Ref.get(f.sends), 1);
+  }),
 );

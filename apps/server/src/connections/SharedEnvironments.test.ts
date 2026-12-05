@@ -7,7 +7,6 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { expect, it } from "@effect/vitest";
 import {
-  AuthAdministrativeScopes,
   AuthStandardClientScopes,
   AuthAdministrativeScopes,
   EnvironmentId,
@@ -163,67 +162,26 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
               Layer.provide(FetchHttpClient.layer),
             ),
           );
-        const remoteAddress = remoteNode.address();
-        if (!remoteAddress || typeof remoteAddress === "string")
-          throw new Error("Missing remote test listener");
-        const remoteUrl = `http://127.0.0.1:${remoteAddress.port}`;
-
-        const hostContext = yield* Layer.build(
-          Shared.layer.pipe(
-            Layer.provideMerge(authLayer(hostId)),
-            Layer.provide(FetchHttpClient.layer),
-          ),
-        );
-        const hostAuth = Context.get(hostContext, EnvironmentAuth.EnvironmentAuth);
-        const sessions = Context.get(hostContext, SessionStore.SessionStore);
-        const shared = Context.get(hostContext, Shared.SharedEnvironments);
-        const owner = yield* hostAuth.issueSession({ scopes: AuthAdministrativeScopes });
-        yield* sessions.markConnected(owner.sessionId);
-        const phoneScopes = ["orchestration:read", "relay:read", "filesystem:read"] as const;
-        const pairing = yield* hostAuth.issuePairingCredential({ scopes: [...phoneScopes].sort() });
-        const browser = yield* hostAuth.createBrowserSession(pairing.credential, {
-          deviceType: "mobile",
-          label: "Phone Safari",
-        });
-        const phoneSession = yield* hostAuth.authenticateHttpRequest({
-          headers: {},
-          cookies: { [browser.cookieName ?? sessions.cookieName]: browser.sessionToken },
-        } as unknown as HttpServerRequest.HttpServerRequest);
-        const phone = {
-          cookie: `${browser.cookieName ?? sessions.cookieName}=${browser.sessionToken}`,
-        };
-        const registration = {
-          environmentId: remoteId,
-          label: "Mac Mini",
-          httpBaseUrl: remoteUrl + "/",
-          bearerToken: remoteOwner.token,
-        };
-        const standardClient = yield* hostAuth.issueSession({ scopes: AuthStandardClientScopes });
-        expect(
-          (yield* shared.publish(standardClient, { environments: [registration] }).pipe(Effect.flip))
-            .reason,
-        ).toBe("forbidden");
-        yield* shared.publish(owner, { environments: [registration] });
-        const hostRoutes = Layer.mergeAll(
-          HttpApiBuilder.layer(HostApi).pipe(
-            Layer.provide(AuthHttp.layer),
-            Layer.provide(SharedHttp.layerApi),
-            Layer.provide(AuthHttp.layerAuthenticatedAuth),
-          ),
-          SharedHttp.layerProxy,
-        ).pipe(Layer.provide(Layer.succeedContext(hostContext)));
-        const hostApp = yield* HttpRouter.toHttpEffect(hostRoutes);
-        const hostNode = NodeHttp.createServer();
-        const hostServer = yield* NodeHttpServer.make(() => hostNode, {
-          host: "127.0.0.1",
-          port: 0,
-        });
-        yield* hostServer
-          .serve(hostApp)
-          .pipe(
-            Effect.provideService(
-              ServerSecretStore.ServerSecretStore,
-              Context.get(hostContext, ServerSecretStore.ServerSecretStore),
+          const hostAuth = Context.get(hostContext, EnvironmentAuth.EnvironmentAuth);
+          const sessions = Context.get(hostContext, SessionStore.SessionStore);
+          const shared = Context.get(hostContext, Shared.SharedEnvironments);
+          const owner = yield* hostAuth.issueSession({ scopes: AuthAdministrativeScopes });
+          yield* sessions.markConnected(owner.sessionId);
+          const phoneScopes = ["orchestration:read", "relay:read", "filesystem:read"] as const;
+          const pairing = yield* hostAuth.issuePairingCredential({
+            scopes: [...phoneScopes].sort(),
+          });
+          const browser = yield* hostAuth.createBrowserSession(pairing.credential, {
+            deviceType: "mobile",
+            label: "Phone Safari",
+          });
+          const phoneSession = yield* hostAuth.authenticateHttpRequest(
+            HttpServerRequest.fromWeb(
+              new Request("http://host.local/", {
+                headers: {
+                  cookie: `${browser.cookieName ?? sessions.cookieName}=${browser.sessionToken}`,
+                },
+              }),
             ),
           );
           const phone = {

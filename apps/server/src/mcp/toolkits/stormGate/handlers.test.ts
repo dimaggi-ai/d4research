@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import { McpSchema, McpServer } from "effect/ai";
 import * as Agent from "../../../storm-gate/StormGateService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
-import { toolkitRegistration } from "../../McpHttpServer.ts";
+import { layerInProcessMcpServer, toolkitRegistration } from "../../McpHttpServer.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as Handlers from "./handlers.ts";
@@ -97,7 +97,7 @@ function call(tool: string, access: "read-only" | "full-access", input: Record<s
       return result;
     });
   const registration = toolkitRegistration(StormGateToolkit, Handlers.layer).pipe(
-    Layer.provideMerge(McpServer.McpServer.layer),
+    Layer.provideMerge(layerInProcessMcpServer),
     Layer.provide(
       Layer.mock(Agent.StormGateAgent)({
         search: (input) => record("search", input, searchResult),
@@ -135,6 +135,12 @@ function call(tool: string, access: "read-only" | "full-access", input: Record<s
     Effect.provide(registration),
     Effect.provideService(Invocation.McpInvocationContext, scope),
     Effect.provideService(McpSchema.McpServerClient, client),
+    Effect.provideService(McpSchema.McpRequestContext, {
+      clientId: 1,
+      protocolVersion: "2025-06-18",
+      clientCapabilities: {},
+      clientInfo: { name: "storm-gate-test", version: "1" },
+    }),
   );
 }
 

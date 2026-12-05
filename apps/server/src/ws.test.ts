@@ -1,3 +1,4 @@
+// @effect-diagnostics anyUnknownInErrorContext:off -- Merged storm/almanac layers carry an any requirements channel.
 import * as D4AgentService from "./d4Agent/D4Agent.ts";
 import * as AlmanacService from "./almanac/AlmanacService.ts";
 import { PortableSkillsInventory } from "./skillsInventory.ts";

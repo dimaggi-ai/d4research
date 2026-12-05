@@ -1,4 +1,5 @@
 import * as D4AgentModule from "../d4Agent/D4Agent.ts";
+import * as StormGateService from "../storm-gate/StormGateService.ts";
 import * as ProjectStoreModule from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStoreModule from "../orchestration-v2/ProjectionStore.ts";
 import { ResearchDelegationBudget } from "../mcp/toolkits/research/budget.ts";

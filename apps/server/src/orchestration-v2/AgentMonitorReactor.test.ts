@@ -296,6 +296,7 @@ it.effect(
         yield* enable();
         const fixture = yield* seed("failure");
         const sink = yield* EventSink.EventSinkV2;
+      const sql = yield* SqlClient.SqlClient;
         yield* sink.write({
           events: [
             {
@@ -376,6 +377,7 @@ it.effect("does not infer a wedged provider from a long expired unrenewed effect
       yield* enable();
       const fixture = yield* seed("lease");
       const sink = yield* EventSink.EventSinkV2;
+      const sql = yield* SqlClient.SqlClient;
       const commandId = CommandId.make("lease:command");
       yield* sink.commitCommand({
         commandId,
@@ -399,7 +401,6 @@ it.effect("does not infer a wedged provider from a long expired unrenewed effect
           },
         ],
       });
-      const sql = yield* SqlClient.SqlClient;
       yield* sql`UPDATE orchestration_v2_effect_outbox SET status = 'running', lease_owner = 'worker',
       lease_expires_at = '2026-10-24T12:00:01.000Z' WHERE effect_id = 'lease:effect'`;
       const monitor = yield* AgentMonitor.make;
@@ -956,7 +957,6 @@ it.effect("requires repeated provider-error observations before notification eli
           clientId,
         })).claimed,
       );
-      const sql = yield* SqlClient.SqlClient;
       yield* sql`UPDATE orchestration_v2_projection_provider_sessions SET status = 'error'
         WHERE provider_session_id = ${`session:${fixture.threadId}`}`;
       yield* monitor.sweep;

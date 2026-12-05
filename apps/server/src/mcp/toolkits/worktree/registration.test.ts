@@ -5,6 +5,7 @@ import * as D4AgentModule from "../../../d4Agent/D4Agent.ts";
 import * as ProjectStoreModule from "../../../orchestration-v2/ProjectStore.ts";
 import { ResearchDelegationBudget } from "../research/budget.ts";
 import { AlmanacService } from "../../../almanac/AlmanacService.ts";
+import * as StormGateService from "../../../storm-gate/StormGateService.ts";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { RemoteDelegation } from "../../../peer/RemoteDelegation.ts";
 import { PeerLinkRequests } from "../../../peer/PeerLinkRequests.ts";

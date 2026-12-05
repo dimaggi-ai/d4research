@@ -277,35 +277,7 @@ export function usageAttributes(input: {
   };
 }
 
-export const D4_AGENT_TOOLS = [
-  "d4_agent_overview",
-  "d4_agent_overview_update",
-  "d4_agent_resolve",
-  "d4_agent_pipelines",
-  "d4_agent_research",
-  "d4_agent_pipeline",
-  "d4_agent_list",
-  "d4_agent_environment",
-  "d4_agent_read_tail",
-  "d4_agent_read_host",
-  "d4_agent_system_health",
-  "d4_agent_tasks",
-  "d4_agent_action",
-  "d4_agent_skill_read",
-  "d4_agent_memory_search",
-  "d4_agent_memory_read",
-  "d4_agent_memory_propose",
-  "knowledge_search",
-  "knowledge_read",
-  "knowledge_fact",
-  "knowledge_propose_page",
-  "knowledge_propose_memory",
-  "d4_agent_cto_status",
-  "d4_agent_cto_brief",
-  "d4_agent_cto_ask",
-];
-
-export function isAllowedAgentMcpRequest(value: unknown): boolean {
+export function isAllowedAgentMcpRequest(value: unknown, userTurn = false): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const request = value as { method?: unknown; params?: { name?: unknown } };
   if (request.method === "tools/call") {

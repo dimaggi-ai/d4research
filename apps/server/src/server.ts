@@ -1,3 +1,4 @@
+// @effect-diagnostics anyUnknownInErrorContext:off -- Merged storm/almanac layers carry an any requirements channel.
 import * as StormGateProcess from "./storm-gate/StormGateProcess.ts";
 import * as StormGateClient from "./storm-gate/StormGateClient.ts";
 import * as StormGateService from "./storm-gate/StormGateService.ts";
@@ -306,6 +307,18 @@ const layerServerSettings = ServerSettings.layer.pipe(
   Layer.provideMerge(ManagedPolicy.layer),
   Layer.provideMerge(SqlitePersistence.layerConfig),
 );
+
+const layerStormGate = Layer.mergeAll(
+  StormGateService.layerAgent,
+  StormGateService.layerHuman,
+).pipe(
+  Layer.provideMerge(StormGateClient.layer),
+  Layer.provideMerge(StormGateProcess.layer),
+  Layer.provide(layerServerSettings),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(FetchHttpClient.layer),
+);
+
 
 const layerNativeTelemetry = NativeTelemetryClient.layer.pipe(
   Layer.provide(ResourceMonitorBinary.layer),
@@ -742,6 +755,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       ),
     ),
     Layer.provideMerge(AlmanacService.layer),
+    Layer.provideMerge(layerStormGate),
     Layer.provideMerge(
       D4Agent.layer.pipe(
         Layer.provide(D4AgentSystemProbe.layer),

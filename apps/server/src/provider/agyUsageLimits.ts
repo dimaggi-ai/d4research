@@ -84,7 +84,7 @@ export const readAgyUsageLimits = Effect.fn("readAgyUsageLimits")(function* (
             Effect.flatMap((ok) => ok.json),
             Effect.flatMap(decodeAntigravityQuotaSummary),
           );
-          return antigravitySummaryWindows(summary, requestedAt);
+          return yield* antigravitySummaryWindows(summary, requestedAt);
         }).pipe(
           Effect.timeout("10 seconds"),
           Effect.orElseSucceed((): ServerProviderUsageWindow[] => []),

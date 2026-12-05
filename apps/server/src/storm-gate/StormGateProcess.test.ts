@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Tests execute synthetic native children and verify filesystem modes, symlinks, and exit cleanup.
+// @effect-diagnostics effectTryWithoutCatch:off -- Tests assert on flipped failures.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

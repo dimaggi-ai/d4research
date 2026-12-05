@@ -6,9 +6,11 @@ import * as Schema from "effect/Schema";
 import * as ChildProcess from "effect/process/ChildProcess";
 
 import {
+  clampPercent,
   makeUnavailableUsageLimits,
   makeUsageLimits,
 } from "@d4research/provider-core/server/usageLimits";
+import type { ProviderUsageLimitsReport } from "@d4research/provider-core/server/snapshot";
 import { spawnAndCollect } from "@d4research/provider-core/server/snapshotProbe";
 import { LATEST_DATE_MS, MuseSubscriptionUsage } from "./protocol.ts";
 

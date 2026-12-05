@@ -3,6 +3,7 @@ import { MuseSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
 import * as FileSystem from "effect/FileSystem";
 import * as Ref from "effect/Ref";
 import * as Path from "effect/Path";
@@ -27,7 +28,11 @@ import { makeUsageLimits } from "@d4research/provider-core/server/usageLimits";
 import { enrichMuseSnapshot, latestMuseVersion, museMaintenance } from "./maintenance.ts";
 import { makeMuseEnvironment } from "./sdk.ts";
 import { museUsageReader } from "./usage.ts";
-import { museSubscriptionUsageWindows, readMuseUsageLimits } from "./usageLimits.ts";
+import {
+  museSubscriptionUsageWindows,
+  readMuseUsageLimits,
+  withoutExpiredMuseWindows,
+} from "./usageLimits.ts";
 import type { MuseSubscriptionUsage } from "./protocol.ts";
 import type * as MuseUsageHome from "./MuseUsageHome.ts";
 import {

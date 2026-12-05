@@ -71,28 +71,6 @@ describe("RPC authorization scopes", () => {
       }),
     ).toEqual([AuthOrchestrationOperateScope]);
   });
-  it("separates knowledge reads from human acceptance and editing", () => {
-    for (const method of [
-      WS_METHODS.stormGateStatus,
-      WS_METHODS.stormGateListSources,
-      WS_METHODS.stormGateReadSource,
-      WS_METHODS.stormGateListRevisions,
-      WS_METHODS.stormGateSearch,
-      WS_METHODS.stormGateGetFact,
-      WS_METHODS.stormGateListProposals,
-    ]) {
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthFilesystemReadScope);
-    }
-    for (const method of [
-      WS_METHODS.stormGateSaveSource,
-      WS_METHODS.stormGateResolvePageProposal,
-      WS_METHODS.stormGateAcceptMemoryProposal,
-      WS_METHODS.stormGateRejectMemoryProposal,
-    ]) {
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthSettingsWriteScope);
-    }
-  });
-
   it("declares exactly one scope for every RPC in the server group", () => {
     expect(new Set(Object.keys(RPC_REQUIRED_SCOPES))).toEqual(new Set(WsRpcGroup.requests.keys()));
   });

@@ -4426,7 +4426,7 @@ export const layer = Layer.effect(
       getState,
       claimSystemAttention,
       ensureThread: () => lock.withPermits(1)(ensure(undefined, true)),
-      sendMessage: (input) =>
+      sendMessage: Effect.fn("D4Agent.sendMessage")((input) =>
         withDocumentText(
           lock.withPermits(1)(
             Effect.gen(function* () {

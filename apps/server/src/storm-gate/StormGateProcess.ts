@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- This native child adapter owns lstat checks, captured-child signals, and abortable health probes.
 // @effect-diagnostics globalTimers:off -- Shutdown waits must use wall time even under an Effect test clock.
-// @effect-diagnostics globalDate:off -- Native HTTP startup deadlines use the same wall clock as AbortSignal.timeout.
+// @effect-diagnostics globalDate:off
+// @effect-diagnostics globalJsonInEffect:off -- Spawned process env must be a JSON string. -- Native HTTP startup deadlines use the same wall clock as AbortSignal.timeout.
 // @effect-diagnostics globalFetch:off -- This adapter uses abortable native fetch with redirects disabled and capped body reads.
 // @effect-diagnostics preferSchemaOverJson:off -- The child environment requires a dynamically keyed JSON token map.
 import * as NodeChildProcess from "node:child_process";

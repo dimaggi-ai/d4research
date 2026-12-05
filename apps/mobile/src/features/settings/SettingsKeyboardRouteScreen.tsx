@@ -11,6 +11,7 @@ import {
   type ComposerEnterBehavior,
 } from "../../lib/composerEnterBehavior";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { usePromptTidyAvailability } from "../prompt-tidy/nativePromptTidy";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsScreen } from "./components/SettingsScreen";

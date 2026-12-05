@@ -5,7 +5,7 @@ import type { ProjectEntry } from "@d4research/contracts";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { T, useGT } from "gt-react-native";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 
@@ -138,6 +138,7 @@ export function FileTreeBrowser(props: {
     selectedPath: controlledSelectedPath,
   } = props;
   const pendingSelectionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const controlledSelectedPathRef = useRef(controlledSelectedPath);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The pending-selection timer must compare against the latest committed navigation path.
   useLayoutEffect(() => {
     controlledSelectedPathRef.current = controlledSelectedPath;

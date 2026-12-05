@@ -227,7 +227,6 @@ vi.mock("./use-composer-drafts", async () => {
   const { Atom } = await import("effect/reactivity");
   return {
     composerDraftsAtom: Atom.make({}),
-    questionAttachmentDraftsAtom: () => Atom.make({}),
     composerContextImportsAtom: Atom.make({}),
     getComposerDraftSnapshot: () => state.draft,
     isFreshSessionPending: () => state.freshPending,

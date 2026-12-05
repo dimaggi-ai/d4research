@@ -251,15 +251,6 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
     );
   }
 
-  // The viewer mints its own fresh URL from the resource, so a link that expired while this
-  // screen sat in the background is never handed to Quick Look or ACTION_VIEW.
-  const nativeSource = useMemo<FilePreviewSource | null>(() => {
-    const kind = nativeKind ?? "document";
-    const base = { kind, name: params.name, mimeType: params.mimeType };
-    if (localAttachment) return { ...base, attachment: localAttachment };
-    if (environmentId) return { ...base, environmentId, resource };
-    return uri ? { ...base, uri } : null;
-  }, [nativeKind, params.name, params.mimeType, localAttachment, environmentId, resource, uri]);
 
   // The viewer mints its own fresh URL from the resource, so a link that expired while this
   // screen sat in the background is never handed to Quick Look or ACTION_VIEW.

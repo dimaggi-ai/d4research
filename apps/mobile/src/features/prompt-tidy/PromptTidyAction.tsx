@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/unstable/reactivity";
+import { AsyncResult } from "effect/reactivity";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import * as Dialog from "../../components/ui/Dialog";
 
-import { SymbolView } from "../../components/AppSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { respondWithOnDeviceModel, usePromptTidyAvailability } from "./nativePromptTidy";
 import { PROMPT_TIDY_MAX_CHARS, tidyPrompt } from "./promptTidy";
@@ -48,18 +49,18 @@ export function usePromptTidy(
         onChangeDraft(result.text);
         setLastTidy({ draftKey: started.draftKey, before: started.draft, after: result.text });
       } else if (result.kind === "too-long") {
-        Alert.alert(
+        Dialog.alert(
           "Draft too long to tidy",
           `Apple Intelligence can tidy drafts up to ${PROMPT_TIDY_MAX_CHARS.toLocaleString()} characters.`,
         );
       } else if (result.kind === "rejected") {
-        Alert.alert(
+        Dialog.alert(
           "Draft left unchanged",
           "The rewrite changed code, paths, or references, so your draft was kept as written.",
         );
       }
     } catch (error) {
-      Alert.alert(
+      Dialog.alert(
         "Couldn't tidy this draft",
         error instanceof Error ? error.message : "Apple Intelligence did not respond.",
       );

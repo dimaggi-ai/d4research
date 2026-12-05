@@ -20,7 +20,7 @@ import {
 import * as Option from "effect/Option";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
-import { useProject, useQuietThreadShell } from "./entities";
+import { useProject, useQuietThreadShell, useThreadShell } from "./entities";
 import { useEnvironmentThread } from "./threads";
 import {
   resolvePendingThreadCreation,

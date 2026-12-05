@@ -214,18 +214,18 @@ export function NativeStackScreenOptions(props: {
     if (!navigation || !normalizedOptions) {
       return;
     }
-    const stableOptions = stabilizeOptionFunctions(
+    const appliedOptions = stabilizeOptionFunctions(
       normalizedOptions,
       "options",
       latestOptionFunctionsRef.current,
       optionFunctionWrappersRef.current,
-    ) as NativeStackNavigationOptions;
-    const signature = optionsSignature([stableOptions, props.optionsVersion]);
+    ) as unknown as Partial<NativeStackNavigationOptions>;
+    const signature = optionsSignature([appliedOptions, props.optionsVersion]);
     if (lastAppliedOptionsSignatureRef.current === signature) {
       return;
     }
     lastAppliedOptionsSignatureRef.current = signature;
-    navigation.setOptions(stableOptions);
+    navigation.setOptions(appliedOptions as NativeStackNavigationOptions);
   }, [navigation, props.optionsVersion, normalizedOptions, tabActive]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes the given listeners to navigator events for the screen's lifetime

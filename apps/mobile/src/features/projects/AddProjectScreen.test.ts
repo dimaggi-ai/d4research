@@ -261,7 +261,6 @@ function cloneAction() {
         repositoryName: "repo",
       }),
     "Clone project",
-    true,
   );
 }
 

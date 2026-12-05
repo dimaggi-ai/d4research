@@ -1,4 +1,4 @@
-import type { VcsStatusResult } from "@d4research/contracts";
+import { VcsStatusResult } from "@d4research/contracts";
 import { act } from "react";
 import * as Schema from "effect/Schema";
 import type { AppBarMenu } from "../../components/ui/AppBar.types";

@@ -12,6 +12,7 @@ import { ModelPickerSheet } from "./PickerSheet";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
+  resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type EnvironmentId,
   type ServerSettings,

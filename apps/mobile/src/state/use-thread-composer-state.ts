@@ -693,7 +693,7 @@ export function useThreadComposerState(input: {
           ),
         )
       : null;
-    if (agentState?.threadId === thread.id) {
+    if (agentState !== null && agentState.threadId === thread.id) {
       if (d4AgentSending.current) return null;
       if (attachments.length > 0 || (draft.context?.records.length ?? 0) > 0) {
         setThreadComposerError(

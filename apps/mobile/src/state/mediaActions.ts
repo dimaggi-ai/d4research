@@ -72,7 +72,7 @@ export function useMediaActions(source: MediaActionsSource | undefined, onOpenFi
     if (!source || controller.current || !canReadHostMedia(hostEnvironmentId)) return;
     const request = new AbortController();
     controller.current = request;
-    setSharing(true);
+    setBusy(kind);
     return (async () => {
       if ("attachment" in source) {
         const preview = await loadLocalAttachmentPreview(source.attachment, request.signal);

@@ -338,7 +338,7 @@ export function D4AgentChat({
           <D4AgentPanel
             environmentId={environmentId}
             threadId={state.threadId}
-            showHistory={showHistory}
+            showHistory={false}
           />
         ) : null}
       </View>

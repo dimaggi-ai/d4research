@@ -479,6 +479,7 @@ describe("mobile thread context", () => {
       hasThread: true,
       hasCompactableConversation: false,
       onChangeDraftMessage: props.onChangeDraftMessage,
+      onOpenModelPicker: () => {},
     });
     useEffect(() => {
       captured.current = value;

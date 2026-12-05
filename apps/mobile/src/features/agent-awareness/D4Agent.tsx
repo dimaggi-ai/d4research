@@ -128,6 +128,12 @@ export function D4AgentEntry({
   const navigation = useNavigation();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const phaseLabel = connected
+    ? ""
+    : connection.data?.phase === "connecting"
+      ? " · Connecting"
+      : " · Offline";
+  const title = `Nia${label ? ` · ${label}` : ""}${phaseLabel}`;
   return (
     <View>
       <Pressable
@@ -250,6 +256,11 @@ function D4AgentPanelContent({
   const linkTo = useLinkTo();
   const state = query.data;
   if (!state || state.threadId !== threadId) return null;
+  const notices = (state.transcript ?? []).filter(
+    (entry) => entry.role === "system" && entry.context === state.brainContext,
+  );
+  const hasHistory = state.actionLog.some((record) => record.status !== "pending") || notices.length > 0;
+  const historyButton = controlledHistory === undefined && hasHistory;
   const hasContent =
     (state.reminders ?? []).length > 0 ||
     state.actionLog.some((record) => record.status === "pending") ||

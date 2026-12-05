@@ -167,3 +167,25 @@ export function niaTrackingNotices<
     )
     .toReversed();
 }
+
+/** Route for a Nia file link: workspace files open relative to the workspace, others by absolute path. */
+export function niaFileLinkRoute(
+  href: string,
+  workspaceRoot: string,
+): { path: Array<string>; line?: string } | null {
+  if (!href || href.includes("://")) return null;
+  let target = href;
+  let line: string | undefined;
+  const lineMatch = /:(\d+)$/.exec(target);
+  if (lineMatch) {
+    line = lineMatch[1];
+    target = target.slice(0, -lineMatch[0].length);
+  }
+  const path =
+    target === workspaceRoot
+      ? []
+      : target.startsWith(`${workspaceRoot}/`)
+        ? target.slice(workspaceRoot.length + 1).split("/")
+        : target.split("/");
+  return { path, ...(line === undefined ? {} : { line }) };
+}

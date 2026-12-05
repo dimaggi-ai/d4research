@@ -2,7 +2,6 @@ import { AgentMonitorNotifications } from "./features/agent-awareness/AgentMonit
 import { SystemMonitorNotifications } from "./features/agent-awareness/SystemMonitorNotifications";
 import { SettingsDecisionsRouteScreen } from "./features/settings/SettingsDecisionsRouteScreen";
 import { SettingsSecondBrainRouteScreen } from "./features/settings/SettingsSecondBrainRouteScreen";
-import { LocalDevelopmentScreen } from "./features/local-development/LocalDevelopmentScreen";
 import { useAgentNotificationNavigation } from "./features/agent-awareness/notificationNavigation";
 import { useAppShortcuts } from "./features/shortcuts/useAppShortcuts";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
@@ -210,11 +209,6 @@ const SETTINGS_SCREENS = {
     screen: SettingsDecisionsRouteScreen,
     linking: "settings/decisions",
     options: settingsPage("Decisions"),
-  }),
-  LocalDevelopment: createNativeStackScreen({
-    screen: LocalDevelopmentScreen,
-    linking: "local-development",
-    options: settingsPage("Local development"),
   }),
   SettingsLabs: createNativeStackScreen({
     screen: SettingsLabsRouteScreen,

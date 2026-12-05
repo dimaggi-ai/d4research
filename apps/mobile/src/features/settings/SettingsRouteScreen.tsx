@@ -14,7 +14,7 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { useNavigation, useNavigationState } from "@react-navigation/native";
+import { useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
@@ -173,7 +173,6 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
 }
 
 function useSettingsIndexSections(connections: readonly SettingsListRow[]): SettingsListSection[] {
-  const navigation = useNavigation();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
@@ -200,21 +199,6 @@ function useSettingsIndexSections(connections: readonly SettingsListRow[]): Sett
     page(target, icon, label, { disabled: noServerTargets });
   // The same pages and groups as Settings on web, minus what mobile has no setting for.
   return [
-    ...(Platform.OS === "ios"
-      ? [
-          {
-            title: "On this device",
-            rows: [
-              {
-                id: "LocalDevelopment",
-                icon: "hammer" as const,
-                label: "Local development",
-                onPress: () => navigation.navigate("LocalDevelopment"),
-              },
-            ],
-          },
-        ]
-      : []),
     {
       rows: [
         page("SettingsOrganization", "gearshape", "General"),

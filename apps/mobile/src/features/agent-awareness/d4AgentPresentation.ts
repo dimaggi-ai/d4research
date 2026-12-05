@@ -6,7 +6,7 @@ import type {
   D4BrainContext,
   ProjectId,
   D4AgentSettings,
-} from "@d4research/contracts";
+  type OrchestrationV2ProjectedTurnItem,} from "@d4research/contracts";
 import { D4AgentError } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 
@@ -152,10 +152,8 @@ export function agentOpenFailureMessage(failure: unknown): string {
 }
 
 /** A projected row the system generated, not something the user or Nia said. */
-export function isNiaSystemRow(row: {
-  readonly item: { readonly type: string; readonly source?: { readonly kind: string } };
-}): boolean {
-  return row.item.type === "notification" && row.item.source?.kind === "system";
+export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
+  return row.item.type === "notification" && row.item.source.kind === "system";
 }
 
 /** Task status events Nia records outside the conversation. They belong to History, not the chat. */

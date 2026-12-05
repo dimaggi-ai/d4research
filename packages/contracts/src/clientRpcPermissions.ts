@@ -34,6 +34,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.almanacRemember]: AuthSettingsWriteScope,
   [WS_METHODS.almanacUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.almanacForget]: AuthSettingsWriteScope,
+  [WS_METHODS.stormGateSaveSource]: AuthSettingsWriteScope,
+  [WS_METHODS.stormGateResolvePageProposal]: AuthSettingsWriteScope,
+  [WS_METHODS.stormGateAcceptMemoryProposal]: AuthSettingsWriteScope,
+  [WS_METHODS.stormGateRejectMemoryProposal]: AuthSettingsWriteScope,
 
   [WS_METHODS.peerThreadsRequest]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,

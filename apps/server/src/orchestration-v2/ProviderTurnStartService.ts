@@ -1925,11 +1925,7 @@ export const layer: Layer.Layer<
               }),
         );
         if (resumed._tag === "Success") {
-          // Compacting providers keep their native session unless a provider switch
-          // brings history that cannot fit. Compacting a stale native session does not
-          // carry that history and can exceed the compaction timeout on local models.
-          if (session.compactThread !== undefined && effectiveHandoffs.length === 0)
-            return resumed.success;
+          if (session.compactThread !== undefined) return resumed.success;
           const context = handoffContextForThread(resumed.success);
           context.budget = yield* Effect.cached(context.budget);
           resumedHandoffContext = context;
@@ -1965,6 +1961,14 @@ export const layer: Layer.Layer<
         resumedHandoffContext = undefined;
         resumedRetryHandoff = undefined;
         if (!(yield* isCurrentAttemptInStatus("starting"))) return undefined;
+        // Another client is still writing to the native thread. A fresh
+        // session here would silently split the conversation from it.
+        if (
+          resumed._tag === "Failure" &&
+          resumed.failure._tag === "ProviderAdapterThreadInUseError"
+        ) {
+          return yield* loadFromProvider(Effect.fail(resumed.failure));
+        }
 
         yield* Effect.logWarning("Recovering provider context in a fresh native session", {
           driver: session.driver,

@@ -339,6 +339,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     return (
       <TimelinePendingApprovalRow
         approval={pendingApproval}
+        shownInComposer={pendingApproval.requestId === ctx.composerApprovalRequestId}
         respondingRequestIds={ctx.respondingRequestIds}
         canOperateThread={ctx.canOperateThread}
         onRespondToApproval={ctx.onRespondToApproval}

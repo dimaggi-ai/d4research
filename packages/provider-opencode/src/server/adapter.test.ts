@@ -1019,41 +1019,213 @@ describe("OpenCodeAdapterV2", () => {
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 
-  it.effect.each([
-    "completed",
-    "failed",
-    "unresolved",
-    "unavailable",
-    "reconnect",
-    "overflow",
-  ] as const)("normalizes OpenCode step usage for %s turns", (ending) =>
+  it.effect.each(["completed", "failed", "unresolved", "unavailable", "reconnect"] as const)(
+    "normalizes OpenCode step usage for %s turns",
+    (ending) =>
+      Effect.gen(function* () {
+        const nativeEvents = asyncEventStream();
+        let promptId = "";
+        const harness = yield* makeOpenCodeRuntimeHarness(
+          `usage-${ending}`,
+          "root",
+          {
+            event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
+            provider: {
+              list: async () => ({
+                data: {
+                  all: [
+                    {
+                      id: "anthropic",
+                      models: { "claude-sonnet": { limit: { context: 200_000, output: 8_000 } } },
+                    },
+                  ],
+                },
+              }),
+            },
+            session: {
+              create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+              promptAsync: async (input: { messageID: string }) => {
+                promptId = input.messageID;
+                return { data: true };
+              },
+              abort: async () => ({ data: true }),
+              children: async () => ({ data: [] }),
+            },
+          },
+          {},
+          { settings: CONTEXT_TEST_SETTINGS },
+        );
+        yield* harness.startTurn();
+        const received = yield* harness.runtime.events.pipe(
+          Stream.takeUntil((event) => event.type === "turn.terminal"),
+          Stream.runCollect,
+          Effect.forkScoped,
+        );
+        yield* Effect.promise(() =>
+          nativeEvents.push({
+            type: "message.updated",
+            properties: {
+              sessionID: "root",
+              info: { id: promptId, role: "user", time: { created: 1 } },
+            },
+          }),
+        );
+        const step = (id: string, messageID = "assistant") => ({
+          type: "message.part.updated",
+          properties: {
+            part: {
+              type: "step-finish",
+              id,
+              sessionID: "root",
+              messageID,
+              reason: "stop",
+              cost: 0.01,
+              tokens:
+                id === "two"
+                  ? { input: 20, output: 7, reasoning: 3, cache: { read: 5, write: 6 } }
+                  : { input: 10, output: 5, reasoning: 2, cache: { read: 3, write: 4 } },
+            },
+          },
+        });
+        if (ending !== "unavailable") {
+          yield* Effect.promise(() => nativeEvents.push(step("one")));
+          yield* Effect.promise(() =>
+            nativeEvents.push({
+              type: "message.updated",
+              properties: {
+                sessionID: "root",
+                info: {
+                  id: "assistant",
+                  role: "assistant",
+                  time: { created: 1 },
+                  parentID: promptId,
+                },
+              },
+            }),
+          );
+          yield* Effect.promise(() => nativeEvents.push(step("one")));
+          yield* Effect.promise(() => nativeEvents.push(step("two")));
+          yield* Effect.promise(() =>
+            nativeEvents.push({
+              type: "message.part.removed",
+              properties: { sessionID: "root", messageID: "assistant", partID: "one" },
+            }),
+          );
+          yield* Effect.promise(() =>
+            nativeEvents.push({
+              type: "message.updated",
+              properties: {
+                sessionID: "root",
+                info: {
+                  id: "old-assistant",
+                  role: "assistant",
+                  time: { created: 1 },
+                  parentID: "old-prompt",
+                },
+              },
+            }),
+          );
+          yield* Effect.promise(() => nativeEvents.push(step("old", "old-assistant")));
+        }
+        if (ending === "unresolved")
+          yield* Effect.promise(() => nativeEvents.push(step("unknown", "unknown-assistant")));
+        if (ending === "reconnect") {
+          yield* Effect.promise(() =>
+            nativeEvents.push({ type: "server.connected", properties: {} }),
+          );
+          yield* Effect.promise(() =>
+            nativeEvents.push({ type: "server.connected", properties: {} }),
+          );
+        }
+        if (ending === "failed") {
+          yield* Effect.promise(() =>
+            nativeEvents.push({
+              type: "session.error",
+              properties: {
+                sessionID: "root",
+                error: { name: "UnknownError", data: { message: "failed" } },
+              },
+            }),
+          );
+        } else {
+          yield* Effect.promise(() =>
+            nativeEvents.push({
+              type: "session.status",
+              properties: { sessionID: "root", status: { type: "busy" } },
+            }),
+          );
+          yield* Effect.promise(() =>
+            nativeEvents.push({
+              type: "session.status",
+              properties: { sessionID: "root", status: { type: "idle" } },
+            }),
+          );
+        }
+        const events = yield* Fiber.join(received);
+        const completed = events.findLast((event) => event.type === "provider_turn.updated");
+        if (ending === "unavailable") {
+          assert.isUndefined(completed?.providerTurn.tokenUsage);
+        } else {
+          assert.deepEqual(completed?.providerTurn.tokenUsage, {
+            usedTokens: 38,
+            maxTokens: ending === "failed" ? 250_000 : 200_000,
+            inputTokens: 31,
+            cachedInputTokens: 5,
+            outputTokens: 7,
+            reasoningOutputTokens: 3,
+            updatedAt: DateTime.formatIso(yield* DateTime.now),
+          });
+        }
+        assert.deepEqual(
+          completed?.providerTurn.turnTokenUsage,
+          ending === "unavailable"
+            ? { usageStatus: "unavailable", usageScope: "main_agent", hasSubagents: false }
+            : {
+                usageStatus: ending === "completed" ? "complete" : "partial",
+                usageScope: "main_agent",
+                inputTokens: 48,
+                cachedInputTokens: 8,
+                cacheCreationTokens: 10,
+                outputTokens: 17,
+                reasoningTokens: 5,
+                hasSubagents: false,
+              },
+        );
+        // The thread's context window reads tokenUsage: the last step's context fill.
+        if (ending === "completed") {
+          assert.equal(completed?.providerTurn.tokenUsage?.usedTokens, 38);
+          assert.equal(completed?.providerTurn.tokenUsage?.maxTokens, 200_000);
+        }
+      }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
+  );
+
+  // OpenCode 1.18.18 reports a context overflow as session.error, then auto-compacts and continues.
+  it.effect("keeps a turn running through a context overflow that OpenCode auto-compacts", () =>
     Effect.gen(function* () {
       const nativeEvents = asyncEventStream();
       let promptId = "";
-      const harness = yield* makeOpenCodeRuntimeHarness(
-        `usage-${ending}`,
-        "root",
-        {
-          event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
-          session: {
-            create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
-            promptAsync: async (input: { messageID: string }) => {
-              promptId = input.messageID;
-              return { data: true };
-            },
-            abort: async () => ({ data: true }),
-            children: async () => ({ data: [] }),
+      const harness = yield* makeOpenCodeRuntimeHarness("context-overflow", "root", {
+        event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
+        session: {
+          create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+          promptAsync: async (input: { messageID: string }) => {
+            promptId = input.messageID;
+            return { data: true };
           },
+          abort: async () => ({ data: true }),
+          children: async () => ({ data: [] }),
         },
-        {},
-        { settings: CONTEXT_TEST_SETTINGS },
-      );
+      });
       yield* harness.startTurn();
       const received = yield* harness.runtime.events.pipe(
         Stream.takeUntil((event) => event.type === "turn.terminal"),
         Stream.runCollect,
         Effect.forkScoped,
       );
+      const status = (type: "busy" | "idle") => ({
+        type: "session.status",
+        properties: { sessionID: "root", status: { type } },
+      });
       yield* Effect.promise(() =>
         nativeEvents.push({
           type: "message.updated",
@@ -1063,162 +1235,203 @@ describe("OpenCodeAdapterV2", () => {
           },
         }),
       );
-      const step = (id: string, messageID = "assistant") => ({
-        type: "message.part.updated",
-        properties: {
-          part: {
-            type: "step-finish",
-            id,
+      yield* Effect.promise(() => nativeEvents.push(status("busy")));
+      yield* Effect.promise(() =>
+        nativeEvents.push({
+          type: "session.error",
+          properties: {
             sessionID: "root",
-            messageID,
-            reason: "stop",
-            cost: 0.01,
-            tokens:
-              id === "two"
-                ? { input: 20, output: 7, reasoning: 3, cache: { read: 5, write: 6 } }
-                : { input: 10, output: 5, reasoning: 2, cache: { read: 3, write: 4 } },
+            error: {
+              name: "ContextOverflowError",
+              data: {
+                message:
+                  "This model's maximum context length is 131070 tokens. However, your messages resulted in 140049 tokens.",
+              },
+            },
+          },
+        }),
+      );
+      yield* Effect.promise(() =>
+        nativeEvents.push({ type: "session.compacted", properties: { sessionID: "root" } }),
+      );
+      yield* Effect.promise(() => nativeEvents.push(status("busy")));
+      yield* Effect.promise(() =>
+        nativeEvents.push({
+          type: "message.part.updated",
+          properties: {
+            sessionID: "root",
+            part: {
+              id: "post-compaction-text",
+              sessionID: "root",
+              messageID: "post-compaction-assistant",
+              type: "text",
+              text: "Post-compaction step",
+              time: { start: 2 },
+            },
+          },
+        }),
+      );
+      yield* Effect.promise(() =>
+        nativeEvents.push({
+          type: "message.updated",
+          properties: {
+            sessionID: "root",
+            info: {
+              id: "post-compaction-assistant",
+              sessionID: "root",
+              role: "assistant",
+              time: { created: 2, completed: 3 },
+              parentID: promptId,
+            },
+          },
+        }),
+      );
+      yield* Effect.promise(() => nativeEvents.push(status("idle")));
+
+      const events = Array.from(yield* Fiber.join(received));
+      const terminal = events.find((event) => event.type === "turn.terminal");
+      assert.equal(terminal?.status, "completed");
+      assert.isTrue(
+        events.some(
+          (event) =>
+            event.type === "turn_item.updated" &&
+            event.turnItem.type === "assistant_message" &&
+            event.turnItem.text === "Post-compaction step",
+        ),
+      );
+    }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
+  );
+
+  it.effect("drops context usage carried over from before a completed compaction", () =>
+    Effect.gen(function* () {
+      const nativeEvents = asyncEventStream();
+      let promptId = "";
+      const harness = yield* makeOpenCodeRuntimeHarness("compaction-usage", "root", {
+        event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
+        session: {
+          create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+          get: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+          promptAsync: async (input: { messageID: string }) => {
+            promptId = input.messageID;
+            return { data: true };
+          },
+          abort: async () => ({ data: true }),
+          children: async () => ({ data: [] }),
+        },
+      });
+      const inherited = yield* harness.runtime.resumeThread({
+        providerThread: {
+          ...harness.providerThread,
+          contextUsage: { usedTokens: 150_000, maxTokens: 160_000 },
+        },
+      });
+      const received = yield* harness.runtime.events.pipe(
+        Stream.takeUntil((event) => event.type === "turn.terminal"),
+        Stream.runCollect,
+        Effect.forkScoped,
+      );
+      yield* harness.startTurn("hello", inherited);
+      const status = (type: "busy" | "idle") => ({
+        type: "session.status",
+        properties: { sessionID: "root", status: { type } },
+      });
+      yield* Effect.promise(() =>
+        nativeEvents.push({
+          type: "message.updated",
+          properties: {
+            sessionID: "root",
+            info: { id: promptId, role: "user", time: { created: 1 } },
+          },
+        }),
+      );
+      yield* Effect.promise(() => nativeEvents.push(status("busy")));
+      yield* Effect.promise(() =>
+        nativeEvents.push({
+          type: "message.updated",
+          properties: {
+            sessionID: "root",
+            info: { id: "assistant", role: "assistant", time: { created: 1 }, parentID: promptId },
+          },
+        }),
+      );
+      yield* Effect.promise(() =>
+        nativeEvents.push({
+          type: "message.part.updated",
+          properties: {
+            part: {
+              type: "step-finish",
+              id: "pre-compaction-step",
+              sessionID: "root",
+              messageID: "assistant",
+              reason: "stop",
+              cost: 0,
+              tokens: { input: 150_000, output: 40, reasoning: 0, cache: { read: 0, write: 0 } },
+            },
+          },
+        }),
+      );
+      yield* Effect.promise(() =>
+        nativeEvents.push({ type: "session.compacted", properties: { sessionID: "root" } }),
+      );
+      yield* Effect.promise(() => nativeEvents.push(status("idle")));
+
+      const events = Array.from(yield* Fiber.join(received));
+      const usage = events.flatMap((event) =>
+        event.type === "provider_thread.updated" ? [event.providerThread.contextUsage] : [],
+      );
+      assert.isNull(usage.at(-1));
+      const settled = events.findLast(
+        (event) =>
+          event.type === "provider_turn.updated" && event.providerTurn.completedAt !== null,
+      );
+      assert.isUndefined(
+        settled?.type === "provider_turn.updated" ? settled.providerTurn.tokenUsage : "missing",
+      );
+    }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
+  );
+
+  it.effect("fails an explicit compaction that OpenCode reports as a context overflow", () =>
+    Effect.gen(function* () {
+      const nativeEvents = asyncEventStream();
+      const harness = yield* makeOpenCodeRuntimeHarness("compact-overflow", "root", {
+        event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
+        session: {
+          create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+          summarize: async () => {
+            await nativeEvents.push({
+              type: "session.error",
+              properties: {
+                sessionID: "root",
+                error: {
+                  name: "ContextOverflowError",
+                  data: { message: "This model's maximum context length is 131070 tokens." },
+                },
+              },
+            });
+            return { data: true };
           },
         },
       });
-      if (ending !== "unavailable" && ending !== "overflow") {
-        yield* Effect.promise(() => nativeEvents.push(step("one")));
-        yield* Effect.promise(() =>
-          nativeEvents.push({
-            type: "message.updated",
-            properties: {
-              sessionID: "root",
-              info: {
-                id: "assistant",
-                role: "assistant",
-                time: { created: 1 },
-                parentID: promptId,
-              },
-            },
-          }),
-        );
-        yield* Effect.promise(() => nativeEvents.push(step("one")));
-        yield* Effect.promise(() => nativeEvents.push(step("two")));
-        yield* Effect.promise(() =>
-          nativeEvents.push({
-            type: "message.part.removed",
-            properties: { sessionID: "root", messageID: "assistant", partID: "one" },
-          }),
-        );
-        yield* Effect.promise(() =>
-          nativeEvents.push({
-            type: "message.updated",
-            properties: {
-              sessionID: "root",
-              info: {
-                id: "old-assistant",
-                role: "assistant",
-                time: { created: 1 },
-                parentID: "old-prompt",
-              },
-            },
-          }),
-        );
-        yield* Effect.promise(() => nativeEvents.push(step("old", "old-assistant")));
-      }
-      if (ending === "unresolved")
-        yield* Effect.promise(() => nativeEvents.push(step("unknown", "unknown-assistant")));
-      if (ending === "reconnect") {
-        yield* Effect.promise(() =>
-          nativeEvents.push({ type: "server.connected", properties: {} }),
-        );
-        yield* Effect.promise(() =>
-          nativeEvents.push({ type: "server.connected", properties: {} }),
-        );
-      }
-      if (ending === "failed") {
-        yield* Effect.promise(() =>
-          nativeEvents.push({
-            type: "session.error",
-            properties: {
-              sessionID: "root",
-              error: { name: "UnknownError", data: { message: "failed" } },
-            },
-          }),
-        );
-      } else if (ending === "overflow") {
-        yield* Effect.promise(() =>
-          nativeEvents.push({
-            type: "session.error",
-            properties: {
-              sessionID: "root",
-              error: {
-                name: "ContextOverflowError",
-                data: {
-                  message:
-                    "prompt exceeds the context window: 401081 tokens > 262143 maximum input tokens",
-                },
-              },
-            },
-          }),
-        );
-      } else {
-        yield* Effect.promise(() =>
-          nativeEvents.push({
-            type: "session.status",
-            properties: { sessionID: "root", status: { type: "busy" } },
-          }),
-        );
-        yield* Effect.promise(() =>
-          nativeEvents.push({
-            type: "session.status",
-            properties: { sessionID: "root", status: { type: "idle" } },
-          }),
-        );
-      }
-      const events = yield* Fiber.join(received);
-      const completed = events.findLast((event) => event.type === "provider_turn.updated");
-      const thread = events.findLast((event) => event.type === "provider_thread.updated");
-      if (ending === "overflow")
-        assert.deepEqual(thread?.providerThread.contextUsage, {
-          usedTokens: 401_081,
-          maxTokens: 250_000,
-        });
-      else if (ending !== "unavailable")
-        assert.deepEqual(thread?.providerThread.contextUsage, {
-          usedTokens: 38,
-          maxTokens: 250_000,
-          inputTokens: 31,
-          cachedInputTokens: 5,
-          outputTokens: 7,
-          reasoningOutputTokens: 3,
-        });
-      if (ending === "unavailable" || ending === "overflow") {
-        assert.isUndefined(completed?.providerTurn.tokenUsage);
-      } else {
-        assert.deepEqual(completed?.providerTurn.tokenUsage, {
-          usedTokens: 38,
-          maxTokens: 250_000,
-          inputTokens: 31,
-          cachedInputTokens: 5,
-          outputTokens: 7,
-          reasoningOutputTokens: 3,
-          updatedAt: DateTime.formatIso(yield* DateTime.now),
-        });
-      }
-      assert.deepEqual(
-        completed?.providerTurn.turnTokenUsage,
-        ending === "unavailable" || ending === "overflow"
-          ? { usageStatus: "unavailable", usageScope: "main_agent", hasSubagents: false }
-          : {
-              usageStatus: ending === "completed" ? "complete" : "partial",
-              usageScope: "main_agent",
-              inputTokens: 48,
-              cachedInputTokens: 8,
-              cacheCreationTokens: 10,
-              outputTokens: 17,
-              reasoningTokens: 5,
-              hasSubagents: false,
-            },
+      const received = yield* harness.runtime.events.pipe(
+        Stream.takeUntil((event) => event.type === "turn.terminal"),
+        Stream.runCollect,
+        Effect.forkScoped,
       );
-    }).pipe(
-      Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),
-      Effect.scoped,
-    ),
+      yield* harness.startTurn("/compact");
+
+      const events = Array.from(yield* Fiber.join(received));
+      const terminal = events.find((event) => event.type === "turn.terminal");
+      assert.equal(terminal?.status, "failed");
+      assert.equal(
+        terminal?.failure?.message,
+        "This model's maximum context length is 131070 tokens.",
+      );
+      assert.isFalse(
+        events.some(
+          (event) => event.type === "turn_item.updated" && event.turnItem.type === "compaction",
+        ),
+      );
+    }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 
   it.effect("preserves native multi-select and custom-answer flags through a live reply", () =>
@@ -3562,40 +3775,6 @@ describe("OpenCodeAdapterV2", () => {
             summarizeCalls.push(input);
             return { data: true };
           },
-          messages: async () => ({
-            data: [
-              {
-                info: {
-                  id: "summary",
-                  role: "assistant",
-                  summary: true,
-                  time: { created: 3 },
-                  tokens: {
-                    input: 10_947,
-                    output: 2_131,
-                    reasoning: 234,
-                    cache: { read: 0, write: 0 },
-                  },
-                },
-                parts: [],
-              },
-              {
-                info: {
-                  id: "before",
-                  role: "assistant",
-                  time: { created: 1 },
-                  tokens: {
-                    total: 106_274,
-                    input: 394,
-                    output: 130,
-                    reasoning: 86,
-                    cache: { read: 105_664, write: 0 },
-                  },
-                },
-                parts: [],
-              },
-            ],
-          }),
           promptAsync: async () => {
             promptCalls += 1;
             return { data: true };
@@ -3628,21 +3807,7 @@ describe("OpenCodeAdapterV2", () => {
       assert.isTrue(
         events.some((event) => event.type === "turn.terminal" && event.status === "completed"),
       );
-      // 106_188 before, minus the 10_947 the summary read, plus its 2_131 tokens.
-      assert.equal(
-        events
-          .flatMap((event) =>
-            event.type === "provider_turn.updated" && event.providerTurn.status === "completed"
-              ? [event.providerTurn]
-              : [],
-          )
-          .at(-1)?.tokenUsage?.usedTokens,
-        97_372,
-      );
-    }).pipe(
-      Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 
   it.effect("ends a turn on the provider thread it started on", () =>

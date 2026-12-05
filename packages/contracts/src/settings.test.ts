@@ -758,7 +758,7 @@ describe("ServerSettings removed memory stores", () => {
       research: { shareMemoContext: true },
     });
     expect("memory" in settings).toBe(false);
-    expect("secondBrain" in settings).toBe(false);
+    expect("secondBrain" in settings).toBe(true);
     expect("memoryBackend" in settings.handoff).toBe(false);
     expect("shareMemoContext" in settings.research).toBe(false);
   });

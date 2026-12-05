@@ -41,32 +41,37 @@ export function usePromptTidy(
   const tidy = useCallback(async () => {
     const started = currentRef.current;
     setBusy(true);
-    try {
-      const result = await tidyPrompt(started.draft, respondWithOnDeviceModel);
-      // The user kept typing or moved to another draft while the model ran.
-      const current = currentRef.current;
-      if (current.draftKey !== started.draftKey || current.draft !== started.draft) return;
-      if (result.kind === "tidied") {
-        onChangeDraft(result.text);
-        setLastTidy({ draftKey: started.draftKey, before: started.draft, after: result.text });
-      } else if (result.kind === "too-long") {
-        Dialog.alert(
-          "Draft too long to tidy",
-          `Apple Intelligence can tidy drafts up to ${PROMPT_TIDY_MAX_CHARS.toLocaleString()} characters.`,
-        );
-      } else if (result.kind === "rejected") {
-        Dialog.alert(
-          "Draft left unchanged",
-          "The rewrite changed code, paths, or references, so your draft was kept as written.",
-        );
-      }
-    } catch (error) {
+    const outcome = await tidyPrompt(started.draft, respondWithOnDeviceModel).then(
+      (result) => ({ result, error: null }),
+      (error: unknown) => ({ result: null, error }),
+    );
+    setBusy(false);
+    if (outcome.result === null) {
       Dialog.alert(
         "Couldn't tidy this draft",
-        error instanceof Error ? error.message : "Apple Intelligence did not respond.",
+        outcome.error instanceof Error
+          ? outcome.error.message
+          : "Apple Intelligence did not respond.",
       );
-    } finally {
-      setBusy(false);
+      return;
+    }
+    const result = outcome.result;
+    // The user kept typing or moved to another draft while the model ran.
+    const current = currentRef.current;
+    if (current.draftKey !== started.draftKey || current.draft !== started.draft) return;
+    if (result.kind === "tidied") {
+      onChangeDraft(result.text);
+      setLastTidy({ draftKey: started.draftKey, before: started.draft, after: result.text });
+    } else if (result.kind === "too-long") {
+      Dialog.alert(
+        "Draft too long to tidy",
+        `Apple Intelligence can tidy drafts up to ${PROMPT_TIDY_MAX_CHARS.toLocaleString()} characters.`,
+      );
+    } else if (result.kind === "rejected") {
+      Dialog.alert(
+        "Draft left unchanged",
+        "The rewrite changed code, paths, or references, so your draft was kept as written.",
+      );
     }
   }, [onChangeDraft]);
 

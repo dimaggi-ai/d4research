@@ -14,7 +14,7 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { act, createElement, isValidElement, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -62,9 +62,6 @@ vi.mock("../layout/workspace/useSelectWorkspaceDetail", async () => {
 vi.mock("../../native/StackHeader", () => ({
   nativeHeaderScrollEdgeEffects: () => undefined,
 }));
-vi.mock("../workspace/useSelectWorkspaceDetail", () => ({
-  useSelectWorkspaceDetail: () => () => {},
-}));
 vi.mock("../../components/ui/NavigationRow", () => ({ NavigationRow: "NavigationRow" }));
 vi.mock("../../components/ui/Button", () => ({ Button: "Button" }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: "ScrollView" }));
@@ -79,7 +76,20 @@ vi.mock("react-native", () => ({
   View: "View",
 }));
 vi.mock("@react-navigation/native", () => ({
-  useNavigation: () => ({ dispatch: () => {}, getState: () => undefined }),
+  useNavigation: () => ({
+    dispatch: state.dispatch,
+    getState: () =>
+      state.navigationState ?? {
+        index: 4,
+        routes: [
+          { key: "home", name: "Home" },
+          { key: "draft", name: "Thread", params: { draft: {} } },
+          { key: "picker", name: "NewTaskProject" },
+          { key: "add", name: "AddProject" },
+          { key: "local", name: "AddProjectLocal" },
+        ],
+      },
+  }),
   CommonActions: { reset: (input: unknown) => input },
   StackActions: {
     push: (name: string, params: unknown) => ({ type: "PUSH", payload: { name, params } }),
@@ -101,8 +111,8 @@ vi.mock("../../state/session", () => ({
   readEnvironmentScope: (_environmentId: string, scope: string) => state.scopes.has(scope),
 }));
 vi.mock("../../state/entities", () => ({
-  useProjects: () => [],
-  waitForProject: async () => null,
+  useProjects: () => state.existingProjects,
+  waitForProject: state.waitForProject,
   useServerConfigs: () =>
     new Map([
       [
@@ -229,39 +239,20 @@ function renderScreen(render: () => ReactNode) {
   return screen;
 }
 
-let root: Root | null = null;
-
-function screenAction(renderScreen: () => ReactNode, label: string) {
-  const captured: { action: (() => unknown) | null } = { action: null };
-  function CaptureAction() {
-    captured.action = findAction(renderScreen(), label);
-    return null;
-  }
-  root ??= createRoot(document.createElement("div"));
-  act(() => root!.render(createElement(CaptureAction)));
-  if (!captured.action) throw new Error(`${label} action missing`);
-  return captured.action;
-}
-
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-
-afterEach(() => {
-  act(() => root?.unmount());
-  root = null;
-});
-
 function cloneAction() {
-  return screenAction(
-    () =>
+  const action = findAction(
+    renderScreen(() =>
       AddProjectDestinationScreen({
         environmentId: "environment",
         remoteUrl: "https://example.com/owner/repo.git",
         repositoryName: "repo",
       }),
+    ),
     "Clone project",
+    true,
   );
+  if (!action) throw new Error("Clone action missing");
+  return action;
 }
 
 describe("clone project permissions", () => {

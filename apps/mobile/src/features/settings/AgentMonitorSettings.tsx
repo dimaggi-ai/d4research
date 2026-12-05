@@ -283,7 +283,7 @@ function EnvironmentMonitorSettings({
                 })
               }
             >
-              <Text className="text-base text-accent">
+              <Text className="text-base text-primary-text">
                 {setup.has(server.id) ? "Setup ▴" : "Setup ▾"}
               </Text>
             </Pressable>

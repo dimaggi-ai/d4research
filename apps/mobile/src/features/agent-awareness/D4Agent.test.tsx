@@ -1026,7 +1026,7 @@ it("uses the routed Nia thread projection for ordinary HTML and work-log rows", 
   });
 });
 
-it("keeps state-only Nia notices in the ordinary feed without duplicating conversation or leaking another context", async () => {
+it("keeps task status notices out of the chat and lists them in History for the current context", async () => {
   mocks.state = {
     ...mocks.state!,
     transcript: [
@@ -1061,9 +1061,28 @@ it("keeps state-only Nia notices in the ordinary feed without duplicating conver
       <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
     ),
   );
+  expect(container.textContent).not.toContain("Research report is ready");
+  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
+  await act(async () =>
+    [...container.querySelectorAll("button")]
+      .find((item) => item.textContent === "History")!
+      .click(),
+  );
   expect(container.textContent).toContain("Research report is ready");
   expect(container.textContent).not.toContain("Other context report");
   expect(container.textContent).not.toContain("Duplicate state reply");
+});
+
+it("keeps the previous Nia chat on screen while a new session thread is still empty", async () => {
+  const previous = ThreadId.make("previous-nia");
+  mocks.state = { ...mocks.state!, chatThreadIds: [previous, threadId] };
+  mocks.projection = threadProjection(threadId, []);
+  await act(() =>
+    root.render(
+      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
+    ),
+  );
+  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, previous]);
 });
 
 it("follows Nia's active session after context changes while retaining an explicit historical route", async () => {

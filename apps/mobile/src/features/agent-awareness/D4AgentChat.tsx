@@ -1,4 +1,3 @@
-import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import { AuthOrchestrationOperateScope } from "@d4research/contracts";
 import { useEnvironmentScope } from "../../state/session";
 import { useThreadRequests } from "../../state/use-selected-thread-requests";
@@ -64,6 +63,7 @@ import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { D4AgentPanel } from "./D4Agent";
+import { niaTrackingNotices } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
@@ -176,7 +176,7 @@ export function D4AgentRoute({
     (resolveArchivedRoute && !state && query.error === null)
   )
     return (
-      <View className="flex-1 justify-center bg-background p-4">
+      <View className="flex-1 justify-center bg-screen p-4">
         <Text className="text-sm text-foreground-muted">Loading Nia…</Text>
       </View>
     );
@@ -230,6 +230,7 @@ export function D4AgentChat({
     undefined,
   );
   const [taskPickerOpen, setTaskPickerOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [origin, setOrigin] = useState<AgentDraftOrigin | null>(null);
   if (!text.trim() && origin !== null) setOrigin(null);
   const bindDraft = () => setOrigin((current) => current ?? agentDraftOrigin(state));
@@ -310,21 +311,35 @@ export function D4AgentChat({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      className="flex-1 bg-background"
+      className="flex-1 bg-screen"
     >
-      <AppBar title="Nia" />
+      <AppBar
+        title="Nia"
+        actions={
+          niaTrackingNotices(state).length > 0 ||
+          state.actionLog.some((record) => record.status !== "pending")
+            ? [
+                {
+                  accessibilityLabel: showHistory ? "Hide history" : "History",
+                  icon: "clock",
+                  selected: showHistory,
+                  onPress: () => setShowHistory(!showHistory),
+                },
+              ]
+            : undefined
+        }
+      />
       <View style={{ paddingTop: NATIVE_LIQUID_GLASS_SUPPORTED ? insets.top : 0 }}>
         {state.threadId ? (
-          <D4AgentPanel environmentId={environmentId} threadId={state.threadId} />
+          <D4AgentPanel
+            environmentId={environmentId}
+            threadId={state.threadId}
+            showHistory={showHistory}
+          />
         ) : null}
       </View>
       {threadId ? (
-        <NiaThreadFeed
-          key={`${environmentId}:${threadId}`}
-          environmentId={environmentId}
-          threadId={threadId}
-          state={state}
-        />
+        <NiaChatFeed environmentId={environmentId} threadId={threadId} state={state} />
       ) : (
         <View className="flex-1 px-4 py-6">
           <Text className="text-sm text-foreground-muted">
@@ -355,7 +370,7 @@ export function D4AgentChat({
                   bindDraft();
                 }}
               >
-                <Text className="text-accent">
+                <Text className="text-primary-text">
                   {mention.kind} · {mention.title}
                 </Text>
               </Pressable>
@@ -463,7 +478,7 @@ export function D4AgentChat({
                 setError(null);
               }}
             >
-              <Text className="text-accent">{moved.reassignLabel}</Text>
+              <Text className="text-primary-text">{moved.reassignLabel}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -489,7 +504,9 @@ export function D4AgentChat({
   );
 }
 
-function NiaThreadFeed({
+// A session that closed while the user was away is replaced by a new, empty thread. The chat keeps
+// showing the previous conversation until the new session has something to show.
+function NiaChatFeed({
   environmentId,
   threadId,
   state,
@@ -497,6 +514,29 @@ function NiaThreadFeed({
   environmentId: EnvironmentId;
   threadId: ThreadId;
   state: D4AgentState;
+}) {
+  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
+  const chats = state.chatThreadIds ?? [];
+  const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
+  const shown =
+    previous !== undefined && projection !== null && projection.visibleTurnItems.length === 0
+      ? previous
+      : threadId;
+  return (
+    <NiaThreadFeed
+      key={`${environmentId}:${shown}`}
+      environmentId={environmentId}
+      threadId={shown}
+    />
+  );
+}
+
+function NiaThreadFeed({
+  environmentId,
+  threadId,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
 }) {
   const detail = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(detail.data);
@@ -512,22 +552,13 @@ function NiaThreadFeed({
     label: "load earlier thread history",
     reportFailure: false,
   });
-  const context =
-    threadId === state.threadId
-      ? state.brainContext
-      : state.openSessions?.find((session) => session.threadId === threadId)?.context;
-  const items = projection?.visibleTurnItems ?? [];
-  const feed = buildThreadFeed(
-    context === undefined
-      ? items
-      : appendNiaSystemNotices(items, state.transcript ?? [], environmentId, threadId, context),
-    {
-      attempts: projection?.attempts,
-      nodes: projection?.nodes,
-      checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],
-      cache,
-    },
-  );
+  // Task status notices stay out of the chat; History lists them.
+  const feed = buildThreadFeed(projection?.visibleTurnItems ?? [], {
+    attempts: projection?.attempts,
+    nodes: projection?.nodes,
+    checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],
+    cache,
+  });
   const latestRun = projection ? deriveThreadActivityRun(projection) : null;
   const runtime = projection ? deriveThreadRuntime(projection) : null;
   const runlessWorkStartedAt = projection ? deriveRunlessWorkStartedAt(projection) : null;

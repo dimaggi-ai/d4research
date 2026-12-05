@@ -183,3 +183,20 @@ export function agentOpenFailureMessage(failure: unknown): string {
   }
   return "Could not open Nia. Try again.";
 }
+
+/** Task status events Nia records outside the conversation. They belong to History, not the chat. */
+export function niaTrackingNotices<
+  Entry extends { id: string; role: string; context: string },
+>(state: {
+  readonly brainContext: string;
+  readonly transcript?: ReadonlyArray<Entry> | undefined;
+}): ReadonlyArray<Entry> {
+  return (state.transcript ?? [])
+    .filter(
+      (entry) =>
+        entry.role === "system" &&
+        entry.context === state.brainContext &&
+        /^(?:action-created|report|archived):/.test(entry.id),
+    )
+    .toReversed();
+}

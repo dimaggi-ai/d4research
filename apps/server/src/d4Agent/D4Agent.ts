@@ -4349,7 +4349,43 @@ export const layer = Layer.effect(
           });
         return body;
       }),
-      memoryRead: Effect.fn("D4Agent.memoryRead")((input) =>
+      skillRead: Effect.fn("D4Agent.skillRead")(function* (name) {
+        yield* bound();
+        const all = yield* settingsService.getSettings.pipe(Effect.mapError(storageError));
+        if (!all.skills.enabledForNia.includes(name))
+          return yield* new D4AgentError({
+            reason: "context",
+            detail: "This skill is not enabled for Nia.",
+          });
+        if (Option.isNone(path)) return yield* new D4AgentError({ reason: "storage" });
+        const inventory = yield* readSkillsInventory().pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path.value),
+        );
+        const skill = inventory.find((entry) => entry.kind === "skill" && entry.name === name);
+        if (skill === undefined)
+          return yield* new D4AgentError({
+            reason: "context",
+            detail: "This enabled skill is no longer installed.",
+          });
+        const text = yield* fileSystem
+          .readFileString(skill.path)
+          .pipe(Effect.mapError(storageError));
+        const bytes = new TextEncoder().encode(text);
+        // Streaming decode omits a trailing partial UTF-8 character at the byte cap.
+        const body = new TextDecoder().decode(bytes.subarray(0, 64 * 1024), {
+          stream: bytes.length > 64 * 1024,
+        });
+        yield* bound();
+        const current = yield* settingsService.getSettings.pipe(Effect.mapError(storageError));
+        if (!current.skills.enabledForNia.includes(name))
+          return yield* new D4AgentError({
+            reason: "context",
+            detail: "This skill is not enabled for Nia.",
+          });
+        return body;
+      }),
+      memoryRead: (input) =>
         lock.withPermits(1)(
           Effect.gen(function* () {
             const { state, config } = yield* bound(input.context);

@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import {
   ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type ModelSelection,
   type ServerSettings,
@@ -294,7 +293,7 @@ function AgentMonitorForm() {
           <>
             <SettingsRow
               title="Task model"
-              description="Default provider and model for new tasks. It is separate from Nia's own model."
+              description="Default provider and model for new tasks. Nia never substitutes its manager model."
               control={
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <ProviderModelPicker
@@ -306,11 +305,22 @@ function AgentMonitorForm() {
                     modelOptionsByInstance={taskModelOptions}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                     triggerAriaLabel="Nia task model"
+                    {...(agent.taskModelSelection ? {} : { triggerLabel: "Choose model" })}
                     disabled={!allowed || saving}
                     onInstanceModelChange={(instanceId, model) =>
                       saveTaskModel(createModelSelection(instanceId, model))
                     }
                   />
+                  {agent.taskModelSelection ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={!allowed || saving}
+                      onClick={() => saveTaskModel(null)}
+                    >
+                      Clear
+                    </Button>
+                  ) : null}
                 </div>
               }
             />

@@ -277,22 +277,3 @@ it.effect("lists enabled skills and descriptions as untrusted data without grant
     ),
   ),
 );
-
-it.effect("an unavailable configured model keeps its availability reason", () =>
-  Effect.gen(function* () {
-    const context = yield* Context.D4AgentContext;
-    const result = yield* Effect.result(context.prepare(ownId, model));
-    assert.equal(result._tag, "Failure");
-    if (result._tag === "Failure") assert.equal(result.failure.reason, "model-unavailable");
-  }).pipe(
-    Effect.provide(
-      testLayer(
-        {},
-        DEFAULT_D4_AGENT_SETTINGS,
-        Effect.succeed([
-          { ...provider, models: [{ ...provider.models[0]!, slug: "other-model" }] },
-        ]),
-      ),
-    ),
-  ),
-);

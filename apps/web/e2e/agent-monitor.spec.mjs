@@ -36,7 +36,7 @@ async function savedChange(
     watcher = NodeFS.watch(directory, () => {
       void check();
     });
-    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- The filesystem watcher resolves on persistence; this watchdog only rejects a stalled external browser/server check.
+    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- The filesystem watcher resolves on persistence; this timeout only rejects a stalled external browser/server check.
     timer = setTimeout(
       () =>
         reject(
@@ -67,7 +67,7 @@ const chooseEnvironment = (page) =>
 export async function agentMonitorSettings({ page, app, screenshotDir }) {
   await page.goto(`${app.webUrl}/settings/general`, { waitUntil: "domcontentloaded" });
   await chooseEnvironment(page);
-  const setup = page.locator("summary", { hasText: "Threads and system setup" });
+  const setup = page.locator('summary[aria-label="Threads and system Setup"]');
   await setup.waitFor();
   NodeAssert.equal(await setup.evaluate((element) => element.parentElement.open), false);
   await setup.click();

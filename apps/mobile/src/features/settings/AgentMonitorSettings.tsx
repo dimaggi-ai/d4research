@@ -11,7 +11,6 @@ import { NiaMcpServerList } from "./NiaMcpServerList";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type EnvironmentId,
   type ServerSettings,
@@ -98,7 +97,7 @@ function EnvironmentMonitorSettings({
   const [picker, setPicker] = useState<"manager" | "task" | null>(null);
   const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
   const [permissionState, setPermissionState] = useState("Checking notification permission…");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribe to native app activation to refresh notification permission changed in system settings.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep notification permission in sync with the native app lifecycle.
   useEffect(() => {
     let active = true;
     const readPermission = () => {
@@ -276,6 +275,14 @@ function EnvironmentMonitorSettings({
           disabled={!allowed || saving}
           onPress={() => setPicker("task")}
         />
+        {agent.taskModelSelection ? (
+          <SettingsRow
+            icon="xmark"
+            label="Clear task model"
+            disabled={!allowed || saving}
+            onPress={() => void writeAgent({ taskModelSelection: null })}
+          />
+        ) : null}
       </SettingsSection>
       <SettingsSection title="MCP servers">
         {NIA_SERVERS.map((server) => (
@@ -424,12 +431,6 @@ function EnvironmentMonitorSettings({
             ) : null}
           </View>
         ))}
-        <NiaMcpServerList
-          servers={agent.mcpServers}
-          permissionMode={agent.permissionMode}
-          disabled={!allowed || saving}
-          save={(mcpServers) => writeAgent({ mcpServers })}
-        />
       </SettingsSection>
       <SettingsSection title="Skills">
         <Text className="px-4 py-3 text-sm text-foreground-muted">{`Enable up to ${ENABLED_BY_DEFAULT_SKILL_MAX_COUNT} installed skills for Nia. Skills do not grant tool permissions.`}</Text>

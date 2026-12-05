@@ -22,7 +22,7 @@ export async function linkProjects(
     for (const project of projects) {
       links = withProjectLink(project, logicalProjectKey, {
         ...settings,
-        sidebarProjectLinks: links,
+        ...(links === undefined ? {} : { sidebarProjectLinks: links }),
       });
     }
     return { ...current, sidebarProjectLinks: links ?? {} };

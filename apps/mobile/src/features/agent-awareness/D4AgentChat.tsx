@@ -1,4 +1,3 @@
-import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import { AuthOrchestrationOperateScope } from "@d4research/contracts";
 import { useEnvironmentScope } from "../../state/session";
@@ -67,7 +66,7 @@ import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { D4AgentPanel } from "./D4Agent";
-import { niaTrackingNotices } from "./d4AgentPresentation";
+import { isNiaSystemRow, niaTrackingNotices } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
@@ -343,12 +342,7 @@ export function D4AgentChat({
         ) : null}
       </View>
       {threadId ? (
-        <NiaThreadFeed
-          key={`${environmentId}:${threadId}`}
-          environmentId={environmentId}
-          threadId={threadId}
-          state={state}
-        />
+        <NiaChatFeed environmentId={environmentId} threadId={threadId} state={state} />
       ) : (
         <View className="flex-1 px-4 py-6">
           <Text className="text-sm text-foreground-muted">
@@ -529,6 +523,36 @@ export function D4AgentChat({
   );
 }
 
+// A session that closed while the user was away is replaced by a new, empty thread. The chat keeps
+// showing the previous conversation until the new session has something to show.
+function NiaChatFeed({
+  environmentId,
+  threadId,
+  state,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  state: D4AgentState;
+}) {
+  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
+  const chats = state.chatThreadIds ?? [];
+  const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
+  const shown =
+    previous !== undefined &&
+    projection !== null &&
+    projection.visibleTurnItems.every(isNiaSystemRow)
+      ? previous
+      : threadId;
+  return (
+    <NiaThreadFeed
+      key={`${environmentId}:${shown}`}
+      environmentId={environmentId}
+      threadId={shown}
+      state={state}
+    />
+  );
+}
+
 function NiaThreadFeed({
   environmentId,
   threadId,
@@ -557,11 +581,7 @@ function NiaThreadFeed({
       ? state.brainContext
       : state.openSessions?.find((session) => session.threadId === threadId)?.context;
   const items = projection?.visibleTurnItems ?? [];
-  const feed = buildThreadFeed(
-    context === undefined
-      ? items
-      : appendNiaSystemNotices(items, state.transcript ?? [], environmentId, threadId, context),
-    {
+  const feed = buildThreadFeed(items, {
       attempts: projection?.attempts,
       nodes: projection?.nodes,
       checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],

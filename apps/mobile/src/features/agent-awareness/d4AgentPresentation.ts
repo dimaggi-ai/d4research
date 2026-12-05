@@ -151,6 +151,13 @@ export function agentOpenFailureMessage(failure: unknown): string {
   return "Could not open Nia. Try again.";
 }
 
+/** A projected row the system generated, not something the user or Nia said. */
+export function isNiaSystemRow(row: {
+  readonly item: { readonly type: string; readonly source?: { readonly kind: string } };
+}): boolean {
+  return row.item.type === "notification" && row.item.source?.kind === "system";
+}
+
 /** Task status events Nia records outside the conversation. They belong to History, not the chat. */
 export function niaTrackingNotices<
   Entry extends { id: string; role: string; context: string },

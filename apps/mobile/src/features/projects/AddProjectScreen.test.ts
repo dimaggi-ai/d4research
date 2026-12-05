@@ -264,10 +264,6 @@ function cloneAction() {
   );
 }
 
-function localProjectAction(environmentId = "environment") {
-  return screenAction(() => AddProjectLocalFolderScreen({ environmentId }), "Add project");
-}
-
 describe("clone project permissions", () => {
   beforeEach(async () => {
     state.baseDirectory = await NodeFSP.mkdtemp(

@@ -359,9 +359,9 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         yield* fs.chmod(path.join(plain, "d4research"), process.getuid?.() === 0 ? 0o600 : 0o601);
         yield* fs.makeDirectory(shadow);
         yield* fs.writeFileString(path.join(shadow, "d4research"), "#!/bin/sh\n", { mode: 0o755 });
-        process.env.PATH = [folder, plain, shadow, path.join(home, ".local", "bin")].join(":");
+        env.PATH = [folder, plain, shadow, path.join(home, ".local", "bin")].join(":");
 
-        const command = yield* commandIn({ home });
+        const command = yield* commandIn({ home, env });
         expect((yield* command.state).shadowedBy).toBe(path.join(shadow, "d4research"));
 
         const error = yield* Effect.flip(command.install);

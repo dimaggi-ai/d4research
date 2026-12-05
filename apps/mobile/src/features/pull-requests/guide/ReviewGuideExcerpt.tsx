@@ -3,7 +3,11 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import type { PullRequestReviewGuideExcerpt } from "@d4research/contracts";
-import { excerptRows, fileDiffRows, rowsToPatch } from "@d4research/client-runtime/review-guide-tour";
+import {
+  excerptRows,
+  fileDiffRows,
+  rowsToPatch,
+} from "@d4research/client-runtime/review-guide-tour";
 import { AppText as Text } from "../../../components/ui/AppText";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { resolveNativeReviewDiffView } from "../../diffs/nativeReviewDiffSurface";

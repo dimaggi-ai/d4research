@@ -9,7 +9,10 @@ import {
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, expect, it } from "@effect/vitest";
 import * as HostProcess from "@d4research/shared/HostProcess";
-import { PROJECT_FAVICON_EXTENSIONS, isProjectFaviconPath } from "@d4research/shared/projectFavicon";
+import {
+  PROJECT_FAVICON_EXTENSIONS,
+  isProjectFaviconPath,
+} from "@d4research/shared/projectFavicon";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import { ChildProcessSpawner } from "effect/process";

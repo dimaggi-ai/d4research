@@ -5,7 +5,10 @@ import type {
   SelectedLineRange,
 } from "@pierre/diffs";
 import { FileDiff } from "@pierre/diffs/react";
-import type { PullRequestReviewGuideExcerpt, PullRequestReviewPosition } from "@d4research/contracts";
+import type {
+  PullRequestReviewGuideExcerpt,
+  PullRequestReviewPosition,
+} from "@d4research/contracts";
 import { ArrowUpRightIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
@@ -33,7 +36,11 @@ import {
   toViewerSide,
 } from "../PullRequestReviewAnnotation";
 import type { PendingReviewComment } from "../pullRequestReviewStore";
-import { excerptRows, fileDiffRows, rowsToPatch } from "@d4research/client-runtime/review-guide-tour";
+import {
+  excerptRows,
+  fileDiffRows,
+  rowsToPatch,
+} from "@d4research/client-runtime/review-guide-tour";
 import type { PullRequestCompletionScope } from "../PullRequestMarkdownTextarea";
 import { excerptLoader } from "./GuideExcerpt.logic";
 import { GuideNoteMarker } from "./GuideNotes";

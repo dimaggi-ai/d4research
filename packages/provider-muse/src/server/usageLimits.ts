@@ -67,7 +67,7 @@ export function museUsageJsonToLimits(
   return makeUsageLimits({ checkedAt, windows: museSubscriptionUsageWindows(usage) });
 }
 
-export function museSubscriptionUsageWindows(
+function museSubscriptionUsageWindows(
   usage: MuseSubscriptionUsage,
 ): ServerProviderUsageWindow[] {
   const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
@@ -91,37 +91,6 @@ export function museSubscriptionUsageWindows(
   ];
 }
 
-export const readMuseUsageLimits = Effect.fn("readMuseUsageLimits")(function* (
-  binaryPath: string,
-  environment: NodeJS.ProcessEnv,
-  observed?: MuseSubscriptionUsage,
-) {
-  const checkedAt = DateTime.formatIso(yield* DateTime.now);
-  return yield* Effect.gen(function* () {
-    const command = yield* resolveSpawnCommand(binaryPath, ["usage", "--json"], {
-      env: environment,
-    });
-    const result = yield* spawnAndCollect(
-      binaryPath,
-      ChildProcess.make(command.command, command.args, {
-        env: environment,
-        shell: command.shell,
-      }),
-    );
-    return museUsageJsonToLimits(result.stdout, checkedAt, observed);
-  }).pipe(
-    Effect.timeout("20 seconds"),
-    Effect.orElseSucceed(() =>
-      observed
-        ? museUsageJsonToLimits("", checkedAt, observed)
-        : makeUnavailableUsageLimits({
-            checkedAt,
-            reason: "probeFailed",
-            message: "Could not run `muse usage`. Refresh provider status to retry.",
-          }),
-    ),
-  );
-});
 
 const isoMillis = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
 

@@ -66,7 +66,7 @@ import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { D4AgentPanel } from "./D4Agent";
-import { isNiaSystemRow, niaTrackingNotices } from "./d4AgentPresentation";
+import { isNiaSystemRow } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
@@ -544,23 +544,16 @@ function NiaChatFeed({
       ? previous
       : threadId;
   return (
-    <NiaThreadFeed
-      key={`${environmentId}:${shown}`}
-      environmentId={environmentId}
-      threadId={shown}
-      state={state}
-    />
+    <NiaThreadFeed key={`${environmentId}:${shown}`} environmentId={environmentId} threadId={shown} />
   );
 }
 
 function NiaThreadFeed({
   environmentId,
   threadId,
-  state,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  state: D4AgentState;
 }) {
   const detail = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(detail.data);
@@ -576,18 +569,13 @@ function NiaThreadFeed({
     label: "load earlier thread history",
     reportFailure: false,
   });
-  const context =
-    threadId === state.threadId
-      ? state.brainContext
-      : state.openSessions?.find((session) => session.threadId === threadId)?.context;
   const items = projection?.visibleTurnItems ?? [];
   const feed = buildThreadFeed(items, {
-      attempts: projection?.attempts,
-      nodes: projection?.nodes,
-      checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],
-      cache,
-    },
-  );
+    attempts: projection?.attempts,
+    nodes: projection?.nodes,
+    checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],
+    cache,
+  });
   const latestRun = projection ? deriveThreadActivityRun(projection) : null;
   const runtime = projection ? deriveThreadRuntime(projection) : null;
   const runlessWorkStartedAt = projection ? deriveRunlessWorkStartedAt(projection) : null;

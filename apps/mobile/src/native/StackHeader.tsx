@@ -190,23 +190,22 @@ export function NativeStackScreenOptions(props: {
   readonly name?: string;
 }) {
   const navigation = useNativeStackNavigation();
-  const setOptions = useScreenOptionsWriter();
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const tabActive = tabActivity ? tabActivity.active || tabActivity.headerOnly === true : true;
   const lastAppliedOptionsSignatureRef = useRef<string | undefined>(undefined);
   const latestOptionFunctionsRef = useRef(new Map<string, (...args: unknown[]) => unknown>());
   const optionFunctionWrappersRef = useRef(new Map<string, (...args: unknown[]) => unknown>());
   const normalizedOptions = useMemo(() => normalizeScreenOptions(props.options), [props.options]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Applies screen options to the native navigator when captured data changes.
   useLayoutEffect(() => {
-    const normalizedOptions = normalizeScreenOptions(props.options);
-    const stableOptions = normalizedOptions
-      ? stabilizeOptionFunctions(
-          normalizedOptions,
-          "options",
-          latestOptionFunctionsRef.current,
-          optionFunctionWrappersRef.current,
-        )
-      : undefined;
+    if (normalizedOptions) {
+      stabilizeOptionFunctions(
+        normalizedOptions,
+        "options",
+        latestOptionFunctionsRef.current,
+        optionFunctionWrappersRef.current,
+      );
+    }
     if (!tabActive) {
       lastAppliedOptionsSignatureRef.current = undefined;
       return;

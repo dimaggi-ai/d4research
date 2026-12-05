@@ -116,7 +116,7 @@ const isServerName = Schema.is(D4AgentMcpServerName);
 export function niaMcpServerFromDraft(
   draft: NiaMcpServerDraft,
   others: ReadonlyArray<D4AgentMcpServer>,
-  current?: D4AgentMcpServer,
+  _current?: D4AgentMcpServer,
 ): { readonly server: D4AgentMcpServer } | { readonly error: string } {
   const name = draft.name.trim();
   if (!isServerName(name))
@@ -154,7 +154,11 @@ export function niaMcpServerFromDraft(
     pair.value === REDACTED_PAIR_VALUE ? { name: pair.name, value: "", valueRedacted: true } : pair,
   );
   return {
-    server: { name, enabled: draft.enabled, transport: { type: "http", url, headers: headerPairs } },
+    server: {
+      name,
+      enabled: draft.enabled,
+      transport: { type: "http", url, headers: headerPairs },
+    },
   };
 }
 

@@ -2,7 +2,12 @@ import {
   makeThreadRequestsResolvedAnnouncer,
   userInputDraftKey,
 } from "@d4research/client-runtime/state/thread-requests";
-import { ApprovalRequestId, EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts";
+import {
+  ApprovalRequestId,
+  EnvironmentId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@d4research/contracts";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { composerTargetKey, useComposerDraftStore } from "./composerDraftStore";

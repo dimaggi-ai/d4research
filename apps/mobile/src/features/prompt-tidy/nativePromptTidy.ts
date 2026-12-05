@@ -26,6 +26,7 @@ function isPromptTidyAvailable(): boolean {
  */
 export function usePromptTidyAvailability(): boolean {
   const [available, setAvailable] = useState(isPromptTidyAvailable);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Availability changes when the app returns to the foreground.
   useEffect(() => {
     if (!nativeModule) return;
     const subscription = AppState.addEventListener("change", (state) => {

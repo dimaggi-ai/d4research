@@ -1,4 +1,3 @@
-
 export const OtlpSignal = Schema.Literals(["traces", "metrics", "logs"]);
 export type OtlpSignal = typeof OtlpSignal.Type;
 

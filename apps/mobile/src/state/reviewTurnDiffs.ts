@@ -1,5 +1,9 @@
 import { turnDiffSections } from "@d4research/client-runtime/state/thread-repositories";
-import type { EnvironmentId, OrchestrationGetTurnDiffResult, ThreadId } from "@d4research/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationGetTurnDiffResult,
+  ThreadId,
+} from "@d4research/contracts";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import * as Effect from "effect/Effect";
 import { Atom, type AtomRegistry } from "effect/reactivity";

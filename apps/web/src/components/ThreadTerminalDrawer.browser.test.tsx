@@ -10,7 +10,10 @@ import {
   type ResolvedKeybindingsConfig,
 } from "@d4research/contracts";
 import { Cause } from "effect";
-import { compileResolvedKeybindingsConfig, DEFAULT_KEYBINDINGS } from "@d4research/shared/keybindings";
+import {
+  compileResolvedKeybindingsConfig,
+  DEFAULT_KEYBINDINGS,
+} from "@d4research/shared/keybindings";
 import { Atom, AsyncResult } from "effect/reactivity";
 import type { GhosttyTerminalSurfaceOptions } from "~/terminal/ghostty/surface";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../rpc/atomRegistry";

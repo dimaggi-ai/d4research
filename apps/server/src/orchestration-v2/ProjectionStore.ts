@@ -2109,8 +2109,6 @@ function isHeartbeatRunForShell(run: OrchestrationV2ThreadProjection["runs"][num
   );
 }
 
-export const BACKGROUND_RUN_MESSAGE_PREFIX = "d4-agent:overview-heartbeat:";
-
 const BACKGROUND_WAKE_SOURCE_KINDS = new Set(["background_task", "command", "monitor"]);
 
 function isBackgroundWakeRunForShell(

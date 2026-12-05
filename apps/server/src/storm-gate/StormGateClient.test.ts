@@ -65,7 +65,9 @@ describe("StormGateClient", () => {
       const client = yield* Client.StormGateClient;
       for (const path of [
         "https://example.test/",
-        "//example.test/", "/sources/..", "/sources/%2e%2e",
+        "//example.test/",
+        "/sources/..",
+        "/sources/%2e%2e",
         "/\\example.test/",
         "/bad\npath",
       ]) {

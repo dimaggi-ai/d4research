@@ -318,7 +318,6 @@ const layerStormGate = Layer.mergeAll(
   Layer.provide(FetchHttpClient.layer),
 );
 
-
 const layerNativeTelemetry = NativeTelemetryClient.layer.pipe(
   Layer.provide(ResourceMonitorBinary.layer),
 );

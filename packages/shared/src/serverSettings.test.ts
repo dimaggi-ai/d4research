@@ -1327,6 +1327,13 @@ describe("Storm Gate settings patches", () => {
         updated,
         decodeServerSettingsPatch({ stormGate: { enabled: false, command: "" } }),
       ).stormGate,
-    ).toEqual({ command: "", namespace: "research", enabled: false, mode: "managed", url: "", credentialsFile: "" });
+    ).toEqual({
+      command: "",
+      namespace: "research",
+      enabled: false,
+      mode: "managed",
+      url: "",
+      credentialsFile: "",
+    });
   });
 });

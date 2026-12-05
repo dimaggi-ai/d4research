@@ -1,5 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -15,7 +15,6 @@ export function ComposerAttachmentButton(props: {
   readonly onReferenceThread?: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { scale } = useAndroidControlSizing();
   const hasMenu = props.supportsFiles || props.onReferenceThread !== undefined;
   const actions: MenuAction[] = [

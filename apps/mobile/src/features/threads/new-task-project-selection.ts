@@ -5,7 +5,11 @@ import {
   isRepositoryRootProject,
 } from "@d4research/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import { repositoryGroupingKeyOf, type EnvironmentId, type ServerConfig } from "@d4research/contracts";
+import {
+  repositoryGroupingKeyOf,
+  type EnvironmentId,
+  type ServerConfig,
+} from "@d4research/contracts";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { HomeProjectScope } from "../home/homeThreadList";

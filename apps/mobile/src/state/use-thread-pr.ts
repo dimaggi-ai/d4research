@@ -1,6 +1,5 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { appAtomRegistry } from "./atom-registry";
-import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import {
   createLinkedPullRequestSummaryAtomFamily,
@@ -84,7 +83,6 @@ export function withKnownPullRequestSummary<
 }
 
 export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentation | null {
-  const registry = use(RegistryContext);
   const demand = use(ThreadPrDemandContext);
   const resolve = useMessages();
   const supportsLinks = useAtomValue(

@@ -1,4 +1,8 @@
-import { threadIssueKeyOf, type ScopedThreadRef, type ThreadIssueLink } from "@d4research/contracts";
+import {
+  threadIssueKeyOf,
+  type ScopedThreadRef,
+  type ThreadIssueLink,
+} from "@d4research/contracts";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { useGT } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";

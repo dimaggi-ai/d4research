@@ -18,7 +18,11 @@ import {
   remainingPercent,
   resetCountdown,
 } from "@d4research/shared/usageLimits";
-import { formatDuration, limitsNotice, resetCreditChoices } from "@d4research/shared/usageLimitsCopy";
+import {
+  formatDuration,
+  limitsNotice,
+  resetCreditChoices,
+} from "@d4research/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, useContext, useRef, useState } from "react";
 import { Atom } from "effect/reactivity";

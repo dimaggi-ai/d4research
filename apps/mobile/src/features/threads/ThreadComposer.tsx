@@ -50,6 +50,7 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
 } from "../../state/use-composer-drafts";
+import { PromptTidyAction, usePromptTidy } from "../prompt-tidy/PromptTidyAction";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
 import { useProject, useVisibleThreadShells } from "../../state/entities";
 import { useMentionableEnvironments } from "../../state/environments";
@@ -60,6 +61,7 @@ import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
+import { ThreadContextPicker } from "./ThreadContextPicker";
 import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
@@ -311,6 +313,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     attachments: draftAttachments,
     context: draftContext,
   } = useComposerDraft(composerDraftKey);
+  const promptTidy = usePromptTidy(composerDraftKey, draftMessage, props.onChangeDraftMessage);
   const queuedEdit = props.queuedEdit ?? null;
   const hasContent =
     draftMessage.trim().length > 0 ||
@@ -429,11 +432,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     undefined,
     props.selectedThread.projectId,
   );
+  const [threadPickerOpen, setThreadPickerOpen] = useState(false);
+  const visibleThreadShells = useVisibleThreadShells();
   const composerMenu = useComposerCommandMenu({
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
-    threadShells: useVisibleThreadShells(),
+    threadShells: visibleThreadShells,
     environments: offersLinkedEnvironments(props.serverConfig)
       ? mentionableEnvironments
       : NO_MACHINES,
@@ -756,7 +761,22 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
-        {!isSubmissionLocked &&
+        {threadPickerOpen && !isSubmissionLocked ? (
+          <ComposerPopoverAnchor>
+            <ThreadContextPicker
+              shells={visibleThreadShells}
+              environmentId={props.environmentId}
+              excludeThreadId={props.selectedThread.id}
+              onSelect={(thread) => {
+                if (composerMenu.addThreadContext(thread)) {
+                  setThreadPickerOpen(false);
+                  inputRef.current?.focus();
+                }
+              }}
+              onClose={() => setThreadPickerOpen(false)}
+            />
+          </ComposerPopoverAnchor>
+        ) : !isSubmissionLocked &&
         composerMenu.trigger &&
         (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
           <ComposerPopoverAnchor>
@@ -838,6 +858,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 supportsFiles={props.serverConfig !== null}
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
+                onReferenceThread={() => setThreadPickerOpen(true)}
               />
               <Animated.View
                 className="min-w-0 flex-1"
@@ -1095,6 +1116,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   presentation={voicePresentation}
                 />
                 <View className="shrink-0 flex-row items-center">
+                  {promptTidy.visible &&
+                  !isVoiceInputPresented &&
+                  (promptTidy.canUndo || draftMessage.trim().length > 0) ? (
+                    <PromptTidyAction
+                      busy={promptTidy.busy}
+                      canUndo={promptTidy.canUndo}
+                      onTidy={() => void promptTidy.tidy()}
+                      onUndo={promptTidy.undo}
+                    />
+                  ) : null}
                   <ComposerDictationPrimaryAction
                     size={usesLargeControls ? "large" : "regular"}
                     state={voiceInput.state}

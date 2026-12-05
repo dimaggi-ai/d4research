@@ -258,7 +258,10 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       )}
     >
       <SidebarContent
-        className={cn("overflow-x-hidden", !compactSearchOpen && "max-sm:overflow-x-auto max-sm:overflow-y-hidden")}
+        className={cn(
+          "overflow-x-hidden",
+          !compactSearchOpen && "max-sm:overflow-x-auto max-sm:overflow-y-hidden",
+        )}
       >
         <SidebarGroup>
           <div className="flex flex-col gap-2">

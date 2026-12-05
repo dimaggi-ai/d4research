@@ -1,5 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { issueEventSentence, issueWriteAccess } from "@d4research/client-runtime/issue-presentation";
+import {
+  issueEventSentence,
+  issueWriteAccess,
+} from "@d4research/client-runtime/issue-presentation";
 import { createIssueCommentPager } from "@d4research/client-runtime/state/issues";
 import {
   issueAssigneeHeld,
@@ -11,7 +14,10 @@ import {
   noIssuePicks,
 } from "@d4research/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@d4research/client-runtime/pull-request-selection";
-import { executeAtomQuery, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import {
+  executeAtomQuery,
+  squashAtomCommandFailure,
+} from "@d4research/client-runtime/state/runtime";
 import type {
   EnvironmentId,
   IssueAssigneeCandidate,

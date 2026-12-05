@@ -1,5 +1,9 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import type { DesktopBridge, DesktopUpdateChannel, DesktopUpdateState } from "@d4research/contracts";
+import type {
+  DesktopBridge,
+  DesktopUpdateChannel,
+  DesktopUpdateState,
+} from "@d4research/contracts";
 import { acceptsTrackSwitchRelease } from "@d4research/shared/cliRelease";
 import { msg } from "gt-react";
 

@@ -2753,7 +2753,6 @@ const OpenCodeSettingsPatch = Schema.Struct({
   customModels: Schema.optionalKey(Schema.Array(CustomModelSetting)),
 });
 
-
 export const ServerSettingsPatch = Schema.Struct({
   d4Agent: Schema.optionalKey(D4AgentSettings),
   agentMonitor: Schema.optionalKey(AgentMonitorSettings),

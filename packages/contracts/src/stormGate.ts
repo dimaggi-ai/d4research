@@ -1,6 +1,10 @@
 import * as Schema from "effect/Schema";
 
-const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096), Schema.makeFilter(value => value !== "." && value !== ".."));
+const Id = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(4096),
+  Schema.makeFilter((value) => value !== "." && value !== ".."),
+);
 const Content = Schema.String.check(Schema.isMaxLength(2000000));
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 const Limit = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(100));

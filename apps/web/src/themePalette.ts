@@ -431,10 +431,8 @@ function legacyThemeMode(theme: ThemePreference): ThemeAppearance | null {
 }
 
 /**
- * The palette d4research wears with no theme installed, captured from the app's
- * stock tokens (index.css) so a draft seeded from the default look paints the
- * pixels the user is already seeing. Alpha-bearing tokens are flattened over
- * their real backdrops (canvas, or the sidebar for its rows) because theme
+ * The default palette, captured from the app's stock tokens (index.css).
+ * Alpha-bearing tokens are flattened over their real backdrops because theme
  * colors are stored as opaque OKLCH tokens.
  */
 const T3_CODE_LIGHT_THEME_COLORS: ThemeColors = {

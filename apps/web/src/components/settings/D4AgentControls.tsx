@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { NIA_SERVERS } from "@d4research/client-runtime/niaServers";
+import { NiaMcpServerList } from "./NiaMcpServerList";
 import { D4AgentSessions } from "../agent/D4AgentSessions";
 import { useD4AgentState } from "../agent/useD4AgentState";
 import { withAgentModelOption } from "./D4AgentControls.logic";
@@ -205,7 +206,7 @@ export function D4AgentControls({
                   <>
                     <SettingsRow
                       title="Permission level"
-                      description="Read-only observes. Ask requires approval for each action. Act sets reminders, submits memory proposals for review, and asks CTO questions when enabled for the selected context. Sending, starting threads, interrupting, answering, commands and schedules always require your approval. Provider permission approvals remain manual."
+                      description="Read-only observes. Ask requires approval for each action. Act may set reminders, propose memory, and ask CTO questions. Sending, threads, and commands always need your approval."
                       control={
                         <select
                           aria-label="Agent permission level"
@@ -546,6 +547,12 @@ export function D4AgentControls({
             </details>
           </div>
         ))}
+        <NiaMcpServerList
+          servers={agent.mcpServers}
+          permissionMode={agent.permissionMode}
+          disabled={disabled}
+          save={(mcpServers) => writeAgent({ mcpServers })}
+        />
         {state.error ? (
           <p role="alert" className="text-sm text-destructive">
             {state.error}

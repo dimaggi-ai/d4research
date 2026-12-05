@@ -12,7 +12,11 @@ import type {
 } from "@d4research/contracts";
 import { SourceControlProviderKind } from "@d4research/contracts";
 import { cloneUrlRepositoryPath } from "@d4research/shared/cloneUrl";
-import { isAbsolutePath, isExplicitRelativePath, newProjectFolderName } from "@d4research/shared/path";
+import {
+  isAbsolutePath,
+  isExplicitRelativePath,
+  newProjectFolderName,
+} from "@d4research/shared/path";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";

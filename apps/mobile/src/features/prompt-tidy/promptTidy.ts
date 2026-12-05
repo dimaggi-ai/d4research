@@ -52,9 +52,11 @@ function isTechnicalWord(word: string): boolean {
 }
 
 function protectedRanges(text: string): Range[] {
-  const ranges: Range[] = composerContextEditorTokens(text, collectComposerInlineTokens(text), new Set<string>()).map(
-    (token) => ({ start: token.start, end: token.end }),
-  );
+  const ranges: Range[] = composerContextEditorTokens(
+    text,
+    collectComposerInlineTokens(text),
+    new Set<string>(),
+  ).map((token) => ({ start: token.start, end: token.end }));
   const directive = LEADING_DIRECTIVE.exec(text);
   if (directive) ranges.push({ start: 0, end: directive[0].length });
   for (const pattern of PROTECTED_PATTERNS) {

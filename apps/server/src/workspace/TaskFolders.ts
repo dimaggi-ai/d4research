@@ -11,7 +11,10 @@ import {
   T3_PROJECT_FILE_NAME,
 } from "@d4research/contracts";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
-import { flattenTemporaryWorktreeBranchName, isTemporaryWorktreeBranch } from "@d4research/shared/git";
+import {
+  flattenTemporaryWorktreeBranchName,
+  isTemporaryWorktreeBranch,
+} from "@d4research/shared/git";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { parseT3ProjectFile } from "@d4research/shared/t3ProjectFile";

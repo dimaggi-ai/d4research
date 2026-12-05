@@ -581,7 +581,14 @@ it.live("resolves a path inside a git worktree of the project's repository to th
     yield* commitAll(repo);
     yield* git(repo, ["worktree", "add", "--quiet", "-b", "d4research/8ff64c24", worktree]);
     yield* git(repo, ["worktree", "add", "--quiet", "-b", "feature", feature]);
-    yield* git(feature, ["worktree", "add", "--quiet", "-b", "d4research/1a2b3c4d", featureWorktree]);
+    yield* git(feature, [
+      "worktree",
+      "add",
+      "--quiet",
+      "-b",
+      "d4research/1a2b3c4d",
+      featureWorktree,
+    ]);
 
     const project = (id: string, workspaceRoot: string) => ({
       id: ProjectId.make(id),

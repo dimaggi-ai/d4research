@@ -12,7 +12,6 @@ import {
   actionHeading,
   approveLabel,
   launchTag,
-  niaTrackingNotices,
 } from "./d4AgentPresentation";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
@@ -259,7 +258,8 @@ function D4AgentPanelContent({
   const notices = (state.transcript ?? []).filter(
     (entry) => entry.role === "system" && entry.context === state.brainContext,
   );
-  const hasHistory = state.actionLog.some((record) => record.status !== "pending") || notices.length > 0;
+  const hasHistory =
+    state.actionLog.some((record) => record.status !== "pending") || notices.length > 0;
   const historyButton = controlledHistory === undefined && hasHistory;
   const hasContent =
     (state.reminders ?? []).length > 0 ||

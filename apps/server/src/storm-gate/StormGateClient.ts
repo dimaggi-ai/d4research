@@ -31,7 +31,7 @@ const make = Effect.gen(function* () {
           !path.startsWith("/") ||
           path.startsWith("//") ||
           path.includes("\\") ||
-          path.split(/[/?#]/).some(segment => /^(?:\.|%2e){1,2}$/i.test(segment)) ||
+          path.split(/[/?#]/).some((segment) => /^(?:\.|%2e){1,2}$/i.test(segment)) ||
           /[\r\n\0]/.test(path)
         )
           return yield* new StormGateError({ code: "invalid_request" });

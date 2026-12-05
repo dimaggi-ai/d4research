@@ -4,7 +4,10 @@ import type { DuoViewer } from "@d4research/client-runtime/device/duo-viewer";
 import type { DeviceModelSource } from "@d4research/client-runtime/device/model";
 import type { createPhoneInteraction } from "@d4research/client-runtime/device/phone-interaction";
 import { createCanvasFrameSink } from "@d4research/client-runtime/device/frame";
-import type { DeviceScreenSize, DeviceStreamClient } from "@d4research/client-runtime/device/stream";
+import type {
+  DeviceScreenSize,
+  DeviceStreamClient,
+} from "@d4research/client-runtime/device/stream";
 import { createDuoPinch } from "@d4research/client-runtime/device/duo-control";
 import { mountDeviceViewer } from "./mountDeviceViewer";
 

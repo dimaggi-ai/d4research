@@ -1256,6 +1256,7 @@ export const layerTools = Layer.mergeAll(
   toolkitRegistration(PeersToolkit, PeersHandlersLive),
   layerPreviewToolkit,
   toolkitRegistration(AlmanacToolkit, AlmanacToolkitHandlersLive),
+  toolkitRegistration(StormGateToolkit, StormGateHandlers.layer),
   SkillsToolkitRegistrationLive,
   ResearchToolkitRegistrationLive,
   toolkitRegistration(D4AgentToolkit, D4AgentHandlers.layer),

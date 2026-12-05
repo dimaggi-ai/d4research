@@ -10,7 +10,17 @@ import {
 } from "@d4research/client-runtime/state/provider-instance-display";
 
 import { ProviderDriverKind } from "@d4research/contracts";
-import { AnthropicIcon, AntigravityIcon, ClaudeAI, Icon, JunieIcon, MuseIcon, OllamaIcon, OpenAI, OpenRouterIcon } from "../Icons";
+import {
+  AnthropicIcon,
+  AntigravityIcon,
+  ClaudeAI,
+  Icon,
+  JunieIcon,
+  MuseIcon,
+  OllamaIcon,
+  OpenAI,
+  OpenRouterIcon,
+} from "../Icons";
 
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";

@@ -438,7 +438,10 @@ describe("Nia task launch", () => {
 });
 
 it("Nia instructions require resource-based choices while preserving user control and approval boundaries", () => {
-  assert.include(D4_AGENT_PREFIX, "Before answering personal or project questions, search Storm Gate");
+  assert.include(
+    D4_AGENT_PREFIX,
+    "Before answering personal or project questions, search Storm Gate",
+  );
   assert.include(D4_AGENT_PREFIX, "proposals require human acceptance");
   assert.include(
     D4_AGENT_PREFIX,

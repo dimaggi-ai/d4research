@@ -86,7 +86,7 @@ export function SettingsKeyboardRouteScreen() {
         </Text>
         <SettingsSection title="Apple Intelligence">
           <SettingsSwitchRow
-            icon={{ ios: "wand.and.sparkles", android: "auto_awesome" }}
+            icon={{ ios: "pencil.and.scribble", android: "edit" }}
             label="Tidy button"
             value={promptTidyEnabled && promptTidyAvailable}
             disabled={!preferencesReady || !promptTidyAvailable}

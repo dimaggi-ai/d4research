@@ -43,7 +43,6 @@ const QuotaSummary = Schema.Struct({
 });
 export const decodeAntigravityQuotaSummary = Schema.decodeUnknownEffect(QuotaSummary);
 
-
 export function antigravityUserAgent(platform: NodeJS.Platform, architecture: NodeJS.Architecture) {
   return `antigravity/hub/2.24.0 (aidev_client; os_type=${platform}; arch=${architecture}; cl=963137146)`;
 }

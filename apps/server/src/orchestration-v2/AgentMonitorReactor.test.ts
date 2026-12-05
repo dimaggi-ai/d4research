@@ -296,7 +296,6 @@ it.effect(
         yield* enable();
         const fixture = yield* seed("failure");
         const sink = yield* EventSink.EventSinkV2;
-      const sql = yield* SqlClient.SqlClient;
         yield* sink.write({
           events: [
             {

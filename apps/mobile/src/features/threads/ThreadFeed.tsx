@@ -4,7 +4,6 @@ import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { toServerClock } from "@d4research/client-runtime/clock";
 import { formatDuration } from "@d4research/shared/orchestrationTimingCopy";
-import { renderAssistantCitationsAsText } from "@d4research/shared/assistantCitations";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";

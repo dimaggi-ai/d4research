@@ -23,8 +23,7 @@ export type SettingsPageName = Exclude<SettingsRouteName, "Settings"> | "LocalDe
 
 export function isSettingsRoute(name: string): boolean {
   return (
-    (name.startsWith("Settings") || name === "LocalDevelopment") &&
-    !SETTINGS_MODAL_ROUTES.has(name)
+    (name.startsWith("Settings") || name === "LocalDevelopment") && !SETTINGS_MODAL_ROUTES.has(name)
   );
 }
 

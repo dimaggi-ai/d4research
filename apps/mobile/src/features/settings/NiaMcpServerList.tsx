@@ -82,7 +82,9 @@ export function NiaMcpServerList({
       className="px-4 py-3"
       onPress={onPress}
     >
-      <Text className={destructive ? "text-base text-danger-foreground" : "text-base text-primary-text"}>
+      <Text
+        className={destructive ? "text-base text-danger-foreground" : "text-base text-primary-text"}
+      >
         {label}
       </Text>
     </Pressable>

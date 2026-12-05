@@ -11,7 +11,10 @@ import {
 
 describe("T3 device instructions", () => {
   it("directs all MCP-enabled provider sessions to Storm Gate reads and proposal writes", () => {
-    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "Before answering personal or project questions");
+    assert.include(
+      T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+      "Before answering personal or project questions",
+    );
     assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "Storm Gate namespace");
     assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "human acceptance");
   });

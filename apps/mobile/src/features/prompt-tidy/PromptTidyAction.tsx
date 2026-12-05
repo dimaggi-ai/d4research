@@ -33,6 +33,7 @@ export function usePromptTidy(
     setLastTidy(null);
   }
   const currentRef = useRef({ draftKey, draft });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The tidy callback reads the latest draft outside render.
   useEffect(() => {
     currentRef.current = { draftKey, draft };
   }, [draftKey, draft]);
@@ -101,7 +102,7 @@ export function PromptTidyAction(props: {
             name={
               props.canUndo
                 ? "arrow.uturn.backward"
-                : { ios: "wand.and.sparkles", android: "auto_awesome" }
+                : { ios: "pencil.and.scribble", android: "edit" }
             }
             size={20}
             weight="regular"

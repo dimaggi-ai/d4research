@@ -164,14 +164,14 @@ export function niaTrackingNotices<
   readonly brainContext: string;
   readonly transcript?: ReadonlyArray<Entry> | undefined;
 }): ReadonlyArray<Entry> {
-  return (state.transcript ?? [])
+  return [...(state.transcript ?? [])]
     .filter(
       (entry) =>
         entry.role === "system" &&
         entry.context === state.brainContext &&
         /^(?:action-created|report|archived):/.test(entry.id),
     )
-    .toReversed();
+    .reverse();
 }
 
 /** Route for a Nia file link: workspace files open relative to the workspace, others by absolute path. */

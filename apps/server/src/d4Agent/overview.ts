@@ -8,7 +8,6 @@ import {
 import { sha256Hex } from "@d4research/shared/hash";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { BACKGROUND_RUN_MESSAGE_PREFIX } from "../orchestration-v2/ProjectionStore.ts";
 import { heartbeatWindowOpen, isQuietHour } from "./policy.ts";
 
 export const OverviewItem = Schema.Struct({

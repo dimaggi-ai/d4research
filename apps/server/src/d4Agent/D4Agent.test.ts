@@ -369,6 +369,21 @@ const fixture = (
                   return yield* new Threads.ThreadManagementThreadArchivedError({
                     threadId: input.threadId,
                   });
+                // Overview heartbeats are recorded apart from user sends, under the "Overview"
+                // title the list post used to carry.
+                if (String(input.messageId).startsWith("d4-agent:overview-heartbeat:")) {
+                  yield* Ref.update(systemMessageIds, (ids) => [...ids, input.messageId]);
+                  if (yield* Ref.get(failSystemMessage))
+                    return yield* Effect.fail({ reason: "fixture heartbeat failure" } as never);
+                  yield* Ref.update(systemMessages, (all) => [
+                    ...all,
+                    { threadId: input.threadId, title: "Overview", text: input.text },
+                  ]);
+                  return {
+                    message: { attachments: input.attachments },
+                    run: { id: `run-${String(input.commandId)}` },
+                  } as never;
+                }
                 yield* Ref.update(sends, (all) => [...all, input]);
                 const limit = yield* DispatchModeLimit;
                 yield* Ref.update(sendLimits, (all) => [...all, limit?.runtimeMode]);
@@ -709,6 +724,149 @@ it.effect(
       yield* f.service.switchContext({ context: "Global" });
       assert.equal((yield* f.service.list()).threads.length, 3);
     }),
+);
+
+it.effect(
+  "briefing groups scoped shells, pending cards, and ignores reports when the monitor is off",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture("ask", true, undefined, "/isolated/d4-agent", false, {
+        projectContexts: { [target.projectId]: "YB", [ProjectId.make("other")]: "Dimaggi" },
+      });
+      yield* Ref.set(f.shells, [
+        { ...target, id: ThreadId.make("running"), status: "running" },
+        { ...target, id: ThreadId.make("failed"), status: "failed" },
+        {
+          ...target,
+          id: ThreadId.make("done"),
+          status: "completed",
+          latestRunId: RunId.make("done-run"),
+          latestRunCompletedAt: now,
+        },
+        {
+          ...target,
+          id: ThreadId.make("sibling"),
+          projectId: ProjectId.make("other"),
+          title: "sibling secret",
+          status: "failed",
+        },
+      ]);
+      yield* f.service.switchContext({ context: "YB" });
+      yield* f.service.requestAction({
+        type: "interrupt",
+        threadId: ThreadId.make("running"),
+      });
+      const briefing = yield* f.service.briefing();
+      assert.equal(briefing.boundContext, "YB");
+      assert.equal(briefing.monitorEnabled, false);
+      assert.deepEqual(
+        briefing.needsYou.map((entry) => entry.threadId),
+        ["failed"],
+      );
+      assert.deepEqual(
+        briefing.running.map((entry) => entry.threadId),
+        ["running"],
+      );
+      assert.deepEqual(
+        briefing.recentlyFinished.map((entry) => entry.threadId),
+        ["done"],
+      );
+      assert.equal(briefing.counts.pendingActions, 1);
+      assert.equal(briefing.pendingActions[0]?.type, "interrupt");
+      assert.notInclude(JSON.stringify(briefing), "sibling secret");
+      yield* Ref.set(f.monitorUpdates, [
+        {
+          threadId: ThreadId.make("running"),
+          revision: 1,
+          report: {
+            schemaVersion: 1,
+            runId: null,
+            attemptId: null,
+            classification: "wedged",
+            reason: "progress_stale",
+            attentionRequired: true,
+            notificationEligible: true,
+            reportKey: "briefing-wedged",
+            observedAt: "1970-01-01T00:00:00Z",
+            runStatus: "running",
+            pendingRequestId: null,
+          },
+        },
+      ]);
+      const offBriefing = yield* f.service.briefing();
+      assert.deepEqual(
+        offBriefing.running.map((entry) => entry.threadId),
+        ["running"],
+      );
+      assert.isEmpty(offBriefing.needsYou.filter((entry) => entry.threadId === "running"));
+    }),
+);
+
+it.effect.each(["read-only", "ask", "act"] as const)(
+  "memory proposal permission matrix (%s) never changes vault bytes",
+  (mode) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-memory-action-" });
+        const vault = `${directory}/vault`;
+        yield* fs.makeDirectory(`${vault}/Global`, { recursive: true });
+        const note = "Neutral approved marker";
+        const manifest = JSON.stringify({
+          files: [{ path: "Global/method.md", sha256: sha256Hex(note) }],
+        });
+        yield* fs.writeFileString(`${vault}/Global/method.md`, note);
+        yield* fs.writeFileString(`${vault}/Global/sources.json`, manifest);
+        const f = yield* fixture(
+          mode,
+          true,
+          undefined,
+          `${directory}/state/d4-agent/workspace`,
+          true,
+          { memoryEnabled: true, brainVaultPath: vault },
+        );
+        yield* f.service.switchContext({ context: "YB" });
+        yield* Ref.update(f.agentShell, (shell) =>
+          shell ? { ...shell, activeRunId: RunId.make("proposal-run") } : shell,
+        );
+        const result = yield* Effect.result(
+          f.service.requestAction({
+            type: "memory-propose",
+            context: "YB",
+            text: "Review this neutral method",
+          }),
+        );
+        const database = `${directory}/state/d4-agent/brain/YB.sqlite`;
+        if (mode === "read-only") {
+          assert.equal(result._tag, "Failure");
+          assert.isFalse(yield* fs.exists(database));
+        } else {
+          assert.equal(result._tag, "Success");
+          if (result._tag === "Success") {
+            assert.equal(result.success.status, mode === "ask" ? "pending" : "executed");
+            if (mode === "ask") {
+              assert.isFalse(yield* fs.exists(database));
+              yield* f.service.resolveAction({ actionId: result.success.id, decision: "approve" });
+            }
+            const saved = yield* f.service.getAction({ actionId: result.success.id });
+            assert.deepInclude(saved?.result, { context: "YB", status: "pending" });
+            assert.isTrue(yield* fs.exists(database));
+          }
+        }
+        assert.equal(yield* fs.readFileString(`${vault}/Global/method.md`), note);
+        assert.equal(yield* fs.readFileString(`${vault}/Global/sources.json`), manifest);
+        assert.deepEqual((yield* fs.readDirectory(vault)).sort(), ["Global"]);
+        assert.equal(
+          (yield* Effect.result(f.service.memoryRead({ context: "YB", path: "Global/method.md" })))
+            ._tag,
+          "Failure",
+        );
+        assert.equal(
+          (yield* Effect.result(f.service.memorySearch({ context: "YB", query: "marker" })))._tag,
+          "Failure",
+        );
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect("read-only blocks every action before a side effect", () =>
@@ -4537,18 +4695,15 @@ it.effect("Overview ack, snooze, and reopen keep their context and control deliv
   }),
 );
 
-it.effect("Overview remains delivered after restart without an acknowledgment turn", () =>
+it.effect("Overview heartbeat is not repeated after restart", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
-    yield* Ref.set(f.failSend, true);
     yield* f.service.tick;
     assert.equal(
       (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview").length,
       1,
     );
-    assert.equal((yield* Ref.get(f.sends)).length, 0);
-    yield* Ref.set(f.failSend, false);
     const restarted = yield* f.restart;
     yield* restarted.tick;
     assert.equal(
@@ -4590,22 +4745,75 @@ it.effect("Global tools see every overview context; work-context tools only thei
   }),
 );
 
-it.effect("Overview delivery needs no model and does not queue a reply", () =>
+it.effect.each([
+  ["failed", "", 1],
+  ["completed", "NOTHING_TO_REPORT", 0],
+] as const)(
+  "a %s heartbeat run posts the item list only when Nia gave no judgement",
+  ([status, replyText, posts]) =>
+    Effect.gen(function* () {
+      const f = yield* overviewFixture;
+      yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
+      yield* f.service.tick;
+      const awaited = (yield* Ref.get(f.state)).overviewHeartbeat!;
+      const runId = "heartbeat-run";
+      yield* Ref.update(f.projection, (value) => ({
+        ...value,
+        runs: [
+          {
+            id: runId,
+            status,
+            userMessageId: `d4-agent:overview-heartbeat:${awaited.messageId}`,
+          },
+        ] as unknown as typeof value.runs,
+        messages: (replyText === ""
+          ? []
+          : [
+              {
+                id: "reply",
+                role: "assistant",
+                runId,
+                text: replyText,
+                createdAt: DateTime.makeUnsafe(Date.parse("2026-10-26T14:01:00Z")),
+              },
+            ]) as unknown as typeof value.messages,
+      }));
+      yield* Ref.update(
+        f.agentShell,
+        (shell) => shell && { ...shell, latestRunId: runId as typeof shell.latestRunId },
+      );
+      yield* f.service.tick;
+      const fallback = (yield* Ref.get(f.systemMessages)).filter((message) =>
+        message.text.startsWith("Nia could not analyze these items:"),
+      );
+      assert.lengthOf(fallback, posts);
+      if (posts === 1) assert.include(fallback[0]!.text, "• Disk needs attention");
+      assert.isUndefined((yield* Ref.get(f.state)).overviewHeartbeat);
+      assert.isFalse(
+        ((yield* Ref.get(f.state)).transcript ?? []).some((entry) =>
+          entry.text.includes("NOTHING_TO_REPORT"),
+        ),
+      );
+    }),
+);
+
+it.effect("Overview waits for the model instead of posting the raw list", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
+    const heartbeats = () =>
+      Ref.get(f.systemMessages).pipe(
+        Effect.map((all) => all.filter((message) => message.title === "Overview").length),
+      );
     yield* Ref.set(f.catalog, []);
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
     yield* f.service.tick;
-    assert.lengthOf(
-      (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
-      1,
-    );
-    assert.isEmpty((yield* Ref.get(f.state)).overviewJudgements ?? []);
-    assert.isEmpty(yield* Ref.get(f.sends));
+    assert.equal(yield* heartbeats(), 0);
+    const waiting = (yield* f.service.overview()).find((item) => item.key === "disk");
+    assert.isNull(waiting!.deliveredRevision);
     yield* Ref.set(f.catalog, [provider]);
     yield* f.service.tick;
+    assert.equal(yield* heartbeats(), 1);
     assert.isEmpty(yield* Ref.get(f.sends));
-    assert.isEmpty((yield* Ref.get(f.state)).overviewJudgements ?? []);
   }),
 );
 it.effect("internal overview collection waits for the next window even when no items arrive", () =>
@@ -5666,51 +5874,28 @@ it.effect("a pending card nobody answered expires after 24 hours", () =>
   }),
 );
 
-it.effect("Overview changes and severity escalation do not launch unsolicited reply turns", () =>
+it.effect("each Overview change launches one hidden heartbeat turn and no chat post", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
-    const judgements = () =>
-      Ref.get(f.sends).pipe(
-        Effect.map(
-          (all) =>
-            all.filter((sent) => String(sent.commandId).includes("overview-heartbeat:")).length,
-        ),
+    const heartbeats = () =>
+      Ref.get(f.systemMessages).pipe(
+        Effect.map((all) => all.filter((message) => message.title === "Overview")),
       );
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
-    yield* Ref.set(f.inboxSnapshots, [healthSnapshot("Disk still needs attention")]);
-    yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
-    assert.lengthOf(
-      (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
-      2,
-    );
-    assert.equal(yield* judgements(), 0);
+    const first = yield* heartbeats();
+    assert.lengthOf(first, 1);
+    assert.include(first[0]!.text, "reply with exactly NOTHING_TO_REPORT");
+    assert.include(first[0]!.text, "\n• Disk needs attention");
     yield* Ref.set(f.inboxSnapshots, [
       { ...healthSnapshot(), items: [{ key: "disk", severity: "critical", title: "Disk full" }] },
     ]);
     yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
-    yield* Ref.set(f.inboxSnapshots, [
-      {
-        ...healthSnapshot(),
-        items: [{ key: "disk", severity: "critical", title: "Disk is full" }],
-      },
-    ]);
-    yield* TestClock.adjust("15 minutes");
-    yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
-    yield* Ref.set(f.inboxSnapshots, [
-      {
-        ...healthSnapshot(),
-        items: [{ key: "disk", severity: "critical", title: "Disk full again" }],
-      },
-    ]);
-    yield* TestClock.adjust("24 hours");
-    yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
+    assert.lengthOf(yield* heartbeats(), 2);
+    assert.notInclude(yield* Ref.get(f.dispatches), "thread.system-message.record");
+    assert.isEmpty(yield* Ref.get(f.sends));
   }),
 );
 
@@ -6329,7 +6514,62 @@ it.effect(
     }),
 );
 
-it.effect("Overview delivery does not ask the model for unsolicited acknowledgments", () =>
+it.effect("reads only enabled inventory skills by name and caps the body at 64 KiB", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture();
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "nia-skills-" });
+    const path = `${directory}/SKILL.md`;
+    const body = "---\nname: review\n---\nReview the change.";
+    yield* fs.writeFileString(path, body);
+    const inventory = vi.spyOn(SkillsInventory, "readSkillsInventory").mockReturnValue(
+      Effect.succeed([
+        {
+          name: "review",
+          path,
+          kind: "skill",
+          root: "codex-user",
+          scope: "user",
+          agents: ["all"],
+          isSymlinked: false,
+        },
+        {
+          name: "command",
+          path,
+          kind: "command",
+          root: "junie-user",
+          scope: "user",
+          agents: ["junie"],
+          isSymlinked: false,
+        },
+      ]),
+    );
+    yield* Effect.gen(function* () {
+      const disabled = yield* Effect.result(f.service.skillRead("review"));
+      assert.equal(disabled._tag, "Failure");
+      assert.equal(inventory.mock.calls.length, 0);
+      yield* f.settings.updateSettings({
+        skills: { enabledForNia: ["review", "command", "missing"] },
+      });
+      assert.equal(yield* f.service.skillRead("review"), body);
+      assert.deepEqual(inventory.mock.calls[0], []);
+      for (const name of ["command", "missing", path, "../../SKILL.md"]) {
+        const denied = yield* Effect.result(f.service.skillRead(name));
+        assert.equal(denied._tag, "Failure");
+      }
+      yield* fs.writeFileString(path, "x".repeat(64 * 1024 + 1));
+      assert.equal((yield* f.service.skillRead("review")).length, 64 * 1024);
+      yield* fs.writeFileString(path, "x".repeat(64 * 1024 - 1) + "é");
+      const capped = yield* f.service.skillRead("review");
+      assert.equal(new TextEncoder().encode(capped).length, 64 * 1024 - 1);
+      assert.isFalse(capped.includes("�"));
+      yield* f.settings.updateSettings({ skills: { enabledForNia: [] } });
+      assert.equal((yield* Effect.result(f.service.skillRead("review")))._tag, "Failure");
+    }).pipe(Effect.ensuring(Effect.sync(() => inventory.mockRestore())));
+  }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("Overview delivery asks the model once for an unchanged item", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);

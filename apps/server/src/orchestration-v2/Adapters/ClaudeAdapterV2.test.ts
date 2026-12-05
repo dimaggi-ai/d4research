@@ -817,6 +817,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
       "d4_agent_pipelines",
       "d4_agent_research",
       "d4_agent_pipeline",
+      "d4_agent_briefing",
       "d4_agent_list",
       "d4_agent_environment",
       "d4_agent_read_tail",
@@ -1087,6 +1088,16 @@ describe("ClaudeAdapterV2 approval presentation", () => {
       },
     });
     assert.deepEqual(presentation, { fullAccessOverride: "ask_rule" });
+  });
+
+  it("carries Claude's description of the command as the summary", () => {
+    const presentation = ClaudeAdapterV2.claudeApprovalPresentation({
+      permissionMode: "default",
+      prompt: "rm -rf dist && make",
+      description: "  Rebuild the dist folder from scratch ",
+      callbackOptions: {},
+    });
+    assert.deepEqual(presentation, { summary: "Rebuild the dist folder from scratch" });
   });
 
   it("adds nothing to ordinary approvals outside full access", () => {

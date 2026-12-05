@@ -36,6 +36,7 @@ import {
   useEnvironmentsWithScope,
 } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { ProjectMemorySection } from "./ProjectMemorySection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
@@ -373,6 +374,20 @@ function ProjectOverviewContent(props: {
           </View>
         </View>
       </SettingsSection>
+
+      {props.members.map((member) => (
+        <ProjectMemorySection
+          key={`${member.environmentId}:${member.id}`}
+          environmentId={member.environmentId}
+          projectId={member.id}
+          environmentLabel={
+            props.members.length > 1
+              ? (props.environments.find((entry) => entry.environmentId === member.environmentId)
+                  ?.label ?? "Environment")
+              : null
+          }
+        />
+      ))}
 
       {canOrganize ? (
         <SettingsSection title={gt("Organize")}>

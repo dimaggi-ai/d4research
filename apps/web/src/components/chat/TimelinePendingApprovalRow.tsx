@@ -53,11 +53,13 @@ const APPROVAL_PRESENTATION = {
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
   approval,
+  shownInComposer = false,
   respondingRequestIds,
   canOperateThread,
   onRespondToApproval,
 }: {
   approval: PendingApproval;
+  shownInComposer?: boolean;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;
   onRespondToApproval:
@@ -68,6 +70,28 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   const Icon = presentation.icon;
   const canRespond = approval.responseCapability === "live";
+  if (shownInComposer && canRespond) {
+    // The composer drawer shows the full request, reason and decision buttons; repeating them
+    // here put the same long command on screen twice.
+    return (
+      <WorkLogRow
+        role="group"
+        aria-label={presentation.label}
+        data-v2-item-type="approval_request"
+        icon={<Icon className="block size-4 shrink-0 stroke-2 text-icon-muted" />}
+        label={
+          <span className="block min-w-0 truncate text-foreground">
+            {approval.summary ?? approval.detail?.split("\n", 1)[0] ?? presentation.label}
+          </span>
+        }
+      >
+        <span className="ms-7.5 inline-flex items-center gap-1 pb-1 text-xs text-warning">
+          <ShieldIcon aria-hidden className="size-3 shrink-0" />
+          Waiting for your approval below
+        </span>
+      </WorkLogRow>
+    );
+  }
   return (
     <WorkLogRow
       role="group"
@@ -89,6 +113,9 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
       <div className="ms-7.5 flex min-w-0 flex-col gap-1 pb-1 text-xs">
         {approval.appName ? (
           <span className="text-muted-foreground wrap-anywhere">{approval.appName}</span>
+        ) : null}
+        {approval.summary ? (
+          <span className="text-foreground select-text wrap-anywhere">{approval.summary}</span>
         ) : null}
         {approval.reason ? (
           <span className="text-muted-foreground select-text wrap-anywhere">{approval.reason}</span>

@@ -23,8 +23,9 @@ saving.
 
 ## Nia
 
-Nia is the environment's local system-overview agent. Ask about threads, scheduled work,
-system health, and highlights from configured local sources.
+Nia is the environment's chief of staff in the main chat. Ask for a briefing on all
+sessions, what needs you, what is running, or what finished. Nia can also report on
+scheduled work, system health, and highlights from configured local sources.
 
 In web or desktop Settings → General, select an environment and open **Nia**.
 On iPhone or iPad, use Settings → Nia and threads. Settings are shared
@@ -171,9 +172,10 @@ change context or start a new session before it arrives, a preview stays in the
 action log. Disabling Nia or **CTO agents** cancels the request. Task execution, task changes,
 direction saves, and service operations are unavailable through these tools.
 
-**Heartbeat** is off by default. Choose 15, 30, or 60 minutes to receive an **Overview**
-of new or changed items in each context's conversation. Each post shows up to five items.
-Nia then adds recommendations or takes actions permitted by your settings. Background
+**Heartbeat** is off by default. Choose 15, 30, or 60 minutes to have Nia review new or
+changed **Overview** items. The item list is not posted to the chat. Nia posts an analysis
+only when an item needs your attention, and posts nothing otherwise. Each list stays in
+the server log and in the history of Nia's session thread. Background
 turns cannot start work, send messages to other agents, change schedules, or ask the CTO.
 They can draft research or pipeline runs; a draft always waits until you click **Approve**.
 Money and security items receive recommendations only. Ask Nia to acknowledge, snooze,

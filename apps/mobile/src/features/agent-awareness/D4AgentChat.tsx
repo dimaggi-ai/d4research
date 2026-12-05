@@ -1,3 +1,5 @@
+import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import { AuthOrchestrationOperateScope } from "@d4research/contracts";
 import { useEnvironmentScope } from "../../state/session";
 import { useThreadRequests } from "../../state/use-selected-thread-requests";
@@ -99,12 +101,10 @@ function taskFailureMessage(
   if (!isD4AgentError(failure)) return "Could not send this message. Your draft is preserved.";
   if (failure.reason === "provider-unavailable") {
     const provider = providers.find((entry) => entry.instanceId === selection.instanceId);
+    // Model-scoped: an exhausted OpenCode Go window does not make a local model out of quota.
     const quotaExhausted =
-      provider?.usageLimits?.windows.some(
-        (window) =>
-          window.usedPercent >= 100 &&
-          (window.resetsAt === undefined || Date.parse(window.resetsAt) > Date.now()),
-      ) === true;
+      provider !== undefined &&
+      exhaustedUsageWindow(provider, Date.now(), selection.model) !== undefined;
     return quotaExhausted
       ? "The selected task provider is out of quota. Choose another task model or try again after the quota resets. Your draft is preserved."
       : "The selected task provider is unavailable or not authenticated. Check the provider connection or choose another task model. Your draft is preserved.";
@@ -332,22 +332,7 @@ export function D4AgentChat({
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       className="flex-1 bg-screen"
     >
-      <AppBar
-        title="Nia"
-        actions={
-          niaTrackingNotices(state).length > 0 ||
-          state.actionLog.some((record) => record.status !== "pending")
-            ? [
-                {
-                  accessibilityLabel: showHistory ? "Hide history" : "History",
-                  icon: "clock",
-                  selected: showHistory,
-                  onPress: () => setShowHistory(!showHistory),
-                },
-              ]
-            : undefined
-        }
-      />
+      <AppBar title="Nia" />
       <View style={{ paddingTop: NATIVE_LIQUID_GLASS_SUPPORTED ? insets.top : 0 }}>
         {state.threadId ? (
           <D4AgentPanel
@@ -358,7 +343,12 @@ export function D4AgentChat({
         ) : null}
       </View>
       {threadId ? (
-        <NiaChatFeed environmentId={environmentId} threadId={threadId} state={state} />
+        <NiaThreadFeed
+          key={`${environmentId}:${threadId}`}
+          environmentId={environmentId}
+          threadId={threadId}
+          state={state}
+        />
       ) : (
         <View className="flex-1 px-4 py-6">
           <Text className="text-sm text-foreground-muted">
@@ -539,9 +529,7 @@ export function D4AgentChat({
   );
 }
 
-// A session that closed while the user was away is replaced by a new, empty thread. The chat keeps
-// showing the previous conversation until the new session has something to show.
-function NiaChatFeed({
+function NiaThreadFeed({
   environmentId,
   threadId,
   state,
@@ -549,29 +537,6 @@ function NiaChatFeed({
   environmentId: EnvironmentId;
   threadId: ThreadId;
   state: D4AgentState;
-}) {
-  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
-  const chats = state.chatThreadIds ?? [];
-  const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
-  const shown =
-    previous !== undefined && projection !== null && projection.visibleTurnItems.length === 0
-      ? previous
-      : threadId;
-  return (
-    <NiaThreadFeed
-      key={`${environmentId}:${shown}`}
-      environmentId={environmentId}
-      threadId={shown}
-    />
-  );
-}
-
-function NiaThreadFeed({
-  environmentId,
-  threadId,
-}: {
-  environmentId: EnvironmentId;
-  threadId: ThreadId;
 }) {
   const detail = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(detail.data);
@@ -587,13 +552,22 @@ function NiaThreadFeed({
     label: "load earlier thread history",
     reportFailure: false,
   });
-  // Task status notices stay out of the chat; History lists them.
-  const feed = buildThreadFeed(projection?.visibleTurnItems ?? [], {
-    attempts: projection?.attempts,
-    nodes: projection?.nodes,
-    checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],
-    cache,
-  });
+  const context =
+    threadId === state.threadId
+      ? state.brainContext
+      : state.openSessions?.find((session) => session.threadId === threadId)?.context;
+  const items = projection?.visibleTurnItems ?? [];
+  const feed = buildThreadFeed(
+    context === undefined
+      ? items
+      : appendNiaSystemNotices(items, state.transcript ?? [], environmentId, threadId, context),
+    {
+      attempts: projection?.attempts,
+      nodes: projection?.nodes,
+      checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],
+      cache,
+    },
+  );
   const latestRun = projection ? deriveThreadActivityRun(projection) : null;
   const runtime = projection ? deriveThreadRuntime(projection) : null;
   const runlessWorkStartedAt = projection ? deriveRunlessWorkStartedAt(projection) : null;

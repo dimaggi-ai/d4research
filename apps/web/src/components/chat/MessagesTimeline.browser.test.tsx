@@ -2444,6 +2444,20 @@ it("keeps concurrent approvals actionable outside collapsed work and restores se
     await screen.rerender(ui({ timelineEntries }));
     await expect.element(screen.getByRole("group", { name: "Command approval" })).toBeVisible();
     await vi.waitFor(() => expect(screen.buttons("Approve")).toHaveLength(1));
+    await screen.rerender(
+      ui({
+        timelineEntries,
+        composerApprovalRequestId: commandRequest,
+        pendingApprovals: [{ ...approvals[0]!, summary: "Print a long line" }, approvals[1]!],
+      }),
+    );
+    await expect.element(screen.getByText("Print a long line", { exact: true })).toBeVisible();
+    await expect.element(screen.getByText("Waiting for your approval below")).toBeVisible();
+    await vi.waitFor(() => expect(screen.buttons("Approve")).toHaveLength(0));
+    await expect
+      .element(screen.getByText("Needs permission to run the command"))
+      .not.toBeInTheDocument();
+    await screen.rerender(ui({ timelineEntries }));
   }
   await screen.rerender(ui({ timelineEntries: [], isWorking: false }));
   await expect.element(screen.getByRole("group", { name: "Command approval" })).toBeVisible();

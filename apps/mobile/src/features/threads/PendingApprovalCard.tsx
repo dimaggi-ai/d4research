@@ -47,7 +47,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         <T>Approval needed</T>
       </Text>
       <Text className="font-t3-bold text-lg text-foreground">
-        {props.approval.appName ?? props.approval.requestKind}
+        {props.approval.appName ?? props.approval.summary ?? props.approval.requestKind}
       </Text>
       {props.approval.reason || props.approval.detail ? (
         // The reason and full request scroll inside the card so the decision buttons stay visible.

@@ -6244,10 +6244,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       `Remove ${image?.name ?? "this image"} from the message?\nIt is referenced in your text; removing it also removes every reference.`,
       { variant: "destructive" },
     );
-    if (!confirmation) {
-      removeComposerImageFromDraft(imageId);
-      return;
-    }
+    if (!confirmation) return;
     void confirmation.then((confirmed) => {
       if (confirmed) removeComposerImageFromDraft(imageId);
     });

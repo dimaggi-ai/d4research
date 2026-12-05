@@ -1,11 +1,8 @@
 import { useGT, useMessages } from "gt-react-native";
 
 import { AppBar } from "../../components/ui/AppBar";
-import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
-import {
-  useAdaptiveWorkspaceLayout,
-  useWorkspacePaneState,
-} from "../layout/AdaptiveWorkspaceLayout";
+import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
+import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import {
@@ -13,6 +10,11 @@ import {
   useThreadGitMenuDefinition,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+
+export type ThreadBrowserHeaderControl = {
+  readonly openTabs: number;
+  readonly onOpen: () => void;
+};
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -23,6 +25,7 @@ export function ThreadHeader(props: {
   readonly hasThreadCwd: boolean;
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
+  readonly browser?: ThreadBrowserHeaderControl | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -32,19 +35,57 @@ export function ThreadHeader(props: {
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
   const terminalMenu = threadTerminalMenu(props.gitControls, m);
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  const actions: AppBarAction[] = props.hasThreadCwd
-    ? [
-        {
-          accessibilityLabel: filesVisible ? gt("Close files") : gt("Open files"),
-          icon: "folder",
-          selected: filesVisible,
-          disabled: !props.gitControls.canOpenFiles,
-          separateBackground: false,
-          onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
-        },
-      ]
+  const items: AppBarMenuItem[] = [
+    ...(props.browser
+      ? [
+          {
+            id: "browser",
+            title: "Browser",
+            icon: "globe",
+            subtitle:
+              props.browser.openTabs > 0
+                ? `${props.browser.openTabs} open`
+                : "Opens the server browser",
+            onPress: props.browser.onOpen,
+          },
+        ]
+      : []),
+    ...(props.hasThreadCwd
+      ? [
+          {
+            id: "files",
+            title: filesVisible ? "Close files" : "Open files",
+            icon: "folder",
+            selected: filesVisible,
+            disabled: !props.gitControls.canOpenFiles,
+            onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+          },
+        ]
+      : []),
+    ...(terminalMenu
+      ? [
+          {
+            id: "terminal-menu",
+            title: terminalMenu.title,
+            icon: "terminal",
+            items: terminalMenu.items,
+          },
+        ]
+      : []),
+    ...(gitMenu
+      ? [
+          {
+            id: "git-menu",
+            title: gitMenu.title,
+            icon: "point.topleft.down.curvedto.point.bottomright.up",
+            items: gitMenu.items,
+          },
+        ]
+      : []),
+  ];
+  const menus: AppBarMenu[] = items.length
+    ? [{ title: "Thread controls", icon: "ellipsis", separateBackground: false, items }]
     : [];
-  const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
 
   return (
     <AppBar
@@ -61,7 +102,6 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
       menus={menus}
       hideBottomBorder
     />

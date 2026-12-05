@@ -31,7 +31,7 @@ import {
 import { Fragment } from "react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { tickTextContent } from "~/lib/tickTextContent";
-import { BackgroundWorkDetails } from "./BackgroundWorkDetails";
+import { readLocalApi } from "~/localApi";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -186,8 +186,23 @@ export function runStopNowItem(input: {
           className="tabular-nums"
         />
         {unresponsive && input.canForceStop ? (
-          <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
-            {input.forceStopping ? <T>Force stopping...</T> : <T>Force stop</T>}
+          <InlineButton
+            disabled={input.forceStopping}
+            onClick={() => {
+              void (async () => {
+                const confirmed =
+                  (await readLocalApi()?.dialogs.confirm(
+                    [
+                      "Force stop the agent?",
+                      "It has not answered Stop. Force stop ends the turn and kills the agent's processes, unless other working threads share them.",
+                    ].join("\n"),
+                    { variant: "destructive" },
+                  )) ?? false;
+                if (confirmed) input.onForceStop();
+              })();
+            }}
+          >
+            {input.forceStopping ? "Force stopping..." : "Force stop"}
           </InlineButton>
         ) : null}
       </>

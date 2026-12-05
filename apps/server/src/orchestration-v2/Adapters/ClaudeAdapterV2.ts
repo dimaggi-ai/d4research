@@ -4583,11 +4583,14 @@ const CLAUDE_NO_STANDING_GRANT_OPTIONS = [
 export function claudeApprovalPresentation(input: {
   readonly permissionMode: PermissionMode;
   readonly prompt: string;
+  /** The tool input's own description, such as the one Claude writes for each Bash command. */
+  readonly description?: string;
   readonly callbackOptions: Pick<
     Parameters<CanUseTool>[2],
     "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule"
   >;
 }): {
+  readonly summary?: string;
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -4605,7 +4608,9 @@ export function claudeApprovalPresentation(input: {
       : input.callbackOptions.matchedAskRule === undefined
         ? "provider_check"
         : "ask_rule";
+  const summary = input.description?.trim() ?? "";
   return {
+    ...(summary === "" || summary === input.prompt ? {} : { summary }),
     ...(reason === "" || reason === input.prompt ? {} : { reason }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
     ...(input.callbackOptions.suppressAlwaysAllowRule === true
@@ -12849,6 +12854,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const requestKind = providerRequestKindFromClaudeTool(toolName);
           // The user approves the command itself; Claude's title and description only summarize it.
           const command = inputRecordValue(nativeToolInput, "command");
+          const inputDescription = inputRecordValue(nativeToolInput, "description");
           const prompt =
             (typeof command === "string" && command.trim() !== "" ? command : undefined) ??
             callbackOptions.title ??
@@ -12864,6 +12870,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             presentation: claudeApprovalPresentation({
               permissionMode: context.queryPolicy.permissionMode,
               prompt,
+              ...(typeof inputDescription === "string" ? { description: inputDescription } : {}),
               callbackOptions,
             }),
           });

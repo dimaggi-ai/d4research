@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { ChildProcessSpawner } from "effect/process";
+import { HttpClient } from "effect/http";
 
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
@@ -12,6 +13,7 @@ import { makeAgyTextGeneration } from "../../textGeneration/AgyTextGeneration.ts
 import { ProviderDriverError } from "../Errors.ts";
 import { makeAgyAdapter } from "../Layers/AgyAdapter.ts";
 import { checkAgyProviderStatus } from "../Layers/AgyProvider.ts";
+import { readAgyUsageLimits } from "../agyUsageLimits.ts";
 import { makeManagedServerProvider } from "@d4research/provider-core/server/managedProvider";
 import {
   defaultProviderContinuationIdentity,
@@ -43,6 +45,7 @@ export type AgyDriverEnv =
   | BackgroundPolicy.BackgroundPolicy
   | ChildProcessSpawner.ChildProcessSpawner
   | FileSystem.FileSystem
+  | HttpClient.HttpClient
   | Path.Path
   | ProviderHost.ProviderHost;
 
@@ -71,6 +74,9 @@ export const AgyDriver: ProviderDriver<AgySettings, AgyDriverEnv> = {
     ({ instanceId, displayName, accentColor, environment, enabled, config }) =>
       Effect.gen(function* () {
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const httpClient = yield* HttpClient.HttpClient;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
 
         const processEnv = yield* mergeProviderInstanceEnvironment(environment);
         const continuationIdentity = defaultProviderContinuationIdentity({
@@ -96,9 +102,26 @@ export const AgyDriver: ProviderDriver<AgySettings, AgyDriverEnv> = {
           instanceId,
         });
         const textGeneration = yield* makeAgyTextGeneration(effectiveConfig, processEnv);
+        // Runs after `agy models`, which refreshes the token the quota read borrows.
         const checkProvider = checkAgyProviderStatus(effectiveConfig, processEnv).pipe(
+          Effect.flatMap((snapshot) =>
+            effectiveConfig.enabled &&
+            snapshot.installed &&
+            snapshot.auth.status === "authenticated"
+              ? readAgyUsageLimits(processEnv).pipe(
+                  Effect.map(({ email, usageLimits }) => ({
+                    ...snapshot,
+                    auth: email ? { ...snapshot.auth, email } : snapshot.auth,
+                    usageLimits,
+                  })),
+                )
+              : Effect.succeed(snapshot),
+          ),
           Effect.map(stampIdentity),
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(HttpClient.HttpClient, httpClient),
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
         );
         const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
         const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<AgySettings>>({

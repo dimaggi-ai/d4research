@@ -8267,6 +8267,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     ["a typed /compact", "user", "mobile", undefined, false, "/compact"],
     ["a normalized idle command", "agent", "server", undefined, true, " \t\u00a0/COMPACT\u3000\n"],
     ["an ordinary prompt with idle metadata", "user", "web", "onReturn", false, "Continue"],
+    ["the manager agent's Overview heartbeat", "system", "server", undefined, "latest", "Overview"],
   ] as const)(
     "keeps the shell on the user's last turn only during %s",
     ([name, createdBy, creationSource, idleCompaction, silent, text]) =>
@@ -8276,7 +8277,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const key = name.replaceAll(/\W+/g, "-");
         const threadId = ThreadId.make(`thread:projection-shell-silent:${key}`);
         const runId = RunId.make(`run:projection-shell-silent:${key}`);
-        const messageId = MessageId.make(`message:projection-shell-silent:${key}`);
+        const messageId = MessageId.make(
+          `${silent === "latest" ? ProjectionStore.BACKGROUND_RUN_MESSAGE_PREFIX : "message:projection-shell-silent:"}${key}`,
+        );
         yield* projectionStore.apply({
           id: EventId.make(`event:projection-shell-silent:${key}:thread`),
           type: "thread.created",
@@ -8380,10 +8383,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           activeRunId: null,
           latestUserMessageAt: false,
         };
-        assert.deepStrictEqual(yield* presented, [
-          silent ? hidden : visible,
-          silent ? hidden : visible,
-        ]);
+        // A background turn stays the active run and only gives up the latest-run slot.
+        const background = { ...visible, latestRunId: null };
+        const first = silent === "latest" ? background : silent ? hidden : visible;
+        assert.deepStrictEqual(yield* presented, [first, first]);
 
         // A follow-up removed before it started stays latest unless a visible run outlives it.
         const removedRunId = RunId.make(`run:projection-shell-silent:${key}:removed`);
@@ -8455,7 +8458,11 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         assert.deepStrictEqual(
           yield* presented,
           [visible, visible].map((shell) =>
-            silent ? { ...shell, latestUserMessageAt: false } : shell,
+            silent === "latest"
+              ? background
+              : silent
+                ? { ...shell, latestUserMessageAt: false }
+                : shell,
           ),
         );
       }),

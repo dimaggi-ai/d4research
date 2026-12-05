@@ -1889,12 +1889,13 @@ export function threadShellFromProjection(
   // T3 Code's own idle compactions stay out of the shell unless they fail, so thread lists,
   // notifications and the relay keep presenting the user's last turn.
   const runs = projection.runs.filter((run) => !isSilentRunForShell(run, projection));
+  const presentableRuns = runs.filter((run) => !isBackgroundRunForShell(run));
   const latestRun =
     usageLimitRunPresentedAsLatest(
-      runs,
+      presentableRuns,
       projection.turnItems,
       providerSession?.lastError ?? null,
-    ) ?? latestUnheldRun(runs);
+    ) ?? latestUnheldRun(presentableRuns);
   const activeRun =
     runs
       .filter(isInterruptibleRunForShell)
@@ -2099,23 +2100,13 @@ function isSilentRunForShell(
   );
 }
 
-const BACKGROUND_WAKE_SOURCE_KINDS = new Set(["background_task", "command", "monitor"]);
+/** Prompt message id prefix of the manager agent's Overview heartbeat turns. */
+export const BACKGROUND_RUN_MESSAGE_PREFIX = "d4-agent:overview-heartbeat:";
 
-function isBackgroundWakeRunForShell(
-  run: OrchestrationV2ThreadProjection["runs"][number],
-  projection: Pick<OrchestrationV2ThreadProjection, "messages">,
-): boolean {
-  const message = projection.messages.find((candidate) => candidate.id === run.userMessageId);
-  return (
-    message?.delegatedCompletion === undefined &&
-    // Only progress wakes; a terminal one ("Command … finished") is the work reporting its end.
-    message?.notification?.outcome === "updated" &&
-    BACKGROUND_WAKE_SOURCE_KINDS.has(message.notification.source.kind) &&
-    // A follow-up the user steered into the wake makes the run theirs.
-    !projection.messages.some(
-      (candidate) => candidate.runId === run.id && candidate.createdBy === "user",
-    )
-  );
+// A background turn never becomes the latest run, so its completion raises no notification. It
+// stays the active run: the manager agent's busy, rotation and idle checks read that.
+function isBackgroundRunForShell(run: OrchestrationV2ThreadProjection["runs"][number]): boolean {
+  return run.status !== "failed" && run.userMessageId.startsWith(BACKGROUND_RUN_MESSAGE_PREFIX);
 }
 
 function isInterruptibleRunForShell(run: OrchestrationV2ThreadProjection["runs"][number]): boolean {
@@ -8395,52 +8386,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
         )
       )`;
     };
-    // The newest run not held or outlived before it started, matching latestUnheldRun.
-    const presentedShellRunId = (threadId: Statement.Fragment) => sql`(
-      SELECT candidate.run_id
-      FROM orchestration_v2_projection_runs candidate
-      WHERE candidate.thread_id = ${threadId}
-        AND NOT (
-          candidate.status = 'queued'
-          AND json_extract(candidate.payload_json, '$.queueHeld') IS 1
-        )
-        AND NOT (
-          candidate.status = 'cancelled'
-          AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
-          AND candidate.completed_at IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM orchestration_v2_projection_runs earlier
-            WHERE earlier.thread_id = candidate.thread_id
-              AND earlier.ordinal < candidate.ordinal
-              AND earlier.status <> 'queued'
-              AND NOT ${isSilentShellRun("earlier")}
-              AND (
-                earlier.completed_at IS NULL
-                OR julianday(earlier.completed_at) >= julianday(candidate.completed_at)
-              )
-          )
-        )
-        AND NOT ${isSilentShellRun("candidate")}
-      ORDER BY candidate.ordinal DESC, candidate.run_id DESC
-      LIMIT 1
-    )`;
-
-    // Mirrors isBackgroundWakeRunForShell. Stored sources keep the legacy encoding, where a
-    // command is background_command and a subagent is background_task with work "subagent".
-    const isBackgroundWakeShellRun = (alias: string) => {
+    // Mirrors isBackgroundRunForShell.
+    const isBackgroundShellRun = (alias: string) => {
       const run = sql.literal(alias);
-      return sql`EXISTS (
-        SELECT 1 FROM orchestration_v2_projection_messages wake
-        WHERE wake.message_id = json_extract(${run}.payload_json, '$.userMessageId')
-          AND json_extract(wake.payload_json, '$.notification.source.kind')
-            IN ('background_task', 'background_command', 'command', 'monitor')
-          AND json_extract(wake.payload_json, '$.notification.source.work') IS NULL
-          AND json_extract(wake.payload_json, '$.notification.outcome') = 'updated'
-          AND json_extract(wake.payload_json, '$.delegatedCompletion') IS NULL
-      ) AND NOT EXISTS (
-        SELECT 1 FROM orchestration_v2_projection_messages steer
-        WHERE steer.run_id = ${run}.run_id
-          AND json_extract(steer.payload_json, '$.createdBy') = 'user'
+      return sql`(
+        ${run}.status <> 'failed'
+        AND substr(json_extract(${run}.payload_json, '$.userMessageId'), 1, ${BACKGROUND_RUN_MESSAGE_PREFIX.length})
+          = ${BACKGROUND_RUN_MESSAGE_PREFIX}
       )`;
     };
 
@@ -8622,8 +8574,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
               ORDER BY r.ordinal DESC, r.run_id DESC
               LIMIT 1
             )
-            LEFT JOIN orchestration_v2_projection_runs presented
-              ON presented.run_id = ${presentedShellRunId(sql.literal("t.thread_id"))}
+            -- The newest run not waiting in a held queue, matching latestUnheldRun.
+            LEFT JOIN orchestration_v2_projection_runs presented ON presented.run_id = (
+              SELECT candidate.run_id
+              FROM orchestration_v2_projection_runs candidate
+              WHERE candidate.thread_id = t.thread_id
+                AND NOT (
+                  candidate.status = 'queued'
+                  AND json_extract(candidate.payload_json, '$.queueHeld') IS 1
+                )
+                AND NOT ${isSilentShellRun("candidate")}
+                AND NOT ${isBackgroundShellRun("candidate")}
+              ORDER BY candidate.ordinal DESC, candidate.run_id DESC
+              LIMIT 1
+            )
             LEFT JOIN orchestration_v2_projection_runs blocked ON blocked.run_id = (
               SELECT candidate.run_id
               FROM orchestration_v2_projection_runs candidate

@@ -206,12 +206,9 @@ import {
   presentProviderGoal,
 } from "@d4research/client-runtime/state/thread-execution";
 import {
-  getUserQueuedThreadRuns,
-  statusPingDispatchMode,
   threadSteersDuringCompaction,
   threadSupportsProviderHandoff,
 } from "@d4research/client-runtime/state/thread-workflows";
-import { registerThreadStatusPing, THREAD_STATUS_PING_PROMPT } from "./chat/threadStatusPing";
 import { compactionBlocksSteering } from "@d4research/client-runtime/state/composer-dispatch";
 import { resolvePendingHandoff } from "@d4research/client-runtime/handoff";
 import { HandoffRow } from "./chat/V2LifecycleRow";
@@ -3193,11 +3190,16 @@ function ChatViewContent(props: ChatViewProps) {
   };
   const handlePreparedPullRequestThreadStable = useStableCallback(handlePreparedPullRequestThread);
 
+  // Settings already come from the route environment; providers and config must come from
+  // that same environment, never the primary one, or instance ids shared by two environments
+  // collide and one environment's models become unselectable in the other.
+  const routeEnvironment = environmentById.get(environmentId) ?? null;
   const serverConfig = activeThread
     ? (activeEnvironment?.serverConfig ?? null)
-    : (primaryEnvironment?.serverConfig ?? null);
-  const providerEnvironmentId = (activeThread ? activeEnvironment : primaryEnvironment)
-    ?.environmentId;
+    : (routeEnvironment?.serverConfig ?? primaryEnvironment?.serverConfig ?? null);
+  const providerEnvironmentId = (
+    activeThread ? activeEnvironment : (routeEnvironment ?? primaryEnvironment)
+  )?.environmentId;
   const gitCwd = activeProject
     ? projectScriptCwd({
         project: { cwd: activeProject.workspaceRoot },
@@ -7358,13 +7360,10 @@ function ChatViewContent(props: ChatViewProps) {
       setThreadError(activeThread.id, "Interrupt the current turn before reverting checkpoints.");
       return;
     }
-    const localApi = readLocalApi();
-    const confirmed =
-      localApi == null
-        ? window.confirm("Roll back this thread to the selected checkpoint?")
-        : await localApi.dialogs.confirm(
-            "Roll back this thread to the selected checkpoint?\nThis action cannot be undone.",
-          );
+    const confirmed = await readLocalApi()?.dialogs.confirm(
+      "Roll back this thread to the selected checkpoint?\nThis action cannot be undone.",
+      { variant: "destructive" },
+    );
     if (!confirmed) return;
 
     useComposerDraftStore.setState((store) => ({
@@ -10207,11 +10206,6 @@ function ChatViewContent(props: ChatViewProps) {
                   rightPanelOpen={inlineRightPanelOwnsTitleBar}
                   onNewThreadInProject={handleNewThreadInActiveProject}
                   onExportResearch={onExportResearchStable}
-                  statusPing={
-                    isServerThread && activeThread.archivedAt == null
-                      ? { available: statusPingAvailable, onPing: pingThreadStatusStable }
-                      : undefined
-                  }
                   {...(activeDraftLogicalProjectKey
                     ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                     : {})}
@@ -10558,6 +10552,7 @@ function ChatViewContent(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
+                                memoAttachmentPersistenceState={memoAttachmentPersistenceState}
                                 activeProjectCwd={activeProject?.workspaceRoot ?? null}
                                 composerPastedContextsRef={composerPastedContextsRef}
                                 composerElementContextsRef={composerElementContextsRef}

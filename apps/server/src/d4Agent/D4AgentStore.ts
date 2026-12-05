@@ -89,6 +89,10 @@ export const StoredState = Schema.Struct({
       }),
     ),
   ),
+  // The heartbeat whose model reply is still awaited; its list is posted if the run gives none.
+  overviewHeartbeat: Schema.optionalKey(
+    Schema.Struct({ threadId: ThreadId, messageId: Schema.String, list: Schema.String }),
+  ),
   taskFollowups: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

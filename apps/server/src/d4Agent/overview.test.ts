@@ -4,6 +4,9 @@ import {
   ingestOverview,
   matchesOverviewFilter,
   overviewDue,
+  overviewHeartbeatId,
+  overviewHeartbeatOutcome,
+  overviewHiddenMessages,
   overviewIdentity,
   overviewMessageId,
   overviewMetadata,
@@ -491,4 +494,47 @@ describe("filtered overview reads", () => {
       changedAt: "2026-10-26T19:00:00.000Z",
     });
   });
+});
+
+it("a heartbeat turn shows only a final reply that is not the silent marker", () => {
+  const run = (id: string, status: string) => ({
+    id,
+    status,
+    userMessageId: `d4-agent:${overviewHeartbeatId("d4-overview:abc")}`,
+  });
+  const reply = (id: string, runId: string | null, text: string, role = "assistant") => ({
+    id,
+    runId,
+    role,
+    text,
+  });
+  const runs = [
+    run("silent", "completed"),
+    run("alert", "completed"),
+    run("open", "running"),
+    run("stopped", "failed"),
+    { id: "user", status: "completed", userMessageId: "d4-agent:1" },
+  ];
+  const hidden = overviewHiddenMessages(runs, [
+    reply("d4-overview:old", null, "• Disk needs attention", "system"),
+    reply("s1", "silent", "Checking the backup."),
+    reply("s2", "silent", "**Nothing_to_report**.\n"),
+    reply("a1", "alert", "Reading the thread."),
+    reply("a2", "alert", "Backup is stuck; NOTHING_TO_REPORT otherwise."),
+    reply("o1", "open", "Still working."),
+    reply("f1", "stopped", "Reading the thread."),
+    reply("u1", "user", "NOTHING_TO_REPORT"),
+  ]);
+  assert.deepEqual([...hidden].sort(), ["a1", "d4-overview:old", "f1", "o1", "s1", "s2"]);
+  const outcome = (status: string, replies: number) =>
+    overviewHeartbeatOutcome(
+      [run("r", status)],
+      Array.from({ length: replies }, (_, index) => reply(`m${index}`, "r", "Nothing to report.")),
+      "d4-overview:abc",
+    );
+  assert.equal(outcome("running", 1), "open");
+  assert.equal(outcome("completed", 1), "answered");
+  assert.equal(outcome("completed", 0), "failed");
+  assert.equal(outcome("interrupted", 1), "failed");
+  assert.equal(overviewHeartbeatOutcome([], [], "d4-overview:abc"), "open");
 });

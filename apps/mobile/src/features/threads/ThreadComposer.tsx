@@ -106,6 +106,7 @@ import {
 } from "./composerSendPresentation";
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
+import { ThreadContextPicker } from "./ThreadContextPicker";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
@@ -439,11 +440,13 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     undefined,
     props.selectedThread.projectId,
   );
+  const visibleThreadShells = useVisibleThreadShells();
+  const [threadPickerOpen, setThreadPickerOpen] = useState(false);
   const composerMenu = useComposerCommandMenu({
     draftMessage: draftMessage,
     ownerKey: composerDraftKey,
     environmentId: props.environmentId,
-    threadShells: useVisibleThreadShells(),
+    threadShells: visibleThreadShells,
     environments: offersLinkedEnvironments(props.serverConfig)
       ? mentionableEnvironments
       : NO_MACHINES,
@@ -766,9 +769,24 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         style={{ maxWidth: props.contentMaxWidth }}
       >
         {props.draftControls}
-        {!isSubmissionLocked &&
-        composerMenu.trigger &&
-        (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
+        {threadPickerOpen && !isSubmissionLocked ? (
+          <ComposerPopoverAnchor>
+            <ThreadContextPicker
+              shells={visibleThreadShells}
+              environmentId={props.environmentId}
+              excludeThreadId={props.selectedThread.id}
+              onSelect={(thread) => {
+                if (composerMenu.addThreadContext(thread)) {
+                  setThreadPickerOpen(false);
+                  inputRef.current?.focus();
+                }
+              }}
+              onClose={() => setThreadPickerOpen(false)}
+            />
+          </ComposerPopoverAnchor>
+        ) : !isSubmissionLocked &&
+          composerMenu.trigger &&
+          (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
           <ComposerPopoverAnchor>
             <ComposerCommandPopover
               items={composerMenu.items}
@@ -848,6 +866,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 supportsFiles={props.serverConfig !== null}
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
+                onReferenceThread={() => setThreadPickerOpen(true)}
               />
               <Animated.View
                 className="min-w-0 flex-1"

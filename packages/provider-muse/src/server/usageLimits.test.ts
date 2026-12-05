@@ -3,9 +3,8 @@ import { describe, expect, it } from "@effect/vitest";
 import type { MuseSubscriptionUsage } from "./protocol.ts";
 import {
   isMuseUsageLimitFailure,
+  museUsageJsonToLimits,
   museUsageLimitResetAt,
-  museUsageToLimits,
-  withoutExpiredMuseWindows,
 } from "./usageLimits.ts";
 
 const usage = {
@@ -60,43 +59,40 @@ describe("Muse usage limit failures", () => {
   });
 });
 
-describe("Muse account usage", () => {
-  it("reports the session and weekly windows, capped at 100, with the tier as plan", () => {
-    expect(museUsageToLimits({ ...usage, window: { ...usage.window, usedPercent: 103 } })).toEqual({
-      checkedAt: "2026-10-08T08:22:42.610Z",
-      authLabel: "tier-1",
-      windows: [
-        {
-          id: "session",
-          kind: "session",
-          label: "Session",
-          usedPercent: 100,
-          resetsAt: "2026-10-08T13:19:17.000Z",
-          windowDurationMins: 300,
-        },
-        {
-          id: "weekly",
-          kind: "weekly",
-          label: "Weekly",
-          usedPercent: 5,
-          resetsAt: "2026-10-12T00:00:00.000Z",
-          windowDurationMins: 10080,
-        },
-      ],
+describe("muse usage --json", () => {
+  const checkedAt = "2026-11-30T19:00:00.000Z";
+
+  it("maps the allowance windows and clamps over-quota percentages", () => {
+    const stdout = JSON.stringify({
+      schemaVersion: 1,
+      allowance: { ...usage, weekly: { usedPercent: 130, resetsAtMs: 1791763200000 } },
     });
-    expect(museUsageToLimits({ ...usage, tier: " " })).not.toHaveProperty("authLabel");
+    expect(museUsageJsonToLimits(stdout, checkedAt).windows).toEqual([
+      expect.objectContaining({ id: "window", kind: "session", usedPercent: 0 }),
+      expect.objectContaining({ id: "weekly", kind: "weekly", usedPercent: 100 }),
+    ]);
   });
 
-  it("drops a window once its reset has passed, because no newer reading exists", () => {
-    const report = museUsageToLimits(usage);
-    expect(withoutExpiredMuseWindows(report, nowMs + 60_000)).toBe(report);
+  it("reports the CLI hint when the server sent no usage", () => {
+    const limits = museUsageJsonToLimits(
+      '{"allowance":null,"hint":"the server sent no usage data for this subscription","reason":"server_sent_no_usage","schemaVersion":1}',
+      checkedAt,
+    );
+    expect(limits.windows).toEqual([]);
+    expect(limits.unavailable).toEqual({
+      reason: "probeFailed",
+      message: "Muse Code: the server sent no usage data for this subscription",
+    });
+    expect(museUsageJsonToLimits("not json", checkedAt).unavailable?.reason).toBe("probeFailed");
+  });
 
-    const afterSessionReset = withoutExpiredMuseWindows(report, usage.window.resetsAtMs);
-    expect(afterSessionReset.windows.map((window) => window.id)).toEqual(["weekly"]);
-    expect(afterSessionReset.checkedAt).toBe("2026-10-08T08:22:42.610Z");
-
-    const afterWeeklyReset = withoutExpiredMuseWindows(report, usage.weekly.resetsAtMs);
-    expect(afterWeeklyReset.windows).toEqual([]);
-    expect(afterWeeklyReset.checkedAt).toBe("2026-10-12T00:00:00.000Z");
+  it("falls back to the latest live session report when the CLI has none", () => {
+    const limits = museUsageJsonToLimits(
+      '{"allowance":null,"reason":"server_sent_no_usage","schemaVersion":1}',
+      checkedAt,
+      usage,
+    );
+    expect(limits.unavailable).toBeUndefined();
+    expect(limits.windows.map((window) => window.usedPercent)).toEqual([0, 5]);
   });
 });

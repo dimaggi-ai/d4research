@@ -8,4 +8,3 @@ export class OtlpEndpointCheck extends Context.Service<
     readonly check: (input: OtlpEndpointCheckInput) => Effect.Effect<OtlpEndpointCheckResult>;
   }
 >()("d4research/observability/OtlpEndpointCheck") {}
-

@@ -777,8 +777,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             />
           </ComposerPopoverAnchor>
         ) : !isSubmissionLocked &&
-        composerMenu.trigger &&
-        (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
+          composerMenu.trigger &&
+          (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
           <ComposerPopoverAnchor>
             <ComposerCommandPopover
               items={composerMenu.items}

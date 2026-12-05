@@ -16,7 +16,6 @@ import {
 } from "@d4research/contracts";
 import type { ThreadLaunchWorkspaceStrategy } from "../orchestration-v2/ThreadLaunchService.ts";
 
-
 export function modelAvailability(
   settings: D4AgentSettings,
   providers: ReadonlyArray<ServerProvider>,

@@ -544,7 +544,11 @@ function NiaChatFeed({
       ? previous
       : threadId;
   return (
-    <NiaThreadFeed key={`${environmentId}:${shown}`} environmentId={environmentId} threadId={shown} />
+    <NiaThreadFeed
+      key={`${environmentId}:${shown}`}
+      environmentId={environmentId}
+      threadId={shown}
+    />
   );
 }
 

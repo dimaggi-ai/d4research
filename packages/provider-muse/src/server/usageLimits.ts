@@ -1,9 +1,6 @@
 import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@d4research/contracts";
-import { resolveSpawnCommand } from "@d4research/shared/shell";
 import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as ChildProcess from "effect/process/ChildProcess";
 
 import {
   clampPercent,
@@ -11,7 +8,6 @@ import {
   makeUsageLimits,
 } from "@d4research/provider-core/server/usageLimits";
 import type { ProviderUsageLimitsReport } from "@d4research/provider-core/server/snapshot";
-import { spawnAndCollect } from "@d4research/provider-core/server/snapshotProbe";
 import { LATEST_DATE_MS, MuseSubscriptionUsage } from "./protocol.ts";
 
 const decodeSubscriptionUsage = Schema.decodeUnknownOption(MuseSubscriptionUsage);
@@ -67,9 +63,7 @@ export function museUsageJsonToLimits(
   return makeUsageLimits({ checkedAt, windows: museSubscriptionUsageWindows(usage) });
 }
 
-function museSubscriptionUsageWindows(
-  usage: MuseSubscriptionUsage,
-): ServerProviderUsageWindow[] {
+function museSubscriptionUsageWindows(usage: MuseSubscriptionUsage): ServerProviderUsageWindow[] {
   const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
   return [
     {
@@ -90,7 +84,6 @@ function museSubscriptionUsageWindows(
     },
   ];
 }
-
 
 const isoMillis = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
 

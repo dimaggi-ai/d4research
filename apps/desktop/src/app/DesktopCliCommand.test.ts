@@ -223,7 +223,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
 
       const launcher = path.join(home, ".t3", "bin", "d4research");
       yield* fs.writeFileString(launcher, "npm's d4research\n");
-      process.env.PATH = path.dirname(launcher);
+      env.PATH = path.dirname(launcher);
       expect(yield* command.state).toMatchObject({ onPath: false, shadowedBy: launcher });
       expect((yield* Effect.flip(command.install)).message).toContain("Could not set up");
       yield* command.uninstall;

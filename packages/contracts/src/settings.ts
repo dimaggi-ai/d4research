@@ -2885,6 +2885,16 @@ export const ServerSettingsPatch = Schema.Struct({
   reviewGuideModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   reviewGuideInstructions: Schema.optionalKey(TrimmedString),
   pullRequestMergeMethod: Schema.optionalKey(Schema.NullOr(PullRequestMergeMethod)),
+  stormGate: Schema.optionalKey(
+    Schema.Struct({
+      mode: Schema.optionalKey(StormGateMode),
+      url: Schema.optionalKey(StormGateUrl),
+      credentialsFile: Schema.optionalKey(StormGateCredentialsFile),
+      enabled: Schema.optionalKey(Schema.Boolean),
+      command: Schema.optionalKey(StormGateCommand),
+      namespace: Schema.optionalKey(StormGateNamespace),
+    }),
+  ),
   memory: Schema.optionalKey(
     Schema.Struct({
       mode: Schema.optionalKey(StormGateMode),

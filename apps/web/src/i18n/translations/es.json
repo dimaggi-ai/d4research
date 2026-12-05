@@ -12442,5 +12442,8 @@
   "b7df38b7d8792d78": "Abrir guía",
   "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
   "d8aaf932f90429c4": "Mover este comando al principio de la cola ({shortcut})",
-  "425ab15036aec8a4": "Mover este comando al principio de la cola"
+  "425ab15036aec8a4": "Mover este comando al principio de la cola",
+  "e51dac64d1baea32": "Ping",
+  "1641f071dd3f93a8": "Pedir el estado al hilo",
+  "27500a6436b47fae": "No se pudo hacer ping al hilo."
 }

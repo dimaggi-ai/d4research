@@ -12447,5 +12447,8 @@
   "b7df38b7d8792d78": "Ouvrir le guide",
   "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
   "d8aaf932f90429c4": "Placer cette commande en tête de la file d’attente ({shortcut})",
-  "425ab15036aec8a4": "Placer cette commande en tête de la file d’attente"
+  "425ab15036aec8a4": "Placer cette commande en tête de la file d’attente",
+  "e51dac64d1baea32": "Ping",
+  "1641f071dd3f93a8": "Demander l'état du fil",
+  "27500a6436b47fae": "Impossible de pinger le fil."
 }

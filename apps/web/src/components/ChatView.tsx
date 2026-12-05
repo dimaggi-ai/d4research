@@ -206,9 +206,12 @@ import {
   presentProviderGoal,
 } from "@d4research/client-runtime/state/thread-execution";
 import {
+  getUserQueuedThreadRuns,
+  statusPingDispatchMode,
   threadSteersDuringCompaction,
   threadSupportsProviderHandoff,
 } from "@d4research/client-runtime/state/thread-workflows";
+import { registerThreadStatusPing, THREAD_STATUS_PING_PROMPT } from "./chat/threadStatusPing";
 import { compactionBlocksSteering } from "@d4research/client-runtime/state/composer-dispatch";
 import { resolvePendingHandoff } from "@d4research/client-runtime/handoff";
 import { HandoffRow } from "./chat/V2LifecycleRow";
@@ -6386,7 +6389,11 @@ function ChatViewContent(props: ChatViewProps) {
     };
   })() as ComposerBannerStackItem | null;
 
-  const sendStandaloneCommand = async (text: string, failureMessage: string) => {
+  const sendStandaloneCommand = async (
+    text: string,
+    failureMessage: string,
+    dispatchMode?: "auto" | "queue",
+  ) => {
     if (!activeThread || !clientSettingsHydrated || sendInFlightRef.current) return;
     const context = composerRef.current?.getSendContext();
     if (!context?.providerAvailable) return;
@@ -6407,6 +6414,11 @@ function ChatViewContent(props: ChatViewProps) {
         createdAt,
         updatedAt: createdAt,
         streaming: false,
+        ...(phase !== "running" || dispatchMode === undefined
+          ? {}
+          : {
+              inputIntent: dispatchMode === "queue" ? ("queued_turn" as const) : ("steer" as const),
+            }),
       },
     ]);
     scrollToEndStable();
@@ -6430,6 +6442,7 @@ function ChatViewContent(props: ChatViewProps) {
               runtimeMode,
               interactionMode: context.interactionMode,
               createdAt,
+              ...(dispatchMode === undefined ? {} : { dispatchMode }),
             },
           });
     if (result._tag === "Failure") {
@@ -6447,6 +6460,39 @@ function ChatViewContent(props: ChatViewProps) {
     sendInFlightRef.current = false;
   };
   const sendStandaloneCommandStable = useStableCallback(sendStandaloneCommand);
+  const statusPingQueued =
+    serverProjection !== null &&
+    getUserQueuedThreadRuns(serverProjection).some(
+      (run) =>
+        serverProjection.messages.find((message) => message.id === run.userMessageId)?.text ===
+        THREAD_STATUS_PING_PROMPT,
+    );
+  // Held runs wait for the user's decision, and any user send would release them.
+  const statusPingAvailable =
+    isServerThread &&
+    activeThread?.archivedAt == null &&
+    canOperateThread &&
+    activePendingApproval === null &&
+    pendingUserInputs.length === 0 &&
+    !isSendBusy &&
+    !hasHeldQueuedRuns &&
+    !statusPingQueued;
+  const pingThreadStatusStable = useStableCallback(() => {
+    if (!statusPingAvailable) return;
+    void sendStandaloneCommand(
+      THREAD_STATUS_PING_PROMPT,
+      gt("Failed to ping the thread."),
+      statusPingDispatchMode(serverProjection),
+    );
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers this view's send path so the command palette can ping the thread it shows.
+  useEffect(
+    () =>
+      statusPingAvailable && header == null
+        ? registerThreadStatusPing(routeThreadKey, pingThreadStatusStable)
+        : undefined,
+    [statusPingAvailable, header, routeThreadKey, pingThreadStatusStable],
+  );
   const activeGoal = activeThreadShell?.goal ?? null;
   const goalBannerItem = (() => {
     if (!activeThread || activeGoal === null) return null;
@@ -10161,6 +10207,11 @@ function ChatViewContent(props: ChatViewProps) {
                   rightPanelOpen={inlineRightPanelOwnsTitleBar}
                   onNewThreadInProject={handleNewThreadInActiveProject}
                   onExportResearch={onExportResearchStable}
+                  statusPing={
+                    isServerThread && activeThread.archivedAt == null
+                      ? { available: statusPingAvailable, onPing: pingThreadStatusStable }
+                      : undefined
+                  }
                   {...(activeDraftLogicalProjectKey
                     ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                     : {})}

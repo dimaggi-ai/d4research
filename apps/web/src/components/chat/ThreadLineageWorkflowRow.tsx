@@ -16,6 +16,7 @@ import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadRelationshipIcon } from "./ThreadRelationshipIcon";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { cn } from "../../lib/utils";
+import { readLocalApi } from "../../localApi";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -176,7 +177,16 @@ export function ThreadLineageWorkflowRow({
                     tone="destructive"
                     aria-label={gt("Stop workflow {label}", { label })}
                     disabled={stopDisabled}
-                    onClick={onStop}
+                    onClick={() => {
+                      void (async () => {
+                        const confirmed =
+                          (await readLocalApi()?.dialogs.confirm(
+                            ["Stop workflow?", `Every running agent in ${label} stops.`].join("\n"),
+                            { variant: "destructive" },
+                          )) ?? false;
+                        if (confirmed) onStop();
+                      })();
+                    }}
                   />
                 }
               >

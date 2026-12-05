@@ -7333,13 +7333,10 @@ function ChatViewContent(props: ChatViewProps) {
       setThreadError(activeThread.id, "Interrupt the current turn before reverting checkpoints.");
       return;
     }
-    const localApi = readLocalApi();
-    const confirmed =
-      localApi == null
-        ? window.confirm("Roll back this thread to the selected checkpoint?")
-        : await localApi.dialogs.confirm(
-            "Roll back this thread to the selected checkpoint?\nThis action cannot be undone.",
-          );
+    const confirmed = await readLocalApi()?.dialogs.confirm(
+      `${gt("Roll back this thread to the selected checkpoint?")}\n${gt("This action cannot be undone.")}`,
+      { variant: "destructive" },
+    );
     if (!confirmed) return;
 
     useComposerDraftStore.setState((store) => ({

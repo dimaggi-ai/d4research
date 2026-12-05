@@ -161,6 +161,7 @@ import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
 import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
+import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -941,6 +942,8 @@ const layerMakeRoutes = Layer.mergeAll(
     LinkThreadHttp.layer,
     DeviceHubProxy.layer,
     PreviewTunnel.routeLayer,
+    // Must precede the static catch-all or /api/preview-stream/* falls through to index.html.
+    ServerBrowserStream.routeLayer,
     staticAndDevRouteLayer,
     Ws.layer,
     speechStreamRouteLayer,

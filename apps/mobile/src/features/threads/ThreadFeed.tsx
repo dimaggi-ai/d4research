@@ -86,7 +86,11 @@ import {
 } from "@d4research/contracts";
 import type { ToolCallVisibility } from "@d4research/contracts/settings";
 import { encodeComposerContextFragment } from "@d4research/shared/composerContextClipboard";
-import { hasThreadLinks, hostedThreadLink, parseThreadLinkHref } from "@d4research/shared/threadLinks";
+import {
+  hasThreadLinks,
+  hostedThreadLink,
+  parseThreadLinkHref,
+} from "@d4research/shared/threadLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH } from "@d4research/shared/promptLinks";
 import {
   parseComposerContextHref,
@@ -115,7 +119,11 @@ import {
   renderCodexInlineDirectivesAsMarkdown,
   splitCodexArtifactTemplateMarkdown,
 } from "@d4research/shared/codexMarkdownDirectives";
-import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@d4research/shared/chatList";
+import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
+import {
+  CHAT_LIST_ANCHOR_OFFSET,
+  resolveChatListAnchoredEndSpace,
+} from "@d4research/shared/chatList";
 import { imageMimeType } from "@d4research/shared/image";
 import { videoMimeType } from "@d4research/shared/video";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -2267,7 +2275,14 @@ function renderFeedEntry(
     const { message } = entry;
     const isUser = message.role === "user";
     const presentation = resolveUserMessagePresentation(message);
-    const renderedText = presentation.text;
+    // The server appends the enabled-skills block to the stored prompt; people see their own
+    // words plus skill badges, matching web.
+    const enabledSkills = isUser ? extractTrailingEnabledSkillsContext(presentation.text) : null;
+    const shownText =
+      enabledSkills === null || enabledSkills.skills.length === 0
+        ? presentation.text
+        : enabledSkills.promptText;
+    const renderedText = shownText;
     const styles = isUser ? markdownStyles.user : markdownStyles.assistant;
     const timestampLabel = props.formatMessageTime(isUser ? message.createdAt : message.updatedAt);
     const attachments = message.attachments ?? [];
@@ -2317,7 +2332,7 @@ function renderFeedEntry(
       return (
         <ThreadAutomationMessageRow
           environmentId={props.environmentId}
-          text={presentation.text}
+          text={shownText}
           context={message.context}
           scheduledTaskId={presentation.scheduledTaskId}
           timestampLabel={timestampLabel}
@@ -2380,7 +2395,7 @@ function renderFeedEntry(
         : pendingAttachments;
       const fileCards = standaloneMedia
         ? resolveUserMessageFileCards({
-            text: presentation.text,
+            text: shownText,
             attachments: attachments.length > 0 ? attachments : pendingAttachments,
             context: message.context,
           })
@@ -2388,7 +2403,7 @@ function renderFeedEntry(
       const hasBubble =
         fileCards === null &&
         (foldRowId !== null ||
-          presentation.text.trim().length > 0 ||
+          shownText.trim().length > 0 ||
           visibleAttachments.length + pendingBubbleAttachments.length > 0);
       return (
         <Animated.View
@@ -2471,7 +2486,7 @@ function renderFeedEntry(
                   senderThreadId={senderRef?.threadId}
                   {...(message.linkedSender ? { senderTitle: message.linkedSender.title } : {})}
                   summary={
-                    replaceComposerContextReferences(presentation.text, (ref) => ref.label)
+                    replaceComposerContextReferences(shownText, (ref) => ref.label)
                       .split(/\r?\n/)
                       .find((line) => line.trim().length > 0)
                       ?.trim() ?? ""
@@ -2554,7 +2569,7 @@ function renderFeedEntry(
                       })}
                     </View>
                   ) : null}
-                  {presentation.text.trim().length > 0 ? (
+                  {shownText.trim().length > 0 ? (
                     <MarkdownImageAvailableWidthContext
                       value={props.userBubbleMaxWidth - USER_BUBBLE_HORIZONTAL_PADDING * 2}
                     >
@@ -2581,6 +2596,25 @@ function renderFeedEntry(
                   ) : null}
                 </View>
               ) : null}
+            </View>
+          ) : null}
+          {enabledSkills !== null && enabledSkills.skills.length > 0 ? (
+            <View
+              accessibilityLabel={m(
+                msg("Enabled skills: {skills}", { skills: enabledSkills.skills.join(", ") }),
+              )}
+              className="mt-1 flex-row flex-wrap items-center justify-end gap-x-2 gap-y-1 pr-0.5"
+            >
+              {enabledSkills.globalSkills.map((skillName) => (
+                <Text key={skillName} className="font-t3-medium text-xs text-foreground-secondary">
+                  {m(msg("Global: {skill}", { skill: skillName }))}
+                </Text>
+              ))}
+              {enabledSkills.sessionSkills.map((skillName) => (
+                <Text key={skillName} className="font-t3-medium text-xs text-foreground-secondary">
+                  {m(msg("Chat: {skill}", { skill: skillName }))}
+                </Text>
+              ))}
             </View>
           ) : null}
           {bubbleBodyVisible ? (
@@ -2640,9 +2674,9 @@ function renderFeedEntry(
                   <SymbolView name="pencil" size={14} tintColor={iconSubtleColor} />
                 </Pressable>
               ) : null}
-              {presentation.text.trim().length > 0 ? (
+              {shownText.trim().length > 0 ? (
                 <UserMessageCopyButton
-                  text={presentation.text}
+                  text={shownText}
                   onCopy={
                     message.context && presentation.attribution !== "guest"
                       ? () =>

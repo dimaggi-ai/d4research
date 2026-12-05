@@ -31,6 +31,7 @@ import {
 import { Fragment } from "react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { tickTextContent } from "~/lib/tickTextContent";
+import { readLocalApi } from "~/localApi";
 import { BackgroundWorkDetails } from "./BackgroundWorkDetails";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -152,13 +153,16 @@ export function goalNowItem(
 }
 
 /** A Stop the provider has not finished; Force stop once it stops answering. */
-export function runStopNowItem(input: {
-  readonly threadId: ThreadId;
-  readonly stop: RunStopPresentation;
-  readonly canForceStop: boolean;
-  readonly forceStopping: boolean;
-  readonly onForceStop: () => void;
-}): ThreadNowItem {
+export function runStopNowItem(
+  input: {
+    readonly threadId: ThreadId;
+    readonly stop: RunStopPresentation;
+    readonly canForceStop: boolean;
+    readonly forceStopping: boolean;
+    readonly onForceStop: () => void;
+  },
+  resolve: MessageResolver = m,
+): ThreadNowItem {
   const unresponsive = input.stop.state === "unresponsive";
   const requestedAtMs = Date.parse(input.stop.requestedAt);
   return {
@@ -186,7 +190,26 @@ export function runStopNowItem(input: {
           className="tabular-nums"
         />
         {unresponsive && input.canForceStop ? (
-          <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
+          <InlineButton
+            disabled={input.forceStopping}
+            onClick={() => {
+              void (async () => {
+                const confirmed =
+                  (await readLocalApi()?.dialogs.confirm(
+                    [
+                      resolve(msg("Force stop the agent?")),
+                      resolve(
+                        msg(
+                          "It has not answered Stop. Force stop ends the turn and kills the agent's processes, unless other working threads share them.",
+                        ),
+                      ),
+                    ].join("\n"),
+                    { variant: "destructive" },
+                  )) ?? false;
+                if (confirmed) input.onForceStop();
+              })();
+            }}
+          >
             {input.forceStopping ? <T>Force stopping...</T> : <T>Force stop</T>}
           </InlineButton>
         ) : null}

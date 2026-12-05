@@ -25,6 +25,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useToolGuardStatus } from "../../hooks/useToolGuardStatus";
 import { useToolGuardPolicy } from "../../hooks/useToolGuardPolicy";
+import { readLocalApi } from "../../localApi";
 
 const EFFECT_LABELS: Record<ToolGuardRuleEffect, string> = {
   deny: "Deny",
@@ -348,13 +349,15 @@ export function ToolGuardSettingsPanel() {
                   variant="outline"
                   disabled={toolGuardStatus.action !== null}
                   onClick={() => {
-                    if (
-                      window.confirm(
+                    void (async () => {
+                      const confirmed = await readLocalApi()?.dialogs.confirm(
                         `Replace external Tool Guard hooks with the d4research-managed integration?\n\nOnly Tool Guard hook entries will be removed. Other provider hooks remain unchanged. Removed external Tool Guard entries are not restored by Uninstall.\n\nDetected in:\n${toolGuardStatus.externalHookConfigPaths.join("\n")}`,
-                      )
-                    ) {
-                      void toolGuardStatus.runAction("replace-external");
-                    }
+                        { variant: "destructive" },
+                      );
+                      if (confirmed) {
+                        void toolGuardStatus.runAction("replace-external");
+                      }
+                    })();
                   }}
                 >
                   Replace with d4research
@@ -377,13 +380,15 @@ export function ToolGuardSettingsPanel() {
                     variant="ghost"
                     disabled={toolGuardStatus.action !== null}
                     onClick={() => {
-                      if (
-                        window.confirm(
+                      void (async () => {
+                        const confirmed = await readLocalApi()?.dialogs.confirm(
                           "Uninstall the d4research Tool Guard integration from this environment?",
-                        )
-                      ) {
-                        void toolGuardStatus.runAction("uninstall");
-                      }
+                          { variant: "destructive" },
+                        );
+                        if (confirmed) {
+                          void toolGuardStatus.runAction("uninstall");
+                        }
+                      })();
                     }}
                   >
                     Uninstall

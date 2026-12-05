@@ -95,6 +95,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
 import { Spinner } from "../ui/spinner";
 import { cn } from "~/lib/utils";
+import { readLocalApi } from "~/localApi";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
   THREAD_DETAILS_PANEL_ICON_CLASS,
@@ -1015,7 +1016,16 @@ export function ThreadRelationshipsPanel(props: {
                     tone="destructive"
                     aria-label={gt("Stop subagent {threadTitle}", { threadTitle })}
                     disabled={stoppingId !== null}
-                    onClick={() => void stopSubagent(threadId, agent)}
+                    onClick={() => {
+                      void (async () => {
+                        const confirmed =
+                          (await readLocalApi()?.dialogs.confirm(
+                            ["Stop agent?", `Stop ${threadTitle}?`].join("\n"),
+                            { variant: "destructive" },
+                          )) ?? false;
+                        if (confirmed) void stopSubagent(threadId, agent);
+                      })();
+                    }}
                   />
                 }
               >

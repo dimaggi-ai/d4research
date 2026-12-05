@@ -3,6 +3,7 @@ import type { AlmanacMemory, EnvironmentId } from "@d4research/contracts";
 import { useState } from "react";
 import { View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
 import { almanac } from "../../state/almanac";
 import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
@@ -258,7 +259,6 @@ function MemoryReader({
   const canForget = useAtomValue(almanac.almanacForgetCommand.permissionAtom(environmentId));
   const [text, setText] = useState(memory.text);
   const [draft, setDraft] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
@@ -318,27 +318,19 @@ function MemoryReader({
           <SettingsActionRow label="Cancel" disabled={busy} onPress={() => setDraft(null)} />
         </>
       )}
-      {confirming ? (
-        <>
-          <SettingsActionRow
-            label="Confirm forget"
-            tone="danger"
-            disabled={busy}
-            onPress={() => void remove()}
-          />
-          <SettingsActionRow
-            label="Keep memory"
-            disabled={busy}
-            onPress={() => setConfirming(false)}
-          />
-        </>
-      ) : (
-        <SettingsActionRow
-          label="Forget"
-          disabled={!canForget || busy}
-          onPress={() => setConfirming(true)}
-        />
-      )}
+      <SettingsActionRow
+        label="Forget"
+        disabled={!canForget || busy}
+        onPress={() =>
+          Dialog.confirm({
+            title: "Forget this memory?",
+            confirmText: "Forget",
+            cancelText: "Keep memory",
+            destructive: true,
+            onConfirm: () => void remove(),
+          })
+        }
+      />
     </SettingsSection>
   );
 }

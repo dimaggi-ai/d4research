@@ -10,6 +10,12 @@ import {
 } from "./orchestrationInstructions.ts";
 
 describe("T3 device instructions", () => {
+  it("directs all MCP-enabled provider sessions to Storm Gate reads and proposal writes", () => {
+    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "Before answering personal or project questions");
+    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "Storm Gate namespace");
+    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "human acceptance");
+  });
+
   it("route device work through device_open and give Claude the line that loads the tools", () => {
     for (const intent of ["`device_list`", "`device_open`", "`agent-device`", "ssh", "`hostId`"]) {
       assert.include(T3_CODE_DEVICE_TOOL_INSTRUCTIONS, intent);

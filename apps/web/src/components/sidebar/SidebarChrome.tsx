@@ -1,6 +1,7 @@
 import {
   ArrowLeftIcon,
   ActivityIcon,
+  BookOpenIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
   SettingsIcon,
@@ -284,6 +285,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       ) : (
         <>
           <SidebarUtilityItem
+            icon={<BookOpenIcon />}
+            label="Knowledge"
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/knowledge" });
+            }}
+          />
+          <SidebarUtilityItem
             icon={<SettingsIcon />}
             label="Settings"
             onClick={handleSettingsClick}
@@ -301,7 +310,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={handleUsageClick}
             tooltipContent={<AccountLimitsHoverCard />}
           />
-          <SidebarUtilityItem icon={<ActivityIcon />} label="System Monitor" onClick={handleSystemClick} />
+          <SidebarUtilityItem
+            icon={<ActivityIcon />}
+            label="System Monitor"
+            onClick={handleSystemClick}
+          />
           <SidebarProviderUpdatePill compact />
         </>
       )}

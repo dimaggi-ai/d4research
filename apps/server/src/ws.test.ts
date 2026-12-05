@@ -1,3 +1,4 @@
+import * as StormGate from "./storm-gate/StormGateService.ts";
 import * as D4AgentService from "./d4Agent/D4Agent.ts";
 import * as SecondBrainService from "./second-brain/SecondBrainService.ts";
 import { PortableSkillsInventory } from "./skillsInventory.ts";
@@ -669,6 +670,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AgentMonitor.AgentMonitorReactor)({}),
   Layer.mock(D4AgentService.D4Agent)({}),
   Layer.mock(SecondBrainService.SecondBrainService)({}),
+  Layer.mock(StormGate.StormGateAgent)({}),
+  Layer.mock(StormGate.StormGateHuman)({}),
   Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
   Layer.succeed(PortableSkillsInventory, {
     get: Effect.succeed([]),

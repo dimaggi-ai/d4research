@@ -162,6 +162,11 @@ it("task MCP policy permits its own tools and refuses unscoped retrieval and cro
     "t3_worktree_status",
     "t3_worktree_handoff",
     "skills_search",
+    "knowledge_search",
+    "knowledge_read",
+    "knowledge_fact",
+    "knowledge_propose_page",
+    "knowledge_propose_memory",
   ])
     assert.isTrue(isAllowedTaskMcpRequest(request(name), threadId));
   assert.isTrue(isAllowedTaskMcpRequest(request("t3_thread_read", { threadId }), threadId));

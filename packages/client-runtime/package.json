@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./state/storm-gate": {
+      "types": "./src/state/stormGate.ts",
+      "default": "./src/state/stormGate.ts"
+    },
     "./state/agent-monitor": {
       "types": "./src/state/agentMonitor.ts",
       "default": "./src/state/agentMonitor.ts"

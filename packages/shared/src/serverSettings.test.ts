@@ -1246,3 +1246,29 @@ describe("research notes folder patch", () => {
     expect(cleared.research.scenarios).toEqual(configured.research.scenarios);
   });
 });
+
+describe("Storm Gate settings patches", () => {
+  it("preserves executable and namespace when toggling the engine", () => {
+    const current = decodeServerSettings({
+      stormGate: { command: "/opt/engine", namespace: "research" },
+    });
+    const updated = applyServerSettingsPatch(
+      current,
+      decodeServerSettingsPatch({ stormGate: { enabled: true } }),
+    );
+    expect(updated.stormGate).toEqual({
+      command: "/opt/engine",
+      namespace: "research",
+      enabled: true,
+      mode: "managed",
+      url: "",
+      credentialsFile: "",
+    });
+    expect(
+      applyServerSettingsPatch(
+        updated,
+        decodeServerSettingsPatch({ stormGate: { enabled: false, command: "" } }),
+      ).stormGate,
+    ).toEqual({ command: "", namespace: "research", enabled: false, mode: "managed", url: "", credentialsFile: "" });
+  });
+});

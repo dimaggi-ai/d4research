@@ -38,6 +38,13 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 
 export const RPC_REQUIRED_SCOPES = {
   ...CLIENT_GUARDED_RPC_SCOPES,
+  [WS_METHODS.stormGateStatus]: AuthFilesystemReadScope,
+  [WS_METHODS.stormGateListSources]: AuthFilesystemReadScope,
+  [WS_METHODS.stormGateReadSource]: AuthFilesystemReadScope,
+  [WS_METHODS.stormGateListRevisions]: AuthFilesystemReadScope,
+  [WS_METHODS.stormGateSearch]: AuthFilesystemReadScope,
+  [WS_METHODS.stormGateGetFact]: AuthFilesystemReadScope,
+  [WS_METHODS.stormGateListProposals]: AuthFilesystemReadScope,
   [WS_METHODS.secondBrainStatus]: AuthFilesystemReadScope,
   [WS_METHODS.secondBrainListProposals]: AuthFilesystemReadScope,
   [WS_METHODS.secondBrainGetProposal]: AuthFilesystemReadScope,

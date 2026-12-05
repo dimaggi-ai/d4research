@@ -4,6 +4,7 @@ import * as ProjectStoreModule from "../../../orchestration-v2/ProjectStore.ts";
 import { ResearchDelegationBudget } from "../research/budget.ts";
 import * as SecondBrainCaptureModule from "../../../second-brain/SecondBrainCapture.ts";
 import * as SecondBrainServiceModule from "../../../second-brain/SecondBrainService.ts";
+import * as StormGateService from "../../../storm-gate/StormGateService.ts";
 import * as HandoffMemory from "../../../handoffMemory.ts";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { RemoteDelegation } from "../../../peer/RemoteDelegation.ts";
@@ -57,6 +58,7 @@ import * as UsageLimitSources from "../../../usage/UsageLimitSources.ts";
 
 const layerStubServices = Layer.mergeAll(
   Layer.mock(RemoteDelegation)({}),
+  Layer.mock(StormGateService.StormGateAgent)({}),
   Layer.mock(PeerLinkRequests)({}),
   Layer.mock(PeerLinks)({}),
   Layer.mock(PeerForwarding)({}),

@@ -369,6 +369,8 @@ describe("Nia task launch", () => {
 });
 
 it("Nia instructions require resource-based choices while preserving user control and approval boundaries", () => {
+  assert.include(D4_AGENT_PREFIX, "Before answering personal or project questions, search Storm Gate");
+  assert.include(D4_AGENT_PREFIX, "proposals require human acceptance");
   assert.include(
     D4_AGENT_PREFIX,
     "Call d4_agent_environment before recommending a provider or model",
@@ -388,4 +390,16 @@ it("Nia instructions require resource-based choices while preserving user contro
   assert.include(D4_AGENT_PREFIX, "Never push, publish, deploy, post externally");
   assert.notInclude(D4_AGENT_PREFIX, "For cancelled or interrupted pipeline runs, draft resume");
   assert.notMatch(D4_AGENT_PREFIX, /switch to (Claude|Codex|Grok|Ollama)/i);
+});
+
+it("allows Nia to discover and call each Storm Gate knowledge tool", () => {
+  for (const name of [
+    "knowledge_search",
+    "knowledge_read",
+    "knowledge_fact",
+    "knowledge_propose_page",
+    "knowledge_propose_memory",
+  ]) {
+    assert.isTrue(isAllowedAgentMcpRequest({ method: "tools/call", params: { name } }));
+  }
 });

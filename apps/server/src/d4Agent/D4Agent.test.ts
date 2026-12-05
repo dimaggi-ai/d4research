@@ -10,6 +10,8 @@ import * as ProjectEnrichment from "../project/ProjectEnrichmentService.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import { assert, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
+import * as SkillsInventory from "../skillsInventory.ts";
 import {
   ChatAttachmentId,
   DEFAULT_D4_AGENT_SETTINGS,
@@ -6373,4 +6375,59 @@ it.effect(
         "pipeline-changed",
       );
     }),
+);
+
+it.effect("reads only enabled inventory skills by name and caps the body at 64 KiB", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture();
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "nia-skills-" });
+    const path = `${directory}/SKILL.md`;
+    const body = "---\nname: review\n---\nReview the change.";
+    yield* fs.writeFileString(path, body);
+    const inventory = vi.spyOn(SkillsInventory, "readSkillsInventory").mockReturnValue(
+      Effect.succeed([
+        {
+          name: "review",
+          path,
+          kind: "skill",
+          root: "codex-user",
+          scope: "user",
+          agents: ["all"],
+          isSymlinked: false,
+        },
+        {
+          name: "command",
+          path,
+          kind: "command",
+          root: "junie-user",
+          scope: "user",
+          agents: ["junie"],
+          isSymlinked: false,
+        },
+      ]),
+    );
+    yield* Effect.gen(function* () {
+      const disabled = yield* Effect.result(f.service.skillRead("review"));
+      assert.equal(disabled._tag, "Failure");
+      assert.equal(inventory.mock.calls.length, 0);
+      yield* f.settings.updateSettings({
+        skills: { enabledForNia: ["review", "command", "missing"] },
+      });
+      assert.equal(yield* f.service.skillRead("review"), body);
+      assert.deepEqual(inventory.mock.calls[0], []);
+      for (const name of ["command", "missing", path, "../../SKILL.md"]) {
+        const denied = yield* Effect.result(f.service.skillRead(name));
+        assert.equal(denied._tag, "Failure");
+      }
+      yield* fs.writeFileString(path, "x".repeat(64 * 1024 + 1));
+      assert.equal((yield* f.service.skillRead("review")).length, 64 * 1024);
+      yield* fs.writeFileString(path, "x".repeat(64 * 1024 - 1) + "é");
+      const capped = yield* f.service.skillRead("review");
+      assert.equal(new TextEncoder().encode(capped).length, 64 * 1024 - 1);
+      assert.isFalse(capped.includes("�"));
+      yield* f.settings.updateSettings({ skills: { enabledForNia: [] } });
+      assert.equal((yield* Effect.result(f.service.skillRead("review")))._tag, "Failure");
+    }).pipe(Effect.ensuring(Effect.sync(() => inventory.mockRestore())));
+  }).pipe(Effect.provide(NodeServices.layer)),
 );

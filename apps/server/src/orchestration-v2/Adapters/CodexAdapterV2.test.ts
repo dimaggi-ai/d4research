@@ -8695,6 +8695,7 @@ it("d4 Agent exposes exactly the bounded tools and keeps native capabilities dis
     "d4_agent_system_health",
     "d4_agent_tasks",
     "d4_agent_action",
+    "d4_agent_skill_read",
     "d4_agent_memory_search",
     "d4_agent_memory_read",
     "d4_agent_memory_propose",

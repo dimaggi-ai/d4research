@@ -6,7 +6,8 @@ import type {
   D4BrainContext,
   ProjectId,
   D4AgentSettings,
-  type OrchestrationV2ProjectedTurnItem,} from "@d4research/contracts";
+  OrchestrationV2ProjectedTurnItem,
+} from "@d4research/contracts";
 import { D4AgentError } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 

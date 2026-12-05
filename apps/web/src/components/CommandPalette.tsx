@@ -64,6 +64,7 @@ import {
 } from "@d4research/contracts";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
+  ActivityIcon,
   ArrowLeftIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
@@ -89,6 +90,7 @@ import {
   UserPlusIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
+import { threadStatusPing } from "./chat/threadStatusPing";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
@@ -1564,6 +1566,20 @@ function OpenCommandPaletteDialog(props: {
       description: gt("An agent investigates a d4research problem and helps file an issue"),
       icon: <BugIcon className={ITEM_ICON_CLASS} />,
       run: () => startTriage(triageEnvironmentId),
+    });
+  }
+
+  const pingActiveThread = activeThreadKey === null ? null : threadStatusPing(activeThreadKey);
+  if (pingActiveThread !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:ping-thread-status",
+      title: gt("Ping thread for status"),
+      searchTerms: ["ping", "status", "progress", "report", "check in"],
+      icon: <ActivityIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        pingActiveThread();
+      },
     });
   }
 

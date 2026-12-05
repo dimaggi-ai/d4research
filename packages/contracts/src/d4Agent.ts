@@ -44,24 +44,6 @@ export const supportsD4AgentDriver = (driver: string): boolean =>
   D4_AGENT_PROVIDER_DRIVERS.includes(driver);
 export const D4AgentSwitchContextInput = Schema.Struct({ context: D4BrainContext });
 export type D4AgentSwitchContextInput = typeof D4AgentSwitchContextInput.Type;
-export const D4BrainIndexStatus = Schema.Struct({
-  context: D4BrainContext,
-  status: Schema.Literals(["ready", "not-indexed", "not-available", "disabled", "refused"]),
-  files: NonNegativeInt,
-  lastRebuild: Schema.NullOr(IsoDateTime),
-});
-export const D4AgentResolveMemoryProposalInput = Schema.Struct({
-  proposalId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
-  approve: Schema.Boolean,
-});
-export type D4AgentResolveMemoryProposalInput = typeof D4AgentResolveMemoryProposalInput.Type;
-export const D4MemoryProposal = Schema.Struct({
-  id: Schema.String,
-  context: D4BrainContext,
-  text: Schema.String,
-  status: Schema.Literals(["pending", "approved", "rejected"]),
-  createdAt: Schema.NullOr(IsoDateTime),
-});
 export const D4AgentQuietHours = Schema.Struct({
   startMinute: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 })),
   endMinute: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 })),
@@ -141,17 +123,6 @@ export const D4AgentSettings = Schema.Struct({
   pipelineProjects: Schema.Record(Schema.String, ProjectId).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  brainVaultPath: Schema.String.check(Schema.isMaxLength(4096)).pipe(
-    Schema.withDecodingDefault(Effect.succeed("")),
-  ),
-  memoryEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  embeddingsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  embeddingBaseUrl: Schema.NullOr(Schema.String.check(Schema.isMaxLength(2048))).pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
-  embeddingModel: Schema.NullOr(Schema.String.check(Schema.isMaxLength(256))).pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
   projectContexts: Schema.Record(ProjectId, D4BrainContext).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
@@ -207,11 +178,6 @@ export const DEFAULT_D4_AGENT_SETTINGS: D4AgentSettings = {
   agentThreadArchiveHours: null,
   projectWorktreeBaseRefs: {},
   pipelineProjects: {},
-  brainVaultPath: "",
-  memoryEnabled: false,
-  embeddingsEnabled: false,
-  embeddingBaseUrl: null,
-  embeddingModel: null,
   projectContexts: {},
   overviewSources: {},
   ctoEnabled: false,
@@ -311,11 +277,6 @@ export const D4AgentAction = Schema.Union([
     text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(16000)),
     modelSelection: ModelSelection,
     pipelineId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
-  }),
-  Schema.Struct({
-    type: Schema.Literal("memory-propose"),
-    context: D4BrainContext,
-    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(16000)),
   }),
   Schema.Struct({
     type: Schema.Literal("cto-ask"),
@@ -502,7 +463,6 @@ export const D4AgentActionSummary = Schema.Struct({
     "unsnooze",
     "answer",
     "start",
-    "memory-propose",
     "cto-ask",
     "pipeline",
     "research",
@@ -639,19 +599,10 @@ export const D4AgentState = Schema.Struct({
   sessionChangeReason: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(["context", "new-session", "resumed", "size"])),
   ),
-  memoryProposals: Schema.optionalKey(Schema.Array(D4MemoryProposal)),
-  /** All pending proposals in the bound context; `memoryProposals` holds only the first page. */
-  memoryProposalCount: Schema.optionalKey(NonNegativeInt),
-  otherContextProposalCounts: Schema.optionalKey(
-    Schema.Array(Schema.Struct({ context: D4BrainContext, count: NonNegativeInt })),
-  ),
   ctoAskInFlight: Schema.optionalKey(Schema.Boolean),
   brainContext: D4BrainContext.pipe(Schema.withDecodingDefault(Effect.succeed("Global"))),
   contextChangedAt: Schema.NullOr(IsoDateTime).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
-  brainIndexes: Schema.Array(D4BrainIndexStatus).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
   ),
   threadId: Schema.NullOr(ThreadId),
   projectId: Schema.NullOr(ProjectId),
@@ -722,7 +673,6 @@ export class D4AgentError extends Schema.TaggedError<D4AgentError>()("D4AgentErr
     "stale",
     "client-outdated",
     "context",
-    "memory-unavailable",
     "cto-unreachable",
     "cto-response",
     "guard-denied",

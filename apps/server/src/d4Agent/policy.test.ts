@@ -334,27 +334,9 @@ describe("d4 Agent policies", () => {
     assert.isTrue(Exit.isFailure(decode({ path: "/skills/review/SKILL.md" })));
     assert.isTrue(Exit.isFailure(decode({ name: "" })));
   });
-  it("skill reads require a name rather than a path parameter", () => {
-    const decode = Schema.decodeUnknownExit(
-      D4AgentToolkit.tools.d4_agent_skill_read.parametersSchema,
-    );
-    assert.isTrue(Exit.isSuccess(decode({ name: "review" })));
-    assert.isTrue(Exit.isFailure(decode({ path: "/skills/review/SKILL.md" })));
-    assert.isTrue(Exit.isFailure(decode({ name: "" })));
-  });
-  it("skill reads require a name rather than a path parameter", () => {
-    const decode = Schema.decodeUnknownExit(
-      D4AgentToolkit.tools.d4_agent_skill_read.parametersSchema,
-    );
-    assert.isTrue(Exit.isSuccess(decode({ name: "review" })));
-    assert.isTrue(Exit.isFailure(decode({ path: "/skills/review/SKILL.md" })));
-    assert.isTrue(Exit.isFailure(decode({ name: "" })));
-  });
-  it("memory and CTO reads accept a missing context and refuse an unknown one", () => {
+  it("CTO reads accept a missing context and refuse an unknown one", () => {
     const tools = D4AgentToolkit.tools;
     for (const schema of [
-      tools.d4_agent_memory_search.parametersSchema,
-      tools.d4_agent_memory_read.parametersSchema,
       tools.d4_agent_cto_status.parametersSchema,
       tools.d4_agent_cto_brief.parametersSchema,
     ]) {

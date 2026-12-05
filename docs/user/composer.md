@@ -52,37 +52,11 @@ the provider's attachment byte limit; files that cannot be decoded or remain too
 compression are rejected with an explanation.
 
 Pasting a large block of text or dropping a text, source, Markdown, JSON, or log file creates a
-collapsed text attachment. Small attachments travel directly with the message. When the complete
-request approaches the provider's 120,000-character input limit, d4research first saves the whole
-document to the environment's local Memo in 16,000-character chunks. The message then carries a
-compact beginning/end preview plus exact `memory_search` tokens that let the agent retrieve only
-the pieces it needs. Each Memo-backed document can contain up to 2,000,000 characters.
-
-Memo must confirm the write before the draft can be cleared. Normal sends clear optimistically
-during dispatch and restore the draft if the server rejects the turn start; queued sends clear once
-the message is waiting in the thread. If local Memo is disabled, unavailable, or times out, the
-request stays in the composer and Send becomes available again for a retry. A very large
-unsent attachment keeps only a bounded browser-storage preview across a page reload. If the app
-asks for the complete source, remove the stale attachment chip and then reattach the file before
-sending.
-
-Chunk retrieval works when the selected provider receives d4research's memory tools. Other
-providers still see the compact preview, and the full local Memo copy stays available after a
-handoff to a provider with `memory_search`. For workspace files the agent can read directly, an
-`@` mention remains the simplest unabridged option.
-
-Memo-backed attachments use durable local storage. With the built-in SQLite backend, open
-**Settings → Connections → Stored composer documents** to see complete and interrupted writes and
-permanently delete one document's Memo rows. The original message and bounded preview remain in the
-authoritative transcript, but later agents can no longer retrieve deleted chunks. Deletion is
-idempotent, so retrying an already-completed delete is safe.
-
-The external Memo REST contract does not provide list or delete operations. d4research identifies
-that effective backend in Settings and directs you to manage retention in the external service
-instead of pretending its rows were removed. Switching backends hides the other backend's rows; it
-does not delete them. Sequentially reattaching unchanged content with the same name and project
-title reuses the committed document; duplicate copies can still arise across simultaneous sends or
-after a project rename, and deleting that document removes every copy with its exact document key.
+collapsed text attachment that travels with the message. Text longer than 90,000 characters,
+three quarters of the provider's 120,000-character input limit, becomes a file attachment
+instead. A pasted block is saved as `pasted-text.txt`, and the agent receives the file on the
+environment's machine rather than its text in the message. For workspace files the agent can read
+directly, an `@` mention remains the simplest unabridged option.
 
 ## Upload attachments
 
@@ -105,6 +79,10 @@ are saved on the server and can be edited or removed before they send.
 When Enter sends, `Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux uses
 the opposite action: it steers when your default is Queue and queues when your
 default is Steer.
+A slash command such as `/compact` or `/context` waits for the current turn to
+finish, because a command steered into a turn would replace the agent's task.
+Sending a queued command now moves it to the front of the queue. [Goal](#goals)
+commands are the exception: some can stop the current turn.
 If your **Send shortcut** requires `Cmd+Enter` or `Ctrl+Enter`, that shortcut uses
 your default follow-up behavior; add **Shift** to use the opposite action. This
 applies only to multiline messages when you choose the multiline send option.
@@ -113,7 +91,17 @@ Use `Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux to sen
 the oldest queued message as a steer. This leaves the current draft intact and
 requires an active turn that supports steering. If that shortcut sends the opposite
 action for your draft, move focus outside the composer to steer the queued message. Change
-`thread.steerQueuedMessage` in **Settings → Keybindings** to use another shortcut.
+`thread.steerQueuedMessage` in **Settings → Keybindings** to use another shortcut. To make
+`Cmd+Enter` or `Ctrl+Enter` steer the oldest queued message when the composer is empty, add
+this rule to your [keybindings file](keybindings.md#edit-the-configuration-file):
+
+```json
+{
+  "key": "mod+enter",
+  "command": "thread.steerQueuedMessage",
+  "when": "composerFocus && turnRunning && composerEmpty"
+}
+```
 
 Press `Option+Up` on macOS or `Alt+Up` on Windows and Linux with the cursor at the
 start of the composer to edit the most recently queued message. Change
@@ -248,8 +236,12 @@ delete it like other inline context. Copying, reloading, and restoring a
 with its quote, and sending tells the agent which words were quoted and which comment you wrote.
 The quoted text and comment count toward the message limit.
 
-Mobile displays saved quotes and comments, but does not create citations or
-navigate to their sources.
+On mobile, long-press an assistant response, adjust the text selection, and choose
+**Cite** to insert a quote at the composer cursor. If the passage appears more than
+once in that section, choose its source occurrence. Select more surrounding text
+if a short passage appears too often. Tap a quote in a draft to add
+or edit its comment, or to remove it. To open the source message, tap a quote in
+a draft or sent message, then choose **Go to message**.
 
 ## Recall a sent prompt
 
@@ -283,8 +275,10 @@ to its checkpoint from before that message. That also undoes edits you made your
 File restore is only offered for threads running in a worktree, and it is
 refused when another thread or agent session also uses that directory, a folder
 inside it, or a folder that contains it, since
-restoring would erase their changes. A thread that works in the project directory
-rewinds the conversation only. The selected prompt and its attachments return to the composer for editing and
+restoring would erase their changes. Completed subagents belonging to the reverting
+thread do not block restoring that same worktree, provided they have no queued or
+active work, pending requests, or background tasks. A thread that works in the project
+directory rewinds the conversation only. The selected prompt and its attachments return to the composer for editing and
 resending. Any unsent draft stays above the restored prompt.
 
 This removes the selected message and later conversation from the active thread
@@ -305,8 +299,9 @@ then use **Attach again** or remove the missing file before sending.
 ## Voice input on web and desktop
 
 Use the composer's microphone or `mod+shift+d` to dictate into your draft. Audio
-is transcribed on an environment you choose in **Settings → Voice**; nothing is
-sent until you choose one. See [Voice input](./voice-input.md).
+is transcribed on an environment you choose in **Settings → Voice**, or on the Mac
+with Apple Speech in the macOS desktop app; nothing is sent until you choose one.
+See [Voice input](./voice-input.md).
 
 ## Voice input on mobile
 
@@ -370,12 +365,17 @@ shortcut described above.
 
 On web and desktop, queued messages appear at the end of the thread as dashed messages that have
 not been sent yet. On mobile they appear above the composer. Each shows its text and any attached
-images. **Send now** sends a message right away, into the running turn if there is one. You can
-also edit or remove it.
+images. **Send now** sends a message right away, into the running turn if there is one. While a
+turn runs, a slash command moves to the front of the queue instead. You can also edit or
+remove it.
 
-If you stop the agent, or if the server restarts, queued messages keep their order and are held.
-Press **Resume** in an empty composer, or **Resume queue** in the mobile queue sheet, to continue. **Resume** also continues a stopped
-run or one that hit a usage limit, even with nothing queued. Sending a new message also resumes the queue, unless it steers a turn that is already
+If you stop the agent or the server restarts, queued messages keep their order and are held.
+Press **Resume** in an empty composer, or **Resume queue** in the mobile queue sheet, to continue. For stopped runs and usage limits,
+this uses the provider's native continuation without sending a new prompt. If the provider
+does not support it, send a message to continue instead. If the original request never reached
+the provider, Resume sends that request again.
+
+Sending a new message also resumes the queue, unless it steers a turn that is already
 running. You can edit or remove held messages without starting them.
 
 The pencil on a queued message opens it in the composer for editing. The original message
@@ -443,15 +443,15 @@ Compaction uses the provider's normal operation and can consume provider usage.
 
 ## Goals
 
-With Codex and Claude, send `/goal` followed by what "done" means, for example
+With Codex, Claude, and OpenCode 2.2.5 or later, send `/goal` followed by what "done" means, for example
 `/goal all tests in packages/api pass`. The agent keeps working across turns
 until it judges the goal met. The thread shows **Goal** while it works, and a
 line at the end of the thread (above the composer on mobile) shows the goal and
 its progress.
 
 - `/goal` alone shows the current goal. `/goal clear` removes it.
-- Codex also supports `/goal pause` and `/goal resume`. Stopping a Codex goal
-  pauses it, and so does Codex ending its work without meeting the goal.
+- Codex and OpenCode also support `/goal pause` and `/goal resume`. Stopping
+  their goal pauses it. Codex also pauses when its work ends without meeting the goal.
 - Stopping Claude ends the current turn, but the goal stays set. Claude checks it
   again at the end of your next message.
 - Sending a new goal, or `/goal resume`, while the agent works stops the current

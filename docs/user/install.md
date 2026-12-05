@@ -6,7 +6,7 @@ downloads, and mobile-store apps install T3 Code, not d4research.
 ## Requirements
 
 - Git access to `dimaggi-ai/d4research`
-- Node.js `26.12.1`
+- Node.js `26.13.1`
 - At least one supported provider CLI installed and authenticated on the server machine
 
 ## Start d4research
@@ -74,13 +74,20 @@ on the environment's machine. An unlisted version is unverified.
 When a provider CLI is behind its latest release, its provider card shows the
 available version. **Update now** runs the installer that owns the CLI
 (Homebrew, mise, or a global npm, pnpm, Yarn, Bun, Volta, or Vite+ install), or
-the CLI's own update command when d4research cannot tell. d4research runs `mise upgrade`
+the CLI's own update command when d4research cannot tell. Claude, Codex, and
+OpenCode installs d4research cannot identify stay manual: update them through the
+installer you used. d4research runs `mise upgrade`
 only for a tool your mise config requests as `latest` when the provider's binary
 path is a mise shim or under the tool's `installs/<tool>/latest` link; update a
 pinned version, or a path into one version's directory, through mise yourself.
+Update a CLI installed with Nix through Nix.
 Cursor and Antigravity update with d4research. Homebrew and Chocolatey installs
 compare against the version their package manager offers, which can trail the
 npm release; update Claude installed with Chocolatey through Chocolatey.
+
+The managed runtimes for Antigravity and for Codex connected through ChatGPT
+first install the release T3 Code tested. When T3 Code finds a newer compatible
+release, their setup in **Settings → Providers** offers an update.
 
 Add another provider instance for a separate account or configuration. Each
 instance can have its own environment variables, such as API keys or a custom
@@ -91,6 +98,47 @@ For provider-specific setup and accounts, see [Codex](./providers-codex.md),
 [Claude](./providers-claude.md), [OpenCode](./providers-opencode.md),
 [Antigravity](./providers-antigravity.md), [Kiro](./providers-kiro.md),
 [Pi](./providers-pi.md), [Muse Code](./providers-muse.md), and [fx](./providers-fx.md).
+
+### Provider check timeouts
+
+If a provider works in its CLI but d4research reports a timeout while checking it,
+allow more time in the d4research server's environment. For example, give Codex and
+Claude readiness checks 60 seconds:
+
+```bash
+T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 vp run dev
+```
+
+For a remote environment, set these on the machine running the d4research server.
+Keep them in your launcher or service configuration to retain them across
+updates, then restart the server. For systemd, add
+`Environment=T3CODE_CODEX_PROBE_TIMEOUT_MS=60000` under `[Service]` in a service
+override, reload systemd, and restart the service. Provider instances can also
+set their own overrides in Settings → Providers.
+
+Each variable extends that provider's readiness-probe deadlines; a phase whose
+default is already longer keeps its default. Providers with several phases can
+take longer than one deadline in total. Values must be whole milliseconds no
+greater than 2147483647; unset or invalid values keep the defaults.
+
+| Provider            | Environment variable                   |
+| ------------------- | -------------------------------------- |
+| Codex               | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude              | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Cursor              | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity         | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Grok                | `T3CODE_GROK_PROBE_TIMEOUT_MS`         |
+| Kiro                | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
+| fx                  | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
+| Pi                  | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code           | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode            | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry agents | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+
+Longer deadlines also take longer to report a stalled check. These overrides
+cover readiness and discovery, including OpenCode server startup. Usage and
+config enrichment retain their own shorter limits. Turn execution, package
+installation, update checks, and shutdown limits keep their existing behavior.
 
 ## Target Selection Is Literal
 
@@ -106,11 +154,11 @@ Opus is unavailable, the result says Codex ran; it never claims Opus ran.
 
 ## Local Data
 
-The built-in Memo database lives at `memory.sqlite` inside the environment's d4research state
-directory. Linked-worktree development uses the repository-local `.t3/userdata` state unless an explicit
-home directory is provided; a production server uses the `userdata` directory under its configured
-T3 home. Choosing the external `memo-rest` backend sends Memo records to the configured REST
-service instead of the built-in database.
+Threads and settings live in the environment's d4research state directory. Linked-worktree
+development uses the repository-local `.t3/userdata` state unless an explicit home directory is
+provided; a production server uses the `userdata` directory under its configured T3 home. Almanac
+keeps its data on the machine where its server runs, which the command in **Settings → Memory**
+decides.
 
 See [Troubleshooting](./troubleshooting.md) before deleting or replacing local state.
 
@@ -144,8 +192,8 @@ and the app does not install it again automatically. An existing command is left
   are published yet.
 - Mobile can connect to a compatible d4research server, but a d4research-branded store build is not
   part of the current source distribution.
-- Remote browsers connect to the server environment; provider CLIs, projects, Memo, and credentials
-  remain on that server.
+- Remote browsers connect to the server environment; provider CLIs, projects, and credentials remain on
+  that server.
 
 Continue with [Product Concepts](./concepts.md), [Research Workflows](./research-workflows.md), and
 [Remote Access](./remote-access.md).

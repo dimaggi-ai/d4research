@@ -82,13 +82,11 @@ export const D4_FEATURE_SUITES: ReadonlyArray<D4FeatureSuite> = [
   },
   {
     id: "shared-memory",
-    contract:
-      "Memo stays local, project-scoped, retry-safe, and reversible for composer documents.",
+    contract: "Almanac is the only memory store, and its reads and writes stay bounded.",
     testFiles: [
-      "apps/server/src/mcp/toolkits/memory/builtinStore.test.ts",
-      "apps/server/src/mcp/toolkits/memory/memory.test.ts",
-      "apps/server/src/memoAttachment.test.ts",
-      "apps/web/src/memoAttachments.test.ts",
+      "apps/server/src/almanac/AlmanacService.test.ts",
+      "apps/server/src/almanac/AlmanacText.test.ts",
+      "apps/server/src/almanac/MemoryProfile.test.ts",
     ],
   },
   {
@@ -96,7 +94,7 @@ export const D4_FEATURE_SUITES: ReadonlyArray<D4FeatureSuite> = [
     contract: "Tool Guard is optional, environment-scoped, reversible, and policy-preserving.",
     testFiles: [
       "apps/server/scripts/copy-tool-guard-assets.test.ts",
-      "apps/server/src/provider/toolGuardRuntime.test.ts",
+      "packages/shared/src/toolGuardRuntime.test.ts",
       "apps/server/src/toolGuardLifecycle.test.ts",
       "apps/server/src/toolGuardPolicy.test.ts",
       "apps/server/src/toolGuardStatus.test.ts",
@@ -119,13 +117,10 @@ export const D4_FEATURE_SUITES: ReadonlyArray<D4FeatureSuite> = [
   },
   {
     id: "composer-attachments",
-    contract:
-      "Pasted and oversized composer documents stay reviewable, durable, bounded, and retry-safe.",
+    contract: "Pasted and oversized composer documents stay reviewable, bounded, and retry-safe.",
     testFiles: [
       "packages/shared/src/userMessageTransport.test.ts",
       "packages/client-runtime/src/state/attachments.test.ts",
-      "apps/server/src/memoAttachment.test.ts",
-      "apps/web/src/memoAttachments.test.ts",
       "apps/web/src/lib/pastedContext.test.ts",
       "apps/web/src/components/chat/ComposerPendingPastedContexts.test.ts",
       "apps/web/src/components/chat/composerDraftOperationKey.test.ts",

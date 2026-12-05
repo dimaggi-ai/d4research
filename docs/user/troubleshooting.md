@@ -1,7 +1,7 @@
 # Troubleshooting
 
 Start with the status shown in the UI. d4research separates provider readiness, turn lifecycle,
-Memo persistence, and client connection state so one failure does not need to be guessed from
+and client connection state so one failure does not need to be guessed from
 another.
 
 ## A Provider Cannot Start
@@ -24,33 +24,11 @@ If an interrupt fails at the provider boundary, d4research records the session e
 claiming the provider acknowledged cancellation. Stop the session or retry after the provider is
 responsive.
 
-## Send Is Disabled After an Attachment Error
+## A Handoff Fails
 
-Large attachments are saved to local Memo before the request is dispatched. On a storage or
-indexing failure, the draft and attachment stay in the composer and Send is released. Remove the
-attachment, correct the Memo connection, or retry in the same page. A browser reload should not be
-required.
-
-An unsent oversized attachment cannot be reconstructed from its small draft preview after a reload;
-reattach the source file. Once the document has been successfully sent, its manifest and chunks are
-durable in Memo.
-
-## Memo or a Handoff Fails
-
-Check **Settings → Connections**:
-
-- built-in storage must be enabled for the zero-dependency local path;
-- `memo-rest` must point to a reachable external Memo service;
-- a deleted or incomplete document cannot satisfy old chunk tokens.
-
-The built-in file is `memory.sqlite` in the environment state directory. Development normally uses
-the repository's `.t3/dev` directory; production uses `userdata` under the configured T3 home. Back
-up state before moving or deleting this file.
-
-A provider handoff does not depend on Memo availability. If both the prepared handoff write and its
-local fallback write fail, d4research attaches the size-bounded visible-thread transcript directly
-and continues the switch. The receiving provider therefore still gets context; only Memo search and
-recovery lose that handoff record.
+A provider handoff does not depend on a memory service. The receiving message carries the
+size-bounded visible-thread transcript, or a compressed summary, directly. A failed send leaves
+the draft in the composer; check the provider's status and send again.
 
 ## The Browser Disconnects or a Request Times Out
 

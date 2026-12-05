@@ -11,8 +11,9 @@ export const PASTED_TEXT_ATTACHMENT_THRESHOLD = 2_000;
 
 /**
  * Leave one quarter of the provider wire budget for the user's instruction,
- * metadata, and other composer contexts. The final composed message is still
- * checked because several individually valid attachments can exceed the cap.
+ * metadata, and other composer contexts. Longer text becomes a file attachment
+ * instead. The final composed message is still checked because several
+ * individually valid contexts can exceed the cap.
  */
 export const PASTED_CONTEXT_MAX_CHARS = Math.floor(PROVIDER_SEND_TURN_MAX_INPUT_CHARS * 0.75);
 /** Matches the image attachment affordance and bounds concurrent file reads. */
@@ -25,6 +26,7 @@ export function shouldConvertPasteToContext(input: {
 }): boolean {
   return (
     input.textLength >= PASTED_TEXT_ATTACHMENT_THRESHOLD &&
+    input.textLength <= PASTED_CONTEXT_MAX_CHARS &&
     input.existingContextCount + input.pendingContextCount < PASTED_CONTEXT_MAX_COUNT
   );
 }
@@ -37,13 +39,11 @@ export interface PastedContextDraft {
   id: string;
   /** Display name: the dropped file's name, or a generated paste label. */
   name: string;
-  /** Provider-visible text, capped only when the full source is held in memory. */
+  /** Provider-visible text. */
   content: string;
   /** True when it came from a file drop rather than a paste. */
   fromFile: boolean;
-  /** Full normalized source while this browser session remains alive. Never persisted. */
-  sourceContent?: string;
-  /** True when `content` is only the persisted preview of a larger source. */
+  /** True when `content` was cut at `PASTED_CONTEXT_MAX_CHARS`. */
   contentTruncated?: boolean;
 }
 
@@ -88,9 +88,8 @@ function sanitizeName(name: string): string {
 }
 
 /**
- * Builds a draft entry from raw text. The local-storage-safe preview remains
- * bounded, while the full source stays in memory long enough to be persisted
- * to Memo at send time.
+ * Builds a draft entry from raw text. Callers send longer text as a file
+ * attachment; the cap here only keeps a stray oversized entry bounded.
  */
 export function makePastedContext(input: {
   readonly name: string;
@@ -109,9 +108,7 @@ export function makePastedContext(input: {
     name: sanitizeName(input.name),
     content,
     fromFile: input.fromFile,
-    ...(normalized.length > PASTED_CONTEXT_MAX_CHARS
-      ? { sourceContent: normalized, contentTruncated: true }
-      : {}),
+    ...(normalized.length > PASTED_CONTEXT_MAX_CHARS ? { contentTruncated: true } : {}),
   };
 }
 

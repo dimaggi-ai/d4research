@@ -52,7 +52,7 @@ Terms whose meaning matters across d4research. Architecture and lifecycle constr
 
 | Term              | Meaning                                                                                                                                                                                                                                                    |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provider handoff  | Replacing the provider-native session attached to a thread without replacing the thread. Carried context is attached to the receiving message and mirrored to local Memo. See [handoff compression](./handoff-compression.md).                             |
+| Provider handoff  | Replacing the provider-native session attached to a thread without replacing the thread. Carried context is attached to the receiving message. See [handoff compression](./handoff-compression.md).                                                        |
 | Staged handoff    | A cross-provider model pick in a started chat, held in the composer draft. Nothing runs until the next send, which switches providers and carries a trailing `<handoff_context>` block.                                                                    |
 | Inline delegation | A turn whose prompt opens with a bare `!provider:model` directive, answered by that target without changing the thread's provider, model selection, or history. See [InlineResearchTurn.ts](../../apps/server/src/orchestration-v2/InlineResearchTurn.ts). |
 

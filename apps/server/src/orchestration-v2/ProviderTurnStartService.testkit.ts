@@ -1,4 +1,3 @@
-import * as SecondBrainService from "../second-brain/SecondBrainService.ts";
 import { SourceControlProviderError, SourceControlProviderKind } from "@d4research/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -15,6 +14,7 @@ import * as SourceControlProviderRegistry from "../sourceControl/SourceControlPr
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
@@ -27,10 +27,6 @@ import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMoc
 // Native-provider replay tests never invoke d4's inline delegate. Fail loudly
 // if a fixture accidentally enters that separate workflow.
 export const researchTurnDependenciesTestLayer = Layer.mergeAll(
-  Layer.mock(SecondBrainService.SecondBrainService)({
-    buildTurnContext: () => Effect.succeed({ policy: "", core: "", retrieved: "", citations: [] }),
-    markContextDelivered: () => Effect.void,
-  }),
   NodePath.layer,
   ProviderRegistryMock.layer(),
   ServerSettings.layerTest().pipe(Layer.orDie),
@@ -44,8 +40,16 @@ export const researchTurnDependenciesTestLayer = Layer.mergeAll(
 
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as TaskFolders from "../workspace/TaskFolders.ts";
 
-export const layer = Layer.merge(
+// No project in these tests tracks a repository, so no thread works in a task folder.
+export const layerNoTaskFolders = Layer.mock(TaskFolders.TaskFolders)({
+  plan: () => Effect.succeed(null),
+  find: () => Effect.succeed(null),
+});
+
+export const layer = Layer.mergeAll(
+  layerNoTaskFolders,
   Layer.mock(GitWorkflow.GitWorkflowService)({
     pruneWorktrees: () => Effect.void,
     createWorktree: () => Effect.succeed({} as never),
@@ -77,6 +81,7 @@ export const layerRealGit = GitWorkflow.layer.pipe(
       Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
       Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
       Layer.mock(ProjectStore.ProjectStoreV2)({}),
+      Layer.mock(PullRequestService.PullRequestService)({}),
       ServerSettings.layerTest(),
     ),
   ),

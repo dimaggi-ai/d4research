@@ -155,6 +155,21 @@ describe("makePastedContext", () => {
         pendingContextCount: 0,
       }),
     ).toBe(false);
+    expect(
+      shouldConvertPasteToContext({
+        textLength: PASTED_CONTEXT_MAX_CHARS,
+        existingContextCount: 0,
+        pendingContextCount: 0,
+      }),
+    ).toBe(true);
+    // Longer text goes to the file-attachment path instead.
+    expect(
+      shouldConvertPasteToContext({
+        textLength: PASTED_CONTEXT_MAX_CHARS + 1,
+        existingContextCount: 0,
+        pendingContextCount: 0,
+      }),
+    ).toBe(false);
   });
 
   it("mints collision-resistant chip ids across a stressed batch", () => {
@@ -170,7 +185,6 @@ describe("makePastedContext", () => {
     // The model must never be told it has content it does not.
     expect(made.content).toContain("truncated");
     expect(made.content).toContain("500 more characters");
-    expect(made.sourceContent).toBe(oversized);
     expect(made.contentTruncated).toBe(true);
   });
 

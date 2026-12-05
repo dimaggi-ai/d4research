@@ -6,7 +6,6 @@ import {
   systemCheckLabel,
   systemCheckStatus,
   agentUnavailableMessage,
-  brainIndexStatus,
 } from "../agent-awareness/d4AgentPresentation";
 import { formatQuietHour, parseQuietHour } from "./d4AgentSettings.logic";
 import {
@@ -153,10 +152,10 @@ export function D4AgentControls({
           }}
         />
         <Text className="px-4 pb-3 text-sm text-foreground-muted">
-          Read-only observes. Ask requires approval for each action. Act sets reminders, submits
-          memory proposals for review, and asks CTO questions when enabled for the selected context.
-          Sending, starting threads, interrupting, answering, commands and schedules always require
-          your approval. Provider permission approvals remain manual.
+          Read-only observes. Ask requires approval for each action. Act sets reminders and asks CTO
+          questions when enabled for the selected context. Sending, starting threads, interrupting,
+          answering, commands and schedules always require your approval. Provider permission
+          approvals remain manual.
         </Text>
       </>
     );
@@ -177,74 +176,36 @@ export function D4AgentControls({
         ))}
       </>
     );
-  if (section === "memory" || section === "cto" || section === "toolGuard")
+  if (section === "cto" || section === "toolGuard")
     return (
       <>
-        {(section === "memory"
-          ? (["brainVaultPath", "embeddingBaseUrl", "embeddingModel"] as const)
-          : section === "cto"
-            ? (["ctoBaseUrl"] as const)
-            : (["toolGuardUrl"] as const)
-        ).map((field) => {
-          const label = {
-            brainVaultPath: "Brain vault path",
-            embeddingBaseUrl: "Embedding base URL",
-            embeddingModel: "Embedding model",
-            ctoBaseUrl: "CTO base URL",
-            toolGuardUrl: "Tool Guard URL",
-          }[field];
-          const inherits = field === "embeddingBaseUrl" || field === "embeddingModel";
-          return (
-            <View key={field} className="gap-2 px-4 py-3">
-              <Text className="text-base text-foreground">{label}</Text>
-              <TextInput
-                accessibilityLabel={label}
-                key={agent[field] ?? ""}
-                defaultValue={agent[field] ?? ""}
-                editable={!disabled}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder={inherits ? "Inherit from Second Brain" : undefined}
-                className="rounded border border-border px-3 py-2 text-foreground"
-                onEndEditing={(event) => {
-                  const value = event.nativeEvent.text.trim();
-                  if (value !== (agent[field] ?? ""))
-                    void writeAgent({
-                      [field]: (inherits || field === "toolGuardUrl") && !value ? null : value,
-                    });
-                }}
-              />
-              {inherits ? (
-                <Text className="text-sm text-foreground-muted">
-                  Leave blank to use the Second Brain embedding setting.
-                </Text>
-              ) : null}
-            </View>
-          );
-        })}
+        {(section === "cto" ? (["ctoBaseUrl"] as const) : (["toolGuardUrl"] as const)).map(
+          (field) => {
+            const label = { ctoBaseUrl: "CTO base URL", toolGuardUrl: "Tool Guard URL" }[field];
+            return (
+              <View key={field} className="gap-2 px-4 py-3">
+                <Text className="text-base text-foreground">{label}</Text>
+                <TextInput
+                  accessibilityLabel={label}
+                  key={agent[field] ?? ""}
+                  defaultValue={agent[field] ?? ""}
+                  editable={!disabled}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  className="rounded border border-border px-3 py-2 text-foreground"
+                  onEndEditing={(event) => {
+                    const value = event.nativeEvent.text.trim();
+                    if (value !== (agent[field] ?? ""))
+                      void writeAgent({
+                        [field]: field === "toolGuardUrl" && !value ? null : value,
+                      });
+                  }}
+                />
+              </View>
+            );
+          },
+        )}
 
-        {section === "memory" ? (
-          <>
-            <SettingsSwitchRow
-              icon="gearshape"
-              label="Brain embeddings"
-              value={agent.embeddingsEnabled}
-              disabled={disabled}
-              onValueChange={(embeddingsEnabled) => void writeAgent({ embeddingsEnabled })}
-            />
-            {D4_BRAIN_CONTEXTS.map((context) => {
-              const index = state.data?.brainIndexes.find((item) => item.context === context);
-              return (
-                <Text key={context} className="px-4 py-2 text-sm text-foreground-muted">
-                  Brain index · {context}:{" "}
-                  {brainIndexStatus(
-                    index ?? { context, status: "not-available", files: 0, lastRebuild: null },
-                  )}
-                </Text>
-              );
-            })}
-          </>
-        ) : null}
         {children}
       </>
     );

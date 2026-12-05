@@ -3,6 +3,7 @@ import { AgentMonitorSettings } from "./agentMonitor.ts";
 import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
+  AuthAccessWriteScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   type AuthEnvironmentScope,
@@ -11,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
   EnvironmentId,
@@ -25,7 +27,7 @@ import {
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
 import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
-import { SettingsSecretValue } from "./settingsSecretValue.ts";
+import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
 import { EnvironmentMachineKind, ThreadEnvMode, WorktreeSubmodules } from "./environment.ts";
 import { KeybindingShortcut } from "./keybindings.ts";
 import {
@@ -56,7 +58,6 @@ import {
 
 import { PullRequestMergeMethod } from "./pullRequest.ts";
 import {
-  CloudSpeechModelId,
   SpeechAcceleration,
   SpeechCorrectionCue,
   SpeechCustomWords,
@@ -355,6 +356,10 @@ export const DefaultThemePreference = Schema.String.check(Schema.isMaxLength(64)
 // Excluded from RPC patches so t3 theme set can validate syntax and resolvability.
 export type DefaultThemePreference = typeof DefaultThemePreference.Type;
 
+/** A mode clients apply once per set, like the default theme. Empty sets none. */
+export const DefaultAppearancePreference = Schema.Literals(["", "light", "dark", "system"]);
+export type DefaultAppearancePreference = typeof DefaultAppearancePreference.Type;
+
 export const DEFAULT_BROWSER_VIEWPORT: PreviewViewportSetting = FILL_PREVIEW_VIEWPORT;
 export const DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW = true;
 export {
@@ -365,6 +370,13 @@ export {
 export const BrowserLinkTarget = Schema.Literals(["system", "app"]);
 export type BrowserLinkTarget = typeof BrowserLinkTarget.Type;
 export const DEFAULT_BROWSER_LINK_TARGET: BrowserLinkTarget = "system";
+/**
+ * Where a plain click opens a subagent, a side chat or a linked environment's thread: beside the
+ * thread you are in, or in its place. A modified click opens it in the other one.
+ */
+export const SideThreadOpenTarget = Schema.Literals(["panel", "main"]);
+export type SideThreadOpenTarget = typeof SideThreadOpenTarget.Type;
+const DEFAULT_SIDE_THREAD_OPEN_TARGET: SideThreadOpenTarget = "panel";
 /**
  * What the address bar searches with when the input is not an address.
  * "custom" uses `browserCustomSearchUrl`, a template with `%s` for the query.
@@ -410,6 +422,10 @@ export type EffortDisplay = typeof EffortDisplay.Type;
 export const ToolCallVisibility = Schema.Literals(["showAll", "hideSuccessful", "hideAll", "zen"]);
 export type ToolCallVisibility = typeof ToolCallVisibility.Type;
 
+/** What the open thread reads to a screen reader: turn status, the agent's in-between messages too, or every step. */
+export const ScreenReaderAnnouncements = Schema.Literals(["status", "messages", "everything"]);
+export type ScreenReaderAnnouncements = typeof ScreenReaderAnnouncements.Type;
+
 export const ModelFavorite = Schema.Struct({
   provider: ProviderInstanceId,
   model: TrimmedNonEmptyString,
@@ -438,24 +454,16 @@ const ProviderAppearance = Schema.Struct({
 export const VoiceShortcutMode = Schema.Literals(["auto", "hold", "toggle"]);
 export type VoiceShortcutMode = typeof VoiceShortcutMode.Type;
 
-/**
- * Where this device sends microphone audio. A cloud grant names the forwarding environment and
- * the provider; an OpenRouter grant also names the exact model, since OpenRouter has no default.
- */
-export const VoiceTranscriptionDestination = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("environment"), environmentId: EnvironmentId }),
-  Schema.Struct({
-    kind: Schema.Literal("cloud"),
-    environmentId: EnvironmentId,
-    provider: Schema.Literals(["openai", "xai"]),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("cloud"),
-    environmentId: EnvironmentId,
-    provider: Schema.Literal("openrouter"),
-    model: CloudSpeechModelId,
-  }),
+export const VoiceMicrophoneEntry = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("default") }),
+  Schema.Struct({ kind: Schema.Literal("device"), deviceId: Schema.String, label: Schema.String }),
 ]);
+export type VoiceMicrophoneEntry = typeof VoiceMicrophoneEntry.Type;
+
+export const VoiceTranscriptionDestination = Schema.Struct({
+  kind: Schema.Literal("environment"),
+  environmentId: EnvironmentId,
+});
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
 export const ClientSettingsSchema = Schema.Struct({
@@ -530,6 +538,7 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_QUIT_CONFIRMATION_MODE)),
   ),
   confirmThreadArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  confirmTerminalClose: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   confirmThreadDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   confirmThreadUnpin: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   diffFilesCollapsed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -616,6 +625,9 @@ export const ClientSettingsSchema = Schema.Struct({
   followUpBehavior: Schema.Literals(["wait", "queue", "steer"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("wait")),
   ),
+  sideThreadOpenTarget: SideThreadOpenTarget.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDE_THREAD_OPEN_TARGET)),
+  ),
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -628,6 +640,10 @@ export const ClientSettingsSchema = Schema.Struct({
   toolCallVisibility: ToolCallVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
   ),
+  screenReaderAnnouncements: ScreenReaderAnnouncements.pipe(
+    Schema.withDecodingDefault(Effect.succeed("status" as const)),
+  ),
+  screenReaderWindowTitle: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Retired Labs toggle. Still read as the default for the Usage item in threadDetailsItems.
   threadDetailsUsageEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Sparse show/hide overrides for thread details card items. Missing ids use the client's
@@ -657,13 +673,18 @@ export const ClientSettingsSchema = Schema.Struct({
   timestampFormat: TimestampFormat.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
   ),
-  // Device-local input device id. An empty string follows the operating system default.
+  // Superseded by voiceMicrophones; read only to seed an empty order.
   voiceMicrophone: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  // Device-local microphone order. Recording uses the first connected entry.
+  voiceMicrophones: Schema.Array(VoiceMicrophoneEntry).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   voiceShortcutMode: VoiceShortcutMode.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
   speechLanguage: SpeechLanguage.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
   speechTranslateToEnglish: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   speechCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   speechSilenceFiltering: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  speechStreaming: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   speechRemoveFillerWords: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   speechPostProcessingPrompt: SpeechPostProcessingPromptSettings.pipe(
     Schema.withDecodingDefault(
@@ -671,6 +692,8 @@ export const ClientSettingsSchema = Schema.Struct({
     ),
   ),
   speechCorrectionWord: SpeechCorrectionCue.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  // A locale code or "system". Open string so new locales and downgrades need no migration.
+  language: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("en"))),
   snapShotEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   snapShotIncludeAccessibility: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -1642,28 +1665,6 @@ export const HandoffContextCompressionSettings = Schema.Struct({
 });
 export type HandoffContextCompressionSettings = typeof HandoffContextCompressionSettings.Type;
 
-const MekoTokenEnvironmentName = TrimmedString.check(
-  Schema.isPattern(/^(?:[A-Za-z_][A-Za-z0-9_]*)?$/),
-);
-const MekoEndpoint = TrimmedString.check(
-  Schema.makeFilter((value) => {
-    if (!value) return true;
-    try {
-      const url = new URL(value);
-      return (
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash &&
-        (url.protocol === "https:" ||
-          (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
-      );
-    } catch {
-      return false;
-    }
-  }),
-);
-
 const DEFAULT_DECISION_MODEL = "openjev-0.1";
 
 /** An empty baseUrl keeps decisions off, so no content leaves until a user names an endpoint. */
@@ -1676,57 +1677,16 @@ export const DecisionSettings = Schema.Struct({
 export type DecisionSettings = typeof DecisionSettings.Type;
 
 export const HandoffSettings = Schema.Struct({
-  memoryBackend: Schema.Literals(["local", "meko", "none"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("local" as const)),
-  ),
-  meko: Schema.Struct({
-    url: MekoEndpoint.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-    tokenEnv: MekoTokenEnvironmentName.pipe(
-      Schema.withDecodingDefault(Effect.succeed("MEKO_API_KEY")),
-    ),
-    datapackId: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-    agentId: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  }).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-
   contextCompression: HandoffContextCompressionSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type HandoffSettings = typeof HandoffSettings.Type;
-export const MekoReceipt = Schema.Struct({
-  status: Schema.Literals([
-    "SUCCESS_WITH_EVIDENCE",
-    "ERROR_TOOL_FAILURE",
-    "ERROR_AUTH_RESTRICTED",
-    "ERROR_TIMEOUT",
-    "ERROR_CONFIGURATION",
-    "ERROR_BUSY",
-  ]),
-  message: Schema.String,
-  timestamp: Schema.String,
-  contentHash: Schema.optionalKey(Schema.String),
-  conversationId: Schema.optionalKey(Schema.String),
-  size: Schema.optionalKey(Schema.Int),
-  threadId: Schema.optionalKey(Schema.String),
-  project: Schema.optionalKey(Schema.String),
-});
-export type MekoReceipt = typeof MekoReceipt.Type;
-export const MekoStatus = Schema.Struct({
-  configured: Schema.Boolean,
-  recent: Schema.Array(MekoReceipt),
-  message: Schema.optionalKey(Schema.String),
-});
-export const MekoReadInput = Schema.Struct({
-  contentHash: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
-  conversationId: TrimmedNonEmptyString,
-  threadId: TrimmedNonEmptyString,
-  project: TrimmedNonEmptyString,
-});
 
 // ── Skills settings ────────────────────────────────────────────────────
 /** Bound the per-turn context tax and keep a malformed settings file finite. */
 export const ENABLED_BY_DEFAULT_SKILL_MAX_COUNT = 12;
-export const ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS = 128;
+const ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS = 128;
 export const ENABLED_SKILL_SESSION_MAX_COUNT = 256;
 
 const EnabledSkillName = TrimmedNonEmptyString.check(
@@ -1818,7 +1778,7 @@ export const STARTER_RESEARCH_SCENARIO: ResearchScenario = {
  * Deep-research configuration. Scenarios each carry a full pipeline; the
  * legacy single-pipeline fields remain decodable so pre-scenario settings
  * files migrate losslessly (readers fold them into a `default` scenario).
- * `bypassCompression`/`shareMemoContext` are global across scenarios.
+ * `bypassCompression` is global across scenarios.
  */
 export const ResearchSettings = Schema.Struct({
   /** Environment-local export destination; empty uses the environment default. */
@@ -1839,8 +1799,6 @@ export const ResearchSettings = Schema.Struct({
    * Research pipelines lose evidence to summarization, so this defaults on.
    */
   bypassCompression: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Inject local shared-memory matches into every delegated request. */
-  shareMemoContext: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type ResearchSettings = typeof ResearchSettings.Type;
 
@@ -1872,114 +1830,6 @@ export type DevSettings = typeof DevSettings.Type;
 export const PipelineTargetPolicy = Schema.Literals(["exact", "labeled-fallback"]);
 export type PipelineTargetPolicy = typeof PipelineTargetPolicy.Type;
 
-// ── Second brain ─────────────────────────────────────────────────────────
-/**
- * A plain-Markdown knowledge folder (AGENTS.md map plus one file per topic)
- * that every provider reaches through the `brain_*` MCP tools. Empty = off.
- */
-const BrainBudget = Schema.Int.check(
-  Schema.isGreaterThanOrEqualTo(0),
-  Schema.isLessThanOrEqualTo(262144),
-);
-const BrainResultLimit = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(50));
-const BrainInterval = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(86400));
-export const SecondBrainInjectionSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  coreBudgetChars: BrainBudget.pipe(Schema.withDecodingDefault(Effect.succeed(8000))),
-  retrievalBudgetChars: BrainBudget.pipe(Schema.withDecodingDefault(Effect.succeed(6000))),
-  retrievalResults: BrainResultLimit.pipe(Schema.withDecodingDefault(Effect.succeed(4))),
-});
-export const SecondBrainEmbeddingSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  model: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("nomic-embed-text"))),
-  baseUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("http://127.0.0.1:11434"))),
-});
-export const SecondBrainSettings = Schema.Struct({
-  path: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  injection: SecondBrainInjectionSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-  capture: Schema.Literals(["off", "proposals"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("off")),
-  ),
-  captureModel: Schema.optionalKey(TrimmedString),
-  writeMode: Schema.Literals(["review", "direct"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("review")),
-  ),
-  embeddings: SecondBrainEmbeddingSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-  generateIndex: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  staleProjectDays: BrainInterval.pipe(Schema.withDecodingDefault(Effect.succeed(30))),
-  reconcileIntervalSeconds: BrainInterval.pipe(Schema.withDecodingDefault(Effect.succeed(300))),
-}).pipe(Schema.withDecodingDefault(Effect.succeed({})));
-export type SecondBrainSettings = typeof SecondBrainSettings.Type;
-
-export const StormGateCommand = TrimmedString.check(
-  Schema.isMaxLength(4096),
-  Schema.isPattern(/^(?:|\/[^\x00]*|[A-Za-z]:[\\/][^\x00]*)$/),
-);
-export const StormGateNamespace = Schema.String.check(
-  Schema.isMaxLength(128),
-  Schema.isPattern(/^[A-Za-z0-9_.-]*$/),
-);
-export const StormGateMode = Schema.Literals(["managed", "remote"]);
-export const StormGateUrl = TrimmedString.check(
-  Schema.isMaxLength(4096),
-  Schema.makeFilter((value) => {
-    if (!value) return true;
-    try {
-      const url = new URL(value);
-      return (
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash &&
-        (url.pathname === "/" || url.pathname === "") &&
-        (url.protocol === "https:" ||
-          (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
-      );
-    } catch {
-      return false;
-    }
-  }),
-);
-export const StormGateCredentialsFile = StormGateCommand;
-export const StormGateSettings = Schema.Struct({
-  mode: StormGateMode.pipe(Schema.withDecodingDefault(Effect.succeed("managed" as const))),
-  url: StormGateUrl.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  credentialsFile: StormGateCredentialsFile.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  command: StormGateCommand.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  namespace: StormGateNamespace.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-}).pipe(Schema.withDecodingDefault(Effect.succeed({})));
-export type StormGateSettings = typeof StormGateSettings.Type;
-
-// ── Memory connector settings ────────────────────────────────────────────
-export const MemoryLocalBackend = Schema.Literals(["builtin", "memo-rest"]);
-export type MemoryLocalBackend = typeof MemoryLocalBackend.Type;
-
-export const MemoryConnectorSettings = Schema.Struct({
-  localEnabled: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
-    Schema.annotateKey({
-      title: "Enable local shared memory",
-      description: "Enable the local shared-memory connector.",
-      providerSettingsForm: { control: "switch" },
-    }),
-  ),
-  /**
-   * Which store backs the local connector. `builtin` is the zero-dependency
-   * SQLite store inside the T3 server; `memo-rest` talks to an external Memo
-   * REST server at `localBaseUrl`.
-   */
-  localBackend: MemoryLocalBackend.pipe(Schema.withDecodingDefault(Effect.succeed("builtin"))),
-  localBaseUrl: TrimmedString.pipe(
-    Schema.withDecodingDefault(Effect.succeed("http://127.0.0.1:8099")),
-    Schema.annotateKey({
-      title: "Memo base URL",
-      description: "Base URL for the external Memo REST server (memo-rest backend only).",
-      providerSettingsForm: { placeholder: "http://127.0.0.1:8099", clearWhenEmpty: "omit" },
-    }),
-  ),
-}).pipe(Schema.withDecodingDefault(Effect.succeed({})));
-export type MemoryConnectorSettings = typeof MemoryConnectorSettings.Type;
 /**
  * How assistant text reaches clients while a turn runs.
  * - `turn`: hold the whole message until the turn finishes or pauses.
@@ -2239,14 +2089,10 @@ export const StorageCleanupSettings = Schema.Struct({
 });
 export type StorageCleanupSettings = typeof StorageCleanupSettings.Type;
 
-const CloudSpeechCredential = SettingsSecretValue.pipe(
-  Schema.withDecodingDefault(Effect.succeed("")),
-);
-export const CloudSpeechCredentials = Schema.Struct({
-  openai: CloudSpeechCredential,
-  xai: CloudSpeechCredential,
-  openrouter: CloudSpeechCredential,
-});
+const UsageHistoryRetentionDays = Schema.Union([
+  Schema.Int.check(Schema.isGreaterThan(0)),
+  Schema.Literal("unlimited"),
+]);
 
 /**
  * The memory provider, reached over MCP: a stdio command or a streamable HTTP url.
@@ -2309,11 +2155,12 @@ export const ServerSettings = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
   ),
+  /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
+  keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 
   enableAgentBrowserAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  cloudSpeechCredentials: CloudSpeechCredentials.pipe(
-    Schema.withDecodingDefault(Effect.succeed({ openai: "", xai: "", openrouter: "" })),
-  ),
+  /** Lets clients reach this machine's loopback ports over `/api/preview/tunnel`. */
+  enablePreviewTunnel: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   speechModelId: Schema.String.pipe(
     Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
   ),
@@ -2429,6 +2276,12 @@ export const ServerSettings = Schema.Struct({
   defaultThemeSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
     Schema.withDecodingDefault(Effect.succeed("")),
   ),
+  defaultAppearance: DefaultAppearancePreference.pipe(
+    Schema.withDecodingDefault(Effect.succeed("" as const)),
+  ),
+  defaultAppearanceSetAt: Schema.String.check(Schema.isMaxLength(64)).pipe(
+    Schema.withDecodingDefault(Effect.succeed("")),
+  ),
   environmentIcon: ForwardCompatibleNullable(EnvironmentMachineKind).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2507,13 +2360,15 @@ export const ServerSettings = Schema.Struct({
   sourceControlHosts: Schema.Record(Schema.String, SourceControlHostSettings).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  /** Hosts the add and publish project pickers offer, by kind. An unset host is off, except the default one. */
+  offeredSourceControlProviders: Schema.Record(Schema.String, Schema.Boolean).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
   // User-chosen ids preserve rows across edits; undecodable entries round-trip untouched.
   usageLimitSources: Schema.Record(UsageLimitSourceId, UsageLimitSourceConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  memory: MemoryConnectorSettings,
-  secondBrain: SecondBrainSettings,
-  stormGate: StormGateSettings,
+  almanac: AlmanacSettings,
   handoff: HandoffSettings,
   decision: DecisionSettings,
   skills: SkillsSettings,
@@ -2527,6 +2382,10 @@ export const ServerSettings = Schema.Struct({
   ),
   secretProviders: Schema.Record(SecretProviderId, SecretProviderConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+
+  usageHistoryRetentionDays: UsageHistoryRetentionDays.pipe(
+    Schema.withDecodingDefault(Effect.succeed(92)),
   ),
 
   usagePriceOverrides: Schema.Record(TrimmedNonEmptyString, UsageModelPriceOverride).pipe(
@@ -2888,7 +2747,9 @@ export const ServerSettingsPatch = Schema.Struct({
   enableLegacyTokenStreaming: Schema.optionalKey(Schema.Boolean),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
+  keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
+  enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
   cloudSpeechCredentials: Schema.optionalKey(
     Schema.Struct({
       openai: Schema.optionalKey(SettingsSecretValue),
@@ -2961,6 +2822,10 @@ export const ServerSettingsPatch = Schema.Struct({
   automaticGitFetchInterval: Schema.optionalKey(Schema.DurationFromMillis),
   providerHealthRefreshInterval: Schema.optionalKey(Schema.DurationFromMillis),
   backgroundActivityProfile: Schema.optionalKey(BackgroundActivityProfile),
+  defaultTheme: Schema.optionalKey(DefaultThemePreference),
+  defaultThemeSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  defaultAppearance: Schema.optionalKey(DefaultAppearancePreference),
+  defaultAppearanceSetAt: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
   environmentIcon: Schema.optionalKey(Schema.NullOr(EnvironmentMachineKind)),
   defaultThreadEnvMode: Schema.optionalKey(Schema.NullOr(ThreadEnvMode)),
   newWorktreesStartFromOrigin: Schema.optionalKey(Schema.Boolean),
@@ -2993,14 +2858,7 @@ export const ServerSettingsPatch = Schema.Struct({
       otlpLogsUrl: Schema.optionalKey(TrimmedString),
     }),
   ),
-  memory: Schema.optionalKey(
-    Schema.Struct({
-      localEnabled: Schema.optionalKey(Schema.Boolean),
-      localBackend: Schema.optionalKey(MemoryLocalBackend),
-      localBaseUrl: Schema.optionalKey(TrimmedString),
-    }),
-  ),
-  stormGate: Schema.optionalKey(
+  almanac: Schema.optionalKey(
     Schema.Struct({
       mode: Schema.optionalKey(StormGateMode),
       url: Schema.optionalKey(StormGateUrl),
@@ -3008,32 +2866,6 @@ export const ServerSettingsPatch = Schema.Struct({
       enabled: Schema.optionalKey(Schema.Boolean),
       command: Schema.optionalKey(StormGateCommand),
       namespace: Schema.optionalKey(StormGateNamespace),
-    }),
-  ),
-  secondBrain: Schema.optionalKey(
-    Schema.Struct({
-      path: Schema.optionalKey(TrimmedString),
-      injection: Schema.optionalKey(
-        Schema.Struct({
-          enabled: Schema.optionalKey(Schema.Boolean),
-          coreBudgetChars: Schema.optionalKey(BrainBudget),
-          retrievalBudgetChars: Schema.optionalKey(BrainBudget),
-          retrievalResults: Schema.optionalKey(BrainResultLimit),
-        }),
-      ),
-      capture: Schema.optionalKey(Schema.Literals(["off", "proposals"])),
-      captureModel: Schema.optionalKey(TrimmedString),
-      writeMode: Schema.optionalKey(Schema.Literals(["review", "direct"])),
-      embeddings: Schema.optionalKey(
-        Schema.Struct({
-          enabled: Schema.optionalKey(Schema.Boolean),
-          model: Schema.optionalKey(TrimmedString),
-          baseUrl: Schema.optionalKey(TrimmedString),
-        }),
-      ),
-      generateIndex: Schema.optionalKey(Schema.Boolean),
-      staleProjectDays: Schema.optionalKey(BrainInterval),
-      reconcileIntervalSeconds: Schema.optionalKey(BrainInterval),
     }),
   ),
   decision: Schema.optionalKey(
@@ -3044,16 +2876,6 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   handoff: Schema.optionalKey(
     Schema.Struct({
-      memoryBackend: Schema.optionalKey(Schema.Literals(["local", "meko", "none"])),
-      meko: Schema.optionalKey(
-        Schema.Struct({
-          url: Schema.optionalKey(MekoEndpoint),
-          tokenEnv: Schema.optionalKey(MekoTokenEnvironmentName),
-          datapackId: Schema.optionalKey(TrimmedString),
-          agentId: Schema.optionalKey(TrimmedString),
-        }),
-      ),
-
       contextCompression: Schema.optionalKey(
         Schema.Struct({
           mode: Schema.optionalKey(Schema.Literals(["bounded", "direct", "smart"])),
@@ -3120,7 +2942,6 @@ export const ServerSettingsPatch = Schema.Struct({
         Schema.Array(ResearchPromptFile).check(Schema.isMaxLength(RESEARCH_PROMPT_FILE_MAX_COUNT)),
       ),
       bypassCompression: Schema.optionalKey(Schema.Boolean),
-      shareMemoContext: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   dev: Schema.optionalKey(
@@ -3165,6 +2986,7 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   /** Merges per host, replacing patched fields whole; redaction markers retain secrets, empty secrets remove them. A non-empty token map keeps the saved tokens of hosts it omits; an empty map clears them all. */
   sourceControlHosts: Schema.optionalKey(Schema.Record(Schema.String, SourceControlHostSettings)),
+  offeredSourceControlProviders: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   // Replace whole maps to avoid half-merged driver configs.
   providerInstances: Schema.optionalKey(Schema.Record(ProviderInstanceId, ProviderInstanceConfig)),
   usageLimitSources: Schema.optionalKey(
@@ -3178,6 +3000,8 @@ export const ServerSettingsPatch = Schema.Struct({
     Schema.Record(SecretProviderId, Schema.NullOr(SecretProviderConfigWrite)),
   ),
 
+  usageHistoryRetentionDays: Schema.optionalKey(UsageHistoryRetentionDays),
+
   usagePriceOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(UsageModelPriceOverride)),
   ),
@@ -3188,14 +3012,22 @@ export const ServerSettingsPatch = Schema.Struct({
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 
+/** The theme service sets theme defaults after it validates them, so clients cannot. */
+export const ClientServerSettingsPatch = ServerSettingsPatch.mapFields(
+  Struct.omit(["defaultTheme", "defaultThemeSetAt", "defaultAppearance", "defaultAppearanceSetAt"]),
+);
+
 export function requiredScopesForServerSettingsPatch(
   patch: ServerSettingsPatch,
 ): ReadonlyArray<AuthEnvironmentScope> {
   let changesProviders = false;
   let changesSettings = false;
+  let changesAccess = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (
+    if (key === "enablePreviewTunnel") {
+      changesAccess = true;
+    } else if (
       key === "providers" ||
       key === "providerInstances" ||
       key === "usageLimitSources" ||
@@ -3207,13 +3039,16 @@ export function requiredScopesForServerSettingsPatch(
       changesSettings = true;
     }
   }
+  // A reference can name any secret the store holds; choosing where one goes is provider authority.
+  if (containsSecretReference(patch)) changesProviders = true;
   // Removing a secret provider also clears the settings fields that read from it.
   if (Object.values(patch.secretProviders ?? {}).some((entry) => entry === null)) {
     changesSettings = true;
   }
   return [
-    ...(changesSettings || !changesProviders ? [AuthSettingsWriteScope] : []),
+    ...(changesSettings || (!changesProviders && !changesAccess) ? [AuthSettingsWriteScope] : []),
     ...(changesProviders ? [AuthProvidersManageScope] : []),
+    ...(changesAccess ? [AuthAccessWriteScope] : []),
   ];
 }
 
@@ -3256,6 +3091,7 @@ export const ClientSettingsPatch = Schema.Struct({
   browserDefaultProfileId: Schema.optionalKey(BrowserProfileId),
   confirmQuit: Schema.optionalKey(QuitConfirmationMode),
   confirmThreadArchive: Schema.optionalKey(Schema.Boolean),
+  confirmTerminalClose: Schema.optionalKey(Schema.Boolean),
   confirmThreadDelete: Schema.optionalKey(Schema.Boolean),
   confirmThreadUnpin: Schema.optionalKey(Schema.Boolean),
   diffFilesCollapsed: Schema.optionalKey(Schema.Boolean),
@@ -3294,11 +3130,14 @@ export const ClientSettingsPatch = Schema.Struct({
   composerRichTextEnabled: Schema.optionalKey(Schema.Boolean),
   sendShortcut: Schema.optionalKey(Schema.Literals(["enter", "mod-enter-multiline", "mod-enter"])),
   followUpBehavior: Schema.optionalKey(Schema.Literals(["wait", "queue", "steer"])),
+  sideThreadOpenTarget: Schema.optionalKey(SideThreadOpenTarget),
   proactivePanelsEnabled: Schema.optionalKey(Schema.Boolean),
   showSkillsInSlashMenu: Schema.optionalKey(Schema.Boolean),
   boringSidebarEnabled: Schema.optionalKey(Schema.Boolean),
   boringSidebarMultilineRows: Schema.optionalKey(Schema.Boolean),
   toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
+  screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
+  screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),
   threadDetailsUsageEnabled: Schema.optionalKey(Schema.Boolean),
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   legacySidebarEnabled: Schema.optionalKey(Schema.Boolean),
@@ -3315,14 +3154,17 @@ export const ClientSettingsPatch = Schema.Struct({
   sidebarThreadSortOrder: Schema.optionalKey(SidebarThreadSortOrder),
   timestampFormat: Schema.optionalKey(TimestampFormat),
   voiceMicrophone: Schema.optionalKey(Schema.String),
+  voiceMicrophones: Schema.optionalKey(Schema.Array(VoiceMicrophoneEntry)),
   voiceShortcutMode: Schema.optionalKey(VoiceShortcutMode),
   speechLanguage: Schema.optionalKey(SpeechLanguage),
   speechTranslateToEnglish: Schema.optionalKey(Schema.Boolean),
   speechCustomWords: Schema.optionalKey(SpeechCustomWords),
   speechSilenceFiltering: Schema.optionalKey(Schema.Boolean),
+  speechStreaming: Schema.optionalKey(Schema.Boolean),
   speechRemoveFillerWords: Schema.optionalKey(Schema.Boolean),
   speechPostProcessingPrompt: Schema.optionalKey(SpeechPostProcessingPromptSettings),
   speechCorrectionWord: Schema.optionalKey(SpeechCorrectionCue),
+  language: Schema.optionalKey(Schema.String),
   snapShotEnabled: Schema.optionalKey(Schema.Boolean),
   snapShotIncludeAccessibility: Schema.optionalKey(Schema.Boolean),
   snapShotShortcut: Schema.optionalKey(SnapShotShortcut),

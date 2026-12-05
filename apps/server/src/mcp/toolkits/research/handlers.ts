@@ -3,7 +3,6 @@ import * as Schema from "effect/Schema";
 // @effect-diagnostics nodeBuiltinImport:off - Hash persisted request identity without retaining additional prompt content.
 import * as NodeCrypto from "node:crypto";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
-import * as SecondBrainService from "../../../second-brain/SecondBrainService.ts";
 import { resolveNotesFolder } from "./notes.ts";
 import * as FileSystem from "effect/FileSystem";
 import * as Cause from "effect/Cause";
@@ -34,9 +33,6 @@ import { ProjectStoreV2 } from "../../../orchestration-v2/ProjectStore.ts";
 import { ProviderAdapterRegistryV2 } from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import { runEphemeralProviderV2 } from "../../../provider/EphemeralProviderV2.ts";
 import { ProviderRegistry } from "../../../provider/ProviderRegistry.ts";
-import { makeConfiguredMemoryConnector } from "../memory/localConnector.ts";
-import type { MemoryEntry } from "../memory/connectors.ts";
-import { parseMemoAttachmentDocumentToken } from "../../../memoAttachment.ts";
 import { deriveDevProviderCandidates, findDevScenario } from "@d4research/shared/devPipeline";
 import {
   deriveResearchProviderCandidatesFromProviders,
@@ -103,40 +99,8 @@ const DELEGATE_START_TIMEOUT_MILLIS = 180_000;
 const DELEGATE_WARMUP_TIMEOUT_MILLIS = 360_000;
 /** Cap what flows back into the orchestrator context per delegation. */
 const DELEGATE_MAX_OUTPUT_CHARS = 24_000;
-/** Keep automatic shared memory smaller than one full composer attachment chunk set. */
-const RESEARCH_SHARED_MEMO_MAX_CHARS = 24_000;
 /** Delegates advise only; write operations must remain provider-gated. */
 export const DELEGATE_RUNTIME_MODE: RuntimeMode = "approval-required";
-
-function memoryEntrySource(entry: MemoryEntry): string | null {
-  if (typeof entry.metadata !== "object" || entry.metadata === null) return null;
-  const source = (entry.metadata as { readonly source?: unknown }).source;
-  return typeof source === "string" ? source : null;
-}
-
-function isComposerAttachmentMemory(entry: MemoryEntry): boolean {
-  const source = memoryEntrySource(entry);
-  return (
-    (source !== null && parseMemoAttachmentDocumentToken(source) !== null) ||
-    entry.text.startsWith("d4research Memo attachment chunk.") ||
-    entry.text.startsWith("d4research Memo attachment manifest.")
-  );
-}
-
-export function buildResearchSharedMemoContext(
-  entries: ReadonlyArray<MemoryEntry>,
-  maxCharacters = RESEARCH_SHARED_MEMO_MAX_CHARS,
-): string | null {
-  const joined = entries
-    .filter((entry) => !isComposerAttachmentMemory(entry))
-    .map((entry) => entry.text)
-    .join("\n---\n");
-  if (joined.length === 0) return null;
-  if (joined.length <= maxCharacters) return joined;
-  const marker = `\n[Shared Memo context truncated at ${maxCharacters.toLocaleString()} characters.]`;
-  const available = Math.max(0, maxCharacters - marker.length);
-  return `${joined.slice(0, available)}${marker}`;
-}
 
 /**
  * Headless delegates cannot surface an approval prompt to the orchestrating
@@ -377,7 +341,7 @@ export function findPipelinePromptFile(
 // Callers authorize capability, fallback, target policy, and prompt-file scope.
 // This shared runner charges the budget and reports a settled answer or failure.
 export interface BoundedDelegationRequest {
-  /** Thread whose workspace and Memo scope the delegate inherits. */
+  /** Thread whose workspace the delegate inherits. */
   readonly orchestratorThreadId: ThreadId;
   /** Budget key. One run shares a ceiling across every delegation it makes. */
   readonly runId: string;
@@ -401,7 +365,6 @@ export interface BoundedDelegationRequest {
     { readonly name: string; readonly content: string } | null,
     ResearchDelegateError
   >;
-  readonly shareMemoContext: boolean;
   readonly step: string;
   readonly visit: number;
   readonly pollDelay?: Effect.Effect<void>;
@@ -437,7 +400,6 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
             .getShell(orchestrator.projectId)
             .pipe(Effect.orElseSucceed(() => Option.none()))
         : Option.none();
-      const memoProject = Option.isSome(project) ? project.value.title : null;
       const delegateCwd =
         orchestrator?.worktreePath ??
         (Option.isSome(project) ? project.value.workspaceRoot : undefined);
@@ -482,7 +444,6 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
               prompt: input.prompt,
               attachments: input.attachments,
               promptFile,
-              shareMemoContext: input.shareMemoContext,
               projectId: Option.isSome(project) ? project.value.id : null,
               delegateCwd,
             }),
@@ -641,7 +602,6 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
             {
               nowMs,
               delegateCwd,
-              memoProject,
               targetLabel,
               onAssistantText,
             },
@@ -695,7 +655,6 @@ const delegate = Effect.fn("delegate")(
     context: {
       readonly nowMs: number;
       readonly delegateCwd: string | undefined;
-      readonly memoProject: string | null;
       readonly targetLabel: string;
       readonly onAssistantText: (
         text: string,
@@ -705,7 +664,7 @@ const delegate = Effect.fn("delegate")(
     Effect.gen(function* () {
       const random = yield* SecureRandom.SecureRandom;
       const parsedTarget = input.parsedTarget;
-      const { nowMs, delegateCwd, memoProject, targetLabel } = context;
+      const { nowMs, delegateCwd, targetLabel } = context;
       const promptFile = yield* input.resolvePromptFile;
 
       const registry = yield* ProviderAdapterRegistryV2;
@@ -719,42 +678,7 @@ const delegate = Effect.fn("delegate")(
         ),
       );
 
-      // Shared context rides along as-is — no summarization between what one
-      // model learned and what the next one reads. Best-effort: a memory
-      // outage degrades to a delegate without context, never a failed step.
-      const scopedAgentTask = String(input.orchestratorThreadId).startsWith("d4-action:");
-      let sharedContext: string | null = null;
-      if (!scopedAgentTask && input.shareMemoContext && memoProject !== null) {
-        sharedContext = yield* Effect.gen(function* () {
-          const connector = yield* makeConfiguredMemoryConnector();
-          const found = yield* connector.search(input.prompt, 5, memoProject);
-          return buildResearchSharedMemoContext(found.results);
-        }).pipe(Effect.orElseSucceed(() => null));
-      }
-
-      const brain = yield* SecondBrainService.SecondBrainService;
-      const brainContext = scopedAgentTask
-        ? null
-        : yield* brain
-            .buildTurnContext({
-              userText: input.prompt,
-              includeCore: true,
-              ...(memoProject ? { projectTitle: memoProject } : {}),
-              ...(delegateCwd ? { workspacePath: delegateCwd } : {}),
-            })
-            .pipe(
-              Effect.timeout("1500 millis"),
-              Effect.catchCause(() =>
-                Effect.logWarning("Delegate second brain context unavailable").pipe(
-                  Effect.as(null),
-                ),
-              ),
-            );
       const turnInput = [
-        ...(brainContext?.policy ? [SecondBrainService.formatTurnContext(brainContext)] : []),
-        ...(sharedContext !== null
-          ? ["--- SHARED CONTEXT (local memory, verbatim) ---", sharedContext, ""]
-          : []),
         ...(promptFile !== null
           ? [`--- PROMPT FILE: ${promptFile.name} ---`, promptFile.content, ""]
           : []),
@@ -931,7 +855,6 @@ export const makeResearchDelegateHandler =
         // attachments of its own.
         attachments: [],
         resolvePromptFile,
-        shareMemoContext: settings.research.shareMemoContext,
         step: input.step,
         visit: input.visit,
         ...(options?.pollDelay === undefined ? {} : { pollDelay: options.pollDelay }),

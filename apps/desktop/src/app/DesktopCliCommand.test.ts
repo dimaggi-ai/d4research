@@ -162,7 +162,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         expect(yield* fs.exists(upgradedLink)).toBe(false);
         expect((yield* upgraded.install).installedPath).toBe(upgradedLink);
       }
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect("installs beside an upstream t3 command without changing it", () =>
@@ -208,6 +208,19 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         path.join(home, "gone"),
       );
 
+      // A fresh install beside someone else's d4research (even off PATH or a dangling link) adds no second
+      // d4research in ~/bin.
+      for (const dangling of [false, true]) {
+        const besideHome = yield* fs.makeTempDirectoryScoped();
+        const other = path.join(besideHome, ".local", "bin", "d4research");
+        yield* fs.makeDirectory(path.dirname(other), { recursive: true });
+        yield* dangling
+          ? fs.symlink(path.join(besideHome, "gone"), other)
+          : fs.writeFileString(other, "npm's d4research\n");
+        yield* (yield* commandIn({ home: besideHome })).installOnFirstLaunch;
+        expect(yield* fs.exists(path.join(besideHome, "bin", "d4research"))).toBe(false);
+      }
+
       const launcher = path.join(home, ".t3", "bin", "d4research");
       yield* fs.writeFileString(launcher, "npm's d4research\n");
       process.env.PATH = path.dirname(launcher);
@@ -215,7 +228,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect((yield* Effect.flip(command.install)).message).toContain("Could not set up");
       yield* command.uninstall;
       expect(yield* fs.readFileString(launcher)).toBe("npm's d4research\n");
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect("finds and removes a link left by a previous T3 home", () =>
@@ -264,7 +277,10 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       // An old link of ours is updated where it is, not moved to a folder that may be off PATH.
       yield* fs.writeFileString(path.join(home, "bin", "d4research.staging"), "mine");
       yield* fs.remove(path.join(home, "bin", "d4research"));
-      yield* fs.symlink(path.join(home, "old-t3", "bin", "d4research"), path.join(home, "bin", "d4research"));
+      yield* fs.symlink(
+        path.join(home, "old-t3", "bin", "d4research"),
+        path.join(home, "bin", "d4research"),
+      );
       env.PATH = "";
       expect((yield* after.install).installedPath).toBe(path.join(home, "bin", "d4research"));
       expect(yield* fs.readLink(path.join(home, "bin", "d4research"))).toBe(
@@ -272,7 +288,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       );
       expect(yield* fs.exists(path.join(home, ".local", "bin", "d4research"))).toBe(false);
       expect(yield* fs.readFileString(path.join(home, "bin", "d4research.staging"))).toBe("mine");
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect("refuses to install behind another d4research that runs first", () =>
@@ -322,7 +338,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         installedPath: path.join(home, ".local", "bin", "d4research"),
       });
       expect(installed.shadowedBy).toBeUndefined();
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
@@ -356,20 +372,21 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
           onPath: true,
           installedPath: path.join(home, ".local", "bin", "d4research"),
         });
-      }).pipe(Effect.scoped),
+      }),
   );
 
   it.effect(
     "does not treat its own launcher as another d4research when its folder is first on PATH",
     () =>
       Effect.gen(function* () {
+        const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const home = yield* fs.makeTempDirectoryScoped();
         const launcher = path.join(home, ".t3", "bin", "d4research");
-        process.env.PATH = [path.dirname(launcher), path.join(home, ".local", "bin")].join(":");
+        env.PATH = [path.dirname(launcher), path.join(home, ".local", "bin")].join(":");
 
-        const command = yield* commandIn({ home });
+        const command = yield* commandIn({ home, env });
         const installed = yield* command.install;
 
         expect(yield* fs.exists(launcher)).toBe(true);
@@ -386,7 +403,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         expect(yield* command.state).toEqual(removed);
         expect(yield* fs.exists(installed.installedPath!)).toBe(false);
         expect(yield* fs.exists(launcher)).toBe(true);
-      }).pipe(Effect.scoped),
+      }),
   );
 
   it.effect("leaves the Windows PATH alone when it cannot be read", () =>
@@ -428,7 +445,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const reader = yield* commandIn({ home, platform: "win32" }, inherited.spawner);
       yield* reader.install;
       expect(inherited.registry).toMatchObject({ path: `${userPath};${launcherDir}`, writes: 1 });
-    }).pipe(Effect.scoped),
+    }),
   );
 
   it.effect("does not claim or remove a Windows PATH entry the user added", () =>
@@ -453,11 +470,14 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       // PATH alone.
       const besideHome = yield* fs.makeTempDirectoryScoped();
       yield* fs.makeDirectory(path.join(besideHome, ".local", "bin"), { recursive: true });
-      yield* fs.writeFileString(path.join(besideHome, ".local", "bin", "d4research.cmd"), "@echo off\r\n");
+      yield* fs.writeFileString(
+        path.join(besideHome, ".local", "bin", "d4research.cmd"),
+        "@echo off\r\n",
+      );
       const beside = fakePowerShell("C:\\Tools");
       yield* (yield* commandIn({ home: besideHome, platform: "win32" }, beside.spawner))
         .installOnFirstLaunch;
       expect(beside.registry).toMatchObject({ path: "C:\\Tools", writes: 0 });
-    }).pipe(Effect.scoped),
+    }),
   );
 });

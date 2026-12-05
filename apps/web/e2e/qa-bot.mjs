@@ -508,7 +508,6 @@ function dependency(item) {
     activePage === "/settings/appearance"
   )
     return "Open VSX theme registry service is unavailable in the isolated fixture";
-  if (/^(Inspect API|Recent operations)$/i.test(label)) return "Meko MCP service is not configured";
   if (
     label === "Environment disconnected" ||
     (label === "Enable a provider in Settings" && item.type === "submit" && item.disabled)
@@ -1067,15 +1066,6 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         );
       }
       if (
-        activePage === "/settings/second-brain" &&
-        prepareSecondBrainFixture.state &&
-        ["Reindex", "Lint", "Regenerate INDEX", "Refresh", "Previous", "Next"].includes(item.label)
-      ) {
-        await exerciseSecondBrainFixtureControl(item, loc, scope);
-        currentContext = contextId;
-        return;
-      }
-      if (
         activePage === "/settings/snap-shot" &&
         item.label === "Enable snapshots" &&
         (await loc.isDisabled()) &&
@@ -1603,23 +1593,6 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
               "blocked",
               name,
               "Device hub service is disabled; agent device access requires an enabled hub",
-            );
-        }
-        if (activePage === "/settings/second-brain") {
-          if (["Reindex", "Regenerate INDEX"].includes(item.label)) {
-            const folder = scope.getByRole("textbox", { name: "Second brain folder", exact: true });
-            if ((await folder.count()) === 1 && !(await folder.inputValue()).trim())
-              return record(
-                "fail",
-                name,
-                "Local fixture has no Second brain folder; this maintenance action requires a configured local folder, not an external service",
-              );
-          }
-          if (["Previous", "Next"].includes(item.label))
-            return record(
-              "fail",
-              name,
-              "Proposal pagination is at its boundary; fixture lacks proposal pages to exercise and restore this transition",
             );
         }
         return record(
@@ -2798,316 +2771,6 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
     }
   }
 }
-async function prepareSecondBrainFixture() {
-  const scope = page.locator('[data-workspace-area="settings"]');
-  const folder = scope.getByRole("textbox", { name: "Second brain folder", exact: true });
-  if (!(await folder.count())) {
-    const notice = scope.locator('p[role="status"]').locator("xpath=..");
-    const owner = notice.getByRole("button").first();
-    await owner.click();
-    await folder.waitFor({ timeout: 3000 });
-  }
-  const vault = NodePath.join(app.baseDir, "qa-second-brain");
-  await NodeFSP.mkdir(vault, { recursive: true });
-  const canonicalVault = await NodeFSP.realpath(vault);
-  const canonicalBase = await NodeFSP.realpath(app.baseDir);
-  NodeAssert.ok(
-    canonicalVault.startsWith(`${canonicalBase}${NodePath.sep}`),
-    "Second-brain fixture escaped isolated app directory",
-  );
-  await NodeFSP.mkdir(NodePath.join(vault, "notes"), { recursive: true });
-  await NodeFSP.writeFile(
-    NodePath.join(vault, "notes", "qa-fixture.md"),
-    "# QA fixture\n\nDisposable local note for maintenance verification.\n",
-  );
-  const dbPath = NodePath.join(app.baseDir, "userdata", "second-brain.sqlite");
-  const dbInfo = await NodeFSP.lstat(dbPath);
-  NodeAssert.ok(
-    dbInfo.isFile() && !dbInfo.isSymbolicLink(),
-    "Expected harness-created second-brain database",
-  );
-  const { DatabaseSync } = await import("node:sqlite");
-  const db = new DatabaseSync(dbPath);
-  try {
-    db.exec("PRAGMA busy_timeout=1000; BEGIN IMMEDIATE");
-    const insert = db.prepare(
-      "INSERT OR REPLACE INTO proposals(id,vault,actor,state,fingerprint,document) VALUES(?,?,?,?,?,?)",
-    );
-    for (let n = 1; n <= 21; n++) {
-      const path = `qa-proposal-${String(n).padStart(3, "0")}.md`;
-      const proposal = {
-        id: `qa-proposal-${n}`,
-        vault: canonicalVault,
-        actor: "qa-fixture",
-        state: "pending",
-        path,
-        kind: "note",
-        operation: "create",
-        content: `# QA proposal ${n}\n`,
-        expectedHash: null,
-        rationale: "Disposable pagination fixture",
-        evidence: [],
-        createdAt: "2026-01-01T00:00:00.000Z",
-        reviewedAt: null,
-        reason: null,
-      };
-      const fingerprint = JSON.stringify([
-        path,
-        proposal.operation,
-        proposal.content,
-        null,
-        null,
-        null,
-        null,
-      ]);
-      insert.run(
-        proposal.id,
-        proposal.vault,
-        proposal.actor,
-        proposal.state,
-        fingerprint,
-        JSON.stringify(proposal),
-      );
-    }
-    db.exec("COMMIT");
-  } finally {
-    db.close();
-  }
-  await folder.fill(canonicalVault);
-  await folder.blur();
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await ready();
-  NodeAssert.equal(
-    await folder.inputValue(),
-    canonicalVault,
-    "Disposable second-brain folder did not persist",
-  );
-  await scope
-    .getByRole("button", { name: "note: qa-proposal-021.md", exact: true })
-    .waitFor({ timeout: 5000 });
-  prepareSecondBrainFixture.state = { vault: canonicalVault, dbPath };
-  await record(
-    "pass",
-    "second-brain fixture",
-    "Disposable local folder configured through the UI; 21 pending proposals seeded in the harness database and first page rendered",
-  );
-}
-
-async function exerciseSecondBrainFixtureControl(item, loc, scope) {
-  const fixture = prepareSecondBrainFixture.state;
-  const name = `${item.role}: ${item.label}`;
-  if (item.label === "Refresh") {
-    const { DatabaseSync } = await import("node:sqlite");
-    const proposalButtons = scope.getByRole("button", { name: /^note\s*:\s*qa-proposal-\d+\.md$/ });
-    const original = await proposalButtons.allTextContents();
-    NodeAssert.equal(original.length, 20, "Refresh fixture requires its original 20-proposal page");
-    const id = "qa-refresh-proof";
-    const path = "qa-refresh-proof.md";
-    const proposal = {
-      id,
-      vault: fixture.vault,
-      actor: "qa-fixture",
-      state: "pending",
-      path,
-      kind: "note",
-      operation: "create",
-      content: "# QA refresh proof\n",
-      expectedHash: null,
-      rationale: "Disposable refresh fixture",
-      evidence: [],
-      createdAt: "2026-01-01T00:00:00.000Z",
-      reviewedAt: null,
-      reason: null,
-    };
-    const mutate = (insert) => {
-      const db = new DatabaseSync(fixture.dbPath);
-      try {
-        db.exec("PRAGMA busy_timeout=1000");
-        if (insert) {
-          NodeAssert.equal(
-            db.prepare("SELECT count(*) AS count FROM proposals WHERE id=?").get(id).count,
-            0,
-            "Refresh fixture proposal already exists",
-          );
-          db.prepare(
-            "INSERT INTO proposals(id,vault,actor,state,fingerprint,document) VALUES(?,?,?,?,?,?)",
-          ).run(
-            id,
-            fixture.vault,
-            proposal.actor,
-            proposal.state,
-            JSON.stringify([path, proposal.operation, proposal.content, null, null, null, null]),
-            JSON.stringify(proposal),
-          );
-        } else {
-          db.prepare("DELETE FROM proposals WHERE id=? AND vault=? AND actor=?").run(
-            id,
-            fixture.vault,
-            proposal.actor,
-          );
-        }
-      } finally {
-        db.close();
-      }
-    };
-    const proof = scope.getByRole("button", { name: /^note\s*:\s*qa-refresh-proof\.md$/ });
-    NodeAssert.equal(
-      await proof.count(),
-      0,
-      "Refresh fixture was already visible before insertion",
-    );
-    mutate(true);
-    try {
-      await loc.click();
-      await proof.waitFor({ timeout: 3000 });
-      NodeAssert.equal(
-        await proposalButtons.count(),
-        19,
-        "Refreshed first page did not include the new proposal alongside 19 original records",
-      );
-    } finally {
-      mutate(false);
-      await loc.click();
-      await proof.waitFor({ state: "hidden", timeout: 3000 });
-      await scope
-        .getByRole("button", { name: /^note\s*:\s*qa-proposal-021\.md$/ })
-        .waitFor({ timeout: 3000 });
-      NodeAssert.deepEqual(
-        await proposalButtons.allTextContents(),
-        original,
-        "Refresh did not restore the exact original proposal page after fixture cleanup",
-      );
-    }
-    return record(
-      "pass",
-      name,
-      "Refresh displayed a newly seeded local proposal; removing it and refreshing restored the exact original 20-proposal page",
-    );
-  }
-  if (["Previous", "Next"].includes(item.label)) {
-    const proposalButtons = scope.getByRole("button", { name: /^note: qa-proposal-\d+\.md$/ });
-    const original = await proposalButtons.allTextContents();
-    NodeAssert.equal(
-      original.length,
-      20,
-      "Pagination fixture must start on its first 20-proposal page",
-    );
-    const next = scope.getByRole("button", { name: "Next", exact: true });
-    const previous = scope.getByRole("button", { name: "Previous", exact: true });
-    try {
-      await next.click();
-      await scope
-        .getByRole("button", { name: "note: qa-proposal-001.md", exact: true })
-        .waitFor({ timeout: 3000 });
-      NodeAssert.equal(
-        await proposalButtons.count(),
-        1,
-        "Second proposal page did not contain its remaining record",
-      );
-      await previous.click();
-      await scope
-        .getByRole("button", { name: "note: qa-proposal-021.md", exact: true })
-        .waitFor({ timeout: 3000 });
-      NodeAssert.deepEqual(
-        await proposalButtons.allTextContents(),
-        original,
-        "Previous did not restore the exact original proposal page",
-      );
-    } finally {
-      if (await previous.isEnabled()) {
-        await previous.click();
-        await scope
-          .getByRole("button", { name: "note: qa-proposal-021.md", exact: true })
-          .waitFor({ timeout: 3000 });
-      }
-    }
-    return record(
-      "pass",
-      name,
-      "Next displayed the remaining proposal on page two; Previous restored the exact original 20-proposal page",
-    );
-  }
-  if (item.label === "Lint") {
-    await loc.click();
-    await scope.getByText(/qa-fixture\.md.*missing_frontmatter/).waitFor({ timeout: 5000 });
-    return record(
-      "pass",
-      name,
-      "Lint reported missing_frontmatter for the deliberately plain Markdown fixture",
-    );
-  }
-  if (item.label === "Reindex") {
-    const { DatabaseSync } = await import("node:sqlite");
-    const readGeneration = () => {
-      const db = new DatabaseSync(fixture.dbPath, { readOnly: true });
-      try {
-        return Number(
-          db.prepare("SELECT generation FROM vaults WHERE root=?").get(fixture.vault)?.generation ??
-            0,
-        );
-      } finally {
-        db.close();
-      }
-    };
-    const original = readGeneration();
-    await NodeFSP.writeFile(
-      NodePath.join(fixture.vault, "qa-reindex-proof.md"),
-      `# QA reindex proof\n\n${Date.now()}\n`,
-    );
-    await loc.click();
-    await page.waitForFunction(
-      (before) => {
-        const label = Array.from(document.querySelectorAll("dt")).find(
-          (el) => el.textContent.trim() === "Generation",
-        );
-        return Number(label?.nextElementSibling?.textContent) > before;
-      },
-      original,
-      { timeout: 5000 },
-    );
-    NodeAssert.ok(readGeneration() > original, "Reindex did not advance the persisted generation");
-    return record(
-      "pass",
-      name,
-      "Reindex advanced both displayed and persisted local index generation after adding a disposable note",
-    );
-  }
-  if (item.label === "Regenerate INDEX") {
-    const indexPath = NodePath.join(fixture.vault, "INDEX.md");
-    const stale = "<!-- generated by d4 second brain; do not edit -->\n# QA stale index\n";
-    await NodeFSP.writeFile(indexPath, stale);
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    const watcher = NodeFSP.watch(fixture.vault, { signal: controller.signal });
-    const updated = (async () => {
-      for await (const event of watcher) {
-        if (event.filename !== "INDEX.md") continue;
-        const content = await NodeFSP.readFile(indexPath, "utf8");
-        if (content !== stale && content.includes("QA fixture")) return content;
-      }
-      throw new Error("Regenerate INDEX produced no matching file update");
-    })();
-    try {
-      await loc.click();
-      const content = await updated;
-      NodeAssert.ok(
-        content.startsWith("<!-- generated by d4 second brain; do not edit -->"),
-        "Generated index has no ownership marker",
-      );
-    } finally {
-      clearTimeout(timeout);
-      controller.abort();
-      await updated.catch(() => {});
-    }
-    return record(
-      "pass",
-      name,
-      "Regenerate INDEX replaced stale disposable index content with a generated index containing the fixture note",
-    );
-  }
-  throw new Error(`Unsupported second-brain fixture control: ${item.label}`);
-}
-
 async function exerciseNotes() {
   const returnUrl = page.url();
   const workspace = NodePath.join(app.baseDir, "qa-notes");
@@ -3716,9 +3379,7 @@ syncBuiltinESMExports();
               ? 65000
               : route === "/settings/access"
                 ? 65000
-                : route === "/settings/second-brain" ||
-                    route === "/settings/threads" ||
-                    route === "/usage"
+                : route === "/settings/threads" || route === "/usage"
                   ? 90000
                   : route === "/settings/maintenance" || route === "/settings/scheduled-tasks"
                     ? 60000
@@ -3728,7 +3389,6 @@ syncBuiltinESMExports();
       if (route === "/settings/scheduled-tasks") await prepareGitFixture();
       await visit(route);
       visitedRoutes.add(route);
-      if (route === "/settings/second-brain") await prepareSecondBrainFixture();
       const canonicalPath = new URL(page.url()).pathname;
       if (visitedPages.has(canonicalPath)) {
         await record(

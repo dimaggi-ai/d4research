@@ -18,13 +18,15 @@ different value, use **Apply to all** in Settings after it connects.
 d4research must start again on that machine;
 the setting does not enable automatic startup. Terminal commands may still be
 interrupted, and threads without saved provider resume state need a new message.
-A thread that finished its turn to wait on a subagent, a background task, or a
-command or monitor the agent said it was waiting on is woken and told that this work
+A thread that finished its turn to wait on a subagent, a background task, a Claude
+monitor, or a command or other monitor the agent said it was waiting on is woken and told that this work
 stopped. Other background shells and monitors, such as a dev server and its
 watchdog, do not wake it; the thread learns about them with your next message.
 A thread is not resumed while it waits for your approval, answer, or secret, or
-while it is archived, snoozed, or settled. After three automatic resumes in a row,
-the thread waits for your next message.
+while it is archived, snoozed, or settled. After three consecutive crash recoveries
+of an unfinished turn, the thread waits for your next message, even when crashes
+are more than five minutes apart. A completed turn or a planned shutdown resets
+that limit.
 
 Finish or stop active agent and terminal work, then update the server checkout:
 
@@ -86,7 +88,7 @@ of runtime history forward. Read [Threads from older versions](./thread-migratio
 continuing an important older thread. Keep client and server builds compatible; a protocol
 mismatch can prevent connection rather than merely show a version warning.
 
-Update the server machine, not only the browser or phone used to reach it. Provider CLIs, Memo,
+Update the server machine, not only the browser or phone used to reach it. Provider CLIs,
 projects, and runtime state live in that server environment. Keep the client open during a planned
 restart; it reconnects and reloads durable thread state when the server returns.
 

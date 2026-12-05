@@ -8,6 +8,7 @@ import {
 import type { EnvironmentId, PullRequestSummary } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import { Atom } from "effect/reactivity";
+import { useMessages } from "gt-react-native";
 import { use, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -84,6 +85,7 @@ export function withKnownPullRequestSummary<
 export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentation | null {
   const registry = use(RegistryContext);
   const demand = use(ThreadPrDemandContext);
+  const resolve = useMessages();
   const supportsLinks = useAtomValue(
     serverEnvironment.configValueAtom(thread.environmentId),
     (config) => config?.environment.capabilities.threadPullRequests === true,
@@ -97,8 +99,15 @@ export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentatio
           branchPullRequest: thread.branchPullRequest,
         },
         { threadPullRequests: supportsLinks },
+        resolve,
       ),
-    [thread.pullRequests, thread.linkedPullRequest, thread.branchPullRequest, supportsLinks],
+    [
+      thread.pullRequests,
+      thread.linkedPullRequest,
+      thread.branchPullRequest,
+      supportsLinks,
+      resolve,
+    ],
   );
   const key = pullRequestRef === null ? null : snapshotKey(thread.environmentId, pullRequestRef);
   // Select this row's entry so answers for other pull requests do not re-render it.
@@ -122,37 +131,14 @@ export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentatio
   const summaryPresentation =
     summary === undefined
       ? null
-      : presentThreadPr(pullRequestDetailToVcsStatus(summary), {
-          kind: summary.provider,
-          name: summary.provider,
-          baseUrl: "",
-        });
-  }, [pullRequestRef, pullRequestSummary.data]);
-
-  useEffect(() => {
-    if (live === undefined) return;
-    registry.modify(threadPrSnapshotsAtom, (current) => {
-      const existing = current.get(threadKey);
-      if (live === null) {
-        if (existing === undefined) return [false, current];
-        const next = new Map(current);
-        next.delete(threadKey);
-        return [true, next];
-      }
-      if (existing?.identity === snapshotIdentity && existing.presentation === live) {
-        return [false, current];
-      }
-      const next = new Map(current);
-      next.delete(threadKey);
-      next.set(threadKey, { identity: snapshotIdentity, presentation: live });
-      while (next.size > MAX_THREAD_PR_SNAPSHOTS) {
-        const oldestKey = next.keys().next().value;
-        if (oldestKey === undefined) break;
-        next.delete(oldestKey);
-      }
-      return [true, next];
-    });
-  }, [registry, live, snapshotIdentity, threadKey]);
-
-  return linkedPresentation ?? (live === undefined ? snapshot : live);
+      : presentThreadPr(
+          pullRequestDetailToVcsStatus(summary),
+          {
+            kind: summary.provider,
+            name: summary.provider,
+            baseUrl: "",
+          },
+          resolve,
+        );
+  return linkedPresentation ?? summaryPresentation;
 }

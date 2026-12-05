@@ -47,7 +47,6 @@ export const tryRunInlineResearchTurn = Effect.fn("tryRunInlineResearchTurn")(fu
   readonly rootNode: OrchestrationV2ExecutionNode;
   readonly message: OrchestrationV2ConversationMessage;
   readonly providers: ReadonlyArray<ServerProvider>;
-  readonly shareMemoContext: boolean;
   readonly nextOrdinal: number;
   readonly checkpointScopeId: CheckpointScopeId;
   readonly preparePrompt?: (text: string) => Effect.Effect<string>;
@@ -148,7 +147,6 @@ export const tryRunInlineResearchTurn = Effect.fn("tryRunInlineResearchTurn")(fu
       prompt: input.preparePrompt ? yield* input.preparePrompt(trigger.task) : trigger.task,
       attachments: message.attachments,
       resolvePromptFile: Effect.succeed(null),
-      shareMemoContext: input.shareMemoContext,
       step: "inline",
       recordArtifacts: false,
       visit: 1,

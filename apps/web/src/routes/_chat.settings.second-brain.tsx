@@ -1,6 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { MemorySettingsPanel } from "../components/settings/MemorySettingsPanel";
 
-export const Route = createFileRoute("/_chat/settings/second-brain")({
-  component: MemorySettingsPanel,
-});
+// Renamed to /settings/memory; the settings route redirects old links.
+export const Route = createFileRoute("/_chat/settings/second-brain")({});

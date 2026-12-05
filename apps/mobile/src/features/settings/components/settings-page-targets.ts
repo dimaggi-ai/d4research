@@ -1,12 +1,14 @@
 /** Settings pages a Settings row opens. */
 export const SETTINGS_PAGE_TARGETS = [
-  "SettingsSecondBrain",
+  "LocalDevelopment",
+  "SettingsMemory",
   "SettingsDecisions",
   "SettingsEnvironments",
   "SettingsThreads",
   "SettingsAbout",
   "SettingsArchive",
   "SettingsAppearance",
+  "SettingsLanguage",
   "SettingsNavigation",
   "SettingsOrganization",
   "SettingsProjectOverview",

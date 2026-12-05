@@ -102,15 +102,6 @@ export const layer = McpToolAccess.toLayer(D4AgentToolkit, {
   d4_agent_skill_read: McpToolAccess.reads(({ name }) =>
     call((service) => service.skillRead(name)),
   ),
-  d4_agent_memory_search: McpToolAccess.reads((input) =>
-    call((service) => service.memorySearch(input)),
-  ),
-  d4_agent_memory_read: McpToolAccess.reads((input) =>
-    call((service) => service.memoryRead(input)),
-  ),
-  d4_agent_memory_propose: McpToolAccess.writesWithCapability((input) =>
-    call((service) => service.requestAction({ type: "memory-propose", ...input })),
-  ),
   d4_agent_cto_status: McpToolAccess.reads((input) =>
     call((service) => service.ctoRead({ ...input, operation: "status" })),
   ),

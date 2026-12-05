@@ -126,8 +126,8 @@ freshness, `canStart`, and remediation),
 
 `ServerSettings` — the server-persisted configuration tree: appearance (font sizes/families,
 smoothing), sidebar ordering/grouping/preview counts and auto-settle, timestamp format, thread
-defaults, `MemoryConnectorSettings` (`memory.localEnabled`, built-in or external backend, local
-Memo base URL), shared `PipelineTargetPolicy` (`exact` or `labeled-fallback`), and
+defaults, `AlmanacSettings` (the command or URL that reaches the Almanac MCP server), shared
+`PipelineTargetPolicy` (`exact` or `labeled-fallback`), and
 `HandoffSettings` with `HandoffContextCompressionSettings` (`enabled`, `instanceId`, `model`,
 `maxInputCharacters` default 6000, `maxOutputCharacters` default 2000, `customPrompt`). Unions
 decode forward-compatibly so older clients survive newer config.

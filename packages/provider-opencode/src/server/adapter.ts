@@ -40,6 +40,7 @@ import {
   type ProviderSessionId,
   type RuntimeRequestId,
   type ThreadId,
+  type ThreadTokenUsageSnapshot,
   settingsSecretLiteral,
 } from "@d4research/contracts";
 import { OpenCodeSettings } from "../settings.ts";
@@ -264,17 +265,75 @@ function accumulateOpenCodeStepUsage(
   accumulator.reasoningTokens += part.tokens.reasoning;
 }
 
+function openCodeContextWindow(settings: OpenCodeSettings, model: string) {
+  const parsed = OpenCodeRuntime.parseOpenCodeModelSlug(model);
+  return parsed === null
+    ? undefined
+    : settings.config.provider[parsed.providerID]?.models[parsed.modelID]?.limit.context;
+}
+
+// OpenCode reports usage only per step, so the provider thread carries the latest fill for
+// context budgets (Nia session rotation, handoff, idle compaction).
+export function openCodeThreadContextUsage(
+  usage: ReturnType<typeof openCodeContextUsage>,
+): ThreadTokenUsageSnapshot {
+  return {
+    usedTokens: usage.usedTokens,
+    inputTokens: usage.inputTokens,
+    cachedInputTokens: usage.cachedInputTokens,
+    outputTokens: usage.outputTokens,
+    reasoningOutputTokens: usage.reasoningOutputTokens,
+    ...(usage.maxTokens ? { maxTokens: usage.maxTokens } : {}),
+  };
+}
+
+// A rejected prompt produces no step, so its size comes from the provider's error text,
+// e.g. "prompt exceeds the context window: 401081 tokens > 262143 maximum input tokens".
+export function openCodeOverflowContextUsage(
+  message: string,
+  window: number | undefined,
+): ThreadTokenUsageSnapshot | undefined {
+  const match = /(\d+) tokens > (\d+)/.exec(message);
+  const maxTokens = window ?? (match ? Number(match[2]) : undefined);
+  const usedTokens = match ? Number(match[1]) : maxTokens;
+  if (usedTokens === undefined) return undefined;
+  return maxTokens ? { usedTokens, maxTokens } : { usedTokens };
+}
+
+// OpenCode summarizes only the older history and keeps a recent tail verbatim, so the
+// compacted context is the last occupancy minus what the summary read, plus the summary.
+export function openCodeCompactedContextStep(
+  messages: ReadonlyArray<OpenCodeMessage>,
+): OpenCodeStepUsage | null {
+  const assistants = messages
+    .filter((message) => message.role === "assistant")
+    .toSorted((left, right) => left.time.created - right.time.created);
+  const summaryIndex = assistants.findLastIndex((message) => message.summary === true);
+  const summary = assistants[summaryIndex];
+  const before = assistants
+    .slice(0, Math.max(0, summaryIndex))
+    .findLast((message) => message.summary !== true && message.tokens.total !== undefined);
+  if (summary === undefined || before === undefined) return null;
+  const occupancy = (tokens: OpenCodeStepUsage["tokens"]) =>
+    tokens.input + tokens.cache.read + tokens.cache.write + tokens.output;
+  const read = occupancy(summary.tokens) - summary.tokens.output;
+  const input = Math.max(
+    summary.tokens.output,
+    occupancy(before.tokens) - read + summary.tokens.output,
+  );
+  return {
+    id: `${summary.id}:compacted`,
+    tokens: { input, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+  };
+}
+
 export function openCodeContextUsage(
   part: OpenCodeStepUsage,
   settings: OpenCodeSettings,
   model: string,
   updatedAt: string,
 ) {
-  const parsed = OpenCodeRuntime.parseOpenCodeModelSlug(model);
-  const window =
-    parsed === null
-      ? undefined
-      : settings.config.provider[parsed.providerID]?.models[parsed.modelID]?.limit.context;
+  const window = openCodeContextWindow(settings, model);
   const inputTokens = part.tokens.input + part.tokens.cache.read + part.tokens.cache.write;
   return {
     usedTokens: inputTokens + part.tokens.output,
@@ -311,6 +370,8 @@ interface ActiveOpenCodeTurn {
   admissionMessageId: string | null;
   interrupted: boolean;
   finalized: boolean;
+  // OpenCode resumes a compacted turn from its own synthetic user message.
+  adoptContinuation?: boolean;
   planId: PlanId | null;
   admissionGeneration: number;
   admissionReconciliationGeneration: number | null;
@@ -2147,6 +2208,7 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
           terminal?: {
             readonly failure?: OrchestrationV2ProviderFailure;
             readonly threadDisposition?: "reusable" | "broken";
+            readonly contextOverflow?: string;
           },
         ) {
           if (turn.finalized) return;
@@ -2171,7 +2233,24 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
           }
           yield* emitProviderTurn(state, turn, status, completedAt);
           const threadDisposition = terminal?.threadDisposition ?? "reusable";
+          const contextUsage =
+            terminal?.contextOverflow !== undefined
+              ? openCodeOverflowContextUsage(
+                  terminal.contextOverflow,
+                  openCodeContextWindow(options.settings, turn.modelSelection.model),
+                )
+              : turn.usage.lastStep === undefined
+                ? undefined
+                : openCodeThreadContextUsage(
+                    openCodeContextUsage(
+                      turn.usage.lastStep,
+                      options.settings,
+                      turn.modelSelection.model,
+                      DateTime.formatIso(completedAt),
+                    ),
+                  );
           yield* updateProviderThread(state, {
+            ...(contextUsage === undefined ? {} : { contextUsage }),
             status: turn.isRoot ? "active" : threadDisposition === "broken" ? "error" : "idle",
             nativeConversationHeadRef:
               turn.nativeUserMessageId === null
@@ -2498,7 +2577,34 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
               updatedAt: now,
             },
           });
+          turn.adoptContinuation = true;
         });
+
+        // Handoff recovery needs a measured size after /compact; without one it fails the request.
+        const measureCompactedContext = (sessionId: string, turn: ActiveOpenCodeTurn) =>
+          sdkCall("session.messages", { sessionID: sessionId, limit: 50 }, (signal) =>
+            client.session.messages({ sessionID: sessionId, limit: 50 }, { signal }),
+          ).pipe(
+            Effect.flatMap((response) =>
+              Effect.try({
+                try: () =>
+                  openCodeCompactedContextStep(
+                    unwrapData("session.messages", response).map((entry) => entry.info),
+                  ),
+                catch: (cause) =>
+                  new OpenCodeRuntime.OpenCodeRuntimeError({
+                    operation: "session.messages",
+                    detail: String(cause),
+                  }),
+              }),
+            ),
+            Effect.tap((step) =>
+              Effect.sync(() => {
+                if (step !== null) turn.usage.lastStep = step;
+              }),
+            ),
+            Effect.ignore({ log: true }),
+          );
 
         const handleMessageUpdated = Effect.fnUntraced(function* (
           event: Extract<OpenCodeEvent, { type: "message.updated" }>,
@@ -2543,6 +2649,11 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
             turn !== null &&
             (turn.admissionMessageId === null || turn.admissionMessageId === message.id);
           if (turn !== null && matchesAdmission) turn.usage.promptMessageIds.add(message.id);
+          // Without this, steps after compaction go unmeasured and stale usage survives.
+          if (turn !== null && !matchesAdmission && isNewUserMessage && turn.adoptContinuation) {
+            turn.adoptContinuation = false;
+            turn.usage.promptMessageIds.add(message.id);
+          }
           if (turn !== null && matchesAdmission && turn.nativeUserMessageId === null) {
             turn.nativeUserMessageId = message.id;
             yield* emitProviderTurn(state, turn, "running", null);
@@ -2796,6 +2907,9 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                       failure,
                       threadDisposition:
                         event.properties.sessionID === undefined ? "broken" : "reusable",
+                      ...(error?.name === "ContextOverflowError"
+                        ? { contextOverflow: recordString(error.data, "message") ?? "" }
+                        : {}),
                     },
                   );
                 }
@@ -3400,7 +3514,9 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
                   Effect.tap(() =>
                     turn.interrupted || turn.finalized || nativeStreamFailure !== null
                       ? Effect.void
-                      : emitCompactionItem(state, turn),
+                      : emitCompactionItem(state, turn).pipe(
+                          Effect.andThen(measureCompactedContext(sessionId, turn)),
+                        ),
                   ),
                   Effect.tap(() =>
                     finalizeTurn(state, turn, turn.interrupted ? "interrupted" : "completed"),

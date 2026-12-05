@@ -5,19 +5,25 @@ import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSi
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Menu } from "../../components/ui/Menu";
 
-const ATTACHMENT_MENU_ACTIONS: MenuAction[] = [
-  { id: "photos", title: "Photo Library", image: "photo" },
-  { id: "files", title: "Choose Files", image: "folder" },
-];
-
 export function ComposerAttachmentButton(props: {
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
   readonly supportsFiles: boolean;
   readonly onPickMedia: () => Promise<void>;
   readonly onPickFiles: () => Promise<void>;
+  readonly onReferenceThread?: () => void;
 }) {
   const { scale } = useAndroidControlSizing();
+  const hasMenu = props.supportsFiles || props.onReferenceThread !== undefined;
+  const actions: MenuAction[] = [
+    { id: "photos", title: "Photo Library", image: "photo" },
+    ...(props.supportsFiles
+      ? [{ id: "files", title: "Choose Files", image: "folder" } satisfies MenuAction]
+      : []),
+    ...(props.onReferenceThread
+      ? [{ id: "threads", title: "Reference Thread", image: "text.bubble" } satisfies MenuAction]
+      : []),
+  ];
   const button = (
     <Pressable
       accessibilityLabel="Add attachment"
@@ -25,7 +31,7 @@ export function ComposerAttachmentButton(props: {
       accessibilityState={{ disabled: props.disabled }}
       className="size-[44px] shrink-0 items-center justify-center rounded-full active:opacity-70 disabled:opacity-50"
       disabled={props.disabled}
-      onPress={props.supportsFiles ? undefined : () => void props.onPickMedia()}
+      onPress={hasMenu ? undefined : () => void props.onPickMedia()}
     >
       <SymbolView
         name="plus"
@@ -37,7 +43,7 @@ export function ComposerAttachmentButton(props: {
     </Pressable>
   );
 
-  if (props.disabled || !props.supportsFiles) {
+  if (props.disabled || !hasMenu) {
     return button;
   }
 
@@ -46,12 +52,14 @@ export function ComposerAttachmentButton(props: {
       accessible
       accessibilityLabel="Add attachment"
       accessibilityRole="button"
-      actions={ATTACHMENT_MENU_ACTIONS}
+      actions={actions}
       onPressAction={({ nativeEvent }) => {
         if (nativeEvent.event === "photos") {
           void props.onPickMedia();
         } else if (nativeEvent.event === "files") {
           void props.onPickFiles();
+        } else if (nativeEvent.event === "threads") {
+          props.onReferenceThread?.();
         }
       }}
     >

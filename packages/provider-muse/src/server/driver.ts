@@ -1,8 +1,10 @@
 import { ProviderDriverKind } from "@d4research/contracts";
 import { MuseSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Ref from "effect/Ref";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
@@ -23,6 +25,8 @@ import { makeManagedServerProvider } from "@d4research/provider-core/server/mana
 import { enrichMuseSnapshot, latestMuseVersion, museMaintenance } from "./maintenance.ts";
 import { makeMuseEnvironment } from "./sdk.ts";
 import { museUsageReader } from "./usage.ts";
+import { museSubscriptionUsageWindows, readMuseUsageLimits } from "./usageLimits.ts";
+import type { MuseSubscriptionUsage } from "./protocol.ts";
 import type * as MuseUsageHome from "./MuseUsageHome.ts";
 import {
   defaultProviderContinuationIdentity,
@@ -105,6 +109,7 @@ export const MuseDriver: ProviderDriver<
       continuationGroupKey: continuationIdentity.continuationKey,
     });
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
+    const observedUsage = yield* Ref.make<MuseSubscriptionUsage | undefined>(undefined);
     const resolveInstallation = yield* makeCachedProviderMaintenanceResolution(
       resolveProviderMaintenanceCapabilitiesEffect(museMaintenance, {
         binaryPath: effectiveConfig.binaryPath,
@@ -147,6 +152,16 @@ export const MuseDriver: ProviderDriver<
       initialSnapshot: (settings) =>
         makePendingMuseProvider(settings.provider).pipe(Effect.map(stampIdentity)),
       checkProvider: checkMuseProviderStatus(effectiveConfig, processEnvironment, cwd).pipe(
+        Effect.flatMap((current) =>
+          effectiveConfig.enabled && current.installed
+            ? Ref.get(observedUsage).pipe(
+                Effect.flatMap((observed) =>
+                  readMuseUsageLimits(effectiveConfig.binaryPath, processEnvironment, observed),
+                ),
+                Effect.map((usageLimits) => ({ ...current, usageLimits })),
+              )
+            : Effect.succeed(current),
+        ),
         Effect.map(stampIdentity),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         Effect.provideService(FileSystem.FileSystem, fileSystem),
@@ -185,6 +200,21 @@ export const MuseDriver: ProviderDriver<
       modelCatalog,
       ...(eventLoggers.native ? { nativeEventLogger: eventLoggers.native } : {}),
       continuationRequests,
+      onSubscriptionUsage: Effect.fnUntraced(function* (usage) {
+        yield* Ref.set(observedUsage, usage);
+        const current = yield* snapshot.getSnapshot;
+        if (current.usageLimits && !current.usageLimits.unavailable) {
+          yield* snapshot.applyUsageLimits({
+            windows: museSubscriptionUsageWindows(usage),
+            checkedAt: DateTime.formatIso(yield* DateTime.now),
+          });
+          return;
+        }
+        // A sparse merge keeps a failed probe's notice; a refresh republishes clean windows.
+        if (snapshot.refreshUsage) {
+          yield* snapshot.refreshUsage.pipe(Effect.ignore, Effect.forkDetach);
+        }
+      }),
     });
     const textGeneration = yield* makeMuseTextGeneration(effectiveConfig, {
       environment: processEnvironment,

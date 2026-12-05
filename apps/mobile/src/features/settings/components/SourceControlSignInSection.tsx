@@ -176,9 +176,9 @@ function AppSignInRow(props: {
         appSignIn.appName,
         "Signed in. GitHub requests use the app's higher rate limit, in repositories where the app is installed.",
         [
+          { text: "Cancel", style: "cancel" },
           { text: "Install on an organization", onPress: () => openUrl(appSignIn.installUrl) },
           { text: "Sign out", style: "destructive", onPress: signOut },
-          { text: "Cancel", style: "cancel" },
         ],
       );
     } else if (pending !== null && pending !== "starting") {

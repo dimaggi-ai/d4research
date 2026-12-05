@@ -2974,7 +2974,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       activeThread?.runtime &&
       (activeThread.modelSelection.instanceId !== selectedInstanceId ||
         activeThread.modelSelection.model !== selectedModel)
-    ) return;
+    )
+      return;
     void applyThreadModelPick(composerDraftTarget);
   };
   const providerTraitsMenuContent = renderProviderTraitsMenuContent({
@@ -4069,7 +4070,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (trigger.kind !== "path") return;
       const replacement = `${formatComposerModelMention(item.instanceId, item.model)} `;
       const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
-        snapshot.value, trigger.rangeEnd, replacement,
+        snapshot.value,
+        trigger.rangeEnd,
+        replacement,
       );
       const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
         expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
@@ -4488,9 +4491,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
     }
     if (
-      key === "Tab" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey &&
-      !event.isComposing && event.keyCode !== 229 && !menuIsActive &&
-      offeredPromptSuggestion !== null && promptRef.current.length === 0
+      key === "Tab" &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.isComposing &&
+      event.keyCode !== 229 &&
+      !menuIsActive &&
+      offeredPromptSuggestion !== null &&
+      promptRef.current.length === 0
     ) {
       return applyPromptReplacement(0, 0, offeredPromptSuggestion);
     }
@@ -5878,10 +5888,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       `Remove ${image?.name ?? "this image"} from the message?\nIt is referenced in your text; removing it also removes every reference.`,
       { variant: "destructive" },
     );
-    if (!confirmation) {
-      removeComposerImageFromDraft(imageId);
-      return;
-    }
+    if (!confirmation) return;
     void confirmation.then((confirmed) => {
       if (confirmed) removeComposerImageFromDraft(imageId);
     });
@@ -7613,7 +7620,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 ? "Enable a provider in Settings to send a message"
                                 : phase === "disconnected"
                                   ? DISCONNECTED_COMPOSER_PLACEHOLDER
-                                  : (offeredPromptSuggestion ?? "Ask anything, @tag files/folders, $use skills, or / for commands")
+                                  : (offeredPromptSuggestion ??
+                                    "Ask anything, @tag files/folders, $use skills, or / for commands")
                     }
                     placeholderSuffix={
                       offeredPromptSuggestion !== null ? (

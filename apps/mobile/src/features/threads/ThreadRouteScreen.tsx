@@ -47,6 +47,7 @@ import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
+import { previewEnvironment, useThreadServerBrowserTabs } from "../../state/preview";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
 import { vcsEnvironment } from "../../state/vcs";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -935,6 +936,15 @@ function ThreadRouteContent(
       serverOwned: false,
     };
   })();
+  const serverBrowserAvailable =
+    routeEnvironmentRuntime?.serverConfig?.environment.capabilities.serverBrowser === true;
+  const headerBrowserTabs = useThreadServerBrowserTabs({
+    environmentId: environmentId ?? EnvironmentId.make(""),
+    threadId: threadId === null ? ThreadId.make("") : ThreadId.make(threadId),
+    enabled: serverBrowserAvailable && environmentId !== null && threadId !== null,
+  });
+  const openServerBrowserTab = useAtomCommand(previewEnvironment.open, "open server browser tab");
+
   if (!environmentId || !threadId) {
     return <OpeningThreadLoadingScreen />;
   }
@@ -942,6 +952,29 @@ function ThreadRouteContent(
   if (!selectedThread) {
     return <OpeningThreadLoadingScreen />;
   }
+
+  const handleOpenThreadBrowser = () => {
+    const openPreview = () =>
+      navigation.navigate("ThreadBrowserPreview", {
+        environmentId: String(environmentId),
+        threadId: String(selectedThread.id),
+      });
+    if (headerBrowserTabs.tabs.length > 0) {
+      openPreview();
+      return;
+    }
+    void (async () => {
+      const result = await openServerBrowserTab({
+        environmentId,
+        input: { threadId: selectedThread.id, runtime: "server" },
+      });
+      if (result._tag === "Failure") {
+        Dialog.alert("Could not open the browser", "The server browser could not start a tab.");
+        return;
+      }
+      openPreview();
+    })();
+  };
 
   // Queued creation displays its prompt before server creation; temporary not-found is expected.
   const contentPresentation =
@@ -974,6 +1007,14 @@ function ThreadRouteContent(
                 hasThreadCwd={selectedThreadCwd !== null}
                 inspectorMode={inspectorMode}
                 onOpenFilesInspector={handleOpenFilesInspector}
+                browser={
+                  serverBrowserAvailable
+                    ? {
+                        openTabs: headerBrowserTabs.tabs.length,
+                        onOpen: handleOpenThreadBrowser,
+                      }
+                    : null
+                }
                 onReturnToThread={props.onReturnToThread}
               />
             )

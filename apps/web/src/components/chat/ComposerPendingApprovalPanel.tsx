@@ -54,6 +54,14 @@ export const ComposerPendingApprovalPanel = memo(function ComposerPendingApprova
         className="flex max-h-[min(40dvh,22rem)] w-full min-w-0 flex-col gap-1.5 overflow-y-auto overscroll-contain [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         tabIndex={0}
       >
+        {approval.summary ? (
+          <span
+            aria-label="What it does"
+            className="block whitespace-pre-wrap text-sm text-foreground select-text wrap-anywhere"
+          >
+            {approval.summary}
+          </span>
+        ) : null}
         {approval.reason ? (
           <span
             aria-label="Reason"

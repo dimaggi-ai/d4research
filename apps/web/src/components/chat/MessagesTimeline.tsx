@@ -377,6 +377,7 @@ const UserMessageElementContextChip = memo(function UserMessageElementContextChi
 
 interface TimelineRowSharedState {
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
+  composerApprovalRequestId: RuntimeRequestId | null;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;
   onRespondToApproval:
@@ -546,6 +547,8 @@ interface MessagesTimelineProps {
   onToolOutputCollapsedAtEnd?: () => void;
   pendingApprovals?: ReadonlyArray<PendingApproval>;
   heldApprovalRequestIds?: ReadonlySet<string> | undefined;
+  /** The approval the composer drawer shows in full; its timeline row stays compact. */
+  composerApprovalRequestId?: RuntimeRequestId | null;
   respondingRequestIds?: TimelineRowSharedState["respondingRequestIds"];
   canOperateThread?: boolean;
   onRespondToApproval?: TimelineRowSharedState["onRespondToApproval"];
@@ -663,6 +666,7 @@ export function MessagesTimeline(props: MessagesTimelineProps) {
 const ConversationTimeline = memo(function ConversationTimeline({
   pendingApprovals = EMPTY_PENDING_APPROVALS,
   heldApprovalRequestIds,
+  composerApprovalRequestId = null,
   respondingRequestIds = EMPTY_RESPONDING_REQUEST_IDS,
   canOperateThread = false,
   onRespondToApproval,
@@ -1367,6 +1371,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       });
     },
     pendingApprovals: pendingApprovalsByRequestId,
+    composerApprovalRequestId,
     respondingRequestIds,
     canOperateThread,
     onRespondToApproval,
@@ -1629,6 +1634,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
                   <TimelinePendingApprovalRow
                     key={approval.requestId}
                     approval={approval}
+                    shownInComposer={approval.requestId === composerApprovalRequestId}
                     respondingRequestIds={respondingRequestIds}
                     canOperateThread={canOperateThread}
                     onRespondToApproval={onRespondToApproval}
@@ -5595,6 +5601,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     return (
       <TimelinePendingApprovalRow
         approval={pendingApproval}
+        shownInComposer={pendingApproval.requestId === ctx.composerApprovalRequestId}
         respondingRequestIds={ctx.respondingRequestIds}
         canOperateThread={ctx.canOperateThread}
         onRespondToApproval={ctx.onRespondToApproval}

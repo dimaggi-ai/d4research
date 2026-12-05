@@ -72,6 +72,43 @@ describe("d4AgentTaskFailureMessage", () => {
     ).toContain("unavailable or not authenticated");
   });
 
+  it("never calls a local model out of quota for an exhausted OpenCode Go window", () => {
+    const failure = new D4AgentError({ reason: "provider-unavailable" });
+    const openCode: ServerProvider = {
+      ...provider(100),
+      driver: ProviderDriverKind.make("opencode"),
+      usageLimits: {
+        checkedAt: "2026-10-28T00:00:00.000Z",
+        windows: [
+          {
+            id: "go_rolling",
+            kind: "session",
+            label: "Go rolling",
+            usedPercent: 100,
+            resetsAt: "2099-01-01T00:00:00.000Z",
+          },
+        ],
+      },
+    };
+    const localSelection = { instanceId: selection.instanceId, model: "qwen-local/model:IQ3_S" };
+    expect(
+      d4AgentTaskFailureMessage({
+        failure,
+        preserved: "Your draft is preserved.",
+        providers: [openCode],
+        selection: localSelection,
+      }),
+    ).toContain("unavailable or not authenticated");
+    expect(
+      d4AgentTaskFailureMessage({
+        failure,
+        preserved: "Your draft is preserved.",
+        providers: [openCode],
+        selection: { instanceId: selection.instanceId, model: "opencode-go/kimi-k2" },
+      }),
+    ).toContain("out of quota");
+  });
+
   it("uses the preserved artifact name for a stale routine preparation", () => {
     expect(
       d4AgentTaskFailureMessage({

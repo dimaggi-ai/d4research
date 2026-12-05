@@ -1,7 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import type { MuseSubscriptionUsage } from "./protocol.ts";
-import { isMuseUsageLimitFailure, museUsageLimitResetAt } from "./usageLimits.ts";
+import {
+  isMuseUsageLimitFailure,
+  museUsageJsonToLimits,
+  museUsageLimitResetAt,
+} from "./usageLimits.ts";
 
 const usage = {
   observedAtMs: 1791447762610,
@@ -52,5 +56,43 @@ describe("Muse usage limit failures", () => {
     expect(museUsageLimitResetAt(sessionOut, usage.window.resetsAtMs)).toBeNull();
     const afterNamedReset = Date.parse("2026-10-14T00:00:00Z");
     expect(museUsageLimitResetAt(undefined, afterNamedReset, { message: realRefusal })).toBeNull();
+  });
+});
+
+describe("muse usage --json", () => {
+  const checkedAt = "2026-11-30T19:00:00.000Z";
+
+  it("maps the allowance windows and clamps over-quota percentages", () => {
+    const stdout = JSON.stringify({
+      schemaVersion: 1,
+      allowance: { ...usage, weekly: { usedPercent: 130, resetsAtMs: 1791763200000 } },
+    });
+    expect(museUsageJsonToLimits(stdout, checkedAt).windows).toEqual([
+      expect.objectContaining({ id: "window", kind: "session", usedPercent: 0 }),
+      expect.objectContaining({ id: "weekly", kind: "weekly", usedPercent: 100 }),
+    ]);
+  });
+
+  it("reports the CLI hint when the server sent no usage", () => {
+    const limits = museUsageJsonToLimits(
+      '{"allowance":null,"hint":"the server sent no usage data for this subscription","reason":"server_sent_no_usage","schemaVersion":1}',
+      checkedAt,
+    );
+    expect(limits.windows).toEqual([]);
+    expect(limits.unavailable).toEqual({
+      reason: "probeFailed",
+      message: "Muse Code: the server sent no usage data for this subscription",
+    });
+    expect(museUsageJsonToLimits("not json", checkedAt).unavailable?.reason).toBe("probeFailed");
+  });
+
+  it("falls back to the latest live session report when the CLI has none", () => {
+    const limits = museUsageJsonToLimits(
+      '{"allowance":null,"reason":"server_sent_no_usage","schemaVersion":1}',
+      checkedAt,
+      usage,
+    );
+    expect(limits.unavailable).toBeUndefined();
+    expect(limits.windows.map((window) => window.usedPercent)).toEqual([0, 5]);
   });
 });

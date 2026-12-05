@@ -1579,12 +1579,13 @@ export function threadShellFromProjection(
   // T3 Code's own idle compactions stay out of the shell unless they fail, so thread lists,
   // notifications and the relay keep presenting the user's last turn.
   const runs = projection.runs.filter((run) => !isSilentRunForShell(run, projection));
+  const presentableRuns = runs.filter((run) => !isBackgroundRunForShell(run));
   const latestRun =
     usageLimitRunPresentedAsLatest(
-      runs,
+      presentableRuns,
       projection.turnItems,
       providerSession?.lastError ?? null,
-    ) ?? latestUnheldRun(runs);
+    ) ?? latestUnheldRun(presentableRuns);
   const activeRun =
     runs
       .filter(isInterruptibleRunForShell)
@@ -1783,6 +1784,15 @@ function isSilentRunForShell(
       (item) => item.runId === run.id && item.type === "compaction" && item.status === "failed",
     )
   );
+}
+
+/** Prompt message id prefix of the manager agent's Overview heartbeat turns. */
+export const BACKGROUND_RUN_MESSAGE_PREFIX = "d4-agent:overview-heartbeat:";
+
+// A background turn never becomes the latest run, so its completion raises no notification. It
+// stays the active run: the manager agent's busy, rotation and idle checks read that.
+function isBackgroundRunForShell(run: OrchestrationV2ThreadProjection["runs"][number]): boolean {
+  return run.status !== "failed" && run.userMessageId.startsWith(BACKGROUND_RUN_MESSAGE_PREFIX);
 }
 
 function isInterruptibleRunForShell(run: OrchestrationV2ThreadProjection["runs"][number]): boolean {
@@ -6259,6 +6269,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
         )
       )`;
     };
+    // Mirrors isBackgroundRunForShell.
+    const isBackgroundShellRun = (alias: string) => {
+      const run = sql.literal(alias);
+      return sql`(
+        ${run}.status <> 'failed'
+        AND substr(json_extract(${run}.payload_json, '$.userMessageId'), 1, ${BACKGROUND_RUN_MESSAGE_PREFIX.length})
+          = ${BACKGROUND_RUN_MESSAGE_PREFIX}
+      )`;
+    };
 
     const selectShellThreadRows = (
       threadId?: ThreadId,
@@ -6436,6 +6455,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
                   AND json_extract(candidate.payload_json, '$.queueHeld') IS 1
                 )
                 AND NOT ${isSilentShellRun("candidate")}
+                AND NOT ${isBackgroundShellRun("candidate")}
               ORDER BY candidate.ordinal DESC, candidate.run_id DESC
               LIMIT 1
             )

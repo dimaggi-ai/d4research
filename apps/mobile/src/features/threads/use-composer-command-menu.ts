@@ -3,6 +3,7 @@ import type {
   EnvironmentId,
   ProjectId,
   ProviderInteractionMode,
+  ScopedThreadRef,
   ServerProvider,
   ThreadId,
   ThreadPullRequestLink,
@@ -584,6 +585,47 @@ export function useComposerCommandMenu({
     return [];
   })();
 
+  /** Attach a thread as draft context, replacing the given text range with its reference. */
+  const insertThreadRecord = (
+    thread: ScopedThreadRef,
+    rangeStart: number,
+    rangeEnd: number,
+  ): boolean => {
+    if (!ownerKey) return false;
+    const shell = threadShells.find(
+      (candidate) =>
+        candidate.environmentId === thread.environmentId && candidate.id === thread.threadId,
+    );
+    if (!shell) return false;
+    const record = threadContextRecord(thread, shell.title);
+    const existing = getComposerDraftSnapshot(ownerKey).context?.records ?? [];
+    const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
+    if (!alreadyAttached && existing.length >= COMPOSER_CONTEXT_MAX_RECORDS) {
+      Dialog.alert("Too many context items", "Remove some context from the draft and try again.");
+      return false;
+    }
+    const result = replaceTextRange(
+      draftMessage,
+      rangeStart,
+      rangeEnd,
+      `${formatComposerContextReference(record)} `,
+    );
+    onChangeDraftMessage(result.text);
+    if (!alreadyAttached) {
+      const draft = getComposerDraftSnapshot(ownerKey);
+      setComposerDraftContext(ownerKey, {
+        version: 1,
+        records: [...(draft.context?.records ?? []), record],
+      });
+    }
+    setSelection({ start: result.cursor, end: result.cursor });
+    return true;
+  };
+
+  /** Attach a thread picked from a list (not an @ mention) at the current caret. */
+  const addThreadContext = (thread: ScopedThreadRef): boolean =>
+    insertThreadRecord(thread, selection.start, selection.end);
+
   const onSelect = (item: ComposerCommandItem) => {
     if (!trigger) return;
     if (item.type === "environment") {
@@ -613,35 +655,8 @@ export function useComposerCommandMenu({
       return;
     }
     if (item.type === "thread") {
-      if (!ownerKey || trigger.kind !== "path") return;
-      const shell = threadShells.find(
-        (candidate) =>
-          candidate.environmentId === item.thread.environmentId &&
-          candidate.id === item.thread.threadId,
-      );
-      if (!shell) return;
-      const record = threadContextRecord(item.thread, shell.title);
-      const existing = getComposerDraftSnapshot(ownerKey).context?.records ?? [];
-      const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
-      if (!alreadyAttached && existing.length >= COMPOSER_CONTEXT_MAX_RECORDS) {
-        Dialog.alert("Too many context items", "Remove some context from the draft and try again.");
-        return;
-      }
-      const result = replaceTextRange(
-        draftMessage,
-        trigger.rangeStart,
-        trigger.rangeEnd,
-        `${formatComposerContextReference(record)} `,
-      );
-      onChangeDraftMessage(result.text);
-      if (!alreadyAttached) {
-        const draft = getComposerDraftSnapshot(ownerKey);
-        setComposerDraftContext(ownerKey, {
-          version: 1,
-          records: [...(draft.context?.records ?? []), record],
-        });
-      }
-      setSelection({ start: result.cursor, end: result.cursor });
+      if (trigger.kind !== "path") return;
+      insertThreadRecord(item.thread, trigger.rangeStart, trigger.rangeEnd);
       return;
     }
     if (item.type === "pull-request") {
@@ -722,5 +737,6 @@ export function useComposerCommandMenu({
           : pullRequestSearch.error
         : null,
     onSelect,
+    addThreadContext,
   };
 }

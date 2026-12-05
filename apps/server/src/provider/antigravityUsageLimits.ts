@@ -15,7 +15,7 @@ import {
   makeUsageLimits,
 } from "@d4research/provider-core/server/usageLimits";
 
-const ENDPOINTS = [
+export const ANTIGRAVITY_QUOTA_ENDPOINTS = [
   "https://daily-cloudcode-pa.googleapis.com",
   "https://cloudcode-pa.googleapis.com",
 ];
@@ -72,7 +72,7 @@ const Models = Schema.Struct({
 const decodeTokenFile = Schema.decodeEffect(Schema.fromJsonString(TokenFile));
 const decodeTokenResponse = Schema.decodeUnknownEffect(TokenResponse);
 const decodeUserInfo = Schema.decodeUnknownEffect(UserInfo);
-const decodeSummary = Schema.decodeUnknownEffect(Summary);
+export const decodeAntigravityQuotaSummary = Schema.decodeUnknownEffect(Summary);
 const decodeModels = Schema.decodeUnknownEffect(Models);
 
 function iso(value: string | undefined): string | undefined {
@@ -116,7 +116,7 @@ function summaryResetTime(
   return untouched ? undefined : bucket.resetTime;
 }
 
-function summaryWindows(summary: typeof Summary.Type, requestedAt: number) {
+export function antigravitySummaryWindows(summary: typeof Summary.Type, requestedAt: number) {
   const windows = new Map<string, ServerProviderUsageWindow>();
   const groups = summary.groups?.some((group) => group.buckets?.length)
     ? summary.groups
@@ -278,7 +278,7 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       ) => Effect.Effect<ServerProviderUsageWindow[], E>,
     ) {
       const responses = yield* Effect.forEach(
-        ENDPOINTS,
+        ANTIGRAVITY_QUOTA_ENDPOINTS,
         (endpoint) =>
           Effect.gen(function* () {
             // Capture each request after auth, so refresh latency does not widen the tolerance.
@@ -308,7 +308,9 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
       return [...windows.values()];
     });
     const summary = yield* fetchWindows("retrieveUserQuotaSummary", (response, requestedAt) =>
-      decodeSummary(response).pipe(Effect.map((summary) => summaryWindows(summary, requestedAt))),
+      decodeAntigravityQuotaSummary(response).pipe(
+        Effect.map((summary) => antigravitySummaryWindows(summary, requestedAt)),
+      ),
     );
     const windows = summary.length
       ? summary

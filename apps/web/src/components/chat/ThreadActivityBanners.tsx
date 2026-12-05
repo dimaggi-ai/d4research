@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { Fragment } from "react";
 import { tickTextContent } from "~/lib/tickTextContent";
+import { readLocalApi } from "~/localApi";
 import { InlineButton } from "../ui/button";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import type { ThreadNowItem } from "./ThreadNow";
@@ -158,7 +159,22 @@ export function runStopNowItem(input: {
           className="tabular-nums"
         />
         {unresponsive && input.canForceStop ? (
-          <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
+          <InlineButton
+            disabled={input.forceStopping}
+            onClick={() => {
+              void (async () => {
+                const confirmed =
+                  (await readLocalApi()?.dialogs.confirm(
+                    [
+                      "Force stop the agent?",
+                      "It has not answered Stop. Force stop ends the turn and kills the agent's processes, unless other working threads share them.",
+                    ].join("\n"),
+                    { variant: "destructive" },
+                  )) ?? false;
+                if (confirmed) input.onForceStop();
+              })();
+            }}
+          >
             {input.forceStopping ? "Force stopping..." : "Force stop"}
           </InlineButton>
         ) : null}

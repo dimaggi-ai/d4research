@@ -712,170 +712,206 @@ describe("OpenCodeAdapterV2", () => {
     ),
   );
 
-  it.effect.each(["completed", "failed", "unresolved", "unavailable", "reconnect"] as const)(
-    "normalizes OpenCode step usage for %s turns",
-    (ending) =>
-      Effect.gen(function* () {
-        const nativeEvents = asyncEventStream();
-        let promptId = "";
-        const harness = yield* makeOpenCodeRuntimeHarness(
-          `usage-${ending}`,
-          "root",
-          {
-            event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
-            session: {
-              create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
-              promptAsync: async (input: { messageID: string }) => {
-                promptId = input.messageID;
-                return { data: true };
-              },
-              abort: async () => ({ data: true }),
-              children: async () => ({ data: [] }),
+  it.effect.each([
+    "completed",
+    "failed",
+    "unresolved",
+    "unavailable",
+    "reconnect",
+    "overflow",
+  ] as const)("normalizes OpenCode step usage for %s turns", (ending) =>
+    Effect.gen(function* () {
+      const nativeEvents = asyncEventStream();
+      let promptId = "";
+      const harness = yield* makeOpenCodeRuntimeHarness(
+        `usage-${ending}`,
+        "root",
+        {
+          event: { subscribe: async () => ({ stream: nativeEvents.stream }) },
+          session: {
+            create: async () => ({ data: { id: "root", time: { created: 1, updated: 1 } } }),
+            promptAsync: async (input: { messageID: string }) => {
+              promptId = input.messageID;
+              return { data: true };
             },
+            abort: async () => ({ data: true }),
+            children: async () => ({ data: [] }),
           },
-          {},
-          { settings: CONTEXT_TEST_SETTINGS },
+        },
+        {},
+        { settings: CONTEXT_TEST_SETTINGS },
+      );
+      yield* harness.startTurn();
+      const received = yield* harness.runtime.events.pipe(
+        Stream.takeUntil((event) => event.type === "turn.terminal"),
+        Stream.runCollect,
+        Effect.forkScoped,
+      );
+      yield* Effect.promise(() =>
+        nativeEvents.push({
+          type: "message.updated",
+          properties: {
+            sessionID: "root",
+            info: { id: promptId, role: "user", time: { created: 1 } },
+          },
+        }),
+      );
+      const step = (id: string, messageID = "assistant") => ({
+        type: "message.part.updated",
+        properties: {
+          part: {
+            type: "step-finish",
+            id,
+            sessionID: "root",
+            messageID,
+            reason: "stop",
+            cost: 0.01,
+            tokens:
+              id === "two"
+                ? { input: 20, output: 7, reasoning: 3, cache: { read: 5, write: 6 } }
+                : { input: 10, output: 5, reasoning: 2, cache: { read: 3, write: 4 } },
+          },
+        },
+      });
+      if (ending !== "unavailable" && ending !== "overflow") {
+        yield* Effect.promise(() => nativeEvents.push(step("one")));
+        yield* Effect.promise(() =>
+          nativeEvents.push({
+            type: "message.updated",
+            properties: {
+              sessionID: "root",
+              info: {
+                id: "assistant",
+                role: "assistant",
+                time: { created: 1 },
+                parentID: promptId,
+              },
+            },
+          }),
         );
-        yield* harness.startTurn();
-        const received = yield* harness.runtime.events.pipe(
-          Stream.takeUntil((event) => event.type === "turn.terminal"),
-          Stream.runCollect,
-          Effect.forkScoped,
+        yield* Effect.promise(() => nativeEvents.push(step("one")));
+        yield* Effect.promise(() => nativeEvents.push(step("two")));
+        yield* Effect.promise(() =>
+          nativeEvents.push({
+            type: "message.part.removed",
+            properties: { sessionID: "root", messageID: "assistant", partID: "one" },
+          }),
         );
         yield* Effect.promise(() =>
           nativeEvents.push({
             type: "message.updated",
             properties: {
               sessionID: "root",
-              info: { id: promptId, role: "user", time: { created: 1 } },
+              info: {
+                id: "old-assistant",
+                role: "assistant",
+                time: { created: 1 },
+                parentID: "old-prompt",
+              },
             },
           }),
         );
-        const step = (id: string, messageID = "assistant") => ({
-          type: "message.part.updated",
-          properties: {
-            part: {
-              type: "step-finish",
-              id,
-              sessionID: "root",
-              messageID,
-              reason: "stop",
-              cost: 0.01,
-              tokens:
-                id === "two"
-                  ? { input: 20, output: 7, reasoning: 3, cache: { read: 5, write: 6 } }
-                  : { input: 10, output: 5, reasoning: 2, cache: { read: 3, write: 4 } },
-            },
-          },
-        });
-        if (ending !== "unavailable") {
-          yield* Effect.promise(() => nativeEvents.push(step("one")));
-          yield* Effect.promise(() =>
-            nativeEvents.push({
-              type: "message.updated",
-              properties: {
-                sessionID: "root",
-                info: {
-                  id: "assistant",
-                  role: "assistant",
-                  time: { created: 1 },
-                  parentID: promptId,
-                },
-              },
-            }),
-          );
-          yield* Effect.promise(() => nativeEvents.push(step("one")));
-          yield* Effect.promise(() => nativeEvents.push(step("two")));
-          yield* Effect.promise(() =>
-            nativeEvents.push({
-              type: "message.part.removed",
-              properties: { sessionID: "root", messageID: "assistant", partID: "one" },
-            }),
-          );
-          yield* Effect.promise(() =>
-            nativeEvents.push({
-              type: "message.updated",
-              properties: {
-                sessionID: "root",
-                info: {
-                  id: "old-assistant",
-                  role: "assistant",
-                  time: { created: 1 },
-                  parentID: "old-prompt",
-                },
-              },
-            }),
-          );
-          yield* Effect.promise(() => nativeEvents.push(step("old", "old-assistant")));
-        }
-        if (ending === "unresolved")
-          yield* Effect.promise(() => nativeEvents.push(step("unknown", "unknown-assistant")));
-        if (ending === "reconnect") {
-          yield* Effect.promise(() =>
-            nativeEvents.push({ type: "server.connected", properties: {} }),
-          );
-          yield* Effect.promise(() =>
-            nativeEvents.push({ type: "server.connected", properties: {} }),
-          );
-        }
-        if (ending === "failed") {
-          yield* Effect.promise(() =>
-            nativeEvents.push({
-              type: "session.error",
-              properties: {
-                sessionID: "root",
-                error: { name: "UnknownError", data: { message: "failed" } },
-              },
-            }),
-          );
-        } else {
-          yield* Effect.promise(() =>
-            nativeEvents.push({
-              type: "session.status",
-              properties: { sessionID: "root", status: { type: "busy" } },
-            }),
-          );
-          yield* Effect.promise(() =>
-            nativeEvents.push({
-              type: "session.status",
-              properties: { sessionID: "root", status: { type: "idle" } },
-            }),
-          );
-        }
-        const events = yield* Fiber.join(received);
-        const completed = events.findLast((event) => event.type === "provider_turn.updated");
-        if (ending === "unavailable") {
-          assert.isUndefined(completed?.providerTurn.tokenUsage);
-        } else {
-          assert.deepEqual(completed?.providerTurn.tokenUsage, {
-            usedTokens: 38,
-            maxTokens: 250_000,
-            inputTokens: 31,
-            cachedInputTokens: 5,
-            outputTokens: 7,
-            reasoningOutputTokens: 3,
-            updatedAt: DateTime.formatIso(yield* DateTime.now),
-          });
-        }
-        assert.deepEqual(
-          completed?.providerTurn.turnTokenUsage,
-          ending === "unavailable"
-            ? { usageStatus: "unavailable", usageScope: "main_agent", hasSubagents: false }
-            : {
-                usageStatus: ending === "completed" ? "complete" : "partial",
-                usageScope: "main_agent",
-                inputTokens: 48,
-                cachedInputTokens: 8,
-                cacheCreationTokens: 10,
-                outputTokens: 17,
-                reasoningTokens: 5,
-                hasSubagents: false,
-              },
+        yield* Effect.promise(() => nativeEvents.push(step("old", "old-assistant")));
+      }
+      if (ending === "unresolved")
+        yield* Effect.promise(() => nativeEvents.push(step("unknown", "unknown-assistant")));
+      if (ending === "reconnect") {
+        yield* Effect.promise(() =>
+          nativeEvents.push({ type: "server.connected", properties: {} }),
         );
-      }).pipe(
-        Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),
-        Effect.scoped,
-      ),
+        yield* Effect.promise(() =>
+          nativeEvents.push({ type: "server.connected", properties: {} }),
+        );
+      }
+      if (ending === "failed") {
+        yield* Effect.promise(() =>
+          nativeEvents.push({
+            type: "session.error",
+            properties: {
+              sessionID: "root",
+              error: { name: "UnknownError", data: { message: "failed" } },
+            },
+          }),
+        );
+      } else if (ending === "overflow") {
+        yield* Effect.promise(() =>
+          nativeEvents.push({
+            type: "session.error",
+            properties: {
+              sessionID: "root",
+              error: {
+                name: "ContextOverflowError",
+                data: {
+                  message:
+                    "prompt exceeds the context window: 401081 tokens > 262143 maximum input tokens",
+                },
+              },
+            },
+          }),
+        );
+      } else {
+        yield* Effect.promise(() =>
+          nativeEvents.push({
+            type: "session.status",
+            properties: { sessionID: "root", status: { type: "busy" } },
+          }),
+        );
+        yield* Effect.promise(() =>
+          nativeEvents.push({
+            type: "session.status",
+            properties: { sessionID: "root", status: { type: "idle" } },
+          }),
+        );
+      }
+      const events = yield* Fiber.join(received);
+      const completed = events.findLast((event) => event.type === "provider_turn.updated");
+      const thread = events.findLast((event) => event.type === "provider_thread.updated");
+      if (ending === "overflow")
+        assert.deepEqual(thread?.providerThread.contextUsage, {
+          usedTokens: 401_081,
+          maxTokens: 250_000,
+        });
+      else if (ending !== "unavailable")
+        assert.deepEqual(thread?.providerThread.contextUsage, {
+          usedTokens: 38,
+          maxTokens: 250_000,
+          inputTokens: 31,
+          cachedInputTokens: 5,
+          outputTokens: 7,
+          reasoningOutputTokens: 3,
+        });
+      if (ending === "unavailable" || ending === "overflow") {
+        assert.isUndefined(completed?.providerTurn.tokenUsage);
+      } else {
+        assert.deepEqual(completed?.providerTurn.tokenUsage, {
+          usedTokens: 38,
+          maxTokens: 250_000,
+          inputTokens: 31,
+          cachedInputTokens: 5,
+          outputTokens: 7,
+          reasoningOutputTokens: 3,
+          updatedAt: DateTime.formatIso(yield* DateTime.now),
+        });
+      }
+      assert.deepEqual(
+        completed?.providerTurn.turnTokenUsage,
+        ending === "unavailable" || ending === "overflow"
+          ? { usageStatus: "unavailable", usageScope: "main_agent", hasSubagents: false }
+          : {
+              usageStatus: ending === "completed" ? "complete" : "partial",
+              usageScope: "main_agent",
+              inputTokens: 48,
+              cachedInputTokens: 8,
+              cacheCreationTokens: 10,
+              outputTokens: 17,
+              reasoningTokens: 5,
+              hasSubagents: false,
+            },
+      );
+    }).pipe(
+      Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),
+      Effect.scoped,
+    ),
   );
 
   it.effect("preserves native multi-select and custom-answer flags through a live reply", () =>
@@ -1747,6 +1783,40 @@ describe("OpenCodeAdapterV2", () => {
             summarizeCalls.push(input);
             return { data: true };
           },
+          messages: async () => ({
+            data: [
+              {
+                info: {
+                  id: "summary",
+                  role: "assistant",
+                  summary: true,
+                  time: { created: 3 },
+                  tokens: {
+                    input: 10_947,
+                    output: 2_131,
+                    reasoning: 234,
+                    cache: { read: 0, write: 0 },
+                  },
+                },
+                parts: [],
+              },
+              {
+                info: {
+                  id: "before",
+                  role: "assistant",
+                  time: { created: 1 },
+                  tokens: {
+                    total: 106_274,
+                    input: 394,
+                    output: 130,
+                    reasoning: 86,
+                    cache: { read: 105_664, write: 0 },
+                  },
+                },
+                parts: [],
+              },
+            ],
+          }),
           promptAsync: async () => {
             promptCalls += 1;
             return { data: true };
@@ -1778,6 +1848,17 @@ describe("OpenCodeAdapterV2", () => {
       );
       assert.isTrue(
         events.some((event) => event.type === "turn.terminal" && event.status === "completed"),
+      );
+      // 106_188 before, minus the 10_947 the summary read, plus its 2_131 tokens.
+      assert.equal(
+        events
+          .flatMap((event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.status === "completed"
+              ? [event.providerTurn]
+              : [],
+          )
+          .at(-1)?.tokenUsage?.usedTokens,
+        97_372,
       );
     }).pipe(
       Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer)),

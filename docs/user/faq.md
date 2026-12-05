@@ -4,7 +4,7 @@
 
 d4research is a private research workspace built on T3 Code. It runs coding-agent providers,
 keeps their work in visible threads, and adds bounded research workflows, provider handoffs,
-and local Memo storage. See [research workflows](./research-workflows.md).
+and Almanac memory. See [research workflows](./research-workflows.md).
 
 ## How do I install it?
 
@@ -36,10 +36,10 @@ for that setup. Available models and capabilities depend on the configured provi
 
 ## Where does my data go?
 
-Threads and built-in Memo storage belong to the environment. Agent requests go to the selected
-provider, which may use an external service. The fork excludes upstream product analytics and
-hosted relay services. Choosing an external Memo backend or speech provider sends the relevant
-data to the destination you configure. See [local data](./install.md#local-data) and
+Threads belong to the environment. Agent requests go to the selected provider, which may use an
+external service. The fork excludes upstream product analytics and hosted relay services.
+Connecting Almanac or choosing a speech provider sends the relevant data to the destination you
+configure. See [local data](./install.md#local-data) and
 [voice input](./voice-input.md#choose-where-audio-goes).
 
 ## Is there voice input?

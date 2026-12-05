@@ -1,31 +1,22 @@
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  AlmanacMemory,
-  AlmanacPassage,
-  BrainCatalogEntry,
-  EnvironmentId,
-} from "@d4research/contracts";
+import type { AlmanacMemory, AlmanacPassage, EnvironmentId } from "@d4research/contracts";
 import { useState, type ReactNode } from "react";
 import { almanac } from "../../state/almanac";
 import { useDebouncedValue } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
-import { secondBrain } from "../../state/second-brain";
 import { useAtomCommand } from "../../state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 
 type Selection =
-  | { readonly kind: "note"; readonly path: string }
   | { readonly kind: "source"; readonly sourceId: string; readonly title: string }
   | { readonly kind: "memory"; readonly memory: AlmanacMemory };
 
 type Select = (selection: Selection) => void;
 
 const READ_WINDOW = 8000;
-const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 
 function Row({
   title,
@@ -119,43 +110,6 @@ function MemoryRow({
       selected={sameMemory(selection, memory.id)}
       onClick={() => onSelect({ kind: "memory", memory })}
     />
-  );
-}
-
-function NotesList({
-  environmentId,
-  selection,
-  onSelect,
-}: {
-  environmentId: EnvironmentId;
-  selection: Selection | null;
-  onSelect: Select;
-}) {
-  const catalog = useEnvironmentQuery(secondBrain.secondBrainCatalogQuery(environmentId));
-  if (catalog.error) return <Message alert>{catalog.error}</Message>;
-  if (!catalog.data) return <Message>Loading notes…</Message>;
-  if (catalog.data.length === 0) return <Message>This folder has no notes.</Message>;
-  const groups = new Map<string, BrainCatalogEntry[]>();
-  for (const note of catalog.data) {
-    const folder = note.path.includes("/") ? note.path.split("/")[0]! : "Top level";
-    groups.set(folder, [...(groups.get(folder) ?? []), note]);
-  }
-  return (
-    <>
-      {[...groups].map(([folder, notes]) => (
-        <Group key={folder} title={folder}>
-          {notes.map((note) => (
-            <Row
-              key={note.path}
-              title={note.title}
-              detail={note.summary}
-              selected={selection?.kind === "note" && selection.path === note.path}
-              onClick={() => onSelect({ kind: "note", path: note.path })}
-            />
-          ))}
-        </Group>
-      ))}
-    </>
   );
 }
 
@@ -278,81 +232,6 @@ function RememberForm({ environmentId }: { environmentId: EnvironmentId }) {
   );
 }
 
-function SearchResults({
-  environmentId,
-  query,
-  notesEnabled,
-  almanacEnabled,
-  selection,
-  onSelect,
-}: {
-  environmentId: EnvironmentId;
-  query: string;
-  notesEnabled: boolean;
-  almanacEnabled: boolean;
-  selection: Selection | null;
-  onSelect: Select;
-}) {
-  return (
-    <>
-      {notesEnabled && (
-        <NoteResults
-          environmentId={environmentId}
-          query={query}
-          selection={selection}
-          onSelect={onSelect}
-        />
-      )}
-      {almanacEnabled && (
-        <AlmanacResults
-          environmentId={environmentId}
-          query={query}
-          selection={selection}
-          onSelect={onSelect}
-        />
-      )}
-    </>
-  );
-}
-
-function NoteResults({
-  environmentId,
-  query,
-  selection,
-  onSelect,
-}: {
-  environmentId: EnvironmentId;
-  query: string;
-  selection: Selection | null;
-  onSelect: Select;
-}) {
-  const results = useEnvironmentQuery(
-    secondBrain.secondBrainSearchQuery({ environmentId, query, limit: 20 }),
-  );
-  const seen = new Set<string>();
-  const unique = (results.data?.results ?? []).filter(({ citation }) => {
-    if (seen.has(citation.path)) return false;
-    seen.add(citation.path);
-    return true;
-  });
-  return (
-    <Group title="Notes">
-      {results.error && <Message alert>{results.error}</Message>}
-      {results.isPending && !results.data && <Message>Searching notes…</Message>}
-      {results.data && unique.length === 0 && <Message>No matching notes.</Message>}
-      {unique.map(({ citation }) => (
-        <Row
-          key={citation.path}
-          title={citation.path}
-          detail={citation.excerpt}
-          selected={selection?.kind === "note" && selection.path === citation.path}
-          onClick={() => onSelect({ kind: "note", path: citation.path })}
-        />
-      ))}
-    </Group>
-  );
-}
-
 function AlmanacResults({
   environmentId,
   query,
@@ -393,21 +272,6 @@ function AlmanacResults({
         />
       ))}
     </Group>
-  );
-}
-
-function NoteReader({ environmentId, path }: { environmentId: EnvironmentId; path: string }) {
-  const note = useEnvironmentQuery(secondBrain.secondBrainNoteQuery({ environmentId, path }));
-  return (
-    <article className="space-y-3">
-      <h3 className="break-words text-sm font-medium">{path}</h3>
-      {note.error && <p role="alert">{note.error}</p>}
-      {!note.data && !note.error && <p role="status">Loading note…</p>}
-      {note.data && (
-        <ChatMarkdown text={note.data.content.replace(FRONTMATTER, "")} cwd={undefined} />
-      )}
-      {note.data?.truncated && <p role="note">This note is too long to show in full.</p>}
-    </article>
   );
 }
 
@@ -560,14 +424,11 @@ function MemoryReader({
 
 export function MemoryLibrary({
   environmentId,
-  notesEnabled,
   almanacEnabled,
 }: {
   environmentId: EnvironmentId;
-  notesEnabled: boolean;
   almanacEnabled: boolean;
 }) {
-  const [source, setSource] = useState<"notes" | "almanac">(notesEnabled ? "notes" : "almanac");
   const [input, setInput] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null);
   const query = useDebouncedValue(input.trim(), 300);
@@ -578,50 +439,24 @@ export function MemoryLibrary({
         <Input
           type="search"
           aria-label="Search memory"
-          placeholder="Search notes and Almanac"
+          placeholder="Search Almanac"
           value={input}
           maxLength={500}
           onChange={(event) => setInput(event.target.value)}
         />
-        {!query && (
-          <ToggleGroup
-            aria-label="Memory source"
-            variant="segmented"
-            value={[source]}
-            onValueChange={(next) => {
-              if (next[0] === "notes" || next[0] === "almanac") setSource(next[0]);
-            }}
-          >
-            <ToggleGroupItem value="notes">Notes</ToggleGroupItem>
-            <ToggleGroupItem value="almanac">Almanac</ToggleGroupItem>
-          </ToggleGroup>
-        )}
         <div className="space-y-4">
-          {query ? (
-            <SearchResults
-              {...listProps}
-              query={query}
-              notesEnabled={notesEnabled}
-              almanacEnabled={almanacEnabled}
-            />
-          ) : source === "notes" ? (
-            notesEnabled ? (
-              <NotesList {...listProps} />
-            ) : (
-              <Message>Set a notes folder in the Settings tab.</Message>
-            )
-          ) : almanacEnabled ? (
-            <AlmanacList {...listProps} />
-          ) : (
+          {!almanacEnabled ? (
             <Message>Set the Almanac command in the Settings tab.</Message>
+          ) : query ? (
+            <AlmanacResults {...listProps} query={query} />
+          ) : (
+            <AlmanacList {...listProps} />
           )}
         </div>
       </div>
       <div className="min-w-0 rounded-lg border p-4">
         {selection === null ? (
           <p className="text-sm text-muted-foreground">Select an item to read it.</p>
-        ) : selection.kind === "note" ? (
-          <NoteReader key={selection.path} environmentId={environmentId} path={selection.path} />
         ) : selection.kind === "source" ? (
           <SourceReader
             key={selection.sourceId}

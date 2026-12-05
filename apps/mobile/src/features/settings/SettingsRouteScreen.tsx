@@ -249,7 +249,7 @@ function useSettingsIndexSections(connections: readonly SettingsListRow[]): Sett
     },
     {
       title: "Research",
-      rows: [serverPage("SettingsSecondBrain", "text.alignleft", "Memory")],
+      rows: [serverPage("SettingsMemory", "text.alignleft", "Memory")],
     },
     {
       title: gt("Code"),

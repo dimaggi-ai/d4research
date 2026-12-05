@@ -410,7 +410,7 @@ export function ResearchSettingsPanel() {
 
         <SettingsRow
           {...searchableSetting("research-context")}
-          description="Shared context is always used: handoffs and delegates read local memory. These control how much survives."
+          description="Controls how much context survives handoffs and delegation."
           control={
             <div className="flex flex-col items-end gap-2">
               <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -421,16 +421,6 @@ export function ResearchSettingsPanel() {
                     updateSettings({ research: { bypassCompression: Boolean(checked) } })
                   }
                   aria-label="Bypass context compression for research handoffs"
-                />
-              </label>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                Inject shared memory into every delegate
-                <Switch
-                  checked={research.shareMemoContext}
-                  onCheckedChange={(checked) =>
-                    updateSettings({ research: { shareMemoContext: Boolean(checked) } })
-                  }
-                  aria-label="Share local memory context with delegates"
                 />
               </label>
             </div>

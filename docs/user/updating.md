@@ -88,7 +88,7 @@ of runtime history forward. Read [Threads from older versions](./thread-migratio
 continuing an important older thread. Keep client and server builds compatible; a protocol
 mismatch can prevent connection rather than merely show a version warning.
 
-Update the server machine, not only the browser or phone used to reach it. Provider CLIs, Memo,
+Update the server machine, not only the browser or phone used to reach it. Provider CLIs,
 projects, and runtime state live in that server environment. Keep the client open during a planned
 restart; it reconnects and reloads durable thread state when the server returns.
 

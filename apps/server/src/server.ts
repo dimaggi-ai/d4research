@@ -7,17 +7,7 @@ import * as D4AgentSystemProbe from "./d4Agent/SystemProbe.ts";
 import * as D4AgentPcCommand from "./d4Agent/PcCommand.ts";
 import * as D4AgentScopeReviewer from "./d4Agent/ScopeReviewer.ts";
 import * as AgentMonitorReactor from "./orchestration-v2/AgentMonitorReactor.ts";
-import * as HandoffMemory from "./handoffMemory.ts";
 import * as AlmanacService from "./almanac/AlmanacService.ts";
-import * as SecondBrainCapture from "./second-brain/SecondBrainCapture.ts";
-import * as SecondBrainCaptureReactor from "./second-brain/SecondBrainCaptureReactor.ts";
-import * as Scheduler from "./scheduling/Scheduler.ts";
-import * as KumbukaBrain from "./second-brain/KumbukaBrain.ts";
-import * as SecondBrainService from "./second-brain/SecondBrainService.ts";
-import * as SecondBrainFiles from "./second-brain/SecondBrainFiles.ts";
-import * as SecondBrainIndex from "./second-brain/SecondBrainIndex.ts";
-import * as SecondBrainEmbeddings from "./second-brain/SecondBrainEmbeddings.ts";
-import * as SecondBrainMaintenance from "./second-brain/SecondBrainMaintenance.ts";
 import * as SharedEnvironments from "./connections/SharedEnvironments.ts";
 import * as SharedEnvironmentHttp from "./connections/SharedEnvironmentHttp.ts";
 import * as ResumableSessionDiscovery from "./sessions/ResumableSessionDiscovery.ts";
@@ -78,12 +68,9 @@ import {
   skillsHttpApiLayer,
   skillsShareRouteLayer,
   skillsInstallRouteLayer,
-  handoffMemoryRouteLayer,
-  mekoHandoffRouteLayer,
   handoffCompressRouteLayer,
   voiceSummaryRouteLayer,
   handoffPrepareRouteLayer,
-  memoAttachmentRouteLayer,
   layerAssetRoute as assetRouteLayer,
   layerAttachmentUploadRoute as attachmentUploadRouteLayer,
   layerServerEnvironmentHttpApi as serverEnvironmentHttpApiLayer,
@@ -256,7 +243,6 @@ import * as ThreadSettlementService from "./orchestration-v2/ThreadSettlementSer
 import * as ThreadPullRequestService from "./orchestration-v2/ThreadPullRequestService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as RunFinalizationService from "./orchestration-v2/RunFinalizationService.ts";
-import * as EventStoreV2 from "./orchestration-v2/EventStore.ts";
 import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance.ts";
 import * as ProjectionStoreV2 from "./orchestration-v2/ProjectionStore.ts";
 import * as IdAllocatorV2 from "@d4research/provider-core/server/IdAllocator";
@@ -315,14 +301,6 @@ const layerServerSettings = ServerSettings.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
   Layer.provideMerge(ManagedPolicy.layer),
   Layer.provideMerge(SqlitePersistence.layerConfig),
-);
-
-const layerSecondBrain = SecondBrainService.layer.pipe(
-  Layer.provide(SecondBrainFiles.layer),
-  Layer.provideMerge(SecondBrainIndex.layer),
-  Layer.provide(SecondBrainEmbeddings.layer),
-  Layer.provide(KumbukaBrain.layer),
-  Layer.provide(layerServerSettings),
 );
 
 const layerNativeTelemetry = NativeTelemetryClient.layer.pipe(
@@ -611,7 +589,6 @@ const layerTaskFolders = TaskFolders.layer.pipe(
 );
 
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
-  Layer.provide(layerSecondBrain),
   Layer.provide(UsageLimitSources.layerResetFallback),
   Layer.provide(layerTaskFolders),
   Layer.provide(layerCheckpointStore),
@@ -691,15 +668,6 @@ const layerServerRestart = Layer.effect(
 );
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
-  Layer.merge(
-    Layer.effectDiscard(
-      SecondBrainCaptureReactor.SecondBrainCaptureReactor.use((reactor) => reactor.start()),
-    ),
-    SecondBrainMaintenance.layer.pipe(Layer.provide(Scheduler.layer)),
-  ).pipe(
-    Layer.provide(SecondBrainCaptureReactor.layer),
-    Layer.provide(EventStoreV2.layerFromOrchestrationEventStore),
-  ),
   Layer.effectDiscard(ResearchIntegrityReactor.use((reactor) => reactor.start())).pipe(
     Layer.provide(ResearchIntegrityReactorLive),
     Layer.provide(
@@ -769,8 +737,6 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry),
       ),
     ),
-    Layer.provideMerge(SecondBrainCapture.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
-    Layer.provideMerge(layerSecondBrain),
     Layer.provideMerge(AlmanacService.layer),
     Layer.provideMerge(
       D4Agent.layer.pipe(
@@ -799,7 +765,6 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(AgentMonitorReactor.layer),
     Layer.provideMerge(layerOrchestrationApplication),
     Layer.provideMerge(layerTaskFolders),
-    Layer.provideMerge(HandoffMemory.layer),
     Layer.provideMerge(RuntimeLayer.layerProjectService),
     // HTTP/MCP handlers resolve adapters when a request arrives, not only while
     // their route layers are built. Keep the shared facade in the server context.
@@ -930,12 +895,9 @@ const layerMakeRoutes = Layer.mergeAll(
     toolGuardPolicyWriteRouteLayer,
     skillsShareRouteLayer,
     skillsInstallRouteLayer,
-    handoffMemoryRouteLayer,
-    mekoHandoffRouteLayer,
     handoffCompressRouteLayer,
     voiceSummaryRouteLayer,
     handoffPrepareRouteLayer,
-    memoAttachmentRouteLayer,
     assetRouteLayer,
     attachmentUploadRouteLayer,
     SharedEnvironmentHttp.layerProxy,

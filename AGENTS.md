@@ -1,6 +1,6 @@
 # d4research
 
-d4research is a private workspace for long-running research across coding agents. A Node WebSocket server wraps provider CLIs (including Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, and fx) and serves web, desktop, and mobile clients. The product adds bounded deep-research workflows, same-thread provider handoffs backed by local Memo, local voice and operations integrations, and optional managed Tool Guard. Its application foundation is inherited from T3 Code.
+d4research is a private workspace for long-running research across coding agents. A Node WebSocket server wraps provider CLIs (including Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, and fx) and serves web, desktop, and mobile clients. The product adds bounded deep-research workflows, same-thread provider handoffs, Almanac memory, local voice and operations integrations, and optional managed Tool Guard. Its application foundation is inherited from T3 Code.
 
 The T3 Code architecture and its compatibility names remain the foundation. Do not mechanically rename `t3`, `T3CODE_HOME`, package names, protocols, or inherited release documentation without checking their compatibility role.
 
@@ -8,7 +8,7 @@ The T3 Code architecture and its compatibility names remain the foundation. Do n
 
 - Keep the visible thread authoritative. Handoffs add compact local context; they do not replace or fork history.
 - Keep research delegation bounded and honest. Never imply suggested roles or providers actually ran, and do not introduce recursive delegation.
-- Keep local-first features local. Memo, voice, Mission Control, and Tool Guard integrations must not silently acquire undeclared hosted dependencies.
+- Keep local-first features local. Almanac, voice, Mission Control, and Tool Guard integrations must not silently acquire undeclared hosted dependencies.
 - Keep provider-native permissions as the default. d2 Tool Guard must remain explicit, reversible, environment-scoped, and observable in Settings.
 - Preserve T3 Code's performance, remote readiness, multi-surface behavior, typed contracts, and provider boundaries.
 - Keep the d4research release line isolated from upstream T3 update channels. The d2 product starts at `0.0.1`; its lower semver is not an updater-compatible downgrade for existing T3 installations.

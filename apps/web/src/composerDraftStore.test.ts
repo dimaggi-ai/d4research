@@ -4752,14 +4752,12 @@ describe("composerDraftStore pastedContexts", () => {
     ).toEqual([pasted("p1", "reload.md", "persisted body")]);
   });
 
-  it("persists the truncation warning without persisting the in-memory full source", () => {
-    useComposerDraftStore.getState().addPastedContexts(threadRef, [
-      {
-        ...pasted("p1", "large.log", "bounded preview"),
-        sourceContent: "complete source that must stay out of localStorage",
-        contentTruncated: true,
-      },
-    ]);
+  it("persists the truncation warning", () => {
+    useComposerDraftStore
+      .getState()
+      .addPastedContexts(threadRef, [
+        { ...pasted("p1", "large.log", "bounded preview"), contentTruncated: true },
+      ]);
     const persistApi = useComposerDraftStore.persist as unknown as {
       getOptions: () => {
         partialize: (state: ReturnType<typeof useComposerDraftStore.getState>) => unknown;
@@ -4771,7 +4769,6 @@ describe("composerDraftStore pastedContexts", () => {
     };
 
     const persisted = partializeComposerDraftStoreState(useComposerDraftStore.getState());
-    expect(JSON.stringify(persisted)).not.toContain("complete source");
     const hydrated = persistApi
       .getOptions()
       .merge(persisted, useComposerDraftStore.getInitialState());

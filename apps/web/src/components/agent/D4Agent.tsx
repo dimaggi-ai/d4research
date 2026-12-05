@@ -206,16 +206,11 @@ function D4AgentPanelContent({
   available: boolean;
 }) {
   const query = useD4AgentState(environmentId);
-  const resolveProposal = useAtomCommand(serverEnvironment.resolveD4AgentMemoryProposal);
-  const canResolveProposal = useAtomValue(
-    serverEnvironment.resolveD4AgentMemoryProposal.permissionAtom(environmentId),
-  );
   const resolve = useAtomCommand(serverEnvironment.resolveD4AgentAction);
   const allowed = useAtomValue(
     serverEnvironment.resolveD4AgentAction.permissionAtom(environmentId),
   );
   const [busy, setBusy] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const resolving = useRef(false);
   const [decisionState, setDecisionState] = useState<{
     id: string;
@@ -225,13 +220,6 @@ function D4AgentPanelContent({
   const state = query.data;
   if (!available || !state || state.threadId !== threadId)
     return render ? render({ approvals: null, details: null }) : null;
-  const proposals = (state.memoryProposals ?? []).filter(
-    (proposal) => proposal.context === state.brainContext,
-  );
-  const shownPendingProposals = proposals.filter(
-    (proposal) => proposal.status === "pending",
-  ).length;
-  const pendingProposals = Math.max(state.memoryProposalCount ?? 0, shownPendingProposals);
   const pendingActions = state.actionLog.filter((record) => record.status === "pending").length;
   const details = (
     <div className="flex flex-wrap items-center gap-3 py-2 text-xs">
@@ -277,12 +265,7 @@ function D4AgentPanelContent({
     </div>
   );
   const hasApprovals =
-    pendingActions + pendingProposals > 0 ||
-    proposals.some((proposal) => proposal.status !== "rejected") ||
-    !state.modelAvailable ||
-    actionError ||
-    decisionState?.error ||
-    query.error;
+    pendingActions > 0 || !state.modelAvailable || decisionState?.error || query.error;
   const approvals = hasApprovals ? (
     <section
       aria-label="Waiting for you"
@@ -295,82 +278,6 @@ function D4AgentPanelContent({
           {agentUnavailableMessage(state.unavailableReason)}
         </p>
       ) : null}
-      {proposals.some((proposal) => proposal.status !== "rejected") ? (
-        <section aria-label="Memory proposals" className="space-y-2 py-2">
-          <h2 className="font-medium">Memory proposals · {pendingProposals} pending</h2>
-          {pendingProposals > shownPendingProposals ? (
-            <p className="text-xs text-muted-foreground">
-              Showing the oldest {shownPendingProposals}. Review them to see the rest.
-            </p>
-          ) : null}
-          {proposals
-            .filter((proposal) => proposal.status !== "rejected")
-            .map((proposal) => (
-              <div key={proposal.id} className="space-y-2 rounded border p-2">
-                <p className="text-xs text-muted-foreground">
-                  {proposal.context} ·{" "}
-                  {proposal.createdAt === null ? (
-                    "Creation time unavailable"
-                  ) : (
-                    <time dateTime={proposal.createdAt}>{proposal.createdAt}</time>
-                  )}{" "}
-                  · {proposal.status}
-                </p>
-                <p className="whitespace-pre-wrap break-words select-text">{proposal.text}</p>
-                {proposal.status === "pending" ? (
-                  <div className="flex gap-2">
-                    {[true, false].map((approve) => (
-                      <Button
-                        key={String(approve)}
-                        size="sm"
-                        variant={approve ? "outline" : "ghost"}
-                        disabled={!canResolveProposal || busy !== null}
-                        onClick={async () => {
-                          setBusy(proposal.id);
-                          setActionError(null);
-                          await resolveProposal({
-                            environmentId,
-                            input: { proposalId: proposal.id, approve },
-                          })
-                            .then((result) => {
-                              if (result._tag === "Failure")
-                                setActionError("Could not review this memory proposal.");
-                              query.refresh();
-                            })
-                            .catch(() => setActionError("Could not review this memory proposal."))
-                            .finally(() => setBusy(null));
-                        }}
-                      >
-                        {approve ? "Approve" : "Reject"}
-                      </Button>
-                    ))}
-                  </div>
-                ) : proposal.status === "approved" ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(proposal.text);
-                      } catch {
-                        setActionError(
-                          "Could not copy this memory proposal. Select the text to copy it.",
-                        );
-                      }
-                    }}
-                  >
-                    Copy text
-                  </Button>
-                ) : null}
-              </div>
-            ))}
-        </section>
-      ) : null}
-      {(state.otherContextProposalCounts ?? []).map(({ context, count }) => (
-        <p key={context} className="text-xs text-muted-foreground">
-          Pending memory proposals · {context}: {count}
-        </p>
-      ))}
       <div className="divide-y divide-border/60">
         {state.actionLog
           .filter((record) => record.status === "pending")
@@ -423,7 +330,6 @@ function D4AgentPanelContent({
             />
           ))}
       </div>
-      {actionError ? <p role="alert">{actionError}</p> : null}
       {decisionState?.error &&
       !state.actionLog.some(
         (record) => record.id === decisionState.id && record.status === "pending",

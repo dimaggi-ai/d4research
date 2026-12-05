@@ -1,6 +1,5 @@
 import { FolderPlusIcon } from "lucide-react";
 import { resolveEnvModeLabel } from "../BranchToolbar.logic";
-import { ProjectMemorySettings } from "./ProjectMemorySettings";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
 import { m as resolveMessage } from "../../i18n/messages";
@@ -921,7 +920,6 @@ function ProjectDetail({
             ))}
           </div>
         </SettingsSection>
-        <ProjectMemorySettings environmentId={group.environmentId} projectId={group.id} />
         {group.isScratch ? null : (
           <SettingsSection title="Grouping">
             <SettingsRow

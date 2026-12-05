@@ -11,7 +11,7 @@ and jumps straight to them.
 | **Keybindings**    | Rebindable commands, including thread and model-picker jump keys; see [Keyboard shortcuts](./keybindings.md)                                                                                                                                                                                  |
 | **Providers**      | Provider instances: driver, binary path, config directory, environment variables (with sensitive values stored server-side), accent colors, models, the Ollama preset for Claude, enable/disable, auth status, and update checks                                                              |
 | **Source control** | GitHub / GitLab / Azure DevOps integrations and PR/MR writing preferences; see [Source control](./source-control.md)                                                                                                                                                                          |
-| **Connections**    | Remote environments, pairing, version-skew warnings and server updates, Local Memo backend selection, and built-in composer-document storage controls                                                                                                                                         |
+| **Connections**    | Remote environments, pairing, version-skew warnings, and server updates                                                                                                                                                                                                                       |
 | **Tool Guard**     | The active Tool Guard policy: rule cards, and a full rule editor once the managed integration is installed; see [Tool Guard](./tool-guard.md)                                                                                                                                                 |
 | **Beta**           | Experimental toggles (for example Sidebar v2)                                                                                                                                                                                                                                                 |
 | **Archived**       | Archived threads                                                                                                                                                                                                                                                                              |
@@ -154,33 +154,13 @@ work too. Nia drafts an approval card for that thread and archives it once you a
 idle thread in the context qualifies, including threads you started. Use **Undo archive** in
 the action log to restore an archived thread.
 
-Enable **Brain memory** in the Nia settings and set **Brain vault path** to the
-vault on the environment's host. Memory reads only files approved by that
-context's source manifest, after checking their SHA-256 hashes. Work contexts
-also include approved neutral Global knowledge. Global memory reads Global
-sources only. Missing vaults show **Not available**. A changed or invalid approved
-source blocks retrieval until its configuration has been reviewed.
-
 Map each project to a context in the same settings section. A work context's
 agent digest, thread reads, and attention list include only its mapped projects.
 In Global, Nia can read the messages of every project, so it can monitor and explain all
-work. Global still searches only Global memory and cannot make memory proposals. It acts on a
+work. It acts on a
 work project only after you approve a switch to that project's context. To remove a project's
 mapping, choose **Unmapped** in its context setting.
 Notifications outside the Nia conversation keep their existing behavior.
-
-**Brain embeddings** are optional. Blank endpoint and model fields use the existing
-Second Brain embedding settings. If embedding requests fail, keyword search still
-works. The index status shows the approved file count and the last rebuild for each context.
-**Not indexed** means the current approved sources need indexing. Retrieval builds
-the index from approved sources and rebuilds it when a manifest changes.
-Global sessions cannot create memory proposals. Review memory proposals above the
-Nia conversation with **Approve** or **Reject**.
-The list shows proposals from the current context and pending counts for other contexts.
-Approved proposals have a **Copy text** action so you can add them to the vault
-manually. Approval changes only the proposal status in d4 state; it does not add
-knowledge to the vault. Nia never edits vault files or source manifests and
-never uses another memory system as a fallback.
 
 CTO tools are available only in Dimaggi sessions. Enable **CTO agents** to use them. The default
 **CTO base URL** is `http://127.0.0.1:9093` on the environment's host. Status,

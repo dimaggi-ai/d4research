@@ -1224,7 +1224,7 @@ export function getStartedThreadModelChangeBlockReason(
  * Whether an outgoing model selection would hand off, and whether its target can
  * actually receive one. `unavailable` exists so the dispatch can refuse: a
  * required handoff whose target is unhealthy must abort, never downgrade to a
- * plain send that switches the provider-native session behind Memo's back.
+ * plain send that switches the provider-native session without carrying context.
  */
 export type ProviderHandoffResolution =
   | { readonly kind: "none" }
@@ -1252,13 +1252,13 @@ export function resolveProviderHandoff(input: {
   // A session record with no provider name was never a native session:
   // an inline delegation synthesizes one purely to say "this thread is
   // busy". Handing off from a provider that never ran would stage a
-  // pointless Memo bridge, so it does not count as started.
+  // pointless context bridge, so it does not count as started.
   const hasStartedSession = thread.runtime !== null && thread.runtime.providerName !== null;
   const driverKind =
     providers.find((snapshot) => snapshot.instanceId === nextModelSelection.instanceId)?.driver ??
     null;
   // Derive required handoff from the outgoing selection, independently of target health.
-  // A sibling instance must still require Memo proof before switching sessions.
+  // A sibling instance must still carry handoff context before switching sessions.
   const requiresHandoff = shouldHandoffModelSelection({
     hasStartedSession,
     currentInstanceId,

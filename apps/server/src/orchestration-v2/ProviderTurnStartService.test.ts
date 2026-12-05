@@ -52,7 +52,6 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
 import { NIA_USER_INSTRUCTIONS } from "@d4research/provider-core/server/d4AgentPolicy";
-import * as SecondBrain from "../second-brain/SecondBrainService.ts";
 import * as ServerConfig from "../config.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
@@ -1403,14 +1402,6 @@ function makeLocalCommandHarness(input: {
       ),
     }),
   );
-  const buildTurnContext = vi.fn(() =>
-    Effect.succeed({
-      policy: "legacy-memory-policy",
-      core: "legacy-memory-core",
-      retrieved: "legacy-memory-retrieved",
-      citations: [],
-    }),
-  );
   const getRuntimeRecoveryProjection = vi.fn<
     ProjectionStore.ProjectionStoreV2Shape["getRuntimeRecoveryProjection"]
   >(() =>
@@ -1475,13 +1466,9 @@ function makeLocalCommandHarness(input: {
     ),
     Layer.provide(
       input.allowNative === true
-        ? Layer.mergeAll(
-            Layer.mock(SecondBrain.SecondBrainService)({ buildTurnContext }),
-            ServerSettings.layerTest({
-              secondBrain: { path: "/synthetic-memory", injection: { enabled: true } },
-              handoff: { memoryBackend: "meko", contextCompression: { mode: "smart" } },
-            }),
-          )
+        ? ServerSettings.layerTest({
+            handoff: { contextCompression: { mode: "smart" } },
+          })
         : Layer.empty,
     ),
     Layer.provide(McpProviderSessions.layer),
@@ -1573,7 +1560,6 @@ function makeLocalCommandHarness(input: {
     getThreadRecords,
     nativeStart,
     ensureNativeThread,
-    buildTurnContext,
     prepareProviderHandoff,
     getTurnStartContext,
     getRuntimeRecoveryProjection,
@@ -3595,7 +3581,6 @@ effectIt.effect(
       expect(harness.nativeStart.mock.calls[0]![0].message.text).toContain(
         "User message:\nshow my active threads",
       );
-      expect(harness.buildTurnContext).not.toHaveBeenCalled();
     }),
 );
 
@@ -3715,7 +3700,6 @@ effectIt.effect.each([
         ])
           expect(serialized).not.toContain(marker);
         for (const harness of [previous, fresh]) {
-          expect(harness.buildTurnContext).not.toHaveBeenCalled();
           expect(harness.prepareProviderHandoff).not.toHaveBeenCalled();
           expect(harness.tryHandlePromptCommand).not.toHaveBeenCalled();
           expect(harness.open.mock.calls[0]).not.toMatchObject([
@@ -3732,20 +3716,6 @@ effectIt.effect.each([
     }),
 );
 
-effectIt.effect("agent-started task turns bypass flat second-brain injection", () =>
-  Effect.gen(function* () {
-    const harness = makeLocalCommandHarness({
-      text: "Scoped task",
-      allowNative: true,
-      scopedTask: true,
-    });
-    yield* harness.start;
-    expect(harness.nativeStart).toHaveBeenCalledOnce();
-    expect(harness.buildTurnContext).not.toHaveBeenCalled();
-    expect(JSON.stringify(harness.nativeStart.mock.calls[0])).not.toContain("legacy-memory");
-  }),
-);
-
 effectIt.effect("agent-started task refuses a project move before starting its provider", () =>
   Effect.gen(function* () {
     const harness = makeLocalCommandHarness({
@@ -3756,7 +3726,6 @@ effectIt.effect("agent-started task refuses a project move before starting its p
     });
     yield* harness.start;
     expect(harness.nativeStart).not.toHaveBeenCalled();
-    expect(harness.buildTurnContext).not.toHaveBeenCalled();
     // A refusal settles the run, so a resume never hangs at `starting`.
     const projection = harness.projection();
     expect(projection.runs.at(-1)).toMatchObject({ status: "failed", startedAt: null });

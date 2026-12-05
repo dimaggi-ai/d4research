@@ -8,7 +8,6 @@ import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { AgentMonitorSettings } from "./AgentMonitorSettings";
-import { MekoHandoffSettings } from "./MekoHandoffSettings";
 import { resolveOpenInOptions } from "../chat/OpenInPicker";
 import { usePreferredEditor } from "../../editorPreferences";
 import { primaryServerAvailableEditorsAtom } from "../../state/server";
@@ -2048,7 +2047,6 @@ function HandoffSettingsSection() {
   );
   return (
     <SettingsSection title="Handoff" id="handoff">
-      <MekoHandoffSettings />
       <SettingsRow
         id="handoff-mode"
         title="Automatic handoff"

@@ -360,15 +360,15 @@ Checklist:
 
 For every release candidate, attach an applicability record instead of assuming upstream parity:
 
-| Area        | Required decision and evidence                                                             |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| Web         | Local and remote first-run journey, affected browser tests, supported browsers             |
-| Desktop     | Each published OS/architecture, clean install, first launch, update, uninstall             |
-| Mobile      | iOS/Android behavior for affected states, or an explicit unsupported note                  |
-| Providers   | Supported adapter list, opt-in live-probe result, requested/resolved target evidence       |
-| Connections | Local, Tailscale/SSH, reconnect, and version-skew behavior                                 |
-| Memo        | Built-in vs external backend, oversized attachment, handoff, reload, missing-data recovery |
-| Workflows   | Research and Dev target policy, actual delegate provenance, budget termination             |
+| Area        | Required decision and evidence                                                       |
+| ----------- | ------------------------------------------------------------------------------------ |
+| Web         | Local and remote first-run journey, affected browser tests, supported browsers       |
+| Desktop     | Each published OS/architecture, clean install, first launch, update, uninstall       |
+| Mobile      | iOS/Android behavior for affected states, or an explicit unsupported note            |
+| Providers   | Supported adapter list, opt-in live-probe result, requested/resolved target evidence |
+| Connections | Local, Tailscale/SSH, reconnect, and version-skew behavior                           |
+| Almanac     | Connect, search, read, edit, forget, and handoff without Almanac                     |
+| Workflows   | Research and Dev target policy, actual delegate provenance, budget termination       |
 
 Do not publish an artifact or product claim without a link to its matching test, smoke log, or
 manual verification record. A source-only dogfood deployment is not evidence for signed desktop or

@@ -1,6 +1,6 @@
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
-import { expect, vi } from "vite-plus/test";
+import { expect } from "vite-plus/test";
 import { it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -38,7 +38,6 @@ import * as SystemProbe from "../d4Agent/SystemProbe.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ProjectEnrichment from "../project/ProjectEnrichmentService.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
-import * as SecondBrain from "../second-brain/SecondBrainService.ts";
 import * as Settings from "../serverSettings.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as AgentMonitor from "./AgentMonitorReactor.ts";
@@ -262,7 +261,6 @@ it.live.each([
           monitorUpdate(ybDigestThread),
           monitorUpdate(dimaggiDigestThread),
         ]);
-        const buildTurnContext = vi.fn(() => Effect.die("Legacy memory must not enter d4 turns"));
         const settings = Settings.layerTest({
           d4Agent: {
             ...DEFAULT_D4_AGENT_SETTINGS,
@@ -271,8 +269,7 @@ it.live.each([
             taskModelSelection: selection,
             projectContexts: { [ybProject]: "YB", [dimaggiProject]: "Dimaggi" },
           },
-          secondBrain: { path: "/synthetic-memory", injection: { enabled: true } },
-          handoff: { memoryBackend: "meko", contextCompression: { mode: "smart" } },
+          handoff: { contextCompression: { mode: "smart" } },
         }).pipe(Layer.orDie);
         const database = Sqlite.layerMemory;
         const config = Config.layerTest(directory, directory);
@@ -327,7 +324,6 @@ it.live.each([
             runEffectWorker: false,
             layerServerSettings: settings,
             layerProjectService: projects,
-            layerSecondBrain: Layer.mock(SecondBrain.SecondBrainService)({ buildTurnContext }),
           },
         ).pipe(Layer.provide(Layer.mergeAll(context, store, common)));
         const threads = ThreadManagement.layer.pipe(
@@ -795,7 +791,6 @@ it.live.each([
               .filter((message) => message.role === "user")
               .map((message) => message.text),
           ).toEqual(["Current request"]);
-          expect(buildTurnContext).not.toHaveBeenCalled();
           expect((yield* state.get).bindings).toContainEqual({
             sessionId: second.providerThread.providerSessionId,
             threadId: fresh.threadId,

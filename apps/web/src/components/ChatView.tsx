@@ -170,7 +170,6 @@ import {
   type WorktreeSetupSnapshot,
   projectCloneDisplayName,
   projectCloneProgressSummary,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
 } from "@d4research/contracts";
 import {
   awaitAttachmentUploads,
@@ -675,7 +674,7 @@ import { clampFileAttachmentUploadBytes } from "@d4research/client-runtime/state
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { fileAttachmentCapabilityBlockReason } from "./chat/composerAttachmentFiles";
 import { assetEnvironment } from "../state/assets";
-import { readPreparedConnection, usePreparedConnection } from "../state/session";
+import { readPreparedConnection } from "../state/session";
 import { readEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -707,12 +706,6 @@ import { lazyWithReload } from "../lazyWithReload";
 import { type ElementContextDraft } from "../lib/elementContext";
 import { type PastedContextDraft } from "../lib/pastedContext";
 import { composeUserMessageContexts } from "../lib/userMessageContextComposition";
-import {
-  makeMemoAttachmentPersistence,
-  MEMO_ATTACHMENT_SEND_RESERVE_CHARS,
-  pastedContextsNeedMemo,
-  prepareMemoPastedContextsForSend,
-} from "../memoAttachments";
 import {
   buildResearchMarkdownExport,
   downloadResearchMarkdown,
@@ -1828,7 +1821,6 @@ function ChatViewContent(props: ChatViewProps) {
   const canReadTerminal = useEnvironmentScope(environmentId, AuthTerminalReadScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
   const nowMinute = useNowMinute();
-  const preparedConnection = Option.getOrNull(usePreparedConnection(environmentId));
   const handleNewThread = useNewThreadHandler();
 
   const { settleThread, pinThread, confirmAndUnpinThread } = useThreadActions();
@@ -3673,14 +3665,6 @@ function ChatViewContent(props: ChatViewProps) {
     activePendingUserInput: activePendingUserInput?.requestId ?? null,
     threadError,
   });
-  const [memoAttachmentPersistenceState, setMemoAttachmentPersistenceState] = useState<
-    "idle" | "saving" | "failed"
-  >("idle");
-  const [previousActiveThreadId, setPreviousActiveThreadId] = useState({ activeThreadId });
-  if (previousActiveThreadId.activeThreadId !== activeThreadId) {
-    setPreviousActiveThreadId({ activeThreadId });
-    setMemoAttachmentPersistenceState("idle");
-  }
 
   const optimisticCompactionMessage = optimisticUserMessages.at(-1);
   const latestServerUserItem = serverVisibleTurnItems.findLast(
@@ -8150,75 +8134,20 @@ function ChatViewContent(props: ChatViewProps) {
     const composerEnvironmentContextsSnapshot = [...composerEnvironmentContexts];
     const composerElementContextsSnapshot = [...composerElementContexts];
     const composerPastedContextsSnapshot = [...composerPastedContexts];
-    let preparedPastedContexts: ReadonlyArray<PastedContextDraft> = composerPastedContexts;
-    const renderPastedContexts = (contexts: ReadonlyArray<PastedContextDraft>) =>
-      composeUserMessageContexts({
-        prompt: promptForSend,
-        pastedContexts: contexts,
-        terminalContexts: [],
-        elementContexts: composerElementContexts,
-        previewAnnotations: [],
-        reviewComments: [],
-      });
-    let memoBackedAttachmentCount = 0;
-    if (
-      pastedContextsNeedMemo({
-        contexts: composerPastedContexts,
-        renderedTextLength: renderPastedContexts(composerPastedContexts).length,
-        maxChars: PROVIDER_SEND_TURN_MAX_INPUT_CHARS - MEMO_ATTACHMENT_SEND_RESERVE_CHARS,
-      })
-    ) {
-      if (!preparedConnection) {
-        setThreadError(
-          threadIdForSend,
-          "Reconnect this environment before saving the complete attachment to local Memo.",
-        );
-        return;
-      }
-      try {
-        setMemoAttachmentPersistenceState("saving");
-        sendInFlightRef.current = true;
-        preparedPastedContexts = await prepareMemoPastedContextsForSend({
-          contexts: composerPastedContexts,
-          project: activeProject.title,
-          persist: makeMemoAttachmentPersistence(preparedConnection),
-          onPreparingChange: (preparing) =>
-            setMemoAttachmentPersistenceState(preparing ? "saving" : "idle"),
-        });
-        memoBackedAttachmentCount = preparedPastedContexts.length;
-        setMemoAttachmentPersistenceState("idle");
-      } catch (error) {
-        setMemoAttachmentPersistenceState("failed");
-        setThreadError(
-          threadIdForSend,
-          error instanceof Error
-            ? error.message
-            : "Local Memo could not store the complete attachment.",
-        );
-        sendInFlightRef.current = false;
-        return;
-      }
-      sendInFlightRef.current = false;
-      if (!isCurrentRoute(sendRouteGeneration, sendRouteThreadKey)) return;
-    }
-    const notifyAttachedTextPrepared = () => {
-      if (memoBackedAttachmentCount > 0) {
-        toastManager.add(
-          stackedThreadToast({
-            type: "info",
-            title: "Full text saved to local Memo",
-            description: `${memoBackedAttachmentCount} attachment${memoBackedAttachmentCount === 1 ? " was" : "s were"} stored locally as bounded chunks.`,
-          }),
-        );
-      }
-    };
     // Expired terminal excerpts are not sent; their chips leave the text with them.
     const messageTextForSend = composerTerminalContexts
       .filter((context) => !composerTerminalContextsSnapshot.includes(context))
       .reduce(
         (text, context) =>
           removeInlineContextReference(text, terminalContextReference(context).contextId).prompt,
-        renderPastedContexts(preparedPastedContexts),
+        composeUserMessageContexts({
+          prompt: promptForSend,
+          pastedContexts: composerPastedContexts,
+          terminalContexts: [],
+          elementContexts: composerElementContexts,
+          previewAnnotations: [],
+          reviewComments: [],
+        }),
       )
       .trim();
     // Records bind attachments by the id each side knows: the local id for the optimistic
@@ -8507,7 +8436,6 @@ function ChatViewContent(props: ChatViewProps) {
         });
         if (result._tag === "Failure") throw squashAtomCommandFailure(result);
         researchAccepted = true;
-        notifyAttachedTextPrepared();
         if (turnUsesAttachmentUploads) releaseDraftAttachments(composerAttachmentsSnapshot);
         if (isCurrentRoute(sendRouteGeneration, sendRouteThreadKey)) {
           promptRef.current = "";
@@ -8953,7 +8881,6 @@ function ChatViewContent(props: ChatViewProps) {
       } else {
         turnStartSucceeded = true;
         if (freshArm !== undefined) disarmFreshSession(routeThreadKey, freshArm);
-        notifyAttachedTextPrepared();
         setKeepFullHistory(routeThreadKey, false);
         clearUsageLimitsFor(routeThreadKey);
         if (turnUsesAttachmentUploads) {
@@ -10580,7 +10507,6 @@ function ChatViewContent(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
-                                memoAttachmentPersistenceState={memoAttachmentPersistenceState}
                                 activeProjectCwd={activeProject?.workspaceRoot ?? null}
                                 composerPastedContextsRef={composerPastedContextsRef}
                                 composerElementContextsRef={composerElementContextsRef}

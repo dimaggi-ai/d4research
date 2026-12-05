@@ -961,10 +961,6 @@ it.effect("requires settings-write before any memory mutation handler", () =>
   Effect.gen(function* () {
     const MEMORY_ID = "7e36da31-f6d0-4ffe-b13c-47151534d90b";
     const methods = [
-      WS_METHODS.secondBrainAcceptProposal,
-      WS_METHODS.secondBrainRejectProposal,
-      WS_METHODS.secondBrainReindex,
-      WS_METHODS.secondBrainRegenerateIndex,
       WS_METHODS.almanacRemember,
       WS_METHODS.almanacUpdate,
       WS_METHODS.almanacForget,
@@ -985,10 +981,6 @@ it.effect("requires settings-write before any memory mutation handler", () =>
       Effect.provide(
         Layer.mergeAll(
           group.toLayer({
-            [WS_METHODS.secondBrainAcceptProposal]: deniedHandler,
-            [WS_METHODS.secondBrainRejectProposal]: deniedHandler,
-            [WS_METHODS.secondBrainReindex]: deniedHandler,
-            [WS_METHODS.secondBrainRegenerateIndex]: deniedHandler,
             [WS_METHODS.almanacRemember]: deniedHandler,
             [WS_METHODS.almanacUpdate]: deniedHandler,
             [WS_METHODS.almanacForget]: deniedHandler,
@@ -998,15 +990,6 @@ it.effect("requires settings-write before any memory mutation handler", () =>
       ),
     );
     const errors = [
-      yield* client[WS_METHODS.secondBrainAcceptProposal]({
-        id: "proposal",
-        expectedHash: null,
-      }).pipe(Effect.flip),
-      yield* client[WS_METHODS.secondBrainRejectProposal]({ id: "proposal", reason: "No" }).pipe(
-        Effect.flip,
-      ),
-      yield* client[WS_METHODS.secondBrainReindex]({}).pipe(Effect.flip),
-      yield* client[WS_METHODS.secondBrainRegenerateIndex]({}).pipe(Effect.flip),
       yield* client[WS_METHODS.almanacRemember]({ text: "A fact" }).pipe(Effect.flip),
       yield* client[WS_METHODS.almanacUpdate]({ memoryId: MEMORY_ID, text: "A fact" }).pipe(
         Effect.flip,

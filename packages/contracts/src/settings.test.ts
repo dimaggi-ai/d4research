@@ -749,32 +749,18 @@ describe("ServerSettings worktree defaults", () => {
   });
 });
 
-describe("ServerSettings memory connectors", () => {
-  it("defaults local Memo on", () => {
-    const settings = decodeServerSettings({});
-    expect(settings.memory).toEqual({
-      localEnabled: true,
-      localBackend: "builtin",
-      localBaseUrl: "http://127.0.0.1:8099",
+describe("ServerSettings removed memory stores", () => {
+  it("ignores Memo, Meko and Second Brain keys left in persisted settings", () => {
+    const settings = decodeServerSettings({
+      memory: { localEnabled: true, localBackend: "builtin" },
+      secondBrain: { path: "/vault" },
+      handoff: { memoryBackend: "meko", meko: { url: "https://example.test/mcp" } },
+      research: { shareMemoContext: true },
     });
-  });
-
-  it("accepts partial memory connector patches", () => {
-    expect(decodeServerSettingsPatch({ memory: { localEnabled: false } }).memory).toEqual({
-      localEnabled: false,
-    });
-  });
-
-  it("ignores removed hosted Meko fields in persisted settings", () => {
-    expect(
-      decodeServerSettings({
-        memory: { mekoEnabled: true, mekoMcpUrl: "https://mcp.mekodata.ai/mcp" },
-      }).memory,
-    ).toEqual({
-      localEnabled: true,
-      localBackend: "builtin",
-      localBaseUrl: "http://127.0.0.1:8099",
-    });
+    expect("memory" in settings).toBe(false);
+    expect("secondBrain" in settings).toBe(false);
+    expect("memoryBackend" in settings.handoff).toBe(false);
+    expect("shareMemoContext" in settings.research).toBe(false);
   });
 });
 
@@ -1228,45 +1214,6 @@ describe("provider appearance preferences", () => {
       encodeClientSettings(decodeClientSettings({ providerAppearance })).providerAppearance,
     ).toEqual(providerAppearance);
   });
-});
-
-it("keeps Meko opt-in and round-trips an explicit MCP destination", () => {
-  expect(decodeServerSettings({}).handoff.memoryBackend).toBe("local");
-  expect(decodeServerSettings({}).handoff.meko.url).toBe("");
-  const handoff = {
-    memoryBackend: "meko",
-    meko: {
-      url: "https://example.test/mcp",
-      datapackId: "test-datapack",
-      agentId: "test-agent",
-      tokenEnv: "MEKO_TEST_TOKEN",
-    },
-  };
-  const settings = decodeServerSettings({ handoff });
-  expect(decodeServerSettings(encodeServerSettings(settings)).handoff).toMatchObject(handoff);
-  expect(decodeServerSettingsPatch({ handoff })).toEqual({ handoff });
-});
-
-it.each([
-  "http://example.test/mcp",
-  "https://user:placeholder@example.test/mcp",
-  "https://example.test/mcp?credential=placeholder",
-  "https://example.test/mcp#fragment",
-])("rejects unsafe Meko destinations: %s", (url) => {
-  expect(() => decodeServerSettingsPatch({ handoff: { meko: { url } } })).toThrow();
-});
-it("accepts empty or loopback Meko configuration and rejects credential values as names", () => {
-  for (const url of [
-    "",
-    "http://127.0.0.1:8090/mcp",
-    "http://[::1]:8090/mcp",
-    "https://example.test/mcp",
-  ]) {
-    expect(decodeServerSettingsPatch({ handoff: { meko: { url } } }).handoff?.meko?.url).toBe(url);
-  }
-  expect(() =>
-    decodeServerSettingsPatch({ handoff: { meko: { tokenEnv: "not-a-variable" } } }),
-  ).toThrow();
 });
 
 describe("research notes folder", () => {

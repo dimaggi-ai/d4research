@@ -8,10 +8,6 @@ import { describeTaskScopeRefusal, makeTaskScopeEvaluator } from "../d4Agent/D4A
 import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
 import { NIA_USER_INSTRUCTIONS } from "@d4research/provider-core/server/d4AgentPolicy";
 import { selectAppProviderHistory } from "./appProviderHistory.ts";
-import { extractTrailingProviderHandoffContext } from "@d4research/shared/providerHandoffPrompt";
-import * as HandoffMemory from "../handoffMemory.ts";
-import { FetchHttpClient } from "effect/http";
-import * as SecondBrainService from "../second-brain/SecondBrainService.ts";
 import { modelSelectionsEqual } from "@d4research/shared/model";
 import {
   deriveDevProviderCandidates,
@@ -294,7 +290,6 @@ export class ProviderTurnStartServiceV2 extends Context.Service<
 export const layer: Layer.Layer<
   ProviderTurnStartServiceV2,
   never,
-  | SecondBrainService.SecondBrainService
   | EventSink.EventSinkV2
   | ContextHandoffService.ContextHandoffServiceV2
   | IdAllocator.IdAllocatorV2
@@ -319,7 +314,6 @@ export const layer: Layer.Layer<
 > = Layer.effect(
   ProviderTurnStartServiceV2,
   Effect.gen(function* () {
-    const handoffMemory = yield* HandoffMemory.HandoffMemory;
     const eventSink = yield* EventSink.EventSinkV2;
     const turnAnalytics = yield* ProviderUsageAnalytics.ProviderTurnAnalytics;
     const contextHandoffService = yield* ContextHandoffService.ContextHandoffServiceV2;
@@ -327,7 +321,6 @@ export const layer: Layer.Layer<
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
-    const brain = yield* SecondBrainService.SecondBrainService;
     const projects = yield* ProjectService.ProjectService;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
@@ -835,7 +828,6 @@ export const layer: Layer.Layer<
           providers,
           checkpointScopeId: checkpointScope.id,
           preparePrompt: (text) => Effect.succeed(withPersistedSkillsContext(text, message.text)),
-          shareMemoContext: settings.research.shareMemoContext,
           nextOrdinal,
         }).pipe(
           Effect.provideContext(researchServices),
@@ -1285,67 +1277,6 @@ export const layer: Layer.Layer<
         run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
           ? messageText
           : `${messageText}\n\n${outputInstructions(run.outputSchema)}`;
-      const saveHandoff = (text: string) =>
-        handoffMemory.schedule({ text, threadId: input.threadId }, (receipt) =>
-          Effect.gen(function* () {
-            const current = yield* projectionStore.getThreadProjection(input.threadId);
-            const now = yield* DateTime.now;
-            yield* eventSink.write({
-              events: [
-                {
-                  id: yield* idAllocator.allocate.event({ threadId: input.threadId }),
-                  type: "turn-item.updated",
-                  threadId: input.threadId,
-                  runId,
-                  providerInstanceId: run.providerInstanceId,
-                  occurredAt: now,
-                  payload: {
-                    id: idAllocator.derive.runSignalTurnItem({
-                      runId,
-                      signal: "meko-handoff-failed",
-                    }),
-                    threadId: input.threadId,
-                    runId,
-                    nodeId: rootNode.id,
-                    providerThreadId: providerThread.id,
-                    providerTurnId: null,
-                    nativeItemRef: null,
-                    parentItemId: null,
-                    ordinal:
-                      Math.max(
-                        0,
-                        ...current.turnItems
-                          .filter((item) => item.runId === runId)
-                          .map((item) => item.ordinal),
-                      ) + 1,
-                    status: "completed",
-                    startedAt: now,
-                    updatedAt: now,
-                    completedAt: now,
-                    type: "system_notice",
-                    title: "Meko handoff save was not verified",
-                    message: receipt.message,
-                    activity: { kind: "handoff.meko.failed", payload: { status: receipt.status } },
-                  },
-                },
-              ],
-            });
-          }).pipe(
-            Effect.catchCause(() =>
-              Effect.logWarning("Meko handoff receipt could not be recorded."),
-            ),
-          ),
-        );
-      const attachedHandoff = extractTrailingProviderHandoffContext(
-        extractTrailingEnabledSkillsContext(userText).promptText,
-      ).handoff;
-      if (
-        d4AgentContextText === null &&
-        !scopedAgentTask &&
-        settings.handoff.memoryBackend === "meko" &&
-        attachedHandoff !== null
-      )
-        yield* saveHandoff(attachedHandoff.summary);
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.
       const noteContinuation = isRestartNoteContinuation(
         run,
@@ -2383,38 +2314,6 @@ export const layer: Layer.Layer<
         (legacyInputRunIds.size > 0 &&
           sameNativeThread &&
           !acceptedAttempts.some((source) => source.nativeThreadId !== undefined));
-      const brainContext =
-        d4AgentContextText !== null ||
-        scopedAgentTask ||
-        !settings.secondBrain.path ||
-        !settings.secondBrain.injection.enabled ||
-        message.text.trimStart().startsWith("/")
-          ? null
-          : yield* Effect.gen(function* () {
-              const brainProject = yield* projects.getById(projection.thread.projectId).pipe(
-                Effect.map(Option.getOrUndefined),
-                Effect.orElseSucceed(() => undefined),
-              );
-              return yield* brain.buildTurnContext({
-                userText: message.text,
-                includeCore:
-                  !nativeThreadHasTurns ||
-                  effectiveHandoffs.length > 0 ||
-                  retryHandoff.handoffs.length > 0,
-                providerThreadId: providerThread.id,
-                brainContext:
-                  settings.d4Agent.projectContexts[projection.thread.projectId] ?? "Global",
-                ...(brainProject
-                  ? { projectTitle: brainProject.title, workspacePath: brainProject.workspaceRoot }
-                  : {}),
-              });
-            }).pipe(
-              Effect.timeout("1500 millis"),
-              Effect.catchCause(() =>
-                Effect.logWarning("Second brain context unavailable").pipe(Effect.as(null)),
-              ),
-            );
-      const brainText = brainContext ? SecondBrainService.formatTurnContext(brainContext) : "";
       const recovery = makeHandoffCompactionRecovery(session);
       let recoveredNativeContext = false;
       const persistHandoff = Effect.fn("ProviderTurnStartService.persist")(function* (
@@ -2452,19 +2351,6 @@ export const layer: Layer.Layer<
               const history = yield* projectionStore.getTurnStartHistory(input.threadId);
               deliveryHandoffs = deliveryHandoffs.map((handoff) =>
                 restoreHandoffHistory(handoff, history, projection.runs),
-              );
-            }
-            if (
-              d4AgentContextText === null &&
-              !scopedAgentTask &&
-              settings.handoff.memoryBackend === "meko" &&
-              deliveryHandoffs.length > 0
-            ) {
-              yield* saveHandoff(
-                deliveryHandoffs
-                  .map((handoff) => handoff.summaryText)
-                  .join("\n\n")
-                  .slice(0, 60_000),
               );
             }
             const deliver = () =>
@@ -2586,12 +2472,7 @@ export const layer: Layer.Layer<
               sideChatHandoff === undefined || compact || goalCommand
                 ? ""
                 : sideChatHandoff.summaryText;
-            const context = [
-              delivery.context,
-              sideChatContext,
-              restartNote,
-              compact || goalCommand ? "" : brainText,
-            ]
+            const context = [delivery.context, sideChatContext, restartNote]
               .filter((part) => part !== "")
               .join("\n\n");
             const { restartContinuationOfRunId: _resumedRunId, ...promptedInput } = turnInput;
@@ -2651,13 +2532,6 @@ export const layer: Layer.Layer<
                   : Effect.void,
               ),
             );
-            if (!compact && brainContext)
-              yield* brain.markContextDelivered(brainContext).pipe(
-                Effect.timeout("100 millis"),
-                Effect.catchCause(() =>
-                  Effect.logWarning("Second brain delivery receipt unavailable"),
-                ),
-              );
             // After provider acceptance, failed delivery bookkeeping must not stop live ingestion.
             const nativeThreadId = runningProviderThread.nativeThreadRef?.nativeId;
             yield* Effect.forEach(
@@ -2708,7 +2582,6 @@ export const layer: Layer.Layer<
         retryHandoff.attachments.length === 0 &&
         sideChatHandoff === undefined &&
         restartNote === "" &&
-        brainText === "" &&
         !noteContinuation
           ? session
           : makeDeliverySession(recovery.session, startWithHandoffs);
@@ -2992,4 +2865,4 @@ export const layer: Layer.Layer<
       ),
     });
   }),
-).pipe(Layer.provide(HandoffMemory.layer.pipe(Layer.provide(FetchHttpClient.layer))));
+);

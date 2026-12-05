@@ -154,11 +154,11 @@ Opus is unavailable, the result says Codex ran; it never claims Opus ran.
 
 ## Local Data
 
-The built-in Memo database lives at `memory.sqlite` inside the environment's d4research state
-directory. Linked-worktree development uses the repository-local `.t3/userdata` state unless an explicit
-home directory is provided; a production server uses the `userdata` directory under its configured
-T3 home. Choosing the external `memo-rest` backend sends Memo records to the configured REST
-service instead of the built-in database.
+Threads and settings live in the environment's d4research state directory. Linked-worktree
+development uses the repository-local `.t3/userdata` state unless an explicit home directory is
+provided; a production server uses the `userdata` directory under its configured T3 home. Almanac
+keeps its data on the machine where its server runs, which the command in **Settings → Memory**
+decides.
 
 See [Troubleshooting](./troubleshooting.md) before deleting or replacing local state.
 
@@ -192,8 +192,8 @@ and the app does not install it again automatically. An existing command is left
   are published yet.
 - Mobile can connect to a compatible d4research server, but a d4research-branded store build is not
   part of the current source distribution.
-- Remote browsers connect to the server environment; provider CLIs, projects, Memo, and credentials
-  remain on that server.
+- Remote browsers connect to the server environment; provider CLIs, projects, and credentials remain on
+  that server.
 
 Continue with [Product Concepts](./concepts.md), [Research Workflows](./research-workflows.md), and
 [Remote Access](./remote-access.md).

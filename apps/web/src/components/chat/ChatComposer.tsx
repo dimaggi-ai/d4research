@@ -242,6 +242,7 @@ import {
 import {
   isTextLikeFile,
   makePastedContext,
+  PASTED_CONTEXT_MAX_CHARS,
   PASTED_CONTEXT_MAX_COUNT,
   type PastedContextDraft,
   pastedTextLabel,
@@ -1467,7 +1468,6 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
-  memoAttachmentPersistenceState: "idle" | "saving" | "failed";
   activeProjectCwd: string | null;
   composerPastedContextsRef: React.RefObject<PastedContextDraft[]>;
   composerElementContextsRef: React.RefObject<ElementContextDraft[]>;
@@ -1895,7 +1895,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const gt = useGT();
   const m = useMessages();
   const {
-    memoAttachmentPersistenceState,
     activeProjectCwd,
     composerPastedContextsRef,
     composerElementContextsRef,
@@ -3063,7 +3062,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const promptUltrathink = readPromptUltrathink(prompt);
 
   const persistComposerModelOptions = () => {
-    // A staged model switch may need Memo even within the same provider instance.
+    // A staged model switch may need a handoff even within the same provider instance.
     if (
       activeThread?.runtime &&
       (activeThread.modelSelection.instanceId !== selectedInstanceId ||
@@ -5973,13 +5972,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
       return false;
     }
-    // Text documents use the local context/Memo path; keep native question
-    // attachments on the provider's attachment path.
+    // Text documents that fit a pasted context become one; larger ones and native
+    // question attachments stay on the file-attachment path. A file's byte size is
+    // never below its character count, so the size check never admits too much text.
     if (pendingUserInputs.length === 0) {
-      const textFiles = files.filter(isTextLikeFile);
+      const fitsPastedContext = (file: File) =>
+        isTextLikeFile(file) && file.size <= PASTED_CONTEXT_MAX_CHARS;
+      const textFiles = files.filter(fitsPastedContext);
       if (textFiles.length > 0) {
         const reading = addComposerTextFiles(textFiles);
-        files = files.filter((file) => !isTextLikeFile(file));
+        files = files.filter((file) => !fitsPastedContext(file));
         if (files.length === 0) {
           await reading;
           return true;
@@ -7955,7 +7957,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   composerPastedContexts.length > 0 && (
                     <ComposerPendingPastedContexts
                       contexts={composerPastedContexts}
-                      memoPersistenceState={memoAttachmentPersistenceState}
                       onRemove={(contextId) =>
                         removeComposerDraftPastedContext(composerDraftTarget, contextId)
                       }

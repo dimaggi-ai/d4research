@@ -252,21 +252,6 @@ Agents reach only project folders and thread worktrees, never delete, and need a
 thread to copy. The app carries the files, so the desktop or web app has to be open and connected
 to both machines. Mobile does not carry files.
 
-## Project memory
-
-Select a project in Settings → Projects and open Project memory. Add an entry with a short name,
-a description of when to use it, and its content. Edit reads the full entry; Delete asks for
-confirmation. You can also ask an agent to remember a fact for the project.
-
-New threads receive a short memory index on their first message. Agents read relevant entries
-through T3 Code's MCP tools rather than loading every memory into every prompt. Updates are
-available through those tools immediately, but the initial index is not repeated in an existing
-conversation. Memories may become stale, so verify details before using them for consequential work.
-
-Memories stay in the hosting T3 Code database and are shared by the project's threads, including
-threads using worktrees or multiwork copies. A separately registered project or another environment
-has its own memories. Do not store passwords, API keys, or other secrets.
-
 New worktrees check out every file. For a large repository, set `"worktreeSparsePatternsPath"` in
 `t3.json` to a repository-relative file of git sparse-checkout patterns in non-cone syntax. New
 worktrees then check out only the matching files, before any other file is written. Both files are

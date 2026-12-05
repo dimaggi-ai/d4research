@@ -1665,28 +1665,6 @@ export const HandoffContextCompressionSettings = Schema.Struct({
 });
 export type HandoffContextCompressionSettings = typeof HandoffContextCompressionSettings.Type;
 
-const MekoTokenEnvironmentName = TrimmedString.check(
-  Schema.isPattern(/^(?:[A-Za-z_][A-Za-z0-9_]*)?$/),
-);
-const MekoEndpoint = TrimmedString.check(
-  Schema.makeFilter((value) => {
-    if (!value) return true;
-    try {
-      const url = new URL(value);
-      return (
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash &&
-        (url.protocol === "https:" ||
-          (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
-      );
-    } catch {
-      return false;
-    }
-  }),
-);
-
 const DEFAULT_DECISION_MODEL = "openjev-0.1";
 
 /** An empty baseUrl keeps decisions off, so no content leaves until a user names an endpoint. */
@@ -1699,57 +1677,16 @@ export const DecisionSettings = Schema.Struct({
 export type DecisionSettings = typeof DecisionSettings.Type;
 
 export const HandoffSettings = Schema.Struct({
-  memoryBackend: Schema.Literals(["local", "meko", "none"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("local" as const)),
-  ),
-  meko: Schema.Struct({
-    url: MekoEndpoint.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-    tokenEnv: MekoTokenEnvironmentName.pipe(
-      Schema.withDecodingDefault(Effect.succeed("MEKO_API_KEY")),
-    ),
-    datapackId: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-    agentId: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  }).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-
   contextCompression: HandoffContextCompressionSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type HandoffSettings = typeof HandoffSettings.Type;
-export const MekoReceipt = Schema.Struct({
-  status: Schema.Literals([
-    "SUCCESS_WITH_EVIDENCE",
-    "ERROR_TOOL_FAILURE",
-    "ERROR_AUTH_RESTRICTED",
-    "ERROR_TIMEOUT",
-    "ERROR_CONFIGURATION",
-    "ERROR_BUSY",
-  ]),
-  message: Schema.String,
-  timestamp: Schema.String,
-  contentHash: Schema.optionalKey(Schema.String),
-  conversationId: Schema.optionalKey(Schema.String),
-  size: Schema.optionalKey(Schema.Int),
-  threadId: Schema.optionalKey(Schema.String),
-  project: Schema.optionalKey(Schema.String),
-});
-export type MekoReceipt = typeof MekoReceipt.Type;
-export const MekoStatus = Schema.Struct({
-  configured: Schema.Boolean,
-  recent: Schema.Array(MekoReceipt),
-  message: Schema.optionalKey(Schema.String),
-});
-export const MekoReadInput = Schema.Struct({
-  contentHash: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
-  conversationId: TrimmedNonEmptyString,
-  threadId: TrimmedNonEmptyString,
-  project: TrimmedNonEmptyString,
-});
 
 // ── Skills settings ────────────────────────────────────────────────────
 /** Bound the per-turn context tax and keep a malformed settings file finite. */
 export const ENABLED_BY_DEFAULT_SKILL_MAX_COUNT = 12;
-export const ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS = 128;
+const ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS = 128;
 export const ENABLED_SKILL_SESSION_MAX_COUNT = 256;
 
 const EnabledSkillName = TrimmedNonEmptyString.check(
@@ -1841,7 +1778,7 @@ export const STARTER_RESEARCH_SCENARIO: ResearchScenario = {
  * Deep-research configuration. Scenarios each carry a full pipeline; the
  * legacy single-pipeline fields remain decodable so pre-scenario settings
  * files migrate losslessly (readers fold them into a `default` scenario).
- * `bypassCompression`/`shareMemoContext` are global across scenarios.
+ * `bypassCompression` is global across scenarios.
  */
 export const ResearchSettings = Schema.Struct({
   /** Environment-local export destination; empty uses the environment default. */
@@ -1862,8 +1799,6 @@ export const ResearchSettings = Schema.Struct({
    * Research pipelines lose evidence to summarization, so this defaults on.
    */
   bypassCompression: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Inject local shared-memory matches into every delegated request. */
-  shareMemoContext: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type ResearchSettings = typeof ResearchSettings.Type;
 
@@ -1895,74 +1830,6 @@ export type DevSettings = typeof DevSettings.Type;
 export const PipelineTargetPolicy = Schema.Literals(["exact", "labeled-fallback"]);
 export type PipelineTargetPolicy = typeof PipelineTargetPolicy.Type;
 
-// ── Second brain ─────────────────────────────────────────────────────────
-/**
- * A plain-Markdown knowledge folder (AGENTS.md map plus one file per topic)
- * that every provider reaches through the `brain_*` MCP tools. Empty = off.
- */
-const BrainBudget = Schema.Int.check(
-  Schema.isGreaterThanOrEqualTo(0),
-  Schema.isLessThanOrEqualTo(262144),
-);
-const BrainResultLimit = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(50));
-const BrainInterval = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(86400));
-export const SecondBrainInjectionSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  coreBudgetChars: BrainBudget.pipe(Schema.withDecodingDefault(Effect.succeed(8000))),
-  retrievalBudgetChars: BrainBudget.pipe(Schema.withDecodingDefault(Effect.succeed(6000))),
-  retrievalResults: BrainResultLimit.pipe(Schema.withDecodingDefault(Effect.succeed(4))),
-});
-export const SecondBrainEmbeddingSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  model: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("nomic-embed-text"))),
-  baseUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed("http://127.0.0.1:11434"))),
-});
-export const SecondBrainSettings = Schema.Struct({
-  path: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  injection: SecondBrainInjectionSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-  capture: Schema.Literals(["off", "proposals"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("off")),
-  ),
-  captureModel: Schema.optionalKey(TrimmedString),
-  writeMode: Schema.Literals(["review", "direct"]).pipe(
-    Schema.withDecodingDefault(Effect.succeed("review")),
-  ),
-  embeddings: SecondBrainEmbeddingSettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-  generateIndex: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  staleProjectDays: BrainInterval.pipe(Schema.withDecodingDefault(Effect.succeed(30))),
-  reconcileIntervalSeconds: BrainInterval.pipe(Schema.withDecodingDefault(Effect.succeed(300))),
-}).pipe(Schema.withDecodingDefault(Effect.succeed({})));
-export type SecondBrainSettings = typeof SecondBrainSettings.Type;
-
-// ── Memory connector settings ────────────────────────────────────────────
-export const MemoryLocalBackend = Schema.Literals(["builtin", "memo-rest"]);
-export type MemoryLocalBackend = typeof MemoryLocalBackend.Type;
-
-export const MemoryConnectorSettings = Schema.Struct({
-  localEnabled: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
-    Schema.annotateKey({
-      title: "Enable local shared memory",
-      description: "Enable the local shared-memory connector.",
-      providerSettingsForm: { control: "switch" },
-    }),
-  ),
-  /**
-   * Which store backs the local connector. `builtin` is the zero-dependency
-   * SQLite store inside the T3 server; `memo-rest` talks to an external Memo
-   * REST server at `localBaseUrl`.
-   */
-  localBackend: MemoryLocalBackend.pipe(Schema.withDecodingDefault(Effect.succeed("builtin"))),
-  localBaseUrl: TrimmedString.pipe(
-    Schema.withDecodingDefault(Effect.succeed("http://127.0.0.1:8099")),
-    Schema.annotateKey({
-      title: "Memo base URL",
-      description: "Base URL for the external Memo REST server (memo-rest backend only).",
-      providerSettingsForm: { placeholder: "http://127.0.0.1:8099", clearWhenEmpty: "omit" },
-    }),
-  ),
-}).pipe(Schema.withDecodingDefault(Effect.succeed({})));
-export type MemoryConnectorSettings = typeof MemoryConnectorSettings.Type;
 /**
  * How assistant text reaches clients while a turn runs.
  * - `turn`: hold the whole message until the turn finishes or pauses.
@@ -2501,8 +2368,6 @@ export const ServerSettings = Schema.Struct({
   usageLimitSources: Schema.Record(UsageLimitSourceId, UsageLimitSourceConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  memory: MemoryConnectorSettings,
-  secondBrain: SecondBrainSettings,
   almanac: AlmanacSettings,
   handoff: HandoffSettings,
   decision: DecisionSettings,
@@ -2993,13 +2858,6 @@ export const ServerSettingsPatch = Schema.Struct({
       otlpLogsUrl: Schema.optionalKey(TrimmedString),
     }),
   ),
-  memory: Schema.optionalKey(
-    Schema.Struct({
-      localEnabled: Schema.optionalKey(Schema.Boolean),
-      localBackend: Schema.optionalKey(MemoryLocalBackend),
-      localBaseUrl: Schema.optionalKey(TrimmedString),
-    }),
-  ),
   almanac: Schema.optionalKey(
     Schema.Struct({
       command: Schema.optionalKey(TrimmedString),
@@ -3007,32 +2865,6 @@ export const ServerSettingsPatch = Schema.Struct({
       provider: Schema.optionalKey(TrimmedString),
       scope: Schema.optionalKey(TrimmedString),
       profile: Schema.optionalKey(TrimmedString),
-    }),
-  ),
-  secondBrain: Schema.optionalKey(
-    Schema.Struct({
-      path: Schema.optionalKey(TrimmedString),
-      injection: Schema.optionalKey(
-        Schema.Struct({
-          enabled: Schema.optionalKey(Schema.Boolean),
-          coreBudgetChars: Schema.optionalKey(BrainBudget),
-          retrievalBudgetChars: Schema.optionalKey(BrainBudget),
-          retrievalResults: Schema.optionalKey(BrainResultLimit),
-        }),
-      ),
-      capture: Schema.optionalKey(Schema.Literals(["off", "proposals"])),
-      captureModel: Schema.optionalKey(TrimmedString),
-      writeMode: Schema.optionalKey(Schema.Literals(["review", "direct"])),
-      embeddings: Schema.optionalKey(
-        Schema.Struct({
-          enabled: Schema.optionalKey(Schema.Boolean),
-          model: Schema.optionalKey(TrimmedString),
-          baseUrl: Schema.optionalKey(TrimmedString),
-        }),
-      ),
-      generateIndex: Schema.optionalKey(Schema.Boolean),
-      staleProjectDays: Schema.optionalKey(BrainInterval),
-      reconcileIntervalSeconds: Schema.optionalKey(BrainInterval),
     }),
   ),
   decision: Schema.optionalKey(
@@ -3043,16 +2875,6 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   handoff: Schema.optionalKey(
     Schema.Struct({
-      memoryBackend: Schema.optionalKey(Schema.Literals(["local", "meko", "none"])),
-      meko: Schema.optionalKey(
-        Schema.Struct({
-          url: Schema.optionalKey(MekoEndpoint),
-          tokenEnv: Schema.optionalKey(MekoTokenEnvironmentName),
-          datapackId: Schema.optionalKey(TrimmedString),
-          agentId: Schema.optionalKey(TrimmedString),
-        }),
-      ),
-
       contextCompression: Schema.optionalKey(
         Schema.Struct({
           mode: Schema.optionalKey(Schema.Literals(["bounded", "direct", "smart"])),
@@ -3119,7 +2941,6 @@ export const ServerSettingsPatch = Schema.Struct({
         Schema.Array(ResearchPromptFile).check(Schema.isMaxLength(RESEARCH_PROMPT_FILE_MAX_COUNT)),
       ),
       bypassCompression: Schema.optionalKey(Schema.Boolean),
-      shareMemoContext: Schema.optionalKey(Schema.Boolean),
     }),
   ),
   dev: Schema.optionalKey(

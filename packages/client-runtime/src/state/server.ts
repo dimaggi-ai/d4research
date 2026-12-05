@@ -1592,12 +1592,6 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.pipelineResumeRun,
       concurrency: { mode: "singleFlight", key: ({ input }) => String(input.threadId) },
     }),
-    resolveD4AgentMemoryProposal: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:server:resolve-d4-agent-memory-proposal",
-      tag: WS_METHODS.d4AgentResolveMemoryProposal,
-      onSettled: ({ environmentId }, registry) =>
-        Effect.sync(() => registry.refresh(d4AgentState({ environmentId, input: {} }))),
-    }),
     sendD4AgentMessage: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:send-d4-agent-message",
       tag: WS_METHODS.d4AgentSendMessage,

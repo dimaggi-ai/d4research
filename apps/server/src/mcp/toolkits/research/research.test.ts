@@ -1,4 +1,3 @@
-import * as SecondBrainService from "../../../second-brain/SecondBrainService.ts";
 import { describe, expect, it } from "vite-plus/test";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -34,7 +33,6 @@ import * as Cause from "effect/Cause";
 
 import {
   type DelegateThreadSnapshot,
-  buildResearchSharedMemoContext,
   buildDelegateThreadId,
   DELEGATE_RUNTIME_MODE,
   delegateApprovalDecision,
@@ -78,7 +76,6 @@ import { ProviderAdapterRegistryV2 as ProviderAdapterRegistry } from "../../../o
 import { makeLegacyAdapterV2 } from "../../../provider/Layers/LegacyAdapterV2.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
 import { ServerSettingsService } from "../../../serverSettings.ts";
-import { makeConfiguredMemoryConnector } from "../memory/localConnector.ts";
 
 describe("delegate session isolation", () => {
   it("uses unique thread ids even when parallel calls share one clock tick", () => {
@@ -96,33 +93,6 @@ describe("delegate session isolation", () => {
     expect(delegateApprovalDecision("exec_command_approval")).toBe("decline");
     expect(delegateApprovalDecision("file_change_approval")).toBe("decline");
     expect(delegateApprovalDecision("unknown")).toBe("decline");
-  });
-});
-
-describe("research shared Memo context", () => {
-  it("excludes composer attachments by source and text signature", () => {
-    const shared = buildResearchSharedMemoContext([
-      {
-        text: "d4research provider handoff.\nUseful bounded finding.",
-        metadata: { source: "t3research-provider-handoff" },
-      },
-      {
-        text: "d4research Memo attachment chunk.\nSensitive source-labeled text.",
-        metadata: { source: "d4research-composer-attachment:memoattachment0123456789abcdef" },
-      },
-      {
-        text: "d4research Memo attachment manifest.\nSensitive signature-only text.",
-      },
-    ]);
-
-    expect(shared).toContain("Useful bounded finding");
-    expect(shared).not.toContain("Sensitive");
-  });
-
-  it("bounds automatic context with an explicit marker", () => {
-    const shared = buildResearchSharedMemoContext([{ text: "x".repeat(1_000) }], 200);
-    expect(shared).toHaveLength(200);
-    expect(shared).toContain("Shared Memo context truncated at 200 characters");
   });
 });
 
@@ -440,7 +410,6 @@ describe("research delegate handler", () => {
       } as never;
       const settings = {
         ...DEFAULT_SERVER_SETTINGS,
-        research: { ...DEFAULT_SERVER_SETTINGS.research, shareMemoContext: false },
         dev: {
           scenarios: [
             {
@@ -488,16 +457,6 @@ describe("research delegate handler", () => {
         Option.Option<ProjectionThreadCheckpointContext>
       >(Option.some(orchestratorContext));
       const projectionLayer = Layer.mergeAll(
-        Layer.mock(SecondBrainService.SecondBrainService)({
-          buildTurnContext: ({ userText, projectTitle }) =>
-            Effect.succeed({
-              policy: userText === "scopeboundary" && projectTitle ? "Reference policy" : "",
-              core: "scopeboundary project A context is preserved verbatim in both sources",
-              retrieved: "",
-              citations: [],
-            }),
-          markContextDelivered: () => Effect.void,
-        }),
         Layer.mock(ProjectionStoreV2)({
           getThread: () =>
             Ref.get(orchestratorContextRef).pipe(
@@ -575,16 +534,6 @@ describe("research delegate handler", () => {
         Layer.provide(NodeServices.layer),
       );
       const layer = Layer.mergeAll(
-        Layer.mock(SecondBrainService.SecondBrainService)({
-          buildTurnContext: ({ userText, projectTitle }) =>
-            Effect.succeed({
-              policy: userText === "scopeboundary" && projectTitle ? "Reference policy" : "",
-              core: "scopeboundary project A context is preserved verbatim in both sources",
-              retrieved: "",
-              citations: [],
-            }),
-          markContextDelivered: () => Effect.void,
-        }),
         settingsLayer,
         registryLayer,
         ProviderRegistryMock.layer([providerSnapshot]),
@@ -738,57 +687,6 @@ describe("research delegate handler", () => {
       expect(yield* Ref.get(stopped)).toHaveLength(4);
 
       yield* Ref.set(failStart, false);
-      yield* Ref.set(settingsRef, {
-        ...settings,
-        research: { ...settings.research, shareMemoContext: true },
-      });
-      const memory = yield* makeConfiguredMemoryConnector().pipe(Effect.provide(layer));
-      yield* memory.add(
-        "scopeboundary project A context is preserved verbatim in both sources",
-        "test",
-        "Project A",
-      );
-      yield* memory.add("scopeboundary project B private context", "test", "Project B");
-      const scopedMemoryResult = yield* makeResearchDelegateHandler({ pollDelay: Effect.void })({
-        target: "codex:gpt-5.6-sol",
-        prompt: "scopeboundary",
-        pipelineKind: "dev",
-        scenario: "review",
-        step: "memory-scope",
-        visit: 1,
-      }).pipe(
-        Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
-        Effect.provide(layer),
-      );
-      expect(scopedMemoryResult.text).toBe("review verdict: PASS");
-      const scopedTurnInput = (yield* Ref.get(sent)).at(-1) ?? "";
-      expect(scopedTurnInput.split("--- SHARED CONTEXT (local memory, verbatim) ---")[1]).toContain(
-        "scopeboundary project A context is preserved verbatim in both sources",
-      );
-      expect(scopedTurnInput).not.toContain("scopeboundary project B private context");
-      expect(yield* Ref.get(stopped)).toHaveLength(5);
-
-      // A missing authoritative thread→project relation must disable context
-      // injection, not silently widen the same search across every project.
-      yield* Ref.set(orchestratorContextRef, Option.none());
-      const unscopedFallbackResult = yield* makeResearchDelegateHandler({
-        pollDelay: Effect.void,
-      })({
-        target: "codex:gpt-5.6-sol",
-        prompt: "scopeboundary",
-        pipelineKind: "dev",
-        scenario: "review",
-        step: "missing-memory-scope",
-        visit: 1,
-      }).pipe(
-        Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
-        Effect.provide(layer),
-      );
-      expect(unscopedFallbackResult.text).toBe("review verdict: PASS");
-      expect((yield* Ref.get(sent)).at(-1)).toBe("scopeboundary");
-      expect(yield* Ref.get(stopped)).toHaveLength(6);
-      yield* Ref.set(orchestratorContextRef, Option.some(orchestratorContext));
-
       yield* Ref.set(settingsRef, settings);
       yield* Ref.set(failApprovalResponse, true);
       const failedApproval = yield* Effect.exit(
@@ -816,7 +714,7 @@ describe("research delegate handler", () => {
           });
         }
       }
-      expect(yield* Ref.get(stopped)).toHaveLength(7);
+      expect(yield* Ref.get(stopped)).toHaveLength(5);
 
       yield* Ref.set(failApprovalResponse, false);
       yield* Ref.set(failUserInputResponse, true);
@@ -845,7 +743,7 @@ describe("research delegate handler", () => {
           });
         }
       }
-      expect(yield* Ref.get(stopped)).toHaveLength(8);
+      expect(yield* Ref.get(stopped)).toHaveLength(6);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
   });
 });
@@ -937,11 +835,6 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
     respondToUserInput: () => Effect.void,
   } as never;
   const layer = Layer.mergeAll(
-    Layer.mock(SecondBrainService.SecondBrainService)({
-      buildTurnContext: () =>
-        Effect.succeed({ policy: "", core: "", retrieved: "", citations: [] }),
-      markContextDelivered: () => Effect.void,
-    }),
     Layer.succeed(
       ServerSettingsService,
       ServerSettingsService.of({
@@ -949,7 +842,6 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
         ready: Effect.void,
         getSettings: Effect.succeed({
           ...DEFAULT_SERVER_SETTINGS,
-          research: { ...DEFAULT_SERVER_SETTINGS.research, shareMemoContext: false },
         }),
         updateSettings: () => Effect.die("unused"),
         updateProviderInstance: () => Effect.die("unused"),
@@ -1012,31 +904,6 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
 });
 
 describe("inline delegation shares the pipeline delegation budget", () => {
-  it("agent-started delegates never read flat second-brain or shared Memo context", async () => {
-    await Effect.gen(function* () {
-      const harness = yield* makeInlineDelegationHarness();
-      yield* runBoundedDelegation({
-        orchestratorThreadId: ThreadId.make("d4-action:scoped"),
-        runId: "scoped-run",
-        requestedTarget: "codex:gpt-5.6-sol",
-        resolvedTarget: "codex:gpt-5.6-sol",
-        substituted: false,
-        parsedTarget: { instanceId: "codex", model: "gpt-5.6-sol" },
-        prompt: "Scoped question",
-        attachments: [],
-        resolvePromptFile: Effect.succeed(null),
-        shareMemoContext: true,
-        step: "1",
-        visit: 1,
-      }).pipe(
-        Effect.provideService(SecondBrainService.SecondBrainService, {
-          buildTurnContext: () => Effect.die("Flat brain must not run"),
-        } as unknown as SecondBrainService.SecondBrainService["Service"]),
-        Effect.provide(harness.layer),
-      );
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
-  });
-
   it("draws both entry points from one per-run ceiling and one accounting map", async () => {
     await Effect.gen(function* () {
       const harness = yield* makeInlineDelegationHarness();
@@ -1061,7 +928,6 @@ describe("inline delegation shares the pipeline delegation budget", () => {
           prompt: "inline question",
           attachments: [],
           resolvePromptFile: Effect.succeed(null),
-          shareMemoContext: false,
           step: "inline",
           visit: 1,
           pollDelay: Effect.void,
@@ -1097,7 +963,6 @@ describe("inline delegation shares the pipeline delegation budget", () => {
         prompt: "what is in this screenshot?",
         attachments: [attachment],
         resolvePromptFile: Effect.succeed(null),
-        shareMemoContext: false,
         step: "inline",
         visit: 1,
         pollDelay: Effect.void,
@@ -1159,7 +1024,6 @@ const pipelineDelegation = (overrides: { readonly step: string; readonly runId: 
   prompt: `step ${overrides.step}`,
   attachments: [],
   resolvePromptFile: Effect.succeed(null),
-  shareMemoContext: false,
   visit: 1,
   pollDelay: Effect.void,
   ...overrides,

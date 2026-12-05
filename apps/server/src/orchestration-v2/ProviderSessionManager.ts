@@ -4,9 +4,7 @@ import {
   resolveThreadWorkspaces,
   threadWorkspaceInstructions,
 } from "@d4research/shared/threadWorkspaces";
-import * as ProjectMemory from "../project/ProjectMemory.ts";
 import { workspaceInstructions } from "../project/ThreadWorkspaceInstructions.ts";
-import * as SqlClient from "effect/sql/SqlClient";
 import { AgentScope } from "@d4research/shared/AgentScope";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
@@ -486,7 +484,6 @@ export const layerWithOptions = (
         );
       });
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
-      const projectMemorySql = yield* Effect.serviceOption(SqlClient.SqlClient);
       const eventSink = yield* EventSink.EventSinkV2;
       const commandOutput = yield* CommandOutputHub.CommandOutputHub;
       const promptSuggestionStore = yield* SubscriptionRef.make<
@@ -2709,22 +2706,12 @@ export const layerWithOptions = (
                             : [],
                         )
                         .join("\n\n");
-                      const sql = projectMemorySql;
-                      const memory =
-                        options.configureMcp !== false && Option.isSome(sql)
-                          ? ProjectMemory.memoryInstructions(
-                              yield* ProjectMemory.list(input.appThread.projectId).pipe(
-                                Effect.provideService(SqlClient.SqlClient, sql.value),
-                                Effect.orElseSucceed(() => []),
-                              ),
-                            )
-                          : "";
                       return yield* runtime
                         .startTurn({
                           ...input,
                           message: {
                             ...input.message,
-                            text: `${workspaceContext}${guidance ? `\n\n<project-agent-guidance>\n${guidance}\n</project-agent-guidance>` : ""}${memory}${workspaceContext || guidance || memory ? "\n\n" : ""}${input.message.text}`,
+                            text: `${workspaceContext}${guidance ? `\n\n<project-agent-guidance>\n${guidance}\n</project-agent-guidance>` : ""}${workspaceContext || guidance ? "\n\n" : ""}${input.message.text}`,
                           },
                         })
                         .pipe(turnMetrics("send", input.modelSelection.model));

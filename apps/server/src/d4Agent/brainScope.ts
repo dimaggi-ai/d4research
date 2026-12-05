@@ -37,7 +37,6 @@ export function contextScopeHash(context: D4BrainContext, settings: D4AgentSetti
   return sha256Hex(
     JSON.stringify([
       context,
-      settings.brainVaultPath,
       Object.entries(settings.overviewSources)
         .filter(([, mapped]) => mapped === context)
         .sort(([a], [b]) => a.localeCompare(b)),
@@ -62,7 +61,6 @@ export function taskScopeHash(
   return sha256Hex(
     JSON.stringify([
       context,
-      settings.brainVaultPath,
       projectId,
       settings.projectContexts[ProjectId.make(projectId)] ?? null,
       pipelineId ?? null,

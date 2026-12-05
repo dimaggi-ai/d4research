@@ -69,18 +69,6 @@ export function projectBelongsToAgentContext(
   return context === "Global" || mappings[projectId] === context;
 }
 
-export function brainIndexStatus(index: D4AgentState["brainIndexes"][number]): string {
-  if (index.status === "refused")
-    return "Context operation refused; inspect the selected scope configuration.";
-  const status = {
-    ready: "Ready",
-    "not-available": "Not available",
-    "not-indexed": "Not indexed",
-    disabled: "Off",
-  }[index.status];
-  return `${status} · ${index.files} files · Last rebuild: ${index.lastRebuild ?? "Not available"}`;
-}
-
 /** The thread an action acts on, so its card can name and open it. */
 export function actionTargetThread(
   record: Pick<D4AgentActionSummary, "type" | "targetId">,

@@ -26,7 +26,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.d4AgentUndoArchive]: AuthOrchestrationOperateScope,
   [WS_METHODS.d4AgentReviewActionScope]: AuthOrchestrationOperateScope,
   [WS_METHODS.pipelineResumeRun]: AuthOrchestrationOperateScope,
-  [WS_METHODS.d4AgentResolveMemoryProposal]: AuthOrchestrationOperateScope,
   [WS_METHODS.d4AgentSendMessage]: AuthOrchestrationOperateScope,
   [WS_METHODS.d4AgentResolveAction]: AuthOrchestrationOperateScope,
   [WS_METHODS.d4AgentClaimSystemAttention]: AuthOrchestrationReadScope,
@@ -35,10 +34,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.almanacRemember]: AuthSettingsWriteScope,
   [WS_METHODS.almanacUpdate]: AuthSettingsWriteScope,
   [WS_METHODS.almanacForget]: AuthSettingsWriteScope,
-  [WS_METHODS.secondBrainAcceptProposal]: AuthSettingsWriteScope,
-  [WS_METHODS.secondBrainRejectProposal]: AuthSettingsWriteScope,
-  [WS_METHODS.secondBrainReindex]: AuthSettingsWriteScope,
-  [WS_METHODS.secondBrainRegenerateIndex]: AuthSettingsWriteScope,
 
   [WS_METHODS.peerThreadsRequest]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,

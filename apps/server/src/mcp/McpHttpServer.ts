@@ -4,10 +4,6 @@ import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
 import { isAllowedAgentMcpRequest } from "../d4Agent/policy.ts";
 import { D4AgentToolkit } from "./toolkits/d4Agent/tools.ts";
 import * as D4AgentHandlers from "./toolkits/d4Agent/handlers.ts";
-import {
-  MemoryToolkit as ProjectMemoryToolkit,
-  MemoryHandlersLive as ProjectMemoryHandlersLive,
-} from "./toolkits/memory.ts";
 import { WorkspaceToolkit, WorkspaceHandlersLive } from "./toolkits/workspace.ts";
 import { PeersToolkit, PeersHandlersLive } from "./toolkits/peers.ts";
 import * as Cache from "effect/Cache";
@@ -87,10 +83,6 @@ import {
 } from "./toolkits/preview/tools.ts";
 import { AlmanacToolkitHandlersLive } from "./toolkits/almanac/handlers.ts";
 import { AlmanacToolkit } from "./toolkits/almanac/tools.ts";
-import { BrainToolkitHandlersLive } from "./toolkits/brain/handlers.ts";
-import { BrainToolkit } from "./toolkits/brain/tools.ts";
-import { MemoryToolkitHandlersLive } from "./toolkits/memory/handlers.ts";
-import { MemoryToolkit } from "./toolkits/memory/tools.ts";
 import { ResearchToolkitHandlersLive } from "./toolkits/research/handlers.ts";
 import { ResearchToolkit } from "./toolkits/research/tools.ts";
 import { SkillsToolkitHandlersLive } from "./toolkits/skills/handlers.ts";
@@ -1121,12 +1113,6 @@ const requestContextToolkitRegistration = <Tools extends Record<string, Tool.Any
     Layer.provide(McpServer.McpServer.layer),
   );
 
-const MemoryToolkitRegistrationLive = requestContextToolkitRegistration(MemoryToolkit).pipe(
-  Layer.provide(MemoryToolkitHandlersLive),
-);
-
-const BrainToolkitRegistrationLive = toolkitRegistration(BrainToolkit, BrainToolkitHandlersLive);
-
 const SkillsToolkitRegistrationLive = requestContextToolkitRegistration(SkillsToolkit).pipe(
   Layer.provide(SkillsToolkitHandlersLive),
 );
@@ -1264,12 +1250,9 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
-  toolkitRegistration(ProjectMemoryToolkit, ProjectMemoryHandlersLive),
   toolkitRegistration(WorkspaceToolkit, WorkspaceHandlersLive),
   toolkitRegistration(PeersToolkit, PeersHandlersLive),
   layerPreviewToolkit,
-  MemoryToolkitRegistrationLive,
-  BrainToolkitRegistrationLive,
   toolkitRegistration(AlmanacToolkit, AlmanacToolkitHandlersLive),
   SkillsToolkitRegistrationLive,
   ResearchToolkitRegistrationLive,

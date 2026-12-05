@@ -1,6 +1,6 @@
 # Handoff Context Compression
 
-Automatic web and desktop handoffs attach a bounded transcript directly to the user's next message. There is no pre-send compression or Memo request. Context is capped at 60,000 characters and reduced further when necessary to fit the 120,000-character message limit. The original task (capped on long threads) and recent messages are retained; omitted history is marked.
+Automatic web and desktop handoffs attach a bounded transcript directly to the user's next message. There is no pre-send compression request. Context is capped at 60,000 characters and reduced further when necessary to fit the 120,000-character message limit. The original task (capped on long threads) and recent messages are retained; omitted history is marked.
 
 ## Non-negotiable thread invariant
 
@@ -39,7 +39,7 @@ No route-owned preparation promise sits between selecting a provider and submitt
 
 - **Auth:** `AuthOrchestrationOperateScope`
 - **Request:** `{ transcript, project?, sourceThreadId?, sourceThreadTitle?, target?, bypassCompression? }`
-- **Response:** `{ ok: true, compressed: string, memoryPersisted: boolean }` — `compressed` falls back to structured truncation when the compressor fails; `memoryPersisted` reports the optional Memo mirror independently.
+- **Response:** `{ ok: true, compressed: string }`. `compressed` falls back to structured truncation when the compressor fails.
 
 **`POST /api/handoff/compress`** — retained for compatibility; compresses without persisting. Same auth scope, request `{ transcript }`.
 
@@ -80,7 +80,7 @@ The summary call goes to the Ollama-compatible gateway at `127.0.0.1:11434` (`/a
 
 ## Client integration
 
-The retained compatibility helper `prepareProviderHandoff` in `apps/web/src/providerHandoff.ts` POSTs the structured transcript to `/api/handoff/prepare` and preserves both the prepared summary and whether Memo persistence was confirmed. `prepareDurableProviderHandoff` owns the complete fallback: on network error, non-ok response, malformed JSON, or an unconfirmed write, it attempts to store the prepared summary when available (or the structured transcript when preparation itself failed) through `persistProviderHandoffMemoryFallback`. A successful prepared summary is still attached even when the optional mirror write fails; only a failed prepare falls back to the structured transcript.
+The retained compatibility helper `prepareProviderHandoff` in `apps/web/src/providerHandoff.ts` POSTs the structured transcript to `/api/handoff/prepare` and returns the prepared summary. `prepareDurableProviderHandoff` returns that summary, or the structured transcript when preparation fails for any reason (network error, non-ok response, or malformed JSON).
 
 `onProviderModelSelect` treats every pick the same way: it writes the selection into the composer draft. `resolveProviderHandoffForSelection` is the single predicate that decides whether a selection would hand off; the composer banner, the released provider lock, and the send path all read it, so they cannot disagree. Releasing `deriveLockedProvider` while a handoff is staged is what lets the composer show and dispatch the target instance in a started chat.
 
@@ -100,7 +100,7 @@ Display follows the same order. `extractUserMessageContexts` (web) and `stripUse
 
 ## Failure modes
 
-Automatic handoffs make no compression or Memo request, so those services cannot delay the switch. An oversized instruction that leaves insufficient space for context is rejected with the draft intact. Provider authentication, connection, and turn-start errors remain explicit failures. The retained preparation endpoints still use bounded compression and optional Memo fallback for older clients.
+Automatic handoffs make no compression request, so that service cannot delay the switch. An oversized instruction that leaves insufficient space for context is rejected with the draft intact. Provider authentication, connection, and turn-start errors remain explicit failures. The retained preparation endpoints still use bounded compression for older clients.
 
 A staged target can go unavailable while it waits for the next send. The dispatch is safe on its own — the lock is restored, the composer substitutes the running instance, and the message goes out on the source provider with no unprepared switch — but silence there would let the banner's promise and the send's behavior diverge. So the banner is driven by the **raw draft pick**, not the composer's substituted selection, and an `unavailable` resolution keeps it on screen in a warning state: _“Handoff to … paused — provider unavailable. Messages continue on … until it returns, or cancel the switch.”_ Cancel still works, and the switch resumes by itself once the target reports ready. `applyStagedProviderHandoff` keeps refusing an `unavailable` target as defence in depth, for any future path that reaches dispatch without the substitution.
 

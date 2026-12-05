@@ -8,7 +8,6 @@ import {
   systemCheckLabel,
   systemCheckStatus,
   agentUnavailableMessage,
-  brainIndexStatus,
 } from "../agent/d4AgentPresentation";
 import { D4_BRAIN_CONTEXTS, type EnvironmentId, type ServerSettings } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -141,7 +140,7 @@ export function D4AgentControls({
           ))}
         <SettingsRow
           title="Permission level"
-          description="Read-only observes. Ask requires approval for each action. Act sets reminders, submits memory proposals for review, and asks CTO questions when enabled for the selected context."
+          description="Read-only observes. Ask requires approval for each action. Act sets reminders and asks CTO questions when enabled for the selected context."
           control={
             <select
               aria-label="Agent permission level"
@@ -472,88 +471,25 @@ export function D4AgentControls({
                     ))}
                   </>
                 ) : null}
-                {server.id === "memory" || server.id === "cto" ? (
-                  <>
-                    {(server.id === "memory"
-                      ? (["brainVaultPath", "embeddingBaseUrl", "embeddingModel"] as const)
-                      : (["ctoBaseUrl"] as const)
-                    ).map((field) => {
-                      const title = {
-                        brainVaultPath: "Brain vault path",
-                        embeddingBaseUrl: "Embedding base URL",
-                        embeddingModel: "Embedding model",
-                        ctoBaseUrl: "CTO base URL",
-                      }[field];
-                      const inherits = field === "embeddingBaseUrl" || field === "embeddingModel";
-                      return (
-                        <SettingsRow
-                          key={field}
-                          title={title}
-                          description={
-                            inherits
-                              ? "Leave blank to use the Second Brain embedding setting."
-                              : undefined
-                          }
-                          control={
-                            <div className="w-72 max-w-full">
-                              <Input
-                                aria-label={title}
-                                key={agent[field] ?? ""}
-                                defaultValue={agent[field] ?? ""}
-                                disabled={disabled}
-                                placeholder={inherits ? "Inherit from Second Brain" : undefined}
-                                onBlur={(event) => {
-                                  const value = event.target.value.trim();
-                                  if (value !== (agent[field] ?? ""))
-                                    void writeAgent({ [field]: inherits && !value ? null : value });
-                                }}
-                              />
-                            </div>
-                          }
-                        />
-                      );
-                    })}
-                  </>
-                ) : null}
-                {server.id === "memory" ? (
-                  <>
-                    <SettingsRow
-                      title="Brain embeddings"
-                      control={
-                        <Switch
-                          aria-label="Brain embeddings"
-                          checked={agent.embeddingsEnabled}
+                {server.id === "cto" ? (
+                  <SettingsRow
+                    title="CTO base URL"
+                    control={
+                      <div className="w-72 max-w-full">
+                        <Input
+                          aria-label="CTO base URL"
+                          key={agent.ctoBaseUrl ?? ""}
+                          defaultValue={agent.ctoBaseUrl ?? ""}
                           disabled={disabled}
-                          onCheckedChange={(enabled) =>
-                            void writeAgent({ embeddingsEnabled: Boolean(enabled) })
-                          }
+                          onBlur={(event) => {
+                            const value = event.target.value.trim();
+                            if (value !== (agent.ctoBaseUrl ?? ""))
+                              void writeAgent({ ctoBaseUrl: value });
+                          }}
                         />
-                      }
-                    />
-                    {D4_BRAIN_CONTEXTS.map((context) => {
-                      const index = state.data?.brainIndexes.find(
-                        (item) => item.context === context,
-                      );
-                      return (
-                        <SettingsRow
-                          key={context}
-                          title={`Brain index · ${context}`}
-                          control={
-                            <span className="text-sm text-muted-foreground">
-                              {brainIndexStatus(
-                                index ?? {
-                                  context,
-                                  status: "not-available",
-                                  files: 0,
-                                  lastRebuild: null,
-                                },
-                              )}
-                            </span>
-                          }
-                        />
-                      );
-                    })}
-                  </>
+                      </div>
+                    }
+                  />
                 ) : null}
                 {server.id === "toolGuard" ? (
                   <>

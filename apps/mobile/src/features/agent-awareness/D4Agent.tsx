@@ -1,6 +1,5 @@
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import * as Clipboard from "expo-clipboard";
 import * as Effect from "effect/Effect";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
 import { environmentThreadShells } from "../../state/threads";
@@ -217,16 +216,11 @@ function D4AgentPanelContent({
   threadId: ThreadId;
 }) {
   const query = useD4AgentState(environmentId);
-  const resolveProposal = useAtomCommand(serverEnvironment.resolveD4AgentMemoryProposal);
-  const canResolveProposal = useAtomValue(
-    serverEnvironment.resolveD4AgentMemoryProposal.permissionAtom(environmentId),
-  );
   const resolve = useAtomCommand(serverEnvironment.resolveD4AgentAction);
   const allowed = useAtomValue(
     serverEnvironment.resolveD4AgentAction.permissionAtom(environmentId),
   );
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
   const resolving = useRef(false);
   const [decisionState, setDecisionState] = useState<{
     id: string;
@@ -238,20 +232,11 @@ function D4AgentPanelContent({
   const { height: windowHeight } = useWindowDimensions();
   const state = query.data;
   if (!state || state.threadId !== threadId) return null;
-  const proposals = (state.memoryProposals ?? []).filter(
-    (proposal) => proposal.context === state.brainContext,
-  );
-  const shownPendingProposals = proposals.filter(
-    (proposal) => proposal.status === "pending",
-  ).length;
-  const pendingProposals = Math.max(state.memoryProposalCount ?? 0, shownPendingProposals);
   const hasContent =
     (state.reminders ?? []).length > 0 ||
     state.actionLog.length > 0 ||
     !state.modelAvailable ||
-    proposals.some((proposal) => proposal.status !== "rejected") ||
-    (state.otherContextProposalCounts ?? []).length > 0 ||
-    Boolean(query.error || actionError || decisionState?.error);
+    Boolean(query.error || decisionState?.error);
   if (!hasContent) return null;
   return (
     <View
@@ -317,78 +302,6 @@ function D4AgentPanelContent({
             {agentUnavailableMessage(state.unavailableReason)}
           </Text>
         ) : null}
-        {proposals.some((proposal) => proposal.status !== "rejected") ? (
-          <View className="gap-2 py-2">
-            <Text className="font-t3-semibold text-foreground">
-              Memory proposals · {pendingProposals} pending
-            </Text>
-            {pendingProposals > shownPendingProposals ? (
-              <Text className="text-xs text-foreground-muted">
-                Showing the oldest {shownPendingProposals}. Review them to see the rest.
-              </Text>
-            ) : null}
-            {proposals
-              .filter((proposal) => proposal.status !== "rejected")
-              .map((proposal) => (
-                <View key={proposal.id} className="gap-2 rounded border border-border p-2">
-                  <Text className="text-xs text-foreground-muted">
-                    {proposal.context} · {proposal.createdAt ?? "Creation time unavailable"} ·{" "}
-                    {proposal.status}
-                  </Text>
-                  <Text selectable className="text-sm text-foreground">
-                    {proposal.text}
-                  </Text>
-                  {proposal.status === "pending" ? (
-                    <View className="flex-row gap-4">
-                      {[true, false].map((approve) => (
-                        <Pressable
-                          key={String(approve)}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: !canResolveProposal || busy }}
-                          disabled={!canResolveProposal || busy}
-                          onPress={async () => {
-                            setBusy(true);
-                            setActionError(null);
-                            await resolveProposal({
-                              environmentId,
-                              input: { proposalId: proposal.id, approve },
-                            })
-                              .then((result) => {
-                                if (result._tag === "Failure")
-                                  setActionError("Could not review this memory proposal.");
-                                query.refresh();
-                              })
-                              .catch(() => setActionError("Could not review this memory proposal."))
-                              .finally(() => setBusy(false));
-                          }}
-                        >
-                          <Text className="text-accent">{approve ? "Approve" : "Reject"}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ) : proposal.status === "approved" ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        void Clipboard.setStringAsync(proposal.text).catch(() =>
-                          setActionError(
-                            "Could not copy this memory proposal. Select the text to copy it.",
-                          ),
-                        );
-                      }}
-                    >
-                      <Text className="text-accent">Copy text</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ))}
-          </View>
-        ) : null}
-        {(state.otherContextProposalCounts ?? []).map(({ context, count }) => (
-          <Text key={context} className="text-xs text-foreground-muted">
-            Pending memory proposals · {context}: {count}
-          </Text>
-        ))}
         {state.actionLog
           .filter((record) => record.status === "pending")
           .map((record) => (
@@ -432,7 +345,6 @@ function D4AgentPanelContent({
             />
           ))}
         {query.error ? <Text accessibilityRole="alert">{query.error}</Text> : null}
-        {actionError ? <Text accessibilityRole="alert">{actionError}</Text> : null}
         {decisionState?.error &&
         !state.actionLog.some(
           (record) => record.id === decisionState.id && record.status === "pending",

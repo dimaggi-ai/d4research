@@ -105,6 +105,7 @@ import Migration0117 from "./Migrations/102_ThreadItemCounts.ts";
 import Migration0118 from "./Migrations/103_IssueTrackerAdditionalScopes.ts";
 import Migration0119 from "./Migrations/104_ProjectionProjectsTrackedFolders.ts";
 import Migration0120 from "./Migrations/105_TaskFolders.ts";
+import Migration0121 from "./Migrations/106_DropProjectMemories.ts";
 
 import Migration0075 from "./Migrations/075_ScheduledTaskRunCorrelation.ts";
 // Migrations from the upstream and pilshchikov fork histories that d4research
@@ -253,6 +254,7 @@ export const migrationEntries = [
   [118, "IssueTrackerAdditionalScopes", Migration0118],
   [119, "ProjectionProjectsTrackedFolders", Migration0119],
   [120, "TaskFolders", Migration0120],
+  [121, "DropProjectMemories", Migration0121],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

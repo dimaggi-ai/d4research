@@ -293,7 +293,6 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           rootNode,
           checkpointScopeId: scopeId,
           nextOrdinal: 1,
-          shareMemoContext: false,
           providers: [
             {
               instanceId: providerInstanceId,

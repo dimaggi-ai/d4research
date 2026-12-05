@@ -22,7 +22,6 @@ export const REACT_COMPILER_FORK_EXCEPTIONS = [
   "apps/web/src/components/files/projectFilesQueryState.ts",
   "apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx",
   "apps/web/src/components/settings/ChatCustomWidthControl.tsx",
-  "apps/web/src/components/settings/ProjectMemorySettings.tsx",
   "apps/web/src/components/sidebar/ProjectRail.tsx",
   "apps/web/src/components/sidebar/ResumeSessionsSection.tsx",
   "apps/web/src/components/sidebar/useSidebarProjectGroups.ts",

@@ -1,18 +1,13 @@
 // @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalConsole:off
-import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
-import * as NodePath from "node:path";
-import { afterAll, describe, expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import { compressHandoffContextLocal } from "./handoffCompression.ts";
-import { buildHandoffMemoryText, resolveHandoffPreparePlan } from "./http.ts";
-import { makeBuiltinMemoryConnector } from "./mcp/toolkits/memory/builtinStore.ts";
+import { resolveHandoffPreparePlan } from "./http.ts";
 
 /**
- * QA for the research handoff path: the bypass plan, the local small-model
- * compression it replaces, and the memory round-trip a handoff performs. The
- * Live compression is opt-in. When enabled, unavailable prerequisites and
+ * QA for the research handoff path: the bypass plan and the local small-model
+ * compression it replaces. Live compression is opt-in. When enabled, unavailable prerequisites and
  * transcript fallback fail the probe instead of masquerading as model output.
  */
 const OLLAMA_URL = "http://127.0.0.1:11434";
@@ -68,30 +63,6 @@ describe("handoff compression bypass", () => {
       "passthrough",
     );
   });
-});
-
-describe("handoff memory round-trip (builtin store)", () => {
-  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-handoff-qa-"));
-  afterAll(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
-
-  it.effect("a stored handoff is findable by the terms a later agent would search", () =>
-    Effect.gen(function* () {
-      const connector = makeBuiltinMemoryConnector(NodePath.join(dir, "memory.sqlite"));
-      const text = buildHandoffMemoryText({
-        summary: SAMPLE_TRANSCRIPT,
-        sourceThreadId: "qa-thread-1",
-        sourceThreadTitle: "Memory backend research",
-        target: { instanceId: "claudeAgent", model: "claude-fable-5" },
-      });
-      const stored = yield* connector.add(text, "t3research-provider-handoff", "t3code");
-      expect(stored.ok).toBe(true);
-      const found = yield* connector.search("FTS5 handoff context", 3, "t3code");
-      expect(found.results.length).toBeGreaterThan(0);
-      expect(found.results[0]?.text).toContain("Memory backend research");
-      // The transcript itself crossed as-is — evidence must survive verbatim.
-      expect(found.results[0]?.text).toContain("BM25 ranking");
-    }),
-  );
 });
 
 describe.skipIf(process.env.T3_HANDOFF_COMPRESSION_QA !== "1")(

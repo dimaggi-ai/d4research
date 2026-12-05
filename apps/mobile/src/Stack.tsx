@@ -1,7 +1,7 @@
 import { AgentMonitorNotifications } from "./features/agent-awareness/AgentMonitorNotifications";
 import { SystemMonitorNotifications } from "./features/agent-awareness/SystemMonitorNotifications";
 import { SettingsDecisionsRouteScreen } from "./features/settings/SettingsDecisionsRouteScreen";
-import { SettingsSecondBrainRouteScreen } from "./features/settings/SettingsSecondBrainRouteScreen";
+import { SettingsMemoryRouteScreen } from "./features/settings/SettingsMemoryRouteScreen";
 import { LocalDevelopmentScreen } from "./features/local-development/LocalDevelopmentScreen";
 import { useAgentNotificationNavigation } from "./features/agent-awareness/notificationNavigation";
 import { useAppShortcuts } from "./features/shortcuts/useAppShortcuts";
@@ -179,7 +179,7 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   SettingsIssueTracker: msg("Issue tracker"),
   SettingsEnvironmentAgentBehavior: msg("Threads"),
   SettingsWorktrees: msg("Worktrees"),
-  SettingsSecondBrain: "Memory",
+  SettingsMemory: "Memory",
   SettingsDecisions: "Decisions",
   LocalDevelopment: "Local development",
   SettingsLabs: msg("Labs"),
@@ -284,9 +284,9 @@ const SETTINGS_SCREENS = {
     linking: "settings/worktrees",
     options: settingsPage(),
   }),
-  SettingsSecondBrain: createNativeStackScreen({
-    screen: SettingsSecondBrainRouteScreen,
-    linking: "second-brain",
+  SettingsMemory: createNativeStackScreen({
+    screen: SettingsMemoryRouteScreen,
+    linking: "memory",
     options: settingsPage(),
   }),
   SettingsDecisions: createNativeStackScreen({

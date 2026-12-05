@@ -100,7 +100,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/about": InfoIcon,
   "/settings/archived": ArchiveIcon,
   "/settings/research": TelescopeIcon,
-  "/settings/second-brain": BrainIcon,
+  "/settings/memory": BrainIcon,
   "/settings/dev-pipelines": BracesIcon,
   "/settings/tool-guard": ShieldCheckIcon,
   "/settings/skills": BookOpenIcon,

@@ -9,7 +9,7 @@ import {
 
 const D4_SETTINGS_SCREENS = [
   "/settings/research",
-  "/settings/second-brain",
+  "/settings/memory",
   "/settings/dev-pipelines",
   "/settings/skills",
   "/settings/tool-guard",

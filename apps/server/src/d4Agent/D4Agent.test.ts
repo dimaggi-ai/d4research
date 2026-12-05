@@ -45,7 +45,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
-import * as Fiber from "effect/Fiber";
 import * as Context from "effect/Context";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -57,7 +56,6 @@ import { OsReleasePath } from "./hostFacts.ts";
 import * as Store from "./D4AgentStore.ts";
 import { contextScopeHash } from "./brainScope.ts";
 import * as Access from "./D4AgentAccess.ts";
-import { sha256Hex } from "@d4research/shared/hash";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- The fake HTTP server records exactly which CTO endpoints the service requests.
 import * as NodeHttp from "node:http";
 import * as Probe from "./SystemProbe.ts";
@@ -711,73 +709,6 @@ it.effect(
       yield* f.service.switchContext({ context: "Global" });
       assert.equal((yield* f.service.list()).threads.length, 3);
     }),
-);
-
-it.effect.each(["read-only", "ask", "act"] as const)(
-  "memory proposal permission matrix (%s) never changes vault bytes",
-  (mode) =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-memory-action-" });
-        const vault = `${directory}/vault`;
-        yield* fs.makeDirectory(`${vault}/Global`, { recursive: true });
-        const note = "Neutral approved marker";
-        const manifest = JSON.stringify({
-          files: [{ path: "Global/method.md", sha256: sha256Hex(note) }],
-        });
-        yield* fs.writeFileString(`${vault}/Global/method.md`, note);
-        yield* fs.writeFileString(`${vault}/Global/sources.json`, manifest);
-        const f = yield* fixture(
-          mode,
-          true,
-          undefined,
-          `${directory}/state/d4-agent/workspace`,
-          true,
-          { memoryEnabled: true, brainVaultPath: vault },
-        );
-        yield* f.service.switchContext({ context: "YB" });
-        yield* Ref.update(f.agentShell, (shell) =>
-          shell ? { ...shell, activeRunId: RunId.make("proposal-run") } : shell,
-        );
-        const result = yield* Effect.result(
-          f.service.requestAction({
-            type: "memory-propose",
-            context: "YB",
-            text: "Review this neutral method",
-          }),
-        );
-        const database = `${directory}/state/d4-agent/brain/YB.sqlite`;
-        if (mode === "read-only") {
-          assert.equal(result._tag, "Failure");
-          assert.isFalse(yield* fs.exists(database));
-        } else {
-          assert.equal(result._tag, "Success");
-          if (result._tag === "Success") {
-            assert.equal(result.success.status, mode === "ask" ? "pending" : "executed");
-            if (mode === "ask") {
-              assert.isFalse(yield* fs.exists(database));
-              yield* f.service.resolveAction({ actionId: result.success.id, decision: "approve" });
-            }
-            const saved = yield* f.service.getAction({ actionId: result.success.id });
-            assert.deepInclude(saved?.result, { context: "YB", status: "pending" });
-            assert.isTrue(yield* fs.exists(database));
-          }
-        }
-        assert.equal(yield* fs.readFileString(`${vault}/Global/method.md`), note);
-        assert.equal(yield* fs.readFileString(`${vault}/Global/sources.json`), manifest);
-        assert.deepEqual((yield* fs.readDirectory(vault)).sort(), ["Global"]);
-        assert.equal(
-          (yield* Effect.result(f.service.memoryRead({ context: "YB", path: "Global/method.md" })))
-            ._tag,
-          "Failure",
-        );
-        assert.equal(
-          (yield* Effect.result(f.service.memorySearch({ context: "YB", query: "marker" })))._tag,
-          "Failure",
-        );
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect("read-only blocks every action before a side effect", () =>
@@ -2060,93 +1991,41 @@ it.effect.each(["YB", "Dimaggi", "Global"] as const)(
     }),
 );
 
-it.effect(
-  "Global reads and drafts cards for mapped threads while its memory stays Global-only",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-global-read-" });
-        const vault = `${directory}/vault`;
-        for (const [context, relative] of [
-          ["Global", "Global/method.md"],
-          ["Dimaggi", "Dimaggi/State/current.md"],
-        ] as const) {
-          const text = `shared-query ${context} private-marker`;
-          yield* fs.makeDirectory(`${vault}/${relative.slice(0, relative.lastIndexOf("/"))}`, {
-            recursive: true,
-          });
-          yield* fs.writeFileString(`${vault}/${relative}`, text);
-          yield* fs.writeFileString(
-            `${vault}/${context}/${context === "Global" ? "" : "State/"}sources.json`,
-            JSON.stringify({ files: [{ path: relative, sha256: sha256Hex(text) }] }),
-          );
-        }
-        const dimaggi = ProjectId.make("dimaggi");
-        const dimaggiThread = ThreadId.make("dimaggi-thread");
-        const f = yield* fixture(
-          "ask",
-          true,
-          undefined,
-          `${directory}/state/d4-agent/workspace`,
-          true,
-          {
-            memoryEnabled: true,
-            brainVaultPath: vault,
-            projectContexts: { [dimaggi]: "Dimaggi" },
-          },
-        );
-        yield* Ref.set(f.shells, [target, { ...target, id: dimaggiThread, projectId: dimaggi }]);
-        yield* f.service.ensureThread();
-        yield* f.service.readTail(dimaggiThread, 10);
-        assert.equal((yield* Ref.get(f.reads)).snapshots, 1);
-        const dispatched = (yield* Ref.get(f.dispatches)).length;
-        const search = yield* f.service.memorySearch({ context: "Global", query: "shared-query" });
-        assert.include(JSON.stringify(search), "Global private-marker");
-        assert.notInclude(JSON.stringify(search), "Dimaggi private-marker");
-        for (const denied of [
-          f.service.memorySearch({ context: "Dimaggi", query: "shared-query" }),
-          f.service.memoryRead({ context: "Global", path: "Dimaggi/State/current.md" }),
-          f.service.requestAction({ type: "memory-propose", context: "Global", text: "work note" }),
-        ])
-          assert.equal((yield* Effect.result(denied))._tag, "Failure");
-        assert.deepEqual((yield* Ref.get(f.state)).actions, []);
-        // Global may draft a card for a work-context thread; it waits for approval and loads no
-        // Dimaggi memory.
-        yield* f.service.requestAction({ type: "send", threadId: dimaggiThread, text: "Go" });
-        const [card] = (yield* Ref.get(f.state)).actions;
-        assert.equal(card?.status, "pending");
-        assert.equal(card?.context, "Global");
-        assert.include(
-          JSON.stringify(yield* f.service.resolveReference(`[[thread:${dimaggiThread}]]`)),
-          '"kind":"resolved"',
-        );
-        assert.equal((yield* Ref.get(f.dispatches)).length, dispatched);
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect.each(["ask", "act"] as const)(
-  "Global proposals are refused before and after reading thread text (%s)",
-  (mode) =>
+it.effect("Global reads and drafts cards for mapped threads", () =>
+  Effect.scoped(
     Effect.gen(function* () {
-      const f = yield* fixture(mode, true, undefined, "/isolated/d4-agent", true, {
-        memoryEnabled: true,
-      });
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-global-read-" });
+      const dimaggi = ProjectId.make("dimaggi");
+      const dimaggiThread = ThreadId.make("dimaggi-thread");
+      const f = yield* fixture(
+        "ask",
+        true,
+        undefined,
+        `${directory}/state/d4-agent/workspace`,
+        true,
+        {
+          projectContexts: { [dimaggi]: "Dimaggi" },
+        },
+      );
+      yield* Ref.set(f.shells, [target, { ...target, id: dimaggiThread, projectId: dimaggi }]);
       yield* f.service.ensureThread();
-      for (const read of [false, true]) {
-        if (read) yield* f.service.readTail(targetId, 1);
-        const result = yield* Effect.result(
-          f.service.requestAction({
-            type: "memory-propose",
-            context: "Global",
-            text: "thread:target quoted content",
-          }),
-        );
-        assert.equal(result._tag, "Failure");
-        assert.equal((yield* Ref.get(f.state)).actions.length, 0);
-      }
+      yield* f.service.readTail(dimaggiThread, 10);
+      assert.equal((yield* Ref.get(f.reads)).snapshots, 1);
+      const dispatched = (yield* Ref.get(f.dispatches)).length;
+      assert.deepEqual((yield* Ref.get(f.state)).actions, []);
+      // Global may draft a card for a work-context thread; it waits for approval.
+      yield* f.service.requestAction({ type: "send", threadId: dimaggiThread, text: "Go" });
+      const [card] = (yield* Ref.get(f.state)).actions;
+      assert.equal(card?.status, "pending");
+      assert.equal(card?.context, "Global");
+      assert.include(
+        JSON.stringify(yield* f.service.resolveReference(`[[thread:${dimaggiThread}]]`)),
+        '"kind":"resolved"',
+      );
+      assert.equal((yield* Ref.get(f.dispatches)).length, dispatched);
     }),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect("unrelated mapping changes preserve a work session; membership changes rotate it", () =>
@@ -2209,7 +2088,6 @@ it.live.each(["unchanged", "context", "session", "disabled"] as const)(
         const f = yield* fixture("act", true, undefined, `${directory}/d4-agent/workspace`, true, {
           ctoEnabled: true,
           ctoBaseUrl: `http://127.0.0.1:${address.port}`,
-          memoryEnabled: true,
         });
         const identity = yield* f.service.switchContext({ context: "Dimaggi" });
         yield* Ref.update(f.agentShell, (shell) =>
@@ -2227,25 +2105,6 @@ it.live.each(["unchanged", "context", "session", "disabled"] as const)(
         assert.equal(
           (yield* Effect.result(
             f.service.requestAction({ type: "cto-ask", context: "Dimaggi", text: "No duplicate" }),
-          ))._tag,
-          "Failure",
-        );
-        // Independent action budget: a CTO ask does not consume the memory-proposal allowance.
-        assert.equal(
-          (yield* f.service.requestAction({
-            type: "memory-propose",
-            context: "Dimaggi",
-            text: "A scoped proposal",
-          })).status,
-          "executed",
-        );
-        assert.equal(
-          (yield* Effect.result(
-            f.service.requestAction({
-              type: "memory-propose",
-              context: "Dimaggi",
-              text: "Too soon",
-            }),
           ))._tag,
           "Failure",
         );
@@ -2280,144 +2139,6 @@ it.live.each(["unchanged", "context", "session", "disabled"] as const)(
             JSON.stringify(yield* Ref.get(f.sends)),
             "Delayed synthetic CTO answer",
           );
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect("proposal review survives session rotation and exposes only current-context text", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-proposal-review-" });
-      const vault = `${directory}/vault`;
-      yield* fs.makeDirectory(vault);
-      yield* fs.writeFileString(`${vault}/sentinel`, "Never edit fixture vault");
-      const f = yield* fixture(
-        "ask",
-        true,
-        undefined,
-        `${directory}/state/d4-agent/workspace`,
-        true,
-        { memoryEnabled: true, brainVaultPath: vault },
-      );
-      yield* f.service.switchContext({ context: "YB" });
-      for (const text of ["YB proposal approve", "YB proposal reject"]) {
-        const requested = yield* f.service.requestAction({
-          type: "memory-propose",
-          context: "YB",
-          text,
-        });
-        yield* f.service.resolveAction({ actionId: requested.id, decision: "approve" });
-      }
-      const proposals = (yield* f.service.getState()).memoryProposals!;
-      assert.equal(proposals.length, 2);
-      assert.equal((yield* f.service.getState()).memoryProposalCount, 2);
-      yield* f.service.newSession();
-      assert.equal((yield* f.service.getState()).memoryProposals?.length, 2);
-      yield* f.service.switchContext({ context: "Dimaggi" });
-      const foreign = yield* f.service.getState();
-      assert.deepEqual(foreign.memoryProposals, []);
-      assert.deepEqual(foreign.otherContextProposalCounts, [{ context: "YB", count: 2 }]);
-      assert.notInclude(JSON.stringify(foreign), "YB proposal");
-      assert.equal(
-        (yield* Effect.result(
-          f.service.resolveMemoryProposal({ proposalId: proposals[0]!.id, approve: true }),
-        ))._tag,
-        "Failure",
-      );
-      yield* f.service.switchContext({ context: "YB" });
-      yield* f.service.resolveMemoryProposal({ proposalId: proposals[0]!.id, approve: true });
-      const reviewed = yield* f.service.resolveMemoryProposal({
-        proposalId: proposals[1]!.id,
-        approve: false,
-      });
-      assert.equal(reviewed.memoryProposalCount, 0);
-      assert.deepEqual(reviewed.memoryProposals?.map((p) => p.status).sort(), [
-        "approved",
-        "rejected",
-      ]);
-      assert.equal(
-        reviewed.memoryProposals?.find((p) => p.status === "approved")?.text,
-        proposals[0]!.text,
-      );
-      assert.deepEqual(yield* fs.readDirectory(vault), ["sentinel"]);
-      assert.equal(yield* fs.readFileString(`${vault}/sentinel`), "Never edit fixture vault");
-    }),
-  ).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.live(
-  "slow memory embeddings do not hold the agent lock and cannot return across a new session",
-  () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-memory-concurrency-" });
-        const vault = `${directory}/vault`;
-        for (const context of ["Global", "YB"]) {
-          const relative = `${context}/note.md`,
-            text = `${context} synthetic search marker`;
-          yield* fs.makeDirectory(`${vault}/${context}/State`, { recursive: true });
-          yield* fs.writeFileString(`${vault}/${relative}`, text);
-          yield* fs.writeFileString(
-            `${vault}/${context}/${context === "Global" ? "" : "State/"}sources.json`,
-            JSON.stringify({ files: [{ path: relative, sha256: sha256Hex(text) }] }),
-          );
-        }
-        const started = Promise.withResolvers<void>(),
-          release = Promise.withResolvers<void>();
-        const server = yield* Effect.acquireRelease(
-          Effect.promise(
-            () =>
-              new Promise<NodeHttp.Server>((resolve) => {
-                const server = NodeHttp.createServer((request, response) => {
-                  let body = "";
-                  request.on("data", (chunk) => {
-                    body += String(chunk);
-                  });
-                  request.on("end", () => {
-                    started.resolve();
-                    void release.promise.then(() => {
-                      const input = JSON.parse(body).input;
-                      response.end(JSON.stringify({ embeddings: input.map(() => [1, 0]) }));
-                    });
-                  });
-                });
-                server.listen(0, "127.0.0.1", () => resolve(server));
-              }),
-          ),
-          (server) =>
-            Effect.promise(() => {
-              release.resolve();
-              server.closeAllConnections();
-              return new Promise<void>((resolve) => server.close(() => resolve()));
-            }),
-        );
-        const address = server.address();
-        if (!address || typeof address === "string") return yield* Effect.die("No fake address");
-        const f = yield* fixture(
-          "read-only",
-          true,
-          undefined,
-          `${directory}/state/d4-agent/workspace`,
-          true,
-          {
-            memoryEnabled: true,
-            brainVaultPath: vault,
-            embeddingsEnabled: true,
-            embeddingBaseUrl: `http://127.0.0.1:${address.port}`,
-            embeddingModel: "fixture",
-          },
-        );
-        const first = yield* f.service.switchContext({ context: "YB" });
-        const search = yield* f.service
-          .memorySearch({ context: "YB", query: "synthetic" })
-          .pipe(Effect.result, Effect.forkChild);
-        yield* Effect.promise(() => started.promise);
-        const second = yield* f.service.newSession();
-        assert.notEqual(second.threadId, first.threadId);
-        release.resolve();
-        assert.equal((yield* Fiber.join(search))._tag, "Failure");
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
 );

@@ -42,7 +42,7 @@ export type SettingsPath =
   | "/settings/about"
   | "/settings/archived"
   | "/settings/research"
-  | "/settings/second-brain"
+  | "/settings/memory"
   | "/settings/dev-pipelines"
   | "/settings/tool-guard"
   | "/settings/skills";
@@ -124,7 +124,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/voice": msg("Voice"),
   "/settings/archived": msg("Archive"),
   "/settings/research": msg("Research"),
-  "/settings/second-brain": msg("Memory"),
+  "/settings/memory": msg("Memory"),
   "/settings/dev-pipelines": msg("Dev pipelines"),
   "/settings/tool-guard": msg("Tool Guard"),
   "/settings/skills": msg("Skills"),
@@ -174,7 +174,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     heading: msg("Research"),
     paths: [
       "/settings/research",
-      "/settings/second-brain",
+      "/settings/memory",
       "/settings/dev-pipelines",
       "/settings/skills",
       "/settings/tool-guard",
@@ -1572,12 +1572,6 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "handoff",
   },
   {
-    id: "handoff-memory-backend",
-    title: "Meko MCP handoff memory",
-    to: "/settings/general",
-    targetId: "handoff-memory-backend",
-  },
-  {
     id: "research-pipeline",
     title: "Research",
     to: "/settings/research",
@@ -1613,26 +1607,10 @@ export const SETTINGS_SEARCH_ITEMS = [
     targetId: "research-pipeline",
   },
   {
-    id: "research-second-brain",
-    title: "Memory settings",
-    searchTerms: [
-      "second brain",
-      "almanac",
-      "knowledge",
-      "notes",
-      "markdown",
-      "memory",
-      "capture",
-      "embeddings",
-      "index",
-    ],
-    to: "/settings/second-brain",
-  },
-  {
-    id: "second-brain-inbox",
-    title: "Memory review inbox",
-    searchTerms: ["proposals", "accept", "reject", "evidence"],
-    to: "/settings/second-brain",
+    id: "memory-almanac",
+    title: "Almanac",
+    searchTerms: ["memory", "knowledge", "remember", "mcp"],
+    to: "/settings/memory",
   },
   {
     id: "dev-pipelines",
@@ -1703,7 +1681,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/about": null,
   "/settings/archived": "project-defaults",
   "/settings/research": "environment",
-  "/settings/second-brain": "environment",
+  "/settings/memory": "environment",
   "/settings/dev-pipelines": "environment",
   "/settings/tool-guard": "environment",
   "/settings/skills": "environment",
@@ -1713,6 +1691,7 @@ const RENAMED_SETTINGS_PATHS: Readonly<Record<string, SettingsPath>> = {
   "/settings/integrations": "/settings/browser",
   "/settings/storage": "/settings/maintenance",
   "/settings/beta": "/settings/labs",
+  "/settings/second-brain": "/settings/memory",
 };
 const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",

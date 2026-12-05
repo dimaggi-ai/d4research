@@ -6022,12 +6022,8 @@ it.effect.each([true, false])(
         assert.notInclude(prompts[1]!, "/worktrees/backend-audit");
         if (configureMcp) {
           assert.include(prompts[1]!, "thread_workspace_select");
-          assert.include(prompts[1]!, "<project-memory>");
-          assert.include(prompts[1]!, "project_memory_list");
         } else {
           assert.notInclude(prompts[1]!, "thread_workspace_select");
-          assert.notInclude(prompts[1]!, "<project-memory>");
-          assert.notInclude(prompts[1]!, "project_memory_list");
         }
         assert.include(prompts[1]!, "Run backend checks");
         assert.isTrue(prompts[1]!.endsWith("Review"));

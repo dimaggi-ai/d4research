@@ -1,4 +1,3 @@
-import * as SecondBrainService from "../../../second-brain/SecondBrainService.ts";
 import * as Effect from "effect/Effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as FileSystem from "effect/FileSystem";
@@ -49,7 +48,6 @@ export class ResearchDelegateError extends Schema.TaggedError<ResearchDelegateEr
 }
 
 const dependencies = [
-  SecondBrainService.SecondBrainService,
   McpInvocationContext.McpInvocationContext,
   ServerSettingsService,
   ProviderAdapterRegistryV2,

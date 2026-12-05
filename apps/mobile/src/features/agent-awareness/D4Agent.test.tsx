@@ -47,7 +47,6 @@ const mocks = vi.hoisted(() => ({
     _tag: "Success",
     value: { threadId: "new-agent-thread" as ThreadId },
   })),
-  copy: vi.fn(async (_text: string) => undefined),
   openExternal: vi.fn(async () => true),
   newSession: vi.fn(async () => ({
     _tag: "Success",
@@ -57,7 +56,6 @@ const mocks = vi.hoisted(() => ({
   undo: vi.fn(async () => ({ _tag: "Success" })),
   closeSession: vi.fn(async () => ({ _tag: "Success" })),
   updateSettings: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),
-  resolveProposal: vi.fn(async () => ({ _tag: "Success" })),
   navigationProjects: [] as Array<{ id: ProjectId; title: string }>,
   identityAtom: null as unknown,
   configAtom: null as unknown,
@@ -201,7 +199,6 @@ vi.mock("../../state/server", async () => {
       undoD4AgentArchive: { permissionAtom: () => "permission", kind: "undo-archive" },
       closeD4AgentSession: { permissionAtom: () => "permission", kind: "close-session" },
       newD4AgentSession: { permissionAtom: () => "permission", kind: "new-session" },
-      resolveD4AgentMemoryProposal: { permissionAtom: () => "permission", kind: "proposal" },
       switchD4AgentContext: { permissionAtom: () => "permission", kind: "switch" },
       resolveD4AgentAction: { permissionAtom: () => "permission" },
       updateSettings: { permissionAtom: () => "permission", kind: "update-settings" },
@@ -224,9 +221,7 @@ vi.mock("../../state/use-atom-command", () => ({
                 ? mocks.switchContext
                 : command.kind === "new-session"
                   ? mocks.newSession
-                  : command.kind === "proposal"
-                    ? mocks.resolveProposal
-                    : mocks.resolve,
+                  : mocks.resolve,
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (atom: string | null) => ({
@@ -304,7 +299,6 @@ vi.mock("expo-secure-store", () => ({
   getItemAsync: vi.fn(),
   setItemAsync: vi.fn(),
 }));
-vi.mock("expo-clipboard", () => ({ setStringAsync: (text: string) => mocks.copy(text) }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: mocks.openExternal }));
 vi.mock("../../lib/useUniwindTheme", () => ({
   useUniwindTheme: () => new Proxy<Record<string, string>>({}, { get: () => "#222222" }),
@@ -780,8 +774,6 @@ beforeEach(() => {
   mocks.switchContext.mockClear();
   mocks.newSession.mockClear();
   mocks.closeSession.mockClear();
-  mocks.resolveProposal.mockClear();
-  mocks.copy.mockClear();
   mocks.projects = [];
   mocks.projectContexts = {};
   mocks.refresh.mockClear();
@@ -803,11 +795,8 @@ beforeEach(() => {
   mocks.navigate.mockClear();
   mocks.state = {
     brainContext: "Global",
-    brainIndexes: [],
     contextChangedAt: null,
     sessionChangeReason: null,
-    memoryProposals: [],
-    otherContextProposalCounts: [],
     ctoAskInFlight: false,
     threadId,
     projectId: null,
@@ -825,101 +814,6 @@ afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
-});
-
-it("keeps proposal content within the active context and supports approve and reject", async () => {
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "YB",
-    memoryProposals: [
-      {
-        id: "yb-note",
-        context: "YB",
-        text: "Scoped YB proposal",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-      {
-        id: "dimaggi-note",
-        context: "Dimaggi",
-        text: "Hidden Dimaggi proposal",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-    memoryProposalCount: 60,
-    otherContextProposalCounts: [{ context: "Dimaggi", count: 1 }],
-  };
-  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  expect(container.textContent).toContain("Scoped YB proposal");
-  expect(container.textContent).toContain("Memory proposals · 60 pending");
-  expect(container.textContent).toContain("Showing the oldest 1. Review them to see the rest.");
-  expect(container.textContent).toContain("2026-10-24T12:00:00.000Z");
-  expect(container.textContent).toContain("Pending memory proposals · Dimaggi: 1");
-  expect(container.textContent).not.toContain("Hidden Dimaggi proposal");
-  for (const [label, approve] of [
-    ["Approve", true],
-    ["Reject", false],
-  ] as const) {
-    const button = [...container.querySelectorAll("button")].find(
-      (item) => item.textContent === label,
-    )!;
-    await act(async () => button.click());
-    expect(mocks.resolveProposal).toHaveBeenLastCalledWith({
-      environmentId,
-      input: { proposalId: "yb-note", approve },
-    });
-  }
-});
-it("copies approved proposal text without session banners in the header", async () => {
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "Dimaggi",
-    sessionChangeReason: "new-session",
-    ctoAskInFlight: true,
-    memoryProposals: [
-      {
-        id: "approved",
-        context: "Dimaggi",
-        text: "Approved Dimaggi note",
-        status: "approved",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-  };
-  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  expect(container.textContent).not.toContain("New session.");
-  expect(container.textContent).not.toContain("CTO question in progress.");
-  const button = [...container.querySelectorAll("button")].find(
-    (item) => item.textContent === "Copy text",
-  )!;
-  await act(async () => button.click());
-  expect(mocks.copy).toHaveBeenCalledWith("Approved Dimaggi note");
-});
-it("prevents session reset and proposal review without operate permission", async () => {
-  mocks.allowed = false;
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "YB",
-    memoryProposals: [
-      {
-        id: "yb-note",
-        context: "YB",
-        text: "Pending proposal",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-  };
-  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  for (const label of ["Approve", "Reject"]) {
-    const button = [...container.querySelectorAll("button")].find(
-      (item) => item.textContent === label,
-    )!;
-    expect(button.disabled).toBe(true);
-    await act(async () => button.click());
-  }
-  expect(mocks.resolveProposal).not.toHaveBeenCalled();
 });
 
 it("refreshes an open CTO result after completion without collapsing its details", async () => {

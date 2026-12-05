@@ -120,7 +120,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg("restore", { $context: "settings search keyword" }),
     msg("unarchive", { $context: "settings search keyword" }),
   ],
-  SettingsSecondBrain: ["brain", "memory", "almanac", "notes", "capture", "retrieval"],
+  SettingsMemory: ["brain", "memory", "almanac", "knowledge", "remember"],
   SettingsProviderAccounts: [
     msg("provider accounts", { $context: "settings search keyword" }),
     "codex",

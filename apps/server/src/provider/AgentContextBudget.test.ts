@@ -1,10 +1,7 @@
 import * as D4AgentModule from "../d4Agent/D4Agent.ts";
-import * as HandoffMemoryModule from "../handoffMemory.ts";
 import * as ProjectStoreModule from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStoreModule from "../orchestration-v2/ProjectionStore.ts";
 import { ResearchDelegationBudget } from "../mcp/toolkits/research/budget.ts";
-import * as SecondBrainCaptureModule from "../second-brain/SecondBrainCapture.ts";
-import * as SecondBrainServiceModule from "../second-brain/SecondBrainService.ts";
 import { FetchHttpClient } from "effect/http";
 import { PeerThreadMessaging } from "../peers/PeerThreadMessaging.ts";
 import { Peers } from "../peers/Peers.ts";
@@ -115,12 +112,9 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(VcsStatusBroadcaster)({}),
   Layer.mock(AlmanacService)({}),
   Layer.mock(D4AgentModule.D4Agent)({}),
-  Layer.mock(HandoffMemoryModule.HandoffMemory)({}),
   Layer.mock(ProjectStoreModule.ProjectStoreV2)({}),
   Layer.mock(ProjectionStoreModule.ProjectionStoreV2)({}),
   Layer.mock(ResearchDelegationBudget)({}),
-  Layer.mock(SecondBrainCaptureModule.SecondBrainCapture)({}),
-  Layer.mock(SecondBrainServiceModule.SecondBrainService)({}),
   FetchHttpClient.layer,
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 

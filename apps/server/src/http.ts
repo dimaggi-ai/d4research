@@ -1,12 +1,8 @@
-import * as HandoffMemory from "./handoffMemory.ts";
 import { SystemMonitor } from "./resourceTelemetry/SystemMonitor.ts";
-import { MekoReadInput } from "@d4research/contracts/settings";
 import * as Mime from "effect/http/Mime";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS,
   EnvironmentHttpApi,
 } from "@d4research/contracts";
 import { isDevProxiedPath } from "@d4research/shared/devProxy";
@@ -82,15 +78,6 @@ import {
   shareSkillAndRefreshInventory,
   installSkillFromGit,
 } from "./skillsInventory.ts";
-import { makeConfiguredMemoryConnector } from "./mcp/toolkits/memory/localConnector.ts";
-import type { LocalMemoConnector, MemoryConnectorError } from "./mcp/toolkits/memory/connectors.ts";
-import {
-  deleteMemoAttachment,
-  isMemoAttachmentDocumentToken,
-  listMemoAttachments,
-  MEMO_ATTACHMENT_MAX_CHARACTERS,
-  persistMemoAttachment,
-} from "./memoAttachment.ts";
 import { ServerSettingsService } from "./serverSettings.ts";
 import { requestUrl } from "./requestUrl.ts";
 import { summarizeForSpeech, VOICE_SUMMARY_MAX_INPUT_CHARACTERS } from "./voiceSummary.ts";
@@ -102,10 +89,6 @@ const TOOL_GUARD_STATUS_PATH = "/api/tool-guard/status";
 const TOOL_GUARD_POLICY_PATH = "/api/tool-guard/policy";
 const SKILLS_SHARE_PATH = "/api/skills/share";
 const SKILLS_INSTALL_PATH = "/api/skills/install";
-const HANDOFF_MEMORY_PATH = "/api/memory/handoff";
-const MEMO_ATTACHMENT_PATH = "/api/memory/attachment";
-const MEMO_ATTACHMENTS_PATH = "/api/memory/attachments";
-const MEMO_ATTACHMENT_DELETE_PATH = "/api/memory/attachment/delete";
 const HANDOFF_COMPRESS_PATH = "/api/handoff/compress";
 const HANDOFF_PREPARE_PATH = "/api/handoff/prepare";
 const VOICE_SUMMARY_PATH = "/api/voice/summarize";
@@ -116,16 +99,8 @@ const VOICE_SUMMARY_PATH = "/api/voice/summarize";
 export function isJsonObjectRequestBody(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-/**
- * The prepare endpoint accepts a 60k-character transcript. A persisted
- * handoff adds bounded thread, target, and skill metadata, so the fallback
- * Memo endpoint must accept the complete resulting record as well.
- */
-export const MAX_HANDOFF_MEMORY_CHARACTERS = 64_000;
 const MAX_HANDOFF_TRANSCRIPT_CHARACTERS = 60_000;
 
-export const isValidHandoffMemoryText = (text: string): boolean =>
-  text.length > 0 && text.length <= MAX_HANDOFF_MEMORY_CHARACTERS;
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 // Opaque origin blocks cookies, storage and API access while allowing scripts.
@@ -741,249 +716,6 @@ export const makeSkillsInstallRouteLayer = (install: InstallSkillFromGit = insta
   );
 
 export const skillsInstallRouteLayer = makeSkillsInstallRouteLayer();
-export const handoffMemoryRouteLayer = HttpRouter.add(
-  "POST",
-  HANDOFF_MEMORY_PATH,
-  Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    return yield* Effect.gen(function* () {
-      const rawBody = yield* request.json;
-      if (!isJsonObjectRequestBody(rawBody)) {
-        return HttpServerResponse.jsonUnsafe(
-          { ok: false, message: "Request body must be a JSON object." },
-          { status: 400 },
-        );
-      }
-      const body = cast<unknown, { text?: unknown; project?: unknown; threadId?: unknown }>(
-        rawBody,
-      );
-      const text = typeof body.text === "string" ? body.text.trim() : "";
-      const project = typeof body.project === "string" ? body.project.trim() : undefined;
-      if (!isValidHandoffMemoryText(text)) {
-        return HttpServerResponse.jsonUnsafe(
-          {
-            ok: false,
-            message: `Handoff memory must contain 1–${MAX_HANDOFF_MEMORY_CHARACTERS.toLocaleString()} characters.`,
-          },
-          { status: 400 },
-        );
-      }
-      const result = yield* (yield* HandoffMemory.HandoffMemory).save({
-        text,
-        project,
-        threadId: typeof body.threadId === "string" ? body.threadId : undefined,
-      });
-      return HttpServerResponse.jsonUnsafe(result, { headers: { "cache-control": "no-store" } });
-    }).pipe(
-      Effect.orElseSucceed(() =>
-        HttpServerResponse.jsonUnsafe(
-          { ok: false, message: "Local Memo could not store the handoff context." },
-          { status: 503 },
-        ),
-      ),
-    );
-  }).pipe(
-    Effect.catchTags({
-      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-      EnvironmentInternalError: HttpServerRespondable.toResponse,
-      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-    }),
-  ),
-);
-
-const memoAttachmentJson = (body: unknown, status = 200) =>
-  HttpServerResponse.jsonUnsafe(body, {
-    status,
-    headers: { "cache-control": "no-store" },
-  });
-
-const memoConnectorErrorResponse = (error: MemoryConnectorError) =>
-  Effect.succeed(
-    memoAttachmentJson(
-      { ok: false, message: error.message },
-      error.operation === "configure" ? 409 : 503,
-    ),
-  );
-
-export const makeMemoAttachmentRouteLayer = <R>(
-  makeConnector: () => Effect.Effect<LocalMemoConnector, MemoryConnectorError, R>,
-) => {
-  const createRoute = HttpRouter.add(
-    "POST",
-    MEMO_ATTACHMENT_PATH,
-    Effect.gen(function* () {
-      yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      return yield* Effect.gen(function* () {
-        const decoded = yield* request.json.pipe(
-          Effect.map((body) => ({ ok: true as const, body })),
-          Effect.orElseSucceed(() => ({ ok: false as const })),
-        );
-        if (!decoded.ok) {
-          return memoAttachmentJson({ ok: false, message: "Malformed request body." }, 400);
-        }
-        const body = cast<
-          unknown,
-          { documentToken?: unknown; name?: unknown; content?: unknown; project?: unknown }
-        >(decoded.body);
-        const documentToken =
-          typeof body.documentToken === "string" ? body.documentToken.trim() : "";
-        const name = typeof body.name === "string" ? body.name.trim() : "";
-        const content = typeof body.content === "string" ? body.content : "";
-        const project = typeof body.project === "string" ? body.project.trim() : undefined;
-        if (!isMemoAttachmentDocumentToken(documentToken)) {
-          return memoAttachmentJson(
-            { ok: false, message: "Invalid Memo attachment document token." },
-            400,
-          );
-        }
-        if (!name || name.length > 80) {
-          return memoAttachmentJson(
-            { ok: false, message: "Memo attachment name must contain 1-80 characters." },
-            400,
-          );
-        }
-        if (!content || content.length > MEMO_ATTACHMENT_MAX_CHARACTERS) {
-          return memoAttachmentJson(
-            {
-              ok: false,
-              message: `Memo attachment must contain 1-${MEMO_ATTACHMENT_MAX_CHARACTERS.toLocaleString()} characters.`,
-            },
-            400,
-          );
-        }
-        if (project && project.length > 200) {
-          return memoAttachmentJson(
-            { ok: false, message: "Memo attachment project must not exceed 200 characters." },
-            400,
-          );
-        }
-
-        const connector = yield* makeConnector();
-        const stored = yield* persistMemoAttachment({
-          connector,
-          documentToken,
-          name,
-          content,
-          project,
-        });
-        return memoAttachmentJson({ ok: true, ...stored });
-      }).pipe(
-        Effect.catchTags({
-          MemoAttachmentPersistenceError: (error) =>
-            Effect.succeed(memoAttachmentJson({ ok: false, message: error.message }, 503)),
-          MemoryConnectorError: memoConnectorErrorResponse,
-        }),
-        Effect.orElseSucceed(() =>
-          memoAttachmentJson(
-            { ok: false, message: "Local Memo could not store the attachment." },
-            503,
-          ),
-        ),
-      );
-    }).pipe(
-      Effect.catchTags({
-        EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-        EnvironmentInternalError: HttpServerRespondable.toResponse,
-        EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-      }),
-    ),
-  );
-
-  const listRoute = HttpRouter.add(
-    "GET",
-    MEMO_ATTACHMENTS_PATH,
-    Effect.gen(function* () {
-      yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-      return yield* Effect.gen(function* () {
-        const connector = yield* makeConnector();
-        const listed = yield* listMemoAttachments(connector);
-        return memoAttachmentJson({
-          ok: true,
-          backend: listed.supported ? "builtin" : "memo-rest",
-          ...listed,
-        });
-      }).pipe(
-        Effect.catchTags({ MemoryConnectorError: memoConnectorErrorResponse }),
-        Effect.orElseSucceed(() =>
-          memoAttachmentJson(
-            { ok: false, message: "Local Memo could not list stored attachments." },
-            503,
-          ),
-        ),
-      );
-    }).pipe(
-      Effect.catchTags({
-        EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-        EnvironmentInternalError: HttpServerRespondable.toResponse,
-        EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-      }),
-    ),
-  );
-
-  const deleteRoute = HttpRouter.add(
-    "POST",
-    MEMO_ATTACHMENT_DELETE_PATH,
-    Effect.gen(function* () {
-      yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      return yield* Effect.gen(function* () {
-        const decoded = yield* request.json.pipe(
-          Effect.map((body) => ({ ok: true as const, body })),
-          Effect.orElseSucceed(() => ({ ok: false as const })),
-        );
-        if (!decoded.ok) {
-          return memoAttachmentJson({ ok: false, message: "Malformed request body." }, 400);
-        }
-        const body = cast<unknown, { documentToken?: unknown }>(decoded.body);
-        const documentToken =
-          typeof body.documentToken === "string" ? body.documentToken.trim() : "";
-        if (!isMemoAttachmentDocumentToken(documentToken)) {
-          return memoAttachmentJson(
-            { ok: false, message: "Invalid Memo attachment document token." },
-            400,
-          );
-        }
-        const connector = yield* makeConnector();
-        const deleted = yield* deleteMemoAttachment({ connector, documentToken });
-        if (!deleted.supported) {
-          return memoAttachmentJson(
-            {
-              ok: false,
-              supported: false,
-              message:
-                "The configured Memo REST backend cannot delete stored attachments. Remove them in that service.",
-            },
-            501,
-          );
-        }
-        return memoAttachmentJson({ ok: true, ...deleted });
-      }).pipe(
-        Effect.catchTags({ MemoryConnectorError: memoConnectorErrorResponse }),
-        Effect.orElseSucceed(() =>
-          memoAttachmentJson(
-            { ok: false, message: "Local Memo could not delete the attachment." },
-            503,
-          ),
-        ),
-      );
-    }).pipe(
-      Effect.catchTags({
-        EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-        EnvironmentInternalError: HttpServerRespondable.toResponse,
-        EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-      }),
-    ),
-  );
-
-  return Layer.mergeAll(createRoute, listRoute, deleteRoute);
-};
-
-export const memoAttachmentRouteLayer = makeMemoAttachmentRouteLayer(() =>
-  makeConfiguredMemoryConnector(),
-);
-
 export const handoffCompressRouteLayer = HttpRouter.add(
   "POST",
   HANDOFF_COMPRESS_PATH,
@@ -1072,21 +804,6 @@ interface HandoffPrepareBody {
   readonly bypassCompression?: unknown;
 }
 
-export function readHandoffEnabledSkills(value: unknown): ReadonlyArray<string> {
-  if (!Array.isArray(value)) return [];
-  const names: Array<string> = [];
-  const seen = new Set<string>();
-  for (const item of value) {
-    if (typeof item !== "string") continue;
-    const name = item.trim();
-    if (!name || name.length > ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS || seen.has(name)) continue;
-    seen.add(name);
-    names.push(name);
-    if (names.length >= ENABLED_BY_DEFAULT_SKILL_MAX_COUNT) break;
-  }
-  return names;
-}
-
 function readHandoffPrepareTarget(
   target: unknown,
 ): { instanceId: string; model: string } | undefined {
@@ -1130,38 +847,9 @@ export function resolveHandoffPreparePlan(
   return bypassCompression ? "passthrough" : selectHandoffCompressionPlan(compression);
 }
 
-export function buildHandoffMemoryText(input: {
-  readonly summary: string;
-  readonly sourceThreadId?: string | undefined;
-  readonly sourceThreadTitle?: string | undefined;
-  readonly target?: { readonly instanceId: string; readonly model: string } | undefined;
-  readonly enabledSkills?: ReadonlyArray<string> | undefined;
-}): string {
-  const lines: Array<string> = [];
-  if (input.sourceThreadTitle || input.sourceThreadId) {
-    const title = input.sourceThreadTitle || "untitled thread";
-    lines.push(
-      input.sourceThreadId
-        ? `d4research provider handoff from thread ${title} (${input.sourceThreadId}).`
-        : `d4research provider handoff from thread ${title}.`,
-    );
-  } else {
-    lines.push("d4research provider handoff.");
-  }
-  if (input.target) {
-    lines.push(`Receiving agent: ${input.target.instanceId} / ${input.target.model}.`);
-  }
-  if (input.enabledSkills && input.enabledSkills.length > 0) {
-    lines.push(`Configured global and chat skills to preserve: ${input.enabledSkills.join(", ")}.`);
-  }
-  lines.push("Shared context:", input.summary.trim());
-  return lines.join("\n");
-}
-
 // One round-trip for the whole handoff: compresses the transcript per the
 // handoff settings (local Ollama by default, provider session when selected,
-// deterministic truncation as last resort — never an error) and attempts to
-// persist the compressed summary (not the raw transcript) to local Memo.
+// deterministic truncation as last resort — never an error).
 export const voiceSummaryRouteLayer = HttpRouter.add(
   "POST",
   VOICE_SUMMARY_PATH,
@@ -1227,13 +915,9 @@ export const handoffPrepareRouteLayer = HttpRouter.add(
           { status: 400 },
         );
       }
-      const project = typeof body.project === "string" ? body.project.trim() : undefined;
       const sourceThreadId =
         typeof body.sourceThreadId === "string" ? body.sourceThreadId.trim() : undefined;
-      const sourceThreadTitle =
-        typeof body.sourceThreadTitle === "string" ? body.sourceThreadTitle.trim() : undefined;
       const target = readHandoffPrepareTarget(body.target);
-      const enabledSkills = readHandoffEnabledSkills(body.enabledSkills);
 
       const settingsService = yield* ServerSettingsService;
       const settings = yield* settingsService.getSettings;
@@ -1275,31 +959,13 @@ export const handoffPrepareRouteLayer = HttpRouter.add(
         });
       }
 
-      // Persist the compressed summary to local Memo when it is enabled, and
-      // report the result. The client still attaches the summary to the
-      // receiving turn when memoryPersisted is false — Memo is a search
-      // mirror, not a gate on the switch.
-      const persistence = yield* (yield* HandoffMemory.HandoffMemory).save({
-        text: buildHandoffMemoryText({
-          summary: compressed,
-          sourceThreadId,
-          sourceThreadTitle,
-          target,
-          enabledSkills,
-        }),
-        project,
-        threadId: sourceThreadId,
-      });
-      const memoryPersisted = persistence.ok;
-
       yield* Effect.logInfo("handoff.prepare.completed", {
         sourceThreadId,
         target,
-        memoryPersisted,
         contextCharacters: compressed.length,
       });
       return HttpServerResponse.jsonUnsafe(
-        { ok: true, compressed, memoryPersisted },
+        { ok: true, compressed },
         { headers: { "cache-control": "no-store" } },
       );
     }).pipe(
@@ -1693,48 +1359,5 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 export const layerStaticAndDevRoute = Layer.unwrap(
   loadImmutableBuildAssets.pipe(
     Effect.map((assets) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets))),
-  ),
-);
-
-export const mekoHandoffRouteLayer = HttpRouter.add(
-  "POST",
-  "/api/handoff/meko",
-  Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const body = yield* request.json.pipe(
-      Effect.flatMap(
-        Schema.decodeUnknownEffect(
-          Schema.Struct({
-            action: Schema.Literals(["status", "check", "read"]),
-            reference: Schema.optionalKey(MekoReadInput),
-          }),
-        ),
-      ),
-    );
-    const service = yield* HandoffMemory.HandoffMemory;
-    if (body.action === "read" && !body.reference)
-      return HttpServerResponse.jsonUnsafe(
-        { message: "A handoff reference is required." },
-        { status: 400 },
-      );
-    const result =
-      body.action === "status"
-        ? yield* service.status()
-        : body.action === "check"
-          ? yield* service.check
-          : yield* service.read(body.reference!);
-    return HttpServerResponse.jsonUnsafe(result, { headers: { "cache-control": "no-store" } });
-  }).pipe(
-    Effect.catchTags({
-      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-      EnvironmentInternalError: HttpServerRespondable.toResponse,
-      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-    }),
-    Effect.catch(() =>
-      Effect.succeed(
-        HttpServerResponse.jsonUnsafe({ message: "Invalid Meko request." }, { status: 400 }),
-      ),
-    ),
   ),
 );

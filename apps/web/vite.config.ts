@@ -214,7 +214,11 @@ function resolveDevProxyTarget(
   }
 }
 
-const devProxyTarget = resolveDevProxyTarget(process.env.T3CODE_PORT, configuredWsUrl);
+// Tests own their backend. An agent running inside T3 inherits T3CODE_PORT, and proxying would
+// let browser tests register the live server's environment instead of the fake one.
+const devProxyTarget = process.env.VITEST
+  ? undefined
+  : resolveDevProxyTarget(process.env.T3CODE_PORT, configuredWsUrl);
 
 // Brotli quality 5 encodes in hundreds of ms; default quality 11 would replace transfer stalls with encode stalls.
 function devCompressionPlugin(): Plugin {

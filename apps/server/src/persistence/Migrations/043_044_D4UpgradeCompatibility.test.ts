@@ -36,6 +36,7 @@ const upstreamMigrations = [
   [118, "IssueTrackerAdditionalScopes"],
   [119, "ProjectionProjectsTrackedFolders"],
   [120, "TaskFolders"],
+  [121, "DropProjectMemories"],
 ] as const;
 
 const upgradeLayer = it.layer(Layer.mergeAll(NodeSqliteClient.layer({ filename: ":memory:" })));

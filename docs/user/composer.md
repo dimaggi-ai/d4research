@@ -52,37 +52,11 @@ the provider's attachment byte limit; files that cannot be decoded or remain too
 compression are rejected with an explanation.
 
 Pasting a large block of text or dropping a text, source, Markdown, JSON, or log file creates a
-collapsed text attachment. Small attachments travel directly with the message. When the complete
-request approaches the provider's 120,000-character input limit, d4research first saves the whole
-document to the environment's local Memo in 16,000-character chunks. The message then carries a
-compact beginning/end preview plus exact `memory_search` tokens that let the agent retrieve only
-the pieces it needs. Each Memo-backed document can contain up to 2,000,000 characters.
-
-Memo must confirm the write before the draft can be cleared. Normal sends clear optimistically
-during dispatch and restore the draft if the server rejects the turn start; queued sends clear once
-the message is waiting in the thread. If local Memo is disabled, unavailable, or times out, the
-request stays in the composer and Send becomes available again for a retry. A very large
-unsent attachment keeps only a bounded browser-storage preview across a page reload. If the app
-asks for the complete source, remove the stale attachment chip and then reattach the file before
-sending.
-
-Chunk retrieval works when the selected provider receives d4research's memory tools. Other
-providers still see the compact preview, and the full local Memo copy stays available after a
-handoff to a provider with `memory_search`. For workspace files the agent can read directly, an
-`@` mention remains the simplest unabridged option.
-
-Memo-backed attachments use durable local storage. With the built-in SQLite backend, open
-**Settings → Connections → Stored composer documents** to see complete and interrupted writes and
-permanently delete one document's Memo rows. The original message and bounded preview remain in the
-authoritative transcript, but later agents can no longer retrieve deleted chunks. Deletion is
-idempotent, so retrying an already-completed delete is safe.
-
-The external Memo REST contract does not provide list or delete operations. d4research identifies
-that effective backend in Settings and directs you to manage retention in the external service
-instead of pretending its rows were removed. Switching backends hides the other backend's rows; it
-does not delete them. Sequentially reattaching unchanged content with the same name and project
-title reuses the committed document; duplicate copies can still arise across simultaneous sends or
-after a project rename, and deleting that document removes every copy with its exact document key.
+collapsed text attachment that travels with the message. Text longer than 90,000 characters,
+three quarters of the provider's 120,000-character input limit, becomes a file attachment
+instead. A pasted block is saved as `pasted-text.txt`, and the agent receives the file on the
+environment's machine rather than its text in the message. For workspace files the agent can read
+directly, an `@` mention remains the simplest unabridged option.
 
 ## Upload attachments
 

@@ -20,12 +20,6 @@ export const NIA_SERVERS = [
     accessField: "systemProbeEnabled",
   },
   {
-    id: "memory",
-    title: "Memory",
-    description: "Search and index the local brain vault.",
-    accessField: "memoryEnabled",
-  },
-  {
     id: "cto",
     title: "CTO",
     description: "Connect to the CTO service.",

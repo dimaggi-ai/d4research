@@ -1,4 +1,3 @@
-import * as HostProcess from "@d4research/shared/HostProcess";
 import {
   DEFAULT_SERVER_SETTINGS,
   ModelSelection,
@@ -1018,16 +1017,7 @@ const make = Effect.gen(function* () {
             : secret.value,
         redacted: secret.sensitive && secret.kind === "environment" && secret.redacted,
       }));
-      return {
-        ...withSecrets,
-        d4Agent: {
-          ...withSecrets.d4Agent,
-          brainVaultPath:
-            withSecrets.d4Agent.brainVaultPath ||
-            (yield* HostProcess.Environment).D4_AGENT_BRAIN_VAULT_PATH ||
-            "",
-        },
-      };
+      return withSecrets;
     },
   );
 

@@ -112,19 +112,16 @@ describe("buildTraitsTriggerDisplay", () => {
   it.each(["Low", "Medium", "High", "Extra High", "Max", "Ultra"])(
     "preserves %s reasoning with Fast",
     (label) => {
-      for (const provider of ["codex", "claudeAgent", "cursor"]) {
-        expect(
-          buildTraitsTriggerDisplay({
-            provider: ProviderDriverKind.make(provider),
-            descriptors: [
-              { ...EFFORT, options: [{ id: "effort", label }], currentValue: "effort" },
-              fastModeDescriptor(true),
-            ],
-            primarySelectDescriptorId: EFFORT.id,
-            ultrathinkPromptControlled: false,
-          }),
-        ).toEqual({ label: `${label} Fast`, speedLabel: "Fast" });
-      }
+      expect(
+        buildTraitsTriggerDisplay({
+          descriptors: [
+            { ...EFFORT, options: [{ id: "effort", label }], currentValue: "effort" },
+            fastModeDescriptor(true),
+          ],
+          primarySelectDescriptorId: EFFORT.id,
+          ultrathinkPromptControlled: false,
+        }),
+      ).toEqual({ label: `${label} Fast`, speedLabel: "Fast", ultracode: false });
     },
   );
 

@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import {
   ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
+  resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type ModelSelection,
   type ServerSettings,
@@ -28,6 +29,7 @@ import {
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { D4AgentControls } from "./D4AgentControls";
 import { Switch } from "../ui/switch";
+import { Button } from "../ui/button";
 import { SettingsRow, SettingsSection, SETTINGS_PICKER_TRIGGER_CLASSNAME } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useScopedSettings } from "./useScopedSettings";
@@ -149,7 +151,7 @@ function AgentMonitorForm() {
       .finally(() => setSaving(false));
   };
   const saveModel = (modelSelection: ModelSelection) => void writeAgent({ modelSelection });
-  const saveTaskModel = (taskModelSelection: ModelSelection) =>
+  const saveTaskModel = (taskModelSelection: ModelSelection | null) =>
     void writeAgent({ taskModelSelection });
   return (
     <>

@@ -572,6 +572,10 @@
       "types": "./src/state/almanac.ts",
       "default": "./src/state/almanac.ts"
     },
+    "./state/storm-gate": {
+      "types": "./src/state/stormGate.ts",
+      "default": "./src/state/stormGate.ts"
+    },
     "./provider-appearance": {
       "types": "./src/providerAppearance.ts",
       "default": "./src/providerAppearance.ts"

@@ -206,9 +206,12 @@ import {
   presentProviderGoal,
 } from "@d4research/client-runtime/state/thread-execution";
 import {
+  getUserQueuedThreadRuns,
+  statusPingDispatchMode,
   threadSteersDuringCompaction,
   threadSupportsProviderHandoff,
 } from "@d4research/client-runtime/state/thread-workflows";
+import { registerThreadStatusPing, THREAD_STATUS_PING_PROMPT } from "./chat/threadStatusPing";
 import { compactionBlocksSteering } from "@d4research/client-runtime/state/composer-dispatch";
 import { resolvePendingHandoff } from "@d4research/client-runtime/handoff";
 import { HandoffRow } from "./chat/V2LifecycleRow";
@@ -10552,7 +10555,6 @@ function ChatViewContent(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
-                                memoAttachmentPersistenceState={memoAttachmentPersistenceState}
                                 activeProjectCwd={activeProject?.workspaceRoot ?? null}
                                 composerPastedContextsRef={composerPastedContextsRef}
                                 composerElementContextsRef={composerElementContextsRef}

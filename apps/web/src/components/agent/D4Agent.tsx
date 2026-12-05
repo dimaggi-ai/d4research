@@ -385,7 +385,7 @@ function D4AgentPanelContent({
                   message: decision === "approve" ? "Approving…" : "Denying…",
                   error: false,
                 });
-                try {
+                await (async () => {
                   const result = await resolve({
                     environmentId,
                     input: { actionId: record.id, decision, ...options },
@@ -399,17 +399,19 @@ function D4AgentPanelContent({
                         }
                       : null,
                   );
-                } catch {
-                  setDecisionState({
-                    id: record.id,
-                    message: d4ActionFailureMessage(null),
-                    error: true,
+                })()
+                  .catch(() => {
+                    setDecisionState({
+                      id: record.id,
+                      message: d4ActionFailureMessage(null),
+                      error: true,
+                    });
+                  })
+                  .finally(() => {
+                    resolving.current = false;
+                    setBusy(null);
+                    query.refresh();
                   });
-                } finally {
-                  resolving.current = false;
-                  setBusy(null);
-                  query.refresh();
-                }
               }}
             />
           ))}

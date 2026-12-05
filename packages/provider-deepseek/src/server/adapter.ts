@@ -162,7 +162,23 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
                     updatedAt: time,
                   };
             if (input.forceNewNativeThread) {
+              // Keep the orchestration ID while clearing durable protocol state as well as memory.
+              yield* journal.read(thread.id).pipe(
+                Effect.flatMap((saved) =>
+                  saved === undefined ? Effect.void : journal.write(thread.id, []),
+                ),
+                Effect.mapError(
+                  (cause) =>
+                    new Adapter.ProviderAdapterEnsureThreadError({
+                      driver: DRIVER,
+                      threadId: input.threadId,
+                      cause,
+                    }),
+                ),
+              );
               history.delete(thread.id);
+              niaHistory.delete(thread.id);
+              derivedNiaHistory.delete(thread.id);
               contexts.delete(thread.id);
               turns.delete(thread.id);
               messages.delete(thread.id);

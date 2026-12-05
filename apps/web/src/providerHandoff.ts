@@ -221,6 +221,27 @@ export function buildProviderHandoffPrompt(input: {
   });
 }
 
+export function buildProviderHandoffMemory(input: {
+  readonly sourceThreadId: ThreadId;
+  readonly sourceThreadTitle: string;
+  readonly summary: string;
+  readonly target: ModelSelection;
+  readonly enabledSkills?: ReadonlyArray<string> | undefined;
+}): string {
+  const enabledSkills = [...new Set(input.enabledSkills ?? [])].filter(
+    (name) => name.trim().length > 0,
+  );
+  return [
+    `d4research provider handoff from thread ${input.sourceThreadTitle} (${input.sourceThreadId}).`,
+    `Receiving agent: ${input.target.instanceId} / ${input.target.model}.`,
+    ...(enabledSkills.length > 0
+      ? [`Configured global and chat skills to preserve: ${enabledSkills.join(", ")}.`]
+      : []),
+    "Shared context:",
+    input.summary.trim(),
+  ].join("\n");
+}
+
 export interface PrepareProviderHandoffInput {
   readonly transcript: string;
   readonly project?: string | undefined;
@@ -233,12 +254,12 @@ export interface PrepareProviderHandoffInput {
    * Research handoffs set this: pipeline evidence must survive verbatim.
    */
   readonly bypassCompression?: boolean | undefined;
-  /** Connected environment that owns this thread. */
+  /** Connected environment that owns this thread and its local Memo. */
   readonly preparedConnection?: PreparedConnection | undefined;
   /**
    * Caller abort for the whole preparation. Firing it stops the in-flight
-   * prepare, so a user can back out of a switch while it is still preparing,
-   * before any receiving turn is dispatched.
+   * prepare and skips the Memo mirror, so a user can back out of a switch while
+   * it is still preparing — before any receiving turn is dispatched.
    */
   readonly signal?: AbortSignal | undefined;
 }
@@ -299,16 +320,19 @@ async function authorizedEnvironmentPost(input: {
 
 /**
  * Single round-trip handoff preparation: the server compresses the transcript
- * per the handoff settings. Returns the summary, or null when preparation
- * failed (callers then fall back to the structured transcript).
+ * per the handoff settings and attempts to persist the summary to local Memo.
+ * Returns both the usable summary and persistence status, or null when
+ * preparation failed (callers then fall back to the structured transcript).
  */
 // Compression is bounded server-side (60 s local, 30 s provider attempt plus
 // cleanup), so a request outliving this is stuck, not slow. The fallback path
 // does not need the source provider.
 export const PROVIDER_HANDOFF_PREPARE_TIMEOUT_MS = 90_000;
+export const PROVIDER_HANDOFF_MEMORY_TIMEOUT_MS = 15_000;
 
 export interface PreparedProviderHandoff {
   readonly summary: string;
+  readonly memoryPersisted: boolean;
 }
 
 export async function prepareProviderHandoff(
@@ -336,10 +360,13 @@ export async function prepareProviderHandoff(
     const result = (await response.json().catch(() => null)) as {
       ok?: unknown;
       compressed?: unknown;
+      memoryPersisted?: unknown;
     } | null;
     if (result?.ok === true && typeof result.compressed === "string") {
       const summary = result.compressed.trim();
-      if (summary) return { summary };
+      if (summary) {
+        return { summary, memoryPersisted: result.memoryPersisted === true };
+      }
     }
     return null;
   } catch {
@@ -352,8 +379,8 @@ export async function prepareProviderHandoff(
 
 /**
  * Handoffs may replace provider sessions, never the visible thread. Attach its
- * authoritative transcript when compression is unavailable so an exhausted
- * provider cannot block the switch.
+ * authoritative transcript when compression or Memo is unavailable so an
+ * exhausted provider cannot block the switch.
  */
 export async function prepareDurableProviderHandoff(
   input: PrepareProviderHandoffInput & {
@@ -363,5 +390,64 @@ export async function prepareDurableProviderHandoff(
   },
 ): Promise<string> {
   const prepared = await prepareProviderHandoff(input);
+  if (prepared?.memoryPersisted === true) return prepared.summary;
+
+  // A caller who aborted the switch does not want the Memo mirror to hold the
+  // send busy for its own timeout — the send is being abandoned anyway.
+  if (input.signal?.aborted) return prepared?.summary ?? input.transcript;
+
+  await persistProviderHandoffMemoryFallback({
+    threadId: input.sourceThreadId,
+    text: buildProviderHandoffMemory({
+      sourceThreadId: ThreadId.make(input.sourceThreadId),
+      sourceThreadTitle: input.sourceThreadTitle,
+      summary: prepared?.summary ?? input.transcript,
+      target: input.target,
+      enabledSkills: input.enabledSkills,
+    }),
+    project: input.project,
+    preparedConnection: input.preparedConnection,
+    signal: input.signal,
+  });
+  // Memo is a local recovery/search mirror, not the transport for the
+  // receiving turn. Use a successfully prepared summary even if its mirror
+  // failed; only preparation failure needs the authoritative transcript.
   return prepared?.summary ?? input.transcript;
+}
+
+/**
+ * Best-effort Memo mirror when preparation failed or did not confirm its own
+ * write. The handoff awaits the bounded attempt, then uses the prepared
+ * summary or directly attached transcript regardless of the mirror result.
+ */
+export async function persistProviderHandoffMemoryFallback(input: {
+  readonly threadId?: string | undefined;
+  readonly text: string;
+  readonly project?: string | undefined;
+  readonly preparedConnection?: PreparedConnection | undefined;
+  readonly signal?: AbortSignal | undefined;
+}): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROVIDER_HANDOFF_MEMORY_TIMEOUT_MS);
+  const onExternalAbort = () => controller.abort();
+  if (input.signal?.aborted) controller.abort();
+  else input.signal?.addEventListener("abort", onExternalAbort, { once: true });
+  try {
+    const { preparedConnection, signal: _signal, ...body } = input;
+    const endpoint = environmentApiUrl("/api/memory/handoff", preparedConnection);
+    if (endpoint === null || preparedConnection === undefined) return false;
+    const response = await authorizedEnvironmentPost({
+      prepared: preparedConnection,
+      endpoint,
+      body,
+      signal: controller.signal,
+    });
+    const result = (await response.json().catch(() => null)) as { ok?: unknown } | null;
+    return response.ok && result?.ok === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    input.signal?.removeEventListener("abort", onExternalAbort);
+  }
 }

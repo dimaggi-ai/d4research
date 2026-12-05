@@ -9,11 +9,14 @@ import { extractTrailingProviderHandoffContext } from "@d4research/shared/provid
 import { vi } from "vite-plus/test";
 
 import {
+  buildProviderHandoffMemory,
   buildImmediateProviderHandoffMessage,
   buildProviderHandoffPrompt,
   buildProviderHandoffTranscript,
   buildStructuredHandoffTranscript,
   isProviderHandoffCandidate,
+  persistProviderHandoffMemoryFallback,
+  PROVIDER_HANDOFF_MEMORY_TIMEOUT_MS,
   prepareDurableProviderHandoff,
   prepareProviderHandoff,
   PROVIDER_HANDOFF_PREPARE_TIMEOUT_MS,
@@ -179,7 +182,7 @@ describe("provider handoff", () => {
 
     await runSameThreadProviderHandoffTransition({
       prepare: async () => {
-        events.push("prepare");
+        events.push("memo");
         return "handoff prompt";
       },
       startReceivingTurn: async (prompt) => {
@@ -187,7 +190,7 @@ describe("provider handoff", () => {
       },
     });
 
-    expect(events).toEqual(["prepare", "start:handoff prompt"]);
+    expect(events).toEqual(["memo", "start:handoff prompt"]);
   });
 
   it("does not stop or mutate the thread when durable preparation fails", async () => {
@@ -195,15 +198,15 @@ describe("provider handoff", () => {
     await expect(
       runSameThreadProviderHandoffTransition({
         prepare: async () => {
-          events.push("prepare-failed");
-          throw new Error("prepare unavailable");
+          events.push("memo-failed");
+          throw new Error("memo unavailable");
         },
         startReceivingTurn: async () => {
           events.push("start");
         },
       }),
-    ).rejects.toThrow("prepare unavailable");
-    expect(events).toEqual(["prepare-failed"]);
+    ).rejects.toThrow("memo unavailable");
+    expect(events).toEqual(["memo-failed"]);
   });
 
   it("does not issue a separate stop or metadata rollback when the atomic turn fails", async () => {
@@ -321,7 +324,7 @@ describe("provider handoff", () => {
     expect(transcript).toHaveLength(8);
   });
 
-  it("tells the receiving provider that handoff context is ready", () => {
+  it("tells the receiving provider that shared Memo context is ready", () => {
     const prompt = buildProviderHandoffPrompt({
       sourceThreadId: ThreadId.make("thread-source"),
       sourceThreadTitle: "Voice integration",
@@ -330,9 +333,10 @@ describe("provider handoff", () => {
       project: "t3code",
       enabledSkills: ["focus-mode", "security-review"],
     });
-    expect(prompt).toContain("Context attached: handoff summary.");
+    expect(prompt).toContain("Context attached: local Memo");
     expect(prompt).toContain("stays in the same d4research chat");
-    expect(prompt).toContain("almanac_recall or almanac_search");
+    expect(prompt).toContain('memory_search with connector="local"');
+    expect(prompt).toContain('project="t3code"');
     expect(prompt).toContain("thread-source");
     expect(prompt).toContain("authoritative conversation history");
     expect(prompt).toContain("Configured global and chat skills: focus-mode, security-review");
@@ -359,6 +363,20 @@ describe("provider handoff", () => {
       prompt.indexOf("resume the deployment immediately"),
     );
     expect(prompt).toMatch(/wait for the user's next instruction\.$/);
+  });
+
+  it("builds a self-contained shared-memory handoff record", () => {
+    const memory = buildProviderHandoffMemory({
+      sourceThreadId: ThreadId.make("thread-source"),
+      sourceThreadTitle: "Voice integration",
+      summary: "Voice is deployed and tests pass.",
+      target: { instanceId: ProviderInstanceId.make("claude"), model: "claude-sonnet" },
+      enabledSkills: ["focus-mode"],
+    });
+    expect(memory).toContain("thread-source");
+    expect(memory).toContain("claude / claude-sonnet");
+    expect(memory).toContain("Voice is deployed and tests pass.");
+    expect(memory).toContain("Configured global and chat skills to preserve: focus-mode");
   });
 
   it("hands cross-agent model selections off after a session starts", () => {
@@ -472,9 +490,10 @@ describe("provider handoff", () => {
     const original = globalThis.fetch;
     globalThis.fetch = () =>
       Promise.resolve(
-        new Response(JSON.stringify({ ok: true, compressed: "must not be trusted" }), {
-          status: 502,
-        }),
+        new Response(
+          JSON.stringify({ ok: true, compressed: "must not be trusted", memoryPersisted: true }),
+          { status: 502 },
+        ),
       );
     try {
       const result = await prepareProviderHandoff({
@@ -487,7 +506,34 @@ describe("provider handoff", () => {
     }
   });
 
-  it("prepare client returns the compressed summary", async () => {
+  it("memo fallback posts to the memory route and reports the outcome", async () => {
+    const original = globalThis.fetch;
+    const calls: Array<string> = [];
+    globalThis.fetch = (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    };
+    try {
+      const stored = await persistProviderHandoffMemoryFallback({
+        text: "ctx",
+        project: "p",
+        preparedConnection: preparedConnection(),
+      });
+      expect(stored).toBe(true);
+      expect(calls).toEqual(["http://localhost/api/memory/handoff"]);
+
+      globalThis.fetch = () => Promise.reject(new Error("offline"));
+      const failed = await persistProviderHandoffMemoryFallback({
+        text: "ctx",
+        preparedConnection: preparedConnection(),
+      });
+      expect(failed).toBe(false);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("prepare client preserves the summary and Memo persistence result", async () => {
     const original = globalThis.fetch;
     const calls: Array<string> = [];
     let postedBody: unknown;
@@ -495,7 +541,10 @@ describe("provider handoff", () => {
       calls.push(String(input));
       postedBody = JSON.parse(String(init?.body));
       return Promise.resolve(
-        new Response(JSON.stringify({ ok: true, compressed: "dense summary" }), { status: 200 }),
+        new Response(
+          JSON.stringify({ ok: true, compressed: "dense summary", memoryPersisted: true }),
+          { status: 200 },
+        ),
       );
     }) as typeof globalThis.fetch;
     try {
@@ -505,7 +554,7 @@ describe("provider handoff", () => {
         enabledSkills: ["focus-mode"],
         preparedConnection: preparedConnection(),
       });
-      expect(result).toEqual({ summary: "dense summary" });
+      expect(result).toEqual({ summary: "dense summary", memoryPersisted: true });
       expect(calls).toEqual(["http://localhost/api/handoff/prepare"]);
       expect(postedBody).toMatchObject({ enabledSkills: ["focus-mode"] });
     } finally {
@@ -513,7 +562,7 @@ describe("provider handoff", () => {
     }
   });
 
-  it("routes handoff preparation to the environment that owns the thread", async () => {
+  it("routes both durable handoff writes to the environment that owns the thread", async () => {
     const original = globalThis.fetch;
     const calls: Array<{
       readonly url: string;
@@ -528,6 +577,11 @@ describe("provider handoff", () => {
       });
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       expect(body).not.toHaveProperty("preparedConnection");
+      if (String(input).endsWith("/api/handoff/prepare")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ ok: true, memoryPersisted: false }), { status: 200 }),
+        );
+      }
       return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
     }) as typeof globalThis.fetch;
     try {
@@ -548,6 +602,11 @@ describe("provider handoff", () => {
           authorization: "Bearer remote-handoff-token",
           credentials: undefined,
         },
+        {
+          url: "http://100.64.0.40:43123/api/memory/handoff",
+          authorization: "Bearer remote-handoff-token",
+          credentials: undefined,
+        },
       ]);
     } finally {
       globalThis.fetch = original;
@@ -560,6 +619,9 @@ describe("provider handoff", () => {
     globalThis.fetch = fetcher;
     try {
       expect(await prepareProviderHandoff({ transcript: "remote transcript" })).toBeNull();
+      expect(await persistProviderHandoffMemoryFallback({ text: "remote handoff memory" })).toBe(
+        false,
+      );
       await expect(
         prepareDurableProviderHandoff({
           transcript: "remote transcript",
@@ -574,7 +636,28 @@ describe("provider handoff", () => {
     }
   });
 
-  it("attaches the prepared summary to the same-thread handoff", async () => {
+  it("preserves a prepared summary when the local Memo write was not confirmed", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ ok: true, compressed: "dense summary", memoryPersisted: false }),
+          { status: 200 },
+        ),
+      );
+    try {
+      expect(
+        await prepareProviderHandoff({
+          transcript: "long transcript",
+          preparedConnection: preparedConnection(),
+        }),
+      ).toEqual({ summary: "dense summary", memoryPersisted: false });
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("uses the Memo fallback before allowing the same-thread handoff to continue", async () => {
     const original = globalThis.fetch;
     const calls: Array<string> = [];
     const bodies: Array<unknown> = [];
@@ -583,9 +666,10 @@ describe("provider handoff", () => {
       bodies.push(JSON.parse(String(init?.body)));
       if (String(input) === "http://localhost/api/handoff/prepare") {
         return Promise.resolve(
-          new Response(JSON.stringify({ ok: true, compressed: "dense summary" }), {
-            status: 200,
-          }),
+          new Response(
+            JSON.stringify({ ok: true, compressed: "dense summary", memoryPersisted: false }),
+            { status: 200 },
+          ),
         );
       }
       return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
@@ -601,10 +685,166 @@ describe("provider handoff", () => {
         preparedConnection: preparedConnection(),
       });
       expect(summary).toBe("dense summary");
-      expect(calls).toEqual(["http://localhost/api/handoff/prepare"]);
+      expect(calls).toEqual([
+        "http://localhost/api/handoff/prepare",
+        "http://localhost/api/memory/handoff",
+      ]);
       expect(bodies[0]).toMatchObject({ enabledSkills: ["focus-mode"] });
+      expect(bodies[1]).toMatchObject({
+        text: expect.stringContaining("Configured global and chat skills to preserve: focus-mode"),
+      });
+      expect((bodies[1] as { text: string }).text).toContain("dense summary");
     } finally {
       globalThis.fetch = original;
+    }
+  });
+
+  it("keeps the handoff working when neither local Memo path can persist context", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = ((input: RequestInfo | URL) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            String(input) === "http://localhost/api/handoff/prepare"
+              ? { ok: true, compressed: "dense summary", memoryPersisted: false }
+              : { ok: false },
+          ),
+          {
+            status: String(input) === "http://localhost/api/handoff/prepare" ? 200 : 503,
+          },
+        ),
+      )) as typeof globalThis.fetch;
+    try {
+      await expect(
+        prepareDurableProviderHandoff({
+          transcript: "authoritative transcript",
+          sourceThreadId: "thread-source",
+          sourceThreadTitle: "One visible thread",
+          target: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+          preparedConnection: preparedConnection(),
+        }),
+      ).resolves.toBe("dense summary");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("cancels a pending Memo fallback without waiting for its deadline", async () => {
+    const original = globalThis.fetch;
+    const controller = new AbortController();
+    let fallbackSignal: AbortSignal | null = null;
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const fetcher = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      if (fetcher.mock.calls.length === 1) {
+        return Promise.resolve(
+          Response.json({ ok: true, compressed: "prepared context", memoryPersisted: false }),
+        );
+      }
+      fallbackSignal = init?.signal ?? null;
+      markStarted();
+      return new Promise<Response>((_resolve, reject) => {
+        fallbackSignal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("Aborted", "AbortError")),
+          { once: true },
+        );
+      });
+    });
+    globalThis.fetch = fetcher as typeof fetch;
+    try {
+      const result = prepareDurableProviderHandoff({
+        transcript: "original context",
+        sourceThreadId: "source",
+        sourceThreadTitle: "Source",
+        target: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+        preparedConnection: preparedConnection(),
+        signal: controller.signal,
+      });
+      await started;
+      controller.abort();
+      expect((fallbackSignal as AbortSignal | null)?.aborted).toBe(true);
+      await expect(result).resolves.toBe("prepared context");
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("does not start a Memo write when already cancelled", async () => {
+    const original = globalThis.fetch;
+    const fetcher = vi.fn();
+    const controller = new AbortController();
+    controller.abort();
+    globalThis.fetch = fetcher;
+    try {
+      await expect(
+        persistProviderHandoffMemoryFallback({
+          text: "context",
+          preparedConnection: preparedConnection(),
+          signal: controller.signal,
+        }),
+      ).resolves.toBe(false);
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+
+  it("removes cancellation listeners after a successful Memo write", async () => {
+    const original = globalThis.fetch;
+    const controller = new AbortController();
+    const remove = vi.spyOn(controller.signal, "removeEventListener");
+    const fetcher = vi.fn(async () => Response.json({ ok: true }));
+    globalThis.fetch = fetcher;
+    try {
+      await expect(
+        persistProviderHandoffMemoryFallback({
+          text: "context",
+          threadId: "test-thread",
+          preparedConnection: preparedConnection(),
+          signal: controller.signal,
+        }),
+      ).resolves.toBe(true);
+      expect(remove).toHaveBeenCalledWith("abort", expect.any(Function));
+      const init = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+      expect(JSON.parse(String(init[1].body))).toEqual({
+        text: "context",
+        threadId: "test-thread",
+      });
+    } finally {
+      remove.mockRestore();
+      globalThis.fetch = original;
+    }
+  });
+
+  it("aborts a stuck fallback write at its own bounded deadline", async () => {
+    vi.useFakeTimers();
+    const original = globalThis.fetch;
+    let requestSignal: AbortSignal | undefined;
+    globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => {
+      requestSignal = init?.signal instanceof AbortSignal ? init.signal : undefined;
+      return new Promise<Response>((_resolve, reject) => {
+        requestSignal?.addEventListener("abort", () => {
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      });
+    }) as typeof globalThis.fetch;
+    try {
+      const result = persistProviderHandoffMemoryFallback({
+        text: "context",
+        preparedConnection: preparedConnection(),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(requestSignal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(PROVIDER_HANDOFF_MEMORY_TIMEOUT_MS);
+      await expect(result).resolves.toBe(false);
+      expect(requestSignal?.aborted).toBe(true);
+    } finally {
+      globalThis.fetch = original;
+      vi.useRealTimers();
     }
   });
 

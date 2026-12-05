@@ -108,6 +108,7 @@ import {
   ComposerDictationToolbar,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
+import { PromptTidyAction, usePromptTidy } from "../prompt-tidy/PromptTidyAction";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import {
   rememberModelOptions,
@@ -438,6 +439,11 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
   // Content lives under the edit's own draft while a queued message is open;
   // the owner key still identifies this composer for settings and dictation.
   const composerDraftKey = props.draftKey ?? composerOwnerKey;
+  const promptTidy = usePromptTidy(
+    composerDraftKey,
+    props.draftMessage,
+    props.onChangeDraftMessage,
+  );
   const openDraftDocument = (attachment: ComposerDocumentAttachment) => {
     Keyboard.dismiss();
     navigation.navigate("ThreadAttachment", {
@@ -1107,6 +1113,16 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
                   </View>
                 )}
                 <View className="shrink-0 flex-row items-center">
+                  {promptTidy.visible &&
+                  !isVoiceInputPresented &&
+                  (promptTidy.canUndo || props.draftMessage.trim().length > 0) ? (
+                    <PromptTidyAction
+                      busy={promptTidy.busy}
+                      canUndo={promptTidy.canUndo}
+                      onTidy={() => void promptTidy.tidy()}
+                      onUndo={promptTidy.undo}
+                    />
+                  ) : null}
                   <ComposerDictationPrimaryAction
                     state={voiceInput.state}
                     presentation={voicePresentation}

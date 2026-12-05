@@ -1,0 +1,114 @@
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult } from "effect/unstable/reactivity";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Alert, Pressable, View } from "react-native";
+
+import { SymbolView } from "../../components/AppSymbol";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { respondWithOnDeviceModel, usePromptTidyAvailability } from "./nativePromptTidy";
+import { PROMPT_TIDY_MAX_CHARS, tidyPrompt } from "./promptTidy";
+
+/**
+ * Tidies the composer draft in place with the on-device model. The rewrite
+ * lands in the draft for review before sending, and Undo restores the original
+ * until the draft is edited, sent, or swapped for another one.
+ */
+export function usePromptTidy(
+  draftKey: string,
+  draft: string,
+  onChangeDraft: (value: string) => void,
+) {
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const enabled =
+    AsyncResult.isSuccess(preferences) && preferences.value.promptTidyEnabled === true;
+  const available = usePromptTidyAvailability();
+  const [busy, setBusy] = useState(false);
+  const [lastTidy, setLastTidy] = useState<{
+    readonly draftKey: string;
+    readonly before: string;
+    readonly after: string;
+  } | null>(null);
+  if (lastTidy !== null && (lastTidy.draftKey !== draftKey || lastTidy.after !== draft)) {
+    setLastTidy(null);
+  }
+  const currentRef = useRef({ draftKey, draft });
+  useEffect(() => {
+    currentRef.current = { draftKey, draft };
+  }, [draftKey, draft]);
+
+  const tidy = useCallback(async () => {
+    const started = currentRef.current;
+    setBusy(true);
+    try {
+      const result = await tidyPrompt(started.draft, respondWithOnDeviceModel);
+      // The user kept typing or moved to another draft while the model ran.
+      const current = currentRef.current;
+      if (current.draftKey !== started.draftKey || current.draft !== started.draft) return;
+      if (result.kind === "tidied") {
+        onChangeDraft(result.text);
+        setLastTidy({ draftKey: started.draftKey, before: started.draft, after: result.text });
+      } else if (result.kind === "too-long") {
+        Alert.alert(
+          "Draft too long to tidy",
+          `Apple Intelligence can tidy drafts up to ${PROMPT_TIDY_MAX_CHARS.toLocaleString()} characters.`,
+        );
+      } else if (result.kind === "rejected") {
+        Alert.alert(
+          "Draft left unchanged",
+          "The rewrite changed code, paths, or references, so your draft was kept as written.",
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        "Couldn't tidy this draft",
+        error instanceof Error ? error.message : "Apple Intelligence did not respond.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }, [onChangeDraft]);
+
+  const undo = useCallback(() => {
+    if (lastTidy === null) return;
+    onChangeDraft(lastTidy.before);
+    setLastTidy(null);
+  }, [lastTidy, onChangeDraft]);
+
+  return { visible: enabled && available, busy, canUndo: lastTidy !== null, tidy, undo };
+}
+
+export function PromptTidyAction(props: {
+  readonly busy: boolean;
+  readonly canUndo: boolean;
+  readonly onTidy: () => void;
+  readonly onUndo: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={props.canUndo ? "Undo tidy" : "Tidy draft with Apple Intelligence"}
+      accessibilityRole="button"
+      accessibilityState={{ busy: props.busy }}
+      className="size-[44px] shrink-0 items-center justify-center active:opacity-70"
+      disabled={props.busy}
+      onPress={props.canUndo ? props.onUndo : props.onTidy}
+    >
+      <View className="size-[44px] items-center justify-center">
+        {props.busy ? (
+          <ActivityIndicator size="small" colorClassName="accent-icon-muted" />
+        ) : (
+          <SymbolView
+            name={
+              props.canUndo
+                ? "arrow.uturn.backward"
+                : { ios: "wand.and.sparkles", android: "auto_awesome" }
+            }
+            size={20}
+            weight="regular"
+            tintColorClassName="accent-icon"
+            type="monochrome"
+          />
+        )}
+      </View>
+    </Pressable>
+  );
+}

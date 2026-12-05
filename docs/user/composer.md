@@ -281,6 +281,18 @@ awake; it can sleep normally once recording stops.
 Transcription runs on your device. d4research deletes the temporary audio after
 transcription or cancellation. Only the message text is sent when you submit.
 
+## Tidy a draft on iPhone and iPad
+
+On devices with Apple Intelligence and iOS 26 or later, turn on **Settings →
+Keyboard → Tidy button**. The composer shows a wand button. It fixes typos,
+grammar, and dictation filler using Apple's on-device model, so your draft never
+leaves the device for this step. The tidied text replaces your draft so you can
+review it before sending. Until you edit it, tap the button again to undo.
+
+Code, file paths, URLs, mentions, skills, and attached context are kept exactly
+as written. If a rewrite would change any of them, your draft stays as it was.
+Drafts longer than 4,000 characters cannot be tidied.
+
 ## Queued messages
 
 On web and desktop, the composer shows **Interrupt** while the agent is working and the draft is

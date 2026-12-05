@@ -2,6 +2,7 @@
 import * as StormGateProcess from "./storm-gate/StormGateProcess.ts";
 import * as StormGateClient from "./storm-gate/StormGateClient.ts";
 import * as StormGateService from "./storm-gate/StormGateService.ts";
+import * as Apns from "./notifications/Apns.ts";
 import * as D4OverviewThreads from "./d4Agent/OverviewThreads.ts";
 import * as D4OverviewInbox from "./d4Agent/OverviewInbox.ts";
 import * as D4Agent from "./d4Agent/D4Agent.ts";
@@ -695,6 +696,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* messaging.start();
     }),
   ),
+  Layer.effectDiscard(Apns.Apns.use((service) => service.start())),
   layerThreadSettlementWorker,
   StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
   DatabaseStorage.layer.pipe(
@@ -744,6 +746,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 )
   .pipe(
+    Layer.provideMerge(Apns.layer()),
     Layer.provideMerge(PeerThreadMessaging.layer),
     Layer.provideMerge(
       PeerThreads.layer.pipe(

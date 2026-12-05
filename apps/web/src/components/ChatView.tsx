@@ -4261,13 +4261,15 @@ function ChatViewContent(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
+  const worktreeRepositoryChoices = useWorktreeRepositoryChoices(activeProject);
+  const offersWorkspaceChoice = isGitRepo || worktreeRepositoryChoices.tracksGitRepositories;
   const mountComposerContextStrip =
     !embedded &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
+      isGitRepo: offersWorkspaceChoice,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
       hostsRestingComposerControls: routeKind === "server",
     });
@@ -4277,7 +4279,7 @@ function ChatViewContent(props: ChatViewProps) {
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
+      isGitRepo: offersWorkspaceChoice,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
       hostsRestingComposerControls: routeKind === "server" && restingComposerControlsVisible,
     });
@@ -5934,7 +5936,6 @@ function ChatViewContent(props: ChatViewProps) {
       ? (pendingServerThreadStartFromOriginByThreadId[activeThread?.id ?? ""] ??
         activeProjectSettings.settings.newWorktreesStartFromOrigin)
       : false;
-  const worktreeRepositoryChoices = useWorktreeRepositoryChoices(activeProject);
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
@@ -10209,6 +10210,11 @@ function ChatViewContent(props: ChatViewProps) {
                   rightPanelOpen={inlineRightPanelOwnsTitleBar}
                   onNewThreadInProject={handleNewThreadInActiveProject}
                   onExportResearch={onExportResearchStable}
+                  statusPing={
+                    isServerThread && activeThread.archivedAt == null
+                      ? { available: statusPingAvailable, onPing: pingThreadStatusStable }
+                      : undefined
+                  }
                   {...(activeDraftLogicalProjectKey
                     ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                     : {})}

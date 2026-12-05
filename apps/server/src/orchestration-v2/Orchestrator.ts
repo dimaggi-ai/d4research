@@ -16698,7 +16698,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       origin !== "authenticated-user" &&
       origin !== "internal-heartbeat" &&
       !ownUserDelegation &&
-      !(origin === "internal-server" && command.type === "message.dispatch") &&
+      !(
+        origin === "internal-server" &&
+        (command.type === "message.dispatch" || command.type === "thread.auto-settle")
+      ) &&
       (yield* ownsD4Agent(commandThreadId(command)))
     )
       return yield* new OrchestratorCommandRejectedError({

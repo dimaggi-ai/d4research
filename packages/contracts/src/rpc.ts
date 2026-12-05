@@ -1,4 +1,5 @@
 import * as StormGate from "./stormGate.ts";
+import { ApnsDeviceId, ApnsRegistration, ApnsStatus, ApnsError } from "./apns.ts";
 import {
   NotesError,
   NotesListInput,
@@ -724,6 +725,10 @@ export const WS_METHODS = {
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
+  apnsRegisterDevice: "apns.registerDevice",
+  apnsUnregisterDevice: "apns.unregisterDevice",
+  apnsGetStatus: "apns.getStatus",
+
   agentMonitorClaimAttention: "agentMonitor.claimAttention",
   d4AgentGetState: "d4Agent.getState",
   d4AgentSwitchContext: "d4Agent.switchContext",
@@ -1130,6 +1135,22 @@ const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStora
   success: Schema.NullOr(DatabaseStorageStatus),
   stream: true,
   error: EnvironmentAuthorizationError,
+});
+
+const WsApnsRegisterDeviceRpc = Rpc.make(WS_METHODS.apnsRegisterDevice, {
+  payload: ApnsRegistration,
+  success: Schema.Void,
+  error: Schema.Union([ApnsError, EnvironmentAuthorizationError]),
+});
+const WsApnsUnregisterDeviceRpc = Rpc.make(WS_METHODS.apnsUnregisterDevice, {
+  payload: Schema.Struct({ deviceId: ApnsDeviceId }),
+  success: Schema.Void,
+  error: Schema.Union([ApnsError, EnvironmentAuthorizationError]),
+});
+const WsApnsGetStatusRpc = Rpc.make(WS_METHODS.apnsGetStatus, {
+  payload: Schema.Struct({}),
+  success: ApnsStatus,
+  error: Schema.Union([ApnsError, EnvironmentAuthorizationError]),
 });
 
 const WsAgentMonitorClaimAttentionRpc = Rpc.make(WS_METHODS.agentMonitorClaimAttention, {
@@ -2986,6 +3007,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetStorageCleanupReportRpc,
   WsServerGetDatabaseStorageRpc,
   WsAgentMonitorClaimAttentionRpc,
+  WsApnsRegisterDeviceRpc,
+  WsApnsUnregisterDeviceRpc,
+  WsApnsGetStatusRpc,
   WsD4AgentGetStateRpc,
   WsD4AgentSwitchContextRpc,
   WsD4AgentNewSessionRpc,

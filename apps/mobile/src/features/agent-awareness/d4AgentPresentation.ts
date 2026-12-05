@@ -3,10 +3,10 @@ import type {
   D4AgentActionSummary,
   D4AgentState,
   D4AgentSystemCheck,
-  D4BrainContext,
-  ProjectId,
   D4AgentSettings,
+  D4BrainContext,
   OrchestrationV2ProjectedTurnItem,
+  ProjectId,
 } from "@d4research/contracts";
 import { D4AgentError } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
@@ -153,6 +153,8 @@ export function agentOpenFailureMessage(failure: unknown): string {
 }
 
 /** A projected row the system generated, not something the user or Nia said. */
+// The server posts these into Nia's thread on its own (Overview). The chat shows the
+// conversation only; History lists them.
 export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
   return row.item.type === "notification" && row.item.source.kind === "system";
 }
@@ -173,7 +175,6 @@ export function niaTrackingNotices<
     )
     .reverse();
 }
-
 /** Route for a Nia file link: workspace files open relative to the workspace, others by absolute path. */
 export function niaFileLinkRoute(
   href: string,

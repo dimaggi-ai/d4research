@@ -2,10 +2,16 @@ import type { RuntimeMode } from "@d4research/contracts";
 
 let toolGuardRuntimeEnabled = false;
 let toolGuardHookPath: string | undefined;
+let toolGuardBinaryPath: string | undefined;
 
-export function setToolGuardRuntimeEnabled(enabled: boolean, hookPath?: string): void {
+export function setToolGuardRuntimeEnabled(
+  enabled: boolean,
+  hookPath?: string,
+  binaryPath?: string,
+): void {
   toolGuardRuntimeEnabled = enabled;
   toolGuardHookPath = enabled ? hookPath : undefined;
+  toolGuardBinaryPath = enabled ? binaryPath : undefined;
 }
 
 export function toolGuardEnvironment(
@@ -22,5 +28,9 @@ export function toolGuardEnvironment(
     T3RESEARCH_TOOL_GUARD_PROFILE: runtimeMode,
     // Providers without a native hook config (Pi) call the wrapper themselves.
     ...(toolGuardHookPath === undefined ? {} : { T3RESEARCH_TOOL_GUARD_HOOK: toolGuardHookPath }),
+    // The wrapper runs the system Core in place, so updating `tg` takes effect on the next call.
+    ...(toolGuardBinaryPath === undefined
+      ? {}
+      : { T3RESEARCH_TOOL_GUARD_BIN: toolGuardBinaryPath }),
   };
 }

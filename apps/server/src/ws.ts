@@ -1,4 +1,5 @@
 // @effect-diagnostics anyUnknownInErrorContext:off -- Merged storm/almanac layers carry an any requirements channel.
+import * as Apns from "./notifications/Apns.ts";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Struct from "effect/Struct";
 import { ProjectSearchCodeError } from "@d4research/contracts";
@@ -727,8 +728,6 @@ function projectFileFailureContext(
       return { failure: "path_not_found", resolvedPath: error.resolvedPath };
     case "WorkspacePathNotFileError":
       return { failure: "path_not_file", resolvedPath: error.resolvedPath };
-    case "WorkspacePathNotFoundError":
-      return { failure: "path_not_found", resolvedPath: error.resolvedPath };
     case "WorkspaceBinaryFileError":
       return { failure: "binary_file", resolvedPath: error.resolvedPath };
     default:
@@ -1625,6 +1624,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
   const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const agentMonitor = yield* AgentMonitorReactor.AgentMonitorReactor;
+  const apns = yield* Apns.Apns;
   const d4Agent = yield* D4Agent.D4Agent;
   const knowledge = yield* StormGate.StormGateAgent;
   const knowledgeHuman = yield* StormGate.StormGateHuman;
@@ -2797,6 +2797,11 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.almanacUpdate]: (input) => almanac.update(input),
     [WS_METHODS.almanacForget]: (input) => almanac.forget(input),
     [WS_METHODS.agentMonitorClaimAttention]: (input) => agentMonitor.claimAttention(input),
+    [WS_METHODS.apnsRegisterDevice]: (input) =>
+      apns.register(input, currentSessionId, currentSession.scopes),
+    [WS_METHODS.apnsUnregisterDevice]: (input) =>
+      apns.unregister(input, currentSessionId, currentSession.scopes),
+    [WS_METHODS.apnsGetStatus]: () => apns.status,
     [WS_METHODS.d4AgentGetState]: () => d4Agent.getState(),
     [WS_METHODS.d4AgentSwitchContext]: (input) => d4Agent.switchContext(input),
     [WS_METHODS.d4AgentNewSession]: () => d4Agent.newSession(),

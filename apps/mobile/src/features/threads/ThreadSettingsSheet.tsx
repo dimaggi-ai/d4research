@@ -102,6 +102,7 @@ import { selectThreadModel } from "../../state/thread-model-selection";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
+import { useThreadSessionSkills } from "./useThreadSessionSkills";
 import { threadAllowsProviderSwitch } from "../../state/thread-provider-switching";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -1693,6 +1694,15 @@ export function ExistingThreadSettingsRouteScreen({
   // A queued edit can end while the sheet is open; the prompt then belongs to the thread's draft.
   const draftKey = activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
   const prompt = useComposerDraft(draftKey).text;
+  const { sessionSkills, onToggleSessionSkill } = useThreadSessionSkills({
+    environmentId: route.params.environmentId,
+    threadId: route.params.threadId,
+    cwd: selectedThreadCwd,
+    serverConfig: serverConfigForCwd(
+      selectedEnvironmentRuntime?.serverConfig ?? null,
+      selectedThreadCwd,
+    ),
+  });
 
   if (!selectedThread) {
     return <View className="flex-1 bg-sheet" />;
@@ -1755,6 +1765,8 @@ export function ExistingThreadSettingsRouteScreen({
       }}
       runtimeMode={draftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
+      sessionSkills={sessionSkills}
+      onToggleSessionSkill={onToggleSessionSkill}
       onClose={() => navigation.goBack()}
     />
   );

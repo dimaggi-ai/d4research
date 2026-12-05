@@ -1,8 +1,10 @@
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
-import { environmentThreadShells } from "../../state/threads";
+import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useD4AgentState } from "./useD4AgentState";
 import {
@@ -12,6 +14,7 @@ import {
   actionHeading,
   approveLabel,
   launchTag,
+  niaTrackingNotices,
 } from "./d4AgentPresentation";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
@@ -251,15 +254,21 @@ function D4AgentPanelContent({
   const [ownHistory, setShowHistory] = useState(false);
   const showHistory = controlledHistory ?? ownHistory;
   const [showReminders, setShowReminders] = useState(false);
+  const liveThread = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
   const { height: windowHeight } = useWindowDimensions();
   const linkTo = useLinkTo();
   const state = query.data;
   if (!state || state.threadId !== threadId) return null;
-  const notices = (state.transcript ?? []).filter(
-    (entry) => entry.role === "system" && entry.context === state.brainContext,
-  );
+  const notices = niaTrackingNotices(state);
+  const overviews = (liveThread?.visibleTurnItems ?? [])
+    .flatMap((row) =>
+      row.item.type === "notification" && row.item.source.kind === "system" ? [row.item] : [],
+    )
+    .reverse();
   const hasHistory =
-    state.actionLog.some((record) => record.status !== "pending") || notices.length > 0;
+    notices.length > 0 ||
+    overviews.length > 0 ||
+    state.actionLog.some((record) => record.status !== "pending");
   const historyButton = controlledHistory === undefined && hasHistory;
   const hasContent =
     (state.reminders ?? []).length > 0 ||
@@ -357,6 +366,21 @@ function D4AgentPanelContent({
                     </Pressable>
                   ),
                 )}
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {showHistory && overviews.length > 0 ? (
+          <View className="gap-2">
+            <Text className={EYEBROW}>Overview</Text>
+            {overviews.slice(0, 10).map((item) => (
+              <View key={item.id} className={ROW_CARD}>
+                <Text className={LABEL}>
+                  {DateTime.toDate(item.startedAt ?? item.updatedAt).toLocaleString()}
+                </Text>
+                <Text selectable className={BODY}>
+                  {item.detail ?? item.summary}
+                </Text>
               </View>
             ))}
           </View>

@@ -1,3 +1,4 @@
+import { ApnsDeviceRegistration } from "./features/agent-awareness/ApnsDeviceRegistration";
 import { AgentMonitorNotifications } from "./features/agent-awareness/AgentMonitorNotifications";
 import { SystemMonitorNotifications } from "./features/agent-awareness/SystemMonitorNotifications";
 import { SettingsDecisionsRouteScreen } from "./features/settings/SettingsDecisionsRouteScreen";
@@ -503,6 +504,7 @@ function RootStackLayout(props: {
     >
       <HardwareKeyboardCommandProvider pathname={pathname}>
         <ShowcaseCaptureCoordinator pathname={pathname} />
+        <ApnsDeviceRegistration />
         <AgentMonitorNotifications />
         <SystemMonitorNotifications />
         <SettingsEnvironmentFilterProvider open={settingsOpen}>

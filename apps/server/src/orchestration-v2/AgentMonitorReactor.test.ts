@@ -1,3 +1,7 @@
+// @effect-diagnostics nodeBuiltinImport:off -- The APNs integration case generates a key and serves HTTP/2 on loopback.
+import * as NodeCrypto from "node:crypto";
+import * as NodeHttp2 from "node:http2";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -24,12 +28,17 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as AuthSessions from "../persistence/AuthSessions.ts";
+import { AuthSessionId } from "@d4research/contracts";
+import * as Apns from "../notifications/Apns.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as AgentMonitor from "./AgentMonitorReactor.ts";
 import * as EventSink from "./EventSink.ts";
@@ -1510,4 +1519,200 @@ it.effect("a settled thread needs no attention, including its failed subagents",
       assert.isFalse(report.notificationEligible);
     }),
   ),
+);
+
+it.effect(
+  "claims APNs delivery before sending and deduplicates foreground claims for the same device",
+  () =>
+    isolated(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(DateTime.toEpochMillis(at));
+          yield* enable();
+          const monitor = yield* AgentMonitor.make;
+          yield* monitor.sweep;
+          const fixture = yield* seed("PRIVATE_apns_thread");
+          yield* pending(fixture);
+          yield* monitor.sweep;
+          const update = (yield* monitor.snapshot).find(
+            (value) => value.threadId === fixture.threadId,
+          )!;
+          assert.isTrue(update.report?.notificationEligible);
+          const pair = NodeCrypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+          const credentials = new TextEncoder().encode(
+            JSON.stringify({
+              privateKey: pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+              keyId: "ABCDEFGHIJ",
+              teamId: "CR2PTQ345T",
+            }),
+          );
+          let configured = false;
+          let incoming = Promise.withResolvers<{
+            stream: NodeHttp2.ServerHttp2Stream;
+            body: string;
+          }>();
+          let requestCount = 0;
+          let claimEvaluations = 0;
+          const server = yield* Effect.acquireRelease(
+            Effect.promise(async () => {
+              const instance = NodeHttp2.createServer();
+              const sessions = new Set<NodeHttp2.ServerHttp2Session>();
+              instance.on("session", (session) => {
+                sessions.add(session);
+                session.on("close", () => sessions.delete(session));
+                session.on("error", () => {});
+              });
+              instance.on("stream", (stream) => {
+                requestCount += 1;
+                let body = "";
+                stream.setEncoding("utf8");
+                stream.on("data", (chunk: string) => {
+                  body += chunk;
+                });
+                stream.on("end", () => incoming.resolve({ stream, body }));
+              });
+              await new Promise<void>((resolve) => instance.listen(0, "127.0.0.1", resolve));
+              const address = instance.address();
+              if (!address || typeof address === "string")
+                throw new Error("Expected a local TCP address.");
+              return { instance, sessions, endpoint: `http://127.0.0.1:${address.port}` };
+            }),
+            ({ instance, sessions }) =>
+              Effect.promise(async () => {
+                for (const session of sessions) session.destroy();
+                await new Promise<void>((resolve) => instance.close(() => resolve()));
+              }),
+          );
+          const deps = Layer.mergeAll(
+            NodeServices.layer,
+            Layer.mock(ServerSecretStore.ServerSecretStore)({
+              get: () => Effect.sync(() => (configured ? Option.some(credentials) : Option.none())),
+            }),
+          );
+          yield* Effect.gen(function* () {
+            const apns = yield* Apns.Apns;
+            const sessions = yield* AuthSessions.AuthSessionRepository;
+            const sessionId = AuthSessionId.make("push-owner");
+            const issuedAt = yield* DateTime.now;
+            yield* sessions.create({
+              sessionId,
+              subject: "phone",
+              scopes: ["orchestration:read"],
+              method: "bearer-access-token",
+              client: {
+                label: null,
+                ipAddress: null,
+                userAgent: null,
+                deviceType: "mobile",
+                os: null,
+                browser: null,
+              },
+              issuedAt,
+              expiresAt: DateTime.add(issuedAt, { hours: 1 }),
+            });
+            const sql = yield* SqlClient.SqlClient;
+            for (const deviceId of ["foreground-device", "push-device"])
+              yield* apns.register(
+                {
+                  deviceId,
+                  deviceToken: (deviceId === "foreground-device" ? "ab" : "cd").repeat(32),
+                  topic: "ai.dimaggi.d4research.dev",
+                  environment: "sandbox",
+                  environmentId: "environment-one",
+                },
+                sessionId,
+                ["orchestration:read"],
+              );
+            yield* apns.deliverAgent(update);
+            assert.lengthOf(yield* sql`SELECT * FROM agent_monitor_device_claims`, 0);
+            assert.equal(requestCount, 0);
+            configured = true;
+            assert.isTrue(
+              (yield* monitor.claimAttention({
+                threadId: fixture.threadId,
+                reportKey: update.report!.reportKey,
+                clientId: "foreground-device",
+              })).claimed,
+            );
+            const sending = yield* apns.deliverAgent(update).pipe(Effect.forkChild);
+            const request = yield* Effect.promise(() => incoming.promise);
+            assert.equal(requestCount, 1);
+            assert.lengthOf(yield* sql`SELECT * FROM agent_monitor_device_claims`, 2);
+            assert.isFalse(
+              (yield* monitor.claimAttention({
+                threadId: fixture.threadId,
+                reportKey: update.report!.reportKey,
+                clientId: "push-device",
+              })).claimed,
+            );
+            const payload = JSON.parse(request.body);
+            assert.notInclude(payload.aps.alert.title, "PRIVATE");
+            assert.notInclude(payload.aps.alert.body, "PRIVATE");
+            assert.equal(
+              payload.body.deepLink,
+              `/threads/environment-one/${encodeURIComponent(fixture.threadId)}`,
+            );
+            request.stream.respond({ ":status": 503 });
+            request.stream.end(JSON.stringify({ reason: "ServiceUnavailable" }));
+            yield* Fiber.join(sending);
+            assert.lengthOf(yield* sql`SELECT * FROM agent_monitor_device_claims`, 1);
+            for (const [status, reason] of [
+              [429, "TooManyRequests"],
+              [500, "InternalServerError"],
+              [403, "ExpiredProviderToken"],
+              [200, ""],
+            ] as const) {
+              incoming = Promise.withResolvers();
+              const retry = yield* apns.deliverAgent(update).pipe(Effect.forkChild);
+              const next = yield* Effect.promise(() => incoming.promise);
+              next.stream.respond({ ":status": status });
+              next.stream.end(JSON.stringify({ reason }));
+              yield* Fiber.join(retry);
+              assert.lengthOf(
+                yield* sql`SELECT * FROM agent_monitor_device_claims`,
+                status === 200 ? 2 : 1,
+              );
+            }
+            const lastError = (yield* apns.status).lastError;
+            assert.equal(lastError?.status, 403);
+            assert.equal(lastError?.reason, "ExpiredProviderToken");
+            const restartedStatus = yield* Effect.gen(function* () {
+              return yield* (yield* Apns.Apns).status;
+            }).pipe(
+              Effect.provide(Apns.layer({ endpoint: server.endpoint }).pipe(Layer.provide(deps))),
+            );
+            assert.deepEqual(restartedStatus.lastError, lastError);
+            yield* apns.deliverAgent(update);
+            assert.equal(requestCount, 5);
+            assert.equal(claimEvaluations, 5);
+            yield* monitor.releaseAttention({
+              threadId: fixture.threadId,
+              reportKey: update.report!.reportKey,
+              clientId: "push-device",
+            });
+            incoming = Promise.withResolvers();
+            const ambiguous = yield* apns.deliverAgent(update).pipe(Effect.forkChild);
+            const uncertain = yield* Effect.promise(() => incoming.promise);
+            uncertain.stream.close();
+            yield* Fiber.join(ambiguous);
+            yield* apns.deliverAgent(update);
+            assert.equal(requestCount, 6);
+            assert.lengthOf(yield* sql`SELECT * FROM agent_monitor_device_claims`, 2);
+          }).pipe(
+            Effect.provideService(AgentMonitor.AgentMonitorReactor, {
+              ...monitor,
+              claimAttention: (input) =>
+                Effect.sync(() => {
+                  claimEvaluations += 1;
+                }).pipe(Effect.andThen(monitor.claimAttention(input))),
+            }),
+            Effect.provide(
+              Layer.mergeAll(Apns.layer({ endpoint: server.endpoint }), AuthSessions.layer).pipe(
+                Layer.provide(deps),
+              ),
+            ),
+          );
+        }),
+      ),
+    ),
 );

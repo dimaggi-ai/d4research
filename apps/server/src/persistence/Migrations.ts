@@ -104,6 +104,8 @@ import Migration0116 from "./Migrations/101_DelegatedTaskReadIndexes.ts";
 import Migration0117 from "./Migrations/102_ThreadItemCounts.ts";
 import Migration0118 from "./Migrations/103_IssueTrackerAdditionalScopes.ts";
 import Migration0119 from "./Migrations/104_ProjectionProjectsTrackedFolders.ts";
+import Migration0123 from "./Migrations/123_ApnsSessionOwnership.ts";
+import Migration0122 from "./Migrations/122_ApnsRegistrations.ts";
 import Migration0120 from "./Migrations/105_TaskFolders.ts";
 import Migration0121 from "./Migrations/106_DropProjectMemories.ts";
 
@@ -255,6 +257,8 @@ export const migrationEntries = [
   [119, "ProjectionProjectsTrackedFolders", Migration0119],
   [120, "TaskFolders", Migration0120],
   [121, "DropProjectMemories", Migration0121],
+  [122, "ApnsRegistrations", Migration0122],
+  [123, "ApnsSessionOwnership", Migration0123],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

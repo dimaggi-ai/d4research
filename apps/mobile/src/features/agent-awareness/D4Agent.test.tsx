@@ -900,6 +900,15 @@ it("uses the routed Nia thread projection for ordinary HTML and work-log rows", 
       streaming: false,
     },
     {
+      ...itemBase("d4-overview:1", oldThreadId),
+      title: "Overview",
+      type: "notification",
+      source: { kind: "system" },
+      outcome: "completed",
+      summary: "Overview",
+      detail: "Server overview line",
+    },
+    {
       ...itemBase("html", oldThreadId),
       type: "dynamic_tool",
       toolName: "html_render",
@@ -927,6 +936,7 @@ it("uses the routed Nia thread projection for ordinary HTML and work-log rows", 
   expect(container.querySelector('[data-row-type="html-render"]')).not.toBeNull();
   expect(container.querySelector('[data-row-type="activity-group"]')).not.toBeNull();
   expect(container.textContent).not.toContain("State transcript must not render");
+  expect(JSON.stringify(mocks.feed.mock.lastCall?.[0].feed)).not.toContain("d4-overview:1");
   expect(container.textContent).not.toContain("Ordinary route fallback");
   expect(mocks.feed.mock.lastCall?.[0]).toMatchObject({
     environmentId,
@@ -1036,12 +1046,14 @@ it("shows the active Nia session after sending from an archived route", async ()
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  mocks.threadTarget.mockClear();
   await act(async () =>
     [...container.querySelectorAll("button")]
       .find((button) => button.textContent === "Send")!
       .click(),
   );
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, threadId]);
+  // The active session is still empty here, so its feed keeps the previous chat on screen.
+  expect(mocks.threadTarget).toHaveBeenCalledWith(environmentId, threadId);
 });
 
 it("keeps open sessions out of the chat panel", async () => {

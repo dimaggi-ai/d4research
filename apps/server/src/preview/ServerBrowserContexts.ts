@@ -5,7 +5,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import type { Browser, BrowserContext, CDPSession } from "playwright-core";
+import type { Browser, BrowserContext, CDPSession, Page } from "playwright-core";
 
 import { sandboxDisabled } from "./PreviewBrowserHost.ts";
 
@@ -65,6 +65,11 @@ interface Options {
   readonly env?: NodeJS.ProcessEnv;
   /** Names Chrome in the browser's own user agent, which is all a service worker ever sends. */
   readonly chrome: { readonly version: string; readonly platform: NodeJS.Platform };
+  /**
+   * Runs an operator-chosen browser, such as Brave, in a window on the host display.
+   * It is a real browser, so it keeps its own user agent and scale.
+   */
+  readonly visible?: boolean;
   /** Closes the shared browser once it has held no context for this long. */
   readonly idleBrowserMs?: number;
   readonly onContextClose?: (context: BrowserContext) => void;
@@ -137,6 +142,7 @@ export class ServerBrowserContexts {
   private readonly options: Options;
   private readonly contexts = new Map<string, Promise<BrowserContext>>();
   private readonly clearing = new Map<string, Promise<void>>();
+  private readonly startupPages = new WeakMap<BrowserContext, Page[]>();
   private browser: Promise<Browser> | undefined;
   private closing: Promise<void> | undefined;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -150,18 +156,20 @@ export class ServerBrowserContexts {
     const executable = await this.options.executable();
     const env = this.options.env ?? process.env;
     // A page's override never reaches its workers, so the browser itself must name Chrome.
-    const userAgent = chromeUserAgent(this.options.chrome);
+    const visible = this.options.visible === true;
+    const userAgent = visible ? null : chromeUserAgent(this.options.chrome);
     return {
       executable,
       env,
       args: [
         "--disable-gpu",
-        "--force-device-scale-factor=2",
+        // A visible window at twice the desktop's scale would not fit the screen.
+        ...(visible ? [] : ["--force-device-scale-factor=2"]),
         "--disable-blink-features=AutomationControlled",
         ...(userAgent ? [`--user-agent=${userAgent}`] : []),
       ],
       ignoreDefaultArgs: ["--enable-automation"],
-      headless: true,
+      headless: !visible,
       // Only an explicit operator opt-out disables sandboxing. Launch errors never do.
       chromiumSandbox: !sandboxDisabled(env),
     };
@@ -245,7 +253,9 @@ export class ServerBrowserContexts {
           if (this.contexts.get(key) === pending) this.contexts.delete(key);
           this.options.onContextClose?.(context);
         });
-        for (const page of context.pages()) await page.close().catch(constVoid);
+        // A visible browser quits with its last window, so its startup tab waits to be reused.
+        if (this.options.visible === true) this.startupPages.set(context, context.pages());
+        else for (const page of context.pages()) await page.close().catch(constVoid);
         if (this.closing) {
           await context.close().catch(constVoid);
           throw new Error("The preview browser is closed.");
@@ -285,6 +295,13 @@ export class ServerBrowserContexts {
       this.options.profilesDir,
       profileId === "." || profileId === ".." ? encoded.replaceAll(".", "%2E") : encoded,
     );
+  }
+
+  newPage(context: BrowserContext) {
+    const spare = this.startupPages.get(context);
+    let page = spare?.pop();
+    while (page?.isClosed()) page = spare?.pop();
+    return page ? Promise.resolve(page) : context.newPage();
   }
 
   async scratchPage() {

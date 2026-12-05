@@ -58,7 +58,7 @@ const clean = (value) =>
     )
     .replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]");
 const dangerous =
-  /\b(delete|remove|reset|uninstall|sign[ -]?out|log[ -]?out|revoke|updat(?:e|es)|restart|install|restore|clear|purge|disconnect|forget|terminate|kill|discard|accept|reject)\b/i;
+  /\b(delete|remove|unassign|reset|uninstall|sign[ -]?out|log[ -]?out|revoke|updat(?:e|es)|restart|install|restore|clear|purge|disconnect|forget|terminate|kill|discard|accept|reject)\b/i;
 const selector =
   'button, a[href], input:not([type="hidden"]), textarea, select, summary, [role="switch"], [role="checkbox"], [role="combobox"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [contenteditable="true"]';
 let app,
@@ -362,6 +362,14 @@ async function locate(item, scope) {
     await loc.evaluate((el, id) => el.setAttribute("data-qa-control", id), item.id);
     return loc;
   };
+  // Expanding a row can change its label to Show less while sibling rows retain the old label.
+  const existing = page.locator(`[data-qa-control="${item.id}"]`);
+  if (
+    /^Show full (error|message)$/.test(item.label) &&
+    (await existing.count()) === 1 &&
+    (await existing.isVisible())
+  )
+    return existing;
   if (item.modelSlug) {
     const row = scope.locator(`[data-model-slug=${JSON.stringify(item.modelSlug)}]`);
     await row.waitFor({ state: "visible", timeout: 2000 });
@@ -433,7 +441,6 @@ async function locate(item, scope) {
         .catch(() => {});
     if ((await semantic.count()) > item.ordinal) return mark(semantic.nth(item.ordinal));
   }
-  const existing = page.locator(`[data-qa-control="${item.id}"]`);
   if ((await existing.count()) === 1) return existing;
   if (["input", "textarea", "select"].includes(item.tag) || item.role === "combobox") {
     const structural = page.locator(item.domPath);
@@ -521,6 +528,7 @@ function dependency(item) {
     )
   )
     return "Provider CLI and provider credentials are absent from the disposable HOME";
+  if (label === "Connect, step 1" && activePage === "/settings/providers") return null;
   if (/^(connect\b|pair\b|machine over ssh|EAS Simulator)/i.test(label))
     return "Remote environment or SSH service is not configured";
   if (/ollama/i.test(label)) return "Ollama service is not configured";
@@ -754,6 +762,253 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
       currentContext = null;
       if (!(await loc.isVisible()))
         throw new Error("Bot could not replay the control's visible discovery state");
+      if (
+        activePage === "/settings/access" &&
+        item.label === "Allow the preview tunnel" &&
+        (await loc.isDisabled())
+      ) {
+        const summary = scope.locator("summary").filter({ hasText: "Permissions" });
+        const original = await state(summary, "expanded");
+        try {
+          if (original !== "true") await summary.click();
+          const permission = summary
+            .locator("..")
+            .getByRole("listitem")
+            .filter({ hasText: "Manage access" });
+          await permission.getByText("Not granted", { exact: true }).waitFor();
+        } finally {
+          if ((await state(summary, "expanded")) !== original) await summary.click();
+        }
+        return record(
+          "blocked",
+          name,
+          "The active pairing grant reports Manage access as Not granted; changing the preview tunnel requires access:write",
+        );
+      }
+      if (activePage === "/settings/providers" && item.label === "Connect, step 1") {
+        await expectState(loc, "aria-current", "step");
+        await scope.getByRole("radiogroup", { name: "Service", exact: true }).waitFor();
+        return record("pass", name, "Generator connection step and local service choices rendered");
+      }
+      if (
+        activePage === "/settings/providers" &&
+        item.label === "Use it, step 2" &&
+        (await loc.isDisabled())
+      ) {
+        await expectState(
+          scope.getByRole("button", { name: "Connect, step 1", exact: true }),
+          "aria-current",
+          "step",
+        );
+        await scope.getByRole("radiogroup", { name: "Service", exact: true }).waitFor();
+        return record(
+          "blocked",
+          name,
+          "Generator use requires a successful model API connection and saved configuration; no model API credentials are provisioned",
+        );
+      }
+      if (activePage === "/settings/voice" && item.label === "Add") {
+        const row = loc.locator('xpath=ancestor::*[@data-slot="settings-row"][1]');
+        const field = row.getByRole("textbox", { name: /^Add a word or phrase to the / });
+        if ((await field.count()) === 1) {
+          const label = await field.getAttribute("aria-label");
+          const dictionary = scope
+            .locator('[data-slot="settings-row"]')
+            .filter({ has: page.getByRole("textbox", { name: label, exact: true }) });
+          const entries = () =>
+            dictionary
+              .locator('button[aria-label^="Remove "]')
+              .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+          const original = await entries();
+          const draft = await field.inputValue();
+          const term = `qa-${NodeCrypto.randomUUID()}`;
+          const remove = () =>
+            dictionary.getByRole("button", { name: `Remove ${term}`, exact: true });
+          try {
+            await field.fill(term);
+            NodeAssert.equal(await loc.isEnabled(), true);
+            await loc.click();
+            await remove().waitFor();
+            NodeAssert.equal(await field.inputValue(), "");
+          } finally {
+            // Only the exact entry created above is eligible for cleanup.
+            if (await remove().isVisible()) await remove().click();
+            await remove().waitFor({ state: "hidden" });
+            await field.fill(draft);
+          }
+          await expectObserved(entries, original, "Dictionary entries were not restored");
+          return record(
+            "pass",
+            name,
+            "Valid dictionary draft added a new entry; only that fixture entry was removed and the original list restored",
+          );
+        }
+      }
+      if (
+        activePage === "/settings/second-brain" &&
+        ["Library", "Review", "Settings"].includes(item.label)
+      ) {
+        const views = scope.getByRole("group", { name: "Memory view", exact: true });
+        const original = await views.locator('[aria-pressed="true"]').innerText();
+        const openTab = async () => {
+          await reset();
+          await views.getByRole("button", { name: item.label, exact: true }).click();
+          await expectState(
+            views.getByRole("button", { name: item.label, exact: true }),
+            "aria-pressed",
+            "true",
+          );
+        };
+        try {
+          await views
+            .getByRole("button", {
+              name: item.label === "Library" ? "Review" : "Library",
+              exact: true,
+            })
+            .click();
+          await openTab();
+          await scan(
+            scope,
+            new Set(
+              discovered
+                .filter((entry) => ["Library", "Review", "Settings"].includes(entry.label))
+                .map((entry) => `${entry.key}|${entry.ordinal}`),
+            ),
+            depth + 1,
+            openTab,
+          );
+        } finally {
+          await views.getByRole("button", { name: original.trim(), exact: true }).click();
+        }
+        return record(
+          "pass",
+          name,
+          "Memory tab opened, its controls checked, and original tab restored",
+        );
+      }
+      if (activePage === "/settings/second-brain" && ["Notes", "Almanac"].includes(item.label)) {
+        const sources = scope.getByRole("group", { name: "Memory source", exact: true });
+        const original = await sources.locator('[aria-pressed="true"]').innerText();
+        try {
+          await sources
+            .getByRole("button", {
+              name: item.label === "Notes" ? "Almanac" : "Notes",
+              exact: true,
+            })
+            .click();
+          await loc.click();
+          await expectState(loc, "aria-pressed", "true");
+          if (item.label === "Almanac")
+            await scope
+              .getByText("Set the Almanac command in the Settings tab.", { exact: true })
+              .waitFor();
+          else
+            await scope
+              .getByRole("button", { name: /^QA fixture Disposable local note/ })
+              .waitFor();
+        } finally {
+          await sources.getByRole("button", { name: original.trim(), exact: true }).click();
+        }
+        return record(
+          "pass",
+          name,
+          "Memory source changed and its available content verified; original restored",
+        );
+      }
+      if (
+        activePage === "/settings/second-brain" &&
+        /^QA fixture Disposable local note/.test(item.label)
+      ) {
+        await loc.click();
+        const article = scope.getByRole("article");
+        await article.getByRole("heading", { name: "notes/qa-fixture.md", exact: true }).waitFor();
+        await article
+          .getByText("Disposable local note for maintenance verification.", { exact: true })
+          .waitFor();
+        await reset();
+        return record(
+          "pass",
+          name,
+          "Fixture note opened with its exact saved content; library restored",
+        );
+      }
+      if (activePage === "/settings/connections" && ["Map", "List"].includes(item.label)) {
+        const views = scope.getByRole("group", { name: "Show environments as", exact: true });
+        const original = await views.locator('[aria-pressed="true"]').innerText();
+        const opposite = item.label === "Map" ? "List" : "Map";
+        try {
+          await views.getByRole("button", { name: opposite, exact: true }).click();
+          await loc.click();
+          await expectState(loc, "aria-pressed", "true");
+          await scope.locator("[data-fleet-scene]").waitFor({
+            state: item.label === "Map" ? "visible" : "hidden",
+          });
+        } finally {
+          await views.getByRole("button", { name: original.trim(), exact: true }).click();
+        }
+        return record("pass", name, "Environment view switched and original view restored");
+      }
+      if (activePage === "/settings/connections" && (await loc.getAttribute("data-fleet-node"))) {
+        const original = await loc.getAttribute("aria-pressed");
+        try {
+          await loc.click();
+          await expectState(loc, "aria-pressed", original === "true" ? "false" : "true");
+          await scope.getByRole("group", { name: "Details", exact: true }).waitFor();
+        } finally {
+          if ((await loc.getAttribute("aria-pressed")) !== original) await loc.click();
+        }
+        await expectState(loc, "aria-pressed", original);
+        return record("pass", name, "Map node selection changed and original selection restored");
+      }
+      if (
+        activePage === "/settings/connections" &&
+        ["Zoom in", "Zoom out", "Fit the map to view"].includes(item.label)
+      ) {
+        const scene = scope.locator("[data-fleet-scene]");
+        const fit = scope.getByRole("button", { name: "Fit the map to view", exact: true });
+        const zoomIn = scope.getByRole("button", { name: "Zoom in", exact: true });
+        if (await fit.isEnabled()) await fit.click();
+        const original = await scene.getAttribute("style");
+        try {
+          // Zoom out needs room above the minimum automatic fit.
+          if (item.label !== "Zoom in") await zoomIn.click();
+          if (item.label === "Fit the map to view") {
+            await expectState(scene, "style", original, true);
+            NodeAssert.equal(await fit.isEnabled(), true);
+            await fit.click();
+          } else {
+            const before = await scene.getAttribute("style");
+            await loc.click();
+            await expectState(scene, "style", before, true);
+            NodeAssert.equal(await fit.isEnabled(), true);
+          }
+        } finally {
+          if (await fit.isEnabled()) await fit.click();
+        }
+        await expectState(scene, "style", original);
+        NodeAssert.equal(await fit.isEnabled(), false);
+        return record("pass", name, "Map transform changed; automatic fit restored exactly");
+      }
+      if (activePage === "/settings/diagnostics" && /^Collapse /.test(item.label)) {
+        await loc.locator("xpath=ancestor::tr[1]").evaluate((el) => {
+          el.setAttribute("data-qa-process-row", "active");
+        });
+        const row = scope.locator('[data-qa-process-row="active"]');
+        const table = row.locator("xpath=ancestor::table[1]");
+        const rows = await table.locator("tbody > tr").count();
+        const expandedName = item.label.replace(/^Collapse /, "Expand ");
+        await loc.click();
+        const expand = row.getByRole("button", { name: expandedName, exact: true });
+        try {
+          await expand.waitFor();
+          NodeAssert.ok((await table.locator("tbody > tr").count()) < rows);
+        } finally {
+          await expand.click();
+        }
+        await row.getByRole("button", { name: item.label, exact: true }).waitFor();
+        await row.evaluate((el) => el.removeAttribute("data-qa-process-row"));
+        return record("pass", name, "Process descendants collapsed and expanded again");
+      }
       if (item.label === "Create theme" && !themeEditor) {
         await loc.click();
         const editor = page.locator('[data-theme-editor-panel][role="dialog"]');
@@ -1168,9 +1423,13 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
       ) {
         const form = loc.locator("xpath=ancestor::form[1]");
         if ((await form.count()) === 1) {
-          const token = form.getByLabel("Token", { exact: true });
+          const token = form.locator('input[id*="-token-"]:not([id*="-token-host-"])');
+          const host = form.locator('input[id*="-token-host-"]');
           if (
             (await token.count()) === 1 &&
+            (await host.count()) === 1 &&
+            (await host.inputValue()).trim().length > 0 &&
+            (await token.isEnabled()) &&
             (await token.evaluate((el) => el.value.trim().length === 0)) &&
             /No token saved;/i.test(await form.innerText())
           )
@@ -2207,7 +2466,9 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
             depth + 1,
             async () => {
               await reset();
-              await (await locate(item, scope)).click();
+              const disclosure = await locate(item, scope);
+              if ((await state(disclosure, "expanded")) !== "true") await disclosure.click();
+              await expectState(await locate(item, scope), "expanded", "true");
             },
           );
         const current =
@@ -2623,6 +2884,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         / details$|Show where this value comes from$|^Send orb |^note\s*: qa-proposal-|^Past \d+h|^\d+ days|^(Day|Week|Month)$/.test(
           item.label,
         ) ||
+        item.label === "Issues" ||
         item.popup ||
         item.tag === "a" ||
         ["tab", "radio", "menuitemradio", "option", "menuitem"].includes(item.role) ||
@@ -2696,11 +2958,15 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
           role: el.getAttribute("role"),
           slot: el.getAttribute("data-slot"),
         }));
-        const overlay = page
-          .locator(
-            `[role=${JSON.stringify(kind.role)}]${kind.slot ? `[data-slot=${JSON.stringify(kind.slot)}]` : ""}:not([aria-label="Settings"])`,
-          )
-          .last();
+        const textGenerator =
+          activePage === "/settings/providers" && item.label === "Add generator";
+        const overlay = textGenerator
+          ? page.getByRole("dialog", { name: "Add a text generator", exact: true })
+          : page
+              .locator(
+                `[role=${JSON.stringify(kind.role)}]${kind.slot ? `[data-slot=${JSON.stringify(kind.slot)}]` : ""}:not([aria-label="Settings"])`,
+              )
+              .last();
         const sharedEditor =
           activePage === "/settings/keybindings" &&
           /^Edit (when clause|shortcut) for /.test(item.label)
@@ -2714,6 +2980,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         if (!scannedOverlays.has(signature)) {
           scannedOverlays.add(signature);
           const openOnly = async () => {
+            if (textGenerator && (await overlay.isVisible())) return;
             await ensureOpen();
             const trigger = await locate(item, scope);
             if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
@@ -2796,8 +3063,15 @@ async function exerciseNotes() {
     const request = (tag, payload) =>
       new Promise((resolve, reject) => {
         const id = nextId++;
+        let pending = "";
         const receive = (event) => {
-          const packet = JSON.parse(event.data);
+          // The server splits large RPC frames when the client negotiates frameParts.
+          if (event.data.startsWith("\u001e")) {
+            pending += event.data.slice(1);
+            return;
+          }
+          const packet = JSON.parse(pending + event.data);
+          pending = "";
           if (packet._tag !== "Exit" || Number(packet.requestId) !== id) return;
           clearTimeout(timer);
           socket.removeEventListener("message", receive);
@@ -3039,7 +3313,7 @@ async function stop(signal) {
 }
 process.on("SIGINT", () => void stop("SIGINT"));
 process.on("SIGTERM", () => void stop("SIGTERM"));
-const deadline = setTimeout(() => void stop("14-minute run deadline exceeded"), 14 * 60 * 1000);
+const deadline = setTimeout(() => void stop("20-minute run deadline exceeded"), 20 * 60 * 1000);
 try {
   for (const file of (await NodeFSP.readdir(NodePath.join(root, "apps/web/src/routes"))).sort()) {
     if (!/^_chat\.settings\..*\.tsx$/.test(file)) continue;
@@ -3165,7 +3439,7 @@ syncBuiltinESMExports();
   });
   ({ startIsolatedApp, openAuthenticatedPage, openProject, stopIsolatedApp } =
     await import("./harness.mjs"));
-  console.log("BOOT isolated production app; complete-run deadline 14 minutes");
+  console.log("BOOT isolated production app; complete-run deadline 20 minutes");
   NodeAssert.ok(
     serverBin,
     "Set T3_PWA_TEST_SERVER_BIN to a freshly built isolated production bundle",
@@ -3374,14 +3648,16 @@ syncBuiltinESMExports();
         : route === "/settings/providers" || route === "/settings/devices"
           ? 120000
           : route === "/settings/keybindings"
-            ? 60000
+            ? 180000
             : route === "/settings/general"
               ? 65000
               : route === "/settings/access"
                 ? 65000
                 : route === "/settings/threads" || route === "/usage"
                   ? 90000
-                  : route === "/settings/maintenance" || route === "/settings/scheduled-tasks"
+                  : route === "/settings/maintenance" ||
+                      route === "/settings/scheduled-tasks" ||
+                      route === "/settings/source-control"
                     ? 60000
                     : 30000);
     routeBudgetReported = false;

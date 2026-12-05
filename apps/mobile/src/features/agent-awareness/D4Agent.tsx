@@ -116,12 +116,6 @@ export function D4AgentEntry({
   const navigation = useNavigation();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const phaseLabel = connected
-    ? ""
-    : connection.data?.phase === "connecting"
-      ? " · Connecting"
-      : " · Offline";
-  const title = `Nia${label ? ` · ${label}` : ""}${phaseLabel}`;
   return (
     <View>
       <Pressable
@@ -176,18 +170,9 @@ export function D4AgentEntry({
         </Text>
       </Pressable>
       {error ? (
-        <View className="gap-2 py-2">
-          <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
-            {error}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            className="self-start py-2"
-            onPress={() => openSettings(navigation, "SettingsThreads")}
-          >
-            <Text className="text-sm text-accent">Settings</Text>
-          </Pressable>
-        </View>
+        <Text accessibilityRole="alert" className="py-2 text-sm text-foreground-muted">
+          {error}
+        </Text>
       ) : null}
     </View>
   );

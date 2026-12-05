@@ -1,7 +1,7 @@
-import * as StormGate from "./storm-gate/StormGateService.ts";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Struct from "effect/Struct";
 import { ProjectSearchCodeError } from "@d4research/contracts";
+import * as ProjectMemory from "./project/ProjectMemory.ts";
 import { ResumableSessionDiscovery } from "./sessions/ResumableSessionDiscovery.ts";
 import * as AccountLimitsService from "./usage/AccountLimitsService.ts";
 import { UsageLimitHistory } from "./usage/UsageLimitHistory.ts";
@@ -15,6 +15,7 @@ import * as D4Agent from "./d4Agent/D4Agent.ts";
 import * as D4AgentStore from "./d4Agent/D4AgentStore.ts";
 import { resumePipelineRun } from "./orchestration-v2/PipelineRunResume.ts";
 import * as Almanac from "./almanac/AlmanacService.ts";
+import * as SecondBrain from "./second-brain/SecondBrainService.ts";
 import { GitCommandError, OrchestrationDispatchCommandError } from "@d4research/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -801,6 +802,10 @@ const WORKSPACE_RPC_TAGS = [
   WS_METHODS.peerRelayConnect,
   WS_METHODS.peerRelayRespond,
   WS_METHODS.peerThreadsRequest,
+  WS_METHODS.projectMemoryList,
+  WS_METHODS.projectMemoryRead,
+  WS_METHODS.projectMemoryRemove,
+  WS_METHODS.projectMemorySave,
   WS_METHODS.projectsCreateNew,
   WS_METHODS.projectsDeleteEntry,
   WS_METHODS.projectsEnsureScratch,
@@ -1572,8 +1577,10 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const agentMonitor = yield* AgentMonitorReactor.AgentMonitorReactor;
   const d4Agent = yield* D4Agent.D4Agent;
+  const secondBrain = yield* SecondBrain.SecondBrainService;
   const almanac = yield* Almanac.AlmanacService;
   const threadWorkspaces = yield* ThreadWorkspaces.ThreadWorkspaces;
+  const memorySql = sql;
   const resumableSessions = yield* ResumableSessionDiscovery;
   const accountLimits = yield* AccountLimitsService.AccountLimitsService;
   const usageLimitHistory = yield* UsageLimitHistory;
@@ -2719,6 +2726,9 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
     [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
     [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
+    [WS_METHODS.secondBrainCatalog]: () => secondBrain.catalog(),
+    [WS_METHODS.secondBrainRead]: (input) => secondBrain.read(input),
+    [WS_METHODS.secondBrainSearch]: (input) => secondBrain.search(input),
     [WS_METHODS.almanacStatus]: () => almanac.status(),
     [WS_METHODS.almanacBrowse]: (input) => almanac.browse(input),
     [WS_METHODS.almanacSearch]: (input) => almanac.search(input),
@@ -2727,10 +2737,21 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.almanacRemember]: (input) => almanac.remember(input),
     [WS_METHODS.almanacUpdate]: (input) => almanac.update(input),
     [WS_METHODS.almanacForget]: (input) => almanac.forget(input),
+    [WS_METHODS.secondBrainStatus]: () => secondBrain.status(),
+    [WS_METHODS.secondBrainListProposals]: (input) => secondBrain.listProposalSummaries(input),
+    [WS_METHODS.secondBrainGetProposal]: ({ id }) => secondBrain.reviewProposal(id),
+    [WS_METHODS.secondBrainAcceptProposal]: (input) =>
+      secondBrain.acceptProposal(input.id, currentSessionId, input),
+    [WS_METHODS.secondBrainRejectProposal]: ({ id, reason }) =>
+      secondBrain.rejectProposal(id, currentSessionId, reason),
+    [WS_METHODS.secondBrainReindex]: () => secondBrain.reindex(),
+    [WS_METHODS.secondBrainLint]: () => secondBrain.lint(),
+    [WS_METHODS.secondBrainRegenerateIndex]: () => secondBrain.regenerateIndex(),
     [WS_METHODS.agentMonitorClaimAttention]: (input) => agentMonitor.claimAttention(input),
     [WS_METHODS.d4AgentGetState]: () => d4Agent.getState(),
     [WS_METHODS.d4AgentSwitchContext]: (input) => d4Agent.switchContext(input),
     [WS_METHODS.d4AgentNewSession]: () => d4Agent.newSession(),
+    [WS_METHODS.d4AgentResolveMemoryProposal]: (input) => d4Agent.resolveMemoryProposal(input),
     [WS_METHODS.d4AgentGetIdentity]: () => d4Agent.getIdentity(),
     [WS_METHODS.d4AgentGetAction]: (input) => d4Agent.getAction(input),
     [WS_METHODS.d4AgentGetSystemHealth]: () => d4Agent.getSystemHealth(),
@@ -3354,6 +3375,20 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.gitHistory]: (input) => gitWorkflow.history(input),
     [WS_METHODS.gitCommitDetails]: (input) => gitWorkflow.commitDetails(input),
     [WS_METHODS.gitCommitDiff]: (input) => gitWorkflow.commitDiff(input),
+    [WS_METHODS.projectMemoryList]: (input) =>
+      ProjectMemory.list(input.projectId).pipe(
+        Effect.provideService(SqlClient.SqlClient, memorySql),
+      ),
+    [WS_METHODS.projectMemoryRead]: (input) =>
+      ProjectMemory.read(input.projectId, input.name).pipe(
+        Effect.provideService(SqlClient.SqlClient, memorySql),
+      ),
+    [WS_METHODS.projectMemorySave]: (input) =>
+      ProjectMemory.save(input).pipe(Effect.provideService(SqlClient.SqlClient, memorySql)),
+    [WS_METHODS.projectMemoryRemove]: (input) =>
+      ProjectMemory.remove(input.projectId, input.name).pipe(
+        Effect.provideService(SqlClient.SqlClient, memorySql),
+      ),
     [WS_METHODS.projectsSearchCode]: (input) =>
       workspaceEntries.searchCode(input).pipe(
         Effect.mapError(

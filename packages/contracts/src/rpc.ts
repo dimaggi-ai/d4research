@@ -1,4 +1,3 @@
-import * as StormGate from "./stormGate.ts";
 import {
   NotesError,
   NotesListInput,
@@ -10,6 +9,7 @@ import { AgentMonitorError } from "./agentMonitor.ts";
 import {
   D4AgentError,
   D4AgentSwitchContextInput,
+  D4AgentResolveMemoryProposalInput,
   D4AgentState,
   D4AgentIdentity,
   D4AgentActionRecord,
@@ -26,6 +26,22 @@ import {
   PipelineRunResumeInput,
   PipelineRunResumeResult,
 } from "./pipelineRunResume.ts";
+import {
+  BrainStatus,
+  BrainProposalSummary,
+  BrainProposal,
+  BrainProposalQuery,
+  BrainProposalDetail,
+  BrainAcceptProposalInput,
+  BrainRejectProposalInput,
+  BrainLintIssue,
+  BrainCatalogEntry,
+  BrainReadInput,
+  BrainReadResult,
+  BrainSearchInput,
+  BrainSearchResponse,
+  SecondBrainError,
+} from "./secondBrain.ts";
 import {
   AlmanacBrowseInput,
   AlmanacBrowseResult,
@@ -98,6 +114,14 @@ import {
   ChatGptHandoffState,
 } from "./providerSetup.ts";
 import * as Schema from "effect/Schema";
+import {
+  ProjectMemory,
+  ProjectMemorySummary,
+  ProjectMemoryError,
+  ProjectMemoryKey,
+  ProjectMemoryListInput,
+  ProjectMemorySaveInput,
+} from "./projectMemory.ts";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
@@ -648,6 +672,9 @@ export const WS_METHODS = {
   threadWorkspaceSelect: "thread.workspace.select",
   threadWorkspaceCreate: "thread.workspace.create",
   sessionsListResumable: "sessions.listResumable",
+  secondBrainCatalog: "secondBrain.catalog",
+  secondBrainRead: "secondBrain.read",
+  secondBrainSearch: "secondBrain.search",
   almanacStatus: "almanac.status",
   almanacBrowse: "almanac.browse",
   almanacSearch: "almanac.search",
@@ -656,6 +683,10 @@ export const WS_METHODS = {
   almanacRemember: "almanac.remember",
   almanacUpdate: "almanac.update",
   almanacForget: "almanac.forget",
+  projectMemoryList: "projectMemory.list",
+  projectMemoryRead: "projectMemory.read",
+  projectMemorySave: "projectMemory.save",
+  projectMemoryRemove: "projectMemory.remove",
 
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
@@ -703,6 +734,14 @@ export const WS_METHODS = {
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
+  secondBrainStatus: "secondBrain.status",
+  secondBrainListProposals: "secondBrain.listProposals",
+  secondBrainGetProposal: "secondBrain.getProposal",
+  secondBrainAcceptProposal: "secondBrain.acceptProposal",
+  secondBrainRejectProposal: "secondBrain.rejectProposal",
+  secondBrainReindex: "secondBrain.reindex",
+  secondBrainLint: "secondBrain.lint",
+  secondBrainRegenerateIndex: "secondBrain.regenerateIndex",
   agentMonitorClaimAttention: "agentMonitor.claimAttention",
   d4AgentGetState: "d4Agent.getState",
   d4AgentSwitchContext: "d4Agent.switchContext",
@@ -713,6 +752,7 @@ export const WS_METHODS = {
   pipelineResumeRun: "pipeline.resumeRun",
   notesList: "notes.list",
   notesRead: "notes.read",
+  d4AgentResolveMemoryProposal: "d4Agent.resolveMemoryProposal",
   d4AgentGetIdentity: "d4Agent.getIdentity",
   d4AgentGetAction: "d4Agent.getAction",
   d4AgentGetSystemHealth: "d4Agent.getSystemHealth",
@@ -1051,6 +1091,63 @@ const WsServerCommitDesktopUpdateRpc = Rpc.make(WS_METHODS.serverCommitDesktopUp
   error: Schema.Union([ServerSelfUpdateError, EnvironmentAuthorizationError]),
 });
 
+const WsSecondBrainStatusRpc = Rpc.make(WS_METHODS.secondBrainStatus, {
+  payload: Schema.Struct({}),
+  success: BrainStatus,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainListProposalsRpc = Rpc.make(WS_METHODS.secondBrainListProposals, {
+  payload: BrainProposalQuery,
+  success: Schema.Array(BrainProposalSummary),
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainGetProposalRpc = Rpc.make(WS_METHODS.secondBrainGetProposal, {
+  payload: Schema.Struct({ id: Schema.String }),
+  success: BrainProposalDetail,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainAcceptProposalRpc = Rpc.make(WS_METHODS.secondBrainAcceptProposal, {
+  payload: BrainAcceptProposalInput,
+  success: BrainProposal,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainRejectProposalRpc = Rpc.make(WS_METHODS.secondBrainRejectProposal, {
+  payload: BrainRejectProposalInput,
+  success: BrainProposal,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainReindexRpc = Rpc.make(WS_METHODS.secondBrainReindex, {
+  payload: Schema.Struct({}),
+  success: BrainStatus,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainLintRpc = Rpc.make(WS_METHODS.secondBrainLint, {
+  payload: Schema.Struct({}),
+  success: Schema.Struct({ issues: Schema.Array(BrainLintIssue), truncated: Schema.Boolean }),
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainRegenerateIndexRpc = Rpc.make(WS_METHODS.secondBrainRegenerateIndex, {
+  payload: Schema.Struct({}),
+  success: BrainStatus,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+
+const WsSecondBrainCatalogRpc = Rpc.make(WS_METHODS.secondBrainCatalog, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(BrainCatalogEntry),
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainReadRpc = Rpc.make(WS_METHODS.secondBrainRead, {
+  payload: BrainReadInput,
+  success: BrainReadResult,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+const WsSecondBrainSearchRpc = Rpc.make(WS_METHODS.secondBrainSearch, {
+  payload: BrainSearchInput,
+  success: BrainSearchResponse,
+  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
+});
+
 const almanacError = Schema.Union([AlmanacError, EnvironmentAuthorizationError]);
 const WsAlmanacStatusRpc = Rpc.make(WS_METHODS.almanacStatus, {
   payload: Schema.Struct({}),
@@ -1150,6 +1247,11 @@ const WsPipelineResumeRunRpc = Rpc.make(WS_METHODS.pipelineResumeRun, {
 const WsD4AgentNewSessionRpc = Rpc.make(WS_METHODS.d4AgentNewSession, {
   payload: Schema.Struct({}),
   success: D4AgentEnsureThreadResult,
+  error: Schema.Union([D4AgentError, EnvironmentAuthorizationError]),
+});
+const WsD4AgentResolveMemoryProposalRpc = Rpc.make(WS_METHODS.d4AgentResolveMemoryProposal, {
+  payload: D4AgentResolveMemoryProposalInput,
+  success: D4AgentState,
   error: Schema.Union([D4AgentError, EnvironmentAuthorizationError]),
 });
 const WsD4AgentSwitchContextRpc = Rpc.make(WS_METHODS.d4AgentSwitchContext, {
@@ -2324,6 +2426,27 @@ const WsThreadWorkspaceCreateRpc = Rpc.make(WS_METHODS.threadWorkspaceCreate, {
   error: workspaceRpcError,
 });
 
+const memoryRpcError = Schema.Union([ProjectMemoryError, EnvironmentAuthorizationError]);
+const WsProjectMemoryListRpc = Rpc.make(WS_METHODS.projectMemoryList, {
+  payload: ProjectMemoryListInput,
+  success: Schema.Array(ProjectMemorySummary),
+  error: memoryRpcError,
+});
+const WsProjectMemoryReadRpc = Rpc.make(WS_METHODS.projectMemoryRead, {
+  payload: ProjectMemoryKey,
+  success: ProjectMemory,
+  error: memoryRpcError,
+});
+const WsProjectMemorySaveRpc = Rpc.make(WS_METHODS.projectMemorySave, {
+  payload: ProjectMemorySaveInput,
+  success: ProjectMemory,
+  error: memoryRpcError,
+});
+const WsProjectMemoryRemoveRpc = Rpc.make(WS_METHODS.projectMemoryRemove, {
+  payload: ProjectMemoryKey,
+  error: memoryRpcError,
+});
+
 /**
  * Ephemeral live diff preview for compact/mobile surfaces.
  * Not the persisted T3 Review model. Future review sessions should use
@@ -2873,6 +2996,17 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCommitDesktopUpdateRpc,
   WsServerUpsertKeybindingRpc,
   WsServerRemoveKeybindingRpc,
+  WsSecondBrainStatusRpc,
+  WsSecondBrainListProposalsRpc,
+  WsSecondBrainGetProposalRpc,
+  WsSecondBrainAcceptProposalRpc,
+  WsSecondBrainRejectProposalRpc,
+  WsSecondBrainReindexRpc,
+  WsSecondBrainLintRpc,
+  WsSecondBrainRegenerateIndexRpc,
+  WsSecondBrainCatalogRpc,
+  WsSecondBrainReadRpc,
+  WsSecondBrainSearchRpc,
   WsAlmanacStatusRpc,
   WsAlmanacBrowseRpc,
   WsAlmanacSearchRpc,
@@ -2892,6 +3026,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsD4AgentUndoArchiveRpc,
   WsD4AgentReviewActionScopeRpc,
   WsPipelineResumeRunRpc,
+  WsD4AgentResolveMemoryProposalRpc,
   WsD4AgentGetIdentityRpc,
   WsD4AgentGetActionRpc,
   WsD4AgentGetSystemHealthRpc,
@@ -3072,6 +3207,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsThreadWorkspaceInspectRpc,
   WsThreadWorkspaceSelectRpc,
   WsThreadWorkspaceCreateRpc,
+  WsProjectMemoryListRpc,
+  WsProjectMemoryReadRpc,
+  WsProjectMemorySaveRpc,
+  WsProjectMemoryRemoveRpc,
   WsReviewGetBranchCommitsRpc,
   WsReviewGetDiffPreviewRpc,
   WsReviewGetDiffFileContentsRpc,

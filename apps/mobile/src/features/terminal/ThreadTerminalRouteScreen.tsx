@@ -490,41 +490,44 @@ function ThreadTerminal(props: {
         exitedTerminalId: terminalId,
       }),
   });
-  const shouldRedirectToRunningTerminal =
-    requestedTerminalId === null &&
-    runningSession !== null &&
-    runningSession.target.terminalId !== terminalId;
-  const workspaceRoot = selectedThreadProject?.workspaceRoot;
-  const launchLocationCandidate = useMemo(() => {
-    if (!selectedThread || !workspaceRoot) {
-      return null;
-    }
-    if (pendingLaunch) {
-      return {
-        cwd: pendingLaunch.cwd,
-        worktreePath: pendingLaunch.worktreePath,
-      };
-    }
-    return resolveTerminalOpenLocation({
-      terminalLocation: activeKnownSession?.state.summary ?? null,
-      activeSessionLocation: activeKnownSession?.state.summary ?? null,
-      workspaceRoot,
-      threadShellWorktreePath: selectedThread.worktreePath ?? null,
-      threadDetailWorktreePath: selectedThreadDetailWorktreePath,
-    });
-  }, [
-    activeKnownSession?.state.summary,
+  const [terminalSessionDriver] = useState(() =>
+    terminalEnvironment.createSession({
+      target: {
+        environmentId: selectedThread.environmentId,
+        threadId: selectedThread.id,
+        terminalId,
+      },
+      gridSize: initialAttachGridSize,
+      initialInput: pendingLaunch?.initialInput,
+      canOperate: () =>
+        readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope),
+      onExit: exitNavigation.exited,
+      onLiveChange: (live) => {
+        if (live) exitNavigation.restarted();
+        pasteSession.reset(live);
+      },
+    }),
+  );
+  const surfaceRef = useRef<TerminalSurfaceHandle>(null);
+  const [keyboardFocusRequest, setKeyboardFocusRequest] = useState(0);
+  const [pendingModifier, setPendingModifier] = useState<PendingModifier | null>(null);
+  const launchLocation = useInitialTerminalLaunchLocation({
+    targetKey: terminalKey,
     pendingLaunch,
-    selectedThread,
-    selectedThreadDetailWorktreePath,
-    workspaceRoot,
-  ]);
-  const [initialLaunchLocationEntry, setInitialLaunchLocationEntry] = useState(() => ({
-    key: launchTargetKey,
-    location: launchLocationCandidate,
-  }));
-  const launchLocation =
-    initialLaunchLocationEntry.key === launchTargetKey ? initialLaunchLocationEntry.location : null;
+    isAuthenticated,
+    canRead: canReadTerminal,
+    canOperate: canOperateTerminal,
+    hasLoadedSessions: knownSessions !== null,
+    location: selectedThreadProject?.workspaceRoot
+      ? {
+          terminalLocation: activeKnownSession?.state.summary ?? null,
+          activeSessionLocation: activeKnownSession?.state.summary ?? null,
+          workspaceRoot: selectedThreadProject.workspaceRoot,
+          threadShellWorktreePath: selectedThread.worktreePath ?? null,
+          threadDetailWorktreePath: selectedThreadDetailWorktreePath,
+        }
+      : null,
+  });
   const terminalAttachInput = useMemo(
     () =>
       launchLocation !== null && hasResolvedFontPreference && isEnvironmentReady
@@ -720,99 +723,7 @@ function ThreadTerminal(props: {
     return true;
   };
 
-  useEffect(() => {
-    firstNonEmptyBufferLoggedRef.current = false;
-    sentInitialInputKeyRef.current = null;
-  }, [terminalKey]);
-
-  const clearBufferReplayTimer = useCallback(() => {
-    if (bufferReplayTimerRef.current !== null) {
-      clearTimeout(bufferReplayTimerRef.current);
-      bufferReplayTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleBufferReplayReady = useCallback(() => {
-    clearBufferReplayTimer();
-    const replayKey = bufferReplayKey;
-    terminalDebugLog("replay:schedule-ready", {
-      replayKey,
-      delayMs: TERMINAL_BUFFER_REPLAY_STABILITY_DELAY_MS,
-    });
-    bufferReplayTimerRef.current = setTimeout(() => {
-      bufferReplayTimerRef.current = null;
-      setReadyBufferReplayKey(replayKey);
-      terminalDebugLog("replay:ready", { replayKey });
-    }, TERMINAL_BUFFER_REPLAY_STABILITY_DELAY_MS);
-  }, [bufferReplayKey, clearBufferReplayTimer]);
-
-  useEffect(() => {
-    if (lastBufferReplayKeyRef.current === bufferReplayKey) {
-      return;
-    }
-
-    lastBufferReplayKeyRef.current = bufferReplayKey;
-    clearBufferReplayTimer();
-    setReadyBufferReplayKey(null);
-  }, [bufferReplayKey, clearBufferReplayTimer]);
-
-  useEffect(() => clearBufferReplayTimer, [clearBufferReplayTimer]);
-
-  useEffect(() => {
-    if (!routeEnvironmentId || !routeThreadId) {
-      setLastGridSize({
-        cols: DEFAULT_TERMINAL_COLS,
-        rows: DEFAULT_TERMINAL_ROWS,
-      });
-      return;
-    }
-
-    setLastGridSize(
-      getCachedTerminalGridSize({
-        environmentId: routeEnvironmentId,
-        threadId: routeThreadId,
-        terminalId,
-      }) ?? {
-        cols: DEFAULT_TERMINAL_COLS,
-        rows: DEFAULT_TERMINAL_ROWS,
-      },
-    );
-    setHasMeasuredSurface(true);
-  }, [routeEnvironmentId, routeThreadId, terminalId]);
-
-  const writeInput = useCallback(
-    async (data: string): Promise<boolean> => {
-      if (
-        !selectedThread ||
-        !isRunning ||
-        !readEnvironmentScope(selectedThread.environmentId, AuthTerminalOperateScope)
-      ) {
-        return false;
-      }
-
-      const result = await writeTerminal({
-        environmentId: selectedThread.environmentId,
-        input: {
-          threadId: selectedThread.id,
-          terminalId,
-          data,
-        },
-      });
-      return result._tag === "Success";
-    },
-    [isRunning, selectedThread, terminalId, writeTerminal],
-  );
-
-  const [pasteSession] = useState(createTerminalPasteSession);
-
-  useEffect(() => {
-    pasteSession.reset(canOperateTerminal && isRunning);
-    return () => {
-      pasteSession.reset(false);
-    };
-  }, [canOperateTerminal, isRunning, pasteSession, terminal.lifecycleVersion, terminalKey]);
-
-  const pasteFromClipboard = useCallback(async () => {
+  const pasteText = async (readText: () => Promise<string>) => {
     await pasteSession.paste({
       readText,
       write: writeInput,

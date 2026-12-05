@@ -31,6 +31,7 @@ export * from "./settings.ts";
 export * from "./managedPolicy.ts";
 export * from "./git.ts";
 export * from "./multiwork.ts";
+export * from "./projectMemory.ts";
 export * from "./vcs.ts";
 export * from "./sourceControl.ts";
 export * from "./projectClone.ts";
@@ -81,12 +82,14 @@ export * from "./toolGuardPolicy.ts";
 export * from "./worktreeSetup.ts";
 export * from "./accountLimits.ts";
 export * from "./usageLimitHistory.ts";
+export * from "./projectMemory.ts";
 export * from "./threadWorkspace.ts";
 export * from "./secretRequest.ts";
 export * from "./secretReference.ts";
 export * from "./settingsSecretValue.ts";
 export * from "./clientRpcPermissions.ts";
 
+export * from "./secondBrain.ts";
 export * from "./almanac.ts";
 
 export * from "./d4Agent.ts";
@@ -94,5 +97,3 @@ export * from "./providerRouting.ts";
 export * from "./pipelineRunResume.ts";
 
 export * from "./notes.ts";
-
-export * from "./stormGate.ts";

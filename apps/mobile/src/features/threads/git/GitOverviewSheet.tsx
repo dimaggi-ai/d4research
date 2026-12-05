@@ -344,7 +344,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
     })().finally(() => {
       setIsRefreshing(false);
     });
-  }, [gitActions]);
+  };
 
   const content = (
     <NativeScrollView

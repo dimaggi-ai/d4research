@@ -567,6 +567,124 @@ describe("orchestration v2 provider switching", () => {
       ),
   );
 
+  it.live(
+    "starts a fresh native session when switched-in history does not fit a compacting target",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const cwd = yield* checkpointWorkspace("handoff-compacting-fresh");
+          const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+          const injectedHistory = yield* Ref.make<ReadonlyArray<unknown>>([]);
+          const generation = yield* Ref.make(0);
+          const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
+            makeTestAdapter({
+              instanceId: CODEX_MODEL_SELECTION.instanceId,
+              driver: CODEX_DRIVER,
+              capabilities: CodexProviderCapabilitiesV2,
+              modelSelection: CODEX_MODEL_SELECTION,
+              responseByRunOrdinal: {},
+              capturedTurns,
+              injectedHistory,
+              supportsCompaction: true,
+              nativeThreadGeneration: generation,
+              tokenUsageByRunOrdinal: { 1: { usedTokens: 120_000, maxTokens: 128_000 } },
+            }),
+            makeTestAdapter({
+              instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+              driver: CLAUDE_DRIVER,
+              capabilities: ClaudeProviderCapabilitiesV2,
+              modelSelection: CLAUDE_MODEL_SELECTION,
+              responseByRunOrdinal: { 2: "y".repeat(60_000) },
+              capturedTurns,
+            }),
+          ]);
+          yield* Effect.gen(function* () {
+            const orchestrator = yield* Orchestrator.OrchestratorV2;
+            const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+            yield* orchestrator.dispatch({
+              type: "thread.create",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make("compacting-fresh:create"),
+              threadId,
+              projectId,
+              title: "Compacting fresh",
+              modelSelection: CODEX_MODEL_SELECTION,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: cwd,
+            });
+            for (const [index, modelSelection] of [
+              CODEX_MODEL_SELECTION,
+              CLAUDE_MODEL_SELECTION,
+              CODEX_MODEL_SELECTION,
+            ].entries()) {
+              const completed = yield* orchestrator.streamStoredEvents.pipe(
+                Stream.filter(
+                  (e) =>
+                    e.event.type === "run.updated" &&
+                    e.event.payload.ordinal === index + 1 &&
+                    ["completed", "failed"].includes(e.event.payload.status),
+                ),
+                Stream.runHead,
+                Effect.forkScoped,
+              );
+              yield* orchestrator.dispatch({
+                type: "message.dispatch",
+                createdBy: "user",
+                creationSource: "web",
+                commandId: CommandId.make(`compacting-fresh:${index}`),
+                threadId,
+                messageId: MessageId.make(`compacting-fresh:${index}`),
+                text: index === 2 ? "Continue after the switch." : `Message ${index}`,
+                attachments: [],
+                modelSelection,
+                dispatchMode: { type: "start_immediately" },
+              });
+              yield* worker.drain();
+              yield* Fiber.join(completed);
+            }
+            const projection = yield* orchestrator.getThreadProjection(threadId);
+            assert.deepEqual(
+              projection.runs.map((r) => r.status),
+              ["completed", "completed", "completed"],
+            );
+            const codexTurns = (yield* Ref.get(capturedTurns)).filter(
+              (turn) => turn.driver === CODEX_DRIVER,
+            );
+            // The history from the other provider does not fit the old native session,
+            // so the turn runs in a new one and no compaction turn is sent to the old one.
+            assert.lengthOf(
+              codexTurns.filter((turn) => turn.text === "/compact"),
+              0,
+            );
+            assert.equal(yield* Ref.get(generation), 2);
+            assert.notEqual(codexTurns.at(-1)?.nativeThreadId, codexTurns[0]?.nativeThreadId);
+            assert.include(codexTurns.at(-1)?.text ?? "", "Continue after the switch.");
+          }).pipe(
+            Effect.provide(
+              ProviderReplayHarness.layerWithRegistry(
+                {
+                  name: "handoff-compacting-fresh",
+                  runtimePolicyOverride: {
+                    cwd,
+                    approvalPolicy: "never",
+                    sandboxPolicy: {
+                      type: "readOnly",
+                      access: { type: "fullAccess" },
+                      networkAccess: false,
+                    },
+                  },
+                },
+                layerRegistry,
+              ),
+            ),
+          );
+        }),
+      ),
+  );
+
   it.live.each([
     "compact-native",
     "compact-legacy",

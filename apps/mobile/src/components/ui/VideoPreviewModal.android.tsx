@@ -1,6 +1,6 @@
 import { useIsFocused } from "@react-navigation/native";
 import { videoMimeType } from "@d4research/shared/video";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Keyboard, Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -56,11 +56,14 @@ function useLocalPlayback(source: LocalVideoPreviewSource): PlaybackState {
   const { attachment } = source;
   const [uri, setUri] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // LocalPreviewModal is keyed by attachment ID and URI, so metadata changes retain playback.
-  const loadPreview = useEffectEvent((signal: AbortSignal) =>
-    loadLocalAttachmentPreview(attachment, signal),
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hold the local playback file lease and release it when the selected file changes.
+  // Only a different file needs a new lease; a metadata update on the same
+  // draft must not dispose the file Android is still playing.
+  const attachmentRef = useRef(attachment);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh the native preview lease input without disposing an unchanged playing file.
+  useLayoutEffect(() => {
+    attachmentRef.current = attachment;
+  }, [attachment]);
+  const { id: attachmentId, fileUri } = attachment;
   useEffect(() => {
     const controller = new AbortController();
     const loading = loadPreview(controller.signal);

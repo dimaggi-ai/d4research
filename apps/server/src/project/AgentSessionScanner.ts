@@ -779,8 +779,7 @@ export const make = Effect.gen(function* () {
   const worktreesDir = yield* fileSystem
     .realPath(path.resolve(serverConfig.worktreesDir))
     .pipe(Effect.orElseSucceed(() => path.resolve(serverConfig.worktreesDir)));
-  const isWindows = (yield* HostProcess.Platform) === "win32";
-  const foldWorktreeCase = isWindows;
+  const foldWorktreeCase = (yield* HostProcess.Platform) === "win32";
   const hostEnvironment = yield* HostProcess.Environment;
   const homeDir = yield* HostProcess.HomeDirectory;
   // `/private/tmp` is what macOS reports for sessions started in `/tmp`.

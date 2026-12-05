@@ -5495,7 +5495,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onOpenProviderSetup={onOpenProviderSetup}
       />
 
-      <span className="inline-flex shrink-0 items-center gap-1" data-resting-fixed-control="true">
+      <span
+        className="inline-flex shrink-0 items-center gap-1"
+        data-resting-fixed-control="true"
+      >
         <ComposerSessionSkillsControl
           environmentId={environmentId}
           threadId={routeThreadRef.threadId}

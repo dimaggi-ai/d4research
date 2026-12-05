@@ -68,8 +68,29 @@ export function useMediaActions(source: MediaActionsSource | undefined, onOpenFi
     if (!source || controller.current || !canReadHostMedia(hostEnvironmentId)) return;
     const request = new AbortController();
     controller.current = request;
-    setBusy(kind);
-    return task(source, request.signal)
+    setSharing(true);
+    return (async () => {
+      if ("attachment" in source) {
+        const preview = await loadLocalAttachmentPreview(source.attachment, request.signal);
+        if (!preview) return;
+        await (async () => {
+          await preview.share(request.signal, source.sourceIdentifier);
+        })().finally(() => {
+          preview.dispose();
+        });
+        return;
+      }
+      const uri = "uri" in source ? normalizeNativeMarkdownUrl(source.uri) : await refresh();
+      if (request.signal.aborted || !canReadHostMedia(hostEnvironmentId)) return;
+      if (uri === null) throw new Error("The file could not be loaded. Reconnect and try again.");
+      const input = {
+        attachment: { name: source.name, mimeType: source.mimeType },
+        signal: request.signal,
+        sourceIdentifier: source.sourceIdentifier,
+      };
+      if (/^(file|content):/i.test(uri)) await shareLocalAttachment({ ...input, uri });
+      else await downloadAndShareAttachment({ ...input, url: uri });
+    })()
       .catch((error: unknown) => {
         if (!request.signal.aborted) {
           Dialog.alert(

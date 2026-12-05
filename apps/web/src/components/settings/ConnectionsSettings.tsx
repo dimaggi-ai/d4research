@@ -1311,7 +1311,7 @@ function ConnectionsSettingsContent({
                 <AlertDialogDescription>
                   {pendingDesktopServerExposureMode === "network-accessible"
                     ? "Let your other devices connect to d4research over the network. Pair devices to give them access. d4research will restart."
-                    : "Devices connected over your local network will disconnect. Existing tunnels, such as Tailscale HTTPS, keep working. d4research will restart."}
+                    : "Devices connected over your local network will disconnect. Existing tunnels, such as T3 Connect or Tailscale HTTPS, keep working. d4research will restart."}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

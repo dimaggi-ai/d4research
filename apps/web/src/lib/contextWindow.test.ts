@@ -67,9 +67,9 @@ describe("live provider-turn usage (#8144)", () => {
     expect(snapshot?.remainingTokens).toBe(158_000);
     expect(snapshot?.usedPercentage).toBe(21);
     expect(snapshot?.autoCompactThreshold).toBe(150_000);
-    expect(formatContextWindowCompactionMessage(snapshot?.autoCompactThreshold)).toBe(
-      "Compacts automatically at about 150,000 tokens.",
-    );
+    expect(
+      formatContextWindowCompactionMessage("Claude Sonnet 4.6", snapshot?.autoCompactThreshold),
+    ).toBe("Compacts automatically at 150,000 tokens.");
   });
 });
 

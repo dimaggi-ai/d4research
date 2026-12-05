@@ -112,29 +112,25 @@ it.each<[PullRequestCheck["status"], PullRequestCheck["status"], string]>([
   ["success", "action-required", "1/2"],
   ["success", "pending", "1/2"],
   ["failure", "pending", "1/2"],
-])(
-  "shows a completion count for incomplete checks (%s, %s)",
-  async (status, extraStatus, count) => {
-    await using _fixture = await setupFixture();
-    state.status = status;
-    state.extraStatus = extraStatus;
-    await act(async () => {
-      await root.rerender(
-        <ThreadDetailsPrRow
-          environmentId={EnvironmentId.make("environment")}
-          pr={null}
-          number={1}
-          status={null}
-          project={null}
-          label="Test PR"
-          openAriaLabel="Open PR"
-          onOpen={vi.fn()}
-        />,
-      );
-    });
-    const counts = [...container.querySelectorAll("*")]
-      .map((element) => element.textContent?.trim() ?? "")
-      .flatMap((value) => /^(\d+\/\d+) checks$/.exec(value)?.[1] ?? []);
-    expect(new Set(counts)).toEqual(new Set(count ? [count] : []));
-  },
-);
+])("shows a completion count for incomplete checks (%s, %s)", (status, extraStatus, count) => {
+  state.status = status;
+  state.extraStatus = extraStatus;
+  act(() => {
+    root.render(
+      <ThreadDetailsPrRow
+        environmentId={EnvironmentId.make("environment")}
+        pr={null}
+        number={1}
+        status={null}
+        project={null}
+        label="Test PR"
+        openAriaLabel="Open PR"
+        onOpen={vi.fn()}
+      />,
+    );
+  });
+  const counts = [...container.querySelectorAll("*")]
+    .map((element) => element.textContent?.trim() ?? "")
+    .flatMap((value) => /^(\d+\/\d+) checks$/.exec(value)?.[1] ?? []);
+  expect(new Set(counts)).toEqual(new Set(count ? [count] : []));
+});

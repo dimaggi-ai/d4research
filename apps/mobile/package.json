@@ -44,10 +44,8 @@
     "sync:pierre-icons": "node scripts/sync-pierre-file-icons.mjs",
     "measure-renders": "node scripts/measure-renders.mts",
     "generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-uniwind-themes.mts",
-    "generate:highlights": "node scripts/generate-highlights.mts",
-    "generate:nitro": "cd modules/t3-highlights && nitrogen",
-    "test": "vp test run --project unit --project react",
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "test": "vp test run",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@callstack/liquid-glass": "0.3.0",

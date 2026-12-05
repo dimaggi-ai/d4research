@@ -1,4 +1,4 @@
-import { VcsStatusResult } from "@d4research/contracts";
+import type { VcsStatusResult } from "@d4research/contracts";
 import { act } from "react";
 import * as Schema from "effect/Schema";
 import type { AppBarMenu } from "../../components/ui/AppBar.types";
@@ -28,7 +28,7 @@ vi.mock("@react-navigation/native", () => {
 vi.mock("../../components/ui/ScreenHeaderButton", () => ({
   ScreenHeaderButton: "ScreenHeaderButton",
 }));
-vi.mock("../layout/workspace/useAndroidWorkspaceNavigation", () => ({
+vi.mock("../workspace/useAndroidWorkspaceNavigation", () => ({
   useWorkspaceBackNavigation: () => () => {},
 }));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => () => {} }));

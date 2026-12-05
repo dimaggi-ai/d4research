@@ -57,7 +57,9 @@ export const makeMockMuse = Effect.fn("makeMockMuse")(function* (
   );
   const logPath = NodePath.join(directory, "requests.jsonl");
   const argvPath = NodePath.join(directory, "argv.log");
-  const encodedArgvPath = yield* encodeJsonString(argvPath);
+  const encodedArgvPath = yield* Schema.encodeEffect(Schema.fromJsonString(Schema.String))(
+    argvPath,
+  );
   const binaryPath = writeFakeCli({
     directory,
     name: "fake-muse",

@@ -195,12 +195,7 @@ export function NativeStackScreenOptions(props: {
   const lastAppliedOptionsSignatureRef = useRef<string | undefined>(undefined);
   const latestOptionFunctionsRef = useRef(new Map<string, (...args: unknown[]) => unknown>());
   const optionFunctionWrappersRef = useRef(new Map<string, (...args: unknown[]) => unknown>());
-
-  // Stabilizing records each factory's latest closure, so it runs in the commit
-  // phase: a render React discards must not leak its closures into the header.
-  // It runs before the tab check so wrappers already installed in an inactive
-  // tab's header still call the newest closures.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes stabilized header options to the navigator after commit so discarded renders leave no closures
+  const normalizedOptions = useMemo(() => normalizeScreenOptions(props.options), [props.options]);
   useLayoutEffect(() => {
     const normalizedOptions = normalizeScreenOptions(props.options);
     const stableOptions = normalizedOptions
@@ -215,27 +210,22 @@ export function NativeStackScreenOptions(props: {
       lastAppliedOptionsSignatureRef.current = undefined;
       return;
     }
-    if (!setOptions || !normalizedOptions) {
+    if (!navigation || !normalizedOptions) {
       return;
     }
+    const stableOptions = stabilizeOptionFunctions(
+      normalizedOptions,
+      "options",
+      latestOptionFunctionsRef.current,
+      optionFunctionWrappersRef.current,
+    ) as NativeStackNavigationOptions;
     const signature = optionsSignature([stableOptions, props.optionsVersion]);
     if (lastAppliedOptionsSignatureRef.current === signature) {
       return;
     }
     lastAppliedOptionsSignatureRef.current = signature;
-    // React Navigation keeps a screen's descriptor while its options are shallowly equal. The
-    // stabilized factories keep their identity, so one whose output changed needs a new wrapper
-    // to reach the header.
-    optionFunctionWrappersRef.current = new Map();
-    setOptions(
-      stabilizeOptionFunctions(
-        normalizedOptions,
-        "options",
-        latestOptionFunctionsRef.current,
-        optionFunctionWrappersRef.current,
-      ) as NativeStackNavigationOptions,
-    );
-  }, [setOptions, props.options, props.optionsVersion, tabActive]);
+    navigation.setOptions(stableOptions);
+  }, [navigation, props.optionsVersion, normalizedOptions, tabActive]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes the given listeners to navigator events for the screen's lifetime
   useEffect(() => {

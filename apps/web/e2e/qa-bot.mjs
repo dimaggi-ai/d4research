@@ -509,7 +509,10 @@ function dependency(item) {
   )
     return "Open VSX theme registry service is unavailable in the isolated fixture";
   if (/^(Inspect API|Recent operations)$/i.test(label)) return "Meko MCP service is not configured";
-  if (label === "Environment disconnected")
+  if (
+    label === "Environment disconnected" ||
+    (label === "Enable a provider in Settings" && item.type === "submit" && item.disabled)
+  )
     return "Provider CLI and provider credentials are absent from the disposable HOME";
   if (item.type === "password" || /^(api key|access token|password|secret)\b/i.test(label))
     return "Provider credential is absent from the disposable HOME";
@@ -545,6 +548,43 @@ function dependency(item) {
     if (/remote tunnel/i.test(label)) return "Remote tunnel service is not configured";
   }
   return null;
+}
+async function exerciseUsagePriceSave(scope, reopen) {
+  const model = "qa-price-fixture";
+  const input = scope.getByRole("textbox", { name: `Input price for ${model}`, exact: true });
+  if (!(await input.count())) {
+    await scope.getByRole("button", { name: "Add model price", exact: true }).click();
+    await scope.getByLabel("New model ID", { exact: true }).last().fill(model);
+    await input.fill("1.25");
+    await scope
+      .getByRole("textbox", { name: `Output price for ${model}`, exact: true })
+      .fill("2.5");
+  } else {
+    await input.fill((Number(await input.inputValue()) + 1).toString());
+  }
+  const expected = Number(await input.inputValue());
+  await scope.getByRole("button", { name: "Save changes", exact: true }).click();
+  const settingsPath = NodePath.join(app.baseDir, "userdata", "settings.json");
+  await expectObserved(
+    async () =>
+      JSON.parse(await NodeFSP.readFile(settingsPath, "utf8")).usagePriceOverrides?.[model]
+        ?.inputCostPerMillionTokens,
+    expected,
+    "Save changes did not persist the fixture model price",
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await ready();
+  await reopen();
+  await expectState(
+    scope.getByRole("textbox", { name: `Input price for ${model}`, exact: true }),
+    "value",
+    String(expected),
+  );
+  return record(
+    "pass",
+    "button: Save changes",
+    "Valid disposable model price saved and verified in settings and after reload",
+  );
 }
 async function scan(scope, seen = new Set(), depth = 0, reopen) {
   await scope.waitFor({ state: "visible" });
@@ -1065,22 +1105,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
           "win32",
           "Git availability shim requires a POSIX shell fixture",
         );
-        const shimDir = NodePath.join(scratch, "bin");
-        const shim = NodePath.join(shimDir, "git");
-        let realGit;
-        for (const directory of process.env.PATH.split(NodePath.delimiter)) {
-          if (NodePath.resolve(directory) === NodePath.resolve(shimDir)) continue;
-          const candidate = NodePath.join(directory, "git");
-          try {
-            await NodeFSP.access(candidate, 1);
-            if ((await NodeFSP.stat(candidate)).isFile()) {
-              realGit = candidate;
-              break;
-            }
-          } catch {}
-        }
-        NodeAssert.ok(realGit, "Could not find the real Git executable for safe shim delegation");
-        const quoteShell = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+        const unavailable = NodePath.join(scratch, "git-unavailable");
         const scanButton = scope.getByRole("button", {
           name: /^(Scan|Rescan server environment)$/,
         });
@@ -1106,17 +1131,13 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         };
         let created = false;
         try {
-          await NodeFSP.writeFile(
-            shim,
-            `#!/bin/sh\nif [ "$1" = "--version" ]; then exit 127; fi\nexec ${quoteShell(realGit)} "$@"\n`,
-            { flag: "wx", mode: 0o700 },
-          );
+          await NodeFSP.writeFile(unavailable, "", { flag: "wx" });
           created = true;
           await scanButton.click();
           await verifyAvailability("false");
         } finally {
           if (created) {
-            await NodeFSP.unlink(shim);
+            await NodeFSP.unlink(unavailable);
             await scanButton.click();
             await verifyAvailability(original);
           }
@@ -1125,7 +1146,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         return record(
           "pass",
           name,
-          "Rescan observed the isolated Git version probe become unavailable; removing the fixture shim and rescanning restored availability",
+          "Rescan observed the isolated Git version probe become unavailable; clearing its failure marker and rescanning restored availability",
         );
       }
       if (
@@ -1489,6 +1510,64 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
           name,
           "New task dialog opened, draft interactions reported individually, and cancelled without creating or executing a task; persistence was not exercised",
         );
+      }
+      if (
+        activePage === "/settings/devices" &&
+        ["Device hub", "Agent device access"].includes(item.label)
+      ) {
+        const hub = scope.getByRole("switch", { name: "Device hub", exact: true });
+        const target = scope.getByRole("switch", { name: item.label, exact: true });
+        const originalHub = await state(hub, "checked");
+        const original = await state(target, "checked");
+        const changed = original === "true" ? "false" : "true";
+        const settled = async (label) => {
+          console.log(`WAIT ${activePage} :: ${label} configuration completion (45s deadline)`);
+          await page.waitForFunction(
+            (label) => {
+              const control = document.querySelector(`[role="switch"][aria-label="${label}"]`);
+              return control && !control.matches(":disabled,[aria-disabled=true]");
+            },
+            label,
+            { timeout: 45000 },
+          );
+        };
+        const set = async (control, label, value) => {
+          await settled(label);
+          if ((await state(control, "checked")) !== value) await control.click();
+          await expectState(control, "checked", value);
+          // Reloading while configure is pending cancels its tool installation RPC.
+          await settled(label);
+        };
+        try {
+          if (item.label === "Agent device access") await set(hub, "Device hub", "true");
+          await set(target, item.label, changed);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await ready();
+          await expectState(target, "checked", changed);
+          const settings = JSON.parse(
+            await NodeFSP.readFile(NodePath.join(app.baseDir, "userdata", "settings.json"), "utf8"),
+          );
+          NodeAssert.equal(
+            String(
+              settings[
+                item.label === "Device hub" ? "enableDeviceSupport" : "enableAgentDeviceAccess"
+              ],
+            ),
+            changed,
+          );
+        } finally {
+          await set(target, item.label, original);
+          if (item.label === "Agent device access") await set(hub, "Device hub", originalHub);
+        }
+        currentContext = contextId;
+        return record(
+          "pass",
+          name,
+          "Device configuration settled; changed setting verified on disk and after reload; original switches restored",
+        );
+      }
+      if (activePage === "/usage" && item.label === "Save changes") {
+        return exerciseUsagePriceSave(scope, reset);
       }
       if ((await loc.isDisabled()) || item.readonly) {
         if (activePage === "/settings/browser")
@@ -1871,6 +1950,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
                     : "qa control edit";
         const numericValue = async () =>
           parseNumeric(await state(await locate(item, scope), "value"));
+        let restoreValue = item.numeric ? String(originalNumber) : original;
         try {
           if (item.numeric) {
             NodeAssert.ok(
@@ -1906,6 +1986,12 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
               await stepAndWait("ArrowUp");
               if ((await numericValue()) === originalNumber) await stepAndWait("ArrowDown");
               value = String(await numericValue());
+              // A decimal text box has no stepper, so a typed value is its only real edit.
+              if (Number(value) === originalNumber && item.role !== "spinbutton") {
+                value = String(originalNumber + 1);
+                restoreValue = original;
+                await loc.fill(value);
+              }
             }
             NodeAssert.ok(
               Number.isFinite(Number(value)),
@@ -1931,7 +2017,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
           }
         } finally {
           const restored = await locate(item, scope);
-          await restored.fill(item.numeric ? String(originalNumber) : original);
+          await restored.fill(restoreValue);
           await restored.blur();
           if (item.numeric) {
             const end = Date.now() + 2000;
@@ -3370,8 +3456,33 @@ syncBuiltinESMExports();
       mode: 0o700,
     });
   }
+  const quoteShell = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+  let realGit;
+  for (const directory of process.env.PATH.split(NodePath.delimiter)) {
+    const candidate = NodePath.join(directory, "git");
+    try {
+      await NodeFSP.access(candidate, 1);
+      if ((await NodeFSP.stat(candidate)).isFile()) {
+        realGit = candidate;
+        break;
+      }
+    } catch {}
+  }
+  NodeAssert.ok(realGit, "Git fixture needs a real executable for delegation");
+  // macOS caches xcrun's Git path; the wrapper must exist before the first probe.
+  await NodeFSP.writeFile(
+    NodePath.join(providerShims, "git"),
+    `#!/bin/sh\nif [ "$1" = "--version" ] && [ -f ${quoteShell(NodePath.join(scratch, "git-unavailable"))} ]; then exit 127; fi\nexec ${quoteShell(realGit)} "$@"\n`,
+    { mode: 0o700 },
+  );
   process.env.PATH = `${providerShims}${NodePath.delimiter}${process.env.PATH}`;
+  // Keep macOS path_helper from moving real providers ahead of disposable shims.
+  await NodeFSP.writeFile(
+    NodePath.join(scratch, ".zprofile"),
+    `export PATH=${quoteShell(process.env.PATH)}\n`,
+  );
   Object.assign(process.env, {
+    ZDOTDIR: scratch,
     HOME: scratch,
     USERPROFILE: scratch,
     XDG_CONFIG_HOME: NodePath.join(scratch, "config"),
@@ -3492,6 +3603,9 @@ syncBuiltinESMExports();
       );
     });
     await attempt("palette keyboard shortcut", async () => {
+      // Project creation leaves the palette's directory mode in memory.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await ready();
       await page.getByTestId("composer-editor").first().blur();
       await page.keyboard.press("ControlOrMeta+k");
       const search = page.getByPlaceholder("Search commands, projects, and threads...");
@@ -3594,7 +3708,7 @@ syncBuiltinESMExports();
       routeStarted +
       (route === "/settings/appearance"
         ? 180000
-        : route === "/settings/providers"
+        : route === "/settings/providers" || route === "/settings/devices"
           ? 120000
           : route === "/settings/keybindings"
             ? 60000
@@ -3644,6 +3758,25 @@ syncBuiltinESMExports();
               ? "Remote environment or SSH service is not configured"
               : "Provider CLI and provider credentials are absent from the disposable HOME",
         );
+      }
+      if (route === "/usage") {
+        const prices = page.getByRole("dialog", { name: "Custom model prices", exact: true });
+        const openPrices = async () => {
+          await scope.getByRole("button", { name: "All environments", exact: true }).click();
+          await page.getByRole("menuitem", { name: "Model prices", exact: true }).click();
+          await prices.waitFor();
+        };
+        await attempt("button: Save changes", async () => {
+          try {
+            await openPrices();
+            await exerciseUsagePriceSave(prices, openPrices);
+          } finally {
+            if (await prices.isVisible()) {
+              await prices.getByRole("button", { name: "Close", exact: true }).click();
+              await prices.waitFor({ state: "hidden" });
+            }
+          }
+        });
       }
       await scan(scope);
     });

@@ -1,4 +1,5 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import {
   createLinkedPullRequestSummaryAtomFamily,
@@ -10,7 +11,6 @@ import { Atom } from "effect/reactivity";
 import { use, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { appAtomRegistry } from "./atom-registry";
 import { serverEnvironment } from "./server";
 import { environmentThreadShells } from "./threads";
 import { useEnvironmentQuery } from "./query";
@@ -82,6 +82,7 @@ export function withKnownPullRequestSummary<
 }
 
 export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentation | null {
+  const registry = use(RegistryContext);
   const demand = use(ThreadPrDemandContext);
   const supportsLinks = useAtomValue(
     serverEnvironment.configValueAtom(thread.environmentId),
@@ -126,5 +127,32 @@ export function useThreadPr(thread: EnvironmentThreadShell): ThreadPrPresentatio
           name: summary.provider,
           baseUrl: "",
         });
-  return linkedPresentation ?? summaryPresentation;
+  }, [pullRequestRef, pullRequestSummary.data]);
+
+  useEffect(() => {
+    if (live === undefined) return;
+    registry.modify(threadPrSnapshotsAtom, (current) => {
+      const existing = current.get(threadKey);
+      if (live === null) {
+        if (existing === undefined) return [false, current];
+        const next = new Map(current);
+        next.delete(threadKey);
+        return [true, next];
+      }
+      if (existing?.identity === snapshotIdentity && existing.presentation === live) {
+        return [false, current];
+      }
+      const next = new Map(current);
+      next.delete(threadKey);
+      next.set(threadKey, { identity: snapshotIdentity, presentation: live });
+      while (next.size > MAX_THREAD_PR_SNAPSHOTS) {
+        const oldestKey = next.keys().next().value;
+        if (oldestKey === undefined) break;
+        next.delete(oldestKey);
+      }
+      return [true, next];
+    });
+  }, [registry, live, snapshotIdentity, threadKey]);
+
+  return linkedPresentation ?? (live === undefined ? snapshot : live);
 }

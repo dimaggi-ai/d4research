@@ -145,8 +145,8 @@ vi.mock("./threads", async () => {
   return {
     environmentThreadDetails: {
       queueWorkflowAtom: () => Atom.make(null),
-      checkpointSummariesAtom: () => Atom.make([]),
       sequenceAtom: () => Atom.make(0),
+      checkpointSummariesAtom: () => Atom.make([]),
       pendingRequestsAtom: () => Atom.make(state.pendingRequests),
     },
     threadEnvironment: {
@@ -173,6 +173,7 @@ vi.mock("./use-composer-drafts", async () => {
   const { Atom } = await import("effect/reactivity");
   return {
     composerDraftsAtom: Atom.make({}),
+    questionAttachmentDraftsAtom: () => Atom.make({}),
     composerContextImportsAtom: Atom.make({}),
     getComposerDraftSnapshot: () => state.draft,
     isFreshSessionPending: () => state.freshPending,
@@ -190,8 +191,7 @@ vi.mock("./use-composer-drafts", async () => {
     mergeComposerDraftContent: vi.fn(),
     removeComposerDraftAttachment: vi.fn(),
     useComposerDraft: () => state.draft,
-    useComposerDraftSettings: () => state.draft,
-    questionAttachmentDraftsAtom: () => Atom.make({}),
+    useComposerDraftSettings: () => ({}),
   };
 });
 vi.mock("../lib/composerImages", () => ({

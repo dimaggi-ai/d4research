@@ -54,18 +54,9 @@ it("only offers notice details when the description cannot fit", async () => {
   await render(4000, "OpenCode");
   await vi.waitFor(() => expect(hasDetails()).toBe(false));
 
-  // Shared resize delivery flushes the banner measurement before this subscriber resolves.
-  const banner = container.querySelector<HTMLElement>('[data-slot="composer-banner"]')!;
-  using observing = new DisposableStack();
-  const resized = new Promise<void>((resolve) => {
-    observing.defer(
-      observeResize(banner, (entries) => {
-        if (entries.some((entry) => entry.contentRect.width < 300)) resolve();
-      }),
-    );
-  });
+  // Short descriptions remain readable in a narrow composer.
   container.style.width = "300px";
-  await resized;
+  await nextFrame();
   expect(hasDetails()).toBe(false);
 });
 

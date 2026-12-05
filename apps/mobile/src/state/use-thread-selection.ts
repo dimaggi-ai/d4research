@@ -130,7 +130,7 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
     setLastRouteThreadRef(routeThreadRef);
   }
   const selectedThreadRef = routeThreadRef ?? lastRouteThreadRef;
-  const selectedThreadShell = useQuietThreadShell(selectedThreadRef);
+  const selectedThreadShell = useThreadShell(selectedThreadRef);
   const selectedThreadKey =
     selectedThreadRef === null
       ? null

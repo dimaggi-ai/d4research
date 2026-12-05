@@ -1,6 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import { useCallback } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
 import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
 
@@ -15,6 +15,16 @@ export function useThreadListV2ShelfPreferences() {
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled === true;
   const workingShelfExpanded =
     loaded && preferencesResult.value.threadListWorkingShelfExpanded === true;
+  const snoozedShelfExpandedRef = useRef(snoozedShelfExpanded);
+  const settledShelfExpandedRef = useRef(settledShelfExpanded);
+  const workingShelfExpandedRef = useRef(workingShelfExpanded);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reconcile optimistic toggle snapshots when persisted preference values change.
+  useLayoutEffect(() => {
+    snoozedShelfExpandedRef.current = snoozedShelfExpanded;
+    settledShelfExpandedRef.current = settledShelfExpanded;
+    workingShelfExpandedRef.current = workingShelfExpanded;
+  }, [snoozedShelfExpanded, settledShelfExpanded, workingShelfExpanded]);
+
   const toggleSnoozedShelf = useCallback(() => {
     if (!loaded) return;
     savePreferences({

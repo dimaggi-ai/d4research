@@ -70,7 +70,7 @@ const layer = Layer.mergeAll(
   ),
   Layer.succeed(OpenCodeRuntime.OpenCodeRuntime, openCode2Runtime),
 ).pipe(
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  Layer.provideMerge(NodeServices.layer),
   Layer.provideMerge(
     ConfigProvider.layer(
       ConfigProvider.fromUnknown({ T3CODE_ENABLE_PROVIDER_AUTO_REFRESH: "true" }),

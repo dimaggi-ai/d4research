@@ -805,7 +805,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
   const fileContents = fileData?.contents;
   const fileTruncated = fileData?.truncated;
   const { refresh: refreshAssetPreview } = assetPreview;
-  const fileMenuActions = (() => {
+  const fileMenuActions = useMemo(() => {
     if (relativePath === null) return [];
     const canToggleMode = canPreview && !isImageFile && !isVideoFile && !isAudioFile;
     return [
@@ -918,7 +918,27 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           } as const)
         : null,
     ].filter((action) => action !== null);
-  })();
+  }, [
+    appearance.codeWordBreak,
+    setCodeWordBreak,
+    assetPreviewUri,
+    refreshAssetPreview,
+    previewUri,
+    canPreview,
+    isAudioFile,
+    isBrowserFile,
+    isImageFile,
+    isVideoFile,
+    relativePath,
+    resolvedActiveMode,
+    mediaSource,
+    mediaActions.actions,
+    fileContents,
+    fileTruncated,
+    setModeOverride,
+    setFullScreenPreview,
+    setPreviewRevision,
+  ]);
 
   const handleReturnToThread = () => {
     if (environmentId !== null && threadId !== null) {

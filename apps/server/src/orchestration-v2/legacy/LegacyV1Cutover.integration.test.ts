@@ -971,7 +971,6 @@ describe("orchestration v2 legacy v1 cutover", () => {
             ),
           );
 
-          // The seeded d4 ledger keeps slot 41 and applies auth columns at slot 47.
           assert.equal(firstBoot.migration41Name, "ProjectionThreadTurnUsage");
           assert.include(firstBoot.authSessionColumnNames, "client_surface");
           assert.include(firstBoot.authSessionColumnNames, "client_app_version");

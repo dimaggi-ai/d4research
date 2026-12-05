@@ -44,31 +44,18 @@ vi.mock("../state/use-atom-command", () => ({
 vi.mock("../state/use-atom-query-runner", () => ({
   useAtomQueryRunner: () => async () => ({ _tag: "Success", value: undefined }),
 }));
-vi.mock("../state/environments", async (original) => {
-  const { PrimaryConnectionTarget } = await import("@d4research/client-runtime/connection");
-  const { EnvironmentId } = await import("@d4research/contracts");
-  const target = new PrimaryConnectionTarget({
-    environmentId: EnvironmentId.make("local"),
-    label: "Local",
-    httpBaseUrl: window.location.origin,
-    wsBaseUrl: "ws://localhost",
-  });
-  return {
-    ...(await original<typeof import("../state/environments")>()),
-    useEnvironments: () => ({
-      environments: [
-        {
-          environmentId: "local",
-          label: "Local",
-          connection: { phase: "connected" },
-          entry: { target },
-          serverConfig: {
-            environment: {
-              platform: { os: "linux" },
-              capabilities: { projectCloneTracking: true },
-            },
-            settings: { addProjectBaseDirectory: "/workspace/" },
-          },
+vi.mock("../state/environments", async (original) => ({
+  ...(await original<typeof import("../state/environments")>()),
+  useEnvironments: () => ({
+    environments: [
+      {
+        environmentId: "local",
+        label: "Local",
+        connection: { phase: "connected" },
+        entry: { target: { _tag: "PrimaryConnectionTarget", httpBaseUrl: "http://localhost" } },
+        serverConfig: {
+          environment: { platform: { os: "linux" }, capabilities: { projectCloneTracking: true } },
+          settings: { addProjectBaseDirectory: "/workspace/" },
         },
       ],
     }),

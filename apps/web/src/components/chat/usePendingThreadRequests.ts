@@ -209,7 +209,6 @@ export function usePendingThreadRequests(input: {
     activeThreadId,
     activePendingUserInput?.requestId,
   ]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Retained pending-question answer seeding; moving it requires preserving drafts across server request replacement.
   useEffect(() => {
     if (!activePendingUserInput) return;
     setPendingUserInputAnswersByRequestId((existing) => {

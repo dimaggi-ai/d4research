@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import { referenceRepos } from "./lib/reference-repos.ts";
 import { planReferenceRepoSync, resolveReferenceRepoRef } from "./sync-reference-repos.ts";
 
-const effectRepo = referenceRepos[0]!;
+const effectSmol = referenceRepos[0]!;
 
 it.layer(NodeServices.layer)("sync-reference-repos", (it) => {
   it.effect("resolves reference tags from the root catalog", () =>

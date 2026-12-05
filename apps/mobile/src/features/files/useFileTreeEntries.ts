@@ -294,38 +294,14 @@ export function useFileTreeEntries(input: {
           ),
         };
       });
-    });
-  };
-  const missingRoot =
-    isProjectListEntriesError(root.failure) && root.failure.failure === "workspace_root_not_found";
-  const rootData = missingRoot ? null : root.data;
-  const rootListing = root.successResult ?? directories.rootListing;
-  if (
-    missingRoot &&
-    (directories.entries.size > 0 ||
-      directories.errors.size > 0 ||
-      directories.loading.size > 0 ||
-      directories.expandedPaths.size > 0 ||
-      directories.selectedPath !== null ||
-      directories.discoveries.size > 0)
-  ) {
-    setDirectories(() => createDirectories());
-  }
-  const { refresh: refreshSearch, data: searchData, successResult: searchResult } = search;
-  // A folder read fails at once while its environment is unreachable; read it again once a new
-  // session is up rather than leaving the error until someone refreshes.
-  const sessionGeneration =
-    environmentId === null
-      ? noSessionGeneration
-      : environmentCatalog.sessionGenerationAtom(environmentId);
-  // A listener alone does not compute the atom, so nothing would follow the connection.
-  useAtomMount(sessionGeneration);
-  useAtomSubscribe(sessionGeneration, () => {
-    for (const path of directories.errors.keys()) void loadDirectory(path, true);
-  });
-  const snapshot = (() => {
-    const merged = new Map(missingRoot ? [] : directories.discoveries);
-    if (searching && !missingRoot) {
+    },
+    [cwd, directories, environmentId, render, entriesChanged],
+  );
+  const { refresh: refreshRoot, data: rootData } = root;
+  const { refresh: refreshSearch, data: searchData } = search;
+  const snapshot = useMemo(() => {
+    const merged = new Map<string, ProjectEntry>();
+    if (searching) {
       for (const entry of searchData?.entries ?? []) merged.set(entry.path, entry);
     }
     const reachableDirectories = new Set<string>();
@@ -563,6 +539,19 @@ export function useFileTreeEntries(input: {
         ? current
         : { ...current, expandedPaths: new Set(expandedPaths) };
     });
+  }, [
+    cwd,
+    debouncedQuery,
+    environmentId,
+    directories,
+    loadDirectory,
+    refreshRoot,
+    refreshSearch,
+    searching,
+    snapshot.reachableDirectories,
+    render,
+    setRefreshingDirectories,
+  ]);
 
   return {
     revealSelection,

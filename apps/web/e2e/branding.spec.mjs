@@ -9,7 +9,7 @@ export async function onboardingBranding({ page, webUrl, screenshotDir }) {
   await identity.waitFor();
   NodeAssert.equal(await identity.locator("svg image").getAttribute("href"), "/d4-mark.svg");
   await identity.getByText("[Research]", { exact: true }).waitFor();
-  NodeAssert.equal(await page.getByText("Set up T3 Code", { exact: true }).count(), 0);
+  NodeAssert.equal(await page.getByText("Set up d4research", { exact: true }).count(), 0);
   await page.screenshot({ path: NodePath.join(screenshotDir, "onboarding-d4-branding.png") });
 }
 

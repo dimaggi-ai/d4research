@@ -81,8 +81,19 @@ beforeEach(() => {
   state.refreshProviders.mockReset();
   state.presentations = Atom.make<ReadonlyMap<EnvironmentId, Presentation>>(new Map());
   registry = AtomRegistry.make();
+  const document = { nodeType: 9, addEventListener() {}, removeEventListener() {} };
+  const container = {
+    nodeType: 1,
+    tagName: "DIV",
+    namespaceURI: "http://www.w3.org/1999/xhtml",
+    ownerDocument: document,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  vi.stubGlobal("document", document);
+  vi.stubGlobal("window", { document, HTMLIFrameElement: EventTarget });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  root = createRoot(document.createElement("div"));
+  root = createRoot(container as unknown as HTMLElement);
 });
 afterEach(async () => {
   await act(async () => root.unmount());

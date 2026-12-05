@@ -114,10 +114,9 @@ export function SecondBrainConfiguration({
         });
         if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause));
       }
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
-    }
-    setBusy(false);
+    })().finally(() => {
+      setBusy(false);
+    });
   };
   return (
     <SettingsPageContainer>
@@ -459,10 +458,9 @@ function ProposalDetail({ environmentId, id }: { environmentId: EnvironmentId; i
         setError(formatEnvironmentQueryError(result.cause));
         detail.refresh();
       } else setEdit(null);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
-    }
-    setBusy(false);
+    })().finally(() => {
+      setBusy(false);
+    });
   };
   if (!detail.data)
     return (

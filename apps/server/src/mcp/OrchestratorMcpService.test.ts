@@ -2766,12 +2766,12 @@ describe("OrchestratorMcpService provider resolution", () => {
                         Layer.mock(RemoteDelegation.RemoteDelegation)({}),
                         Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
                         Layer.mock(GitVcsDriver.GitVcsDriver)({
-                          resolvePrimaryRemoteName: (cwd) =>
+                          resolvePrimaryRemoteName: () =>
                             Effect.fail(
                               new GitCommandError({
                                 operation: "resolvePrimaryRemoteName",
                                 command: "git remote",
-                                cwd,
+                                cwd: "/home/user",
                                 detail: "No git remote is configured.",
                               }),
                             ),

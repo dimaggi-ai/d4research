@@ -129,19 +129,26 @@ function PairingForm({
       setHostInput(host);
       setCodeInput(code);
       onChangeConnectionPairingUrl(pairingUrl);
-      setScanComplete(true);
-      setScannerLocked(false);
-    } catch (error) {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Dialog.alert(
-        "Invalid QR code",
-        error instanceof Error ? error.message : "Scanned QR code was not recognized.",
-      );
-      setTimeout(() => {
-        setScannerLocked(false);
-      }, 600);
-    }
-  };
+      await (async () => {
+        const result = await onConnectPress(pairingUrl, params.routeFor);
+        void Haptics.notificationAsync(
+          AsyncResult.isSuccess(result)
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Error,
+        );
+        if (AsyncResult.isSuccess(result)) {
+          if (navigation.canGoBack()) {
+            navigation.goBack();
+          } else {
+            navigation.dispatch(StackActions.replace("Home"));
+          }
+        }
+      })().finally(() => {
+        setIsSubmitting(false);
+      });
+    },
+    [navigation, onChangeConnectionPairingUrl, onConnectPress, params.routeFor],
+  );
 
   const handleSubmit = async () => {
     const pairingUrl = buildPairingUrl(hostInput, codeInput);

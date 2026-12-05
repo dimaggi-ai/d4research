@@ -1278,7 +1278,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Updates the persisted timeline position when a wheel releases follow before the parent commits.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keeps the persisted reading position in step with follow mode when a wheel is measured before the parent commits.
   useEffect(() => {
     if (!liveFollowEnabled) rememberReleasedPosition();
   }, [liveFollowEnabled, rememberReleasedPosition]);

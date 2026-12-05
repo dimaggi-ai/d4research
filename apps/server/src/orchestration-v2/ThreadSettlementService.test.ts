@@ -844,8 +844,8 @@ describe("ThreadSettlementServiceV2 worker", () => {
           snapshot: makeSnapshot(threads),
           settings: {
             ...DEFAULT_SERVER_SETTINGS,
-            sidebarAutoSettleAfterDays: 3,
             sidebarAutoSettleMode: "inactivity",
+            sidebarAutoSettleAfterDays: 3,
           },
         });
         yield* Effect.gen(function* () {

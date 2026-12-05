@@ -1,3 +1,4 @@
+import type { ChatViewComposerHandle } from "../ChatView";
 import {
   D4AgentError,
   DEFAULT_SERVER_SETTINGS,
@@ -8,6 +9,7 @@ import {
   type D4AgentState,
   type EnvironmentId,
   type ModelSelection,
+  type ThreadId,
 } from "@d4research/contracts";
 import {
   agentDraftMovedNotice,
@@ -17,13 +19,24 @@ import {
   insertAgentMention,
   type AgentDraftOrigin,
 } from "@d4research/client-runtime/d4-agent-references";
-import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@d4research/client-runtime/state/runtime";
 import { fileAttachmentTooLargeMessage } from "@d4research/client-runtime/state/attachments";
 import { createModelSelection } from "@d4research/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import { PaperclipIcon, XIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";
 import { useMergedSettings } from "../../hooks/useSettings";
 import { randomUUID } from "../../lib/utils";
@@ -42,10 +55,13 @@ import {
   resolveAppModelSelectionState,
 } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects, useThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { threadEnvironment } from "../../state/threads";
+import { deriveCanInterruptRunningThread } from "../../session-logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { VoiceConversationButton } from "../chat/VoiceConversationControl";
@@ -75,23 +91,37 @@ const noop = () => {};
 const isD4AgentError = Schema.is(D4AgentError);
 
 export function D4AgentComposer({
+  ref,
   environmentId,
   state,
   active,
   refresh,
   banner,
+  onSent,
 }: {
+  ref?: Ref<ChatViewComposerHandle>;
   environmentId: EnvironmentId;
   state: D4AgentState;
   active: boolean;
   refresh: () => void;
   banner?: ReactNode;
+  onSent?: (threadId: ThreadId) => void;
 }) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const allowed = useAtomValue(serverEnvironment.sendD4AgentMessage.permissionAtom(environmentId));
   const canConfigure = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const send = useAtomCommand(serverEnvironment.sendD4AgentMessage);
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
+  const interrupt = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
+  const agentShell = useThreadShell(
+    state.threadId ? { environmentId, threadId: state.threadId } : null,
+  );
+  const canInterrupt = deriveCanInterruptRunningThread(
+    state.threadId !== null,
+    agentShell?.runtime ?? null,
+  );
   const providersByEnvironment = useEnvironmentProviders();
   const projects = useProjects();
   const threads = useThreadShells();
@@ -129,6 +159,17 @@ export function D4AgentComposer({
   const disabled = !enabled || !allowed || sending;
   const moved = agentDraftMovedNotice(origin, state);
   const bindDraft = () => setOrigin((current) => current ?? agentDraftOrigin(state));
+  useImperativeHandle(ref, () => ({
+    getPrompt: () => text,
+    insertTextAtEnd: (inserted) => {
+      const next = `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${inserted}`;
+      if (disabled || moved || next.length > MAX_PROMPT_LENGTH) return false;
+      bindDraft();
+      focusAfterMention.current = true;
+      setText(next);
+      return true;
+    },
+  }));
   const providers = providersByEnvironment.get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
   const settings = useMergedSettings(config?.settings ?? DEFAULT_SERVER_SETTINGS);
   const fallbackSelection = settings ? resolveAppModelSelectionState(settings, providers) : null;
@@ -332,6 +373,7 @@ export function D4AgentComposer({
         );
         if (stale) refresh();
       } else {
+        onSent?.(result.value.threadId);
         setText((current) => (current === submitted || voiceText !== undefined ? "" : current));
         setTaskSelectionOverride(undefined);
         const ids = new Set(submittedAttachments.map((attachment) => attachment.id));
@@ -687,7 +729,7 @@ export function D4AgentComposer({
                   canOperateThread={enabled && allowed}
                   pendingAction={null}
                   isRunning={active}
-                  canInterrupt={false}
+                  canInterrupt={canInterrupt}
                   followUpBehavior="queue"
                   showPlanFollowUpPrompt={false}
                   promptHasText={text.trim().length > 0}
@@ -706,7 +748,15 @@ export function D4AgentComposer({
                     void submit(active && (event.metaKey || event.ctrlKey) ? "steer" : "queue");
                   }}
                   onPreviousPendingQuestion={noop}
-                  onInterrupt={noop}
+                  onInterrupt={() => {
+                    if (state.threadId === null) return;
+                    void interrupt({ environmentId, input: { threadId: state.threadId } }).then(
+                      (result) => {
+                        if (result._tag === "Failure" && !isAtomCommandInterrupted(result))
+                          setError("Could not stop Nia's turn.");
+                      },
+                    );
+                  }}
                   onImplementPlanInNewThread={noop}
                 />
               </ComposerFooter.Actions>

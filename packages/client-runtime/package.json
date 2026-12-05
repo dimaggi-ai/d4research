@@ -4,9 +4,9 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./state/storm-gate": {
-      "types": "./src/state/stormGate.ts",
-      "default": "./src/state/stormGate.ts"
+    "./d4-agent-timeline": {
+      "types": "./src/d4-agent-timeline.ts",
+      "default": "./src/d4-agent-timeline.ts"
     },
     "./state/agent-monitor": {
       "types": "./src/state/agentMonitor.ts",

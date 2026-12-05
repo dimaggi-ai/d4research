@@ -325,7 +325,6 @@ const config: ExpoConfig = {
   plugins: [
     // Expo runs same-type mods in reverse registration order; cleanup must run last.
     ...(isIosPersonalTeamBuild ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
-    ["llama.rn", { enableEntitlements: false, enableOpenCLAndHexagon: false }],
     "expo-asset",
     [
       "expo-font",

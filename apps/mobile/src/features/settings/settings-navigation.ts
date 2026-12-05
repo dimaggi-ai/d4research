@@ -19,12 +19,10 @@ export type SettingsRouteName = Exclude<
 >;
 
 /** A page in the Settings tab's detail column. */
-export type SettingsPageName = Exclude<SettingsRouteName, "Settings"> | "LocalDevelopment";
+export type SettingsPageName = Exclude<SettingsRouteName, "Settings">;
 
 export function isSettingsRoute(name: string): boolean {
-  return (
-    (name.startsWith("Settings") || name === "LocalDevelopment") && !SETTINGS_MODAL_ROUTES.has(name)
-  );
+  return name.startsWith("Settings") && !SETTINGS_MODAL_ROUTES.has(name);
 }
 
 /**

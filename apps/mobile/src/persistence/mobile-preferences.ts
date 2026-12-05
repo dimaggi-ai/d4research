@@ -119,8 +119,9 @@ export interface Preferences {
   readonly planModeEnabled?: boolean;
   readonly toolCallVisibility?: ToolCallVisibility;
   readonly workingShelfEnabled?: boolean;
-  readonly useLastProjectForNewThreads?: boolean;
-  readonly lastThreadProject?: typeof ThreadProject.Type;
+  /** Shows the composer's on-device Apple Intelligence Tidy action. iOS only. */
+  readonly promptTidyEnabled?: boolean;
+  /** Model favorites belong to this device, like the web client setting. */
   readonly modelFavorites?: ReadonlyArray<{
     readonly provider: ProviderInstanceId;
     readonly model: string;
@@ -204,8 +205,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     planModeEnabled?: boolean;
     toolCallVisibility?: ToolCallVisibility;
     workingShelfEnabled?: boolean;
-    useLastProjectForNewThreads?: boolean;
-    lastThreadProject?: typeof ThreadProject.Type;
+    promptTidyEnabled?: boolean;
     modelFavorites?: Preferences["modelFavorites"];
     threadListSettledShelfExpanded?: boolean;
     threadListSnoozedShelfExpanded?: boolean;
@@ -335,11 +335,8 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.workingShelfEnabled === "boolean") {
     preferences.workingShelfEnabled = parsed.workingShelfEnabled;
   }
-  if (typeof parsed.useLastProjectForNewThreads === "boolean") {
-    preferences.useLastProjectForNewThreads = parsed.useLastProjectForNewThreads;
-  }
-  if (isThreadProject(parsed.lastThreadProject)) {
-    preferences.lastThreadProject = parsed.lastThreadProject;
+  if (typeof parsed.promptTidyEnabled === "boolean") {
+    preferences.promptTidyEnabled = parsed.promptTidyEnabled;
   }
   if (Array.isArray(parsed.modelFavorites)) {
     preferences.modelFavorites = parsed.modelFavorites.filter(

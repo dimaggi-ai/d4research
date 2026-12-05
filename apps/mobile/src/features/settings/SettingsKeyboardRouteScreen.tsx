@@ -10,9 +10,10 @@ import {
   type ComposerEnterBehavior,
 } from "../../lib/composerEnterBehavior";
 import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
-import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
-import { SettingsScreen } from "./components/SettingsScreen";
+import { usePromptTidyAvailability } from "../prompt-tidy/nativePromptTidy";
+import { SettingsChoiceRow } from "./components/SettingsChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
 const SEND_MODIFIER = Platform.OS === "android" ? "Ctrl" : "Command";
 
@@ -41,6 +42,9 @@ export function SettingsKeyboardRouteScreen() {
   const selectedBehavior = AsyncResult.isSuccess(preferencesResult)
     ? (preferencesResult.value.composerEnterBehavior ?? DEFAULT_COMPOSER_ENTER_BEHAVIOR)
     : null;
+  const promptTidyAvailable = usePromptTidyAvailability();
+  const promptTidyEnabled =
+    AsyncResult.isSuccess(preferencesResult) && preferencesResult.value.promptTidyEnabled === true;
 
   return (
     <SettingsScreen title="Keyboard">
@@ -66,6 +70,20 @@ export function SettingsKeyboardRouteScreen() {
         </SettingsSection>
         <Text className="px-2 text-sm text-foreground-muted">
           Applies to the composer when a hardware keyboard is connected.
+        </Text>
+        <SettingsSection title="Apple Intelligence">
+          <SettingsSwitchRow
+            icon={{ ios: "wand.and.sparkles", android: "auto_awesome" }}
+            label="Tidy button"
+            value={promptTidyEnabled && promptTidyAvailable}
+            disabled={!preferencesReady || !promptTidyAvailable}
+            onValueChange={(value) => savePreferences({ promptTidyEnabled: value })}
+          />
+        </SettingsSection>
+        <Text className="px-2 text-sm text-foreground-muted">
+          {promptTidyAvailable
+            ? "Adds a composer button that fixes typos and dictation filler on this device before you send. Code, paths, and references stay as written."
+            : "Requires Apple Intelligence on iOS 26 or later. Turn it on in the Settings app, then return here."}
         </Text>
       </ScrollView>
     </SettingsScreen>

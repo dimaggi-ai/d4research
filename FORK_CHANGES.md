@@ -1,5 +1,22 @@
 # Fork Changes
 
+## External telemetry export code removed, December 3
+
+- The audit found no code that sends metrics, traces or logs off the machine. This change
+  deletes the disabled export code that remained: the `observability.otlp*` settings, the
+  `T3CODE_OTLP_*` and `OTEL_*` configuration, the OTLP endpoint check RPC, the telemetry
+  export settings form, the telemetry ID, relay tracing, the client owner connection
+  parameters, the provider-turn analytics hooks, the per-group process metrics and the
+  `T3CODE_TELEMETRY_ENABLED` flag.
+- A `settings.json` file that still contains `observability.otlp*` keys loads; the keys are
+  ignored. `ServerObservability` still sends `otlpTracesEnabled: false` and
+  `otlpMetricsEnabled: false` so older clients decode it.
+- A managed policy that names an `observability` setting is now rejected as a setting this
+  version cannot manage. The managed-policy `telemetry` limit stays, because policy files
+  that contain it must keep loading.
+- Local diagnostics are unchanged: trace files, server metrics, resource telemetry and the
+  Usage page stay on the machine.
+
 ## Follow-up upstream synchronization — 2026-10-29 (dd14848153)
 
 - Merge 13 further upstream commits through `dd148481531a0a090780a2ade20588566db099a2`.

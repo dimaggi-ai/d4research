@@ -148,8 +148,6 @@ A few settings need care:
 - `worktreeCleanup`, which projects can also set, overrides the `worktree` rules in
   `storageCleanup`. Lock it along with those rules; d4research refuses a policy that locks only the
   rules.
-- `observability` cannot be managed. The fork keeps diagnostics local; legacy OTLP settings
-  do not enable external export.
 - Manage `idleCompaction`, not the older `compactIdleThreads`. A Claude instance's own idle
   compaction choice still wins over the global `idleCompaction` value, including a locked global
   value. Lock the provider instance too when its choice must be enforced.

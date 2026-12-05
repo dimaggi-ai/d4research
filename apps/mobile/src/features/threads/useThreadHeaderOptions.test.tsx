@@ -122,7 +122,10 @@ function Header(props: { readonly gitStatus: VcsStatusResult | null; readonly ti
 }
 
 function renderedGitMenuItems() {
-  return harness.renderedMenus.find((menu) => menu.title === "Git controls")?.items ?? [];
+  const gitMenu = harness.renderedMenus
+    .flatMap((menu) => menu.items)
+    .find((item) => item.id === "git-menu");
+  return gitMenu && "items" in gitMenu ? gitMenu.items : [];
 }
 
 function renderedGitStatusDescription() {

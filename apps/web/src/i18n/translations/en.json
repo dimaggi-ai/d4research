@@ -11084,7 +11084,6 @@
   "a5f1fe10ef6373fd": "Enter an HTTP or HTTPS endpoint, or leave empty to disable export.",
   "5b928a84a624e831": "Running: {url}",
   "b07718fe86a16cc6": "Running: Disabled",
-  "6d0831556a517821": "Send traces, metrics, and logs to an OTLP HTTP receiver. Restart the server to apply. Environment variables override these settings.",
   "f7c3ae7a79ede728": "Test",
   "b93d2ec53e944576": [
     "Running: ",
@@ -11848,7 +11847,6 @@
   "6310b97b04ef239f": "Welcome page",
   "df9fa3a9cb004b9b": "onboarding setup first run getting started agents import projects",
   "3188bc3b3c4508bc": "Privacy policy",
-  "82136480255a5106": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
   "659d081051faf7ff": "logs traces processes resource history failures spans cpu memory",
   "f537f91e1ee41d47": "keyboard shortcuts hotkeys commands bindings json",
   "1ba01e7ceed64b95": "window capture screenshot",

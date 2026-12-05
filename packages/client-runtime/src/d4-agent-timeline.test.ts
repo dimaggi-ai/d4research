@@ -90,3 +90,40 @@ it("deduplicates projected and repeated notices without reordering committed ite
     ),
   ).toBe(empty);
 });
+
+it("shows only the finished last reply of an Overview heartbeat turn, unless it is the silent marker", () => {
+  const base = appendNiaSystemNotices(
+    [],
+    [notice("report:seed", 1)],
+    environmentId,
+    threadId,
+    "Global",
+  )[0]!;
+  let position = 0;
+  const row = (id: string, runId: string, item: object) =>
+    ({
+      ...base,
+      position: position++,
+      visibility: "local",
+      item: { ...base.item, id, runId, ...item },
+    }) as OrchestrationV2ProjectedTurnItem;
+  const prompt = (runId: string, messageId: string) =>
+    row(`prompt:${runId}`, runId, { type: "user_message", messageId, text: "Overview heartbeat." });
+  const reply = (id: string, runId: string, text: string, streaming = false) =>
+    row(id, runId, { type: "assistant_message", messageId: id, text, streaming });
+  const items = [
+    prompt("silent", "d4-agent:overview-heartbeat:1"),
+    reply("silent:reply", "silent", "**NOTHING_TO_REPORT**"),
+    prompt("alert", "d4-agent:overview-heartbeat:2"),
+    reply("alert:narration", "alert", "Let me read the log."),
+    row("alert:tool", "alert", { type: "reasoning", text: "…", streaming: false }),
+    reply("alert:reply", "alert", "The backup failed. NOTHING_TO_REPORT is not the case."),
+    prompt("streaming", "d4-agent:overview-heartbeat:3"),
+    reply("streaming:reply", "streaming", "The", true),
+    prompt("user", "message:user"),
+    reply("user:reply", "user", "NOTHING_TO_REPORT"),
+  ];
+  expect(
+    appendNiaSystemNotices(items, [], environmentId, threadId, "Global").map(({ item }) => item.id),
+  ).toEqual(["alert:reply", "prompt:user", "user:reply"]);
+});

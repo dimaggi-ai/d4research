@@ -1,12 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  AppState,
-  Platform,
-  Pressable,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, AppState, Platform, Pressable, TextInput, View } from "react-native";
 import { File, Directory, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";

@@ -11074,7 +11074,6 @@
   "a5f1fe10ef6373fd": "Saisissez un point de terminaison HTTP ou HTTPS, ou laissez vide pour désactiver l’export.",
   "5b928a84a624e831": "En cours : {url}",
   "b07718fe86a16cc6": "Exécution : désactivée",
-  "6d0831556a517821": "Envoie les traces, métriques et journaux à un récepteur OTLP HTTP. Redémarrez le serveur pour appliquer. Les variables d’environnement remplacent ces paramètres.",
   "f7c3ae7a79ede728": "Tester",
   "b93d2ec53e944576": [
     "En cours : ",
@@ -11838,7 +11837,6 @@
   "6310b97b04ef239f": "Page d’accueil",
   "df9fa3a9cb004b9b": "prise en main configuration premier lancement démarrer agents importer projets",
   "3188bc3b3c4508bc": "Politique de confidentialité",
-  "82136480255a5106": "OTel OTLP télémétrie export points de terminaison journaux traces métriques Grafana",
   "659d081051faf7ff": "journaux traces processus historique des ressources échecs spans cpu mémoire",
   "f537f91e1ee41d47": "raccourcis clavier touches commandes associations json",
   "1ba01e7ceed64b95": "fenêtre capture capture d’écran",

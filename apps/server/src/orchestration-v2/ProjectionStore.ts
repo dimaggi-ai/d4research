@@ -55,6 +55,7 @@ import type {
   RunAttemptId,
 } from "@d4research/contracts";
 import {
+  D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   IDLE_COMPACTION_TEXT,
   idleCompactionOf,
   isQueuedProviderThreadPlaceholder,
@@ -1889,12 +1890,13 @@ export function threadShellFromProjection(
   // T3 Code's own idle compactions stay out of the shell unless they fail, so thread lists,
   // notifications and the relay keep presenting the user's last turn.
   const runs = projection.runs.filter((run) => !isSilentRunForShell(run, projection));
+  const presentableRuns = runs.filter((run) => !isHeartbeatRunForShell(run));
   const latestRun =
     usageLimitRunPresentedAsLatest(
-      runs,
+      presentableRuns,
       projection.turnItems,
       providerSession?.lastError ?? null,
-    ) ?? latestUnheldRun(runs);
+    ) ?? latestUnheldRun(presentableRuns);
   const activeRun =
     runs
       .filter(isInterruptibleRunForShell)
@@ -2099,7 +2101,13 @@ function isSilentRunForShell(
   );
 }
 
-export const BACKGROUND_RUN_MESSAGE_PREFIX = "d4-agent:overview-heartbeat:";
+// A heartbeat turn never becomes the latest run, so its completion raises no notification. It
+// stays the active run: the manager agent's busy, rotation and idle checks read that.
+function isHeartbeatRunForShell(run: OrchestrationV2ThreadProjection["runs"][number]): boolean {
+  return (
+    run.status !== "failed" && run.userMessageId.startsWith(D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX)
+  );
+}
 
 const BACKGROUND_WAKE_SOURCE_KINDS = new Set(["background_task", "command", "monitor"]);
 
@@ -8397,6 +8405,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
         )
       )`;
     };
+    // Mirrors isHeartbeatRunForShell.
+    const isHeartbeatShellRun = (alias: string) => {
+      const run = sql.literal(alias);
+      return sql`(
+        ${run}.status <> 'failed'
+        AND substr(json_extract(${run}.payload_json, '$.userMessageId'), 1, ${D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX.length})
+          = ${D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX}
+      )`;
+    };
     // The newest run not held or outlived before it started, matching latestUnheldRun.
     const presentedShellRunId = (threadId: Statement.Fragment) => sql`(
       SELECT candidate.run_id
@@ -8416,6 +8433,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
               AND earlier.ordinal < candidate.ordinal
               AND earlier.status <> 'queued'
               AND NOT ${isSilentShellRun("earlier")}
+              AND NOT ${isHeartbeatShellRun("earlier")}
               AND (
                 earlier.completed_at IS NULL
                 OR julianday(earlier.completed_at) >= julianday(candidate.completed_at)
@@ -8423,6 +8441,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, SqlClient.SqlClient> =
           )
         )
         AND NOT ${isSilentShellRun("candidate")}
+        AND NOT ${isHeartbeatShellRun("candidate")}
       ORDER BY candidate.ordinal DESC, candidate.run_id DESC
       LIMIT 1
     )`;

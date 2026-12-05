@@ -42,7 +42,7 @@ map in `release-ops/merge-upstream.sh` before merging.
   under the removed integrations: `infra/relay/`, `apps/server/src/{relay,
   telemetry}/`, `apps/server/src/cloud/` except the service-launcher files the
   fork keeps (`bootService`, `pinnedRuntime`, `selfUpdate`, `serviceLauncherClient`,
-  `servicePreflight`, `serviceProtocol`, `traceRelayRequest`), `apps/web/src/cloud/`,
+  `servicePreflight`, `serviceProtocol`), `apps/web/src/cloud/`,
   `apps/web/src/components/{clerk,cloud}/`, `apps/mobile/src/features/{cloud,observability}/`, Clerk/vercel/web-preview workflow
   files. Reconsider only if upstream's change reveals functionality we
   actually depend on.

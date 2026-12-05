@@ -811,9 +811,7 @@ function ScheduledTaskRow({
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     if (action === "delete") {
       const message = `${gt('Delete "{title}"?', { title: task.title })}\n${gt("This cannot be undone.")}`;
-      const confirmed =
-        (await requestConfirmDialog(message, { variant: "destructive" })) ??
-        window.confirm(message);
+      const confirmed = await requestConfirmDialog(message, { variant: "destructive" });
       if (!confirmed) return;
     }
     setBusy(true);
@@ -1185,7 +1183,7 @@ function WebhookEndpointField({
   const { address: url, copyable, note } = webhookAddress(endpoint, httpBaseUrl, messages);
   const rotateUrl = async () => {
     const confirmed = await requestConfirmDialog(
-      "Rotate this webhook URL?\nThe current URL stops working.",
+      `${gt("Rotate this webhook URL?")}\n${gt("The current URL stops working.")}`,
       { variant: "destructive" },
     );
     if (!confirmed) return;

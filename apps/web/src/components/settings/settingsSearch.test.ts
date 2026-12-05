@@ -297,12 +297,6 @@ describe("searchSettings", () => {
 });
 
 describe("settings search targets", () => {
-  it("does not register a destination for removed telemetry export settings", () => {
-    expect(SETTINGS_SEARCH_ITEMS.map((item) => item.id)).not.toContain("telemetry-export");
-    expect(getSettingsSearchTargetScope("telemetry-export")).toBeNull();
-    expect(searchSettings("OpenTelemetry export")).toEqual([]);
-  });
-
   it("keeps environment-wide settings out of project scopes", () => {
     const updates = getSettingsSearchTargetScope("provider-update-checks")!;
     expect(updates.scope).toBe("environment-defaults");

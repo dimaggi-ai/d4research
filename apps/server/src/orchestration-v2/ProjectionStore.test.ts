@@ -2,6 +2,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import { assert, it, vi } from "@effect/vitest";
 import {
+  D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   EnvironmentId,
   EventId,
   CommandId,
@@ -8278,7 +8279,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const threadId = ThreadId.make(`thread:projection-shell-silent:${key}`);
         const runId = RunId.make(`run:projection-shell-silent:${key}`);
         const messageId = MessageId.make(
-          `${silent === "latest" ? ProjectionStore.BACKGROUND_RUN_MESSAGE_PREFIX : "message:projection-shell-silent:"}${key}`,
+          `${silent === "latest" ? D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX : "message:projection-shell-silent:"}${key}`,
         );
         yield* projectionStore.apply({
           id: EventId.make(`event:projection-shell-silent:${key}:thread`),
@@ -8383,9 +8384,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           activeRunId: null,
           latestUserMessageAt: false,
         };
-        // A background turn stays the active run and only gives up the latest-run slot.
-        const background = { ...visible, latestRunId: null };
-        const first = silent === "latest" ? background : silent ? hidden : visible;
+        // A heartbeat turn stays the active run and only gives up the latest-run slot.
+        const first =
+          silent === "latest" ? { ...visible, latestRunId: null } : silent ? hidden : visible;
         assert.deepStrictEqual(yield* presented, [first, first]);
 
         // A follow-up removed before it started stays latest unless a visible run outlives it.
@@ -8459,7 +8460,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           yield* presented,
           [visible, visible].map((shell) =>
             silent === "latest"
-              ? background
+              ? { ...shell, latestRunId: removedRunId }
               : silent
                 ? { ...shell, latestUserMessageAt: false }
                 : shell,

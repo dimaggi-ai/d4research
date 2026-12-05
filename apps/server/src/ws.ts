@@ -281,7 +281,6 @@ import { pullRequestSyncKey } from "./pullRequest/pullRequestSyncKey.ts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as SourceControlDiscovery from "./sourceControl/SourceControlDiscovery.ts";
-import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
@@ -835,7 +834,56 @@ const WorkspaceWsRpcGroup = RpcGroup.make(
     workspaceRpcTags.has(rpc._tag),
   ),
 );
+// One group for every RPC exceeds TypeScript's instantiation limit in `toLayer` (TS2589).
+const PULL_REQUEST_RPC_TAGS = [
+  WS_METHODS.pullRequestsList,
+  WS_METHODS.pullRequestsListStats,
+  WS_METHODS.pullRequestsFilterOptions,
+  WS_METHODS.pullRequestsRoutingIdentity,
+  WS_METHODS.pullRequestsRouting,
+  WS_METHODS.pullRequestsSummary,
+  WS_METHODS.pullRequestsStack,
+  WS_METHODS.pullRequestsLinkedThreads,
+  WS_METHODS.pullRequestsDetail,
+  WS_METHODS.pullRequestsPreview,
+  WS_METHODS.pullRequestsChecks,
+  WS_METHODS.pullRequestsActivity,
+  WS_METHODS.pullRequestsReviewGuide,
+  WS_METHODS.pullRequestsGenerateReviewGuide,
+  WS_METHODS.pullRequestsThreadComments,
+  WS_METHODS.pullRequestsDiffFileContents,
+  WS_METHODS.pullRequestsFilesViewed,
+  WS_METHODS.pullRequestsChangeBreakdown,
+  WS_METHODS.pullRequestsSetFilesViewed,
+  WS_METHODS.pullRequestsRunAction,
+  WS_METHODS.pullRequestsUpdate,
+  WS_METHODS.pullRequestsComment,
+  WS_METHODS.pullRequestsUpdateComment,
+  WS_METHODS.pullRequestsSubmitReview,
+  WS_METHODS.pullRequestsReplyToThread,
+  WS_METHODS.pullRequestsSetThreadResolution,
+  WS_METHODS.pullRequestsSetReaction,
+  WS_METHODS.pullRequestsReportState,
+  WS_METHODS.pullRequestsInvalidate,
+  WS_METHODS.pullRequestsSubscribeRefreshes,
+  WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes,
+  WS_METHODS.pullRequestsReviewerCandidates,
+  WS_METHODS.pullRequestsRequestReviewers,
+  WS_METHODS.pullRequestsLabelCandidates,
+  WS_METHODS.pullRequestsSetLabels,
+] as const;
+const pullRequestRpcTags: ReadonlySet<string> = new Set(PULL_REQUEST_RPC_TAGS);
+type PullRequestRequests = Extract<
+  ServerRequests,
+  { readonly _tag: (typeof PULL_REQUEST_RPC_TAGS)[number] }
+>;
+const PullRequestWsRpcGroup = RpcGroup.make(
+  ...Array.from(ServerWsRpcGroup.requests.values()).filter((rpc): rpc is PullRequestRequests =>
+    pullRequestRpcTags.has(rpc._tag),
+  ),
+);
 const SEPARATE_RPC_TAGS = [
+  ...PULL_REQUEST_RPC_TAGS,
   ...SOURCE_CONTROL_RPC_TAGS,
   ...STATUS_STREAM_RPC_TAGS,
   ...WORKSPACE_RPC_TAGS,
@@ -1620,7 +1668,6 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
   const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
   const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
   const secretCheck = yield* SecretCheck.SecretCheck;
-  const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
   const textGenerators = yield* TextGenerators.TextGenerators;
   const sourceControlRepositories =
     yield* SourceControlRepositoryService.SourceControlRepositoryService;
@@ -1903,7 +1950,6 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
         localTracingEnabled: true,
         otlpTracesEnabled: false,
         otlpMetricsEnabled: false,
-        otlpLogsEnabled: false,
       },
       settings,
       ...(serverSettings.managedPolicy === undefined
@@ -2817,7 +2863,6 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
     [WS_METHODS.serverRefreshUsageRates]: (_input) => usage.refreshRates,
     [WS_METHODS.serverRetryResourceTelemetry]: (_input) => resourceTelemetry.retry,
-    [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),
     [WS_METHODS.serverListTextGeneratorModels]: (input) => textGenerators.listModels(input),
     [WS_METHODS.serverPrepareTriage]: (input) => triage.prepare(input),
     [WS_METHODS.serverSignalProcess]: (input) => processDiagnostics.signal(input),
@@ -3766,6 +3811,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
   });
   return Layer.mergeAll(
     MainWsRpcGroup.toLayer(Struct.omit(handlers, SEPARATE_RPC_TAGS)),
+    PullRequestWsRpcGroup.toLayer(Struct.pick(handlers, PULL_REQUEST_RPC_TAGS)),
     SourceControlWsRpcGroup.toLayer(Struct.pick(handlers, SOURCE_CONTROL_RPC_TAGS)),
     StatusStreamWsRpcGroup.toLayer(Struct.pick(handlers, STATUS_STREAM_RPC_TAGS)),
     WorkspaceWsRpcGroup.toLayer(Struct.pick(handlers, WORKSPACE_RPC_TAGS)),
@@ -3860,7 +3906,6 @@ export const layer = Layer.unwrap(
               Layer.provide(
                 Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
               ),
-              Layer.provide(OtlpEndpointCheck.layer),
               Layer.provide(
                 Layer.succeed(
                   PullRequestReviewGuideService.PullRequestReviewGuideService,

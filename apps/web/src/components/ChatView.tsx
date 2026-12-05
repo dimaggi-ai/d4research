@@ -7364,7 +7364,7 @@ function ChatViewContent(props: ChatViewProps) {
       return;
     }
     const confirmed = await readLocalApi()?.dialogs.confirm(
-      "Roll back this thread to the selected checkpoint?\nThis action cannot be undone.",
+      `${gt("Roll back this thread to the selected checkpoint?")}\n${gt("This action cannot be undone.")}`,
       { variant: "destructive" },
     );
     if (!confirmed) return;

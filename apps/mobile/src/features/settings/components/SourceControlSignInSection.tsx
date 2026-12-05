@@ -121,9 +121,9 @@ export function AppSignInRow(props: {
           { host: "GitHub" },
         ),
         [
-          { text: "Cancel", style: "cancel" },
-          { text: "Install on an organization", onPress: () => openUrl(appSignIn.installUrl) },
-          { text: "Sign out", style: "destructive", onPress: signOut },
+          { text: gt("Cancel"), style: "cancel" },
+          { text: gt("Install on an organization"), onPress: () => openUrl(appSignIn.installUrl) },
+          { text: gt("Sign out"), style: "destructive", onPress: signOut },
         ],
       );
     } else if (pending !== null && pending !== "starting") {

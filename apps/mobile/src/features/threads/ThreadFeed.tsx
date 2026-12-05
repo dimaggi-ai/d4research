@@ -87,7 +87,11 @@ import {
 } from "@d4research/contracts";
 import type { ToolCallVisibility } from "@d4research/contracts/settings";
 import { encodeComposerContextFragment } from "@d4research/shared/composerContextClipboard";
-import { hasThreadLinks, hostedThreadLink, parseThreadLinkHref } from "@d4research/shared/threadLinks";
+import {
+  hasThreadLinks,
+  hostedThreadLink,
+  parseThreadLinkHref,
+} from "@d4research/shared/threadLinks";
 import { PROMPT_LINK_MAX_PROMPT_LENGTH } from "@d4research/shared/promptLinks";
 import {
   parseComposerContextHref,
@@ -117,7 +121,10 @@ import {
   splitCodexArtifactTemplateMarkdown,
 } from "@d4research/shared/codexMarkdownDirectives";
 import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
-import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@d4research/shared/chatList";
+import {
+  CHAT_LIST_ANCHOR_OFFSET,
+  resolveChatListAnchoredEndSpace,
+} from "@d4research/shared/chatList";
 import { imageMimeType } from "@d4research/shared/image";
 import { videoMimeType } from "@d4research/shared/video";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
@@ -2271,14 +2278,12 @@ function renderFeedEntry(
     const presentation = resolveUserMessagePresentation(message);
     // The server appends the enabled-skills block to the stored prompt; people see their own
     // words plus skill badges, matching web.
-    const enabledSkills = isUser
-      ? extractTrailingEnabledSkillsContext(presentation.text)
-      : null;
+    const enabledSkills = isUser ? extractTrailingEnabledSkillsContext(presentation.text) : null;
     const shownText =
       enabledSkills === null || enabledSkills.skills.length === 0
         ? presentation.text
         : enabledSkills.promptText;
-    const renderedText = renderAssistantCitationsAsText(shownText);
+    const renderedText = shownText;
     const styles = isUser ? markdownStyles.user : markdownStyles.assistant;
     const timestampLabel = props.formatMessageTime(isUser ? message.createdAt : message.updatedAt);
     const attachments = message.attachments ?? [];
@@ -2596,24 +2601,19 @@ function renderFeedEntry(
           ) : null}
           {enabledSkills !== null && enabledSkills.skills.length > 0 ? (
             <View
-              accessibilityLabel={`Enabled skills: ${enabledSkills.skills.join(", ")}`}
+              accessibilityLabel={m(
+                msg("Enabled skills: {skills}", { skills: enabledSkills.skills.join(", ") }),
+              )}
               className="mt-1 flex-row flex-wrap items-center justify-end gap-x-2 gap-y-1 pr-0.5"
             >
-              <SymbolView name="sparkles" size={12} tintColor={iconSubtleColor} />
               {enabledSkills.globalSkills.map((skillName) => (
-                <Text
-                  key={skillName}
-                  className="font-t3-medium text-xs text-foreground-secondary"
-                >
-                  Global: {skillName}
+                <Text key={skillName} className="font-t3-medium text-xs text-foreground-secondary">
+                  {m(msg("Global: {skill}", { skill: skillName }))}
                 </Text>
               ))}
               {enabledSkills.sessionSkills.map((skillName) => (
-                <Text
-                  key={skillName}
-                  className="font-t3-medium text-xs text-foreground-secondary"
-                >
-                  Chat: {skillName}
+                <Text key={skillName} className="font-t3-medium text-xs text-foreground-secondary">
+                  {m(msg("Chat: {skill}", { skill: skillName }))}
                 </Text>
               ))}
             </View>

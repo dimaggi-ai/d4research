@@ -43,12 +43,12 @@ export function ThreadHeader(props: {
       ? [
           {
             id: "browser",
-            title: "Browser",
+            title: gt("Browser"),
             icon: "globe",
             subtitle:
               props.browser.openTabs > 0
-                ? `${props.browser.openTabs} open`
-                : "Opens the server browser",
+                ? gt("{count} open", { count: props.browser.openTabs })
+                : gt("Opens the server browser"),
             onPress: props.browser.onOpen,
           },
         ]
@@ -57,7 +57,7 @@ export function ThreadHeader(props: {
       ? [
           {
             id: "files",
-            title: filesVisible ? "Close files" : "Open files",
+            title: filesVisible ? gt("Close files") : gt("Open files"),
             icon: "folder",
             selected: filesVisible,
             disabled: !props.gitControls.canOpenFiles,
@@ -87,7 +87,7 @@ export function ThreadHeader(props: {
       : []),
   ];
   const menus: AppBarMenu[] = items.length
-    ? [{ title: "Thread controls", icon: "ellipsis", separateBackground: false, items }]
+    ? [{ title: gt("Thread controls"), icon: "ellipsis", separateBackground: false, items }]
     : [];
 
   return (

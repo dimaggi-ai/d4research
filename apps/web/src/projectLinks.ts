@@ -18,9 +18,13 @@ export async function linkProjects(
 ): Promise<void> {
   await persistClientSettingsUpdate((current) => {
     const settings = selectProjectGroupingSettings(current);
+    let links = settings.sidebarProjectLinks;
     for (const project of projects) {
-      settings.sidebarProjectLinks = withProjectLink(project, logicalProjectKey, settings);
+      links = withProjectLink(project, logicalProjectKey, {
+        ...settings,
+        sidebarProjectLinks: links,
+      });
     }
-    return { ...current, sidebarProjectLinks: settings.sidebarProjectLinks ?? {} };
+    return { ...current, sidebarProjectLinks: links ?? {} };
   });
 }

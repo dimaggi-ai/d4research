@@ -580,6 +580,7 @@ async function setupNia() {
     contextChangedAt: null,
     sessionChangeReason: null,
     ctoAskInFlight: false,
+    brainIndexes: [],
     threadId,
     projectId: null,
     modelAvailable: false,

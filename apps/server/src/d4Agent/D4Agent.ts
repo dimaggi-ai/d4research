@@ -22,6 +22,7 @@ import {
 import { DispatchModeLimit } from "../orchestration-v2/DispatchModeLimit.ts";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
+import { createScopedBrain } from "./brain/scopedBrain.ts";
 import { createCtoClient } from "./cto/CtoClient.ts";
 import {
   contextScopeHash,
@@ -39,6 +40,7 @@ import {
   D4AgentError,
   D4BrainContext,
   type D4AgentSwitchContextInput,
+  type D4AgentResolveMemoryProposalInput,
   MessageId,
   type ModelSelection,
   ProjectId,
@@ -151,10 +153,22 @@ export class D4Agent extends Context.Service<
     >;
     readonly resolveReference: (text: string) => Effect.Effect<unknown, D4AgentError>;
     readonly newSession: () => Effect.Effect<typeof D4AgentEnsureThreadResult.Type, D4AgentError>;
+    readonly resolveMemoryProposal: (
+      input: D4AgentResolveMemoryProposalInput,
+    ) => Effect.Effect<D4AgentState, D4AgentError>;
     readonly switchContext: (
       input: D4AgentSwitchContextInput,
     ) => Effect.Effect<typeof D4AgentEnsureThreadResult.Type, D4AgentError>;
+    readonly memorySearch: (input: {
+      context?: D4BrainContext;
+      query: string;
+      limit?: number;
+    }) => Effect.Effect<unknown, D4AgentError>;
     readonly skillRead: (name: string) => Effect.Effect<string, D4AgentError>;
+    readonly memoryRead: (input: {
+      context?: D4BrainContext;
+      path: string;
+    }) => Effect.Effect<unknown, D4AgentError>;
     readonly ctoRead: (input: {
       context?: D4BrainContext;
       operation: "status" | "brief";
@@ -494,6 +508,20 @@ export const layer = Layer.effect(
     const pipelines = yield* Pipelines.D4AgentPipelines.pipe(Effect.provide(Pipelines.layer));
     const lifecycle = yield* Lifecycle.D4AgentThreadLifecycle.pipe(Effect.provide(Lifecycle.layer));
     const path = yield* Effect.serviceOption(Path.Path);
+    let brainDiagnostic: { operation: string; category: string } | undefined;
+    const brain = createScopedBrain({
+      stateDir: Option.isSome(path)
+        ? path.value.resolve(store.workspace, "../..")
+        : `${store.workspace}/../..`,
+      diagnostic: (entry) => {
+        brainDiagnostic = entry;
+      },
+    });
+    const memoryFailure = () =>
+      Effect.logWarning(
+        "Scoped memory operation refused",
+        brainDiagnostic ?? { category: "unavailable" },
+      );
     const cto = createCtoClient();
     const pc = Option.getOrElse(yield* Effect.serviceOption(Pc.PcCommand), () =>
       Pc.make({ useScope: false }),
@@ -1935,6 +1963,10 @@ export const layer = Layer.effect(
               : { label: link.label, threadId: null, projectId: null };
           }),
         }));
+      const proposalCounts = yield* Effect.tryPromise({
+        try: () => brain.proposalCounts(),
+        catch: storageError,
+      });
       return {
         openSessions: (state.sessions ?? []).map(
           ({
@@ -1959,6 +1991,20 @@ export const layer = Layer.effect(
         contextChangedAt: state.contextChangedAt,
         sessionChangeReason: state.sessionChangeReason ?? null,
         ctoAskInFlight: ctoAsk !== undefined,
+        memoryProposals: yield* Effect.tryPromise({
+          try: () => brain.listProposals(state.brainContext),
+          catch: storageError,
+        }),
+        memoryProposalCount:
+          proposalCounts.find((entry) => entry.context === state.brainContext)?.pending ?? 0,
+        otherContextProposalCounts: proposalCounts
+          .filter((entry) => entry.context !== state.brainContext && entry.pending > 0)
+          .map((entry) => ({ context: entry.context, count: entry.pending })),
+        brainIndexes: yield* Effect.tryPromise({
+          try: () =>
+            brain.indexStatuses({ root: config.brainVaultPath, enabled: config.memoryEnabled }),
+          catch: () => new D4AgentError({ reason: "context" }),
+        }),
         threadId: available ? state.threadId : null,
         projectId: available ? state.projectId : null,
         modelAvailable: unavailableReason === null,
@@ -2044,6 +2090,11 @@ export const layer = Layer.effect(
         return;
       }
       const { state, config } = yield* bound("context" in action ? action.context : undefined);
+      if (action.type === "memory-propose") {
+        if (state.brainContext === "Global") return yield* new D4AgentError({ reason: "context" });
+        if (!config.memoryEnabled) return yield* new D4AgentError({ reason: "memory-unavailable" });
+        return;
+      }
       if (action.type === "cto-ask") {
         if (ctoAsk !== undefined) return yield* new D4AgentError({ reason: "busy" });
         if (state.brainContext !== "Dimaggi" || !config.ctoEnabled)
@@ -2640,6 +2691,18 @@ export const layer = Layer.effect(
         }));
         return `Scheduled task ${task.id}; next run ${task.nextRunAt ?? "not planned"}.`;
       }
+      if (action.type === "memory-propose") {
+        if (state.threadId === null) return yield* new D4AgentError({ reason: "context" });
+        return yield* Effect.tryPromise({
+          try: () =>
+            brain.propose({
+              context: state.brainContext,
+              text: action.text,
+              sessionId: state.threadId!,
+            }),
+          catch: () => new D4AgentError({ reason: "context" }),
+        }).pipe(Effect.tapError(memoryFailure));
+      }
       if (action.type === "cto-ask") {
         const ask = cto
           .ask({
@@ -3021,6 +3084,7 @@ export const layer = Layer.effect(
               "remind",
               "cancel-reminder",
               "auto-archive",
+              "memory-propose",
               "research",
               "pipeline",
               "resume",
@@ -4305,6 +4369,18 @@ export const layer = Layer.effect(
           }),
         ),
       ),
+      resolveMemoryProposal: Effect.fn("D4Agent.resolveMemoryProposal")((input) =>
+        lock.withPermits(1)(
+          Effect.gen(function* () {
+            const { state } = yield* bound();
+            yield* Effect.tryPromise({
+              try: () => brain.resolveProposal(state.brainContext, input.proposalId, input.approve),
+              catch: storageError,
+            });
+            return yield* getState();
+          }),
+        ),
+      ),
       switchContext: Effect.fn("D4Agent.switchContext")((input) =>
         lock.withPermits(1)(
           Effect.gen(function* () {
@@ -4318,6 +4394,41 @@ export const layer = Layer.effect(
             return yield* ensure();
           }),
         ),
+      ),
+      memorySearch: Effect.fn("D4Agent.memorySearch")((input) =>
+        Effect.gen(function* () {
+          const { state, config } = yield* lock.withPermits(1)(bound(input.context));
+          if (!config.memoryEnabled)
+            return yield* new D4AgentError({ reason: "memory-unavailable" });
+          const all = yield* settingsService.getSettings.pipe(Effect.mapError(storageError));
+          const result = yield* Effect.tryPromise({
+            try: () =>
+              brain.search({
+                root: config.brainVaultPath,
+                context: state.brainContext,
+                query: input.query,
+                ...(input.limit === undefined ? {} : { limit: input.limit }),
+                embeddings: {
+                  enabled: config.embeddingsEnabled,
+                  baseUrl: config.embeddingBaseUrl ?? all.secondBrain.embeddings.baseUrl,
+                  model: config.embeddingModel ?? all.secondBrain.embeddings.model,
+                },
+              }),
+            catch: () => new D4AgentError({ reason: "context" }),
+          }).pipe(Effect.tapError(memoryFailure));
+          return yield* lock.withPermits(1)(
+            Effect.gen(function* () {
+              const current = yield* bound(input.context);
+              if (
+                current.state.threadId !== state.threadId ||
+                !current.config.memoryEnabled ||
+                current.state.contextScopeHash !== state.contextScopeHash
+              )
+                return yield* new D4AgentError({ reason: "context" });
+              return result;
+            }),
+          );
+        }),
       ),
       skillRead: Effect.fn("D4Agent.skillRead")(function* (name) {
         yield* bound();
@@ -4355,6 +4466,24 @@ export const layer = Layer.effect(
           });
         return body;
       }),
+      memoryRead: Effect.fn("D4Agent.memoryRead")((input) =>
+        lock.withPermits(1)(
+          Effect.gen(function* () {
+            const { state, config } = yield* bound(input.context);
+            if (!config.memoryEnabled)
+              return yield* new D4AgentError({ reason: "memory-unavailable" });
+            return yield* Effect.tryPromise({
+              try: () =>
+                brain.read({
+                  root: config.brainVaultPath,
+                  context: state.brainContext,
+                  path: input.path,
+                }),
+              catch: () => new D4AgentError({ reason: "context" }),
+            }).pipe(Effect.tapError(memoryFailure));
+          }),
+        ),
+      ),
       ctoRead: Effect.fn("D4Agent.ctoRead")((input) =>
         lock.withPermits(1)(
           Effect.gen(function* () {
@@ -4425,7 +4554,9 @@ export const layer = Layer.effect(
       ),
       getState,
       claimSystemAttention,
-      ensureThread: () => lock.withPermits(1)(ensure(undefined, true)),
+      ensureThread: Effect.fn("D4Agent.ensureThread")(() =>
+        lock.withPermits(1)(ensure(undefined, true)),
+      ),
       sendMessage: Effect.fn("D4Agent.sendMessage")((input) =>
         withDocumentText(
           lock.withPermits(1)(

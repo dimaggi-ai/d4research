@@ -1,3 +1,6 @@
+import * as StormGateProcess from "./storm-gate/StormGateProcess.ts";
+import * as StormGateClient from "./storm-gate/StormGateClient.ts";
+import * as StormGateService from "./storm-gate/StormGateService.ts";
 import * as D4OverviewThreads from "./d4Agent/OverviewThreads.ts";
 import * as D4OverviewInbox from "./d4Agent/OverviewInbox.ts";
 import * as D4Agent from "./d4Agent/D4Agent.ts";
@@ -285,6 +288,17 @@ const layerServerSettings = ServerSettings.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
   Layer.provideMerge(ManagedPolicy.layer),
   Layer.provideMerge(SqlitePersistence.layerConfig),
+);
+
+const layerStormGate = Layer.mergeAll(
+  StormGateService.layerAgent,
+  StormGateService.layerHuman,
+).pipe(
+  Layer.provideMerge(StormGateClient.layer),
+  Layer.provideMerge(StormGateProcess.layer),
+  Layer.provide(layerServerSettings),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(FetchHttpClient.layer),
 );
 
 const layerSecondBrain = SecondBrainService.layer.pipe(
@@ -701,7 +715,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     ),
     Layer.provideMerge(SecondBrainCapture.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
     Layer.provideMerge(layerSecondBrain),
-    Layer.provideMerge(AlmanacService.layer),
+    Layer.provideMerge(layerStormGate),
     Layer.provideMerge(
       D4Agent.layer.pipe(
         Layer.provide(D4AgentSystemProbe.layer),

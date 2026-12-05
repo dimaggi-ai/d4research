@@ -1,3 +1,5 @@
+import { StormGateToolkit } from "./toolkits/stormGate/tools.ts";
+import * as StormGateHandlers from "./toolkits/stormGate/handlers.ts";
 import { isAllowedTaskMcpRequest, makeTaskScopeValidator } from "../d4Agent/D4AgentTaskScope.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
@@ -1121,7 +1123,7 @@ export const layerTools = Layer.mergeAll(
   layerPreviewToolkit,
   MemoryToolkitRegistrationLive,
   BrainToolkitRegistrationLive,
-  toolkitRegistration(AlmanacToolkit, AlmanacToolkitHandlersLive),
+  toolkitRegistration(StormGateToolkit, StormGateHandlers.layer),
   SkillsToolkitRegistrationLive,
   ResearchToolkitRegistrationLive,
   toolkitRegistration(D4AgentToolkit, D4AgentHandlers.layer),

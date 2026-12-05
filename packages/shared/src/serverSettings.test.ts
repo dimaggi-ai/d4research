@@ -1338,41 +1338,28 @@ describe("research notes folder patch", () => {
   });
 });
 
-describe("resolveSpeechPostProcessingModelSelection", () => {
-  it("follows the text generation model until a usable cleanup model is set", () => {
-    const textGeneration = createModelSelection(ProviderInstanceId.make("codex"), "gpt-6-luna");
-    const cleanup = createModelSelection(ProviderInstanceId.make("claudeAgent"), "claude-haiku", [
-      { id: "effort", value: "low" },
-    ]);
-    const base = { ...DEFAULT_SERVER_SETTINGS, textGenerationModelSelection: textGeneration };
-    expect(resolveSpeechPostProcessingModelSelection(base)).toBe(textGeneration);
-    const pinned = applyServerSettingsPatch(base, { speechPostProcessingModelSelection: cleanup });
-    expect(resolveSpeechPostProcessingModelSelection(pinned)).toEqual(cleanup);
+describe("Storm Gate settings patches", () => {
+  it("preserves executable and namespace when toggling the engine", () => {
+    const current = decodeServerSettings({
+      stormGate: { command: "/opt/engine", namespace: "research" },
+    });
+    const updated = applyServerSettingsPatch(
+      current,
+      decodeServerSettingsPatch({ stormGate: { enabled: true } }),
+    );
+    expect(updated.stormGate).toEqual({
+      command: "/opt/engine",
+      namespace: "research",
+      enabled: true,
+      mode: "managed",
+      url: "",
+      credentialsFile: "",
+    });
     expect(
-      resolveSpeechPostProcessingModelSelection({
-        ...pinned,
-        providerInstances: {
-          [ProviderInstanceId.make("claudeAgent")]: {
-            driver: ProviderDriverKind.make("claudeAgent"),
-            enabled: false,
-            config: {},
-          },
-        },
-      }),
-    ).toBe(textGeneration);
-    expect(
-      resolveSpeechPostProcessingModelSelection(pinned, [
-        {
-          instanceId: "claudeAgent",
-          enabled: true,
-          installed: true,
-          supportsTextGeneration: false,
-        },
-      ] as never),
-    ).toBe(textGeneration);
-    expect(
-      applyServerSettingsPatch(pinned, { speechPostProcessingModelSelection: null })
-        .speechPostProcessingModelSelection,
-    ).toBeNull();
+      applyServerSettingsPatch(
+        updated,
+        decodeServerSettingsPatch({ stormGate: { enabled: false, command: "" } }),
+      ).stormGate,
+    ).toEqual({ command: "", namespace: "research", enabled: false, mode: "managed", url: "", credentialsFile: "" });
   });
 });

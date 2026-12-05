@@ -1,8 +1,12 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
+import * as Schema from "effect/Schema";
 import { useContext, useEffect, useState } from "react";
 import {
   MessageId,
+  StormGateUrl,
+  StormGateCommand,
+  StormGateCredentialsFile,
   ThreadId,
   type BrainLintIssue,
   type BrainProposal,
@@ -11,7 +15,7 @@ import {
 import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { assistantCitationNavigation } from "../../lib/assistantCitationNavigation";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { almanac } from "../../state/almanac";
+import { stormGate } from "../../state/storm-gate";
 import { secondBrain } from "../../state/second-brain";
 import { useEnvironmentQuery, formatEnvironmentQueryError } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -81,8 +85,13 @@ export function SecondBrainConfiguration({
   const [error, setError] = useState<string | null>(null);
   const [issues, setIssues] = useState<readonly BrainLintIssue[] | null>(null);
   const [lintTruncated, setLintTruncated] = useState(false);
-  const almanacCommand = environmentSettings.almanac.command;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A committed settings change invalidates the vault, the Almanac connection, and their derived queries.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh the external vault registry when this panel gains focus.
+  useEffect(() => {
+    const refresh = () => secondBrain.refresh(environmentId, registry);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [environmentId, registry]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A committed settings change invalidates the vault registry and derived queries.
   useEffect(() => {
     secondBrain.refresh(environmentId, registry);
     almanac.refresh(environmentId, registry);
@@ -105,29 +114,17 @@ export function SecondBrainConfiguration({
         });
         if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause));
       }
-    })().finally(() => {
-      setBusy(false);
-    });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    }
+    setBusy(false);
   };
   return (
-    <>
-      <SettingsSection title="Almanac">
-        <fieldset disabled={!canWrite}>
-          <SettingsRow
-            title="Connection command"
-            description="Starts Almanac's MCP server over stdio, for example through ssh. Leave empty to use this server's default."
-            status={almanacConnected ? "Connected" : "Not connected"}
-            control={
-              <Input
-                aria-label="Almanac connection command"
-                key={environmentSettings.almanac.command}
-                defaultValue={environmentSettings.almanac.command}
-                onBlur={(e) => update({ almanac: { command: e.target.value.trim() } })}
-              />
-            }
-          />
-        </fieldset>
-      </SettingsSection>
+    <SettingsPageContainer>
+      <StormGateConfiguration
+        key={JSON.stringify(environmentSettings.stormGate)}
+        environmentId={environmentId}
+      />
       <SettingsSection {...searchableSetting("research-second-brain")}>
         <fieldset disabled={!canWrite}>
           <SettingsRow
@@ -462,9 +459,10 @@ function ProposalDetail({ environmentId, id }: { environmentId: EnvironmentId; i
         setError(formatEnvironmentQueryError(result.cause));
         detail.refresh();
       } else setEdit(null);
-    })().finally(() => {
-      setBusy(false);
-    });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    }
+    setBusy(false);
   };
   if (!detail.data)
     return (
@@ -584,5 +582,175 @@ function ProposalDetail({ environmentId, id }: { environmentId: EnvironmentId; i
       {busy && <p role="status">Saving review…</p>}
       {error && <p role="alert">{error}</p>}
     </article>
+  );
+}
+
+const isStormGateUrl = Schema.is(StormGateUrl);
+const isStormGateCommand = Schema.is(StormGateCommand);
+const isStormGateCredentialsFile = Schema.is(StormGateCredentialsFile);
+
+function StormGateConfiguration({ environmentId }: { environmentId: EnvironmentId }) {
+  const registry = useContext(RegistryContext);
+  const settings = useEnvironmentSettings(environmentId).stormGate;
+  const update = useUpdateEnvironmentSettings(environmentId);
+  const status = useEnvironmentQuery(stormGate.status({ environmentId, input: {} }));
+  const canWrite = useAtomValue(stormGate.save.permissionAtom(environmentId));
+  const [commandDraft, setCommand] = useState<string | null>(null);
+  const [namespaceDraft, setNamespace] = useState<string | null>(null);
+  const [urlDraft, setUrl] = useState<string | null>(null);
+  const [credentialsDraft, setCredentialsFile] = useState<string | null>(null);
+  const command = commandDraft ?? settings.command;
+  const namespace = namespaceDraft ?? settings.namespace;
+  const url = urlDraft ?? settings.url;
+  const credentialsFile = credentialsDraft ?? settings.credentialsFile;
+  const commandValid = isStormGateCommand(command.trim());
+  const namespaceValid = /^[A-Za-z0-9_.-]{0,128}$/.test(namespace);
+  const urlValid = isStormGateUrl(url.trim());
+  const credentialsValid = isStormGateCredentialsFile(credentialsFile.trim());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep environment RPC queries in step with committed engine settings.
+  useEffect(() => {
+    stormGate.refresh(environmentId, registry);
+  }, [environmentId, registry]);
+  return (
+    <SettingsSection title="Storm Gate">
+      <p className="text-sm text-muted-foreground">
+        A separate knowledge engine. Enabling it does not migrate or replace the existing second
+        brain. All clients connected to this D4 environment use the same configured backend.
+      </p>
+      <fieldset disabled={!canWrite}>
+        <SettingsRow
+          title="Enable Storm Gate"
+          description="Use this environment's configured knowledge backend."
+          control={
+            <Switch
+              aria-label="Enable Storm Gate"
+              checked={settings.enabled}
+              onCheckedChange={(enabled) => update({ stormGate: { enabled } })}
+            />
+          }
+        />
+        <SettingsRow
+          title="Connection mode"
+          description="Use a shared remote server for everyday access. Managed local runtime is intended for development."
+          control={
+            <Select
+              value={settings.mode}
+              onValueChange={(mode) => {
+                if (mode === "remote" || mode === "managed") update({ stormGate: { mode } });
+              }}
+            >
+              <SelectTrigger aria-label="Storm Gate connection mode">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="remote">Remote server (recommended)</SelectItem>
+                <SelectItem value="managed">Managed local runtime (development)</SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+        {settings.mode === "remote" ? (
+          <>
+            <SettingsRow
+              title="Server URL"
+              description="HTTPS address of the shared Storm Gate server. HTTP is allowed only for localhost, 127.0.0.1, or ::1. The URL must have no path prefix. Credentials, query strings, and fragments are not allowed in the URL."
+              control={
+                <Input
+                  aria-label="Storm Gate remote server URL"
+                  type="url"
+                  value={url}
+                  maxLength={4096}
+                  aria-invalid={!urlValid}
+                  onChange={(event) => setUrl(event.target.value)}
+                  onBlur={() => {
+                    if (urlValid) update({ stormGate: { url: url.trim() } });
+                  }}
+                />
+              }
+            />
+            <SettingsRow
+              title="Credentials file"
+              description="Absolute path on the D4 server to a provisioned JSON file containing namespace, humanToken, and agentToken. Keep this file on the server with permissions 0600. Tokens are never entered in this form."
+              control={
+                <Input
+                  aria-label="Storm Gate credentials file path"
+                  value={credentialsFile}
+                  maxLength={4096}
+                  aria-invalid={!credentialsValid}
+                  onChange={(event) => setCredentialsFile(event.target.value)}
+                  onBlur={() => {
+                    if (credentialsValid)
+                      update({ stormGate: { credentialsFile: credentialsFile.trim() } });
+                  }}
+                />
+              }
+            />
+          </>
+        ) : (
+          <SettingsRow
+            title="Executable"
+            description="Absolute path to one Storm Gate executable on this environment. Do not include command-line arguments."
+            control={
+              <Input
+                aria-label="Storm Gate executable path"
+                value={command}
+                maxLength={4096}
+                aria-invalid={!commandValid}
+                onChange={(event) => setCommand(event.target.value)}
+                onBlur={() => {
+                  if (commandValid) update({ stormGate: { command: command.trim() } });
+                }}
+              />
+            }
+          />
+        )}
+        <SettingsRow
+          title="Namespace"
+          description="Use the provisioned namespace. Letters, numbers, underscores, periods, and hyphens are allowed."
+          control={
+            <Input
+              aria-label="Storm Gate namespace"
+              value={namespace}
+              maxLength={128}
+              aria-invalid={!namespaceValid}
+              onChange={(event) => setNamespace(event.target.value)}
+              onBlur={() => {
+                if (namespaceValid) update({ stormGate: { namespace } });
+              }}
+            />
+          }
+        />
+      </fieldset>
+      {settings.mode === "managed" && !commandValid && (
+        <p role="alert">Enter an absolute executable path.</p>
+      )}
+      {settings.mode === "remote" && !urlValid && (
+        <p role="alert">
+          Enter an HTTPS server URL or a loopback HTTP URL without a path prefix, credentials,
+          query strings, or fragments.
+        </p>
+      )}
+      {settings.mode === "remote" && !credentialsValid && (
+        <p role="alert">Enter an absolute credentials file path on the D4 server.</p>
+      )}
+      {!namespaceValid && <p role="alert">Namespace contains unsupported characters.</p>}
+      {status.isPending && <p role="status">Checking Storm Gate…</p>}
+      {status.error && <p role="alert">{status.error}</p>}
+      {status.data && (
+        <p className="text-sm text-muted-foreground">
+          {!status.data.enabled
+            ? "Storm Gate is disabled."
+            : status.data.running
+              ? settings.mode === "remote"
+                ? "Connected to the Storm Gate server."
+                : "Storm Gate is running."
+              : settings.mode === "remote"
+                ? "The remote connection has not been established. Open Knowledge to connect."
+                : "Storm Gate is configured and starts on the next Knowledge request."}
+          {status.data.detail ? ` ${status.data.detail}` : ""}
+        </p>
+      )}
+      <Link to="/knowledge">Open Knowledge</Link>
+    </SettingsSection>
   );
 }

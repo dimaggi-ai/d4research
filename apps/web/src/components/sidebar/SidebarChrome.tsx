@@ -1,6 +1,7 @@
 import {
   ArrowLeftIcon,
   ActivityIcon,
+  BookOpenIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
   SettingsIcon,
@@ -283,6 +284,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
+          <SidebarUtilityItem
+            icon={<BookOpenIcon />}
+            label="Knowledge"
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/knowledge" });
+            }}
+          />
           <SidebarUtilityItem
             icon={<SettingsIcon />}
             label="Settings"

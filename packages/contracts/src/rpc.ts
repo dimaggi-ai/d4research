@@ -1,3 +1,4 @@
+import * as StormGate from "./stormGate.ts";
 import {
   NotesError,
   NotesListInput,
@@ -674,6 +675,17 @@ export const WS_METHODS = {
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
+  stormGateStatus: "stormGate.status",
+  stormGateListSources: "stormGate.listSources",
+  stormGateReadSource: "stormGate.readSource",
+  stormGateListRevisions: "stormGate.listRevisions",
+  stormGateSearch: "stormGate.search",
+  stormGateGetFact: "stormGate.getFact",
+  stormGateListProposals: "stormGate.listProposals",
+  stormGateSaveSource: "stormGate.saveSource",
+  stormGateResolvePageProposal: "stormGate.resolvePageProposal",
+  stormGateAcceptMemoryProposal: "stormGate.acceptMemoryProposal",
+  stormGateRejectMemoryProposal: "stormGate.rejectMemoryProposal",
   secondBrainStatus: "secondBrain.status",
   secondBrainListProposals: "secondBrain.listProposals",
   secondBrainGetProposal: "secondBrain.getProposal",
@@ -994,6 +1006,72 @@ const WsServerCommitDesktopUpdateRpc = Rpc.make(WS_METHODS.serverCommitDesktopUp
   payload: DesktopUpdateCommitInput,
   success: ServerSelfUpdateResult,
   error: Schema.Union([ServerSelfUpdateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateStatusRpc = Rpc.make(WS_METHODS.stormGateStatus, {
+  payload: Schema.Struct({}),
+  success: StormGate.StormGateStatus,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateListSourcesRpc = Rpc.make(WS_METHODS.stormGateListSources, {
+  payload: StormGate.StormGateListSourcesInput,
+  success: StormGate.StormGateListSourcesResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateReadSourceRpc = Rpc.make(WS_METHODS.stormGateReadSource, {
+  payload: StormGate.StormGateReadSourceInput,
+  success: StormGate.StormGateReadSourceResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateListRevisionsRpc = Rpc.make(WS_METHODS.stormGateListRevisions, {
+  payload: StormGate.StormGateListRevisionsInput,
+  success: StormGate.StormGateListRevisionsResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateSearchRpc = Rpc.make(WS_METHODS.stormGateSearch, {
+  payload: StormGate.StormGateSearchInput,
+  success: StormGate.StormGateSearchResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateGetFactRpc = Rpc.make(WS_METHODS.stormGateGetFact, {
+  payload: StormGate.StormGateGetFactInput,
+  success: StormGate.StormGateFact,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateListProposalsRpc = Rpc.make(WS_METHODS.stormGateListProposals, {
+  payload: StormGate.StormGateListProposalsInput,
+  success: StormGate.StormGateListProposalsResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateSaveSourceRpc = Rpc.make(WS_METHODS.stormGateSaveSource, {
+  payload: StormGate.StormGateSaveSourceInput,
+  success: StormGate.StormGateSaveSourceResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateResolvePageProposalRpc = Rpc.make(WS_METHODS.stormGateResolvePageProposal, {
+  payload: StormGate.StormGateResolvePageProposalInput,
+  success: StormGate.StormGateProposalResolution,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateAcceptMemoryProposalRpc = Rpc.make(WS_METHODS.stormGateAcceptMemoryProposal, {
+  payload: StormGate.StormGateAcceptMemoryProposalInput,
+  success: StormGate.StormGateProposalResolution,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateRejectMemoryProposalRpc = Rpc.make(WS_METHODS.stormGateRejectMemoryProposal, {
+  payload: StormGate.StormGateRejectMemoryProposalInput,
+  success: StormGate.StormGateProposalResolution,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
 });
 
 const WsSecondBrainStatusRpc = Rpc.make(WS_METHODS.secondBrainStatus, {
@@ -2676,6 +2754,17 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCommitDesktopUpdateRpc,
   WsServerUpsertKeybindingRpc,
   WsServerRemoveKeybindingRpc,
+  WsStormGateStatusRpc,
+  WsStormGateListSourcesRpc,
+  WsStormGateReadSourceRpc,
+  WsStormGateListRevisionsRpc,
+  WsStormGateSearchRpc,
+  WsStormGateGetFactRpc,
+  WsStormGateListProposalsRpc,
+  WsStormGateSaveSourceRpc,
+  WsStormGateResolvePageProposalRpc,
+  WsStormGateAcceptMemoryProposalRpc,
+  WsStormGateRejectMemoryProposalRpc,
   WsSecondBrainStatusRpc,
   WsSecondBrainListProposalsRpc,
   WsSecondBrainGetProposalRpc,

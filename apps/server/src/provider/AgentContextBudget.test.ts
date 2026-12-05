@@ -5,6 +5,7 @@ import * as ProjectionStoreModule from "../orchestration-v2/ProjectionStore.ts";
 import { ResearchDelegationBudget } from "../mcp/toolkits/research/budget.ts";
 import * as SecondBrainCaptureModule from "../second-brain/SecondBrainCapture.ts";
 import * as SecondBrainServiceModule from "../second-brain/SecondBrainService.ts";
+import * as StormGateService from "../storm-gate/StormGateService.ts";
 import { FetchHttpClient } from "effect/http";
 import { PeerThreadMessaging } from "../peers/PeerThreadMessaging.ts";
 import { Peers } from "../peers/Peers.ts";
@@ -63,6 +64,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 
 // Registration only stores tool definitions, so the handlers' services are never called.
 const toolHandlerServices = Layer.mergeAll(
+  Layer.mock(StormGateService.StormGateAgent)({}),
   Layer.mock(PeerThreadMessaging)({}),
   Layer.mock(Peers)({}),
   Layer.mock(ThreadWorkspaces)({}),

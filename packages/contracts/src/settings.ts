@@ -1911,6 +1911,46 @@ export const SecondBrainSettings = Schema.Struct({
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type SecondBrainSettings = typeof SecondBrainSettings.Type;
 
+export const StormGateCommand = TrimmedString.check(
+  Schema.isMaxLength(4096),
+  Schema.isPattern(/^(?:|\/[^\x00]*|[A-Za-z]:[\\/][^\x00]*)$/),
+);
+export const StormGateNamespace = Schema.String.check(
+  Schema.isMaxLength(128),
+  Schema.isPattern(/^[A-Za-z0-9_.-]*$/),
+);
+export const StormGateMode = Schema.Literals(["managed", "remote"]);
+export const StormGateUrl = TrimmedString.check(
+  Schema.isMaxLength(4096),
+  Schema.makeFilter((value) => {
+    if (!value) return true;
+    try {
+      const url = new URL(value);
+      return (
+        !url.username &&
+        !url.password &&
+        !url.search &&
+        !url.hash &&
+        (url.pathname === "/" || url.pathname === "") &&
+        (url.protocol === "https:" ||
+          (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)))
+      );
+    } catch {
+      return false;
+    }
+  }),
+);
+export const StormGateCredentialsFile = StormGateCommand;
+export const StormGateSettings = Schema.Struct({
+  mode: StormGateMode.pipe(Schema.withDecodingDefault(Effect.succeed("managed" as const))),
+  url: StormGateUrl.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  credentialsFile: StormGateCredentialsFile.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  command: StormGateCommand.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  namespace: StormGateNamespace.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+}).pipe(Schema.withDecodingDefault(Effect.succeed({})));
+export type StormGateSettings = typeof StormGateSettings.Type;
+
 // ── Memory connector settings ────────────────────────────────────────────
 export const MemoryLocalBackend = Schema.Literals(["builtin", "memo-rest"]);
 export type MemoryLocalBackend = typeof MemoryLocalBackend.Type;
@@ -2473,7 +2513,7 @@ export const ServerSettings = Schema.Struct({
   ),
   memory: MemoryConnectorSettings,
   secondBrain: SecondBrainSettings,
-  almanac: AlmanacSettings,
+  stormGate: StormGateSettings,
   handoff: HandoffSettings,
   decision: DecisionSettings,
   skills: SkillsSettings,
@@ -2960,13 +3000,14 @@ export const ServerSettingsPatch = Schema.Struct({
       localBaseUrl: Schema.optionalKey(TrimmedString),
     }),
   ),
-  almanac: Schema.optionalKey(
+  stormGate: Schema.optionalKey(
     Schema.Struct({
-      command: Schema.optionalKey(TrimmedString),
-      url: Schema.optionalKey(TrimmedString),
-      provider: Schema.optionalKey(TrimmedString),
-      scope: Schema.optionalKey(TrimmedString),
-      profile: Schema.optionalKey(TrimmedString),
+      mode: Schema.optionalKey(StormGateMode),
+      url: Schema.optionalKey(StormGateUrl),
+      credentialsFile: Schema.optionalKey(StormGateCredentialsFile),
+      enabled: Schema.optionalKey(Schema.Boolean),
+      command: Schema.optionalKey(StormGateCommand),
+      namespace: Schema.optionalKey(StormGateNamespace),
     }),
   ),
   secondBrain: Schema.optionalKey(

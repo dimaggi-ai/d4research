@@ -67,7 +67,8 @@
     "mobile:install": "node scripts/mobile-native-client.ts ensure",
     "mobile:behavior": "node scripts/mobile-behavior.ts",
     "mobile:e2e": "node scripts/mobile-e2e.ts",
-    "test:cached": "node scripts/test-cached.ts"
+    "test:cached": "node scripts/test-cached.ts",
+    "test:storm-gate:integration": "node scripts/storm-gate-smoke.ts"
   },
   "devDependencies": {
     "@coderabbitai/config": "1.2.0",

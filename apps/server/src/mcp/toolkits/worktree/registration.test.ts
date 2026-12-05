@@ -7,6 +7,7 @@ import { ResearchDelegationBudget } from "../research/budget.ts";
 import { AlmanacService } from "../../../almanac/AlmanacService.ts";
 import * as SecondBrainCaptureModule from "../../../second-brain/SecondBrainCapture.ts";
 import * as SecondBrainServiceModule from "../../../second-brain/SecondBrainService.ts";
+import * as StormGateService from "../../../storm-gate/StormGateService.ts";
 import * as HandoffMemory from "../../../handoffMemory.ts";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { RemoteDelegation } from "../../../peer/RemoteDelegation.ts";
@@ -62,6 +63,7 @@ const layerStubServices = Layer.mergeAll(
   Layer.mock(AssetSigner.AssetSigner)({}),
   Layer.mock(AlmanacService)({}),
   Layer.mock(RemoteDelegation)({}),
+  Layer.mock(StormGateService.StormGateAgent)({}),
   Layer.mock(PeerLinkRequests)({}),
   Layer.mock(PeerLinks)({}),
   Layer.mock(PeerForwarding)({}),

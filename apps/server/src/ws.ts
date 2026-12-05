@@ -1,3 +1,4 @@
+import * as StormGate from "./storm-gate/StormGateService.ts";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Struct from "effect/Struct";
 import { ProjectSearchCodeError } from "@d4research/contracts";
@@ -1534,7 +1535,8 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
   const agentMonitor = yield* AgentMonitorReactor.AgentMonitorReactor;
   const d4Agent = yield* D4Agent.D4Agent;
   const secondBrain = yield* SecondBrain.SecondBrainService;
-  const almanac = yield* Almanac.AlmanacService;
+  const knowledge = yield* StormGate.StormGateAgent;
+  const knowledgeHuman = yield* StormGate.StormGateHuman;
   const threadWorkspaces = yield* ThreadWorkspaces.ThreadWorkspaces;
   const memorySql = sql;
   const resumableSessions = yield* ResumableSessionDiscovery;
@@ -2714,18 +2716,20 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.serverRunStorageCleanup]: () => storageCleanup.runNow,
     [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
     [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
-    [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
-    [WS_METHODS.secondBrainCatalog]: () => secondBrain.catalog(),
-    [WS_METHODS.secondBrainRead]: (input) => secondBrain.read(input),
-    [WS_METHODS.secondBrainSearch]: (input) => secondBrain.search(input),
-    [WS_METHODS.almanacStatus]: () => almanac.status(),
-    [WS_METHODS.almanacBrowse]: (input) => almanac.browse(input),
-    [WS_METHODS.almanacSearch]: (input) => almanac.search(input),
-    [WS_METHODS.almanacRecall]: (input) => almanac.recall(input),
-    [WS_METHODS.almanacRead]: (input) => almanac.read(input),
-    [WS_METHODS.almanacRemember]: (input) => almanac.remember(input),
-    [WS_METHODS.almanacUpdate]: (input) => almanac.update(input),
-    [WS_METHODS.almanacForget]: (input) => almanac.forget(input),
+    [WS_METHODS.stormGateStatus]: () => knowledge.status(),
+    [WS_METHODS.stormGateListSources]: (input) => knowledge.listSources(input),
+    [WS_METHODS.stormGateReadSource]: (input) => knowledge.readSource(input),
+    [WS_METHODS.stormGateListRevisions]: (input) => knowledge.listRevisions(input),
+    [WS_METHODS.stormGateSearch]: (input) => knowledge.search(input),
+    [WS_METHODS.stormGateGetFact]: (input) => knowledge.getFact(input),
+    [WS_METHODS.stormGateListProposals]: (input) => knowledge.listProposals(input),
+    [WS_METHODS.stormGateSaveSource]: (input) => knowledgeHuman.saveSource(input, currentSessionId),
+    [WS_METHODS.stormGateResolvePageProposal]: (input) =>
+      knowledgeHuman.resolvePageProposal(input, currentSessionId),
+    [WS_METHODS.stormGateAcceptMemoryProposal]: (input) =>
+      knowledgeHuman.acceptMemoryProposal(input, currentSessionId),
+    [WS_METHODS.stormGateRejectMemoryProposal]: (input) =>
+      knowledgeHuman.rejectMemoryProposal(input, currentSessionId),
     [WS_METHODS.secondBrainStatus]: () => secondBrain.status(),
     [WS_METHODS.secondBrainListProposals]: (input) => secondBrain.listProposalSummaries(input),
     [WS_METHODS.secondBrainGetProposal]: ({ id }) => secondBrain.reviewProposal(id),

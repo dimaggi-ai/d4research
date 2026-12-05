@@ -1653,7 +1653,11 @@ export const layer: Layer.Layer<
               }),
         );
         if (resumed._tag === "Success") {
-          if (session.compactThread !== undefined) return resumed.success;
+          // Compacting providers keep their native session unless a provider switch
+          // brings history that cannot fit. Compacting a stale native session does not
+          // carry that history and can exceed the compaction timeout on local models.
+          if (session.compactThread !== undefined && effectiveHandoffs.length === 0)
+            return resumed.success;
           const context = handoffContextForThread(resumed.success);
           context.budget = yield* Effect.cached(context.budget);
           resumedHandoffContext = context;

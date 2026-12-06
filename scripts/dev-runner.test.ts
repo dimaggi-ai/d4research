@@ -504,12 +504,15 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       it.effect("falls back to an ambient T3CODE_HOME outside a worktree", () =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
+          const fs = yield* FileSystem.FileSystem;
+          // The runner locks its state dir, so the ambient home must be a real directory.
+          const ambient = yield* fs.makeTempDirectoryScoped({ prefix: "t3-ambient-home-" });
           const home = yield* spawnedHome({
             t3Home: undefined,
             cwd: NodeOS.tmpdir(),
-            ambientHome: "/home/user/.t3",
+            ambientHome: ambient,
           });
-          assert.equal(home, path.resolve("/home/user/.t3"));
+          assert.equal(home, path.resolve(ambient));
         }),
       );
     });

@@ -393,7 +393,7 @@ describe("RemoteEnvironmentAuthorization", () => {
         expect.objectContaining({
           _tag: "ConnectionBlockedError",
           reason: "configuration",
-          detail: `This address now runs a different T3 Code install (${reassignedEnvironmentId}, not ${ENVIRONMENT_ID}). Remove this connection and add it again.`,
+          detail: `This address now runs a different d4research install (${reassignedEnvironmentId}, not ${ENVIRONMENT_ID}). Remove this connection and add it again.`,
         }),
       );
       expect(

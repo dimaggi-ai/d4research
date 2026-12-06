@@ -16941,16 +16941,16 @@
     ],
     " jest niedostępne."
   ],
-  "14c3786a3f156c23": [
-    "Ten adres prowadzi teraz do innej instalacji T3 Code (",
+  "f290e8fe0765beff": [
+    "This address now runs a different d4research install (",
     [
       "actual"
     ],
-    ", nie ",
+    ", not ",
     [
       "expected"
     ],
-    "). Usuń to połączenie i dodaj je ponownie."
+    "). Remove this connection and add it again."
   ],
   "6a7eefcdebd51956": "Poświadczenie środowiska jest nieprawidłowe.",
   "0a923bdf389555ac": "Poświadczenie środowiska nie przyznaje wymaganego dostępu.",

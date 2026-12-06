@@ -9635,16 +9635,16 @@
     ],
     " jest niedostępne."
   ],
-  "14c3786a3f156c23": [
-    "Ten adres prowadzi teraz do innej instalacji T3 Code (",
+  "f290e8fe0765beff": [
+    "This address now runs a different d4research install (",
     [
       "actual"
     ],
-    ", nie ",
+    ", not ",
     [
       "expected"
     ],
-    "). Usuń to połączenie i dodaj je ponownie."
+    "). Remove this connection and add it again."
   ],
   "6a7eefcdebd51956": "Poświadczenie środowiska jest nieprawidłowe.",
   "0a923bdf389555ac": "Poświadczenie środowiska nie przyznaje wymaganego dostępu.",
@@ -21943,11 +21943,11 @@
       "server"
     ]
   ],
-  "f52e87345a345e4a": [
+  "55383bc5d2b7ba83": [
     [
       "server"
     ],
-    " wymaga zalogowania w T3 Code"
+    " needs a sign-in in d4research"
   ],
   "40444c5493b45927": "Agent potrzebuje tego logowania, aby korzystać z serwera. Dokończysz je w przeglądarce.",
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
@@ -22654,7 +22654,7 @@
   "0a390286be34ef82": "Zapisywanie",
   "aa48b4d278b7fae5": "Edytowanie w kompozytorze",
   "49414ffb9aed57ab": "Usuń z kolejki",
-  "de5c52c3f47ff209": "Wysłane przez T3 Code",
+  "24800c157d2bba03": "Sent by d4research",
   "ded43a280aed9f20": "Otwórz wątek",
   "7635dd64bbbe10ec": "Otwórz automatyzację",
   "6f0e108a57a89d78": "Pull requesty niedostępne",
@@ -22975,7 +22975,7 @@
       "free"
     ]
   ],
-  "b1f5101e4ce5006d": "Miejsce, w którym T3 Code trzyma dane i worktree",
+  "5593b772689baabe": "Where d4research keeps its data and worktrees",
   "8ab1235557b08956": "Wybierz, co pokazywać",
   "f3e7ef7251a8e6f4": "Dodano do kompozytora",
   "14f9582ca9470f21": "Zadanie jest w kompozytorze. Przejrzyj je i wyślij.",
@@ -23729,7 +23729,6 @@
       "v": "v"
     }
   ],
-  "24800c157d2bba03": "Sent by d4research",
   "31c5a7eb89641aba": "Edytuj od tego miejsca",
   "918cd5477d0c0e9b": "Pokaż pełną wiadomość",
   "b11d48e47593e6a3": [
@@ -23906,7 +23905,7 @@
   "75cdbffdefbbae3a": "Tryb ultraszybki włączony",
   "79c3a186139f8c86": "Tryb szybki włączony",
   "a772b49a38a3db40": "Co poszło nie tak?",
-  "0cb5a221e9e13a4e": "Agent czyta tutaj logi i kod T3 Code i pyta, zanim zastosuje poprawkę albo coś opublikuje.",
+  "854aac4f86a965bc": "The agent reads d4research's logs and source here, and asks before it applies a fix or posts anything.",
   "b29e1856c4aab31f": "Ten komputer",
   "275a97b4af3c6482": "Skopiuj polecenie, do terminala",
   "e7588632064e0364": "Skopiowano",
@@ -33832,8 +33831,8 @@
   "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "7649181bd2173f19": "Automatyczne",
   "a0027242afc82925": "Agenci nie wysyłają zespołowi T3 żadnych informacji zwrotnych.",
-  "a5660eb857f3a3e2": "Gdy o to poprosisz, agenci pokazują Ci krótki raport o T3 Code i wysyłają go zespołowi T3, jeśli wyrazisz zgodę.",
-  "f3bab99c3035d8e4": "Agenci zgłaszają też samodzielnie napotkane problemy z T3 Code, na przykład narzędzie T3, które zawiodło.",
+  "ea0b20767c9bb5f8": "When you ask, agents show you a short report about d4research and send it to the T3 team if you approve.",
+  "0c2c3689cb52544f": "Agents also report d4research problems they hit on their own, such as a T3 tool that failed.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
@@ -33847,7 +33846,7 @@
   "bb45f1f3e73b1a88": "Mieszane",
   "1fdf38562bbcf86e": "Pokazuj przewidywaną następną wiadomość w pustym composerze po turze Claude lub Codex. Tab ją wpisuje. Każda to dodatkowe zapisane żądanie w ramach Twojego planu. Wymaga Codex 0.165+. Wątki Claude aktualizują się po restarcie.",
   "ab8c13ed56c1c28b": "Proponuj następny prompt",
-  "4674823505f89562": "Agenci łączą się z serwerami HTTP MCP przez T3 Code, który się na nich loguje i trzyma logowanie poza konfiguracją agenta. Serwery zalogowane gdzie indziej logują się tu ponownie. Otwarte wątki przełączają się po ponownym uruchomieniu agenta.",
+  "d6707d57483b1eb1": "Agents reach HTTP MCP servers through d4research, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "Brama MCP",
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
   "852caba091be79ab": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego T3, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
@@ -34175,12 +34174,12 @@
     ],
     " nie odpowiedział"
   ],
-  "17acf807aa38a29a": [
-    "Odwołaj \"T3 Code · …\" w Udostępnianiu i dostępie ",
+  "bdc42e4e4258136d": [
+    "Revoke \"d4research · …\" in ",
     [
       "label"
     ],
-    "'s, aby tam też zakończyć sesję."
+    "'s Sharing & access to end the session there too."
   ],
   "135dc50eb50cd920": "Nie udało się zapomnieć powiązania",
   "130e51beb6cf5aad": "Powiąż środowisko",
@@ -34263,19 +34262,19 @@
       "server"
     ]
   ],
-  "66436082d2f0231b": [
-    "Dodaj ",
+  "ac1c1333cd354b56": [
+    "Add ",
     [
       "server"
     ],
-    " do T3 Code"
+    " to d4research"
   ],
-  "8c7e8e15a62e2dea": "Jak T3 Code się z nim łączy",
+  "94127144122d3c2b": "How d4research reaches it",
   "b9c4c7d3dfe7987e": "Rejestracja klienta",
   "e97d4e7821636f8b": "Zapisano. Wpisz, aby zastąpić.",
   "29dd981bf838aad1": "Tylko jeśli klient go ma",
-  "a09e9567c6f08d66": [
-    "T3 Code nie zachowuje tych ustawień: ",
+  "29e0d52f7acefb99": [
+    "d4research doesn't keep these settings: ",
     [
       "settings"
     ],
@@ -34298,7 +34297,7 @@
   ],
   "305dbd9eab931373": "Usuń nagłówek",
   "a8f1086a51ee475d": "Usuń zmienną",
-  "6c0859dc1af3b156": "Każdy agent dostaje go od T3 Code. Własna konfiguracja agenta pozostaje bez zmian.",
+  "51b62dc9466cacc2": "Every agent gets it from d4research. The agent's own config stays as it is.",
   "c6441dec648218e1": "Każdy agent w tym środowisku go dostaje.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumenty, jeden na wiersz",
@@ -34318,14 +34317,14 @@
   "8bc4b2121710b2ea": "Rejestracja klienta",
   "5f35cdb6701a255d": "Automatyczna",
   "503855211a14e0ae": "Ręczna",
-  "f119b08bc6441449": "Użyj klienta zarejestrowanego na serwerze, dla serwerów takich jak Google, które nie pozwalają T3 Code zarejestrować własnego.",
-  "86e96d05466345ab": "T3 Code sam rejestruje klienta, gdy serwer loguje przez OAuth i na to pozwala.",
+  "ebe0ebffda54a375": "Use a client you registered with the server, for servers such as Google's that don't let d4research register one.",
+  "798bfd2a51c990a5": "d4research registers a client itself when the server signs in with OAuth and allows it.",
   "43c1f0f9ff920a00": "ID klienta",
   "c684ff9c409fc8c0": "Sekret klienta",
   "2645be659a9140fb": "Wystawca, jeśli inny niż serwer",
   "7cdd2d273988c65d": "Endpoint tokenów, jeśli nie pod adresem wystawcy",
   "27b44316eab62b46": "Dodaj serwer",
-  "47ad995f980033f7": "T3 Code ma już serwer o tej nazwie.",
+  "e697fd823556106a": "d4research already has a server with this name.",
   "d5ae1220fef464ca": "Użyj małych liter, cyfr, - i _, zaczynając od litery.",
   "b8f689eb90bde889": "Wpisz polecenie, które uruchamia serwer.",
   "5997d8db800cf069": "Wpisz URL serwera.",
@@ -35185,7 +35184,7 @@
   ],
   "f3d22b20bb1626fd": "Nie udało się uruchomić polecenia aktualizacji dostawcy.",
   "bf8dc75bfb03ff52": "Nie udało się zaktualizować instancji dostawcy",
-  "1e152e52e1854268": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim T3 Code.",
+  "a46f12764c78935c": "This environment does not support this setting. Update d4research on it.",
   "169deb753849aaea": [
     "Usunąć instancję dostawcy ",
     [
@@ -38827,15 +38826,15 @@
   ],
   "ed16b7112186fcee": "Znalezione u Twoich agentów",
   "ac0e43322ffe0fa7": "Pokaż serwery z",
-  "7146ffd6532f52e0": [
-    "Już w T3 Code. Z: ",
+  "33b643cfe3d89663": [
+    "Already in d4research. From ",
     [
       "agents"
     ],
     "."
   ],
-  "2df577e0378886e8": [
-    "Używa SSE, którego T3 Code nie obsługuje. Z: ",
+  "8e21ac5b6a8d12ac": [
+    "Uses SSE, which d4research doesn't support. From ",
     [
       "agents"
     ],
@@ -38854,26 +38853,26 @@
   "cdbde8a55afbeccc": "Dodaj tutaj albo spośród serwerów Twoich agentów poniżej.",
   "ce3e67b64d87bb9c": "Wylogowywanie…",
   "9ec433045537acfc": "Sprawdź ponownie",
-  "b8754f7527d78d38": "Agenci przestają go dostawać od T3 Code, a T3 Code się z niego wylogowuje.",
-  "e1c877654d08f0ac": "Agenci przestają go dostawać od T3 Code.",
-  "e9527838e38b52d1": "Wyłączony w ustawieniach. T3 Code nadal przechowuje logowanie.",
+  "016b4fc4f7ecae07": "Agents stop getting it from d4research, and d4research signs out of it.",
+  "dd4955d8ce325116": "Agents stop getting it from d4research.",
+  "77c7706e8725761a": "Turned off in settings. d4research still holds its sign-in.",
   "3c68f10b11e4853c": "Wyłączony w ustawieniach.",
   "17362e8085667426": "Działa na tym komputerze; agenci uruchamiają go sami.",
-  "03e5beb5c9f04c32": "Nieszyfrowane HTTP do innego komputera; T3 Code nie wyśle tam logowania.",
+  "27a1048ca51e5081": "Plain HTTP to another machine; d4research won't send it a sign-in.",
   "473f599abfbde3ca": "Zalogowano. Włącz Labs → Brama MCP, aby agenci mogli z niego korzystać.",
   "541922f7002fad01": "Włącz Labs → Brama MCP, aby zalogować się tutaj.",
-  "3813b5c58b2276b0": "Zalogowano. Każdy agent łączy się z nim przez T3 Code.",
+  "98a30d1046448016": "Signed in. Every agent reaches it through d4research.",
   "b693502ec1a40dde": "Loguje się przez OAuth. Zaloguj się raz, a każdy agent będzie mógł z niego korzystać.",
   "42c76af5160f47ba": "Nie udało się z nim połączyć, aby sprawdzić logowanie.",
   "eda816c2b93ad4bc": "Używa ustawionych tu nagłówków. Każdy agent go dostaje.",
   "881e38e7ede78c94": "Nie wymaga logowania. Każdy agent go dostaje.",
-  "a50daba49bf3deeb": "Serwery, które Twoi agenci wczytują z własnej konfiguracji. Dodaj jeden do T3 Code, a dostanie go każdy agent, z jednym logowaniem przechowywanym przez T3 Code. Własna konfiguracja agenta pozostaje bez zmian.",
+  "8318749d45f0ffc6": "Servers your agents load from their own configs. Add one to d4research and every agent gets it, with one sign-in kept by d4research. The agent's own config stays as it is.",
   "7d15dc75ec276b91": "Odczytywanie konfiguracji agentów…",
   "14f96c8b70800339": "Nie udało się odczytać konfiguracji agentów",
   "afa0931235ed3081": "Nie znaleziono serwerów MCP",
   "4002187b09b9de57": "Żaden z Claude, Codex, Grok Build, Kiro, Antigravity ani fx nie wymienia serwera w swojej konfiguracji.",
   "3a47c1420ef44a91": "Wszyscy agenci",
-  "11d647aba8edc375": "Dodaj do T3 Code",
+  "0ee78f918517f0de": "Add to d4research",
   "885c3f0f158e54e3": "Systemowy monospace",
   "fcb3d30a4941a9ff": "Zresetuj czcionkę interfejsu do domyślnej",
   "cd06083d34011f56": "Wszystko poza blokami kodu i terminalem.",
@@ -39572,7 +39571,6 @@
   "12036a935185b94f": "Połącz środowisko, aby zapisać to ustawienie.",
   "a13bf104e9658b64": "Połącz wybrane checkouty albo zaktualizuj ich środowiska, aby zresetować to nadpisanie.",
   "ccbf9b85953438d9": "Połącz środowiska, aby zresetować te nadpisania.",
-  "a46f12764c78935c": "This environment does not support this setting. Update d4research on it.",
   "bb07d11abf370eed": "Szczegóły zasad w tle",
   "0a8e9faa011e7f80": [
     "Zresetuj ",
@@ -40171,12 +40169,11 @@
   ],
   "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
-  "54088d2b7b56b87b": [
-    "Zostało ",
+  "a4242e42e1c0aadd": [
     [
       "free"
     ],
-    " tam, gdzie T3 Code trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
+    " left where d4research keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
   "a6932d527b6e3772": "Praca przez większość czasu czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
@@ -40877,7 +40874,7 @@
   "3d9a2f6b9c114039": "Dostawcy",
   "f4baf8deafbb227d": "Pominięte",
   "f938bb483eb3d189": "uruchamia się ponownie jako ostatni",
-  "c7a96a282279387e": "zaktualizuj T3 Code na tym komputerze",
+  "f770e75330844142": "update d4research on that machine",
   "4a537961b4c9ed6d": "niepołączony",
   "b65827a0bb2842d9": "wymaga ręcznej aktualizacji",
   "034c3b83bc55849a": [
@@ -41669,13 +41666,13 @@
     ]
   ],
   "8d802467f2a7f93b": "Pokazać użycie agentów?",
-  "7722abfa18e471c0": "T3 Code odczytuje te dane z każdego agenta w całym systemie. Wybierz, którym agentom na to pozwolić.",
+  "1724b0090291d9a1": "d4research reads these from each agent, system-wide. Pick which agents to allow.",
   "d0eb90f0a42166b7": "Nie zezwalaj",
   "c23c1f8ee3808edb": "Zezwól",
   "bdce0ad68690fdc1": "Odczytuje historię sesji oraz dane logowania, aby przypisać limity do Twojego konta i zapytać Anthropic o Twoje kredyty resetu.",
   "693a46777fff9c2c": "Odczytuje bazę danych użycia oraz klucz Go, aby zapytać OpenCode o Twoje limity Go.",
   "53e3445f40979e50": "Odczytuje historię konwersacji.",
-  "c28218a21b0c1bc4": "Pyta Grok Build o użycie Twojego konta przy użyciu klucza API podanego w T3 Code.",
+  "6de48078c9fdc265": "Asks Grok Build for your account's usage, using the API key you gave d4research.",
   "dd05e52097323d6a": "Odczytuje historię sesji.",
   "7c9ec5cf59c9dbda": "Przed tempem: zużywanie szybciej niż mija okno",
   "5c8b7faca2aff2b3": "W tempie okna",
@@ -42844,7 +42841,7 @@
   "16f1a3f1b6ae2035": "Ten wątek już tam nie ma.",
   "4963c6955bddfb92": "Wczytywanie wątku…",
   "11dd359b78813cb2": "Okruszek workflowów",
-  "6dee991a67aeabcf": "Środowisko",
+  "daeab2e547cc2e52": "Environment",
   "1cc2901cea59419c": "Sposób wyświetlania workflowów",
   "5a91caa9e89d9378": "Definicje",
   "97c2f81dfd3f97c7": "Workflowy są wyłączone",

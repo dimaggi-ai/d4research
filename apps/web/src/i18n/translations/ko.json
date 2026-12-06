@@ -6222,8 +6222,8 @@
     ],
     " is unavailable."
   ],
-  "14c3786a3f156c23": [
-    "This address now runs a different T3 Code install (",
+  "f290e8fe0765beff": [
+    "This address now runs a different d4research install (",
     [
       "actual"
     ],
@@ -17264,11 +17264,11 @@
       "server"
     ]
   ],
-  "f52e87345a345e4a": [
+  "55383bc5d2b7ba83": [
     [
       "server"
     ],
-    " needs a sign-in in T3 Code"
+    " needs a sign-in in d4research"
   ],
   "40444c5493b45927": "The agent needs this sign-in to use the server. You'll finish it in your browser.",
   "8aecbd38f1facf71": "브라우저에서 액세스를 승인하세요. 그러면 로드되지 않을 수 있는 페이지가 열립니다. 그 페이지의 주소를 복사해 여기에 붙여넣으세요.",
@@ -17886,7 +17886,7 @@
   "0a390286be34ef82": "Saving",
   "aa48b4d278b7fae5": "Editing in the composer",
   "49414ffb9aed57ab": "Remove from queue",
-  "de5c52c3f47ff209": "Sent by T3 Code",
+  "24800c157d2bba03": "d4research에서 보냄",
   "ded43a280aed9f20": "스레드 열기",
   "7635dd64bbbe10ec": "자동화 열기",
   "6f0e108a57a89d78": "Pull requests unavailable",
@@ -18183,7 +18183,7 @@
     ],
     " free"
   ],
-  "b1f5101e4ce5006d": "Where T3 Code keeps its data and worktrees",
+  "5593b772689baabe": "Where d4research keeps its data and worktrees",
   "8ab1235557b08956": "표시할 항목 선택",
   "f3e7ef7251a8e6f4": "Added to the composer",
   "14f9582ca9470f21": "The task is in the composer. Read it over, then send.",
@@ -18906,7 +18906,6 @@
       "v": "v"
     }
   ],
-  "24800c157d2bba03": "d4research에서 보냄",
   "31c5a7eb89641aba": "여기서부터 편집",
   "918cd5477d0c0e9b": "전체 메시지 표시",
   "b11d48e47593e6a3": [
@@ -19083,7 +19082,7 @@
   "75cdbffdefbbae3a": "초고속 모드 켜짐",
   "79c3a186139f8c86": "고속 모드 켜짐",
   "a772b49a38a3db40": "What went wrong?",
-  "0cb5a221e9e13a4e": "The agent reads T3 Code's logs and source here, and asks before it applies a fix or posts anything.",
+  "854aac4f86a965bc": "The agent reads d4research's logs and source here, and asks before it applies a fix or posts anything.",
   "b29e1856c4aab31f": "This machine",
   "275a97b4af3c6482": "Copy command, for a terminal",
   "e7588632064e0364": "복사됨",
@@ -27747,8 +27746,8 @@
   "67b629d0f2dcabdb": "When I ask",
   "7649181bd2173f19": "Automatic",
   "a0027242afc82925": "Agents send no feedback to the T3 team.",
-  "a5660eb857f3a3e2": "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
-  "f3bab99c3035d8e4": "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
+  "ea0b20767c9bb5f8": "When you ask, agents show you a short report about d4research and send it to the T3 team if you approve.",
+  "0c2c3689cb52544f": "Agents also report d4research problems they hit on their own, such as a T3 tool that failed.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
   "ccc1e5c173b087a2": "Boring sidebar (group by project)",
@@ -27762,7 +27761,7 @@
   "bb45f1f3e73b1a88": "Mixed",
   "1fdf38562bbcf86e": "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
   "ab8c13ed56c1c28b": "Suggest next prompt",
-  "4674823505f89562": "Agents reach HTTP MCP servers through T3 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
+  "d6707d57483b1eb1": "Agents reach HTTP MCP servers through d4research, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
   "889c35cc22f62748": "MCP gateway",
   "a9a30551ce8c448f": "Simlock device hosts",
   "852caba091be79ab": "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
@@ -28046,8 +28045,8 @@
     ],
     " did not answer"
   ],
-  "17acf807aa38a29a": [
-    "Revoke \"T3 Code · …\" in ",
+  "bdc42e4e4258136d": [
+    "Revoke \"d4research · …\" in ",
     [
       "label"
     ],
@@ -28134,19 +28133,19 @@
       "server"
     ]
   ],
-  "66436082d2f0231b": [
+  "ac1c1333cd354b56": [
     "Add ",
     [
       "server"
     ],
-    " to T3 Code"
+    " to d4research"
   ],
-  "8c7e8e15a62e2dea": "How T3 Code reaches it",
+  "94127144122d3c2b": "How d4research reaches it",
   "b9c4c7d3dfe7987e": "Client registration",
   "e97d4e7821636f8b": "Saved. Type to replace it.",
   "29dd981bf838aad1": "Only if the client has one",
-  "a09e9567c6f08d66": [
-    "T3 Code doesn't keep these settings: ",
+  "29e0d52f7acefb99": [
+    "d4research doesn't keep these settings: ",
     [
       "settings"
     ],
@@ -28169,7 +28168,7 @@
   ],
   "305dbd9eab931373": "Remove header",
   "a8f1086a51ee475d": "Remove variable",
-  "6c0859dc1af3b156": "Every agent gets it from T3 Code. The agent's own config stays as it is.",
+  "51b62dc9466cacc2": "Every agent gets it from d4research. The agent's own config stays as it is.",
   "c6441dec648218e1": "Every agent in this environment gets it.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Arguments, one per line",
@@ -28189,14 +28188,14 @@
   "8bc4b2121710b2ea": "Client registration",
   "5f35cdb6701a255d": "Automatic",
   "503855211a14e0ae": "Manual",
-  "f119b08bc6441449": "Use a client you registered with the server, for servers such as Google's that don't let T3 Code register one.",
-  "86e96d05466345ab": "T3 Code registers a client itself when the server signs in with OAuth and allows it.",
+  "ebe0ebffda54a375": "Use a client you registered with the server, for servers such as Google's that don't let d4research register one.",
+  "798bfd2a51c990a5": "d4research registers a client itself when the server signs in with OAuth and allows it.",
   "43c1f0f9ff920a00": "Client ID",
   "c684ff9c409fc8c0": "Client secret",
   "2645be659a9140fb": "Issuer, if not the server's own",
   "7cdd2d273988c65d": "Token endpoint, if not on the issuer's address",
   "27b44316eab62b46": "Add server",
-  "47ad995f980033f7": "T3 Code already has a server with this name.",
+  "e697fd823556106a": "d4research already has a server with this name.",
   "d5ae1220fef464ca": "Use lowercase letters, digits, - and _, starting with a letter.",
   "b8f689eb90bde889": "Enter the command that starts the server.",
   "5997d8db800cf069": "Enter the server's URL.",
@@ -29024,7 +29023,7 @@
   ],
   "f3d22b20bb1626fd": "The provider update command could not be started.",
   "bf8dc75bfb03ff52": "Could not update provider instance",
-  "1e152e52e1854268": "This environment does not support this setting. Update T3 Code on it.",
+  "a46f12764c78935c": "This environment does not support this setting. Update d4research on it.",
   "169deb753849aaea": [
     "Remove the ",
     [
@@ -32394,15 +32393,15 @@
   ],
   "ed16b7112186fcee": "Found in your agents",
   "ac0e43322ffe0fa7": "Show servers from",
-  "7146ffd6532f52e0": [
-    "Already in T3 Code. From ",
+  "33b643cfe3d89663": [
+    "Already in d4research. From ",
     [
       "agents"
     ],
     "."
   ],
-  "2df577e0378886e8": [
-    "Uses SSE, which T3 Code doesn't support. From ",
+  "8e21ac5b6a8d12ac": [
+    "Uses SSE, which d4research doesn't support. From ",
     [
       "agents"
     ],
@@ -32421,26 +32420,26 @@
   "cdbde8a55afbeccc": "Add one here, or from the servers your agents use below.",
   "ce3e67b64d87bb9c": "Signing out…",
   "9ec433045537acfc": "Check again",
-  "b8754f7527d78d38": "Agents stop getting it from T3 Code, and T3 Code signs out of it.",
-  "e1c877654d08f0ac": "Agents stop getting it from T3 Code.",
-  "e9527838e38b52d1": "Turned off in settings. T3 Code still holds its sign-in.",
+  "016b4fc4f7ecae07": "Agents stop getting it from d4research, and d4research signs out of it.",
+  "dd4955d8ce325116": "Agents stop getting it from d4research.",
+  "77c7706e8725761a": "Turned off in settings. d4research still holds its sign-in.",
   "3c68f10b11e4853c": "Turned off in settings.",
   "17362e8085667426": "Runs on this machine; agents start it themselves.",
-  "03e5beb5c9f04c32": "Plain HTTP to another machine; T3 Code won't send it a sign-in.",
+  "27a1048ca51e5081": "Plain HTTP to another machine; d4research won't send it a sign-in.",
   "473f599abfbde3ca": "Signed in. Turn on Labs → MCP gateway for agents to use it.",
   "541922f7002fad01": "Turn on Labs → MCP gateway to sign in here.",
-  "3813b5c58b2276b0": "Signed in. Every agent reaches it through T3 Code.",
+  "98a30d1046448016": "Signed in. Every agent reaches it through d4research.",
   "b693502ec1a40dde": "Signs in with OAuth. Sign in once and every agent can use it.",
   "42c76af5160f47ba": "Couldn't reach it to check for a sign-in.",
   "eda816c2b93ad4bc": "Uses the headers set here. Every agent gets it.",
   "881e38e7ede78c94": "Needs no sign-in. Every agent gets it.",
-  "a50daba49bf3deeb": "Servers your agents load from their own configs. Add one to T3 Code and every agent gets it, with one sign-in kept by T3 Code. The agent's own config stays as it is.",
+  "8318749d45f0ffc6": "Servers your agents load from their own configs. Add one to d4research and every agent gets it, with one sign-in kept by d4research. The agent's own config stays as it is.",
   "7d15dc75ec276b91": "Reading your agents' configs…",
   "14f96c8b70800339": "Couldn't read your agents' configs",
   "afa0931235ed3081": "No MCP servers found",
   "4002187b09b9de57": "None of Claude, Codex, Grok Build, Kiro, Antigravity or fx names one in its config.",
   "3a47c1420ef44a91": "All agents",
-  "11d647aba8edc375": "Add to T3 Code",
+  "0ee78f918517f0de": "Add to d4research",
   "885c3f0f158e54e3": "System monospace",
   "fcb3d30a4941a9ff": "Reset interface font to default",
   "cd06083d34011f56": "Everything outside code blocks and the terminal.",
@@ -33099,7 +33098,6 @@
   "12036a935185b94f": "Connect an environment to save this setting.",
   "a13bf104e9658b64": "Connect the selected checkouts, or update their environments, to reset this override.",
   "ccbf9b85953438d9": "Connect the environments to reset these overrides.",
-  "a46f12764c78935c": "This environment does not support this setting. Update d4research on it.",
   "bb07d11abf370eed": "Background policy details",
   "0a8e9faa011e7f80": [
     "Reset ",
@@ -33569,11 +33567,11 @@
   ],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
-  "54088d2b7b56b87b": [
+  "a4242e42e1c0aadd": [
     [
       "free"
     ],
-    " left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    " left where d4research keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
@@ -34062,7 +34060,7 @@
   "3d9a2f6b9c114039": "제공자",
   "f4baf8deafbb227d": "건너뜀",
   "f938bb483eb3d189": "마지막에 다시 시작",
-  "c7a96a282279387e": "update T3 Code on that machine",
+  "f770e75330844142": "update d4research on that machine",
   "4a537961b4c9ed6d": "not connected",
   "b65827a0bb2842d9": "needs a manual update",
   "034c3b83bc55849a": [
@@ -34653,13 +34651,13 @@
     ]
   ],
   "8d802467f2a7f93b": "Show agent usage?",
-  "7722abfa18e471c0": "T3 Code reads these from each agent, system-wide. Pick which agents to allow.",
+  "1724b0090291d9a1": "d4research reads these from each agent, system-wide. Pick which agents to allow.",
   "d0eb90f0a42166b7": "Don't allow",
   "c23c1f8ee3808edb": "Allow",
   "bdce0ad68690fdc1": "Reads its session history, and its sign-in to match limits to your account and ask Anthropic for your reset credits.",
   "693a46777fff9c2c": "Reads its usage database, and its Go key to ask OpenCode for your Go limits.",
   "53e3445f40979e50": "Reads its conversation history.",
-  "c28218a21b0c1bc4": "Asks Grok Build for your account's usage, using the API key you gave T3 Code.",
+  "6de48078c9fdc265": "Asks Grok Build for your account's usage, using the API key you gave d4research.",
   "dd05e52097323d6a": "Reads its session history.",
   "7c9ec5cf59c9dbda": "Ahead of pace: spending faster than the window elapses",
   "5c8b7faca2aff2b3": "On pace with the window",
@@ -35776,7 +35774,7 @@
   "16f1a3f1b6ae2035": "This thread is no longer there.",
   "4963c6955bddfb92": "Loading the thread…",
   "11dd359b78813cb2": "Workflows breadcrumb",
-  "6dee991a67aeabcf": "Environment",
+  "daeab2e547cc2e52": "Environment",
   "1cc2901cea59419c": "How to show workflows",
   "5a91caa9e89d9378": "Definitions",
   "97c2f81dfd3f97c7": "Workflows are off",

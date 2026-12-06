@@ -52,6 +52,7 @@ import {
   WSL_RUNTIME_ARCHIVE_NAME,
   bundlesMacServerRuntime,
   isBundledServerBuildUsable,
+  LINUX_REQUIRED_RESOURCE_EXECUTABLES,
   wslRuntimeArchiveStem,
 } from "./build-desktop-artifact.ts";
 import {
@@ -938,13 +939,25 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const fixture = yield* makePackagedAppFixture({
-          resourcesPath: "linux-arm64-unpacked/resources",
-          serverEntrySource: 'import "t3code-deliberately-missing-package";\n',
-        });
-        const error = yield* validateLinuxPackagedPayload({
-          stageDistDir: fixture.stageDistDir,
-        }).pipe(Effect.flip);
+        const path = yield* Path.Path;
+        // The self-check only runs for the host architecture, so stage a linux-unpacked (x64) app.
+        const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-linux-payload-test-" });
+        const sourceDir = path.join(tempDir, "app-source");
+        const serverEntryPath = path.join(sourceDir, "apps/server/dist/bin.mjs");
+        yield* fs.makeDirectory(path.dirname(serverEntryPath), { recursive: true });
+        yield* fs.writeFileString(serverEntryPath, 'import "t3code-deliberately-missing-package";\n');
+        const stageDistDir = path.join(tempDir, "dist");
+        const resourcesDir = path.join(stageDistDir, "linux-unpacked/resources");
+        yield* fs.makeDirectory(resourcesDir, { recursive: true });
+        for (const helper of LINUX_REQUIRED_RESOURCE_EXECUTABLES) {
+          const helperPath = path.join(resourcesDir, helper);
+          yield* fs.makeDirectory(path.dirname(helperPath), { recursive: true });
+          yield* fs.writeFile(helperPath, elfHeader(0x3e));
+        }
+        yield* Effect.promise(() =>
+          createPackageWithOptions(sourceDir, path.join(resourcesDir, "app.asar"), {}),
+        );
+        const error = yield* validateLinuxPackagedPayload({ stageDistDir }).pipe(Effect.flip);
         assert.instanceOf(error, BundleNotSelfContainedError);
         assert.include(error.output, "t3code-deliberately-missing-package");
 

@@ -147,9 +147,9 @@
     ],
     " chce korzystać z Twojej kamery"
   ],
-  "30a8ef3bc97aaaae": "macOS zablokował T3 Code możliwość korzystania z kamery i mikrofonu",
-  "124158efd50f261b": "macOS zablokował T3 Code możliwość korzystania z mikrofonu",
-  "f000bce73720651f": "macOS zablokował T3 Code możliwość korzystania z kamery",
+  "90d2b8528269f143": "macOS blocked d4research from using your camera and microphone",
+  "8bb01f2ce929f078": "macOS blocked d4research from using your microphone",
+  "55bc668fec24c4a0": "macOS blocked d4research from using your camera",
   "c345d00924a92be1": "Otwórz",
   "744985ab3a0d1e4e": "Anuluj",
   "7fbe6d61df6b59b8": [
@@ -224,7 +224,7 @@
     " chce zobaczyć tekst i obrazy skopiowane do schowka"
   ],
   "e65bbe9fcd576a10": "OK",
-  "3e5d36d1fd7f2bf4": "Zezwól T3 Code w Ustawieniach systemowych › Prywatność i ochrona, a następnie uruchom T3 Code ponownie.",
+  "a23f326b9975bb4f": "Allow d4research in System Settings › Privacy & Security, then restart d4research.",
   "2605288cfd106cc8": [
     "Podgląd · ",
     [

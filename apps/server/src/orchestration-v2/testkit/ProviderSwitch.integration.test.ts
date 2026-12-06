@@ -706,7 +706,7 @@ describe("orchestration v2 provider switching", () => {
   );
 
   it.live(
-    "starts a fresh native session when switched-in history does not fit a compacting target",
+    "starts a fresh native session when switched-in history does not fit a non-compacting target",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -723,7 +723,6 @@ describe("orchestration v2 provider switching", () => {
               responseByRunOrdinal: {},
               capturedTurns,
               injectedHistory,
-              supportsCompaction: true,
               nativeThreadGeneration: generation,
               tokenUsageByRunOrdinal: { 1: { usedTokens: 120_000, maxTokens: 128_000 } },
             }),
@@ -791,8 +790,9 @@ describe("orchestration v2 provider switching", () => {
             const codexTurns = (yield* Ref.get(capturedTurns)).filter(
               (turn) => turn.driver === CODEX_DRIVER,
             );
-            // The history from the other provider does not fit the old native session,
-            // so the turn runs in a new one and no compaction turn is sent to the old one.
+            // A target without native compaction cannot absorb the switched-in
+            // history, so the turn starts in a new native session instead.
+            // Compaction-capable targets compact in place; see the recovery cases above.
             assert.lengthOf(
               codexTurns.filter((turn) => turn.text === "/compact"),
               0,

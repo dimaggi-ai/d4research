@@ -40,6 +40,15 @@ Pi has no hook config. The d4research Pi extension
 `T3RESEARCH_TOOL_GUARD_HOOK` for `bash`, `edit`, and `write` before its runtime-mode checks, and
 shows an `ask` as a normal approval.
 
+OpenCode has no hook config either; its guard is a plugin file. The lifecycle renders
+`scripts/t3research-tool-guard-opencode-plugin.js` (managed policy and audit paths substituted)
+into `~/.config/opencode/plugin/t3research-tool-guard.js` and removes it on disable, never touching
+a differently-marked file at that path. OpenCode's `tool.execute.before` can only allow or throw,
+so the plugin passes `-escalate-as deny` and stops the call on any non-allow verdict, including an
+`ask`. It honors the same `T3RESEARCH_TOOL_GUARD_MODE` double gate as the wrappers. An unmanaged
+Tool Guard plugin under `~/.config/opencode/plugin/` counts as an external hook, so install refuses
+rather than double-guarding.
+
 The wrapper script exits immediately (allowing the tool) unless `T3RESEARCH_TOOL_GUARD_MODE` is
 set. The Claude, Codex, Agy, Grok, and Pi adapters set that variable per provider process through
 `toolGuardEnvironment` ([`toolGuardRuntime.ts`][runtime]), but only while the managed integration

@@ -19,6 +19,7 @@ export async function copyToolGuardAssets(input: {
     "t3research-tool-guard-agy-hook",
     "t3research-tool-guard-hook.ps1",
     "t3research-tool-guard-agy-hook.ps1",
+    "t3research-tool-guard-opencode-plugin.js",
   ]) {
     await NodeFSP.copyFile(
       NodePath.join(input.repositoryRoot, "scripts", script),

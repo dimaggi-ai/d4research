@@ -8,7 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { copyToolGuardAssets } from "./copy-tool-guard-assets.ts";
 
 describe("Tool Guard release assets", () => {
-  it("stages profiles and both provider wrappers", async () => {
+  it("stages profiles, provider wrappers, and the OpenCode plugin", async () => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-assets-"));
     const destination = NodePath.join(root, "dist", "tool-guard");
     await NodeFSP.mkdir(NodePath.join(root, "ops", "tool-guard", "profiles", "local-coding"), {
@@ -25,6 +25,7 @@ describe("Tool Guard release assets", () => {
         "t3research-tool-guard-agy-hook",
         "t3research-tool-guard-hook.ps1",
         "t3research-tool-guard-agy-hook.ps1",
+        "t3research-tool-guard-opencode-plugin.js",
       ].map((script) =>
         NodeFSP.writeFile(
           NodePath.join(root, "scripts", script),
@@ -50,6 +51,12 @@ describe("Tool Guard release assets", () => {
     await expect(
       NodeFSP.readFile(
         NodePath.join(destination, "scripts/t3research-tool-guard-agy-hook"),
+        "utf8",
+      ),
+    ).resolves.toContain("#!/bin/sh");
+    await expect(
+      NodeFSP.readFile(
+        NodePath.join(destination, "scripts/t3research-tool-guard-opencode-plugin.js"),
         "utf8",
       ),
     ).resolves.toContain("#!/bin/sh");

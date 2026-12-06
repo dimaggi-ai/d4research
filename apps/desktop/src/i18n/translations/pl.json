@@ -67,9 +67,9 @@
   "9e9e576f41f2ba1d": "d4research will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
   "76f293443fb4a021": "Falling back to the Windows backend so d4research can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "ca9e02293f720ad8": "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx d4research@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "f8a451b31416092a": [
-    "Usługa w tle T3 Code korzysta z tego katalogu domowego T3 (PID ",
+  "da2b0a3292c0ec22": "Another d4research server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx d4research@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server.",
+  "c31bbb359b69e2dd": [
+    "The d4research background service is using this T3 home (PID ",
     [
       "pid"
     ],
@@ -77,14 +77,14 @@
     [
       "port"
     ],
-    ", wersja ",
+    ", version ",
     [
       "version"
     ],
-    "). Zatrzymaj ją poleceniem `t3 service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz T3 Code ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "d330689bf4d09b3c": [
-    "Usługa w tle T3 Code korzysta z tego katalogu domowego T3 (PID ",
+  "6e91e4cd3249df6e": [
+    "The d4research background service is using this T3 home (PID ",
     [
       "pid"
     ],
@@ -92,10 +92,10 @@
     [
       "port"
     ],
-    "). Zatrzymaj ją poleceniem `t3 service uninstall`, przekazując `--base-dir` z tym katalogiem domowym T3, a następnie otwórz T3 Code ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "57a607f86f2e172e": [
-    "Inny serwer T3 Code (na przykład `t3 serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego T3 (PID ",
+  "7dbdd353e9723e4a": [
+    "Another d4research server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
     [
       "pid"
     ],
@@ -103,14 +103,14 @@
     [
       "port"
     ],
-    ", wersja ",
+    ", version ",
     [
       "version"
     ],
-    "). Jeśli aplikacja T3 Code na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz T3 Code ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+    "). If a d4research app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "ced465c680b76749": [
-    "Inny serwer T3 Code (na przykład `t3 serve` albo serwer uruchomiony przez SSH) korzysta z tego katalogu domowego T3 (PID ",
+  "a1c650d2b8bd0736": [
+    "Another d4research server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
     [
       "pid"
     ],
@@ -118,7 +118,7 @@
     [
       "port"
     ],
-    "). Jeśli aplikacja T3 Code na innym komputerze uruchomiła go przez SSH, ta aplikacja zrestartuje go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i otwórz T3 Code ponownie. Możesz też ustawić oddzielne T3CODE_HOME i sparować się z uruchomionym serwerem."
+    "). If a d4research app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "90ccaf218f2b1927": "Skonfiguruj nagrywanie ekranu",
   "bec9cd92b8557fb9": "Skonfiguruj dostępność",
@@ -208,7 +208,7 @@
     ],
     " jako zaufanego"
   ],
-  "ee00a5e4bf95c9bf": "T3 Code nie mógł zapisać tej zgody, więc strona pozostaje zablokowana. Sprawdź, czy dysk nie jest pełny i czy folder danych umożliwia zapis, a następnie spróbuj ponownie.",
+  "2e7d9392f7b7a030": "d4research could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
   "68efd8afc5acda41": "Zezwól",
   "b99b41c2bbd45a69": "Zablokuj",
   "50f30c68d9047924": [
@@ -245,16 +245,16 @@
     " is currently the newest version available."
   ],
   "bc180ba81f137d59": "Dostępna aktualizacja",
-  "a26766a65f6111e3": "Dostępna jest nowa wersja T3 Code.",
-  "e63b9fa18a099b0c": [
-    "Dostępny jest T3 Code ",
+  "925d7640aa60b44f": "A new version of d4research is available.",
+  "f30c6182d6a5819b": [
+    "d4research ",
     [
       "version"
     ],
-    "."
+    " is available."
   ],
-  "ea99dc48faea2f7d": [
-    "Korzystasz z T3 Code ",
+  "2f4cb0245969025a": [
+    "You're running d4research ",
     [
       "version"
     ],
@@ -263,24 +263,24 @@
   "716c7a6c7bba40ad": "Pobierz",
   "e821adbeb7085e2f": "Później",
   "6b1b0f96f8c91702": "Pobieranie aktualizacji",
-  "c9d7dc5db1cde9e3": "Nowa wersja T3 Code już się pobiera.",
-  "5145d26d268fab9c": [
-    "T3 Code ",
+  "fb034a8d4df0c398": "A new version of d4research is already downloading.",
+  "51b36d73619d46a5": [
+    "d4research ",
     [
       "version"
     ],
-    " już się pobiera."
+    " is already downloading."
   ],
   "e53efea34895f488": "Aktualizacja gotowa",
-  "5565c71b971fc3dd": "Nowa wersja T3 Code jest gotowa do instalacji.",
-  "302750b9666e25e9": [
-    "T3 Code ",
+  "8a3f7141f8bc022e": "A new version of d4research is ready to install.",
+  "e1d1e07508a50a27": [
+    "d4research ",
     [
       "version"
     ],
-    " jest gotowy do instalacji."
+    " is ready to install."
   ],
-  "20e91b9d22c2f46f": "T3 Code uruchomi się ponownie, aby ją zainstalować. Wszystkie uruchomione zadania zostaną przerwane.",
+  "fb00011b634509ab": "d4research will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "Uruchom ponownie",
   "ff98238d55935e08": "Nie udało się sprawdzić aktualizacji",
   "fd5639b545281ae6": "Nie można sprawdzić aktualizacji.",

@@ -17,8 +17,10 @@ import {
   managedToolGuardPaths,
   managedToolGuardCommand,
   manageToolGuard,
+  opencodePluginTargetPath,
   removeManagedHook,
   removeExternalToolGuardHooks,
+  renderOpencodePlugin,
   TOOL_GUARD_MANAGED_MARKER,
 } from "./toolGuardLifecycle.ts";
 
@@ -140,6 +142,10 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
             NodePath.join(resources, "scripts", "t3research-tool-guard-agy-hook"),
             "#!/bin/sh\n",
           ),
+          NodeFSP.writeFile(
+            NodePath.join(resources, "scripts", "t3research-tool-guard-opencode-plugin.js"),
+            `${TOOL_GUARD_MANAGED_MARKER}\nconst POLICIES_ROOT = __POLICIES_ROOT__;\nconst AUDIT = __AUDIT_LOG__;\n// requires human review\n`,
+          ),
         ]),
       );
 
@@ -208,6 +214,14 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
           NodeFSP.readFile(NodePath.join(home, ".claude/settings.json"), "utf8"),
         ),
       ).not.toContain("--escalate-as-deny");
+      // OpenCode has no hook config to edit; its guard is a plugin file rendered
+      // with the managed policy and audit paths.
+      const pluginTarget = opencodePluginTargetPath(home, path);
+      const pluginContent = yield* Effect.promise(() => NodeFSP.readFile(pluginTarget, "utf8"));
+      expect(pluginContent).toContain(TOOL_GUARD_MANAGED_MARKER);
+      expect(pluginContent).toContain(managed.profiles);
+      expect(pluginContent).not.toContain("__POLICIES_ROOT__");
+      expect(pluginContent).toContain("requires human review");
 
       expect((yield* manageToolGuard("disable")).ok).toBe(true);
       expect(
@@ -215,8 +229,27 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
           NodeFSP.readFile(NodePath.join(home, ".claude/settings.json"), "utf8"),
         ),
       ).not.toContain(TOOL_GUARD_MANAGED_MARKER);
+      expect(
+        yield* Effect.promise(() =>
+          NodeFSP.access(pluginTarget).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      ).toBe(false);
       expect((yield* manageToolGuard("enable")).ok).toBe(true);
+      expect(yield* Effect.promise(() => NodeFSP.readFile(pluginTarget, "utf8"))).toContain(
+        TOOL_GUARD_MANAGED_MARKER,
+      );
       expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
+      expect(
+        yield* Effect.promise(() =>
+          NodeFSP.access(pluginTarget).then(
+            () => true,
+            () => false,
+          ),
+        ),
+      ).toBe(false);
       expect(
         yield* Effect.promise(() =>
           NodeFSP.access(managed.root).then(
@@ -228,6 +261,54 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
     }).pipe(
       Effect.scoped,
       Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg" })),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.Environment, { ...process.env }),
+    ),
+  );
+
+  it.effect("renders plugin placeholders as valid JS string literals", () =>
+    Effect.sync(() => {
+      const rendered = renderOpencodePlugin(
+        "const P = __POLICIES_ROOT__;\nconst A = __AUDIT_LOG__;\n",
+        "C:\\state\\tool-guard\\integration\\profiles",
+        "C:\\state\\tool-guard\\integration\\audit\\decisions.jsonl",
+      );
+      expect(rendered).toContain(
+        'const P = "C:\\\\state\\\\tool-guard\\\\integration\\\\profiles";',
+      );
+      expect(rendered).not.toContain("__POLICIES_ROOT__");
+      expect(rendered).not.toContain("__AUDIT_LOG__");
+    }),
+  );
+
+  it.effect("a user's OpenCode guard plugin counts as external", () =>
+    Effect.gen(function* () {
+      const environment = yield* HostProcess.Environment;
+      const root = yield* Effect.promise(() =>
+        NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tool-guard-ext-oc-")),
+      );
+      const home = NodePath.join(root, "home");
+      const pluginDir = NodePath.join(home, ".config", "opencode", "plugin");
+      yield* Effect.promise(() =>
+        NodeFSP.mkdir(pluginDir, { recursive: true }).then(() =>
+          NodeFSP.writeFile(NodePath.join(pluginDir, "toolguard.js"), "// Tool Guard bridge\n"),
+        ),
+      );
+      const previousHome = environment.HOME;
+      environment.HOME = home;
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          if (previousHome === undefined) delete environment.HOME;
+          else environment.HOME = previousHome;
+        }),
+      );
+
+      const result = yield* manageToolGuard("install");
+      expect(result.ok).toBe(false);
+      expect(result.message.toLowerCase()).toContain("external");
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-ext-oc" })),
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Environment, { ...process.env }),
     ),

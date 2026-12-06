@@ -46,6 +46,9 @@
         "scenarios/*.ts",
         "setup-worktree.ts",
         "sign-macos.ts",
+        // The Tool Guard lifecycle copies this to ~/.config/opencode/plugin/ and
+        // OpenCode loads it there; nothing in the repo imports it.
+        "t3research-tool-guard-opencode-plugin.js",
         "prepare-server-compile-cache.cjs",
         "smoke-desktop-app.ts",
         "verify-windows-desktop-artifact.ts",

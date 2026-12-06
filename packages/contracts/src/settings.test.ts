@@ -56,6 +56,14 @@ it("drops theme defaults from a client's settings patch", () => {
   ).toEqual({ newWorktreesStartFromOrigin: false });
 });
 
+it("accepts plain almanac patch values, not storm-gate shaped ones", () => {
+  expect(
+    decodeServerSettingsPatch({
+      almanac: { command: "almanac-mcp", provider: "meko", url: "https://x.invalid" },
+    }),
+  ).toEqual({ almanac: { command: "almanac-mcp", provider: "meko", url: "https://x.invalid" } });
+});
+
 describe("storage cleanup settings", () => {
   it("keeps upstream's cleanup rules off, and this fork's settle rules on", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();

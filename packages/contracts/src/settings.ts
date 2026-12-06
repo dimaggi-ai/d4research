@@ -2934,16 +2934,6 @@ export const ServerSettingsPatch = Schema.Struct({
       namespace: Schema.optionalKey(StormGateNamespace),
     }),
   ),
-  memory: Schema.optionalKey(
-    Schema.Struct({
-      mode: Schema.optionalKey(StormGateMode),
-      url: Schema.optionalKey(StormGateUrl),
-      credentialsFile: Schema.optionalKey(StormGateCredentialsFile),
-      enabled: Schema.optionalKey(Schema.Boolean),
-      command: Schema.optionalKey(StormGateCommand),
-      namespace: Schema.optionalKey(StormGateNamespace),
-    }),
-  ),
   secondBrain: Schema.optionalKey(
     Schema.Struct({
       path: Schema.optionalKey(TrimmedString),
@@ -2972,12 +2962,11 @@ export const ServerSettingsPatch = Schema.Struct({
   ),
   almanac: Schema.optionalKey(
     Schema.Struct({
-      mode: Schema.optionalKey(StormGateMode),
-      url: Schema.optionalKey(StormGateUrl),
-      credentialsFile: Schema.optionalKey(StormGateCredentialsFile),
-      enabled: Schema.optionalKey(Schema.Boolean),
-      command: Schema.optionalKey(StormGateCommand),
-      namespace: Schema.optionalKey(StormGateNamespace),
+      command: Schema.optionalKey(TrimmedString),
+      url: Schema.optionalKey(TrimmedString),
+      provider: Schema.optionalKey(TrimmedString),
+      scope: Schema.optionalKey(TrimmedString),
+      profile: Schema.optionalKey(TrimmedString),
     }),
   ),
   decision: Schema.optionalKey(

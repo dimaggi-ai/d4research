@@ -108,6 +108,7 @@ import Migration0123 from "./Migrations/123_ApnsSessionOwnership.ts";
 import Migration0122 from "./Migrations/122_ApnsRegistrations.ts";
 import Migration0120 from "./Migrations/105_TaskFolders.ts";
 import Migration0121 from "./Migrations/106_DropProjectMemories.ts";
+import Migration0124 from "./Migrations/124_RestoreProjectMemories.ts";
 
 import Migration0075 from "./Migrations/075_ScheduledTaskRunCorrelation.ts";
 // Migrations from the upstream and pilshchikov fork histories that d4research
@@ -259,6 +260,7 @@ export const migrationEntries = [
   [121, "DropProjectMemories", Migration0121],
   [122, "ApnsRegistrations", Migration0122],
   [123, "ApnsSessionOwnership", Migration0123],
+  [124, "RestoreProjectMemories", Migration0124],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

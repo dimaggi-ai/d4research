@@ -23,6 +23,21 @@ const AgyResultEvent = Schema.Struct({
     conversation_id: Schema.String,
     status: Schema.String,
     response: Schema.optional(Schema.String),
+    usage: Schema.optional(
+      Schema.Struct({
+        input_tokens: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+        output_tokens: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+        thinking_tokens: Schema.optional(
+          Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+        ),
+        cache_read_tokens: Schema.optional(
+          Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+        ),
+        total_tokens: Schema.optional(
+          Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
+        ),
+      }),
+    ),
   }),
 });
 

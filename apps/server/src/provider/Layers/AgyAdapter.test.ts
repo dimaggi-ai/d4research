@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -13,6 +14,7 @@ import * as Stream from "effect/Stream";
 
 import {
   AgySettings,
+  DEFAULT_MODEL_BY_PROVIDER,
   ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
@@ -25,6 +27,8 @@ const decodeSettings = Schema.decodeSync(AgySettings);
 it.layer(NodeServices.layer)("AgyAdapter", (it) => {
   it.effect("keeps both ends of oversized prompts with an explicit omission marker", () =>
     Effect.sync(() => {
+      assert.equal(decodeSettings({}).defaultModel, "default");
+      assert.equal(DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("agy")], "default");
       const input = `HEAD:${"x".repeat(300_000)}:TAIL_SENTINEL`;
       const prepared = prepareAgyPrompt(input);
       assert.equal(prepared.text.length, AGY_PROMPT_MAX_CHARS);
@@ -39,82 +43,104 @@ it.layer(NodeServices.layer)("AgyAdapter", (it) => {
     }),
   );
 
-  it.effect("registers AGY and streams a complete mock turn", () =>
-    Effect.gen(function* () {
-      assert.include(
-        BUILT_IN_DRIVERS.map((driver) => driver.driverKind),
-        ProviderDriverKind.make("agy"),
-      );
+  it.effect.each(["gemini-test", "default", " DeFaUlT "])(
+    "registers AGY and streams a complete mock turn with %s",
+    (model) =>
+      Effect.gen(function* () {
+        assert.include(
+          BUILT_IN_DRIVERS.map((driver) => driver.driverKind),
+          ProviderDriverKind.make("agy"),
+        );
 
-      const tempDir = yield* Effect.promise(() =>
-        NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-agy-adapter-")),
-      );
-      const mockPath = NodePath.join(tempDir, "mock-agy.mjs");
-      yield* Effect.promise(() =>
-        NodeFSP.writeFile(
-          mockPath,
-          [
-            'console.log(JSON.stringify({event:"init",conversation_id:"agy-conversation-1"}));',
-            'console.log(JSON.stringify({event:"step_update",step_update:{conversation_id:"agy-conversation-1",step_index:2,state:"ACTIVE",step_type:"agent_response",text_delta:"hello from agy"}}));',
-            'console.log(JSON.stringify({event:"result",result:{conversation_id:"agy-conversation-1",status:"SUCCESS",response:"hello from agy"}}));',
-          ].join("\n"),
-          "utf8",
-        ),
-      );
+        const tempDir = yield* Effect.promise(() =>
+          NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-agy-adapter-")),
+        );
+        const mockPath = NodePath.join(tempDir, "mock-agy.mjs");
+        yield* Effect.promise(() =>
+          NodeFSP.writeFile(
+            mockPath,
+            [
+              `const args = process.argv.slice(2);
+const expected = ${JSON.stringify(model.trim().toLowerCase() === "default" ? [] : ["--model", model])};
+const index = args.indexOf("--model");
+if (expected.length ? index < 0 || args[index + 1] !== expected[1] : index >= 0) throw new Error("Unexpected model arguments: " + JSON.stringify(args));`,
+              'console.log(JSON.stringify({event:"init",conversation_id:"agy-conversation-1"}));',
+              'console.log(JSON.stringify({event:"step_update",step_update:{conversation_id:"agy-conversation-1",step_index:2,state:"ACTIVE",step_type:"agent_response",text_delta:"hello from agy"}}));',
+              'console.log(JSON.stringify({event:"result",result:{conversation_id:"agy-conversation-1",status:"SUCCESS",response:"hello from agy",usage:{input_tokens:120,output_tokens:30,thinking_tokens:10,cache_read_tokens:20,total_tokens:150}}}));',
+            ].join("\n"),
+            "utf8",
+          ),
+        );
 
-      const adapter = yield* makeAgyAdapter(
-        decodeSettings({
-          binaryPath: process.execPath,
-          launchArgs: mockPath,
-          defaultModel: "gemini-test",
-        }),
-      );
-      const runtimeEventsRef = yield* Ref.make<
-        Array<
-          typeof adapter.streamEvents extends Stream.Stream<infer Event, infer _Error, infer _Env>
-            ? Event
-            : never
-        >
-      >([]);
-      const runtimeEventsFiber = yield* adapter.streamEvents.pipe(
-        Stream.runForEach((event) => Ref.update(runtimeEventsRef, (events) => [...events, event])),
-        Effect.forkChild,
-      );
-      const threadId = ThreadId.make("agy-adapter-test");
-      yield* adapter.startSession({
-        threadId,
-        provider: ProviderDriverKind.make("agy"),
-        cwd: tempDir,
-        runtimeMode: "full-access",
-        modelSelection: {
-          instanceId: ProviderInstanceId.make("agy"),
-          model: "gemini-test",
-        },
-      });
-      const turn = yield* adapter.sendTurn({
-        threadId,
-        input: "hello",
-        attachments: [],
-      });
-      assert.deepStrictEqual(turn.resumeCursor, {
-        schemaVersion: 1,
-        conversationId: "agy-conversation-1",
-      });
+        const adapter = yield* makeAgyAdapter(
+          decodeSettings({
+            binaryPath: process.execPath,
+            launchArgs: mockPath,
+            defaultModel: "gemini-test",
+          }),
+        );
+        const runtimeEventsRef = yield* Ref.make<
+          Array<
+            typeof adapter.streamEvents extends Stream.Stream<infer Event, infer _Error, infer _Env>
+              ? Event
+              : never
+          >
+        >([]);
+        const completed = yield* Deferred.make<void>();
+        const runtimeEventsFiber = yield* adapter.streamEvents.pipe(
+          Stream.runForEach((event) =>
+            Effect.gen(function* () {
+              yield* Ref.update(runtimeEventsRef, (events) => [...events, event]);
+              if (event.type === "turn.completed") yield* Deferred.succeed(completed, undefined);
+            }),
+          ),
+          Effect.forkChild,
+        );
+        const threadId = ThreadId.make("agy-adapter-test");
+        yield* adapter.startSession({
+          threadId,
+          provider: ProviderDriverKind.make("agy"),
+          cwd: tempDir,
+          runtimeMode: "full-access",
+          modelSelection: {
+            instanceId: ProviderInstanceId.make("agy"),
+            model,
+          },
+        });
+        const turn = yield* adapter.sendTurn({
+          threadId,
+          input: "hello",
+          attachments: [],
+        });
+        assert.deepStrictEqual(turn.resumeCursor, {
+          schemaVersion: 1,
+          conversationId: "agy-conversation-1",
+        });
 
-      for (let attempt = 0; attempt < 8; attempt += 1) yield* Effect.yieldNow;
-      yield* Fiber.interrupt(runtimeEventsFiber);
-      const runtimeEvents = yield* Ref.get(runtimeEventsRef);
-      assert.include(
-        runtimeEvents.map((event) => event.type),
-        "content.delta",
-      );
-      assert.include(
-        runtimeEvents.map((event) => event.type),
-        "turn.completed",
-      );
-      const delta = runtimeEvents.find((event) => event.type === "content.delta");
-      assert.equal(delta?.payload.delta, "hello from agy");
-    }).pipe(Effect.scoped),
+        yield* Deferred.await(completed);
+        yield* Fiber.interrupt(runtimeEventsFiber);
+        const runtimeEvents = yield* Ref.get(runtimeEventsRef);
+        assert.include(
+          runtimeEvents.map((event) => event.type),
+          "content.delta",
+        );
+        assert.include(
+          runtimeEvents.map((event) => event.type),
+          "turn.completed",
+        );
+        const delta = runtimeEvents.find((event) => event.type === "content.delta");
+        assert.equal(delta?.payload.delta, "hello from agy");
+        const completion = runtimeEvents.find((event) => event.type === "turn.completed");
+        assert.deepStrictEqual(completion?.payload.tokenUsage, {
+          usageScope: "main_agent",
+          usageStatus: "complete",
+          hasSubagents: false,
+          inputTokens: 120,
+          outputTokens: 30,
+          reasoningTokens: 10,
+          cachedInputTokens: 20,
+        });
+      }).pipe(Effect.scoped),
   );
 
   /**

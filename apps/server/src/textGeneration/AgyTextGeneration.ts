@@ -62,8 +62,9 @@ export const makeAgyTextGeneration = Effect.fn("makeAgyTextGeneration")(function
           encodeUnknownJson(toJsonSchemaObject(input.outputSchemaJson)),
           "--print-timeout",
           "5m",
-          "--model",
-          input.modelSelection.model,
+          ...(input.modelSelection.model.trim().toLowerCase() === "default"
+            ? []
+            : ["--model", input.modelSelection.model]),
           "--sandbox",
         ];
         const command = settings.binaryPath || "agy";

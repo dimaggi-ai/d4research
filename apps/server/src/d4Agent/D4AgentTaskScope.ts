@@ -165,9 +165,14 @@ const TaskMcpRequest = Schema.Struct({
   ),
 });
 
-// Scoped tasks retain development tools that operate on their own thread. Broad
-// memory, search, scheduling and thread creation would escape the approved task.
+// Scoped tasks retain development tools that operate on their own thread. Storm
+// Gate is the environment's shared memory; its writes are proposals pending review.
 const ownThreadTools = new Set([
+  "knowledge_search",
+  "knowledge_read",
+  "knowledge_fact",
+  "knowledge_propose_page",
+  "knowledge_propose_memory",
   "t3_thread_read",
   "t3_thread_configuration",
   "t3_queue_list",

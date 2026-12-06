@@ -90,6 +90,7 @@ function Probe(props: {
 async function renderSettings(
   keybindings: ResolvedKeybindingsConfig,
   scope: "project" | "environment" = "project",
+  scripts: readonly ProjectScript[] = [lint],
 ) {
   let settings: ProjectScriptSettings | undefined;
   const screen = await render(
@@ -99,12 +100,10 @@ async function renderSettings(
           environmentId,
           settings: {
             ...DEFAULT_SERVER_SETTINGS,
-            defaultProjectScripts: scope === "environment" ? [lint] : [],
+            defaultProjectScripts: scope === "environment" ? scripts : [],
           },
           keybindings,
-          ...(scope === "project"
-            ? { project: { id: ProjectId.make("project"), scripts: [lint] } }
-            : {}),
+          ...(scope === "project" ? { project: { id: ProjectId.make("project"), scripts } } : {}),
         },
       ]}
       onResult={(next) => (settings = next)}

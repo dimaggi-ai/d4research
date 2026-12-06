@@ -10,7 +10,17 @@ import {
 } from "@d4research/client-runtime/state/provider-instance-display";
 
 import { ProviderDriverKind } from "@d4research/contracts";
-import { AnthropicIcon, AntigravityIcon, ClaudeAI, Icon, JunieIcon, MuseIcon, OllamaIcon, OpenAI, OpenRouterIcon } from "../Icons";
+import {
+  AnthropicIcon,
+  AntigravityIcon,
+  ClaudeAI,
+  Icon,
+  JunieIcon,
+  MuseIcon,
+  OllamaIcon,
+  OpenAI,
+  OpenRouterIcon,
+} from "../Icons";
 
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
@@ -180,7 +190,12 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       ) : Icon ? (
         <Icon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
       ) : (
-        <span className={cn("text-3xs font-semibold leading-none", iconClassName)}>
+        <span
+          className={cn(
+            "inline-flex items-center justify-center text-3xs font-semibold leading-none",
+            iconClassName,
+          )}
+        >
           {providerInstanceInitials(props.displayName)}
         </span>
       )}

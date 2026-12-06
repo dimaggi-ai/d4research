@@ -230,7 +230,10 @@ export async function openAuthenticatedPage(app, label = "e2e") {
       timeout: BOOT_TIMEOUT_MS,
     });
     await page.waitForURL((url) => !url.href.includes("/pair"), { timeout: 30_000 });
-    await page.waitForSelector('[aria-label="d4research"]', { timeout: BOOT_TIMEOUT_MS });
+    await page.getByRole("main", { name: "Welcome", exact: true }).waitFor({
+      state: "visible",
+      timeout: BOOT_TIMEOUT_MS,
+    });
     await completeOnboarding(page);
 
     return { browser, context, page, consoleErrors };
@@ -241,25 +244,20 @@ export async function openAuthenticatedPage(app, label = "e2e") {
 }
 
 /**
- * Finishes the first-run wizard the way a user would. Until onboarding is
+ * Finishes first-run setup the way a user would. Until onboarding is
  * complete, FirstRunGate sends every route back to /welcome.
  */
 async function completeOnboarding(page) {
-  const skipImport = page.getByRole("button", { name: "Do not import projects" });
-  for (let step = 0; step < 4 && !(await skipImport.isVisible()); step++) {
-    const next = page.getByRole("button", { name: "Continue", exact: true });
-    await next.waitFor({ state: "visible", timeout: 30_000 });
-    const currentStep = await page.locator('[aria-current="step"]').getAttribute("aria-label");
-    // Continue stays disabled until the step's own checks settle.
-    await next.click({ timeout: 30_000 });
-    await page.waitForFunction(
-      (previous) =>
-        document.querySelector('[aria-current="step"]')?.getAttribute("aria-label") !== previous,
-      currentStep,
-      { timeout: 30_000 },
-    );
-  }
-  await skipImport.click({ timeout: 30_000 });
+  await page.getByRole("heading", { name: "Welcome to d4research", exact: true }).waitFor({
+    state: "visible",
+    timeout: 30_000,
+  });
+  // Disposable agent homes contain no history to import; both readiness states allow starting.
+  await page
+    .getByRole("button", { name: /^(Start|Start without an agent)$/ })
+    .and(page.locator(":enabled"))
+    .first()
+    .click({ timeout: 30_000 });
   await page.waitForURL((url) => url.pathname !== "/welcome", { timeout: 30_000 });
 }
 

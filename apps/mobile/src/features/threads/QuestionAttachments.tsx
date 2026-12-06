@@ -1,5 +1,5 @@
-import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { AsyncResult } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { TextInputWrapper } from "expo-paste-input";
@@ -47,30 +47,25 @@ export function QuestionAttachments(props: {
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
   const configs = useServerConfigs();
   const drafts = useAtomValue(composerDraftsAtom);
-  const scopeKey = JSON.stringify([
-    selectedThread?.environmentId,
-    selectedThread?.id,
-    props.requestId,
-    props.question.id,
-  ]);
-  // A focused input that unmounts never delivers its onBlur, so release focus here or
-  // the screen would keep treating the keyboard as owned by a removed input.
   const focusedRef = useRef(false);
   const onInputFocusChange = props.onInputFocusChange;
-  const releaseFocus = useEffectEvent(() => {
-    if (focusedRef.current) onInputFocusChange?.(false);
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Releases the external composer focus registration on unmount.
-  useEffect(() => () => releaseFocus(), []);
-  const pickerScope = useRef<{ key: string; active: boolean } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Scopes asynchronous native attachment-picker replies to the mounted question.
+  // The caller keys this component by request and question, so unmounting ends any open
+  // picker's scope.
+  const pickerScope = useRef<{ active: boolean }>({ active: false });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens a scope that native picker and paste callbacks check, and closes it on unmount
   useEffect(() => {
-    const scope = { key: scopeKey, active: true };
+    const scope = { active: true };
     pickerScope.current = scope;
     return () => {
       scope.active = false;
     };
-  }, [scopeKey]);
+  }, []);
+  // Unmounted inputs never emit onBlur; explicitly release keyboard ownership.
+  const releaseFocus = useEffectEvent(() => {
+    if (focusedRef.current) onInputFocusChange?.(false);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases keyboard ownership on unmount, since an unmounted native input never emits blur
+  useEffect(() => () => releaseFocus(), []);
   // A controlled value makes Fabric rebuild the native text on every keystroke, which discards
   // iOS's pending autocorrection. The input owns its text; the only outside write is an option
   // selection clearing the draft.
@@ -104,12 +99,7 @@ export function QuestionAttachments(props: {
   };
   const paste = useNativePaste((uris) => {
     const scope = pickerScope.current;
-    if (
-      !selectedThread ||
-      props.disabled ||
-      !configs.get(selectedThread.environmentId)?.environment.capabilities.questionAttachments
-    )
-      return;
+    if (!selectedThread || props.disabled || !configs.get(selectedThread.environmentId)) return;
     const key = questionAttachmentDraftKey(
       selectedThread.environmentId,
       selectedThread.id,
@@ -120,29 +110,26 @@ export function QuestionAttachments(props: {
     void convertPastedImagesToAttachments({ uris })
       .then((result) =>
         preparation.complete(result, {
-          isActive: () => scope?.active === true,
+          isActive: () => scope.active,
           append: (attachments) => append(key, attachments),
         }),
       )
       .then(({ error, rejected }) => {
         const problems = [
           ...(error ? [error] : []),
-          ...(rejected > 0 ? [gt("Too many attachments.")] : []),
+          ...(rejected > 0 ? [gt`Too many attachments.`] : []),
         ];
-        if (problems.length) Dialog.alert(gt("Could not paste image"), problems.join("\n\n"));
+        if (problems.length) Dialog.alert(gt`Could not paste image`, problems.join("\n\n"));
       })
       .catch((error) =>
-        Dialog.alert(
-          gt("Could not paste image"),
-          errorDisplayMessage(error, m) ?? gt("Try again."),
-        ),
+        Dialog.alert(gt`Could not paste image`, errorDisplayMessage(error, m) ?? gt`Try again.`),
       )
       .finally(preparation.finish);
   });
   if (!selectedThread || props.question.allowCustomAnswer === false) return null;
   const { environmentId, id: threadId } = selectedThread;
   const capabilities = configs.get(environmentId)?.environment.capabilities;
-  const canAttach = capabilities?.questionAttachments === true;
+  const canAttach = capabilities !== undefined;
   const key = questionAttachmentDraftKey(
     environmentId,
     threadId,
@@ -157,15 +144,15 @@ export function QuestionAttachments(props: {
         key,
         kind,
         maxUploadBytes: capabilities?.fileAttachments?.maxUploadBytes,
-        isActive: () => scope?.active === true,
+        isActive: () => scope.active,
         append: (attachments) => append(key, attachments),
       });
       if (result.error || result.rejected > 0)
-        Dialog.alert(gt("Could not attach file"), result.error ?? gt("Too many attachments."));
+        Dialog.alert(gt`Could not attach file`, result.error ?? gt`Too many attachments.`);
     });
     if (AsyncResult.isFailure(picked)) {
       const error = squashAtomCommandFailure(picked);
-      Dialog.alert(gt("Could not attach file"), errorDisplayMessage(error, m) ?? gt("Try again."));
+      Dialog.alert(gt`Could not attach file`, errorDisplayMessage(error, m) ?? gt`Try again.`);
     }
   };
   return (
@@ -173,12 +160,13 @@ export function QuestionAttachments(props: {
       {canAttach ? (
         <ComposerAttachmentButton
           disabled={props.disabled}
-          supportsFiles={Boolean(capabilities?.fileAttachments)}
+          supportsFiles
           onPickMedia={() => pick("media")}
           onPickFiles={() => pick("files")}
         />
       ) : null}
       <ComposerAttachmentStrip
+        environmentId={environmentId}
         attachments={attachments}
         onRemove={(id) => {
           if (!props.disabled) removeComposerDraftAttachment(key, id);
@@ -220,7 +208,7 @@ export function QuestionAttachments(props: {
             focusedRef.current = false;
             onInputFocusChange?.(false);
           }}
-          placeholder={gt("Or type a custom answer")}
+          placeholder={gt`Or type a custom answer`}
           className="min-h-[54px] rounded-2xl border border-input-border bg-input px-3.5 py-3 font-sans text-base text-foreground"
         />
       </TextInputWrapper>

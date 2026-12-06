@@ -6,7 +6,7 @@ import {
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
-import { appendNiaSystemNotices } from "./d4-agent-timeline.ts";
+import { appendNiaSystemNotices, prependNiaEarlierSessions } from "./d4-agent-timeline.ts";
 
 const environmentId = EnvironmentId.make("local");
 const threadId = ThreadId.make("nia");
@@ -89,4 +89,111 @@ it("deduplicates projected and repeated notices without reordering committed ite
       "Global",
     ),
   ).toBe(empty);
+});
+
+it("shows only the finished last reply of an Overview heartbeat turn, unless it is the silent marker", () => {
+  const base = appendNiaSystemNotices(
+    [],
+    [notice("report:seed", 1)],
+    environmentId,
+    threadId,
+    "Global",
+  )[0]!;
+  let position = 0;
+  const row = (id: string, runId: string, item: object) =>
+    ({
+      ...base,
+      position: position++,
+      visibility: "local",
+      item: { ...base.item, id, runId, ...item },
+    }) as OrchestrationV2ProjectedTurnItem;
+  const prompt = (runId: string, messageId: string) =>
+    row(`prompt:${runId}`, runId, { type: "user_message", messageId, text: "Overview heartbeat." });
+  const reply = (id: string, runId: string, text: string, streaming = false) =>
+    row(id, runId, { type: "assistant_message", messageId: id, text, streaming });
+  const items = [
+    prompt("silent", "d4-agent:overview-heartbeat:1"),
+    reply("silent:reply", "silent", "**NOTHING_TO_REPORT**"),
+    prompt("alert", "d4-agent:overview-heartbeat:2"),
+    reply("alert:narration", "alert", "Let me read the log."),
+    row("alert:tool", "alert", { type: "reasoning", text: "…", streaming: false }),
+    reply("alert:reply", "alert", "The backup failed. NOTHING_TO_REPORT is not the case."),
+    prompt("streaming", "d4-agent:overview-heartbeat:3"),
+    reply("streaming:reply", "streaming", "The", true),
+    prompt("user", "message:user"),
+    reply("user:reply", "user", "NOTHING_TO_REPORT"),
+  ];
+  expect(
+    appendNiaSystemNotices(items, [], environmentId, threadId, "Global").map(({ item }) => item.id),
+  ).toEqual(["alert:reply", "prompt:user", "user:reply"]);
+});
+
+it("puts earlier sessions ahead of the thread's own items without repeating them", () => {
+  const entry = (
+    id: string,
+    role: D4AgentTranscriptEntry["role"],
+    minute: number,
+    text: string,
+    context: D4AgentTranscriptEntry["context"] = "Global",
+  ): D4AgentTranscriptEntry => ({
+    id,
+    role,
+    context,
+    text,
+    createdAt: `2026-07-28T10:${String(minute).padStart(2, "0")}:00.000Z`,
+    links: [],
+  });
+  const transcript = [
+    entry("d4-agent:old", "user", 1, "Any news today?"),
+    entry("message:old", "assistant", 2, "Two items need attention."),
+    entry("rotation:old", "system", 3, "Session size limit reached. New Global session."),
+    entry("d4-overview:old", "system", 4, "Overview\nBackups failed"),
+    entry("message:other", "assistant", 5, "Private", "YB"),
+    entry("d4-agent:own", "user", 6, "Already in this thread"),
+    entry("message:late", "assistant", 20, "Said in this thread"),
+  ];
+  const created = Date.parse("2026-07-28T10:10:00.000Z");
+  const first = prependNiaEarlierSessions(
+    [],
+    transcript,
+    environmentId,
+    threadId,
+    "Global",
+    created,
+  );
+  expect(first.map(({ item }) => [item.type, item.id])).toEqual([
+    ["user_message", "d4-agent:old"],
+    ["assistant_message", "message:old"],
+    ["notification", "d4-overview:old"],
+    ["user_message", "d4-agent:own"],
+  ]);
+  const own = { ...first[3]!, visibility: "local" as const };
+  const result = prependNiaEarlierSessions(
+    [own],
+    transcript,
+    environmentId,
+    threadId,
+    "Global",
+    created,
+  );
+  expect(result.map(({ item }) => item.id)).toEqual([
+    "d4-agent:old",
+    "message:old",
+    "d4-overview:old",
+    "d4-agent:own",
+  ]);
+  expect(result[3]).toBe(own);
+  // A refetched transcript with the same content keeps the rows the feed caches key on.
+  expect(result[0]).toBe(first[0]);
+  const none: ReadonlyArray<OrchestrationV2ProjectedTurnItem> = [];
+  expect(
+    prependNiaEarlierSessions(
+      none,
+      transcript,
+      environmentId,
+      threadId,
+      "Global",
+      Date.parse("2026-07-28T10:00:00.000Z"),
+    ),
+  ).toBe(none);
 });

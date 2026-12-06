@@ -50,16 +50,24 @@ vi.mock("../components/settings/settingsLayout", () => ({
 }));
 
 vi.mock("../state/environments", () => ({ usePrimaryEnvironment: () => null }));
-vi.mock("../state/session", () => ({
+vi.mock(import("../state/session"), async (original) => ({
+  ...(await original()),
   readEnvironmentScope: () => true,
   useEnvironmentScope: () => true,
 }));
-vi.mock("../state/server", () => ({
-  serverEnvironment: {
-    resourceTelemetry: monitor.telemetry,
-    resourceTelemetryHistory: monitor.history,
-  },
-}));
+// The diagnostics now reach modules that build atoms from these at import, so the real
+// exports stay and only the telemetry queries are replaced.
+vi.mock(import("../state/server"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      resourceTelemetry: monitor.telemetry as never,
+      resourceTelemetryHistory: monitor.history as never,
+    },
+  };
+});
 vi.mock("../state/use-atom-command", () => ({ useAtomCommand: () => monitor.retry }));
 
 import { ResourceTelemetryDiagnostics } from "../components/settings/ResourceTelemetryDiagnostics";

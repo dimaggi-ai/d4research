@@ -1,7 +1,6 @@
 import {
   AuthStandardClientScopes,
   EnvironmentId,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
   type DesktopBridge,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
@@ -20,10 +19,8 @@ import {
   canRetainCachedPlatformRegistrationAfterRefreshFailure,
   canReuseCachedPlatformRegistration,
   layer,
-  isRejectedBootstrapCredentialError,
   isRejectedSecondaryBootstrap,
   nextRejectedSecondaryBootstrap,
-  primaryRegistrationToRetainAfterTopologyRead,
   prepareDesktopSshEnvironment,
   provisionDesktopSshEnvironment,
   secondaryRegistrationsToRetainAfterTopologyRead,
@@ -72,7 +69,7 @@ function makeBridge(
     getLocalEnvironmentEnabled: () => true,
     ensureSshEnvironment: async (
       target: DesktopSshEnvironmentTarget,
-      ensureOptions?: { issuePairingToken?: boolean },
+      ensureOptions?: { issuePairingToken?: boolean; claimTunnel?: boolean },
     ) => {
       calls.push("ensure");
       return {
@@ -80,7 +77,11 @@ function makeBridge(
         httpBaseUrl: "http://127.0.0.1:3201/",
         wsBaseUrl: "ws://127.0.0.1:3201/",
         pairingToken: ensureOptions?.issuePairingToken === true ? "pairing-token" : null,
+        ...(ensureOptions?.claimTunnel === true ? { tunnelClaim: "claim" } : {}),
       };
+    },
+    releaseSshTunnelClaim: async (claim: string) => {
+      calls.push(`release:${claim}`);
     },
     disconnectSshEnvironment: async () => {
       calls.push("disconnect");
@@ -124,19 +125,42 @@ function makeBridge(
 }
 
 describe("desktop SSH pairing", () => {
-  it.effect("does not consume the credential when adding a route to a different machine", () =>
-    Effect.gen(function* () {
-      const calls: string[] = [];
+  it.effect(
+    "releases the tunnel without consuming the credential when adding a route to a different machine",
+    () =>
+      Effect.gen(function* () {
+        const calls: string[] = [];
 
-      const error = yield* provisionDesktopSshEnvironment(
-        makeBridge(calls),
-        TARGET,
-        EnvironmentId.make("some-other-machine"),
-      ).pipe(Effect.flip);
+        const error = yield* provisionDesktopSshEnvironment(
+          makeBridge(calls),
+          TARGET,
+          EnvironmentId.make("some-other-machine"),
+          true,
+        ).pipe(Effect.flip);
 
-      expect(error).toMatchObject({ reason: "configuration" });
-      expect(calls).toEqual(["ensure", "descriptor"]);
-    }),
+        expect(error).toMatchObject({ reason: "configuration" });
+        expect(calls).toEqual(["ensure", "descriptor", "release:claim"]);
+      }),
+  );
+
+  it.effect.each(["fetchSshEnvironmentDescriptor"] as const)(
+    "releases the tunnel when interrupted during %s",
+    (operation) =>
+      Effect.gen(function* () {
+        const calls: string[] = [];
+        const bridge = makeBridge(calls);
+        const reached = Promise.withResolvers<void>();
+        vi.spyOn(bridge, operation).mockImplementation(() => {
+          reached.resolve();
+          return new Promise<never>(() => {});
+        });
+        const pending = yield* Effect.forkChild(
+          provisionDesktopSshEnvironment(bridge, TARGET, undefined, true),
+        );
+        yield* Effect.promise(() => reached.promise);
+        yield* Fiber.interrupt(pending);
+        expect(calls.at(-1)).toBe("release:claim");
+      }),
   );
 
   it.effect("exchanges one setup credential after repeated interrupted provisions", () =>
@@ -450,20 +474,6 @@ describe("rejected desktop-local bootstrap tokens", () => {
       60_000,
     );
   });
-
-  // regression: #16273 a rejected desktop-local credential was retried every poll
-  it("treats only authentication rejections as a dead credential", () => {
-    expect(
-      isRejectedBootstrapCredentialError(
-        new ConnectionBlockedError({ reason: "authentication", detail: "invalid" }),
-      ),
-    ).toBe(true);
-    expect(
-      isRejectedBootstrapCredentialError(
-        new ConnectionTransientError({ reason: "endpoint-unavailable", detail: "booting" }),
-      ),
-    ).toBe(false);
-  });
 });
 
 describe("desktop-local bearer cache across token changes", () => {
@@ -480,23 +490,5 @@ describe("desktop-local bearer cache across token changes", () => {
       canRetainCachedPlatformRegistrationAfterRefreshFailure(cached, "http://a|ws://a", 16_000),
     ).toBe(true);
     expect(canReuseCachedPlatformRegistration(cached, "http://b|ws://b", 10_000)).toBe(false);
-  });
-});
-
-describe("primary topology cache", () => {
-  const registration = {} as never;
-  const cached = {
-    signature: "primary|http://127.0.0.1:3773/|ws://127.0.0.1:3773/",
-    registration,
-  };
-  const previous = new Map([[PRIMARY_LOCAL_ENVIRONMENT_ID, cached]]);
-
-  it("retains the cached primary after a transient topology read failure", () => {
-    expect(
-      primaryRegistrationToRetainAfterTopologyRead(previous, {
-        _tag: "Failure",
-        cause: new Error("IPC unavailable"),
-      }),
-    ).toBe(cached);
   });
 });

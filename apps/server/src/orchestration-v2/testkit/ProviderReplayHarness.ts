@@ -1,5 +1,3 @@
-import * as OtelEnvironment from "@d4research/shared/otelEnvironment";
-import { DEFAULT_SIGNAL_EXPORT } from "@d4research/shared/observability";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type {
@@ -18,13 +16,13 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type { MigrationError } from "effect/sql/Migrator";
 import type { SqlError } from "effect/sql/SqlError";
 
+import { checkpointWorkspace } from "@d4research/provider-testing/replayWorkspace";
 import * as CheckpointStore from "../../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as GitWorkflow from "../../git/GitWorkflowService.ts";
-import * as SecondBrain from "../../second-brain/SecondBrainService.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as D4AgentContext from "../../d4Agent/D4AgentContext.ts";
 import * as ThreadManagementService from "../ThreadManagementService.ts";
@@ -46,6 +44,8 @@ import * as ThreadViewers from "../ThreadViewers.ts";
 import * as EventStore from "../EventStore.ts";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as Orchestrator from "../Orchestrator.ts";
+import * as ProjectionMaintenance from "../ProjectionMaintenance.ts";
+import * as ProjectSetupScriptRunner from "../../project/ProjectSetupScriptRunner.ts";
 import * as ProjectionStore from "../ProjectionStore.ts";
 import * as ProjectStore from "../ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
@@ -75,6 +75,7 @@ import * as TurnItemPositionStore from "../TurnItemPositionStore.ts";
 import * as RuntimeRequestService from "../RuntimeRequestService.ts";
 import * as ThreadCommandExecutor from "../ThreadCommandExecutor.ts";
 import * as ThreadForkService from "../ThreadForkService.ts";
+import { ThreadWorktreeRestore } from "../../workspace/restoreMissingWorktree.ts";
 import {
   runOrchestratorV2Scenario,
   type OrchestratorV2ScenarioStepError,
@@ -129,13 +130,6 @@ export function makeReplayServerConfig(
       traceBatchWindowMs: 200,
       traceMaxBytes: 10 * 1024 * 1024,
       traceMaxFiles: 10,
-      otelEnvironment: OtelEnvironment.none,
-      otlpTracesUrl: undefined,
-      otlpMetricsUrl: undefined,
-      otlpLogsUrl: undefined,
-      otlpTracesExport: DEFAULT_SIGNAL_EXPORT,
-      otlpMetricsExport: DEFAULT_SIGNAL_EXPORT,
-      otlpLogsExport: DEFAULT_SIGNAL_EXPORT,
       mode: "web",
       port: 0,
       host: undefined,
@@ -158,6 +152,7 @@ export function makeReplayServerConfig(
       providerStatusCacheDir,
       worktreesDir,
       worktreeCheckoutCacheDir: path.join(providerStatusCacheDir, "worktree-checkouts"),
+      workflowsDir: path.join(baseDir, "workflows"),
       attachmentsDir,
       browserArtifactsDir: path.join(stateDir, "browser-artifacts"),
       environmentThemesDir,
@@ -293,7 +288,6 @@ export function layerWithRegistry<Error>(
   options: {
     readonly layerD4AgentContext?: Layer.Layer<D4AgentContext.D4AgentContext>;
     readonly layerProjectService?: Layer.Layer<ProjectService.ProjectService>;
-    readonly layerSecondBrain?: Layer.Layer<SecondBrain.SecondBrainService>;
     readonly layerServerSettings?: Layer.Layer<ServerSettings.ServerSettingsService>;
     readonly databaseLayer?: Layer.Layer<
       SqlClient.SqlClient,
@@ -327,11 +321,29 @@ export function layerWithRegistry<Error>(
     ServerConfig.ServerConfig,
     makeReplayServerConfig(scenario.name).pipe(Effect.orDie),
   ).pipe(Layer.provide(NodeServices.layer));
+  // A thread without a worktree would otherwise fall back to process.cwd(), so checkpoints
+  // would run git against the checkout running the tests and race its other users.
+  const layerScenarioWorkspacePolicy = Layer.effect(
+    RuntimePolicy.RuntimePolicyV2,
+    Effect.gen(function* () {
+      const workspace = yield* checkpointWorkspace(
+        scenario.name.replace(/[^a-z0-9_-]+/gi, "-"),
+      ).pipe(Effect.orDie);
+      return {
+        resolve: (input) =>
+          Effect.succeed({
+            runtimeMode: input.thread.runtimeMode,
+            interactionMode: input.thread.interactionMode,
+            cwd: input.thread.worktreePath ?? workspace,
+          }),
+      };
+    }),
+  );
   const layerRuntimeBase =
     scenario.runtimePolicyOverride === undefined
-      ? RuntimePolicy.layer
+      ? layerScenarioWorkspacePolicy
       : RuntimePolicy.layerWithOverride(scenario.runtimePolicyOverride).pipe(
-          Layer.provide(RuntimePolicy.layer),
+          Layer.provide(layerScenarioWorkspacePolicy),
         );
   const layerDatabase = options.databaseLayer ?? SqlitePersistence.layerMemory;
   // One queue shared by the adapters, the orchestrator, and the worker, like
@@ -374,7 +386,7 @@ export function layerWithRegistry<Error>(
     CommandReceiptStore.layer,
     layerEffectOutboxProvided,
     TurnItemPositionStore.layer,
-  ).pipe(Layer.provide(layerDatabase));
+  ).pipe(Layer.provide(Layer.merge(layerDatabase, NodeCrypto.layer)));
   const layerEventSinkProvided = EventSink.layerFromStores.pipe(
     Layer.provide(Layer.mergeAll(layerStores, layerDatabase, ThreadViewers.layer)),
   );
@@ -417,6 +429,7 @@ export function layerWithRegistry<Error>(
         IdAllocator.layer,
         WorkspaceFolders.layer.pipe(
           Layer.provide(layerStores),
+          Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
           Layer.provide(TaskFolderStore.layer.pipe(Layer.provide(layerDatabase))),
         ),
       ),
@@ -449,6 +462,7 @@ export function layerWithRegistry<Error>(
         layerProviderEventIngestorProvided,
         layerStores,
         ProviderInstallationGate.layer,
+        ThreadCommandExecutor.layer,
       ),
     ),
   );
@@ -473,7 +487,6 @@ export function layerWithRegistry<Error>(
   const layerProviderTurnStartServiceProvided = ProviderTurnStartService.layer.pipe(
     Layer.provide(options.layerD4AgentContext ?? Layer.empty),
     Layer.provide(layerServerSettings),
-    Layer.provide(options.layerSecondBrain ?? Layer.empty),
     Layer.provide(McpProviderSessions.layer),
     Layer.provide(researchTurnDependenciesTestLayer),
     Layer.provide(
@@ -490,6 +503,12 @@ export function layerWithRegistry<Error>(
         layerRuntime,
         layerServerConfig,
         layerServerSettings,
+        Layer.mock(ThreadWorktreeRestore)({
+          markSetupPending: () => Effect.void,
+          pendingSetup: () => Effect.undefined,
+          setupDone: () => Effect.void,
+          runSetupOnce: (_worktreePath, setup) => setup,
+        }),
       ),
     ),
   );
@@ -528,6 +547,7 @@ export function layerWithRegistry<Error>(
         layerEventSinkProvided,
         IdAllocator.layer,
         layerStores,
+        ThreadCommandExecutor.layer,
       ),
     ),
   );
@@ -601,6 +621,7 @@ export function layerWithRegistry<Error>(
         layerServerSettings,
         layerThreadManagementProvided,
         layerStores,
+        ProjectionMaintenance.layer.pipe(Layer.provide(layerDatabase)),
       ),
     ),
   );
@@ -623,6 +644,9 @@ export function layerWithRegistry<Error>(
         : Layer.mergeAll(
             ProviderTurnStartServiceTestkit.layerNoTaskFolders,
             options.layerProjectService,
+            Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
+              runForThread: () => Effect.succeed({ status: "no-script" }),
+            }),
             Layer.mock(GitWorkflow.GitWorkflowService)({
               pruneWorktrees: () => Effect.void,
               createWorktree: () => Effect.succeed({} as never),

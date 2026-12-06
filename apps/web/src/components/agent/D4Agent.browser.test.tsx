@@ -50,7 +50,6 @@ const mocks = vi.hoisted(() => ({
   send: vi.fn(async () => ({ _tag: "Success", value: { threadId: "agent-thread" as ThreadId } })),
   undo: vi.fn(async () => ({ _tag: "Success" })),
   closeSession: vi.fn(async () => ({ _tag: "Success" })),
-  resolveProposal: vi.fn(async () => ({ _tag: "Success" })),
   routeProjectId: undefined as ProjectId | undefined,
   projects: [] as Array<{ id: ProjectId; title: string; environmentId: EnvironmentId }>,
   projectContexts: {} as D4AgentSettings["projectContexts"],
@@ -61,6 +60,7 @@ const mocks = vi.hoisted(() => ({
   identityMissing: false,
   identityPending: false,
   routeShellMissing: false,
+  shellCreatedAt: undefined as string | undefined,
   stateUnavailable: false,
   statePending: false,
   nativeRoute: vi.fn(),
@@ -233,7 +233,6 @@ vi.mock("../../state/server", async (importOriginal) => ({
     undoD4AgentArchive: { permissionAtom: () => "permission", kind: "undo-archive" },
     closeD4AgentSession: { permissionAtom: () => "permission", kind: "close-session" },
     newD4AgentSession: { permissionAtom: () => "permission", kind: "new-session" },
-    resolveD4AgentMemoryProposal: { permissionAtom: () => "permission", kind: "proposal" },
     switchD4AgentContext: { permissionAtom: () => "permission", kind: "switch" },
     resolveD4AgentAction: { permissionAtom: () => "permission" },
   },
@@ -252,31 +251,36 @@ vi.mock("../../state/use-atom-command", () => ({
               ? mocks.switchContext
               : command.kind === "new-session"
                 ? mocks.newSession
-                : command.kind === "proposal"
-                  ? mocks.resolveProposal
-                  : command.kind === "respond-approval"
-                    ? mocks.respondToApproval
-                    : mocks.resolve,
+                : command.kind === "respond-approval"
+                  ? mocks.respondToApproval
+                  : mocks.resolve,
 }));
-vi.mock("../../state/query", () => ({
-  formatEnvironmentQueryError: vi.fn(),
-  useEnvironmentQuery: (atom: string | null) => ({
-    data:
-      atom === "identity"
-        ? mocks.identityMissing
-          ? null
-          : { threadId: mocks.state?.threadId, projectId: mocks.state?.projectId }
-        : atom === "detail"
-          ? mocks.detail
-          : atom
-            ? mocks.state
-            : null,
-    refresh: mocks.refresh,
-    isPending: atom === "identity" && mocks.identityPending,
-    isSuccess: true,
-    error: null,
-  }),
-}));
+vi.mock("../../state/query", async () => {
+  const { AsyncResult } = await import("effect/reactivity");
+  return {
+    formatEnvironmentQueryError: vi.fn(),
+    useEnvironmentQuerySelector: (
+      _atom: unknown,
+      select: (result: ReturnType<typeof AsyncResult.initial>) => unknown,
+    ) => select(AsyncResult.initial()),
+    useEnvironmentQuery: (atom: string | null) => ({
+      data:
+        atom === "identity"
+          ? mocks.identityMissing
+            ? null
+            : { threadId: mocks.state?.threadId, projectId: mocks.state?.projectId }
+          : atom === "detail"
+            ? mocks.detail
+            : atom
+              ? mocks.state
+              : null,
+      refresh: mocks.refresh,
+      isPending: atom === "identity" && mocks.identityPending,
+      isSuccess: true,
+      error: null,
+    }),
+  };
+});
 vi.mock("../../state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/entities")>()),
   useServerConfigs: () => new Map(),
@@ -286,6 +290,7 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useAnyEnvironmentHiding: () => false,
   useThreadRefs: () => [],
   useQuietThreadShell: () => null,
+  useThreadHistory: () => ({ hasMoreHistory: false }),
   useThreadShell: () =>
     mocks.routeShellMissing
       ? null
@@ -293,6 +298,7 @@ vi.mock("../../state/entities", async (importOriginal) => ({
           projectId: mocks.routeProjectId ?? mocks.state?.projectId,
           runtime: mocks.running ? { status: "running" } : null,
           hasPendingApprovals: mocks.pendingRequests !== null,
+          createdAt: mocks.shellCreatedAt,
         },
   useProjects: () => mocks.projects,
   readProjects: () => mocks.projects,
@@ -551,7 +557,6 @@ async function setupNia() {
   mocks.switchContext.mockClear();
   mocks.newSession.mockClear();
   mocks.closeSession.mockClear();
-  mocks.resolveProposal.mockClear();
   mocks.projects = [];
   mocks.projectContexts = {};
   mocks.routeProjectId = undefined;
@@ -562,6 +567,7 @@ async function setupNia() {
   mocks.identityMissing = false;
   mocks.identityPending = false;
   mocks.routeShellMissing = false;
+  mocks.shellCreatedAt = undefined;
   mocks.stateUnavailable = false;
   mocks.statePending = false;
   mocks.nativeRoute.mockClear();
@@ -582,12 +588,10 @@ async function setupNia() {
   mocks.navigate.mockClear();
   mocks.state = {
     brainContext: "Global",
-    brainIndexes: [],
     contextChangedAt: null,
     sessionChangeReason: null,
-    memoryProposals: [],
-    otherContextProposalCounts: [],
     ctoAskInFlight: false,
+    brainIndexes: [],
     threadId,
     projectId: null,
     modelAvailable: false,
@@ -1016,103 +1020,6 @@ it("shows the complete CTO request and persisted result when reviewed", async ()
   expect(container.textContent).toContain("Persisted CTO answer");
 });
 
-it("reviews only current-context memory proposals and shows other-context counts", async () => {
-  await using _nia = await setupNia();
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "YB",
-    memoryProposals: [
-      {
-        id: "yb-proposal",
-        context: "YB",
-        text: "Keep this scoped note.",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-      {
-        id: "other-proposal",
-        context: "Dimaggi",
-        text: "Other context private text",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-    memoryProposalCount: 60,
-    otherContextProposalCounts: [{ context: "Dimaggi", count: 1 }],
-  };
-  await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  expect(container.textContent).toContain("Keep this scoped note.");
-  expect(container.textContent).toContain("Memory proposals · 60 pending");
-  expect(container.textContent).toContain("Showing the oldest 1. Review them to see the rest.");
-  expect(container.textContent).toContain("2026-10-24T12:00:00.000Z");
-  expect(container.textContent).toContain("Pending memory proposals · Dimaggi: 1");
-  expect(container.textContent).not.toContain("Other context private text");
-  for (const [label, approve] of [
-    ["Approve", true],
-    ["Reject", false],
-  ] as const) {
-    const button = [...container.querySelectorAll("button")].find(
-      (item) => item.textContent === label || item.getAttribute("aria-label") === label,
-    )!;
-    await act(async () => button.click());
-    expect(mocks.resolveProposal).toHaveBeenLastCalledWith({
-      environmentId,
-      input: { proposalId: "yb-proposal", approve },
-    });
-  }
-});
-it("copies approved memory text for manual vault entry", async () => {
-  await using _nia = await setupNia();
-  const copy = vi.fn(async () => undefined);
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "YB",
-    memoryProposals: [
-      {
-        id: "approved",
-        context: "YB",
-        text: "Approved note to copy.",
-        status: "approved",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-  };
-  await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  const button = [...container.querySelectorAll("button")].find(
-    (item) => item.textContent === "Copy text",
-  )!;
-  await act(async () => button.click());
-  expect(copy).toHaveBeenCalledWith("Approved note to copy.");
-  expect(mocks.resolveProposal).not.toHaveBeenCalled();
-});
-it("requires operate permission for session reset and proposal review", async () => {
-  await using _nia = await setupNia();
-  mocks.allowed = false;
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "YB",
-    memoryProposals: [
-      {
-        id: "pending",
-        context: "YB",
-        text: "Pending note",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-  };
-  await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  for (const label of ["Approve", "Reject"]) {
-    const button = [...container.querySelectorAll("button")].find(
-      (item) => item.textContent === label || item.getAttribute("aria-label") === label,
-    )!;
-    expect(button.disabled).toBe(true);
-    await act(async () => button.click());
-  }
-  expect(mocks.resolveProposal).not.toHaveBeenCalled();
-});
-
 it("refreshes an open CTO result after completion without collapsing its details", async () => {
   await using _nia = await setupNia();
   const createdAt = "2026-10-24T12:00:00.000Z";
@@ -1185,8 +1092,17 @@ it("renders the selected Nia thread's projected history instead of the side tran
         createdAt: "2026-10-24T12:00:00.000Z",
         links: [],
       },
+      {
+        id: "earlier",
+        role: "user",
+        context: "YB",
+        text: "Asked in an earlier YB session",
+        createdAt: "2026-10-24T12:00:00.000Z",
+        links: [],
+      },
     ],
   };
+  mocks.shellCreatedAt = "2026-10-25T00:00:00.000Z";
   mocks.turnItemsByThread[oldThreadId] = projectedReply("Global projected history");
   mocks.turnItemsByThread[threadId] = projectedReply("YB projected history");
   await screen.rerender(
@@ -1197,13 +1113,20 @@ it("renders the selected Nia thread's projected history instead of the side tran
   expect(container.textContent).toContain("Global projected history");
   expect(container.textContent).not.toContain("YB projected history");
   expect(container.textContent).not.toContain("Stale side transcript");
+  expect(container.textContent).not.toContain("Asked in an earlier YB session");
   expect(container.textContent).not.toContain("Native route fallback");
   await screen.rerender(
     <D4AgentRoute environmentId={environmentId} threadId={threadId}>
       <p>Native route fallback</p>
     </D4AgentRoute>,
   );
-  expect(container.textContent).toContain("YB projected history");
+  // The active session continues its context's earlier sessions, oldest first.
+  await vi.waitFor(() =>
+    expect(container.textContent).toMatch(
+      /Asked in an earlier YB session[\s\S]*YB projected history/,
+    ),
+  );
+  expect(container.textContent).not.toContain("Stale side transcript");
   expect(container.textContent).not.toContain("Global projected history");
   expect(mocks.send).not.toHaveBeenCalled();
 });
@@ -1359,9 +1282,12 @@ it("renders html_render output and command work through the shared Nia route tim
   await act(() => work!.click());
   expect(container.textContent).toContain("Test failed");
   expect(niaEditor()).toBeDefined();
-  const report = [...container.querySelectorAll<HTMLElement>("button, [role=button]")].find(
-    (button) => button.textContent?.startsWith("Research"),
-  );
+  const report = [...container.querySelectorAll<HTMLElement>("button, [role=button], section")]
+    .filter(
+      (el) =>
+        el.textContent?.startsWith("Research") && el.textContent?.includes("Research completed"),
+    )
+    .at(-1);
   expect(report).toBeDefined();
   await act(() => report!.click());
   expect(container.textContent).toContain("Research completed");

@@ -1,4 +1,5 @@
 import { tokenizeCliArgs } from "@d4research/shared/cliArgs";
+import { compareSemverVersions, parseSemver } from "@d4research/shared/semver";
 
 const T3CODE_CODEX_LAUNCH_ARGS_ENV = "T3CODE_CODEX_LAUNCH_ARGS";
 
@@ -7,7 +8,7 @@ export const resolveCodexLaunchArgs = (
   environment: NodeJS.ProcessEnv = process.env,
 ) => {
   const override = environment[T3CODE_CODEX_LAUNCH_ARGS_ENV];
-  return override?.trim() ? override : launchArgs?.trim() || "";
+  return override?.trim() ? override : launchArgs?.trim() ? launchArgs : "";
 };
 
 const codexLaunchArgv = (launchArgs?: string): ReadonlyArray<string> => tokenizeCliArgs(launchArgs);
@@ -35,13 +36,28 @@ const codexWebSearchArgs = (
   return alreadySet ? [] : ["-c", `${CODEX_WEB_SEARCH_CONFIG_KEY}=true`];
 };
 
-export const codexAppServerArgs = (launchArgs?: string, webSearch?: boolean) => [
-  "app-server",
-  "-c",
-  "thread_unload_delay_secs=0",
-  ...codexWebSearchArgs(webSearch, launchArgs),
-  ...codexLaunchArgv(launchArgs),
-];
+export const codexUsesStrictConfig = (launchArgs?: string) =>
+  codexLaunchArgv(launchArgs).includes("--strict-config");
+
+export const codexAppServerArgs = (
+  launchArgs?: string,
+  strictConfigVersion?: string | null,
+  webSearch?: boolean,
+) => {
+  const args = codexLaunchArgv(launchArgs);
+  // Strict config rejects this key before Codex 0.154. Leave unknown versions untouched.
+  const setUnloadDelay =
+    !args.includes("--strict-config") ||
+    (strictConfigVersion != null &&
+      parseSemver(strictConfigVersion) !== null &&
+      compareSemverVersions(strictConfigVersion, "0.154.0") >= 0);
+  return [
+    "app-server",
+    ...(setUnloadDelay ? ["-c", "thread_unload_delay_secs=0"] : []),
+    ...codexWebSearchArgs(webSearch, launchArgs),
+    ...args,
+  ];
+};
 
 interface LaunchArgFilter {
   readonly switches: ReadonlySet<string>;

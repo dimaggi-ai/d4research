@@ -23,6 +23,7 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@d4research/source-control-testing": "workspace:*",
     "@effect/vitest": "catalog:",
     "@d4research/source-control-testing": "workspace:*",
     "@types/node": "catalog:",

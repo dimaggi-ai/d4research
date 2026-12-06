@@ -8,7 +8,7 @@ import {
 } from "@d4research/client-runtime/pull-request-editing";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import type { PullRequestDetail } from "@d4research/contracts";
-import { setMarkdownTaskChecked } from "@d4research/shared/markdownTaskList";
+import { setMarkdownTaskChecked } from "@d4research/shared/markdownTaskEdits";
 import { AsyncResult } from "effect/reactivity";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -46,10 +46,8 @@ export function usePullRequestDescription(
     if (AsyncResult.isFailure(response)) {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
-        gt("Could not save the description"),
-        cause instanceof Error
-          ? (errorDisplayMessage(cause, m) ?? cause.message)
-          : gt("Try again."),
+        gt`Could not save the description`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
       );
     }
     if (savesRunning.current === 0) refreshDetail();

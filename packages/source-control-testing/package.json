@@ -21,6 +21,9 @@
     "@d4research/shared": "workspace:*",
     "@d4research/source-control-core": "workspace:*",
     "@effect/platform-node": "catalog:",
+    "@d4research/contracts": "workspace:*",
+    "@d4research/shared": "workspace:*",
+    "@d4research/source-control-core": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -38,7 +38,8 @@ function harness() {
       [OTHER_ID, config],
     ]),
   );
-  const list = createThreadListEnvironmentsAtom(configs);
+  const connected = Atom.make<ReadonlyArray<EnvironmentId>>([ID, OTHER_ID]);
+  const list = createThreadListEnvironmentsAtom(configs, connected);
   let sourceNotifications = 0;
   let listNotifications = 0;
   registry.subscribe(configs, () => sourceNotifications++);
@@ -98,38 +99,28 @@ describe("thread list environment projection", () => {
     }
   });
 
-  it.each([
-    ["threadSettlement", "settlementEnvironmentIds"],
-    ["threadSnooze", "snoozeEnvironmentIds"],
-    ["threadPinning", "pinningEnvironmentIds"],
-    ["threadPinReorder", "pinReorderEnvironmentIds"],
-    ["threadActiveReorder", "activeReorderEnvironmentIds"],
-    ["threadTitleRegeneration", "titleRegenerationEnvironmentIds"],
-  ] as const)("tracks enabling and removing %s", (capability, collection) => {
-    const h = harness();
+  it("offers thread actions for every loaded environment and reordering only while connected", () => {
+    const registry = AtomRegistry.make();
     try {
-      h.write({
-        ...config,
-        environment: {
-          ...config.environment,
-          capabilities: { ...config.environment.capabilities, [capability]: true },
-        },
-      });
-      expect([...h.read()[collection]]).toEqual([ID]);
-      h.write({
-        ...config,
-        environment: {
-          ...config.environment,
-          capabilities: { ...config.environment.capabilities, [capability]: false },
-        },
-      });
-      expect(h.read()[collection].size).toBe(0);
-      const disabled = h.read();
-      h.write(config);
-      expect(h.read()).toBe(disabled);
-      expect(h.notifications().list).toBe(2);
+      const configs = Atom.make<ReadonlyMap<EnvironmentId, ServerConfig>>(
+        new Map([
+          [ID, config],
+          [OTHER_ID, config],
+        ]),
+      );
+      const connected = Atom.make<ReadonlyArray<EnvironmentId>>([ID]);
+      const list = createThreadListEnvironmentsAtom(configs, connected);
+      const loaded = [ID, OTHER_ID];
+      expect([...registry.get(list).settlementEnvironmentIds]).toEqual(loaded);
+      expect([...registry.get(list).titleRegenerationEnvironmentIds]).toEqual(loaded);
+      expect([...registry.get(list).pinReorderEnvironmentIds]).toEqual([ID]);
+      expect([...registry.get(list).activeReorderEnvironmentIds]).toEqual([ID]);
+      registry.set(connected, []);
+      expect(registry.get(list).pinReorderEnvironmentIds.size).toBe(0);
+      registry.set(connected, [ID, OTHER_ID]);
+      expect([...registry.get(list).activeReorderEnvironmentIds]).toEqual(loaded);
     } finally {
-      h.registry.dispose();
+      registry.dispose();
     }
   });
 

@@ -27,7 +27,7 @@ export function D4AgentSessions({
         accessibilityState={{ expanded }}
         onPress={() => setExpanded(!expanded)}
       >
-        <Text className="text-sm text-accent">Open sessions · {sessions.length}/4</Text>
+        <Text className="text-sm text-primary-text">Open sessions · {sessions.length}/4</Text>
       </Pressable>
       {expanded && sessions.length === 0 ? (
         <Text className="text-sm text-foreground-muted">No open sessions.</Text>
@@ -64,7 +64,7 @@ export function D4AgentSessions({
                   setBusy(null);
                 }}
               >
-                <Text className="text-accent">
+                <Text className="text-primary-text">
                   {busy === session.context ? "Closing…" : `Close ${session.context} session`}
                 </Text>
               </Pressable>

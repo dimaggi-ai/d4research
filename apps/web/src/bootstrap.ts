@@ -1,12 +1,14 @@
 import { showBootError } from "./lib/bootError";
-import { installChunkLoadRecovery } from "./lib/chunkReloadGuard";
+import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
 import { retireServiceWorker } from "./serviceWorkerRegistration";
 
-const chunkRecovery = installChunkLoadRecovery();
-void retireServiceWorker();
+handleChunkLoadErrors();
+// Best-effort cleanup of the legacy worker; it must never block or fail startup.
+void retireServiceWorker().catch(() => {});
 
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
-void import("./main")
+export const boot = import("./main")
   .then(({ startup }) => startup)
-  .then(() => chunkRecovery.completeStartup())
-  .catch(showBootError);
+  .catch((error: unknown) => {
+    if (!chunkLoadState.reloadScheduled) showBootError(error);
+  });

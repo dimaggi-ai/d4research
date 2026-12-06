@@ -103,7 +103,6 @@ const input = (text: string) => ({
   attempt,
   rootNode,
   providers: [provider],
-  shareMemoContext: false,
   nextOrdinal: 1,
   checkpointScopeId: CheckpointScopeId.make("scope"),
   message: OrchestrationV2ConversationMessage.make({

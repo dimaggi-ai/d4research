@@ -8,9 +8,21 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 export const SETUP_SUBCOMMAND = "browser setup";
 
 export const NO_SANDBOX_SIGNATURE = "No usable sandbox";
+/** What chrome-headless-shell prints itself when started sandboxed as root. */
+const ROOT_SANDBOX_SIGNATURE = "Running as root without --no-sandbox";
 
 export const sandboxDisabled = (env: Readonly<Record<string, string | undefined>>) =>
   env.T3CODE_SERVER_BROWSER_SANDBOX === "0";
+
+/**
+ * An operator's own Chromium-based browser, such as Brave, shown in a window on the
+ * host display instead of the bundled headless shell. Agent tabs then share the
+ * user's profile, so a site signed in once stays signed in for every thread.
+ */
+export const visibleBrowserExecutable = (env: Readonly<Record<string, string | undefined>>) => {
+  const executable = env.T3CODE_SERVER_BROWSER_EXECUTABLE?.trim();
+  return executable ? executable : undefined;
+};
 
 /** Set on Ubuntu 23.10+: unprivileged user namespaces need an AppArmor profile. */
 const USERNS_RESTRICTION = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
@@ -92,6 +104,7 @@ export const diagnoseLaunchFailure = Effect.fn("PreviewBrowserHost.diagnoseLaunc
     readonly setupCommand: string;
   }) {
     const { setupCommand } = input;
+    if (input.output.includes(ROOT_SANDBOX_SIGNATURE)) return new PreviewBrowserRootError();
     if (input.output.includes(NO_SANDBOX_SIGNATURE)) {
       // Playwright reports Chrome's refusal to sandbox as root as a sandbox failure too.
       return (yield* HostProcess.UserId) === 0

@@ -106,7 +106,7 @@ function EnvironmentMonitorSettings({
   const [picker, setPicker] = useState<"manager" | "task" | null>(null);
   const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
   const [permissionState, setPermissionState] = useState("Checking notification permission…");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribe to native app activation to refresh notification permission changed in system settings.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep notification permission in sync with the native app lifecycle.
   useEffect(() => {
     let active = true;
     const readPermission = () => {
@@ -303,7 +303,7 @@ function EnvironmentMonitorSettings({
                 })
               }
             >
-              <Text className="text-base text-accent">
+              <Text className="text-base text-primary-text">
                 {`${server.title} setup ${setup.has(server.id) ? "▴" : "▾"}`}
               </Text>
             </Pressable>

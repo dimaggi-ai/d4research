@@ -24,6 +24,10 @@
     "@d4research/shared": "workspace:*",
     "@d4research/source-control-core": "workspace:*",
     "@effect/platform-node": "catalog:",
+    "@d4research/contracts": "workspace:*",
+    "@d4research/provider-core": "workspace:*",
+    "@d4research/shared": "workspace:*",
+    "@d4research/source-control-core": "workspace:*",
     "effect": "catalog:",
     "yaml": "catalog:"
   },
@@ -31,6 +35,7 @@
     "@d4research/source-control-testing": "workspace:*",
     "@effect/graphql-generator": "catalog:",
     "@effect/vitest": "catalog:",
+    "@d4research/source-control-testing": "workspace:*",
     "@types/node": "catalog:",
     "vite-plus": "catalog:"
   }

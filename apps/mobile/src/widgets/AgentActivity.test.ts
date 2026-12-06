@@ -10,6 +10,9 @@ vi.mock("@expo/ui/swift-ui", () => ({
 }));
 
 vi.mock("@expo/ui/swift-ui/modifiers", () => ({
+  accessibilityElement: (value: unknown) => value,
+  accessibilityLabel: (value: unknown) => value,
+  minimumScaleFactor: (value: unknown) => value,
   activityBackgroundTint: (value: unknown) => value,
   font: (value: unknown) => value,
   foregroundStyle: (value: unknown) => value,

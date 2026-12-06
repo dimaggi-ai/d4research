@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { ENRICHED_INLINE_FILE_LINK_REGEX } from "./enrichedLinkPresentation";
+import { markdownForNativeRendering } from "./markdownDocument";
+const render = (markdown: string) =>
+  markdownForNativeRendering(markdown, ENRICHED_INLINE_FILE_LINK_REGEX);
+
+describe("bare URLs next to CJK text", () => {
+  it.each([
+    [
+      "参考链接：https://github.com/dimaggi-ai/d4research",
+      "参考链接：<https://github.com/dimaggi-ai/d4research>",
+    ],
+    [
+      "详见 https://github.com/dimaggi-ai/d4research，这里有说明",
+      "详见 <https://github.com/dimaggi-ai/d4research>，这里有说明",
+    ],
+  ])("are wrapped for the native renderer: %s", (markdown, expected) => {
+    expect(render(markdown)).toBe(expected);
+  });
+
+  it.each([
+    "Control: see https://github.com/dimaggi-ai/d4research here",
+    "参考：<https://example.com>",
+  ])("are left alone when md4c already decides them: %s", (markdown) => {
+    expect(render(markdown)).toBe(markdown);
+  });
+});

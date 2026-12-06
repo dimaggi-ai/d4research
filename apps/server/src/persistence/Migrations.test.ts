@@ -3,6 +3,16 @@ import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Ref from "effect/Ref";
+import * as Logger from "effect/Logger";
+import * as Console from "effect/Console";
+import * as NodeUtil from "node:util";
+import type { DatabaseMigrationProgress as Progress } from "@d4research/contracts";
+import {
+  databaseMigrationProgress,
+  DATABASE_MIGRATION_PROGRESS_MESSAGE,
+} from "@d4research/shared/databaseMigrationLog";
+import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 
@@ -83,7 +93,44 @@ describe("runMigrations", () => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 61 });
-      assert.deepStrictEqual(yield* runMigrations(), v2Migrations);
+      const current = yield* Ref.make<Progress | null>(null);
+      const steps: Array<Progress | null> = [];
+      const loggedSteps: Array<Progress | null> = [];
+      let output = "";
+      const pretty = Logger.consolePretty({ mode: "tty", colors: false });
+      const logger = Logger.make((options) => {
+        pretty.log(options);
+        if (String(options.message).startsWith(DATABASE_MIGRATION_PROGRESS_MESSAGE)) {
+          steps.push(Ref.getUnsafe(current));
+          loggedSteps.push(databaseMigrationProgress(output.slice(-4_000)));
+        }
+      });
+      assert.deepStrictEqual(
+        yield* runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+          Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+          Effect.provideService(Console.Console, {
+            ...globalThis.console,
+            log: (...args) => {
+              output += `${NodeUtil.format(...args)}\n`;
+            },
+          }),
+        ),
+        v2Migrations,
+      );
+      assert.deepStrictEqual(
+        steps,
+        v2Migrations.map((_, index) => ({ current: index + 1, total: v2Migrations.length })),
+      );
+      assert.deepStrictEqual(loggedSteps, steps);
+      assert.isNull(yield* Ref.get(current));
+      assert.deepStrictEqual(
+        yield* runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+        ),
+        [],
+      );
+      assert.isNull(yield* Ref.get(current));
       assert.deepStrictEqual(yield* history, migrationManifest);
       assert.isAbove(yield* v2TableCount, 0);
 
@@ -231,6 +278,36 @@ describe("runMigrations", () => {
         [118, "IssueTrackerAdditionalScopes"],
         [119, "ProjectionProjectsTrackedFolders"],
         [120, "TaskFolders"],
+        [121, "DropProjectMemories"],
+        [122, "ApnsRegistrations"],
+        [123, "ApnsSessionOwnership"],
+        [124, "RestoreProjectMemories"],
+        [125, "WorktreePathKeyIndex"],
+        [126, "DeferredSlashCommandIndex"],
+        [127, "AgentFeedback"],
+        [128, "IssueTrackerAccounts"],
+        [129, "Workflows"],
+        [130, "SupersededRunAttemptIndex"],
+        [131, "LayoutCommandApprovals"],
+        [132, "WorkflowSkippedRuns"],
+        [133, "WorkflowRunIndexes"],
+        [134, "WorkflowRunTags"],
+        [135, "ForkHistoryMembership"],
+        [136, "WorkflowMailSender"],
+        [137, "WorkflowPools"],
+        [138, "WorkflowRunSubject"],
+        [139, "PeerLinkReachabilityErrors"],
+        [140, "AgentFeedbackErrorCode"],
+        [141, "WorkflowOpenedRunReceipts"],
+        [142, "WorkflowRunTagIndex"],
+        [143, "PullRequestThreadIndex"],
+        [144, "WorkflowRunReferenceLookup"],
+        [145, "ScheduledTaskPendingOutcome"],
+        [146, "ScheduledRunPromptIndex"],
+        [147, "RunRestartContinuationIndex"],
+        [148, "PendingSettleScripts"],
+        [149, "CleanMessageSearchIndex"],
+        [150, "WorkflowRunResultPreviews"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
@@ -242,9 +319,15 @@ describe("runMigrations", () => {
       yield* runMigrations({ toMigrationInclusive: 96 });
       yield* sql`CREATE TABLE orchestration_v2_projection_turn_item_counts (thread_id TEXT)`;
 
-      const exit = yield* Effect.exit(runMigrations());
+      const current = yield* Ref.make<Progress | null>(null);
+      const exit = yield* Effect.exit(
+        runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+        ),
+      );
 
       assert.isTrue(Exit.isFailure(exit));
+      assert.isNull(yield* Ref.get(current));
       assert.deepStrictEqual(
         yield* history,
         migrationManifest.filter(([id]) => id <= 99),

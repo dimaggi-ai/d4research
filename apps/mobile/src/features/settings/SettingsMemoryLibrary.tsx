@@ -3,21 +3,15 @@ import type { AlmanacMemory, EnvironmentId } from "@d4research/contracts";
 import { useState } from "react";
 import { View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
 import { almanac } from "../../state/almanac";
 import { useDebouncedValue } from "../../state/queries";
 import { useEnvironmentQuery } from "../../state/query";
-import {
-  secondBrainCatalogQuery,
-  secondBrainNoteQuery,
-  secondBrainSearchQuery,
-} from "../../state/second-brain";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsActionRow } from "./components/SettingsActionRow";
-import { SettingsChoiceRow } from "./components/SettingsChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
 
 type Selection =
-  | { readonly kind: "note"; readonly path: string }
   | { readonly kind: "source"; readonly sourceId: string; readonly title: string }
   | { readonly kind: "memory"; readonly memory: AlmanacMemory };
 
@@ -27,28 +21,9 @@ type ListProps = {
 };
 
 const READ_WINDOW = 8000;
-const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
 
 function preview(text: string) {
   return text.length > 90 ? `${text.slice(0, 90)}…` : text;
-}
-
-function NotesList({ environmentId, onSelect }: ListProps) {
-  const catalog = useEnvironmentQuery(secondBrainCatalogQuery(environmentId));
-  return (
-    <SettingsSection title="Notes">
-      {catalog.data ? null : <Text>{catalog.error ?? "Loading notes…"}</Text>}
-      {catalog.data?.length === 0 ? <Text>This folder has no notes.</Text> : null}
-      {catalog.data?.map((note) => (
-        <SettingsActionRow
-          key={note.path}
-          label={note.title}
-          description={note.path}
-          onPress={() => onSelect({ kind: "note", path: note.path })}
-        />
-      ))}
-    </SettingsSection>
-  );
 }
 
 function AlmanacList({ environmentId, onSelect }: ListProps) {
@@ -105,49 +80,6 @@ function AlmanacList({ environmentId, onSelect }: ListProps) {
   );
 }
 
-function SearchResults({
-  environmentId,
-  onSelect,
-  query,
-  notesEnabled,
-  almanacEnabled,
-}: ListProps & { query: string; notesEnabled: boolean; almanacEnabled: boolean }) {
-  return (
-    <>
-      {notesEnabled ? (
-        <NoteResults environmentId={environmentId} onSelect={onSelect} query={query} />
-      ) : null}
-      {almanacEnabled ? (
-        <AlmanacResults environmentId={environmentId} onSelect={onSelect} query={query} />
-      ) : null}
-    </>
-  );
-}
-
-function NoteResults({ environmentId, onSelect, query }: ListProps & { query: string }) {
-  const results = useEnvironmentQuery(secondBrainSearchQuery({ environmentId, query, limit: 20 }));
-  const seen = new Set<string>();
-  const unique = (results.data?.results ?? []).filter(({ citation }) => {
-    if (seen.has(citation.path)) return false;
-    seen.add(citation.path);
-    return true;
-  });
-  return (
-    <SettingsSection title="Notes">
-      {results.data ? null : <Text>{results.error ?? "Searching notes…"}</Text>}
-      {results.data && unique.length === 0 ? <Text>No matching notes.</Text> : null}
-      {unique.map(({ citation }) => (
-        <SettingsActionRow
-          key={citation.path}
-          label={citation.path}
-          description={preview(citation.excerpt)}
-          onPress={() => onSelect({ kind: "note", path: citation.path })}
-        />
-      ))}
-    </SettingsSection>
-  );
-}
-
 function AlmanacResults({ environmentId, onSelect, query }: ListProps & { query: string }) {
   const passages = useEnvironmentQuery(
     almanac.almanacSearchQuery({ environmentId, query, limit: 20 }),
@@ -182,22 +114,6 @@ function AlmanacResults({ environmentId, onSelect, query }: ListProps & { query:
           }
         />
       ))}
-    </SettingsSection>
-  );
-}
-
-function NoteReader({ environmentId, path }: { environmentId: EnvironmentId; path: string }) {
-  const note = useEnvironmentQuery(secondBrainNoteQuery({ environmentId, path }));
-  return (
-    <SettingsSection title={path}>
-      <View className="gap-2 p-4">
-        {note.data ? (
-          <Text selectable>{note.data.content.replace(FRONTMATTER, "")}</Text>
-        ) : (
-          <Text>{note.error ?? "Loading note…"}</Text>
-        )}
-        {note.data?.truncated ? <Text>This note is too long to show in full.</Text> : null}
-      </View>
     </SettingsSection>
   );
 }
@@ -258,7 +174,6 @@ function MemoryReader({
   const canForget = useAtomValue(almanac.almanacForgetCommand.permissionAtom(environmentId));
   const [text, setText] = useState(memory.text);
   const [draft, setDraft] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async () => {
@@ -318,41 +233,30 @@ function MemoryReader({
           <SettingsActionRow label="Cancel" disabled={busy} onPress={() => setDraft(null)} />
         </>
       )}
-      {confirming ? (
-        <>
-          <SettingsActionRow
-            label="Confirm forget"
-            tone="danger"
-            disabled={busy}
-            onPress={() => void remove()}
-          />
-          <SettingsActionRow
-            label="Keep memory"
-            disabled={busy}
-            onPress={() => setConfirming(false)}
-          />
-        </>
-      ) : (
-        <SettingsActionRow
-          label="Forget"
-          disabled={!canForget || busy}
-          onPress={() => setConfirming(true)}
-        />
-      )}
+      <SettingsActionRow
+        label="Forget"
+        disabled={!canForget || busy}
+        onPress={() =>
+          Dialog.confirm({
+            title: "Forget this memory?",
+            confirmText: "Forget",
+            cancelText: "Keep memory",
+            destructive: true,
+            onConfirm: () => void remove(),
+          })
+        }
+      />
     </SettingsSection>
   );
 }
 
 export function SettingsMemoryLibrary({
   environmentId,
-  notesEnabled,
   almanacEnabled,
 }: {
   environmentId: EnvironmentId;
-  notesEnabled: boolean;
   almanacEnabled: boolean;
 }) {
-  const [source, setSource] = useState<"notes" | "almanac">(notesEnabled ? "notes" : "almanac");
   const [input, setInput] = useState("");
   const query = useDebouncedValue(input.trim(), 300);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -360,9 +264,7 @@ export function SettingsMemoryLibrary({
     return (
       <View className="gap-6">
         <SettingsActionRow label="Back to library" onPress={() => setSelection(null)} />
-        {selection.kind === "note" ? (
-          <NoteReader environmentId={environmentId} path={selection.path} />
-        ) : selection.kind === "source" ? (
+        {selection.kind === "source" ? (
           <SourceReader
             environmentId={environmentId}
             sourceId={selection.sourceId}
@@ -382,45 +284,17 @@ export function SettingsMemoryLibrary({
     <View className="gap-6">
       <AppTextInput
         accessibilityLabel="Search memory"
-        placeholder="Search notes and Almanac"
+        placeholder="Search Almanac"
         value={input}
         maxLength={500}
         onChangeText={setInput}
       />
-      {query ? (
-        <SearchResults
-          environmentId={environmentId}
-          onSelect={setSelection}
-          query={query}
-          notesEnabled={notesEnabled}
-          almanacEnabled={almanacEnabled}
-        />
+      {!almanacEnabled ? (
+        <Text>Set the Almanac command in the Settings view.</Text>
+      ) : query ? (
+        <AlmanacResults environmentId={environmentId} onSelect={setSelection} query={query} />
       ) : (
-        <>
-          <SettingsSection title="Browse">
-            <SettingsChoiceRow
-              label="Notes"
-              selected={source === "notes"}
-              onPress={() => setSource("notes")}
-            />
-            <SettingsChoiceRow
-              label="Almanac"
-              selected={source === "almanac"}
-              onPress={() => setSource("almanac")}
-            />
-          </SettingsSection>
-          {source === "notes" ? (
-            notesEnabled ? (
-              <NotesList environmentId={environmentId} onSelect={setSelection} />
-            ) : (
-              <Text>Set a notes folder in the Settings view.</Text>
-            )
-          ) : almanacEnabled ? (
-            <AlmanacList environmentId={environmentId} onSelect={setSelection} />
-          ) : (
-            <Text>Set the Almanac command in the Settings view.</Text>
-          )}
-        </>
+        <AlmanacList environmentId={environmentId} onSelect={setSelection} />
       )}
     </View>
   );

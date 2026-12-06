@@ -39,20 +39,10 @@ const clientMetadataTokenExchangeFields = (
   };
 };
 
-/** Compatibility shape for callers; owner identifiers are never sent. */
-export interface ClientOwnerParams {
-  readonly connect?: string;
-  readonly device?: string;
-}
-
-// Fork policy: connecting never reads or announces analytics account/device identifiers.
-export const readClientOwnerParams = Effect.succeed({} satisfies ClientOwnerParams);
-
 export const appendClientConnectionParams = (
   url: URL,
   clientMetadata: AuthClientPresentationMetadata | undefined,
   connectionMethod?: ClientConnectionMethod,
-  _owners?: ClientOwnerParams,
 ): void => {
   if (clientMetadata?.surface) {
     url.searchParams.set("clientSurface", clientMetadata.surface);
@@ -147,7 +137,7 @@ const webSocketTicketPath = (use: AuthWebSocketTicketUse | undefined) =>
  * Its tickets are the unbound kind it always issued, so the bare path is the
  * right request there, not an error.
  */
-const issueWebSocketTicketWithFallback = <E, R>(
+export const issueWebSocketTicketWithFallback = <E, R>(
   use: AuthWebSocketTicketUse | undefined,
   issue: (
     use: AuthWebSocketTicketUse | undefined,
@@ -192,6 +182,22 @@ function rpcSocketUrl(wsBaseUrl: string): URL {
   return url;
 }
 
+export const resolveDirectBearerWebSocketConnection = Effect.fn(
+  "clientRuntime.authorization.resolveDirectBearerWebSocketConnection",
+)(function* (input: {
+  readonly wsBaseUrl: string;
+  readonly bearerToken: string;
+  readonly clientMetadata?: AuthClientPresentationMetadata;
+  readonly connectionMethod?: ClientConnectionMethod;
+}) {
+  const url = rpcSocketUrl(input.wsBaseUrl);
+  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
+  return {
+    socketUrl: url.toString(),
+    socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
+  };
+});
+
 export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
   "clientRuntime.authorization.resolveRemoteWebSocketConnectionUrl",
 )(function* (input: {
@@ -211,11 +217,6 @@ export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
 
   const url = rpcSocketUrl(input.wsBaseUrl);
   url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
-  appendClientConnectionParams(
-    url,
-    input.clientMetadata,
-    input.connectionMethod,
-    yield* readClientOwnerParams,
-  );
+  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
   return url.toString();
 });

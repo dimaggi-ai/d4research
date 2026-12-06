@@ -2,7 +2,7 @@ import { sanitizeNewRefName } from "@d4research/shared/git";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
 import { resolveSendEnvMode } from "@d4research/shared/projectSettings";
-import { msg } from "gt-react-native";
+import { msg, part, select } from "gt-react-native";
 
 import { m, type MessageResolver } from "../i18n/messages";
 import type { ComposerDraftWorkspaceSelection } from "./use-composer-drafts";
@@ -104,13 +104,14 @@ export function resolveNewTaskBranchLabel(
     const parsed = sourceControlClients.parseChangeRequestUrl(input.pullRequestReference);
     if (parsed)
       return resolve(
-        msg(
-          "{term, select, mr {From MR #{number}} cr {From change request #{number}} other {From PR #{number}}}",
+        msg`${select(
+          { term: changeRequestTermKind(parsed.definition.changeRequest) },
           {
-            term: changeRequestTermKind(parsed.definition.changeRequest),
-            number: parsed.link.number,
+            mr: part`From MR #${{ number: String(parsed.link.number) }}`,
+            cr: part`From change request #${{ number: String(parsed.link.number) }}`,
+            other: part`From PR #${{ number: String(parsed.link.number) }}`,
           },
-        ),
+        )}`,
       );
   }
   if (!input.branchName) {
@@ -123,8 +124,8 @@ export function resolveNewTaskBranchLabel(
 
   // Only the server can determine a local branch's configured remote.
   return input.startFromOrigin
-    ? resolve(msg("From {branchName} (remote)", { branchName: input.branchName }))
-    : resolve(msg("From {branchName}", { branchName: input.branchName }));
+    ? resolve(msg`From ${{ branchName: input.branchName }} (remote)`)
+    : resolve(msg`From ${{ branchName: input.branchName }}`);
 }
 
 export function shouldCheckoutNewTaskBranch(input: {

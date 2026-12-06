@@ -1,108 +1,57 @@
-# Keeping d4research in Sync
+# Updating d4research
 
-The web or desktop client and the server it connects to should use the same d4research build. A
-version warning means those two components differ; dismissing it does not update either one.
+d4research clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
 
-## Source Checkouts
+## Update everything at once
 
-`v0.2.0` does not have a fork-owned npm or automatic update channel. The upstream `npx t3` command
-installs T3 Code and must not be used as a d4research updater.
+Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
+
+- Hover to preview what will update; click while running to view per-machine progress or retry failures.
+- Confirmation dialogs show which machines are skipped (offline or manual-only) and how many active threads will pause/resume.
+- Choose **Later** on the desktop restart countdown to restart when ready.
+
+## Switch between Stable and Nightly
+
+In the desktop app, change **Settings → About → Update track** to switch connected machines together.
+
+- Moving a background service to an older Stable release requires running `d4research update --channel stable --allow-downgrade` on that host.
+- A switch is blocked if the machine's database has schema changes the target track doesn't support yet. macOS desktop apps must switch on that Mac.
 
 ## Continue threads after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is on by default.
-It resumes supported active threads after an update, crash, or machine
-restart. Changes are saved to connected environments that support this setting;
-update older servers first. If a supported environment was offline or has a
-different value, use **Apply to all** in Settings after it connects.
-d4research must start again on that machine;
-the setting does not enable automatic startup. Terminal commands may still be
-interrupted, and threads without saved provider resume state need a new message.
-A thread that finished its turn to wait on a subagent, a background task, a Claude
-monitor, or a command or other monitor the agent said it was waiting on is woken and told that this work
-stopped. Other background shells and monitors, such as a dev server and its
-watchdog, do not wake it; the thread learns about them with your next message.
-A thread is not resumed while it waits for your approval, answer, or secret, or
-while it is archived, snoozed, or settled. After three consecutive crash recoveries
-of an unfinished turn, the thread waits for your next message, even when crashes
-are more than five minutes apart. A completed turn or a planned shutdown resets
-that limit.
+**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once d4research starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
 
-Finish or stop active agent and terminal work, then update the server checkout:
+- Threads waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
+- After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
+- Updating from V1? Read [Threads from older d4research versions](./thread-migration.md).
 
-```bash
-git pull --ff-only
-vp i
-vp run dev
-```
+## Update a connected server manually
 
-Open the new pairing URL printed by the development runner if the existing browser is no longer
-authorized. Saved threads and settings remain in the environment state directory.
+| Situation                           | Action                                                                                                |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically).        |
+| Installed `d4research` CLI                  | Run `d4research update <version>` on the host (then `d4research service restart` if you declined the restart prompt). |
+| `npx` server                        | Stop the server and relaunch with `npx d4research@<version>` and your usual flags.                            |
+| Package manager (Nix)               | Update via your package manager.                                                                      |
 
-## Maintainer-Managed Local Deployment
-
-An existing repository-owned systemd/Caddy installation is updated from its checkout with:
-
-```bash
-bash scripts/deploy-local.sh
-```
-
-The script typechecks and builds with bounded deadlines, schedules the restart outside the active
-agent session, and waits for HTTP readiness. It is not a clean-machine installer. Maintainer setup
-and logs are documented in [Local Deployment](../operations/local-deployment.md).
-
-Only one server can use a T3 home directory at a time. If startup reports that
-another server owns it, stop that server before retrying, or use a separate home
-directory and pair with the running server.
-
-## If the desktop app does not start
-
-If the desktop app's server keeps failing at startup, T3 Code shows a "T3 Code
-could not start" window instead of the app. If a newer version is available,
-choose **Update** to install it. If not, the window links to the last version
-that started on your computer. Download and install it to go back. Use **Copy
-details** to include the error in a bug report.
-
-## Registries and proxies
-
-Release metadata checks and npm-installed provider checks use the server's own npm, including its configured registry, authentication, and proxy settings. d4research metadata lookups use the d4research package, not upstream T3 Code. Providers installed with Homebrew or pnpm check through those
-tools.
-Configure npm on the server's machine. If that registry cannot be reached, the update shows as unavailable. T3 Code does not try the public registry instead.
-Machines without npm check the public npm registry directly. These are metadata checks;
-the d4research CLI updater installs fork release archives.
+Each server checks npm/Homebrew/pnpm using its own local registry and proxy settings.
 
 ## Update providers
 
-On web and desktop, **Settings → Providers** shows provider updates for the selected environment.
-**Update all** updates every outdated provider on every connected environment
-at once. Hover it to see which providers it will update. A provider is left out
-when any of its enabled, outdated instances offers only a manual update command,
-or when its instances use different update commands, such as two instances that
-run different CLI installs. Update those by hand, or point every instance of the
-provider at the same CLI.
+Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
 
-## Remote Clients
+## Mobile updates
 
-The orchestration V2 update preserves older conversation transcripts but cannot carry every kind
-of runtime history forward. Read [Threads from older versions](./thread-migration.md) before
-continuing an important older thread. Keep client and server builds compatible; a protocol
-mismatch can prevent connection rather than merely show a version warning.
+- Update connected environments and providers from **Settings → Environments** on mobile.
+- Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
 
-Update the server machine, not only the browser or phone used to reach it. Provider CLIs, Memo,
-projects, and runtime state live in that server environment. Keep the client open during a planned
-restart; it reconnects and reloads durable thread state when the server returns.
+## Repository-owned deployment
 
-The same page lets you refresh provider status and update supported providers.
-These controls require a connected environment and permission to operate it.
-Provider update checks and restart continuation preferences are in
-**Settings → Maintenance**. If provider update checks are disabled, enable them
-there before refreshing to find newer versions. The same setting controls whether
-d4research downloads model catalog updates, so with it off new models may not appear
-until you enable it and refresh provider status.
+An installation run from a checkout with the repository-owned systemd unit is updated with `bash scripts/deploy-local.sh`. The script builds first, schedules a detached restart, and waits for HTTP readiness. See [Local Deployment](../operations/local-deployment.md).
 
-If a version mismatch persists, confirm that the browser points to the environment you updated and
-that its manifest now reports the expected build. Do not use an upstream T3 desktop or CLI update to
-silence a d4research version warning.
+## Troubleshooting
 
-See [Install and First Run](./install.md), [Remote Access](./remote-access.md), and
-[Troubleshooting](./troubleshooting.md).
+- **Version mismatch**: Update whichever side (app or server) the connection notice names. Do not use an upstream T3 desktop or CLI update to silence a d4research version warning.
+- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the T3 home directory.
+- **macOS Alpha → Beta**: Open `/Applications/d4research (Beta).app` manually and re-pin it to the Dock.
+- **Desktop won't start**: Use the recovery window's **Update** button, install the linked last-working version, or **Copy details** for a bug report.

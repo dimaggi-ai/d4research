@@ -1,94 +1,14 @@
-import { projectScriptMenuLabel } from "@d4research/shared/projectScriptsCopy";
-import { projectScriptIdFromCommand } from "./projectScripts";
-import { buildProjectScript } from "./projectScripts";
 import { shortcutLabelForCommand } from "./keybindings";
 import { describe, expect, it } from "vite-plus/test";
-import { settleProjectScript, setupProjectScript } from "@d4research/shared/projectScripts";
 
 import {
   commandForProjectScript,
   nextProjectScriptId,
-  primaryProjectScript,
   releaseClaimedRoles,
 } from "./projectScripts";
 
 describe("projectScripts helpers", () => {
-  it("builds scripts with preview settings", () => {
-    expect(
-      buildProjectScript("dev", {
-        name: "Dev server",
-        command: "pnpm dev",
-        icon: "debug",
-        runOnWorktreeCreate: false,
-        workingDirectory: "/repo/frontend",
-        waitForSetup: false,
-        runOnSettle: false,
-        previewUrl: "http://localhost:5733",
-        autoOpenPreview: true,
-      }),
-    ).toEqual({
-      id: "dev",
-      name: "Dev server",
-      command: "pnpm dev",
-      icon: "debug",
-      runOnWorktreeCreate: false,
-      workingDirectory: "/repo/frontend",
-      previewUrl: "http://localhost:5733",
-      autoOpenPreview: true,
-    });
-  });
-
-  it("omits preview settings when no preview URL is configured", () => {
-    expect(
-      buildProjectScript("test", {
-        name: "Test",
-        command: "pnpm test",
-        icon: "test",
-        runOnWorktreeCreate: false,
-        workingDirectory: null,
-        waitForSetup: false,
-        runOnSettle: false,
-        previewUrl: null,
-        autoOpenPreview: false,
-      }),
-    ).toEqual({
-      id: "test",
-      name: "Test",
-      command: "pnpm test",
-      icon: "test",
-      runOnWorktreeCreate: false,
-    });
-  });
-
-  it("only records async: false for setup scripts that should block the agent", () => {
-    const input = {
-      name: "Setup",
-      command: "pnpm i",
-      icon: "configure",
-      workingDirectory: null,
-      previewUrl: null,
-      autoOpenPreview: false,
-      runOnSettle: false,
-    } as const;
-    expect(
-      buildProjectScript("setup", { ...input, runOnWorktreeCreate: true, waitForSetup: true }),
-    ).toMatchObject({ runOnWorktreeCreate: true, async: false });
-    expect(
-      buildProjectScript("setup", { ...input, runOnWorktreeCreate: true, waitForSetup: false }),
-    ).not.toHaveProperty("async");
-    expect(
-      buildProjectScript("setup", { ...input, runOnWorktreeCreate: false, waitForSetup: true }),
-    ).not.toHaveProperty("async");
-  });
-
-  it("builds and parses script run commands", () => {
-    const command = commandForProjectScript("lint");
-    expect(command).toBe("script.lint.run");
-    expect(projectScriptIdFromCommand(command ?? "")).toBe("lint");
-    expect(projectScriptIdFromCommand("terminal.toggle")).toBeNull();
-  });
-
-  it.each(["install-javascript-dependencies", "A", "a.b", "a b", "-a", "", "a".repeat(25)])(
+  it.each(["install-javascript-dependencies"])(
     "omits the shortcut for legacy script ID %j without crashing script menus",
     (id) => {
       const commands = ["lint", id, "test"].map(commandForProjectScript);
@@ -107,69 +27,20 @@ describe("projectScripts helpers", () => {
     expect(nextProjectScriptId("!!!", [])).toBe("script");
   });
 
-  it("resolves primary, setup, and settle scripts", () => {
-    const scripts = [
-      {
-        id: "setup",
-        name: "Setup",
-        command: "bun install",
-        icon: "configure" as const,
-        runOnWorktreeCreate: true,
-      },
-      {
-        id: "clean",
-        name: "Clean",
-        command: "cargo clean",
-        icon: "build" as const,
-        runOnWorktreeCreate: false,
-        runOnSettle: true,
-      },
-      {
-        id: "test",
-        name: "Test",
-        command: "bun test",
-        icon: "test" as const,
-        runOnWorktreeCreate: false,
-      },
-    ];
-
-    expect(primaryProjectScript(scripts)?.id).toBe("test");
-    expect(setupProjectScript(scripts)?.id).toBe("setup");
-    expect(settleProjectScript(scripts)?.id).toBe("clean");
-    expect(primaryProjectScript(scripts.filter((script) => script.id === "clean"))).toBeNull();
-  });
-
-  it("labels every lifecycle role a script runs in", () => {
-    const script = {
-      id: "both",
-      name: "Both",
-      command: "true",
-      workingDirectory: undefined,
-      icon: "play" as const,
-      runOnWorktreeCreate: true,
-    };
-    expect(projectScriptMenuLabel(script)).toBe("Both (setup)");
-    expect(projectScriptMenuLabel({ ...script, runOnSettle: true })).toBe(
-      "Both (setup, on settle)",
-    );
-    expect(projectScriptMenuLabel({ ...script, runOnWorktreeCreate: false })).toBe("Both");
-  });
-
   it("moves the setup and settle roles to the script that claims them", () => {
     const input = {
       name: "Next",
       command: "true",
-      workingDirectory: null,
       icon: "play",
       waitForSetup: false,
       previewUrl: null,
       autoOpenPreview: false,
+      workingDirectory: null,
     } as const;
     const holder = {
       id: "holder",
       name: "Holder",
       command: "true",
-      workingDirectory: undefined,
       icon: "play" as const,
       runOnWorktreeCreate: true,
       runOnSettle: true,

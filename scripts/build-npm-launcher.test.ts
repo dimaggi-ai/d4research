@@ -137,7 +137,7 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         // Nothing for npm to resolve, so nothing that can lag behind the launcher.
         assert.isUndefined(manifest.dependencies);
         assert.isUndefined(manifest.optionalDependencies);
-        assert.equal(npmReleaseDatabaseMigration(manifest), 95);
+        assert.equal(npmReleaseDatabaseMigration(manifest), 150);
 
         const installed = path.join(root, "installed");
         yield* fs.makeDirectory(installed);
@@ -463,7 +463,7 @@ console.log(process.pid, provider.pid);
 
         const launcher = NodeChildProcess.spawn(
           process.execPath,
-          [path.join(installed, "package/bin/t3.mjs"), "serve"],
+          [path.join(installed, "package/bin/d4research.mjs"), "serve"],
           { cwd: root, env: { PATH: hostPath, T3CODE_HOME: home }, stdio: "pipe" },
         );
         let pids: Array<number> = [];

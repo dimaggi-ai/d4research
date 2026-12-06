@@ -1,5 +1,6 @@
 import type { EnvironmentId, ProjectId } from "@d4research/contracts";
 import { useState } from "react";
+import { readLocalApi } from "../../localApi";
 import { projectMemory } from "../../state/projectMemory";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -24,7 +25,6 @@ export function ProjectMemorySettings({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   return (
     <section className="space-y-3 rounded-lg border border-border p-4">
       <h3 className="text-sm font-medium">Project notes and memory</h3>
@@ -64,9 +64,10 @@ export function ProjectMemorySettings({
                   setDraft({ name, description, content });
                   setEditing(true);
                 } else setError("Could not read memory.");
-              } finally {
-                setBusy(false);
+              } catch {
+                setError("Could not read memory.");
               }
+              setBusy(false);
             }}
           >
             Edit
@@ -75,43 +76,32 @@ export function ProjectMemorySettings({
             size="xs"
             variant="ghost"
             disabled={busy}
-            onClick={() => setConfirmDelete(memory.name)}
-          >
-            Delete
-          </Button>
-        </div>
-      ))}
-      {confirmDelete && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span>Delete {confirmDelete}?</span>
-          <Button
-            size="xs"
-            disabled={busy}
             onClick={async () => {
+              const confirmed = await readLocalApi()?.dialogs.confirm(`Delete ${memory.name}?`, {
+                variant: "destructive",
+              });
+              if (!confirmed) return;
               setBusy(true);
               setError(null);
               try {
                 const result = await remove({
                   environmentId,
-                  input: { projectId, name: confirmDelete },
+                  input: { projectId, name: memory.name },
                 });
                 if (result._tag === "Success") {
-                  if (draft?.name === confirmDelete) setDraft(null);
-                  setConfirmDelete(null);
+                  if (draft?.name === memory.name) setDraft(null);
                   query.refresh();
                 } else setError("Could not delete memory.");
-              } finally {
-                setBusy(false);
+              } catch {
+                setError("Could not delete memory.");
               }
+              setBusy(false);
             }}
           >
             Delete
           </Button>
-          <Button size="xs" variant="ghost" onClick={() => setConfirmDelete(null)}>
-            Cancel
-          </Button>
         </div>
-      )}
+      ))}
       {draft ? (
         <form
           className="space-y-2"
@@ -129,9 +119,10 @@ export function ProjectMemorySettings({
                 setDraft(null);
                 query.refresh();
               } else setError("Could not save memory.");
-            } finally {
-              setBusy(false);
+            } catch {
+              setError("Could not save memory.");
             }
+            setBusy(false);
           }}
         >
           <label className="block text-xs">

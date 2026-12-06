@@ -73,7 +73,10 @@ describe("workspace connection status", () => {
   });
 
   it("shows shell catch-up while cached threads remain visible", () => {
-    const state = workspaceState({ hasPendingShellSnapshot: true });
+    const state = workspaceState({
+      hasPendingShellSnapshot: true,
+      hasSyncingConnectedEnvironment: true,
+    });
 
     expect(workspaceConnectionStatusPresentation(state)).toEqual({
       label: "Syncing threads...",
@@ -85,6 +88,7 @@ describe("workspace connection status", () => {
     const state = workspaceState({
       hasLoadedShellSnapshot: false,
       hasPendingShellSnapshot: true,
+      hasSyncingConnectedEnvironment: true,
     });
 
     expect(workspaceConnectionStatusPresentation(state)).toEqual({

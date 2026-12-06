@@ -3,7 +3,11 @@ import { sshServerUpdateTarget } from "~/state/bundledServerUpdate.logic";
 import { useBundledServerRuntime } from "~/state/desktopUpdate";
 import { msg, useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
+import { connectionErrorText } from "@d4research/client-runtime/connection";
 import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts";
+import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@d4research/shared/cliRelease";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { Atom } from "effect/reactivity";
 
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
@@ -11,6 +15,7 @@ import { isElectron } from "~/env";
 import { useEnvironments } from "~/state/environments";
 import { isNpmReleasePublished } from "~/state/npmRelease";
 import { environmentIdsKey } from "~/state/environmentAtomList";
+import { npmReleaseAtom } from "~/state/npmRelease";
 import { environmentUpdateStatesAtom, serverEnvironment } from "~/state/server";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -25,6 +30,7 @@ import {
   collectServerUpdateTargets,
   collectUpdateEverythingResult,
   describeUpdateEverything,
+  resolveFleetTargetVersion,
   runUpdateEverything,
   type UpdateRunMachine,
 } from "./updateEverything.logic";
@@ -53,12 +59,18 @@ export function isHostedByThisApp(
 
 export type ReportLocalUpdateError = (title: string, description: string) => void;
 
-/** `channelSwitch` makes the run move the fleet to that release's track instead of updating it. */
+const noRegistryLookupAtom = Atom.make(AsyncResult.initial<null>());
+
+/**
+ * `channelSwitch` makes the run move the fleet to that release's track instead of updating it.
+ * `lookUpNewest` asks the registry for the newest release while the confirm dialog is open, so
+ * servers get the build this app's download will resolve, not the one its last check found.
+ */
 export function useUpdateEverything(
   localUpdateVersion: string | null,
   channelSwitch?: ChannelSwitchRelease,
+  lookUpNewest = false,
 ) {
-  const targetVersion = localUpdateVersion ?? APP_VERSION;
   const bundledRuntime = useBundledServerRuntime();
   const { environments } = useEnvironments();
   const resolve = useMessages();
@@ -70,11 +82,28 @@ export function useUpdateEverything(
     label: environment.label,
     serverConfig: environment.serverConfig,
     connected: environment.connection.phase === "connected",
+    connectionError: connectionErrorText(environment.connection, resolve),
+    turnedOff: !environment.entry.enabled,
     hostedByThisApp: isHostedByThisApp(environment),
     sshTarget: sshServerUpdateTarget(environment.entry),
     canMaintain: canUpdateServer(sessionStates[index]!),
     updateState: updateStates[index]!,
   }));
+  // Servers follow the registry only when this app updates in the same run, so they never move
+  // ahead of it. Preview builds have no registry track. A managed fleet can install from an update
+  // mirror that trails the registry, so it keeps the version this app found.
+  const registry = useAtomValue(
+    lookUpNewest &&
+      localUpdateVersion !== null &&
+      cliReleaseChannelOf(APP_VERSION) !== "preview" &&
+      machines.every((machine) => machine.serverConfig?.managedPolicy === undefined)
+      ? npmReleaseAtom(desktopUpdateChannelOf(APP_VERSION))
+      : noRegistryLookupAtom,
+  );
+  const targetVersion = resolveFleetTargetVersion(
+    localUpdateVersion ?? APP_VERSION,
+    AsyncResult.isSuccess(registry) ? (registry.value?.version ?? null) : null,
+  );
   const {
     targets: servers,
     skipped,
@@ -89,6 +118,7 @@ export function useUpdateEverything(
         resolve,
       );
   const needsNpm = waitForNpm.length > 0;
+  // Track-only hosts save a setting and restart nothing, so they are neither listed nor counted.
   const moving = servers.filter((server) => server.trackOnly !== true);
   const restarts = collectRestartingMachines(machines, moving, localUpdateVersion !== null);
   const providerUpdates = useProviderUpdates();
@@ -117,6 +147,7 @@ export function useUpdateEverything(
 
   return {
     hasUpdates: servers.length > 0 || providers.machines.length > 0,
+    machines,
     ...view,
     restarts,
     run: async ({

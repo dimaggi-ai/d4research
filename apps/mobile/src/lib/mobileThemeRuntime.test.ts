@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+vi.mock("react-native", () => ({ Platform: { OS: "ios", select: <T>(v: { ios?: T }) => v.ios } }));
 
 import {
   createMobileThemeRuntimeOperations,
@@ -8,6 +10,8 @@ import {
 
 const initialState: MobileThemeRuntimeState = {
   baseFontSize: 16,
+  fontId: "system",
+  monoFontId: "system",
   themeAppearance: "light",
   themeMode: "system",
 };

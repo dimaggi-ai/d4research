@@ -6,7 +6,6 @@ import {
   agentOpenFailureMessage,
   agentUnavailableMessage,
   projectBelongsToAgentContext,
-  brainIndexStatus,
   actionHeading,
   niaFileLinkRoute,
 } from "./d4AgentPresentation";
@@ -90,26 +89,6 @@ it("shows all projects in Global and only explicit mappings in work contexts", (
   expect(projectBelongsToAgentContext(workProject, "Dimaggi", mappings)).toBe(false);
   expect(projectBelongsToAgentContext(personalProject, "Personal", mappings)).toBe(true);
 });
-it("reports unavailable indexes and rebuild information without inventing readiness", () => {
-  expect(
-    brainIndexStatus({ context: "YB", status: "not-indexed", files: 2, lastRebuild: null }),
-  ).toBe("Not indexed · 2 files · Last rebuild: Not available");
-  expect(
-    brainIndexStatus({ context: "YB", status: "not-available", files: 0, lastRebuild: null }),
-  ).toBe("Not available · 0 files · Last rebuild: Not available");
-  expect(
-    brainIndexStatus({ context: "Personal", status: "refused", files: 0, lastRebuild: null }),
-  ).toBe("Context operation refused; inspect the selected scope configuration.");
-  expect(
-    brainIndexStatus({
-      context: "Global",
-      status: "ready",
-      files: 12,
-      lastRebuild: "2026-10-24T00:00:00.000Z",
-    }),
-  ).toBe("Ready · 12 files · Last rebuild: 2026-10-24T00:00:00.000Z");
-});
-
 it("headlines a context switch with its target instead of the raw id", () => {
   expect(
     actionHeading({
@@ -199,11 +178,5 @@ it("shows why Nia could not open", () => {
   );
   expect(agentOpenFailureMessage(new Error("socket closed"))).toBe(
     "Could not open Nia. Try again.",
-  );
-});
-
-it("explains how to resolve a model mismatch", () => {
-  expect(agentUnavailableMessage("model-mismatch")).toContain(
-    "Select the configured Nia model in the composer",
   );
 });

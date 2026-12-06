@@ -1,3 +1,4 @@
+import { apnsCommand } from "./cli/apns.ts";
 import { doctorCommand } from "./cli/doctor.ts";
 import { policyCommand } from "./cli/policy.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -20,6 +21,7 @@ import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outb
 import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
 import { threadCommand } from "./cli/thread.ts";
+import { workflowCommand } from "./cli/workflow.ts";
 import { runDefaultServerCommand, serveCommand, startCommand } from "./cli/server.ts";
 import { updateCommand } from "./cli/update.ts";
 import {
@@ -59,11 +61,13 @@ export const makeCli = () =>
       serveCommand,
       appCommand,
       pairCommand,
+      apnsCommand,
       authCommand,
       environmentCommand,
       browserCommand,
       projectCommand,
       threadCommand,
+      workflowCommand,
       upCommand,
       statusCommand,
       serviceCommand,

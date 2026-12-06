@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
   remove: vi.fn(),
   refresh: vi.fn(),
+  confirm: vi.fn(),
   entries: [] as Array<{ name: string; description: string; updatedAt: string }>,
 }));
 vi.mock("../../state/projectMemory", () => ({
@@ -20,6 +21,9 @@ vi.mock("../../state/query", () => ({
     isPending: false,
     refresh: state.refresh,
   }),
+}));
+vi.mock("../../localApi", () => ({
+  readLocalApi: () => ({ dialogs: { confirm: state.confirm } }),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: (command: unknown) => command }));
 import { ProjectMemorySettings } from "./ProjectMemorySettings";
@@ -78,13 +82,13 @@ it("requires confirmation before deleting a memory", async () => {
   const { screenPromise } = setup();
   state.entries = [{ name: "hosts", description: "Before deployment", updatedAt: "today" }];
   await using screen = await screenPromise();
+  state.confirm.mockResolvedValue(false);
   await click(screen, "Delete");
+  expect(state.confirm).toHaveBeenCalledWith("Delete hosts?", { variant: "destructive" });
   expect(state.remove).not.toHaveBeenCalled();
-  await click(screen, "Cancel");
-  expect(state.remove).not.toHaveBeenCalled();
-  await click(screen, "Delete");
+  state.confirm.mockResolvedValue(true);
   state.remove.mockResolvedValue({ _tag: "Success" });
-  await click(screen, "Delete", 1);
+  await click(screen, "Delete");
   expect(state.remove).toHaveBeenCalledWith({ environmentId, input: { projectId, name: "hosts" } });
   expect(state.refresh).toHaveBeenCalledOnce();
 });

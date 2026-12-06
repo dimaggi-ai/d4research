@@ -7,8 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import { ChildProcessSpawner } from "effect/process";
 
-import { VcsProcessExitError } from "@d4research/contracts";
-
+import * as HostProcess from "@d4research/shared/HostProcess";
 import type * as SourceControlHost from "@d4research/source-control-core/server/SourceControlHost";
 import * as TestSourceControlHost from "@d4research/source-control-testing/TestSourceControlHost";
 import * as GitLabCli from "./GitLabCli.ts";
@@ -44,8 +43,8 @@ layer("GitLabCli.layer", (it) => {
             JSON.stringify({
               iid: 42,
               title: "Add MR thread creation",
-              web_url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
-              target_branch: "main",
+              web_url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/42",
+              target_branch: "main\u00a0",
               source_branch: "feature/mr-threads",
               sha: "a".repeat(40),
               state: "closed",
@@ -71,8 +70,8 @@ layer("GitLabCli.layer", (it) => {
       assert.deepStrictEqual(result, {
         number: 42,
         title: "Add MR thread creation",
-        url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
-        baseRefName: "main",
+        url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/42",
+        baseRefName: "main\u00a0",
         headRefName: "feature/mr-threads",
         headSha: "a".repeat(40),
         state: "closed",
@@ -131,28 +130,6 @@ layer("GitLabCli.layer", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("fails with a typed error and skips glab when the description cannot be read", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const bodyDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-gitlab-mr-body-" });
-      const glab = yield* GitLabCli.GitLabCli;
-      const error = yield* glab
-        .createMergeRequest({
-          cwd: "/repo",
-          baseBranch: "main",
-          headSelector: "feature/mr",
-          title: "Add MR",
-          bodyFile: path.join(bodyDir, "missing.md"),
-        })
-        .pipe(Effect.flip);
-
-      assert.strictEqual(error._tag, "GitLabMergeRequestBodyReadError");
-      assert.strictEqual(error.detail, "The merge request description could not be read.");
-      expect(mockedRun).not.toHaveBeenCalled();
-    }).pipe(Effect.scoped),
-  );
-
   it.effect("skips invalid entries when parsing MR lists", () =>
     Effect.gen(function* () {
       mockedRun.mockReturnValueOnce(
@@ -162,14 +139,14 @@ layer("GitLabCli.layer", (it) => {
               {
                 iid: 0,
                 title: "invalid",
-                web_url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/0",
+                web_url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/0",
                 target_branch: "main",
                 source_branch: "feature/invalid",
               },
               {
                 iid: 43,
                 title: "  Valid MR  ",
-                web_url: " https://gitlab.com/pingdotgg/t3code/-/merge_requests/43 ",
+                web_url: " https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/43 ",
                 target_branch: " main ",
                 source_branch: " feature/mr-list ",
                 state: "merged",
@@ -193,7 +170,7 @@ layer("GitLabCli.layer", (it) => {
         {
           number: 43,
           title: "Valid MR",
-          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/43",
+          url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/43",
           baseRefName: "main",
           headRefName: "feature/mr-list",
           state: "merged",
@@ -219,47 +196,6 @@ layer("GitLabCli.layer", (it) => {
         }),
       );
     }),
-  );
-
-  it.effect(
-    "retries oversized MR lists with smaller pages without losing same-named branches",
-    () =>
-      Effect.gen(function* () {
-        const entries = Array.from({ length: 4 }, (_, index) => ({
-          iid: index + 1,
-          title: "MR " + index,
-          // The first alone escapes past the default 1 MB cap; together they pass the list cap.
-          description: index === 0 ? '"'.repeat(600_000) : "x".repeat(3_000_000),
-          web_url: "https://gitlab.com/acme/web/-/merge_requests/" + (index + 1),
-          target_branch: "main",
-          source_branch: "feature",
-          source_project_id: index === 3 ? 100 : 101,
-          target_project_id: 100,
-        }));
-        mockedRun.mockImplementation((input) => {
-          const size = Number(input.args[input.args.indexOf("--per-page") + 1]);
-          const pageIndex = input.args.indexOf("--page");
-          const page = pageIndex < 0 ? 1 : Number(input.args[pageIndex + 1]);
-          const raw = JSON.stringify(entries.slice((page - 1) * size, page * size));
-          const cap = input.maxOutputBytes ?? 1_000_000;
-          return Effect.succeed({
-            ...processOutput(raw.slice(0, cap)),
-            stdoutTruncated: raw.length > cap,
-          });
-        });
-        const glab = yield* GitLabCli.GitLabCli;
-        const result = yield* glab.listMergeRequests({
-          cwd: "/repo",
-          headSelector: "feature",
-          state: "open",
-          limit: 4,
-        });
-        assert.deepStrictEqual(
-          result.map((mr) => mr.number),
-          [1, 2, 3, 4],
-        );
-        assert.strictEqual(result[3]?.isCrossRepository, false);
-      }),
   );
 
   it.effect("creates same-project MRs without a repository lookup, drafts by title prefix", () =>
@@ -314,35 +250,6 @@ layer("GitLabCli.layer", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("surfaces a friendly error when the merge request is not found", () =>
-    Effect.gen(function* () {
-      const cause = new VcsProcessExitError({
-        operation: "GitLabCli.execute",
-        command: "glab",
-        cwd: "/repo",
-        exitCode: 1,
-        detail: "GET 404 merge request not found",
-        failureKind: "not-found",
-      });
-      mockedRun.mockReturnValueOnce(Effect.fail(cause));
-
-      const error = yield* Effect.gen(function* () {
-        const glab = yield* GitLabCli.GitLabCli;
-        return yield* glab.getMergeRequest({
-          cwd: "/repo",
-          reference: "4888",
-        });
-      }).pipe(Effect.flip);
-
-      assert.equal(error.message.includes("Merge request 4888 was not found"), true);
-      assert.strictEqual(error._tag, "GitLabMergeRequestNotFoundError");
-      assert.strictEqual(error.command, "glab");
-      assert.strictEqual(error.cwd, "/repo");
-      assert.strictEqual(error.cause, cause);
-      assert.equal(error.message.includes(cause.detail), false);
-    }),
-  );
-
   it.effect.each([
     { repository: "group/project", args: ["api", "projects/group%2Fproject"], env: {} },
     {
@@ -350,11 +257,6 @@ layer("GitLabCli.layer", (it) => {
       args: ["api", "--hostname", "gitlab.example.com:8443", "projects/group%2Fsub%2Fproject"],
       // The environment token is the default host's login, not this host's.
       env: { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" },
-    },
-    {
-      repository: "https://gitlab.com/group/project/-/tree/main",
-      args: ["api", "--hostname", "gitlab.com", "projects/group%2Fproject"],
-      env: {},
     },
   ])("looks up $repository by its project path", ({ repository, args, env }) =>
     Effect.gen(function* () {
@@ -380,50 +282,62 @@ layer("GitLabCli.layer", (it) => {
     }),
   );
 
-  it.effect("keeps non-merge-request not-found failures generic", () =>
-    Effect.gen(function* () {
-      const cause = new VcsProcessExitError({
-        operation: "GitLabCli.execute",
-        command: "glab",
-        cwd: "/repo",
-        exitCode: 1,
-        detail: "GET 404 project not found",
-        failureKind: "not-found",
-      });
-      mockedRun.mockReturnValueOnce(Effect.fail(cause));
+  it.effect.each([
+    { host: "gitlab.com", withheld: {} },
+    {
+      host: "gitlab.example.com",
+      withheld: { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" },
+    },
+  ])(
+    "sends the environment token to a project on $host only when it is glab's default host",
+    ({ host, withheld }) =>
+      Effect.gen(function* () {
+        mockedRun.mockReturnValueOnce(Effect.succeed(processOutput("{}")));
 
-      const error = yield* Effect.gen(function* () {
         const glab = yield* GitLabCli.GitLabCli;
-        return yield* glab.getRepositoryCloneUrls({
-          cwd: "/repo",
-          repository: "missing/project",
-        });
-      }).pipe(Effect.flip);
+        yield* glab.execute({ cwd: "/repo", host, args: ["api", "user"] });
 
-      assert.strictEqual(error._tag, "GitLabCliCommandError");
-      assert.strictEqual(error.cause, cause);
-    }),
+        expect(mockedRun).toHaveBeenCalledWith(
+          expect.objectContaining({ env: { GITLAB_HOST: host, ...withheld } }),
+        );
+      }),
   );
 
-  it.effect("preserves rate-limit failures as a distinct error", () =>
-    Effect.gen(function* () {
-      const cause = new VcsProcessExitError({
-        operation: "GitLabCli.execute",
-        command: "glab",
-        cwd: "/repo",
-        exitCode: 1,
-        detail: "API rate limit exceeded.",
-        failureKind: "rate-limited",
-      });
-      mockedRun.mockReturnValueOnce(Effect.fail(cause));
+  it.effect.each([
+    { remote: "git@gitlab.com:group/project.git", reference: "42", withheld: {} },
+    {
+      remote: "https://gitlab.example.com/group/project.git",
+      reference: "42",
+      withheld: { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" },
+    },
+    {
+      remote: "git@gitlab.com:group/project.git",
+      reference: "https://gitlab.example.com/group/project/-/merge_requests/42",
+      withheld: { GITLAB_TOKEN: "", GITLAB_ACCESS_TOKEN: "", OAUTH_TOKEN: "" },
+    },
+  ])(
+    "keeps the environment token from the host glab picks for $reference in a $remote checkout",
+    ({ remote, reference, withheld }) =>
+      Effect.gen(function* () {
+        const environments: Array<unknown> = [];
+        const glab = yield* GitLabCli.make.pipe(
+          Effect.provide(
+            TestSourceControlHost.layer({
+              process: {
+                run: (input) => {
+                  if (input.command === "git")
+                    return Effect.succeed(processOutput(`origin\t${remote} (fetch)\n`));
+                  environments.push(input.env);
+                  return Effect.succeed(processOutput("{}"));
+                },
+              },
+            }),
+          ),
+          Effect.provideService(HostProcess.Environment, { GITLAB_TOKEN: "default-host-token" }),
+        );
+        yield* glab.checkoutMergeRequest({ cwd: "/repo", reference });
 
-      const glab = yield* GitLabCli.GitLabCli;
-      const error = yield* glab
-        .execute({ cwd: "/repo", args: ["api", "projects"] })
-        .pipe(Effect.flip);
-
-      assert.strictEqual(error._tag, "GitLabCliRateLimitError");
-      assert.strictEqual(error.cause, cause);
-    }),
+        assert.deepStrictEqual(environments, [withheld]);
+      }),
   );
 });

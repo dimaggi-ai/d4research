@@ -1,4 +1,5 @@
 import { D4AgentError, type ModelSelection, type ServerProvider } from "@d4research/contracts";
+import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as Schema from "effect/Schema";
 
 const isD4AgentError = Schema.is(D4AgentError);
@@ -8,13 +9,10 @@ function providerQuotaExhausted(
   selection: ModelSelection | null,
 ) {
   const provider = providers.find((entry) => entry.instanceId === selection?.instanceId);
-  return (
-    provider?.usageLimits?.windows.some(
-      (window) =>
-        window.usedPercent >= 100 &&
-        (window.resetsAt === undefined || Date.parse(window.resetsAt) > Date.now()),
-    ) === true
-  );
+  // Model-scoped: an exhausted OpenCode Go window does not make a local model out of quota.
+  return provider !== undefined && selection !== null
+    ? exhaustedUsageWindow(provider, Date.now(), selection.model) !== undefined
+    : false;
 }
 
 export function d4AgentTaskFailureMessage(input: {

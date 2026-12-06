@@ -2,6 +2,8 @@ import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Dialog from "./Dialog";
 import { useIsFocused } from "@react-navigation/native";
 import { requireNativeModule } from "expo";
+import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-react-native";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { Keyboard } from "react-native";
@@ -9,6 +11,7 @@ import { Keyboard } from "react-native";
 import { m } from "../../i18n/messages";
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import { fullscreenVideoClosed, fullscreenVideoOpened } from "../../lib/videoAudioSession";
+import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { mediaVideoPreviewUri, type VideoPreviewSource } from "../../lib/videoPreviewSource";
 import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
 import { usePreparedConnection } from "../../state/session";
@@ -125,6 +128,8 @@ function NativeVideoPreview(props: {
 export function VideoPreviewModal(props: {
   readonly source: VideoPreviewSource | null;
   readonly onRequestClose: () => void;
+  /** Android only: iOS plays in AVKit, which has no app actions. */
+  readonly onAttachFile?: AttachPreviewFile | undefined;
 }) {
   const isFocused = useIsFocused();
   const hasSource = props.source !== null;

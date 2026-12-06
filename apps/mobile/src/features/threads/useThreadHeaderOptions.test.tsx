@@ -28,12 +28,20 @@ vi.mock("@react-navigation/native", () => {
 vi.mock("../../components/ui/ScreenHeaderButton", () => ({
   ScreenHeaderButton: "ScreenHeaderButton",
 }));
-vi.mock("../layout/workspace/useAndroidWorkspaceNavigation", () => ({
+vi.mock("../workspace/useAndroidWorkspaceNavigation", () => ({
   useWorkspaceBackNavigation: () => () => {},
 }));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => () => {} }));
 
-vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
+vi.mock("../../state/session", () => ({
+  useEnvironmentScope: () => true,
+  readEnvironmentScope: () => true,
+}));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
+vi.mock("../../state/server", () => ({ serverEnvironment: { configValueAtom: () => ({}) } }));
+vi.mock("../../state/shell", () => ({ shellEnvironment: { openInEditor: {} } }));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
 vi.mock("../../components/ui/AppBar", () => ({
   AppBar: (props: import("../../components/ui/AppBar.types").AppBarProps) => {
     harness.renderedMenus = props.menus ?? [];
@@ -115,6 +123,7 @@ function Header(props: { readonly gitStatus: VcsStatusResult | null; readonly ti
         onRunProjectScript: async () => {},
       }}
       hasThreadCwd
+      cwd={null}
       inspectorMode={null}
       onOpenFilesInspector={() => {}}
     />
@@ -122,7 +131,10 @@ function Header(props: { readonly gitStatus: VcsStatusResult | null; readonly ti
 }
 
 function renderedGitMenuItems() {
-  return harness.renderedMenus.find((menu) => menu.title === "Git controls")?.items ?? [];
+  const gitMenu = harness.renderedMenus
+    .flatMap((menu) => menu.items)
+    .find((item) => item.id === "git-menu");
+  return gitMenu && "items" in gitMenu ? gitMenu.items : [];
 }
 
 function renderedGitStatusDescription() {

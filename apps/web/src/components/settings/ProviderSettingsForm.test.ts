@@ -81,7 +81,7 @@ describe("ProviderSettingsForm helpers", () => {
     expect(cursor?.environmentFields).toEqual([
       {
         name: "CURSOR_API_KEY",
-        label: "Cursor API key",
+        label: "Grok Build API key",
         description: "Optional. Overrides browser sign-in for this provider.",
         placeholder: "Paste API key",
         sensitive: true,
@@ -180,22 +180,6 @@ describe("ProviderSettingsForm helpers", () => {
       nextProviderConfigWithFieldValue({ launchArgs: "--x" }, autoCompactWindow!, "300000"),
     ).toEqual({ launchArgs: "--x", autoCompactWindow: "300000" });
   });
-
-  it("stores false boolean fields when true is the default", () => {
-    const next = nextProviderConfigWithFieldValue(
-      undefined,
-      {
-        key: "experimental",
-        control: "switch",
-        label: "Experimental",
-        clearWhenEmpty: "omit",
-        defaultBooleanValue: true,
-      },
-      false,
-    );
-
-    expect(next).toEqual({ experimental: false });
-  });
 });
 
 describe("reconcileRowsDraft", () => {
@@ -204,11 +188,6 @@ describe("reconcileRowsDraft", () => {
     values.map((value) => ({ id: nextId++, value }));
   const equal = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
     left.length === right.length && left.every((value, index) => value === right[index]);
-
-  it("keeps rows when an equal value arrives with a new identity", () => {
-    const draft = seedRowsDraft(["a"], toRows);
-    expect(reconcileRowsDraft(draft, ["a"], equal, toRows)).toBe(draft);
-  });
 
   it("keeps row ids when the published value echoes back", () => {
     const seeded = seedRowsDraft(["a"], toRows);

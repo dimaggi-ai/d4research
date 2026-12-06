@@ -1,8 +1,9 @@
 import type { ScopedThreadRef } from "@d4research/contracts";
+import { joinPath } from "@d4research/shared/fileLinks";
 import {
   isAbsolutePath,
   isWindowsAbsolutePath,
-  normalizeProjectPathForComparison,
+  normalizeFileMetadataPath,
   workspaceRelativeFilePath,
 } from "@d4research/shared/path";
 
@@ -42,8 +43,8 @@ function repositoryRelativeWorkspaceSegments(
 ): ReadonlyArray<string> | null {
   if (!workspaceRoot || !repositoryRoot) return null;
 
-  const normalizedWorkspaceRoot = normalizeProjectPathForComparison(workspaceRoot);
-  const normalizedRepositoryRoot = normalizeProjectPathForComparison(repositoryRoot);
+  const normalizedWorkspaceRoot = normalizeFileMetadataPath(workspaceRoot);
+  const normalizedRepositoryRoot = normalizeFileMetadataPath(repositoryRoot);
   if (normalizedWorkspaceRoot === normalizedRepositoryRoot) return [];
 
   const separator = isWindowsAbsolutePath(normalizedRepositoryRoot) ? "\\" : "/";
@@ -96,6 +97,10 @@ export function resolveDiffPathForWorkspace(input: {
   return relativeSegments.length > 0 ? relativeSegments.join("/") : null;
 }
 
+export function joinDiffFilePath(cwd: string, relativePath: string): string {
+  return joinPath(cwd, relativePath, isWindowsAbsolutePath(cwd) ? "\\" : "/");
+}
+
 export function openDiffFilePrimaryAction({
   threadRef,
   filePath,
@@ -117,5 +122,5 @@ export function openDiffFilePrimaryAction({
     return;
   }
 
-  openInEditor(activeCwd ? resolvePathLinkTarget(workspaceFilePath, activeCwd) : workspaceFilePath);
+  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath);
 }

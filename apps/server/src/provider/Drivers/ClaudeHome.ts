@@ -8,6 +8,7 @@ import { mergeProviderInstanceEnvironment } from "@d4research/provider-core/serv
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as HostProcess from "@d4research/shared/HostProcess";
 
+import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
 
 type ClaudeEnvironmentConfig = Pick<ClaudeSettings, "configDir" | "homePath">;
@@ -77,7 +78,7 @@ const CLAUDE_HOST_SESSION_VARIABLES = [
  * Claude Code reads its entrypoint from the process env, not its settings `env`, so T3 Code applies that override itself.
  */
 export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnvironment")(function* (
-  config: Pick<ClaudeSettings, "homePath"> & Partial<Pick<ClaudeSettings, "configDir">>,
+  config: Pick<ClaudeSettings, "homePath" | "enabled"> & Partial<Pick<ClaudeSettings, "configDir">>,
   instanceEnvironment: ProviderInstanceEnvironment | undefined,
   hostEnvironment: NodeJS.ProcessEnv,
 ) {
@@ -90,6 +91,8 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
   // an Electron app they start (T3 Code itself, VS Code) would run as Node and exit.
   delete baseEnvironment.ELECTRON_RUN_AS_NODE;
   const environment = yield* mergeProviderInstanceEnvironment(instanceEnvironment, baseEnvironment);
+  // A turned-off Claude never runs, so its settings stay unread.
+  if (!config.enabled) return environment;
   const claudeEnvironment = yield* makeClaudeEnvironment(
     { ...config, configDir: config.configDir ?? "" },
     environment,
@@ -122,7 +125,7 @@ const mainCheckoutRoot = Effect.fnUntraced(function* (checkout: string) {
   const path = yield* Path.Path;
   return yield* fileSystem.readFileString(path.join(checkout, ".git")).pipe(
     Effect.flatMap((pointer) => {
-      const gitDir = /^gitdir:\s*(.+)$/m.exec(pointer)?.[1]?.trim();
+      const gitDir = parseGitfileTarget(pointer);
       if (gitDir === undefined) return Effect.succeed(checkout);
       const worktreeGitDir = path.resolve(checkout, gitDir);
       return fileSystem.readFileString(path.join(worktreeGitDir, "commondir")).pipe(
@@ -161,13 +164,19 @@ export const makeClaudeContinuationGroupKey = Effect.fn("makeClaudeContinuationG
   function* (
     config: ClaudeEnvironmentConfig,
     environment?: NodeJS.ProcessEnv,
-  ): Effect.fn.Return<string, never, Path.Path> {
+  ): Effect.fn.Return<string, never, Path.Path | FileSystem.FileSystem> {
+    const fileSystem = yield* FileSystem.FileSystem;
     const resolvedHomePath = yield* resolveClaudeHomePath(config, environment);
+    // Two instances that reach one Claude home through a symlink share sessions, so they can resume.
+    // Only the key uses the real path: the spawn keeps the literal path, which names the Keychain login.
+    const canonicalHomePath = yield* fileSystem
+      .realPath(resolvedHomePath)
+      .pipe(Effect.orElseSucceed(() => resolvedHomePath));
     const resolvedConfigDir = yield* resolveClaudeConfigDir(config);
     if (resolvedConfigDir) {
-      return `claude:config:${resolvedConfigDir}:home:${resolvedHomePath}`;
+      return `claude:config:${resolvedConfigDir}:home:${canonicalHomePath}`;
     }
-    return `claude:home:${resolvedHomePath}`;
+    return `claude:home:${canonicalHomePath}`;
   },
 );
 

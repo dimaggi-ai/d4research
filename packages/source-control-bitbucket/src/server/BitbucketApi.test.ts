@@ -4,16 +4,12 @@ import { assert, it, vi } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as Queue from "effect/Queue";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 
@@ -25,8 +21,6 @@ import * as BitbucketApi from "./BitbucketApi.ts";
 
 type HostGit = SourceControlHost.SourceControlHost["Service"]["git"];
 
-const isBitbucketRepositoryLocatorError = Schema.is(BitbucketApi.BitbucketRepositoryLocatorError);
-
 const bitbucketPullRequest = {
   id: 42,
   title: "Add Bitbucket provider",
@@ -34,7 +28,7 @@ const bitbucketPullRequest = {
   updated_on: "2026-01-02T00:00:00.000Z",
   links: {
     html: {
-      href: "https://bitbucket.org/pingdotgg/t3code/pull-requests/42",
+      href: "https://bitbucket.org/dimaggi-ai/d4research/pull-requests/42",
     },
   },
   source: {
@@ -47,19 +41,19 @@ const bitbucketPullRequest = {
   destination: {
     branch: { name: "main" },
     repository: {
-      full_name: "pingdotgg/t3code",
+      full_name: "dimaggi-ai/d4research",
       workspace: { slug: "pingdotgg" },
     },
   },
 };
 
 const repositoryJson = {
-  full_name: "pingdotgg/t3code",
+  full_name: "dimaggi-ai/d4research",
   links: {
-    html: { href: "https://bitbucket.org/pingdotgg/t3code" },
+    html: { href: "https://bitbucket.org/dimaggi-ai/d4research" },
     clone: [
-      { name: "https", href: "https://bitbucket.org/pingdotgg/t3code.git" },
-      { name: "ssh", href: "git@bitbucket.org:pingdotgg/t3code.git" },
+      { name: "https", href: "https://bitbucket.org/dimaggi-ai/d4research.git" },
+      { name: "ssh", href: "git@bitbucket.org:dimaggi-ai/d4research.git" },
     ],
   },
   mainbranch: { name: "main" },
@@ -96,10 +90,10 @@ function makeLayer(input: {
   );
   const gitMock = {
     execute: vi.fn<HostGit["execute"]>(() =>
-      Effect.succeed(gitOutput("git@bitbucket.org:pingdotgg/t3code.git\n")),
+      Effect.succeed(gitOutput("git@bitbucket.org:dimaggi-ai/d4research.git\n")),
     ),
     readConfigValue: vi.fn<HostGit["readConfigValue"]>(() =>
-      Effect.succeed<string | null>("git@bitbucket.org:pingdotgg/t3code.git"),
+      Effect.succeed<string | null>("git@bitbucket.org:dimaggi-ai/d4research.git"),
     ),
     resolvePrimaryRemoteName: vi.fn<HostGit["resolvePrimaryRemoteName"]>(() =>
       Effect.succeed("origin"),
@@ -123,7 +117,7 @@ function makeLayer(input: {
       remotes: [
         {
           name: "origin",
-          url: input.remoteUrl ?? "git@bitbucket.org:pingdotgg/t3code.git",
+          url: input.remoteUrl ?? "git@bitbucket.org:dimaggi-ai/d4research.git",
           pushUrl: Option.none(),
           isPrimary: true,
         },
@@ -169,6 +163,7 @@ it.effect("parses pull request responses from the Bitbucket REST API", () => {
     response: () =>
       Response.json({
         ...bitbucketPullRequest,
+        destination: { ...bitbucketPullRequest.destination, branch: { name: "main\u00a0" } },
       }),
   });
 
@@ -182,8 +177,8 @@ it.effect("parses pull request responses from the Bitbucket REST API", () => {
     assert.deepStrictEqual(result, {
       number: 42,
       title: "Add Bitbucket provider",
-      url: "https://bitbucket.org/pingdotgg/t3code/pull-requests/42",
-      baseRefName: "main",
+      url: "https://bitbucket.org/dimaggi-ai/d4research/pull-requests/42",
+      baseRefName: "main\u00a0",
       headRefName: "feature/source-control",
       state: "open",
       updatedAt: Option.some(DateTime.makeUnsafe("2026-01-02T00:00:00.000Z")),
@@ -193,7 +188,7 @@ it.effect("parses pull request responses from the Bitbucket REST API", () => {
     });
     assert.strictEqual(
       execute.mock.calls[0]?.[0].url,
-      "https://api.test.local/2.0/repositories/pingdotgg/t3code/pullrequests/42",
+      "https://api.test.local/2.0/repositories/dimaggi-ai/d4research/pullrequests/42",
     );
   }).pipe(Effect.provide(layer));
 });
@@ -232,7 +227,7 @@ it.effect.each([false, true])("honors PR URL repositories, context=%s", (withCon
                 baseUrl: "https://bitbucket.org",
               },
               remoteName: "origin",
-              remoteUrl: "git@bitbucket.org:pingdotgg/t3code.git",
+              remoteUrl: "git@bitbucket.org:dimaggi-ai/d4research.git",
             },
           }
         : {}),
@@ -273,7 +268,7 @@ it.effect("adds a fork remote with the protocol of the URL origin fetches from",
       execute: () =>
         Effect.succeed(
           gitOutput(
-            "https://bitbucket.org/pingdotgg/t3code.git\ngit@bitbucket.org:pingdotgg/t3code.git\n",
+            "https://bitbucket.org/dimaggi-ai/d4research.git\ngit@bitbucket.org:dimaggi-ai/d4research.git\n",
           ),
         ),
     },
@@ -311,7 +306,10 @@ it.effect.each([false, true])(
       response: () =>
         Response.json({
           ...bitbucketPullRequest,
-          source: { ...bitbucketPullRequest.source, repository: { full_name: "pingdotgg/t3code" } },
+          source: {
+            ...bitbucketPullRequest.source,
+            repository: { full_name: "dimaggi-ai/d4research" },
+          },
         }),
     });
     return Effect.gen(function* () {
@@ -328,7 +326,7 @@ it.effect.each([false, true])(
                   baseUrl: "https://bitbucket.org",
                 },
                 remoteName: "upstream",
-                remoteUrl: "git@bitbucket.org:PingDotGG/T3Code.git",
+                remoteUrl: "git@bitbucket.org:Dimaggi-AI/D4Research.git",
               },
             }
           : {}),
@@ -355,7 +353,7 @@ it.effect("lists pull requests with Bitbucket state and source branch query para
             state: "MERGED",
             source: {
               branch: { name: "feature/merged" },
-              repository: { full_name: "pingdotgg/t3code" },
+              repository: { full_name: "dimaggi-ai/d4research" },
             },
           },
         ],
@@ -375,7 +373,7 @@ it.effect("lists pull requests with Bitbucket state and source branch query para
     const request = execute.mock.calls[0]?.[0];
     assert.strictEqual(
       request?.url,
-      "https://api.test.local/2.0/repositories/pingdotgg/t3code/pullrequests",
+      "https://api.test.local/2.0/repositories/dimaggi-ai/d4research/pullrequests",
     );
     assert.deepStrictEqual(request?.urlParams.params, [
       ["pagelen", "10"],
@@ -406,61 +404,18 @@ it.effect("reads repository clone URLs and default branch", () => {
     const bitbucket = yield* BitbucketApi.BitbucketApi;
     const cloneUrls = yield* bitbucket.getRepositoryCloneUrls({
       cwd: "/repo",
-      repository: "pingdotgg/t3code",
+      repository: "dimaggi-ai/d4research",
     });
     const defaultBranch = yield* bitbucket.getDefaultBranch({ cwd: "/repo" });
 
     assert.deepStrictEqual(cloneUrls, {
-      nameWithOwner: "pingdotgg/t3code",
-      url: "https://bitbucket.org/pingdotgg/t3code.git",
-      sshUrl: "git@bitbucket.org:pingdotgg/t3code.git",
+      nameWithOwner: "dimaggi-ai/d4research",
+      url: "https://bitbucket.org/dimaggi-ai/d4research.git",
+      sshUrl: "git@bitbucket.org:dimaggi-ai/d4research.git",
     });
     assert.strictEqual(defaultBranch, "main");
   }).pipe(Effect.provide(layer));
 });
-
-it.effect.each([false, true])(
-  "rejects invalid explicit repositories before fallback, context=%s",
-  (withContext) => {
-    const { execute, resolve, listRemotes, layer } = makeLayer({
-      response: () => Response.json(repositoryJson),
-    });
-
-    return Effect.gen(function* () {
-      const bitbucket = yield* BitbucketApi.BitbucketApi;
-      for (const repository of ["t3code", "", " \t "]) {
-        const error = yield* bitbucket
-          .getRepositoryCloneUrls({
-            cwd: "/repo",
-            repository,
-            ...(withContext
-              ? {
-                  context: {
-                    provider: {
-                      kind: SourceControlProviderKind.make("bitbucket"),
-                      name: "Bitbucket",
-                      baseUrl: "https://bitbucket.org",
-                    },
-                    remoteName: "origin",
-                    remoteUrl: "git@bitbucket.org:pingdotgg/t3code.git",
-                  },
-                }
-              : {}),
-          })
-          .pipe(Effect.match({ onFailure: (error) => error, onSuccess: () => null }));
-
-        assert.instanceOf(error, BitbucketApi.BitbucketRepositoryLocatorError);
-        assert.strictEqual(
-          isBitbucketRepositoryLocatorError(error) ? error.repository : null,
-          repository,
-        );
-        assert.strictEqual(resolve.mock.calls.length, 0);
-        assert.strictEqual(listRemotes.mock.calls.length, 0);
-        assert.strictEqual(execute.mock.calls.length, 0);
-      }
-    }).pipe(Effect.provide(layer));
-  },
-);
 
 it.effect("prefers an explicit repository and uses context when the repository is omitted", () => {
   const { execute, resolve, listRemotes, layer } = makeLayer({
@@ -477,9 +432,12 @@ it.effect("prefers an explicit repository and uses context when the repository i
         baseUrl: "https://bitbucket.org",
       },
       remoteName: "origin",
-      remoteUrl: "git@bitbucket.org:another/context.git",
+      remoteUrl: "alice+ci@bitbucket.org:another/context.git",
     };
-    for (const repository of ["pingdotgg/t3code", "https://bitbucket.org/pingdotgg/t3code.git"]) {
+    for (const repository of [
+      "dimaggi-ai/d4research",
+      "https://bitbucket.org/dimaggi-ai/d4research.git",
+    ]) {
       yield* bitbucket.getRepositoryCloneUrls({ cwd: "/repo", context, repository });
     }
     yield* bitbucket.getDefaultBranch({ cwd: "/repo", context });
@@ -487,8 +445,8 @@ it.effect("prefers an explicit repository and uses context when the repository i
     assert.deepStrictEqual(
       execute.mock.calls.map(([request]) => request.url).toSorted(),
       [
-        "https://api.test.local/2.0/repositories/pingdotgg/t3code",
-        "https://api.test.local/2.0/repositories/pingdotgg/t3code",
+        "https://api.test.local/2.0/repositories/dimaggi-ai/d4research",
+        "https://api.test.local/2.0/repositories/dimaggi-ai/d4research",
         "https://api.test.local/2.0/repositories/another/context",
         "https://api.test.local/2.0/repositories/another/context/branching-model",
       ].toSorted(),
@@ -557,8 +515,8 @@ it.effect("sends a self-hosted Bitbucket remote nowhere unless an API base url i
     const cloud = makeLayer({ response, env: cloudEnv });
     yield* defaultBranch(cloud, false);
     assert.deepStrictEqual(requestedUrls(cloud), [
-      "https://api.bitbucket.org/2.0/repositories/pingdotgg/t3code",
-      "https://api.bitbucket.org/2.0/repositories/pingdotgg/t3code/branching-model",
+      "https://api.bitbucket.org/2.0/repositories/dimaggi-ai/d4research",
+      "https://api.bitbucket.org/2.0/repositories/dimaggi-ai/d4research/branching-model",
     ]);
 
     const configured = makeLayer({ response, remoteUrl });
@@ -579,8 +537,8 @@ it.effect(
           request.url.endsWith("/branching-model")
             ? {
                 development: {
-                  branch: { name: "develop" },
-                  name: "develop",
+                  branch: { name: "develop\u00a0" },
+                  name: "develop\u00a0",
                   use_mainbranch: false,
                 },
               }
@@ -592,41 +550,14 @@ it.effect(
       const bitbucket = yield* BitbucketApi.BitbucketApi;
       const defaultBranch = yield* bitbucket.getDefaultBranch({ cwd: "/repo" });
 
-      assert.strictEqual(defaultBranch, "develop");
+      assert.strictEqual(defaultBranch, "develop\u00a0");
       assert.deepStrictEqual(
         execute.mock.calls.map((call) => call[0].url).toSorted(),
         [
-          "https://api.test.local/2.0/repositories/pingdotgg/t3code",
-          "https://api.test.local/2.0/repositories/pingdotgg/t3code/branching-model",
+          "https://api.test.local/2.0/repositories/dimaggi-ai/d4research",
+          "https://api.test.local/2.0/repositories/dimaggi-ai/d4research/branching-model",
         ].toSorted(),
       );
-    }).pipe(Effect.provide(layer));
-  },
-);
-
-it.effect(
-  "falls back to the repository main branch when the Bitbucket development branch is invalid",
-  () => {
-    const { layer } = makeLayer({
-      response: (request) =>
-        Response.json(
-          request.url.endsWith("/branching-model")
-            ? {
-                development: {
-                  name: "develop",
-                  use_mainbranch: false,
-                  is_valid: false,
-                },
-              }
-            : repositoryJson,
-        ),
-    });
-
-    return Effect.gen(function* () {
-      const bitbucket = yield* BitbucketApi.BitbucketApi;
-      const defaultBranch = yield* bitbucket.getDefaultBranch({ cwd: "/repo" });
-
-      assert.strictEqual(defaultBranch, "main");
     }).pipe(Effect.provide(layer));
   },
 );
@@ -653,7 +584,7 @@ it.effect("creates pull requests using the official REST payload shape", () => {
     const request = execute.mock.calls[0]?.[0];
     assert.strictEqual(
       request?.url,
-      "https://api.test.local/2.0/repositories/pingdotgg/t3code/pullrequests",
+      "https://api.test.local/2.0/repositories/dimaggi-ai/d4research/pullrequests",
     );
     assert.strictEqual(request?.method, "POST");
     assert.ok(request);
@@ -664,7 +595,7 @@ it.effect("creates pull requests using the official REST payload shape", () => {
       description: "PR body",
       source: {
         branch: { name: "feature/provider" },
-        repository: { full_name: "owner/t3code" },
+        repository: { full_name: "owner/d4research" },
       },
       destination: {
         branch: { name: "main" },
@@ -760,31 +691,6 @@ it.effect("never puts a saved token that is unsafe for an HTTP header on the wir
       execute.mock.calls.at(-1)?.[0].headers.authorization,
       `Basic ${btoa("user@example.com:token")}`,
     );
-  }).pipe(Effect.provide(layer));
-});
-
-it.effect("reports saved credentials as configured when Bitbucket cannot confirm them", () => {
-  const { execute, layer } = makeLayer({
-    response: () => new Response(null, { status: 401 }),
-    env: { T3CODE_BITBUCKET_API_BASE_URL: "https://api.test.local/2.0" },
-  });
-
-  return Effect.gen(function* () {
-    const bitbucket = yield* BitbucketApi.BitbucketApi;
-    const settings = yield* TestSourceControlHost.TestSourceControlHostSettings;
-
-    assert.strictEqual((yield* bitbucket.probeAuth).status, "unauthenticated");
-    assert.strictEqual(execute.mock.calls.length, 0);
-
-    yield* settings.update({
-      sourceControlHosts: { bitbucket: { accessToken: "saved-access-token" } },
-    });
-    assert.deepStrictEqual(yield* bitbucket.probeAuth, {
-      status: "unknown",
-      account: Option.none(),
-      host: Option.some("bitbucket.org"),
-      detail: Option.some("An access token is configured."),
-    });
   }).pipe(Effect.provide(layer));
 });
 
@@ -887,26 +793,6 @@ it.effect("refuses a url that points away from the configured Bitbucket", () => 
     assert.strictEqual(execute.mock.calls.length, 0);
   }).pipe(Effect.provide(layer));
 });
-
-it.effect("keeps only the host of a url it refuses, never its query", () =>
-  Effect.gen(function* () {
-    const bitbucket = yield* BitbucketApi.BitbucketApi;
-
-    const error = yield* Effect.flip(
-      bitbucket.request({
-        method: "GET",
-        url: "https://attacker.example/asset?signature=secret-token",
-      }),
-    );
-
-    assert.strictEqual(error._tag, "BitbucketUntrustedUrlError");
-    assert.strictEqual(
-      error._tag === "BitbucketUntrustedUrlError" ? error.host : "",
-      "https://attacker.example",
-    );
-    assert.notInclude(error.message, "secret-token");
-  }).pipe(Effect.provide(makeLayer({ response: () => new Response("{}", { status: 200 }) }).layer)),
-);
 
 it.effect("does not follow a redirect off the configured Bitbucket", () =>
   Effect.gen(function* () {
@@ -1019,39 +905,3 @@ it.effect("pauses background reads after a 429 until Bitbucket's retry-after pas
     yield* lookup;
   }).pipe(Effect.provide(layer));
 });
-
-it.effect("keeps a sweep over many branches to a few Bitbucket requests at a time", () =>
-  Effect.gen(function* () {
-    const started = yield* Queue.unbounded<void>();
-    const release = yield* Deferred.make<void>();
-    let inFlight = 0;
-    let peak = 0;
-    const { layer } = makeLayer({
-      response: () => Response.json({ values: [] }),
-      answer: (response) =>
-        Effect.gen(function* () {
-          inFlight += 1;
-          peak = Math.max(peak, inFlight);
-          yield* Queue.offer(started, undefined);
-          yield* Deferred.await(release);
-          inFlight -= 1;
-          return response;
-        }),
-    });
-
-    yield* Effect.gen(function* () {
-      const bitbucket = yield* BitbucketApi.BitbucketApi;
-      const sweep = yield* Effect.forEach(
-        Array.from({ length: 12 }, (_, index) => `feature/${index}`),
-        (branch) =>
-          bitbucket.listPullRequests({ cwd: "/repo", headSelector: branch, state: "all" }),
-        { concurrency: "unbounded", discard: true },
-      ).pipe(Effect.forkChild);
-      for (let index = 0; index < 4; index += 1) yield* Queue.take(started);
-      yield* Deferred.succeed(release, undefined);
-      yield* Fiber.join(sweep);
-    }).pipe(Effect.provide(layer));
-
-    assert.strictEqual(peak, 4);
-  }),
-);

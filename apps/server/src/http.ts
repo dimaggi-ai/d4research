@@ -1,17 +1,28 @@
-import * as HandoffMemory from "./handoffMemory.ts";
 import { SystemMonitor } from "./resourceTelemetry/SystemMonitor.ts";
-import { MekoReadInput } from "@d4research/contracts/settings";
 import * as Mime from "effect/http/Mime";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS,
   EnvironmentHttpApi,
 } from "@d4research/contracts";
 import { isDevProxiedPath } from "@d4research/shared/devProxy";
-import { injectMcpAppCookieBootstrap, injectMcpAppThemeBootstrap } from "@d4research/shared/mcpApp";
-import { FILE_PREVIEW_SCROLL_SCRIPT } from "@d4research/shared/htmlRender";
+import {
+  injectMcpAppCookieBootstrap,
+  injectMcpAppDocumentBootstrap,
+  injectMcpAppThemeBootstrap,
+} from "@d4research/shared/mcpApp";
+import {
+  FILE_PREVIEW_SCROLL_SCRIPT,
+  HTML_RENDER_ESCAPE_SCRIPT,
+  HTML_RENDER_FULLSCREEN_PARAM,
+} from "@d4research/shared/htmlRender";
+import { hostPreviewMimeTypeFromExtension } from "@d4research/shared/filePreview";
+import {
+  DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
+  DESKTOP_READINESS_CHALLENGE_PARAM,
+  DESKTOP_READINESS_PROOF_PATH,
+  desktopReadinessProof,
+} from "@d4research/shared/desktopReadinessProof";
 import { decodeOtlpTraceRecords } from "@d4research/shared/observability";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
@@ -27,12 +38,14 @@ import { cast, pipe } from "effect/Function";
 import {
   HttpClient,
   HttpClientResponse,
+  HttpEffect,
   HttpMiddleware,
   HttpRouter,
   HttpServerResponse,
   HttpServerRequest,
   HttpServerRespondable,
 } from "effect/http";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { OtlpTracer } from "effect/observability";
 
@@ -47,7 +60,6 @@ import {
 } from "./assets/AttachmentUpload.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
-import { traceRelayRequest } from "./cloud/traceRelayRequest.ts";
 import {
   annotateEnvironmentRequest,
   failEnvironmentScopeRequired,
@@ -82,15 +94,6 @@ import {
   shareSkillAndRefreshInventory,
   installSkillFromGit,
 } from "./skillsInventory.ts";
-import { makeConfiguredMemoryConnector } from "./mcp/toolkits/memory/localConnector.ts";
-import type { LocalMemoConnector, MemoryConnectorError } from "./mcp/toolkits/memory/connectors.ts";
-import {
-  deleteMemoAttachment,
-  isMemoAttachmentDocumentToken,
-  listMemoAttachments,
-  MEMO_ATTACHMENT_MAX_CHARACTERS,
-  persistMemoAttachment,
-} from "./memoAttachment.ts";
 import { ServerSettingsService } from "./serverSettings.ts";
 import { requestUrl } from "./requestUrl.ts";
 import { summarizeForSpeech, VOICE_SUMMARY_MAX_INPUT_CHARACTERS } from "./voiceSummary.ts";
@@ -102,10 +105,6 @@ const TOOL_GUARD_STATUS_PATH = "/api/tool-guard/status";
 const TOOL_GUARD_POLICY_PATH = "/api/tool-guard/policy";
 const SKILLS_SHARE_PATH = "/api/skills/share";
 const SKILLS_INSTALL_PATH = "/api/skills/install";
-const HANDOFF_MEMORY_PATH = "/api/memory/handoff";
-const MEMO_ATTACHMENT_PATH = "/api/memory/attachment";
-const MEMO_ATTACHMENTS_PATH = "/api/memory/attachments";
-const MEMO_ATTACHMENT_DELETE_PATH = "/api/memory/attachment/delete";
 const HANDOFF_COMPRESS_PATH = "/api/handoff/compress";
 const HANDOFF_PREPARE_PATH = "/api/handoff/prepare";
 const VOICE_SUMMARY_PATH = "/api/voice/summarize";
@@ -116,16 +115,8 @@ const VOICE_SUMMARY_PATH = "/api/voice/summarize";
 export function isJsonObjectRequestBody(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-/**
- * The prepare endpoint accepts a 60k-character transcript. A persisted
- * handoff adds bounded thread, target, and skill metadata, so the fallback
- * Memo endpoint must accept the complete resulting record as well.
- */
-export const MAX_HANDOFF_MEMORY_CHARACTERS = 64_000;
 const MAX_HANDOFF_TRANSCRIPT_CHARACTERS = 60_000;
 
-export const isValidHandoffMemoryText = (text: string): boolean =>
-  text.length > 0 && text.length <= MAX_HANDOFF_MEMORY_CHARACTERS;
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 // Opaque origin blocks cookies, storage and API access while allowing scripts.
@@ -133,15 +124,23 @@ const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inlin
 const HTML_CONTENT_SECURITY_POLICY =
   "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads";
 
+const XML_DOCUMENT_MIME_TYPE_PATTERN = /(?:\/xml(?:$|-)|\+xml$)/i;
 // Proxies may strip disposition; force document-capable downloads to octet-stream.
 const DOWNLOAD_MIME_TYPE_PATTERN = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/;
 const isSafeDownloadMimeType = (mimeType: string): boolean =>
   DOWNLOAD_MIME_TYPE_PATTERN.test(mimeType) &&
-  !/(?:^text\/html$|\/xml(?:$|-)|\+xml$)/i.test(mimeType.trim().toLowerCase());
-const isSafeInlineMediaMimeType = (mimeType: string): boolean =>
-  DOWNLOAD_MIME_TYPE_PATTERN.test(mimeType) && /^(?:audio|video)\//i.test(mimeType);
-const isSafeInlineDocumentMimeType = (mimeType: string): boolean =>
-  mimeType.toLowerCase() === "application/pdf" || mimeType.toLowerCase() === "text/html";
+  !/^text\/html$/i.test(mimeType.trim()) &&
+  !XML_DOCUMENT_MIME_TYPE_PATTERN.test(mimeType.trim());
+
+// The served type and its sandbox policy come from this one answer, so they cannot disagree.
+const inlineAssetMimeType = (filePath: string, claimed: string | undefined): string => {
+  const claimedType = claimed?.split(";", 1)[0]?.trim().toLowerCase();
+  if (claimedType !== undefined && DOWNLOAD_MIME_TYPE_PATTERN.test(claimedType)) return claimedType;
+  return (
+    hostPreviewMimeTypeFromExtension(/\.[^./\\]+$/.exec(filePath)?.[0] ?? "") ??
+    Option.getOrElse(Mime.getType(filePath), () => "application/octet-stream")
+  );
+};
 
 export function downloadContentDisposition(fileName?: string): string {
   if (fileName === undefined) {
@@ -168,39 +167,31 @@ export function assetResponseHeaders(
     readonly mimeType?: string;
   },
 ): Record<string, string> {
-  const lowerPath = filePath.toLowerCase();
-  const inlineMimeType = options?.mimeType?.split(";", 1)[0]?.trim();
+  const base = { "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" };
+  if (options?.download) {
+    return {
+      ...base,
+      "Content-Disposition": downloadContentDisposition(options.fileName),
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Type":
+        options.mimeType !== undefined && isSafeDownloadMimeType(options.mimeType)
+          ? options.mimeType
+          : "application/octet-stream",
+    };
+  }
+  const mimeType = inlineAssetMimeType(filePath, options?.mimeType);
+  if (mimeType === "text/html") {
+    return {
+      ...base,
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": HTML_CONTENT_SECURITY_POLICY,
+    };
+  }
   return {
-    "Cache-Control": "private, max-age=3600",
-    "X-Content-Type-Options": "nosniff",
-    ...(options?.download
-      ? {
-          "Content-Disposition": downloadContentDisposition(options.fileName),
-          "Content-Security-Policy": "default-src 'none'; sandbox",
-          "Content-Type":
-            options.mimeType !== undefined && isSafeDownloadMimeType(options.mimeType)
-              ? options.mimeType
-              : "application/octet-stream",
-        }
-      : inlineMimeType !== undefined && isSafeInlineMediaMimeType(inlineMimeType)
-        ? { "Content-Type": inlineMimeType }
-        : inlineMimeType !== undefined && isSafeInlineDocumentMimeType(inlineMimeType)
-          ? {
-              "Content-Type":
-                inlineMimeType.toLowerCase() === "text/html"
-                  ? "text/html; charset=utf-8"
-                  : "application/pdf",
-              ...(inlineMimeType.toLowerCase() === "text/html"
-                ? { "Content-Security-Policy": HTML_CONTENT_SECURITY_POLICY }
-                : {}),
-            }
-          : lowerPath.endsWith(".html") || lowerPath.endsWith(".htm")
-            ? {
-                "Content-Type": "text/html; charset=utf-8",
-                "Content-Security-Policy": HTML_CONTENT_SECURITY_POLICY,
-              }
-            : {}),
-    ...(!options?.download && lowerPath.endsWith(".svg")
+    ...base,
+    "Content-Type": mimeType,
+    // XML types render as documents, so they get the same policy as SVG.
+    ...(XML_DOCUMENT_MIME_TYPE_PATTERN.test(mimeType)
       ? { "Content-Security-Policy": SVG_CONTENT_SECURITY_POLICY }
       : {}),
   };
@@ -236,12 +227,19 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly mimeType?: string;
     readonly file?: OpenMediaFile;
     readonly renderIntent?: "mcp-app" | "file-preview";
+    readonly mcpAppDocumentProof?: string;
+    readonly forwardHtmlEscape?: boolean;
   },
   rangeHeader?: string,
   ifRangeHeader?: string,
   method: "GET" | "HEAD" = "GET",
+  isFrameNavigation = false,
 ) {
   const headers = assetResponseHeaders(asset.path, asset);
+  if (asset.renderIntent === "file-preview") {
+    // The signed URL stays the same while the workspace file changes, so a reload must revalidate.
+    headers["Cache-Control"] = "private, no-cache";
+  }
   if (
     asset.renderIntent === "mcp-app" &&
     !asset.download &&
@@ -251,11 +249,17 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     if (bytes === null) {
       return HttpServerResponse.text("MCP app is too large to preview.", { status: 413 });
     }
-    const body = pipe(
+    const html = pipe(
       new TextDecoder().decode(bytes),
       injectMcpAppThemeBootstrap,
       injectMcpAppCookieBootstrap,
-      (html) => new TextEncoder().encode(html),
+    );
+    // Never return the proof in a readable cross-origin fetch or cache it for one.
+    const proof = asset.mcpAppDocumentProof;
+    if (proof !== undefined) headers["Cache-Control"] = "private, no-store";
+    headers["Referrer-Policy"] = "no-referrer";
+    const body = new TextEncoder().encode(
+      proof === undefined || isFrameNavigation ? injectMcpAppDocumentBootstrap(html, proof) : html,
     );
     headers["Content-Length"] = String(body.byteLength);
     return method === "HEAD"
@@ -280,9 +284,23 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
         : HttpServerResponse.uint8Array(body, { headers });
     }
   }
+  if (
+    asset.forwardHtmlEscape &&
+    !asset.download &&
+    headers["Content-Type"] === "text/html; charset=utf-8"
+  ) {
+    if (method === "HEAD") return HttpServerResponse.empty({ status: 200, headers });
+    const fs = yield* FileSystem.FileSystem;
+    return HttpServerResponse.stream(
+      fs
+        .stream(asset.path)
+        .pipe(Stream.concat(Stream.make(new TextEncoder().encode(HTML_RENDER_ESCAPE_SCRIPT)))),
+      { headers },
+    );
+  }
   const mediaFile = asset.file;
   const mediaInfo = mediaFile ? yield* statMediaFile(asset.path, mediaFile) : undefined;
-  const isMedia = /^(?:audio|video)\//i.test(headers["Content-Type"] ?? "");
+  const isMedia = /^(?:audio|video)\//i.test(asset.mimeType ?? "");
   if (isMedia) {
     // Without file identity, validators cannot guarantee byte equality; attachments must also expire with their URL.
     headers["Cache-Control"] = "private, no-store";
@@ -313,10 +331,6 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
   }
   if (mediaFile && mediaInfo) {
     const size = bytesToRead ?? mediaInfo.size;
-    headers["Content-Type"] ??= Option.getOrElse(
-      Mime.getType(asset.path),
-      () => "application/octet-stream",
-    );
     headers["Content-Length"] = String(size);
     if (!isMedia) {
       headers["Last-Modified"] = mediaInfo.mtime.toUTCString();
@@ -337,32 +351,69 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
   return yield* HttpServerResponse.file(asset.path, { status, offset, bytesToRead, headers });
 });
 
+// The default body limit for API routes. Routes that take more set their own limit.
+export const API_MAX_BODY_BYTES = 1024 * 1024;
+export const layerApiBodyLimit = HttpRouter.middleware(
+  Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(API_MAX_BODY_BYTES)),
+).layer;
+
 export const layerHttpCompression = HttpRouter.middleware(HttpMiddleware.compression(), {
   global: true,
 });
+
+function withVaryOrigin(
+  response: HttpServerResponse.HttpServerResponse,
+): HttpServerResponse.HttpServerResponse {
+  const existing = response.headers.vary;
+  if (
+    existing !== undefined &&
+    existing.split(",").some((token) => token.trim().toLowerCase() === "origin")
+  ) {
+    return response;
+  }
+  return HttpServerResponse.setHeader(
+    response,
+    "vary",
+    existing ? `${existing}, Origin` : "Origin",
+  );
+}
 
 export const layerBrowserApiCors = Layer.unwrap(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     const devOrigin = config.devUrl?.origin;
-    // Credentialed dev requests need explicit Vite/Electron origins; packaged desktop uses the default wildcard.
-    const cors = HttpMiddleware.cors({
-      ...(devOrigin
-        ? {
-            allowedOrigins: [devOrigin, ...DESKTOP_RENDERER_ORIGINS, ...config.devAllowedOrigins],
-            credentials: true,
-          }
-        : {}),
+    // Credentialed dev requests need explicit Vite/Electron origins; originless desktop/native
+    // requests and packaged servers use the non-credentialed wildcard.
+    const wildcardCors = HttpMiddleware.cors({
       allowedMethods: browserApiCorsAllowedMethods,
       allowedHeaders: browserApiCorsAllowedHeaders,
       maxAge: 600,
     });
+    const devCors = devOrigin
+      ? HttpMiddleware.cors({
+          allowedOrigins: [devOrigin, ...DESKTOP_RENDERER_ORIGINS, ...config.devAllowedOrigins],
+          credentials: true,
+          allowedMethods: browserApiCorsAllowedMethods,
+          allowedHeaders: browserApiCorsAllowedHeaders,
+          maxAge: 600,
+        })
+      : undefined;
     return HttpRouter.middleware(
       (httpEffect) => {
-        const withCors = cors(httpEffect);
-        return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-          request.url.split("?", 1)[0] === MCP_HTTP_PATH ? httpEffect : withCors,
-        );
+        const withWildcardCors = wildcardCors(httpEffect);
+        const withDevCors = devCors ? devCors(httpEffect) : undefined;
+        return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
+          const path = request.url.split("?", 1)[0];
+          if (path === MCP_HTTP_PATH || path?.startsWith(`${MCP_HTTP_PATH}/up/`)) return httpEffect;
+          if (!withDevCors) return withWildcardCors;
+          if (request.headers.origin !== undefined) return withDevCors;
+          if (request.method === "OPTIONS") {
+            return Effect.map(withWildcardCors, withVaryOrigin);
+          }
+          return HttpEffect.appendPreResponseHandler((_request, response) =>
+            Effect.succeed(withVaryOrigin(response)),
+          ).pipe(Effect.andThen(withWildcardCors));
+        });
       },
       { global: true },
     );
@@ -415,7 +466,7 @@ export const layerServerEnvironmentHttpApi = HttpApiBuilder.group(
       Effect.fn("environment.metadata.descriptor")(function* (args) {
         yield* annotateEnvironmentRequest(args.endpoint.name);
         return yield* serverEnvironment.getDescriptor;
-      }, traceRelayRequest),
+      }),
     );
   }),
 );
@@ -435,6 +486,29 @@ export const skillsHttpApiLayer = HttpApiBuilder.group(
         return { skills };
       }),
     );
+  }),
+);
+
+// Answers only for a launch that was handed a readiness secret, so the desktop app can tell the
+// backend it started from any other listener at the same address.
+export const layerDesktopReadinessProofRoute = HttpRouter.add(
+  "GET",
+  DESKTOP_READINESS_PROOF_PATH,
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const secret = config.desktopReadinessSecret;
+    const challenge = Option.getOrUndefined(requestUrl(request))?.searchParams.get(
+      DESKTOP_READINESS_CHALLENGE_PARAM,
+    );
+    if (
+      secret === undefined ||
+      !challenge ||
+      challenge.length > DESKTOP_READINESS_CHALLENGE_MAX_LENGTH
+    ) {
+      return HttpServerResponse.empty({ status: 404 });
+    }
+    return HttpServerResponse.text(yield* desktopReadinessProof(secret, challenge));
   }),
 );
 
@@ -476,6 +550,7 @@ export const missionControlSystemRouteLayer = HttpRouter.add(
   "GET",
   MISSION_CONTROL_SYSTEM_PATH,
   Effect.gen(function* () {
+    yield* authenticateRawRouteWithScope(AuthOrchestrationReadScope);
     const httpClient = yield* HttpClient.HttpClient;
     const monitor = yield* SystemMonitor;
     return yield* httpClient.get(MISSION_CONTROL_SYSTEM_URL).pipe(
@@ -508,7 +583,13 @@ export const missionControlSystemRouteLayer = HttpRouter.add(
         ),
       ),
     );
-  }),
+  }).pipe(
+    Effect.catchTags({
+      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
+      EnvironmentInternalError: HttpServerRespondable.toResponse,
+      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
+    }),
+  ),
 );
 
 export const toolGuardStatusRouteLayer = HttpRouter.add(
@@ -741,249 +822,6 @@ export const makeSkillsInstallRouteLayer = (install: InstallSkillFromGit = insta
   );
 
 export const skillsInstallRouteLayer = makeSkillsInstallRouteLayer();
-export const handoffMemoryRouteLayer = HttpRouter.add(
-  "POST",
-  HANDOFF_MEMORY_PATH,
-  Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    return yield* Effect.gen(function* () {
-      const rawBody = yield* request.json;
-      if (!isJsonObjectRequestBody(rawBody)) {
-        return HttpServerResponse.jsonUnsafe(
-          { ok: false, message: "Request body must be a JSON object." },
-          { status: 400 },
-        );
-      }
-      const body = cast<unknown, { text?: unknown; project?: unknown; threadId?: unknown }>(
-        rawBody,
-      );
-      const text = typeof body.text === "string" ? body.text.trim() : "";
-      const project = typeof body.project === "string" ? body.project.trim() : undefined;
-      if (!isValidHandoffMemoryText(text)) {
-        return HttpServerResponse.jsonUnsafe(
-          {
-            ok: false,
-            message: `Handoff memory must contain 1–${MAX_HANDOFF_MEMORY_CHARACTERS.toLocaleString()} characters.`,
-          },
-          { status: 400 },
-        );
-      }
-      const result = yield* (yield* HandoffMemory.HandoffMemory).save({
-        text,
-        project,
-        threadId: typeof body.threadId === "string" ? body.threadId : undefined,
-      });
-      return HttpServerResponse.jsonUnsafe(result, { headers: { "cache-control": "no-store" } });
-    }).pipe(
-      Effect.orElseSucceed(() =>
-        HttpServerResponse.jsonUnsafe(
-          { ok: false, message: "Local Memo could not store the handoff context." },
-          { status: 503 },
-        ),
-      ),
-    );
-  }).pipe(
-    Effect.catchTags({
-      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-      EnvironmentInternalError: HttpServerRespondable.toResponse,
-      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-    }),
-  ),
-);
-
-const memoAttachmentJson = (body: unknown, status = 200) =>
-  HttpServerResponse.jsonUnsafe(body, {
-    status,
-    headers: { "cache-control": "no-store" },
-  });
-
-const memoConnectorErrorResponse = (error: MemoryConnectorError) =>
-  Effect.succeed(
-    memoAttachmentJson(
-      { ok: false, message: error.message },
-      error.operation === "configure" ? 409 : 503,
-    ),
-  );
-
-export const makeMemoAttachmentRouteLayer = <R>(
-  makeConnector: () => Effect.Effect<LocalMemoConnector, MemoryConnectorError, R>,
-) => {
-  const createRoute = HttpRouter.add(
-    "POST",
-    MEMO_ATTACHMENT_PATH,
-    Effect.gen(function* () {
-      yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      return yield* Effect.gen(function* () {
-        const decoded = yield* request.json.pipe(
-          Effect.map((body) => ({ ok: true as const, body })),
-          Effect.orElseSucceed(() => ({ ok: false as const })),
-        );
-        if (!decoded.ok) {
-          return memoAttachmentJson({ ok: false, message: "Malformed request body." }, 400);
-        }
-        const body = cast<
-          unknown,
-          { documentToken?: unknown; name?: unknown; content?: unknown; project?: unknown }
-        >(decoded.body);
-        const documentToken =
-          typeof body.documentToken === "string" ? body.documentToken.trim() : "";
-        const name = typeof body.name === "string" ? body.name.trim() : "";
-        const content = typeof body.content === "string" ? body.content : "";
-        const project = typeof body.project === "string" ? body.project.trim() : undefined;
-        if (!isMemoAttachmentDocumentToken(documentToken)) {
-          return memoAttachmentJson(
-            { ok: false, message: "Invalid Memo attachment document token." },
-            400,
-          );
-        }
-        if (!name || name.length > 80) {
-          return memoAttachmentJson(
-            { ok: false, message: "Memo attachment name must contain 1-80 characters." },
-            400,
-          );
-        }
-        if (!content || content.length > MEMO_ATTACHMENT_MAX_CHARACTERS) {
-          return memoAttachmentJson(
-            {
-              ok: false,
-              message: `Memo attachment must contain 1-${MEMO_ATTACHMENT_MAX_CHARACTERS.toLocaleString()} characters.`,
-            },
-            400,
-          );
-        }
-        if (project && project.length > 200) {
-          return memoAttachmentJson(
-            { ok: false, message: "Memo attachment project must not exceed 200 characters." },
-            400,
-          );
-        }
-
-        const connector = yield* makeConnector();
-        const stored = yield* persistMemoAttachment({
-          connector,
-          documentToken,
-          name,
-          content,
-          project,
-        });
-        return memoAttachmentJson({ ok: true, ...stored });
-      }).pipe(
-        Effect.catchTags({
-          MemoAttachmentPersistenceError: (error) =>
-            Effect.succeed(memoAttachmentJson({ ok: false, message: error.message }, 503)),
-          MemoryConnectorError: memoConnectorErrorResponse,
-        }),
-        Effect.orElseSucceed(() =>
-          memoAttachmentJson(
-            { ok: false, message: "Local Memo could not store the attachment." },
-            503,
-          ),
-        ),
-      );
-    }).pipe(
-      Effect.catchTags({
-        EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-        EnvironmentInternalError: HttpServerRespondable.toResponse,
-        EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-      }),
-    ),
-  );
-
-  const listRoute = HttpRouter.add(
-    "GET",
-    MEMO_ATTACHMENTS_PATH,
-    Effect.gen(function* () {
-      yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-      return yield* Effect.gen(function* () {
-        const connector = yield* makeConnector();
-        const listed = yield* listMemoAttachments(connector);
-        return memoAttachmentJson({
-          ok: true,
-          backend: listed.supported ? "builtin" : "memo-rest",
-          ...listed,
-        });
-      }).pipe(
-        Effect.catchTags({ MemoryConnectorError: memoConnectorErrorResponse }),
-        Effect.orElseSucceed(() =>
-          memoAttachmentJson(
-            { ok: false, message: "Local Memo could not list stored attachments." },
-            503,
-          ),
-        ),
-      );
-    }).pipe(
-      Effect.catchTags({
-        EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-        EnvironmentInternalError: HttpServerRespondable.toResponse,
-        EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-      }),
-    ),
-  );
-
-  const deleteRoute = HttpRouter.add(
-    "POST",
-    MEMO_ATTACHMENT_DELETE_PATH,
-    Effect.gen(function* () {
-      yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-      const request = yield* HttpServerRequest.HttpServerRequest;
-      return yield* Effect.gen(function* () {
-        const decoded = yield* request.json.pipe(
-          Effect.map((body) => ({ ok: true as const, body })),
-          Effect.orElseSucceed(() => ({ ok: false as const })),
-        );
-        if (!decoded.ok) {
-          return memoAttachmentJson({ ok: false, message: "Malformed request body." }, 400);
-        }
-        const body = cast<unknown, { documentToken?: unknown }>(decoded.body);
-        const documentToken =
-          typeof body.documentToken === "string" ? body.documentToken.trim() : "";
-        if (!isMemoAttachmentDocumentToken(documentToken)) {
-          return memoAttachmentJson(
-            { ok: false, message: "Invalid Memo attachment document token." },
-            400,
-          );
-        }
-        const connector = yield* makeConnector();
-        const deleted = yield* deleteMemoAttachment({ connector, documentToken });
-        if (!deleted.supported) {
-          return memoAttachmentJson(
-            {
-              ok: false,
-              supported: false,
-              message:
-                "The configured Memo REST backend cannot delete stored attachments. Remove them in that service.",
-            },
-            501,
-          );
-        }
-        return memoAttachmentJson({ ok: true, ...deleted });
-      }).pipe(
-        Effect.catchTags({ MemoryConnectorError: memoConnectorErrorResponse }),
-        Effect.orElseSucceed(() =>
-          memoAttachmentJson(
-            { ok: false, message: "Local Memo could not delete the attachment." },
-            503,
-          ),
-        ),
-      );
-    }).pipe(
-      Effect.catchTags({
-        EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-        EnvironmentInternalError: HttpServerRespondable.toResponse,
-        EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-      }),
-    ),
-  );
-
-  return Layer.mergeAll(createRoute, listRoute, deleteRoute);
-};
-
-export const memoAttachmentRouteLayer = makeMemoAttachmentRouteLayer(() =>
-  makeConfiguredMemoryConnector(),
-);
-
 export const handoffCompressRouteLayer = HttpRouter.add(
   "POST",
   HANDOFF_COMPRESS_PATH,
@@ -1072,21 +910,6 @@ interface HandoffPrepareBody {
   readonly bypassCompression?: unknown;
 }
 
-export function readHandoffEnabledSkills(value: unknown): ReadonlyArray<string> {
-  if (!Array.isArray(value)) return [];
-  const names: Array<string> = [];
-  const seen = new Set<string>();
-  for (const item of value) {
-    if (typeof item !== "string") continue;
-    const name = item.trim();
-    if (!name || name.length > ENABLED_BY_DEFAULT_SKILL_NAME_MAX_CHARS || seen.has(name)) continue;
-    seen.add(name);
-    names.push(name);
-    if (names.length >= ENABLED_BY_DEFAULT_SKILL_MAX_COUNT) break;
-  }
-  return names;
-}
-
 function readHandoffPrepareTarget(
   target: unknown,
 ): { instanceId: string; model: string } | undefined {
@@ -1130,38 +953,9 @@ export function resolveHandoffPreparePlan(
   return bypassCompression ? "passthrough" : selectHandoffCompressionPlan(compression);
 }
 
-export function buildHandoffMemoryText(input: {
-  readonly summary: string;
-  readonly sourceThreadId?: string | undefined;
-  readonly sourceThreadTitle?: string | undefined;
-  readonly target?: { readonly instanceId: string; readonly model: string } | undefined;
-  readonly enabledSkills?: ReadonlyArray<string> | undefined;
-}): string {
-  const lines: Array<string> = [];
-  if (input.sourceThreadTitle || input.sourceThreadId) {
-    const title = input.sourceThreadTitle || "untitled thread";
-    lines.push(
-      input.sourceThreadId
-        ? `d4research provider handoff from thread ${title} (${input.sourceThreadId}).`
-        : `d4research provider handoff from thread ${title}.`,
-    );
-  } else {
-    lines.push("d4research provider handoff.");
-  }
-  if (input.target) {
-    lines.push(`Receiving agent: ${input.target.instanceId} / ${input.target.model}.`);
-  }
-  if (input.enabledSkills && input.enabledSkills.length > 0) {
-    lines.push(`Configured global and chat skills to preserve: ${input.enabledSkills.join(", ")}.`);
-  }
-  lines.push("Shared context:", input.summary.trim());
-  return lines.join("\n");
-}
-
 // One round-trip for the whole handoff: compresses the transcript per the
 // handoff settings (local Ollama by default, provider session when selected,
-// deterministic truncation as last resort — never an error) and attempts to
-// persist the compressed summary (not the raw transcript) to local Memo.
+// deterministic truncation as last resort — never an error).
 export const voiceSummaryRouteLayer = HttpRouter.add(
   "POST",
   VOICE_SUMMARY_PATH,
@@ -1227,13 +1021,9 @@ export const handoffPrepareRouteLayer = HttpRouter.add(
           { status: 400 },
         );
       }
-      const project = typeof body.project === "string" ? body.project.trim() : undefined;
       const sourceThreadId =
         typeof body.sourceThreadId === "string" ? body.sourceThreadId.trim() : undefined;
-      const sourceThreadTitle =
-        typeof body.sourceThreadTitle === "string" ? body.sourceThreadTitle.trim() : undefined;
       const target = readHandoffPrepareTarget(body.target);
-      const enabledSkills = readHandoffEnabledSkills(body.enabledSkills);
 
       const settingsService = yield* ServerSettingsService;
       const settings = yield* settingsService.getSettings;
@@ -1275,31 +1065,13 @@ export const handoffPrepareRouteLayer = HttpRouter.add(
         });
       }
 
-      // Persist the compressed summary to local Memo when it is enabled, and
-      // report the result. The client still attaches the summary to the
-      // receiving turn when memoryPersisted is false — Memo is a search
-      // mirror, not a gate on the switch.
-      const persistence = yield* (yield* HandoffMemory.HandoffMemory).save({
-        text: buildHandoffMemoryText({
-          summary: compressed,
-          sourceThreadId,
-          sourceThreadTitle,
-          target,
-          enabledSkills,
-        }),
-        project,
-        threadId: sourceThreadId,
-      });
-      const memoryPersisted = persistence.ok;
-
       yield* Effect.logInfo("handoff.prepare.completed", {
         sourceThreadId,
         target,
-        memoryPersisted,
         contextCharacters: compressed.length,
       });
       return HttpServerResponse.jsonUnsafe(
-        { ok: true, compressed, memoryPersisted },
+        { ok: true, compressed },
         { headers: { "cache-control": "no-store" } },
       );
     }).pipe(
@@ -1396,10 +1168,13 @@ export const layerAssetRoute = HttpRouter.add(
       );
     }
     return yield* assetFileResponse(
-      asset,
+      { ...asset, forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM) },
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",
+      request.headers.origin === undefined &&
+        (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
+        (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe",
     ).pipe(
       Effect.orElseSucceed(() => HttpServerResponse.text("Internal Server Error", { status: 500 })),
     );
@@ -1693,48 +1468,5 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
 export const layerStaticAndDevRoute = Layer.unwrap(
   loadImmutableBuildAssets.pipe(
     Effect.map((assets) => HttpRouter.add("GET", "*", handleStaticAndDevRequest(assets))),
-  ),
-);
-
-export const mekoHandoffRouteLayer = HttpRouter.add(
-  "POST",
-  "/api/handoff/meko",
-  Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    const body = yield* request.json.pipe(
-      Effect.flatMap(
-        Schema.decodeUnknownEffect(
-          Schema.Struct({
-            action: Schema.Literals(["status", "check", "read"]),
-            reference: Schema.optionalKey(MekoReadInput),
-          }),
-        ),
-      ),
-    );
-    const service = yield* HandoffMemory.HandoffMemory;
-    if (body.action === "read" && !body.reference)
-      return HttpServerResponse.jsonUnsafe(
-        { message: "A handoff reference is required." },
-        { status: 400 },
-      );
-    const result =
-      body.action === "status"
-        ? yield* service.status()
-        : body.action === "check"
-          ? yield* service.check
-          : yield* service.read(body.reference!);
-    return HttpServerResponse.jsonUnsafe(result, { headers: { "cache-control": "no-store" } });
-  }).pipe(
-    Effect.catchTags({
-      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
-      EnvironmentInternalError: HttpServerRespondable.toResponse,
-      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
-    }),
-    Effect.catch(() =>
-      Effect.succeed(
-        HttpServerResponse.jsonUnsafe({ message: "Invalid Meko request." }, { status: 400 }),
-      ),
-    ),
   ),
 );

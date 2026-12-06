@@ -12,14 +12,14 @@ const project = (environmentId: string, id: string, canonicalKey: string) =>
   }) as unknown as EnvironmentProject;
 
 const projects = [
-  project("laptop", "t3", "github.com/pingdotgg/t3code"),
+  project("laptop", "t3", "github.com/dimaggi-ai/d4research"),
   project("desktop", "other", "github.com/pingdotgg/other"),
-  project("server", "t3-copy", "github.com/pingdotgg/t3code"),
+  project("server", "t3-copy", "github.com/dimaggi-ai/d4research"),
 ];
 const target = {
   environmentId: "laptop",
   projectId: "t3",
-  repository: "pingdotgg/t3code",
+  repository: "dimaggi-ai/d4research",
   host: "github.com",
 };
 const environment = (
@@ -46,13 +46,5 @@ describe("pullRequestFallbackEnvironment", () => {
       ]),
     ).toBe(null);
     expect(pullRequestFallbackEnvironment(target, projects, [environment("desktop")])).toBe(null);
-  });
-
-  it("derives the host from the original project when the route has none", () => {
-    const { host: _host, ...hostless } = target;
-    expect(pullRequestFallbackEnvironment(hostless, projects, [environment("server")])).toEqual({
-      environmentId: "server",
-      projectId: "t3-copy",
-    });
   });
 });

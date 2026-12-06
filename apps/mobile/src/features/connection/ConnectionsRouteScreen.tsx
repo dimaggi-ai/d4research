@@ -3,14 +3,14 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId } from "@d4research/contracts";
-import { Fragment, useCallback, useState } from "react";
+import { Fragment, useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { LocalEnvironmentList } from "./LocalEnvironmentList";
-import { GitHubRoutingSettings } from "./GitHubRoutingSettings";
+import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { LinkedEnvironmentsSection } from "./LinkedEnvironmentsSection";
 import { LinkSeveralEnvironmentsAction } from "./LinkSeveralEnvironments";
 
@@ -26,19 +26,19 @@ export function ConnectionsRouteScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [expandedId, setExpandedId] = useState<EnvironmentId | null>(null);
-  const handleToggle = useCallback((environmentId: EnvironmentId) => {
+  const handleToggle = (environmentId: EnvironmentId) => {
     setExpandedId((prev) => (prev === environmentId ? null : environmentId));
-  }, []);
+  };
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <AppBar
-        title={gt("Environments")}
+        title={gt`Environments`}
         onClose={() => navigation.goBack()}
-        closeAccessibilityLabel={gt("Close environments")}
+        closeAccessibilityLabel={gt`Close environments`}
         actions={[
           {
-            accessibilityLabel: gt("Add environment"),
+            accessibilityLabel: gt`Add environment`,
             icon: "plus",
             onPress: () => navigation.navigate("ConnectionsNew"),
           },
@@ -77,7 +77,7 @@ export function ConnectionsRouteScreen() {
               />
             </Fragment>
           ))}
-        <GitHubRoutingSettings />
+        <PullRequestRoutingSettings />
       </ScrollView>
     </View>
   );

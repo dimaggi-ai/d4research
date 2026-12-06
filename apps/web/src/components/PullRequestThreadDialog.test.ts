@@ -37,16 +37,23 @@ vi.mock("react", async (importOriginal) => ({
   useRef: (current: unknown) => ({ current }),
   useEffect: () => {},
 }));
-vi.mock("gt-react", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("gt-react")>()),
-  useGT:
-    () =>
-    (text: string, values: Record<string, unknown> = {}) =>
-      text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key])),
-  useMessages: () => (text: string) => text,
-  T: ({ children }: { children: ReactNode }) => children,
-  Var: ({ children }: { children: ReactNode }) => children,
-}));
+vi.mock("gt-react", async (importOriginal) => {
+  const tag = (strings: TemplateStringsArray, ...values: unknown[]) =>
+    strings.reduce(
+      (text, part, index) => text + part + (index < values.length ? String(values[index]) : ""),
+      "",
+    );
+  // The dialog calls gt as a tagged template, optionally after gt({ context }).
+  const gt = (first: TemplateStringsArray | Record<string, unknown>, ...values: unknown[]) =>
+    Array.isArray(first) ? tag(first as TemplateStringsArray, ...values) : tag;
+  return {
+    ...(await importOriginal<typeof import("gt-react")>()),
+    useGT: () => gt,
+    useMessages: () => (text: string) => text,
+    T: ({ children }: { children: ReactNode }) => children,
+    Var: ({ children }: { children: ReactNode }) => children,
+  };
+});
 vi.mock("@tanstack/react-pacer", () => ({
   useDebouncedValue: (value: unknown) => [value, { state: { isPending: false } }],
 }));

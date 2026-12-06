@@ -89,6 +89,10 @@ export const StoredState = Schema.Struct({
       }),
     ),
   ),
+  // The heartbeat whose model reply is still awaited; its list is posted if the run gives none.
+  overviewHeartbeat: Schema.optionalKey(
+    Schema.Struct({ threadId: ThreadId, messageId: Schema.String, list: Schema.String }),
+  ),
   taskFollowups: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -200,7 +204,32 @@ export const StoredState = Schema.Struct({
   heartbeatKeys: Schema.Array(Schema.String),
 });
 export type StoredState = typeof StoredState.Type;
-const decodeState = Schema.decodeUnknownEffect(Schema.fromJsonString(StoredState));
+const decodeStoredState = Schema.decodeUnknownEffect(StoredState);
+// Nia memory proposals were removed. Drop their stored cards first, or one old card would fail
+// the whole decode and quarantine every other piece of Nia state.
+const dropRemovedActions = (value: unknown): unknown => {
+  if (typeof value !== "object" || value === null || !("actions" in value)) return value;
+  const { actions } = value;
+  if (!Array.isArray(actions)) return value;
+  return {
+    ...value,
+    actions: actions.filter((record: unknown) => {
+      const action =
+        typeof record === "object" && record !== null && "action" in record
+          ? record.action
+          : undefined;
+      return !(
+        typeof action === "object" &&
+        action !== null &&
+        "type" in action &&
+        action.type === "memory-propose"
+      );
+    }),
+  };
+};
+const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+const decodeState = (content: string) =>
+  decodeJson(content).pipe(Effect.map(dropRemovedActions), Effect.flatMap(decodeStoredState));
 const encodeState = Schema.encodeEffect(Schema.fromJsonString(StoredState));
 const empty: StoredState = {
   retiringThreadId: null,

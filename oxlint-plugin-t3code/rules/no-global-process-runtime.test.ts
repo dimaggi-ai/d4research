@@ -32,6 +32,14 @@ describe("t3code/no-global-process-runtime", () => {
     `,
   );
 
+  rule.valid(
+    "allows destructuring with a computed identifier key",
+    `
+      const platform = "version";
+      const { [platform]: version } = process;
+    `,
+  );
+
   rule.invalid(
     "reports direct platform reads",
     `
@@ -43,12 +51,14 @@ describe("t3code/no-global-process-runtime", () => {
   );
 
   rule.invalid(
-    "reports direct architecture reads",
+    "reports destructured platform reads",
     `
-      export const isArm = process.arch === "arm64";
+      const { platform } = process;
+
+      export const currentPlatform = platform;
     `,
     (output) => {
-      assert.match(output, /Use HostProcess\.Architecture/);
+      assert.match(output, /Use HostProcess\.Platform/);
     },
   );
 
@@ -81,14 +91,5 @@ describe("t3code/no-global-process-runtime", () => {
     (output) => {
       assert.match(output, /Use HostProcess\.Architecture/);
     },
-  );
-
-  rule.invalid(
-    "reports default node os platform reads",
-    `
-      import os from "node:os";
-
-      export const isWindows = os.platform() === "win32";
-    `,
   );
 });

@@ -138,6 +138,7 @@ type CatalogModel = {
   driverKind: string;
   providerDisplayName: string;
   name: string;
+  slug?: string;
   subProvider?: string;
   isFavorite?: boolean;
 };
@@ -207,6 +208,13 @@ const catalog: CatalogModel[] = [
     providerDisplayName: "OpenCode",
     name: "Kimi K2",
     subProvider: "Moonshot",
+  },
+  {
+    driverKind: "opencode",
+    providerDisplayName: "OpenCode",
+    name: "DeepSeek V4.1 Flash 1017",
+    slug: "opencode-go/deepseek-v4.1-flash",
+    subProvider: "OpenCode Go",
   },
 ];
 

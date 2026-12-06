@@ -105,6 +105,11 @@ export class AgentMonitorReactor extends Context.Service<
     readonly snapshot: Effect.Effect<ReadonlyArray<AgentMonitorUpdate>, AgentMonitorError>;
     readonly changes: Stream.Stream<AgentMonitorUpdate>;
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
+    readonly releaseAttention: (input: {
+      readonly threadId: ThreadId;
+      readonly reportKey: string;
+      readonly clientId: string;
+    }) => Effect.Effect<void, AgentMonitorError>;
     readonly claimAttention: (input: {
       readonly threadId: ThreadId;
       readonly reportKey: string;
@@ -641,6 +646,17 @@ export const make = Effect.gen(function* () {
       );
     }).pipe(Effect.mapError(() => new AgentMonitorError({}))),
   );
+  const releaseAttention = Effect.fn("AgentMonitorReactor.releaseAttention")(
+    (input: {
+      readonly threadId: ThreadId;
+      readonly reportKey: string;
+      readonly clientId: string;
+    }) =>
+      sql`DELETE FROM agent_monitor_device_claims WHERE thread_id=${input.threadId} AND report_key=${input.reportKey} AND client_id=${input.clientId}`.pipe(
+        Effect.asVoid,
+        Effect.mapError(() => new AgentMonitorError({})),
+      ),
+  );
   const start = () =>
     forkParked(
       sweep.pipe(
@@ -648,7 +664,14 @@ export const make = Effect.gen(function* () {
         Effect.repeat(Schedule.spaced("15 seconds")),
       ),
     );
-  return { sweep, start, claimAttention, snapshot, changes: Stream.fromPubSub(updates) };
+  return {
+    sweep,
+    start,
+    releaseAttention,
+    claimAttention,
+    snapshot,
+    changes: Stream.fromPubSub(updates),
+  };
 });
 
 export const layer = Layer.effect(AgentMonitorReactor, make);

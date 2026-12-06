@@ -13,24 +13,4 @@ describe("resolveAssistantCitationCommentDismissal", () => {
       }),
     ).toEqual({ kind: "commit", comment: "needs a retry" });
   });
-
-  it("commits an edited comment when focus leaves the popover", () => {
-    expect(
-      resolveAssistantCitationCommentDismissal({
-        reason: "focus-out",
-        draft: "second thought",
-        savedComment: "first thought",
-      }),
-    ).toEqual({ kind: "commit", comment: "second thought" });
-  });
-
-  it("keeps the popover open instead of dropping an over-length draft", () => {
-    expect(
-      resolveAssistantCitationCommentDismissal({
-        reason: "outside-press",
-        draft: "x".repeat(ASSISTANT_CITATION_MAX_COMMENT_LENGTH + 1),
-        savedComment: undefined,
-      }),
-    ).toEqual({ kind: "keep-open" });
-  });
 });

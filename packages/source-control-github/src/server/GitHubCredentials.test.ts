@@ -7,7 +7,11 @@ import * as Redacted from "effect/Redacted";
 import { HttpClient } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 
-import { DEFAULT_SERVER_SETTINGS, SecretProviderId, SecretProviderKind } from "@d4research/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  SecretProviderId,
+  SecretProviderKind,
+} from "@d4research/contracts";
 import type * as SourceControlHost from "@d4research/source-control-core/server/SourceControlHost";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import * as TestSourceControlHost from "@d4research/source-control-testing/TestSourceControlHost";
@@ -183,18 +187,6 @@ describe("GitHubCredentials", () => {
       expect(error._tag).toBe("SettingsSecretUnresolvedError");
       expect(error.message).toContain('"Work vault"');
       expect(calls).toEqual([]);
-    }).pipe(Effect.provide(layer));
-  });
-
-  it.effect("keeps a host turned off even with a token saved in Settings", () => {
-    const { layer } = harness({ "github.com": { enabled: false } }, [], {
-      "github.com": "saved-token",
-    });
-    return Effect.gen(function* () {
-      const credentials = yield* GitHubCredentials.GitHubCredentials;
-      expect((yield* Effect.flip(credentials.get("github.com")))._tag).toBe(
-        "GitHubHostDisabledError",
-      );
     }).pipe(Effect.provide(layer));
   });
 

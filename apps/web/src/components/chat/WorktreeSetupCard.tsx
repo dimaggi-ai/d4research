@@ -14,13 +14,14 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { cn } from "~/lib/utils";
+import { useNowSecond } from "~/hooks/useNowSecond";
 import { WorkLogRow } from "./WorkLog";
 
 interface WorktreeSetupCardProps {
@@ -30,23 +31,37 @@ interface WorktreeSetupCardProps {
   onOpenTerminal: (() => void) | null;
 }
 
-function stageElapsedMs(stage: WorktreeSetupStage, nowMs: number): number | null {
-  if (!stage.startedAt) return null;
-  const start = Date.parse(stage.startedAt);
-  const end = stage.endedAt ? Date.parse(stage.endedAt) : nowMs;
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
-  return Math.max(0, end - start);
+function elapsedMs(startedAt: string | null, endMs: number): number | null {
+  if (!startedAt) return null;
+  const start = Date.parse(startedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(endMs)) return null;
+  return Math.max(0, endMs - start);
 }
 
-function useNowWhile(active: boolean): number {
-  const [nowMs, setNowMs] = useState(() => Date.now());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Runs a wall-clock timer only while worktree setup is active.
-  useEffect(() => {
-    if (!active) return;
-    const id = setInterval(() => setNowMs(Date.now()), 1_000);
-    return () => clearInterval(id);
-  }, [active]);
-  return nowMs;
+/** Mounted only while setup runs, so finished setups never subscribe to the tick. */
+function LiveElapsed({ startedAt }: { startedAt: string }) {
+  const m = useMessages();
+  const elapsed = elapsedMs(startedAt, useNowSecond());
+  return elapsed === null ? null : <>{formatDuration(elapsed, m)}</>;
+}
+
+/** A finished duration, or a ticking one while setup is still running. */
+function Elapsed({
+  startedAt,
+  endedAt,
+  live,
+}: {
+  startedAt: string | null;
+  endedAt: string | null;
+  live: boolean;
+}) {
+  const m = useMessages();
+  if (!startedAt) return null;
+  if (endedAt) {
+    const elapsed = elapsedMs(startedAt, Date.parse(endedAt));
+    return elapsed === null ? null : <>{formatDuration(elapsed, m)}</>;
+  }
+  return live ? <LiveElapsed startedAt={startedAt} /> : null;
 }
 
 function StageIcon({ status }: { status: WorktreeSetupStage["status"] }) {
@@ -110,13 +125,7 @@ function headerLabel(snapshot: WorktreeSetupSnapshot, resolve: MessageResolver):
   }
 }
 
-function SetupHeaderRow({
-  snapshot,
-  totalElapsed,
-}: {
-  snapshot: WorktreeSetupSnapshot;
-  totalElapsed: number | null;
-}) {
+function SetupHeaderRow({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
   const m = useMessages();
   const running = snapshot.phase === "running";
   const failed = snapshot.phase === "failed";
@@ -143,11 +152,9 @@ function SetupHeaderRow({
           <span className="block truncate">{text}</span>
           {running ? <ShimmerOverlay>{text}</ShimmerOverlay> : null}
         </span>
-        {totalElapsed !== null ? (
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-            {formatDuration(totalElapsed, m)}
-          </span>
-        ) : null}
+        <span className="ml-auto shrink-0 text-xs text-muted-foreground empty:hidden">
+          <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={running} />
+        </span>
       </div>
     </div>
   );
@@ -155,14 +162,15 @@ function SetupHeaderRow({
 
 function StageRow({
   stage,
-  nowMs,
+  setupRunning,
+  setupEndedAt,
   scriptName,
 }: {
   stage: WorktreeSetupStage;
-  nowMs: number;
+  setupRunning: boolean;
+  setupEndedAt: string | null;
   scriptName: string | null;
 }) {
-  const elapsed = stageElapsedMs(stage, nowMs);
   const gt = useGT();
   const m = useMessages();
   const label =
@@ -172,7 +180,7 @@ function StageRow({
     stage.status === "pending"
       ? null
       : stage.status === "skipped"
-        ? (stage.detail ?? gt("skipped", { $context: "worktree setup stage status" }))
+        ? (stage.detail ?? gt({ context: "worktree setup stage status" })`skipped`)
         : stage.id === "checkout" && running && stage.percent !== null
           ? `${stage.percent}%`
           : stage.detail;
@@ -201,9 +209,14 @@ function StageRow({
               {trailing}
             </span>
           ) : null}
-          {elapsed !== null && stage.status !== "skipped" && stage.status !== "pending" ? (
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {formatDuration(elapsed, m)}
+          {stage.status !== "skipped" && stage.status !== "pending" ? (
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
+              <Elapsed
+                startedAt={stage.startedAt}
+                // A stage interrupted by the setup ending stops with it.
+                endedAt={stage.endedAt ?? setupEndedAt}
+                live={setupRunning}
+              />
             </span>
           ) : null}
         </>
@@ -283,20 +296,14 @@ function SetupDetails({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
   );
 }
 
-function CollapsedSummaryRow({
-  snapshot,
-  totalElapsed,
-}: {
-  snapshot: WorktreeSetupSnapshot;
-  totalElapsed: number | null;
-}) {
+function CollapsedSummaryRow({ snapshot }: { snapshot: WorktreeSetupSnapshot }) {
+  const m = useMessages();
   const status: WorktreeSetupStage["status"] =
     snapshot.phase === "failed" || snapshot.phase === "cancelled"
       ? "failed"
       : snapshot.stages.some((stage) => stage.id === "setup-script" && stage.status === "failed")
         ? "failed"
         : "done";
-  const m = useMessages();
   const label = headerLabel(snapshot, m);
   return (
     <WorkLogRow
@@ -309,11 +316,9 @@ function CollapsedSummaryRow({
       }
       label={<span className={stageRowClassName(status)}>{label}</span>}
       trailing={
-        totalElapsed !== null ? (
-          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {formatDuration(totalElapsed, m)}
-          </span>
-        ) : null
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums empty:hidden">
+          <Elapsed startedAt={snapshot.startedAt} endedAt={snapshot.endedAt} live={false} />
+        </span>
       }
     />
   );
@@ -330,13 +335,7 @@ export function WorktreeSetupCard({
 }) {
   const gt = useGT();
   const running = snapshot.phase === "running";
-  const nowMs = useNowWhile(running);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const totalElapsed = (() => {
-    const start = Date.parse(snapshot.startedAt);
-    const end = snapshot.endedAt ? Date.parse(snapshot.endedAt) : nowMs;
-    return Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, end - start) : null;
-  })();
   const setupStage = snapshot.stages.find((stage) => stage.id === "setup-script");
   const showTerminal = onOpenTerminal && setupStage && setupStage.status !== "pending";
   const collapsed = embedded && !running;
@@ -347,17 +346,18 @@ export function WorktreeSetupCard({
       (setupStage.status === "running" && setupStage.tail.length > 0));
 
   return (
-    <section aria-label={gt("Worktree setup")} data-worktree-setup-phase={snapshot.phase}>
-      {showHeader ? <SetupHeaderRow snapshot={snapshot} totalElapsed={totalElapsed} /> : null}
+    <section aria-label={gt`Worktree setup`} data-worktree-setup-phase={snapshot.phase}>
+      {showHeader ? <SetupHeaderRow snapshot={snapshot} /> : null}
       {collapsed ? (
-        <CollapsedSummaryRow snapshot={snapshot} totalElapsed={totalElapsed} />
+        <CollapsedSummaryRow snapshot={snapshot} />
       ) : (
         <div className={showHeader ? "pt-1.5" : undefined}>
           {snapshot.stages.map((stage) => (
             <div key={stage.id}>
               <StageRow
                 stage={stage}
-                nowMs={snapshot.endedAt ? Date.parse(snapshot.endedAt) : nowMs}
+                setupRunning={running}
+                setupEndedAt={snapshot.endedAt}
                 scriptName={snapshot.setupScript?.name ?? null}
               />
               {stage.id === "setup-script" && showTail ? (
@@ -371,8 +371,6 @@ export function WorktreeSetupCard({
       {snapshot.phase === "failed" && snapshot.error ? (
         <p className="mt-1 ml-8 text-xs text-muted-foreground">{snapshot.error}</p>
       ) : null}
-
-      {detailsOpen ? <SetupDetails snapshot={snapshot} /> : null}
 
       <div className="mt-0.5 ml-[calc(--spacing(6)+2px-(--spacing(2)-1px))] flex flex-wrap items-center gap-0.5">
         <Button
@@ -404,6 +402,7 @@ export function WorktreeSetupCard({
           </Button>
         ) : null}
       </div>
+      {detailsOpen ? <SetupDetails snapshot={snapshot} /> : null}
     </section>
   );
 }

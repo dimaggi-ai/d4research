@@ -1,3 +1,4 @@
+import { Button } from "../../components/ui/Button";
 import type { ChatAttachment, EnvironmentId } from "@d4research/contracts";
 import { Image } from "expo-image";
 import { T, useGT } from "gt-react-native";
@@ -19,18 +20,13 @@ export function ComposerQueuedEditBanner(props: {
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         <T>Editing queued message</T>
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={gt("Cancel editing queued message")}
+      <Button
+        label={gt`Cancel`}
+        tone="text"
+        accessibilityLabel={gt`Cancel editing queued message`}
         disabled={props.saving}
         onPress={props.onCancel}
-        hitSlop={8}
-        className="min-h-8 justify-center px-1 active:opacity-70 disabled:opacity-40"
-      >
-        <Text className="font-t3-medium text-xs text-primary">
-          <T>Cancel</T>
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }
@@ -105,7 +101,7 @@ function QueuedEditAttachmentChip(props: {
       </Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Remove {name}", { name: attachment.name })}
+        accessibilityLabel={gt`Remove ${{ name: attachment.name }}`}
         disabled={props.disabled}
         hitSlop={8}
         onPress={() => props.onRemove(attachment.id)}

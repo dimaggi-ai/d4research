@@ -293,6 +293,7 @@ describe("project query refresh", () => {
         status: "valid",
         file: config,
         scripts: config.scripts,
+        refresh: expect.any(Function),
       });
       expect(useProjectEntriesQuery(environmentId, "/repo")).toMatchObject({
         data: projectEntries(["t3.json"]),
@@ -336,6 +337,7 @@ describe("project query refresh", () => {
           status: "valid",
           file: config,
           scripts: config.scripts,
+          refresh: expect.any(Function),
         });
       } finally {
         registry.dispose();

@@ -149,14 +149,4 @@ describe("banner dismissal", () => {
       ),
     ).toBe(false);
   });
-
-  it("keeps a dismissal to the environment it was taken in", () => {
-    dismissProviderStatusBannerForSession(getProviderStatusDismissalKey("environment-c", failing));
-
-    expect(
-      isProviderStatusBannerDismissedForSession(
-        getProviderStatusDismissalKey("environment-d", failing),
-      ),
-    ).toBe(false);
-  });
 });

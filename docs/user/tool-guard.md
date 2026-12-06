@@ -40,9 +40,12 @@ entries identified as Tool Guard, preserves unrelated provider hooks, and then i
 integration. Removed external Tool Guard entries are not restored by a later uninstall. After
 replacement, use **Disable**, **Enable**, and **Uninstall** normally.
 
-The d4research installation copies the detected Core executable, provider wrappers, and policy profiles
-into the environment's d4research data directory. Provider configuration files retain unrelated
-hooks when the managed integration is disabled or removed.
+The d4research installation copies the provider wrappers and policy profiles into the
+environment's d4research data directory. It does not copy Core: every guarded tool call runs the
+`tg` found on the server's `PATH` (or set in `T3RESEARCH_TOOL_GUARD_BIN`), so updating that `tg`
+takes effect on the next call. If you move `tg` to a different location, restart the server.
+Provider configuration files retain unrelated hooks when the managed integration is disabled or
+removed.
 
 On Windows, d4research detects `tg.exe`, installs PowerShell hook adapters, and invokes them with a
 non-interactive execution-policy bypass. On macOS and Linux it installs the corresponding shell

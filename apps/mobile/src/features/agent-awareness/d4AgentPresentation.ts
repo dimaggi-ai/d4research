@@ -3,33 +3,13 @@ import type {
   D4AgentActionSummary,
   D4AgentState,
   D4AgentSystemCheck,
-  D4BrainContext,
-  ProjectId,
   D4AgentSettings,
+  D4BrainContext,
+  OrchestrationV2ProjectedTurnItem,
+  ProjectId,
 } from "@d4research/contracts";
 import { D4AgentError } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
-import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
-import {
-  fileRoutePathSegments,
-  resolveFileLinkPath,
-  resolveWorkspaceRelativeFilePath,
-} from "../files/filePath";
-
-/** The ThreadFile route a file link in Nia's chat opens, or null when the link is not a file. */
-export function niaFileLinkRoute(
-  href: string,
-  workspaceRoot: string | null | undefined,
-): { readonly path: string[]; readonly line?: string } | null {
-  const presentation = resolveMarkdownLinkPresentation(href);
-  if (presentation.kind !== "file") return null;
-  const path = resolveFileLinkPath(workspaceRoot, presentation.path);
-  if (path === null) return null;
-  return {
-    path: fileRoutePathSegments(resolveWorkspaceRelativeFilePath(workspaceRoot, path) ?? path),
-    ...(presentation.line ? { line: String(presentation.line) } : {}),
-  };
-}
 
 export function systemCheckLabel(check: D4AgentSystemCheck): string {
   return {
@@ -83,18 +63,6 @@ export function projectBelongsToAgentContext(
   mappings: D4AgentSettings["projectContexts"],
 ): boolean {
   return context === "Global" || mappings[projectId] === context;
-}
-
-export function brainIndexStatus(index: D4AgentState["brainIndexes"][number]): string {
-  if (index.status === "refused")
-    return "Context operation refused; inspect the selected scope configuration.";
-  const status = {
-    ready: "Ready",
-    "not-available": "Not available",
-    "not-indexed": "Not indexed",
-    disabled: "Off",
-  }[index.status];
-  return `${status} · ${index.files} files · Last rebuild: ${index.lastRebuild ?? "Not available"}`;
 }
 
 /** The untruncated text a pending card shows, where the summary preview is capped. */
@@ -182,4 +150,49 @@ export function agentOpenFailureMessage(failure: unknown): string {
     }
   }
   return "Could not open Nia. Try again.";
+}
+
+/** A projected row the system generated, not something the user or Nia said. */
+// The server posts these into Nia's thread on its own (Overview). The chat shows the
+// conversation only; History lists them.
+export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
+  return row.item.type === "notification" && row.item.source.kind === "system";
+}
+
+/** Task status events Nia records outside the conversation. They belong to History, not the chat. */
+export function niaTrackingNotices<
+  Entry extends { id: string; role: string; context: string },
+>(state: {
+  readonly brainContext: string;
+  readonly transcript?: ReadonlyArray<Entry> | undefined;
+}): ReadonlyArray<Entry> {
+  return [...(state.transcript ?? [])]
+    .filter(
+      (entry) =>
+        entry.role === "system" &&
+        entry.context === state.brainContext &&
+        /^(?:action-created|report|archived):/.test(entry.id),
+    )
+    .reverse();
+}
+/** Route for a Nia file link: workspace files open relative to the workspace, others by absolute path. */
+export function niaFileLinkRoute(
+  href: string,
+  workspaceRoot: string,
+): { path: Array<string>; line?: string } | null {
+  if (!href || href.includes("://")) return null;
+  let target = href;
+  let line: string | undefined;
+  const lineMatch = /:(\d+)$/.exec(target);
+  if (lineMatch) {
+    line = lineMatch[1];
+    target = target.slice(0, -lineMatch[0].length);
+  }
+  const path =
+    target === workspaceRoot
+      ? []
+      : target.startsWith(`${workspaceRoot}/`)
+        ? target.slice(workspaceRoot.length + 1).split("/")
+        : target.split("/");
+  return { path, ...(line === undefined ? {} : { line }) };
 }

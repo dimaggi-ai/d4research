@@ -56,14 +56,18 @@ export function composerSubmissionIntentForKey(input: {
   /** The when-clause context ChatView's shortcut listeners see, so both resolve Enter alike. */
   context: Partial<ShortcutMatchContext>;
   platform?: string;
-  isMobileViewport: boolean;
+  isSoftwareKeyboardOpen: boolean;
   isDraftThread: boolean;
   isRunning?: boolean;
   sendShortcut?: ClientSettings["sendShortcut"];
   prompt?: string;
 }): ComposerSubmissionIntent | null {
   const { event } = input;
-  if (input.isMobileViewport || event.isComposing || event.keyCode === 229 || event.repeat)
+  if (event.isComposing || event.keyCode === 229 || event.repeat) return null;
+  // A software keyboard's Enter has no physical key behind it, so its `code` is empty. Android
+  // resizes both viewports for the keyboard, which the viewport check reads as a window resize.
+  const isSoftwareKeyboardEnter = input.isSoftwareKeyboardOpen || event.code === "";
+  if (isSoftwareKeyboardEnter && event.key === "Enter" && !event.metaKey && !event.ctrlKey)
     return null;
   const command = resolveShortcutCommand(event, input.keybindings, {
     ...(input.platform === undefined ? {} : { platform: input.platform }),
@@ -95,7 +99,7 @@ function clampCursor(text: string, cursor: number): number {
 }
 
 function isWhitespace(char: string): boolean {
-  return char === " " || char === "\n" || char === "\t" || char === "\r";
+  return /\s/.test(char);
 }
 
 function tokenStartForCursor(text: string, cursor: number): number {

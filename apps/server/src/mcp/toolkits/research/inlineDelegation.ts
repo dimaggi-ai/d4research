@@ -1,5 +1,4 @@
 // @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
-import * as SecondBrainService from "../../../second-brain/SecondBrainService.ts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -92,7 +91,6 @@ export class InlineDelegationRunner extends Context.Service<
     InlineDelegationRunner,
     Effect.gen(function* () {
       const context = yield* Effect.context<
-        | SecondBrainService.SecondBrainService
         | SecureRandom.SecureRandom
         | FileSystem.FileSystem
         | HttpClient.HttpClient

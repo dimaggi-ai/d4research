@@ -1,24 +1,28 @@
-import { useAtomValue } from "@effect/atom-react";
 import {
+  AuthProvidersManageScope,
   AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
   type EnvironmentId,
+  type UsageAccessRequest,
   type UsageSummary,
   type UsageSummaryInput,
 } from "@d4research/contracts";
 import { refreshUsage, usageSummaryInput } from "@d4research/client-runtime/state/usage";
-import { resolveUsageAccess } from "@d4research/client-runtime/state/usage-access";
+import {
+  resolveUsageAccess,
+  unansweredUsageAccessRequests,
+} from "@d4research/client-runtime/state/usage-access";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@d4research/shared/usageMerge";
-import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { msg, useMessages } from "gt-react-native";
-import { useCallback, useMemo } from "react";
+import { mFallback, msg, useMessages } from "gt-react-native";
+import { use, useCallback, useMemo } from "react";
 
-import { keepMarked } from "../i18n/messages";
+import { useAtomValueWhileVisible } from "../features/home/home-route-visibility";
+import { NativeWorkspaceTabActivityContext } from "../native/v5-workspace-context";
 import { appAtomRegistry } from "./atom-registry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
-import { environmentSession, readEnvironmentScope } from "./session";
+import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
 
 export interface EnvironmentUsageStatus {
   readonly environmentId: EnvironmentId;
@@ -26,14 +30,12 @@ export interface EnvironmentUsageStatus {
   readonly isPending: boolean;
   readonly isConnected: boolean;
   readonly canReadDiagnostics: boolean;
+  /** Agents still waiting for a usage access answer that this session may save. */
+  readonly accessRequests: readonly UsageAccessRequest[];
   readonly error: string | null;
   readonly summary: UsageSummary | null;
 }
 
-/**
- * Keyed by the serialised window so switching ranges does not thrash the atom cache, and so
- * each environment's query is shared with any other reader of the same window.
- */
 const usageByWindowAtom = Atom.family((windowKey: string) =>
   Atom.make((get): readonly EnvironmentUsageStatus[] => {
     const input = JSON.parse(windowKey) as UsageSummaryInput;
@@ -45,10 +47,11 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
       const access = resolveUsageAccess(
         {
           connectionPhase: presentation.connection.phase,
-          session: Option.getOrNull(AsyncResult.value(sessionResult)),
+          session: AsyncResult.getOrElse(sessionResult, () => null),
           hasSessionError: sessionResult._tag === "Failure",
         },
-        keepMarked,
+        // English: the screen resolves it, and this atom outlives a language switch.
+        mFallback,
       );
       if (!access.canReadDiagnostics) {
         statuses.push({
@@ -56,6 +59,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           label: presentation.entry.target.label,
           isConnected: presentation.connection.phase === "connected",
           ...access,
+          accessRequests: [],
           summary: null,
         });
         continue;
@@ -69,13 +73,21 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           ),
         }),
       );
-      const summary = Option.getOrNull(AsyncResult.value(result));
+      const summary = AsyncResult.getOrElse(result, () => null);
       statuses.push({
         environmentId,
         label: presentation.entry.target.label,
         isPending: result.waiting,
         isConnected: presentation.connection.phase === "connected",
         canReadDiagnostics: true,
+        accessRequests:
+          (summary?.accessRequests?.length ?? 0) === 0
+            ? []
+            : unansweredUsageAccessRequests({
+                canAnswer: sessionHasScope(sessionResult, AuthProvidersManageScope),
+                summary,
+                config: get(serverEnvironment.configValueAtom(environmentId)),
+              }),
         error: result._tag === "Failure" ? msg("This environment could not report usage.") : null,
         summary,
       });
@@ -92,6 +104,7 @@ const usageEnvironmentsAtom = Atom.make((get): readonly EnvironmentUsageStatus[]
     isPending: true,
     isConnected: presentation.connection.phase === "connected",
     canReadDiagnostics: false,
+    accessRequests: [],
     error: null,
     summary: null,
   })),
@@ -134,8 +147,11 @@ export function useUsage(
     ],
   );
   const messages = useMessages();
-  const markedEnvironments = useAtomValue(
+  // Reads each environment's config, which every provider check rewrites; a retained, hidden
+  // Usage tab holds its last value until shown.
+  const markedEnvironments = useAtomValueWhileVisible(
     load ? usageByWindowAtom(windowKey) : usageEnvironmentsAtom,
+    use(NativeWorkspaceTabActivityContext)?.active ?? true,
   );
   const environments = useMemo(
     () =>

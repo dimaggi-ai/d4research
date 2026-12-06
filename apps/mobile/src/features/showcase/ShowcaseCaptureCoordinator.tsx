@@ -7,6 +7,7 @@ import {
   StackActions,
   useNavigation,
 } from "@react-navigation/native";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 
 import { useConnectionController } from "../connection/useConnectionController";

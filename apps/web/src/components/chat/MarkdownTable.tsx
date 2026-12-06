@@ -1,12 +1,12 @@
-import { serializeTableElementToSlack } from "../../markdown-clipboard";
-import { useRef, useState, type ComponentProps } from "react";
 import { T, useGT } from "gt-react";
 import { CheckIcon, CopyIcon, Maximize2Icon, Minimize2Icon } from "lucide-react";
+import { useRef, useState, type ComponentProps } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { getClientSettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import {
+  serializeTableElementForChat,
   serializeTableElementToCsv,
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
@@ -14,11 +14,12 @@ import {
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { ScrollArea } from "../ui/scroll-area";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { reportMarkdownActionFailure, type TableCopyFormat } from "./markdownActionFailure";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const TABLE_COPY_SERIALIZERS: Record<TableCopyFormat, (table: Element) => string> = {
-  slack: serializeTableElementToSlack,
+type TableTextFormat = Exclude<TableCopyFormat, "png" | "chat">;
+
+const TABLE_COPY_SERIALIZERS: Record<TableTextFormat, (table: Element) => string> = {
   markdown: serializeTableElementToMarkdown,
   csv: serializeTableElementToCsv,
   html: serializeTableElementToHtml,
@@ -49,18 +50,26 @@ function tableHasClippedCells(container: HTMLElement, table: HTMLTableElement): 
   }
 }
 
+// Loaded on first use; the clipboard write still starts inside the click.
+const renderTablePng = (table: HTMLTableElement) =>
+  import("./tablePng").then((module) => module.renderTablePng(table));
+
 export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
   const gt = useGT();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState(() => getClientSettings().wordWrap);
   const [hasClippedCells, setHasClippedCells] = useState(false);
-  const { copyToClipboard, isCopied: copied } = useCopyToClipboard<TableCopyFormat>({
+  const {
+    copyToClipboard,
+    copyPngToClipboard,
+    isCopied: copied,
+  } = useCopyToClipboard<TableCopyFormat>({
     timeout: 1200,
     onError: (cause, format) =>
       reportMarkdownActionFailure({ operation: "copy-table", format }, cause),
   });
-  const expandLabel = expanded ? "Collapse table cells" : "Expand table cells";
-  const copyLabel = copied ? gt("Copied") : gt("Copy table");
+  const expandLabel = expanded ? gt`Collapse table cells` : gt`Expand table cells`;
+  const copyLabel = copied ? gt`Copied` : gt`Copy table`;
 
   // React calls this with null when a previous attach returned no cleanup.
   const attachContainer = (container: HTMLDivElement | null) => {
@@ -80,21 +89,34 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       containerRef.current = null;
     };
   };
+  // Insecure origins (plain http over a LAN or tailnet) have no async clipboard for images.
+  const canCopyPng =
+    typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
 
-  const handleCopy = (format: TableCopyFormat | "slack") => {
+  const handleCopy = (format: TableTextFormat) => {
     const table = containerRef.current?.querySelector("table");
     if (!table) return;
-    const text =
-      format === "slack"
-        ? serializeTableElementToSlack(table)
-        : TABLE_COPY_SERIALIZERS[format](table);
+    const text = TABLE_COPY_SERIALIZERS[format](table);
     // Plain-text targets get the markup; rich targets (mail, docs, wikis) paste a real table.
     copyToClipboard(
       text,
-      format === "slack" ? "markdown" : format,
+      format,
       format === "html" ? { "text/html": `<meta charset="utf-8">${text}` } : undefined,
       { requireHtml: format === "html" },
     );
+  };
+
+  const handleCopyForChat = () => {
+    const table = containerRef.current?.querySelector("table");
+    if (!table) return;
+    const { text, html } = serializeTableElementForChat(table);
+    copyToClipboard(text, "chat", { "text/html": html });
+  };
+
+  const handleCopyPng = () => {
+    const table = containerRef.current?.querySelector("table");
+    if (!table) return;
+    copyPngToClipboard(() => renderTablePng(table), "png");
   };
 
   return (
@@ -109,52 +131,43 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       {/* Stays within the row's px-1: the chat lane clips sideways overflow. */}
       <div className="mt-0.5 -mx-1 flex items-center justify-between select-none">
         {hasClippedCells ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant={expanded ? "secondary" : "ghost-muted"}
-                  size="icon-xs"
-                  aria-pressed={expanded}
-                  onClick={() => setExpanded((value) => !value)}
-                  aria-label={expandLabel}
-                />
-              }
-            >
-              {expanded ? (
-                <Minimize2Icon className="size-3" />
-              ) : (
-                <Maximize2Icon className="size-3" />
-              )}
-            </TooltipTrigger>
-            <TooltipPopup side="top">{expandLabel}</TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant={expanded ? "secondary" : "ghost-muted"}
+                size="icon-xs"
+                aria-pressed={expanded}
+                onClick={() => setExpanded((value) => !value)}
+                aria-label={expandLabel}
+              />
+            }
+            label={expandLabel}
+          >
+            {expanded ? <Minimize2Icon className="size-3" /> : <Maximize2Icon className="size-3" />}
+          </SharedTooltipTrigger>
         ) : (
           <span />
         )}
         <Menu>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <MenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost-muted"
-                      size="icon-xs"
-                      aria-label={copyLabel}
-                    />
-                  }
-                />
-              }
-            >
-              {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
-            </TooltipTrigger>
-            <TooltipPopup side="top">{copyLabel}</TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            render={
+              <MenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost-muted"
+                    size="icon-xs"
+                    aria-label={copyLabel}
+                  />
+                }
+              />
+            }
+            label={copyLabel}
+          >
+            {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+          </SharedTooltipTrigger>
           <MenuPopup align="end">
-            <MenuItem onClick={() => handleCopy("slack")}>Copy for Slack</MenuItem>
             <MenuItem onClick={() => handleCopy("markdown")}>
               <T>Copy as Markdown</T>
             </MenuItem>
@@ -164,6 +177,14 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
             <MenuItem onClick={() => handleCopy("html")}>
               <T>Copy as HTML</T>
             </MenuItem>
+            <MenuItem onClick={handleCopyForChat}>
+              <T>Copy for chat apps</T>
+            </MenuItem>
+            {canCopyPng ? (
+              <MenuItem onClick={handleCopyPng}>
+                <T>Copy as PNG</T>
+              </MenuItem>
+            ) : null}
           </MenuPopup>
         </Menu>
       </div>

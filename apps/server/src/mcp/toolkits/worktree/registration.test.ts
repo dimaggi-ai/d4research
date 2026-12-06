@@ -5,9 +5,7 @@ import * as D4AgentModule from "../../../d4Agent/D4Agent.ts";
 import * as ProjectStoreModule from "../../../orchestration-v2/ProjectStore.ts";
 import { ResearchDelegationBudget } from "../research/budget.ts";
 import { AlmanacService } from "../../../almanac/AlmanacService.ts";
-import * as SecondBrainCaptureModule from "../../../second-brain/SecondBrainCapture.ts";
-import * as SecondBrainServiceModule from "../../../second-brain/SecondBrainService.ts";
-import * as HandoffMemory from "../../../handoffMemory.ts";
+import * as StormGateService from "../../../storm-gate/StormGateService.ts";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { RemoteDelegation } from "../../../peer/RemoteDelegation.ts";
 import { PeerLinkRequests } from "../../../peer/PeerLinkRequests.ts";
@@ -62,7 +60,16 @@ import * as GitManager from "../../../git/GitManager.ts";
 import * as IssueService from "../../../issue/IssueService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
+import * as MilestoneHub from "../../../milestones/MilestoneHub.ts";
+import * as ThreadViewers from "../../../orchestration-v2/ThreadViewers.ts";
+import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
 import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
+import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
+import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
+import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
+import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
+import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
+import * as Workflows from "../../../workflows/Workflows.ts";
 
 const layerStubServices = Layer.mergeAll(
   Layer.mock(EnvironmentTheme.EnvironmentThemeService)({}),
@@ -70,10 +77,14 @@ const layerStubServices = Layer.mergeAll(
   Layer.mock(IssueService.IssueService)({}),
   Layer.mock(PullRequestService.PullRequestService)({}),
   Layer.mock(TaskFolders.TaskFolders)({}),
+  Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
+  ThreadViewers.layer,
+  MilestoneHub.layer,
   Layer.mock(ThreadIssueService.ThreadIssueService)({}),
   Layer.mock(AssetSigner.AssetSigner)({}),
   Layer.mock(AlmanacService)({}),
   Layer.mock(RemoteDelegation)({}),
+  Layer.mock(StormGateService.StormGateAgent)({}),
   Layer.mock(PeerLinkRequests)({}),
   Layer.mock(PeerLinks)({}),
   Layer.mock(PeerForwarding)({}),
@@ -106,6 +117,12 @@ const layerStubServices = Layer.mergeAll(
   Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
   Layer.mock(ThreadSearch.ThreadSearch)({}),
+  Layer.mock(HandoffImport.HandoffImport)({}),
+  Layer.mock(HostResources.HostResources)({}),
+  Layer.mock(McpSignIn.McpSignIn)({}),
+  Layer.mock(ThreadHandoff.ThreadHandoff)({}),
+  Layer.mock(ThreadImportService.ThreadImportService)({}),
+  Layer.mock(Workflows.Workflows)({}),
   McpProviderSessions.layer,
 );
 
@@ -163,12 +180,9 @@ it.effect("production mcp layer lists worktree tools over http", () =>
             McpProviderSessions.layer,
             Layer.mock(ProjectStoreModule.ProjectStoreV2)({}),
             Layer.mock(ResearchDelegationBudget)({}),
-            Layer.mock(SecondBrainCaptureModule.SecondBrainCapture)({}),
-            Layer.mock(SecondBrainServiceModule.SecondBrainService)({}),
           ),
         ),
         Layer.provide(PreviewBrowser.layer),
-        Layer.provide(HandoffMemory.layer),
         Layer.provide(layerStubServices),
         Layer.build,
       );

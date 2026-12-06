@@ -7,6 +7,7 @@ import type {
 
 import { parseChangeRequestUrl } from "./changeRequestUrl.ts";
 import { canonicalRepositoryKey } from "./sourceControl.ts";
+import { parseUrl } from "./url.ts";
 
 type ThreadPullRequestKeySource = ThreadPullRequestKey & {
   readonly authority?: string;
@@ -44,7 +45,7 @@ function normalizedKeyOf(key: ThreadPullRequestKeySource): ThreadPullRequestKey 
   return normalized;
 }
 
-export function threadPullRequestKeyOf(key: ThreadPullRequestKeySource): string {
+function threadPullRequestKeyOf(key: ThreadPullRequestKeySource): string {
   const normalized = normalizedKeyOf(key);
   return `${normalized.host}/${normalized.repository}#${normalized.number}`;
 }
@@ -54,7 +55,9 @@ export function threadPullRequestKeyOf(key: ThreadPullRequestKeySource): string 
 export function visibleThreadPullRequests(
   links: ReadonlyArray<ThreadPullRequestLink>,
 ): ReadonlyArray<ThreadPullRequestLink> {
-  return links.filter((link) => link.source !== "stack-dismissed");
+  const isVisible = (link: ThreadPullRequestLink) => link.source !== "stack-dismissed";
+  // Keep the caller's array when nothing is dismissed, so memoized consumers stay stable.
+  return links.every(isVisible) ? links : links.filter(isVisible);
 }
 
 function isOpen(link: ThreadPullRequestLink): boolean {
@@ -128,7 +131,7 @@ export interface ThreadPullRequestChain {
   readonly depths: ReadonlyArray<number>;
 }
 
-export function resolveThreadPullRequestChains(
+function resolveThreadPullRequestChains(
   links: ReadonlyArray<ThreadPullRequestLink>,
 ): ReadonlyArray<ThreadPullRequestChain> {
   const visible = visibleThreadPullRequests(links);
@@ -217,40 +220,6 @@ export function threadPullRequestSearchTerms(thread: {
   ]);
 }
 
-export interface PullRequestListLine {
-  readonly link: ThreadPullRequestLink;
-  readonly depth: number;
-  readonly chainKey: string;
-  readonly stack: { readonly kind: ThreadPullRequestChain["kind"]; readonly size: number } | null;
-}
-
-function chainKeyOf(chain: ThreadPullRequestChain): string {
-  const bottom = chain.layers[0]!;
-  return `${bottom.host}/${bottom.repository}#${bottom.number}`;
-}
-
-export function pullRequestListLines(
-  chains: ReadonlyArray<ThreadPullRequestChain>,
-): ReadonlyArray<PullRequestListLine> {
-  const ordered = [...chains].sort(
-    (left, right) =>
-      Math.max(...right.layers.map(threadPullRequestUpdatedAtMs)) -
-      Math.max(...left.layers.map(threadPullRequestUpdatedAtMs)),
-  );
-  return ordered.flatMap((chain) => {
-    const chainKey = chainKeyOf(chain);
-    return chain.layers.map((link, index) => ({
-      link,
-      depth: chain.depths[index]!,
-      chainKey,
-      stack:
-        index === 0 && chain.layers.length > 1
-          ? { kind: chain.kind, size: chain.layers.length }
-          : null,
-    }));
-  });
-}
-
 /** Host close/merge time, or the first observed terminal state for hosts without it. */
 export function threadPullRequestTerminalAt(
   snapshot: ThreadPullRequestSnapshot | null,
@@ -293,13 +262,31 @@ export function threadSearchPullRequests(thread: {
   if (thread.pullRequests !== undefined && thread.pullRequests.length > 0) {
     // Every pull request matches by number and link, but only the newest few
     // by title: a triage thread linked to dozens would match almost any word.
-    const newestFirst = [...visibleThreadPullRequests(thread.pullRequests)].sort(
-      (left, right) => threadPullRequestUpdatedAtMs(right) - threadPullRequestUpdatedAtMs(left),
-    );
-    return branch.concat(
-      newestFirst.map((link, index) =>
-        entry(link, index < SEARCHED_PULL_REQUEST_TITLES ? (link.snapshot?.title ?? null) : null),
-      ),
+    const newestFirst = visibleThreadPullRequests(thread.pullRequests)
+      .map((link, index) => ({ link, index, updatedAt: threadPullRequestUpdatedAtMs(link) }))
+      .sort((left, right) => right.updatedAt - left.updatedAt || left.index - right.index);
+    // The synced link carries the title, so the same PR from the branch would only shadow it.
+    // Match by identity, since a link can be a comment or files-tab URL; only the URL names the
+    // host, and another forge can share the repository path and number.
+    const branchPullRequest = thread.branchPullRequest;
+    const branchHost = branchPullRequest && parseUrl(branchPullRequest.url)?.host;
+    const branchLink =
+      branchPullRequest && branchHost
+        ? thread.pullRequests.find(
+            (link) =>
+              link.number === branchPullRequest.number &&
+              link.repository.toLowerCase() === branchPullRequest.repository.toLowerCase() &&
+              parseUrl(link.url)?.host === branchHost,
+          )
+        : undefined;
+    return (branchLink ? [] : branch).concat(
+      newestFirst.map(({ link }, index) => {
+        const title = index < SEARCHED_PULL_REQUEST_TITLES ? link.snapshot?.title : null;
+        const result = entry(link, title ?? null);
+        return branchPullRequest && link === branchLink && link.url !== branchPullRequest.url
+          ? { ...result, references: [...result.references, branchPullRequest.url] }
+          : result;
+      }),
     );
   }
   return thread.linkedPullRequest ? branch.concat(entry(thread.linkedPullRequest, null)) : branch;

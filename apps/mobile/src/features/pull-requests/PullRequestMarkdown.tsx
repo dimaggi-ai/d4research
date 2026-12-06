@@ -17,7 +17,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import {
   changeRequestReferenceAutolinker,
   resolveChangeRequestMediaUrl,
-} from "@d4research/client-runtime/pull-request-markdown";
+} from "@d4research/client-runtime/pull-request-references";
 import {
   sourceControlClients,
   type ReferenceAutolink,
@@ -28,6 +28,7 @@ import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { markdownImageSources } from "../../lib/markdownImageSources";
+import { markdownReferenceDefinitions } from "../../lib/markdownDocument";
 import { FilePreviewGallery, useFilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { pullRequestImageSource } from "./pullRequestMediaSource";
 import {
@@ -48,15 +49,14 @@ const ChangeRequestUrlContext = createContext<string | null>(null);
 
 export function PullRequestMarkdownRepository(props: {
   /** The change request the markdown belongs to, whose host decides what its text links. */
-  readonly changeRequest?: { readonly provider: string; readonly url: string } | null | undefined;
-  readonly value?: string | null;
+  readonly changeRequest: { readonly provider: string; readonly url: string } | null | undefined;
   readonly params: PullRequestParams;
   readonly children: ReactNode;
 }) {
-  const provider = props.changeRequest?.provider ?? (props.value ? "github" : undefined);
-  const url = props.changeRequest?.url ?? props.value;
+  const provider = props.changeRequest?.provider;
+  const url = props.changeRequest?.url;
   const autolinks =
-    provider === undefined || url == null
+    provider === undefined || url === undefined
       ? null
       : changeRequestReferenceAutolinker({ provider, url });
   const lineBreaks = sourceControlClients.find(provider ?? "")?.hardLineBreaks ?? false;
@@ -125,7 +125,10 @@ export function PullRequestMarkdown(props: {
 }) {
   const mediaContext = useContext(PullRequestMediaContext);
   const changeRequestUrl = useContext(ChangeRequestUrlContext);
-  const segments = useMemo(() => splitPullRequestBody(props.markdown), [props.markdown]);
+  const segments = useMemo(
+    () => splitPullRequestBody(props.markdown, markdownReferenceDefinitions),
+    [props.markdown],
+  );
   const [undoneTicks, setUndoneTicks] = useState(0);
   const gallery: FilePreviewItem[] = markdownImageSources(
     props.imageGroupMarkdown ?? props.markdown,
@@ -197,7 +200,14 @@ function PullRequestBodySegmentView(props: {
     );
   }
   if (segment.kind === "attachment") {
-    return <PullRequestMedia url={segment.url} kind={segment.media} />;
+    return (
+      <PullRequestMedia
+        key={segment.url}
+        url={segment.url}
+        kind={segment.media}
+        {...(segment.label ? { caption: segment.label } : {})}
+      />
+    );
   }
   return (
     <View style={{ gap: 12 }}>

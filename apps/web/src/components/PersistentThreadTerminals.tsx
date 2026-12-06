@@ -2,17 +2,13 @@ import { type ResolvedKeybindingsConfig, type ScopedThreadRef } from "@d4researc
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@d4research/shared/projectScripts";
 import { resolveTerminalSessionLabel } from "@d4research/shared/terminalLabelsCopy";
-import { memo } from "react";
 import { useMessages } from "gt-react";
+import { memo } from "react";
 import { useComposerDraftStore } from "../composerDraftStore";
-
 import type { TerminalContextSelection } from "../lib/terminalContext";
-
 import { type RightPanelSurface } from "../rightPanelStore";
 import { useProject, useQuietThreadShell } from "../state/entities";
-
 import { useKnownTerminalSessions } from "../state/terminalSessions";
-
 import ThreadTerminalDrawer from "./ThreadTerminalDrawer";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 

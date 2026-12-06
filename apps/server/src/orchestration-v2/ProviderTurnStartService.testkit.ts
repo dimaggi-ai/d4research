@@ -1,4 +1,3 @@
-import * as SecondBrainService from "../second-brain/SecondBrainService.ts";
 import { SourceControlProviderError, SourceControlProviderKind } from "@d4research/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -28,10 +27,6 @@ import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMoc
 // Native-provider replay tests never invoke d4's inline delegate. Fail loudly
 // if a fixture accidentally enters that separate workflow.
 export const researchTurnDependenciesTestLayer = Layer.mergeAll(
-  Layer.mock(SecondBrainService.SecondBrainService)({
-    buildTurnContext: () => Effect.succeed({ policy: "", core: "", retrieved: "", citations: [] }),
-    markContextDelivered: () => Effect.void,
-  }),
   NodePath.layer,
   ProviderRegistryMock.layer(),
   ServerSettings.layerTest().pipe(Layer.orDie),
@@ -54,6 +49,9 @@ export const layerNoTaskFolders = Layer.mock(TaskFolders.TaskFolders)({
 });
 
 export const layer = Layer.mergeAll(
+  Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
+    runForThread: () => Effect.succeed({ status: "no-script" }),
+  }),
   layerNoTaskFolders,
   Layer.mock(GitWorkflow.GitWorkflowService)({
     pruneWorktrees: () => Effect.void,

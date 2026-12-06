@@ -1,5 +1,6 @@
-import { splitThreadSearchText } from "@d4research/shared/threadSearch";
+import { findSearchTokenRanges, splitSearchText } from "@d4research/shared/paletteSearch";
 import type { EnvironmentThreadSearchMatch } from "@d4research/client-runtime/state/thread-search";
+
 import { useGT } from "gt-react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -14,7 +15,10 @@ export function ThreadSearchMatchExcerpt(props: {
 }) {
   const gt = useGT();
   const isUser = props.match.source === "user";
-  const parts = splitThreadSearchText(props.match.snippet, props.query);
+  const parts = splitSearchText(
+    props.match.snippet,
+    findSearchTokenRanges(props.match.snippet, props.query),
+  );
   return (
     <Text
       className={cn(
@@ -40,8 +44,8 @@ export function ThreadSearchMatchExcerpt(props: {
         )}
       >
         {isUser
-          ? gt("You:", { $context: "label before a search snippet the user wrote" })
-          : gt("Agent:", { $context: "label before a search snippet the agent wrote" })}{" "}
+          ? gt({ context: "label before a search snippet the user wrote" })`You:`
+          : gt({ context: "label before a search snippet the agent wrote" })`Agent:`}{" "}
       </Text>
       {parts.map((part) => (
         <Text

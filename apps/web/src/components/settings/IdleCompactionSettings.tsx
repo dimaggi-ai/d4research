@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useGT } from "gt-react";
 import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { ScopedSwitch } from "./ScopedSwitch";
@@ -47,6 +48,7 @@ function ThresholdField({
 }
 
 export function IdleCompactionSettings() {
+  const gt = useGT();
   const settings = useScopedSettings();
   const update = useUpdateScopedSettings();
   const mixedMinutes = useScopedSettingsMixed(["idleCompactionMinutes"]);
@@ -67,7 +69,7 @@ export function IdleCompactionSettings() {
         resetAction={
           settings.idleCompactionEnabled ? (
             <SettingResetButton
-              ariaLabel="idle compaction"
+              ariaLabel={gt`Reset idle compaction to default`}
               onClick={() => update({ idleCompactionEnabled: false })}
             />
           ) : null
@@ -90,7 +92,7 @@ export function IdleCompactionSettings() {
         resetAction={
           !settings.idleCompactionAllowBackgroundWork ? (
             <SettingResetButton
-              ariaLabel="compaction with background work"
+              ariaLabel={gt`Reset compaction with background work to default`}
               onClick={() => update({ idleCompactionAllowBackgroundWork: true })}
             />
           ) : null
@@ -115,7 +117,7 @@ export function IdleCompactionSettings() {
         resetAction={
           settings.idleCompactionMinutes !== DEFAULT_SERVER_SETTINGS.idleCompactionMinutes ? (
             <SettingResetButton
-              ariaLabel="idle compaction timeout"
+              ariaLabel={gt`Reset idle compaction timeout to default`}
               onClick={() =>
                 update({ idleCompactionMinutes: DEFAULT_SERVER_SETTINGS.idleCompactionMinutes })
               }
@@ -142,7 +144,7 @@ export function IdleCompactionSettings() {
         resetAction={
           settings.idleCompactionTokens !== DEFAULT_SERVER_SETTINGS.idleCompactionTokens ? (
             <SettingResetButton
-              ariaLabel="idle compaction token threshold"
+              ariaLabel={gt`Reset idle compaction token threshold to default`}
               onClick={() =>
                 update({ idleCompactionTokens: DEFAULT_SERVER_SETTINGS.idleCompactionTokens })
               }

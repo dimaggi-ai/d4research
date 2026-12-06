@@ -329,6 +329,7 @@ describe("assetResponseHeaders", () => {
   it("does not apply document policy to raster images", () => {
     expect(assetResponseHeaders("/attachments/user-image.png")).toEqual({
       "Cache-Control": "private, max-age=3600",
+      "Content-Type": "image/png",
       "X-Content-Type-Options": "nosniff",
     });
   });

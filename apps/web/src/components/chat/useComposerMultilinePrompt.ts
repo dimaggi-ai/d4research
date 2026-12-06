@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { observeResize } from "../../lib/observeResize";
 
 function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
@@ -23,6 +23,7 @@ function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
 
 export function useComposerMultilinePrompt(body: HTMLElement | null): boolean {
   const [isMultiline, setIsMultiline] = useState(false);
+  const measuredMultiline = useRef(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Observe DOM layout and mutations to track the rendered editor height.
   useLayoutEffect(() => {
@@ -35,7 +36,9 @@ export function useComposerMultilinePrompt(body: HTMLElement | null): boolean {
       frame = requestAnimationFrame(() => {
         frame = null;
         const next = measureComposerMultilinePrompt(body);
-        if (next !== null) setIsMultiline(next);
+        if (next === null || next === measuredMultiline.current) return;
+        measuredMultiline.current = next;
+        setIsMultiline(next);
       });
     };
     measure();

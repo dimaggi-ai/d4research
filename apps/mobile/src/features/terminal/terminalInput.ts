@@ -7,10 +7,9 @@ export type ModifiedTerminalInput =
   | { readonly kind: "write"; readonly data: string }
   | { readonly kind: "paste" };
 
-// Pasted text must not carry raw terminal controls.
 const UNSAFE_PASTE_BYTES = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
-export function applyCtrlModifier(input: string): string {
+function applyCtrlModifier(input: string): string {
   const firstCharacter = input[0];
   if (!firstCharacter) {
     return input;
@@ -21,7 +20,7 @@ export function applyCtrlModifier(input: string): string {
     return String.fromCharCode(lowerCharacter.charCodeAt(0) - 96);
   }
 
-  if (firstCharacter === "@") return "\u0000";
+  if (firstCharacter === "@" || firstCharacter === " ") return "\u0000";
   if (firstCharacter === "[") return "\u001b";
   if (firstCharacter === "\\") return "\u001c";
   if (firstCharacter === "]") return "\u001d";
@@ -32,8 +31,7 @@ export function applyCtrlModifier(input: string): string {
   return input;
 }
 
-// Intercept the host's paste chord to send the phone clipboard; forwarding Ctrl+V
-// would make PowerShell paste the host machine's clipboard instead.
+/** Use the device clipboard for host paste chords; forwarding Ctrl+V to PowerShell pastes the host clipboard. */
 export function resolveModifiedTerminalInput(input: {
   readonly data: string;
   readonly modifier: PendingModifier;
@@ -44,14 +42,21 @@ export function resolveModifiedTerminalInput(input: {
     return { kind: "paste" };
   }
 
+  if (
+    input.data.length === 3 &&
+    input.data.startsWith("\u001b[") &&
+    /[ABCD]/.test(input.data.charAt(2))
+  ) {
+    return { kind: "write", data: `\u001b[1;${input.modifier === "ctrl" ? 5 : 3}${input.data[2]}` };
+  }
+
   return {
     kind: "write",
     data: input.modifier === "ctrl" ? applyCtrlModifier(input.data) : `\u001b${input.data}`,
   };
 }
 
-// The native surface cannot report bracketed-paste mode: strip unsafe control
-// bytes and send CR for line breaks because raw-mode TUIs interpret LF as Ctrl+J.
+/** No DECSET 2004 state, so omit bracket markers. Strip unsafe controls and use CR; raw-mode TUIs read LF as Ctrl+J. */
 export function encodeTerminalPaste(text: string): string {
   return text.replace(UNSAFE_PASTE_BYTES, " ").replace(/\r\n|\n/g, "\r");
 }

@@ -12,7 +12,7 @@ import {
   safeRead,
   safeList,
 } from "./artifactFiles.ts";
-import { redactSecrets } from "../../../second-brain/secrets.ts";
+import { redactSecrets } from "../../../secrets/redactSecrets.ts";
 import type { ThreadId } from "@d4research/contracts";
 import {
   type ResumeChainMessage,

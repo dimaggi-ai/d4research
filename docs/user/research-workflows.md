@@ -185,15 +185,11 @@ does not trigger a handoff — it's a simple model swap.
                         → tail-truncated plain text of the conversation
 2. Prepare context      POST /api/handoff/prepare
                         → optional compression or deterministic truncation
-                        → best-effort Memo mirror
-3. Fallback mirror      if persistence was not confirmed, attempt
-                        POST /api/memory/handoff with the prepared summary
-                        (or the structured transcript if preparation failed)
-4. Attach context       append <handoff_context> to the user's pending message
-5. Update model         thread metadata updated to the target model selection
-6. Start receiving turn the user's instruction and context run as one turn on
+3. Attach context       append <handoff_context> to the user's pending message
+4. Update model         thread metadata updated to the target model selection
+5. Start receiving turn the user's instruction and context run as one turn on
                         the same thread; no acknowledgement-only turn
-7. Rollback on failure  model selection reverted if the session transition fails
+6. Rollback on failure  model selection reverted if the session transition fails
 ```
 
 ### What the receiving provider sees
@@ -202,14 +198,13 @@ The handoff prompt tells the receiving provider:
 
 - Which thread and source provider it is continuing from
 - That the visible transcript is the authoritative conversation history
-- That shared context may be available via `memory_search` with connector `"local"`
+- That shared memory is available through `almanac_recall` and `almanac_search`
 - Which global and chat skills are active, so the receiving provider keeps them active
 - A compact summary of the conversation so far
 - That it must act on the user's instruction outside the handoff block and not resume unrelated
   prior work
 
-The merged global and chat skill names are included in the attached handoff block and, when the
-local mirror succeeds, in the Memo handoff record.
+The merged global and chat skill names are included in the attached handoff block.
 Chat selections are keyed by the same durable thread id, so a provider switch does not change their
 scope. The receiving turn gets the normal per-turn skill references after compression, so
 compression cannot silently remove either preference.
@@ -218,8 +213,7 @@ compression cannot silently remove either preference.
 
 When enabled in **Settings → General → Handoff → Context compression**, the transcript is sent
 through a chosen provider to produce a dense summary before handoff. This saves tokens on the
-receiving side; Memo receives the prepared summary on either path when one exists, or the structured
-transcript if preparation failed.
+receiving side.
 
 | Setting                   | Default   | Description                                                     |
 | ------------------------- | --------- | --------------------------------------------------------------- |
@@ -230,19 +224,14 @@ transcript if preparation failed.
 | **Max output characters** | 2 000     | Max length of the compressed summary                            |
 | **Custom prompt**         | _(empty)_ | Override the default compression system prompt                  |
 
-The prepared summary goes in the handoff prompt and is mirrored to Memo when the primary write
-succeeds. If that write is not confirmed, the client separately offers the prepared summary (or the
-structured transcript if preparation failed) to Memo without replacing a usable prepared summary in
-the receiving message. See
+The prepared summary goes in the handoff prompt. See
 [handoff-compression.md](../internals/handoff-compression.md) for implementation details.
 
 ### Fallback behavior
 
 If compression is disabled, not configured, or returns an error, the handoff falls back to a
 structured transcript. Provider-backed compression has a 30-second total budget, so an exhausted
-provider cannot hold the switch open. Compression and Memo persistence are both best-effort: if
-neither Memo write succeeds, d4research still attaches the prepared summary when one exists (or the
-structured transcript after a preparation failure) and continues the handoff.
+provider cannot hold the switch open.
 
 ## Decisions
 
@@ -252,46 +241,15 @@ To turn this on, open **Settings → General → Decisions** on web or desktop, 
 
 Decision answers are model judgments, not verified facts.
 
-## Second brain
-
-The second brain keeps approved knowledge in a Markdown folder on the connected environment.
-Use one topic per file in `notes/`, `people/`, `projects/`, `decisions/`, or `learnings/`.
-`MEMORY.md` holds core knowledge; `AGENTS.md` maps the folder. Memo remains separate session
-and handoff memory.
-
-Open **Settings → Memory**, select the environment, and set its folder path in the **Settings**
-tab. Leave the path empty to disable the brain. Enable context injection and set the core and retrieval
-budgets there. Agents receive bounded core context at the start of a provider thread, and again
-after handoffs or indexed changes. On ordinary turns they receive relevant excerpts. They can search and
-read notes with `brain_search` and `brain_read`, and cite the returned file and line ranges.
-Slash commands and compact turns skip injection.
-
-Keep **Write mode** set to **Review** to require approval for agent proposals. Open the
-**Review** tab of Memory settings or use the web command palette. Check the diff, source quotes,
-and possible duplicates before accepting; you can edit the proposed file on the web. Reject
-with a reason to suppress identical proposals. If the file changed, reject the conflicting
-proposal and ask the agent for a new one. Accepting requires settings-write access to that
-environment. **Direct** mode permits audited agent writes without inbox approval.
-
-Capture is off by default. Choose **Proposals** to extract candidate knowledge after successful
-turns using local Ollama. An empty capture-model field uses the handoff compression model.
-Agents can also request capture with `brain_capture`. Extraction creates proposals, never
-approved notes, and can miss useful information. Model failures produce no proposals.
-
-Use **Reindex** to rebuild search data, **Lint** to find note and link issues, and
-**Regenerate INDEX** to refresh the generated catalog. Lint does not rename files. Optional
-embeddings use local Ollama; search falls back to text matching if the model is unavailable.
-An unmarked, manually maintained `INDEX.md` is preserved.
-
 ## Almanac
 
-Almanac is a separate knowledge service for past conversations, documents, and short memories.
+Almanac is the only shared memory store. It is a separate knowledge service for past
+conversations, documents, and short memories.
 To connect it, enter the command that starts its MCP server in the **Settings** tab of
 **Settings → Memory**. The command can run Almanac on another machine, for example through
 `ssh`. Almanac's text then travels between that machine and this environment.
 
-Use the **Library** tab to read your memory. Search covers notes and Almanac together, or you can
-browse each one. Select an item to read its full text. Long Almanac memories appear shortened
+Use the **Library** tab to search or browse Almanac. Select an item to read its full text. Long Almanac memories appear shortened
 because Almanac returns only their first 280 characters; editing one replaces all of its text.
 Documents open in full, one window at a time. You can add, edit, and forget Almanac memories
 with settings-write access.
@@ -300,9 +258,7 @@ Every agent can search Almanac with `almanac_search`, read sources with `almanac
 short memories with `almanac_recall`. Agents with write access can also use `almanac_remember`,
 `almanac_update`, and `almanac_forget`.
 
-Files and the index stay on that environment, but retrieved context is sent to the selected
-agent provider. Capture uses visible user and assistant text, excludes tools and reasoning,
-and redacts recognized secrets; this is not a guarantee that all sensitive text is removed.
+Text an agent retrieves from Almanac is sent to that agent's provider.
 Do not store secrets in the brain. Files larger than 1 MiB and unsafe paths are refused.
 Review details larger than 256 KiB show an incomplete preview. You can reject the proposal
 on either client, or supply the full replacement file on web before accepting it.

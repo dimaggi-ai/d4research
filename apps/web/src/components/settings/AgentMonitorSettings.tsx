@@ -29,6 +29,7 @@ import {
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { D4AgentControls } from "./D4AgentControls";
 import { Switch } from "../ui/switch";
+import { Button } from "../ui/button";
 import { SettingsRow, SettingsSection, SETTINGS_PICKER_TRIGGER_CLASSNAME } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useScopedSettings } from "./useScopedSettings";
@@ -150,7 +151,7 @@ function AgentMonitorForm() {
       .finally(() => setSaving(false));
   };
   const saveModel = (modelSelection: ModelSelection) => void writeAgent({ modelSelection });
-  const saveTaskModel = (taskModelSelection: ModelSelection) =>
+  const saveTaskModel = (taskModelSelection: ModelSelection | null) =>
     void writeAgent({ taskModelSelection });
   return (
     <>
@@ -295,11 +296,22 @@ function AgentMonitorForm() {
                     modelOptionsByInstance={taskModelOptions}
                     triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                     triggerAriaLabel="Nia task model"
+                    {...(agent.taskModelSelection ? {} : { triggerLabel: "Choose model" })}
                     disabled={!allowed || saving}
                     onInstanceModelChange={(instanceId, model) =>
                       saveTaskModel(createModelSelection(instanceId, model))
                     }
                   />
+                  {agent.taskModelSelection ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={!allowed || saving}
+                      onClick={() => saveTaskModel(null)}
+                    >
+                      Clear
+                    </Button>
+                  ) : null}
                 </div>
               }
             />

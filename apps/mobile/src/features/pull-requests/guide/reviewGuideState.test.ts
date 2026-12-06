@@ -4,7 +4,8 @@ import {
   ProviderInstanceId,
   type PullRequestReviewGuideResult,
 } from "@d4research/contracts";
-import { guideNoticeState, reviewGuideState } from "./reviewGuideState";
+import { reviewGuideState } from "@d4research/client-runtime/review-guide-tour";
+import { guideNoticeState } from "./reviewGuideState";
 
 const guide: NonNullable<PullRequestReviewGuideResult["guide"]> = {
   headSha: "old-head",

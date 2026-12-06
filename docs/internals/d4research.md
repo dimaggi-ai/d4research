@@ -39,7 +39,7 @@ The divert refuses before opening a turn if a delegation is already running in t
 
 The **delegate turn** is a normal turn shape assembled from existing commands, not a new lifecycle:
 
-1. `thread.session.set` → `running` with a synthetic `activeTurnId` of `inline-delegate:<messageId>`, which is what makes the projector publish a running `latestTurn` and the clients show their ordinary working indicator. The record keeps the thread's existing `providerName`, or `null` when the thread never had a session — `providerName === null` is the pre-existing "no native session was ever established" marker, and the client's handoff-staging predicate reads it so a delegate-only thread never stages a pointless Memo bridge.
+1. `thread.session.set` → `running` with a synthetic `activeTurnId` of `inline-delegate:<messageId>`, which is what makes the projector publish a running `latestTurn` and the clients show their ordinary working indicator. The record keeps the thread's existing `providerName`, or `null` when the thread never had a session — `providerName === null` is the pre-existing "no native session was ever established" marker, and the client's handoff-staging predicate reads it so a delegate-only thread never stages a pointless handoff.
 2. A `tool.started` activity carrying the same MCP tool-call payload shape a pipeline's `research_delegate` call emits, so `projectResearchDelegate` derives the compact `data.researchDelegate` ledger unchanged.
 3. `runBoundedDelegation` — the execution core shared with the MCP handler — charges the budget under run id `<threadId>:<turnId>` and synthetic step `inline`, then starts an **adapter-local** delegate session. That locality is the structural non-recursion guarantee, inherited as-is: no MCP credential is minted for the delegate, so it has no delegation tool. The turn's attachments ride along on `sendTurn`, exactly as a normal turn delivers them.
 4. On success, a `tool.completed` activity with the ledger, then `thread.message.assistant.delta` + `thread.message.assistant.complete` on the synthetic turn — the same commands adapters author assistant output with. Attribution lives in the ledger and the clients' badge; no machine text is prepended to the answer body.
@@ -60,52 +60,13 @@ Prompt-file resolution is deferred behind the charge (`resolvePromptFile`), not 
 
 An active chat can move to another model without creating a new thread. This is a permanent product invariant, not an implementation preference: a handoff may replace the provider-native session, but it must never create another d4research thread, change the thread ID or route, fork the visible transcript, branch, or worktree, or present the receiving provider as a separate chat. Any proposed change that does so is a regression.
 
-The client constructs a size-bounded recent transcript and requests a local compact summary with a deterministic excerpt fallback. The combined prepare route normally writes that context to the configured local Memo connector; the dedicated memory route is the recovery path. If neither local-memory write succeeds, the client attaches the structured visible-thread transcript directly and continues instead of trapping the user on an exhausted provider. The client then updates the existing thread's model selection and starts the receiving provider on that same thread ID. Selection is rolled back if the later session transition fails.
+On the next send, the client attaches a size-bounded transcript of the visible thread, or a compressed summary when one was prepared, to the user's message in a `<handoff_context>` block. One turn-start command carries the target model, the instruction, and that context on the same thread ID. No memory write sits on this path, so an exhausted or unreachable provider cannot block the switch.
 
-The visible transcript remains authoritative. Memo supplements it with a compact bridge that can be recovered by another provider through `memory_search` using the local connector and project name.
+The visible transcript remains authoritative. Almanac is the only memory store: agents read and write it through the `almanac_*` MCP tools, and the handoff block tells the receiving provider to use `almanac_recall` or `almanac_search` when it needs shared memory.
 
-### Memo-backed composer documents
+### Oversized composer text
 
-Oversized pasted text and dropped text files use the same local Memo connector without placing the
-whole document in one memory row. Before dispatch, the web client calls the authenticated
-operate-scope route `POST /api/memory/attachment`. The server accepts at most 2,000,000 characters
-per document, splits the source into 16,000-character rows, and stores every row under the active
-project with deterministic alphanumeric document and chunk tokens. It writes a separate manifest
-last. A retry searches for that exact manifest token and skips duplicate writes only after the
-complete document has been committed; a partial write has no manifest and is retried.
-
-The provider-bound message includes a compact head/tail preview, the project, chunk count, and the
-exact `memory_search` query sequence (`<document-token>chunk0001`, then increment). The client
-waits for Memo before clearing or queuing the draft. Missing authorization, disabled memory,
-unreachable storage, a malformed response, or the 60-second browser timeout aborts preparation and
-releases the send latch, leaving the draft available to retry. Text held beyond the persisted draft
-preview is memory-only until this write succeeds; after a reload, the client refuses to claim that
-a truncated preview is complete and asks the user to reattach it.
-
-Retrieval depends on the provider adapter exposing d4research's MCP toolkit. Codex, Claude, Cursor,
-Grok/Junie, and server-managed OpenCode sessions receive it. Agy and externally managed OpenCode
-currently receive the compact preview but cannot fetch the Memo chunks during that turn. The full
-copy remains local and becomes retrievable after a capable same-thread handoff.
-
-Attachment rows use the source label
-`d4research-composer-attachment:<validated-document-token>`. The authenticated operate-scope list
-and delete routes expose the reverse lifecycle only when the connector structurally supports it.
-The built-in store groups rows by that source and deletes with an exact equality predicate; the
-route accepts only a document token and derives the source server-side, so handoff and ordinary
-memory rows are unreachable. Delete is atomic and idempotent, and the existing SQLite FTS delete
-trigger removes the searchable shadow. Interrupted writes remain listable even without a manifest.
-
-The external Memo REST contract exposes only add, search, stats, and health. Its list response is
-therefore explicitly `supported: false`, and delete returns 501 rather than probing an undocumented
-operation. There are no tombstones or automatic TTL: the built-in store has no replication consumer
-for a tombstone, and silent expiry would make older transcript tokens fail without a user action.
-The transcript is never rewritten when storage is deleted.
-
-Research delegation searches the same project-scoped memory pool, but automatic shared context
-filters composer-attachment rows by source label and record signature before joining results. The
-remaining verbatim context is capped at 24,000 characters with an explicit truncation marker. Raw
-documents are retrieved only through the exact chunk-token instructions in the turn that attached
-them.
+A pasted block or dropped text file up to 90,000 characters (three quarters of the 120,000-character provider input limit) travels in the message as a pasted context. Longer text becomes an ordinary file attachment: the provider receives a path on the environment's machine instead of the text. Dropped files are measured in bytes, which are never fewer than their characters. The composed message is still checked against the input limit at send time.
 
 ### Tool Guard lifecycle
 
@@ -140,8 +101,8 @@ Research changes must continue to account for:
 
 - The repository is public and normally installed from source. Desktop builds are cut on a maintainer machine and attached to GitHub releases; there is no `d4research` npm package.
 - A pipeline executes the scenario the user wrote. It does not guarantee delegation: a pipeline with no `!provider:model` directives runs entirely on the orchestrating model, and a step may resolve in fewer visits than its budget allows.
-- Provider handoff mirrors context to the configured local Memo connector when available. An unavailable or disabled connector does not prevent the switch because the receiving message carries the structured visible-thread transcript directly.
-- Memo-backed composer documents require the same connector. Providers without the injected d4research MCP toolkit receive only the bounded preview during their turn.
+- Provider handoff carries its context in the receiving message. It does not depend on a memory service.
+- Almanac is optional. Without a configured Almanac command, agents have no shared memory store. Providers without the injected d4research MCP toolkit cannot use the `almanac_*` tools.
 - Voice and Mission Control require the matching local deployment services.
 - Tool Guard is optional and environment-scoped on macOS, Linux, and Windows.
 - d4research is not a claim that all inherited T3 user documentation or compatibility identifiers have been renamed.

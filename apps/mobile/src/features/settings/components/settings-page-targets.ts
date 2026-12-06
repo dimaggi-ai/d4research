@@ -1,7 +1,7 @@
 /** Settings pages a Settings row opens. */
 export const SETTINGS_PAGE_TARGETS = [
   "LocalDevelopment",
-  "SettingsSecondBrain",
+  "SettingsMemory",
   "SettingsDecisions",
   "SettingsEnvironments",
   "SettingsThreads",
@@ -10,6 +10,7 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsAppearance",
   "SettingsLanguage",
   "SettingsNavigation",
+  "SettingsThreadRows",
   "SettingsOrganization",
   "SettingsProjectOverview",
   "SettingsEnvironmentSourceControl",

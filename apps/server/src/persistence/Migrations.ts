@@ -4,6 +4,9 @@ import Migration0071 from "./Migrations/071_AgentMonitorNotificationClaims.ts";
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import {
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
@@ -104,7 +107,38 @@ import Migration0116 from "./Migrations/101_DelegatedTaskReadIndexes.ts";
 import Migration0117 from "./Migrations/102_ThreadItemCounts.ts";
 import Migration0118 from "./Migrations/103_IssueTrackerAdditionalScopes.ts";
 import Migration0119 from "./Migrations/104_ProjectionProjectsTrackedFolders.ts";
+import Migration0123 from "./Migrations/123_ApnsSessionOwnership.ts";
+import Migration0122 from "./Migrations/122_ApnsRegistrations.ts";
 import Migration0120 from "./Migrations/105_TaskFolders.ts";
+import Migration0121 from "./Migrations/106_DropProjectMemories.ts";
+import Migration0124 from "./Migrations/124_RestoreProjectMemories.ts";
+// Upstream migrations 106-131, appended after d4's shipped ledger.
+import Migration0125 from "./Migrations/106_WorktreePathKeyIndex.ts";
+import Migration0126 from "./Migrations/107_DeferredSlashCommandIndex.ts";
+import Migration0127 from "./Migrations/108_AgentFeedback.ts";
+import Migration0128 from "./Migrations/109_IssueTrackerAccounts.ts";
+import Migration0129 from "./Migrations/110_Workflows.ts";
+import Migration0130 from "./Migrations/111_SupersededRunAttemptIndex.ts";
+import Migration0131 from "./Migrations/112_LayoutCommandApprovals.ts";
+import Migration0132 from "./Migrations/113_WorkflowSkippedRuns.ts";
+import Migration0133 from "./Migrations/114_WorkflowRunIndexes.ts";
+import Migration0134 from "./Migrations/115_WorkflowRunTags.ts";
+import Migration0135 from "./Migrations/116_ForkHistoryMembership.ts";
+import Migration0136 from "./Migrations/117_WorkflowMailSender.ts";
+import Migration0137 from "./Migrations/118_WorkflowPools.ts";
+import Migration0138 from "./Migrations/119_WorkflowRunSubject.ts";
+import Migration0139 from "./Migrations/120_PeerLinkReachabilityErrors.ts";
+import Migration0140 from "./Migrations/121_AgentFeedbackErrorCode.ts";
+import Migration0141 from "./Migrations/122_WorkflowOpenedRunReceipts.ts";
+import Migration0142 from "./Migrations/123_WorkflowRunTagIndex.ts";
+import Migration0143 from "./Migrations/124_PullRequestThreadIndex.ts";
+import Migration0144 from "./Migrations/125_WorkflowRunReferenceLookup.ts";
+import Migration0145 from "./Migrations/126_ScheduledTaskPendingOutcome.ts";
+import Migration0146 from "./Migrations/127_ScheduledRunPromptIndex.ts";
+import Migration0147 from "./Migrations/128_RunRestartContinuationIndex.ts";
+import Migration0148 from "./Migrations/129_PendingSettleScripts.ts";
+import Migration0149 from "./Migrations/130_CleanMessageSearchIndex.ts";
+import Migration0150 from "./Migrations/131_WorkflowRunResultPreviews.ts";
 
 import Migration0075 from "./Migrations/075_ScheduledTaskRunCorrelation.ts";
 // Migrations from the upstream and pilshchikov fork histories that d4research
@@ -253,6 +287,36 @@ export const migrationEntries = [
   [118, "IssueTrackerAdditionalScopes", Migration0118],
   [119, "ProjectionProjectsTrackedFolders", Migration0119],
   [120, "TaskFolders", Migration0120],
+  [121, "DropProjectMemories", Migration0121],
+  [122, "ApnsRegistrations", Migration0122],
+  [123, "ApnsSessionOwnership", Migration0123],
+  [124, "RestoreProjectMemories", Migration0124],
+  [125, "WorktreePathKeyIndex", Migration0125],
+  [126, "DeferredSlashCommandIndex", Migration0126],
+  [127, "AgentFeedback", Migration0127],
+  [128, "IssueTrackerAccounts", Migration0128],
+  [129, "Workflows", Migration0129],
+  [130, "SupersededRunAttemptIndex", Migration0130],
+  [131, "LayoutCommandApprovals", Migration0131],
+  [132, "WorkflowSkippedRuns", Migration0132],
+  [133, "WorkflowRunIndexes", Migration0133],
+  [134, "WorkflowRunTags", Migration0134],
+  [135, "ForkHistoryMembership", Migration0135],
+  [136, "WorkflowMailSender", Migration0136],
+  [137, "WorkflowPools", Migration0137],
+  [138, "WorkflowRunSubject", Migration0138],
+  [139, "PeerLinkReachabilityErrors", Migration0139],
+  [140, "AgentFeedbackErrorCode", Migration0140],
+  [141, "WorkflowOpenedRunReceipts", Migration0141],
+  [142, "WorkflowRunTagIndex", Migration0142],
+  [143, "PullRequestThreadIndex", Migration0143],
+  [144, "WorkflowRunReferenceLookup", Migration0144],
+  [145, "ScheduledTaskPendingOutcome", Migration0145],
+  [146, "ScheduledRunPromptIndex", Migration0146],
+  [147, "RunRestartContinuationIndex", Migration0147],
+  [148, "PendingSettleScripts", Migration0148],
+  [149, "CleanMessageSearchIndex", Migration0149],
+  [150, "WorkflowRunResultPreviews", Migration0150],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -347,6 +411,7 @@ export interface RunMigrationsOptions {
 export const runMigrations = Effect.fn("runMigrations")(function* ({
   toMigrationInclusive,
 }: RunMigrationsOptions = {}) {
+  const progress = yield* Effect.serviceOption(DatabaseMigrationProgress.DatabaseMigrationProgress);
   const hasPending = yield* hasPendingMigrations();
   if (hasPending) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   // Create the migration ledger without applying application migrations so an
@@ -391,17 +456,26 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   // One transaction per migration: an index build on a large database can take minutes, and a
   // restart then resumes after the last finished migration instead of rolling all of them back.
   const executedMigrations: Array<readonly [id: number, name: string]> = [...reconciled];
-  for (const [index, [id, name]] of pending.entries()) {
-    if (latestRecordedId > 0) {
-      yield* Effect.log(DATABASE_MIGRATION_PROGRESS_MESSAGE).pipe(
-        Effect.annotateLogs({
-          migration: `${id}_${name}`,
-          progress: `${index + 1} of ${pending.length}`,
-        }),
-      );
+  yield* Effect.gen(function* () {
+    for (const [index, [id, name]] of pending.entries()) {
+      if (Option.isSome(progress)) {
+        yield* Ref.set(progress.value.current, { current: index + 1, total: pending.length });
+      }
+      if (latestRecordedId > 0) {
+        yield* Effect.log(
+          `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (${index + 1} of ${pending.length})`,
+        ).pipe(
+          Effect.annotateLogs({
+            migration: `${id}_${name}`,
+            progress: `${index + 1} of ${pending.length}`,
+          }),
+        );
+      }
+      executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
     }
-    executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
-  }
+  }).pipe(
+    Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
+  );
   const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);
   yield* migrations.length === 0
     ? Effect.logDebug("Database schema is current")

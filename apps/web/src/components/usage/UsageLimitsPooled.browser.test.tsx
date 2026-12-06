@@ -8,6 +8,7 @@ import {
   type ServerProvider,
 } from "@d4research/contracts";
 import type { LimitPresentations } from "@d4research/shared/usageLimits";
+import * as Cause from "effect/Cause";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -115,7 +116,7 @@ it.each([
   },
   {
     label: "failure",
-    result: { _tag: "Failure", cause: { error: new Error("Codex rejected the credit.") } },
+    result: { _tag: "Failure", cause: Cause.fail(new Error("Codex rejected the credit.")) },
     text: "Codex rejected the credit.",
   },
 ])("keeps pending feedback outside the closed popup until $label", async ({ result, text }) => {

@@ -77,6 +77,14 @@ import * as Projections from "../orchestration-v2/ProjectionStore.ts";
 import * as Projects from "../project/ProjectService.ts";
 import * as Monitor from "../orchestration-v2/AgentMonitorReactor.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- The system APNs case signs locally generated credentials.
+import * as NodeCrypto from "node:crypto";
+import * as EffectNodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeHttp2 from "node:http2";
+import * as AuthSessions from "../persistence/AuthSessions.ts";
+import { AuthSessionId } from "@d4research/contracts";
+import * as Apns from "../notifications/Apns.ts";
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
 const targetId = ThreadId.make("target");
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "chosen" };
@@ -371,6 +379,21 @@ const fixture = (
                   return yield* new Threads.ThreadManagementThreadArchivedError({
                     threadId: input.threadId,
                   });
+                // Overview heartbeats are recorded apart from user sends, under the "Overview"
+                // title the list post used to carry.
+                if (String(input.messageId).startsWith("d4-agent:overview-heartbeat:")) {
+                  yield* Ref.update(systemMessageIds, (ids) => [...ids, input.messageId]);
+                  if (yield* Ref.get(failSystemMessage))
+                    return yield* Effect.fail({ reason: "fixture heartbeat failure" } as never);
+                  yield* Ref.update(systemMessages, (all) => [
+                    ...all,
+                    { threadId: input.threadId, title: "Overview", text: input.text },
+                  ]);
+                  return {
+                    message: { attachments: input.attachments },
+                    run: { id: `run-${String(input.commandId)}` },
+                  } as never;
+                }
                 yield* Ref.update(sends, (all) => [...all, input]);
                 const limit = yield* DispatchModeLimit;
                 yield* Ref.update(sendLimits, (all) => [...all, limit?.runtimeMode]);
@@ -710,6 +733,82 @@ it.effect(
       assert.equal((yield* Ref.get(f.reads)).snapshots, 1);
       yield* f.service.switchContext({ context: "Global" });
       assert.equal((yield* f.service.list()).threads.length, 3);
+    }),
+);
+
+it.effect(
+  "briefing groups scoped shells, pending cards, and ignores reports when the monitor is off",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture("ask", true, undefined, "/isolated/d4-agent", false, {
+        projectContexts: { [target.projectId]: "YB", [ProjectId.make("other")]: "Dimaggi" },
+      });
+      yield* Ref.set(f.shells, [
+        { ...target, id: ThreadId.make("running"), status: "running" },
+        { ...target, id: ThreadId.make("failed"), status: "failed" },
+        {
+          ...target,
+          id: ThreadId.make("done"),
+          status: "completed",
+          latestRunId: RunId.make("done-run"),
+          latestRunCompletedAt: now,
+        },
+        {
+          ...target,
+          id: ThreadId.make("sibling"),
+          projectId: ProjectId.make("other"),
+          title: "sibling secret",
+          status: "failed",
+        },
+      ]);
+      yield* f.service.switchContext({ context: "YB" });
+      yield* f.service.requestAction({
+        type: "interrupt",
+        threadId: ThreadId.make("running"),
+      });
+      const briefing = yield* f.service.briefing();
+      assert.equal(briefing.boundContext, "YB");
+      assert.equal(briefing.monitorEnabled, false);
+      assert.deepEqual(
+        briefing.needsYou.map((entry) => entry.threadId),
+        ["failed"],
+      );
+      assert.deepEqual(
+        briefing.running.map((entry) => entry.threadId),
+        ["running"],
+      );
+      assert.deepEqual(
+        briefing.recentlyFinished.map((entry) => entry.threadId),
+        ["done"],
+      );
+      assert.equal(briefing.counts.pendingActions, 1);
+      assert.equal(briefing.pendingActions[0]?.type, "interrupt");
+      assert.notInclude(JSON.stringify(briefing), "sibling secret");
+      yield* Ref.set(f.monitorUpdates, [
+        {
+          threadId: ThreadId.make("running"),
+          revision: 1,
+          report: {
+            schemaVersion: 1,
+            runId: null,
+            attemptId: null,
+            classification: "wedged",
+            reason: "progress_stale",
+            attentionRequired: true,
+            notificationEligible: true,
+            reportKey: "briefing-wedged",
+            observedAt: "1970-01-01T00:00:00Z",
+            runStatus: "running",
+            pendingRequestId: null,
+          },
+        },
+      ]);
+      const offBriefing = yield* f.service.briefing();
+      assert.deepEqual(
+        offBriefing.running.map((entry) => entry.threadId),
+        ["running"],
+      );
+      assert.isEmpty(offBriefing.needsYou.filter((entry) => entry.threadId === "running"));
     }),
 );
 
@@ -1221,7 +1320,22 @@ it.effect("an existing chat opens while its model is unavailable", () =>
 
 it.effect("system baseline is silent and repeated episodes get new durable claims", () =>
   Effect.gen(function* () {
-    const { service, checks, state } = yield* fixture();
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "apns-system-" });
+    const configLayer = Config.layerTest(process.cwd(), directory);
+    const config = yield* Config.ServerConfig.pipe(Effect.provide(configLayer));
+    const store = yield* Store.D4AgentStore.pipe(
+      Effect.provide(Store.layer.pipe(Layer.provide(configLayer))),
+    );
+    const { service, checks } = yield* fixture(
+      "read-only",
+      true,
+      undefined,
+      store.workspace,
+      true,
+      {},
+      store,
+    );
     yield* Ref.set(checks, [
       {
         id: "root-disk",
@@ -1263,13 +1377,134 @@ it.effect("system baseline is silent and repeated episodes get new durable claim
       { concurrency: 2 },
     );
     assert.equal(claims.filter((entry) => entry.claimed).length, 1);
-    assert.equal((yield* Ref.get(state)).systemClaims.length, 1);
+    assert.equal((yield* store.get).systemClaims.length, 1);
+    const credentials = new TextEncoder().encode(
+      JSON.stringify({
+        privateKey: NodeCrypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+          .privateKey.export({ type: "pkcs8", format: "pem" })
+          .toString(),
+        keyId: "ABCDEFGHIJ",
+        teamId: "CR2PTQ345T",
+      }),
+    );
+    let incoming = Promise.withResolvers<{ stream: NodeHttp2.ServerHttp2Stream; body: string }>();
+    let requestCount = 0;
+    const endpoint = yield* Effect.acquireRelease(
+      Effect.promise(async () => {
+        const server = NodeHttp2.createServer();
+        const sessions = new Set<NodeHttp2.ServerHttp2Session>();
+        server.on("session", (session) => {
+          sessions.add(session);
+          session.on("close", () => sessions.delete(session));
+          session.on("error", () => {});
+        });
+        server.on("stream", (stream) => {
+          requestCount += 1;
+          let body = "";
+          stream.setEncoding("utf8");
+          stream.on("data", (chunk: string) => {
+            body += chunk;
+          });
+          stream.on("end", () => incoming.resolve({ stream, body }));
+        });
+        await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const address = server.address();
+        if (!address || typeof address === "string")
+          throw new Error("Expected a local TCP address.");
+        return { server, sessions, url: `http://127.0.0.1:${address.port}` };
+      }),
+      ({ server, sessions }) =>
+        Effect.promise(async () => {
+          for (const session of sessions) session.destroy();
+          await new Promise<void>((resolve) => server.close(() => resolve()));
+        }),
+    );
+    yield* Effect.gen(function* () {
+      const apns = yield* Apns.Apns;
+      const sessions = yield* AuthSessions.AuthSessionRepository;
+      const sessionId = AuthSessionId.make("push-owner");
+      const issuedAt = yield* DateTime.now;
+      yield* sessions.create({
+        sessionId,
+        subject: "phone",
+        scopes: ["orchestration:read"],
+        method: "bearer-access-token",
+        client: {
+          label: null,
+          ipAddress: null,
+          userAgent: null,
+          deviceType: "mobile",
+          os: null,
+          browser: null,
+        },
+        issuedAt,
+        expiresAt: DateTime.add(issuedAt, { hours: 1 }),
+      });
+      for (const deviceId of ["one", "push-device"])
+        yield* apns.register(
+          {
+            deviceId,
+            deviceToken: (deviceId === "one" ? "ab" : "cd").repeat(32),
+            topic: "ai.dimaggi.d4research.dev",
+            environment: "sandbox",
+            environmentId: "environment-one",
+          },
+          sessionId,
+          ["orchestration:read"],
+        );
+      const sending = yield* apns.sweep.pipe(Effect.forkChild);
+      const request = yield* Effect.promise(() => incoming.promise);
+      assert.equal(requestCount, 1);
+      const persisted = JSON.parse(
+        yield* fs.readFileString(`${config.stateDir}/d4-agent/state.json`),
+      );
+      assert.equal(persisted.systemClaims.length, 2);
+      assert.isFalse(
+        (yield* service.claimSystemAttention({
+          reportKey: episode.reportKey,
+          clientId: "push-device",
+        })).claimed,
+      );
+      const payload = JSON.parse(request.body);
+      assert.equal(payload.aps.alert.title, "System needs attention");
+      assert.equal(payload.body.deepLink, "/settings/thread-preferences");
+      request.stream.respond({ ":status": 429 });
+      request.stream.end(JSON.stringify({ reason: "TooManyRequests" }));
+      yield* Fiber.join(sending);
+      assert.equal((yield* store.get).systemClaims.length, 1);
+      incoming = Promise.withResolvers();
+      const retry = yield* apns.sweep.pipe(Effect.forkChild);
+      const retried = yield* Effect.promise(() => incoming.promise);
+      retried.stream.respond({ ":status": 200 });
+      retried.stream.end();
+      yield* Fiber.join(retry);
+      yield* apns.sweep;
+      assert.equal(requestCount, 2);
+      assert.equal((yield* store.get).systemClaims.length, 2);
+    }).pipe(
+      Effect.provideService(Agent.D4Agent, service),
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(Monitor.AgentMonitorReactor)({ snapshot: Effect.succeed([]) }),
+          Layer.mergeAll(Apns.layer({ endpoint: endpoint.url }), AuthSessions.layer).pipe(
+            Layer.provideMerge(
+              Layer.mergeAll(
+                Sqlite.layerMemory,
+                Layer.mock(ServerSecretStore.ServerSecretStore)({
+                  get: () => Effect.succeed(Option.some(credentials)),
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     yield* TestClock.adjust("6 minutes");
     assert.isFalse(
       (yield* service.claimSystemAttention({ reportKey: episode.reportKey, clientId: "two" }))
         .claimed,
     );
-  }),
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([
@@ -1488,6 +1723,7 @@ const realProjectLayer = RuntimeLayer.layerProjectService.pipe(
   Layer.provide(Sqlite.layerMemory),
   Layer.provide(Settings.layerTest()),
   Layer.provide(Config.layerTest(process.cwd(), { prefix: "d4-agent-project-" })),
+  Layer.provide(EffectNodeCrypto.layer),
 );
 it.effect("ensureThread creates a project and thread in a fresh environment", () =>
   Effect.scoped(
@@ -4816,18 +5052,15 @@ it.effect("Overview ack, snooze, and reopen keep their context and control deliv
   }),
 );
 
-it.effect("Overview remains delivered after restart without an acknowledgment turn", () =>
+it.effect("Overview heartbeat is not repeated after restart", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
-    yield* Ref.set(f.failSend, true);
     yield* f.service.tick;
     assert.equal(
       (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview").length,
       1,
     );
-    assert.equal((yield* Ref.get(f.sends)).length, 0);
-    yield* Ref.set(f.failSend, false);
     const restarted = yield* f.restart;
     yield* restarted.tick;
     assert.equal(
@@ -4869,22 +5102,75 @@ it.effect("Global tools see every overview context; work-context tools only thei
   }),
 );
 
-it.effect("Overview delivery needs no model and does not queue a reply", () =>
+it.effect.each([
+  ["failed", "", 1],
+  ["completed", "NOTHING_TO_REPORT", 0],
+] as const)(
+  "a %s heartbeat run posts the item list only when Nia gave no judgement",
+  ([status, replyText, posts]) =>
+    Effect.gen(function* () {
+      const f = yield* overviewFixture;
+      yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
+      yield* f.service.tick;
+      const awaited = (yield* Ref.get(f.state)).overviewHeartbeat!;
+      const runId = "heartbeat-run";
+      yield* Ref.update(f.projection, (value) => ({
+        ...value,
+        runs: [
+          {
+            id: runId,
+            status,
+            userMessageId: `d4-agent:overview-heartbeat:${awaited.messageId}`,
+          },
+        ] as unknown as typeof value.runs,
+        messages: (replyText === ""
+          ? []
+          : [
+              {
+                id: "reply",
+                role: "assistant",
+                runId,
+                text: replyText,
+                createdAt: DateTime.makeUnsafe(Date.parse("2026-10-26T14:01:00Z")),
+              },
+            ]) as unknown as typeof value.messages,
+      }));
+      yield* Ref.update(
+        f.agentShell,
+        (shell) => shell && { ...shell, latestRunId: runId as typeof shell.latestRunId },
+      );
+      yield* f.service.tick;
+      const fallback = (yield* Ref.get(f.systemMessages)).filter((message) =>
+        message.text.startsWith("Nia could not analyze these items:"),
+      );
+      assert.lengthOf(fallback, posts);
+      if (posts === 1) assert.include(fallback[0]!.text, "• Disk needs attention");
+      assert.isUndefined((yield* Ref.get(f.state)).overviewHeartbeat);
+      assert.isFalse(
+        ((yield* Ref.get(f.state)).transcript ?? []).some((entry) =>
+          entry.text.includes("NOTHING_TO_REPORT"),
+        ),
+      );
+    }),
+);
+
+it.effect("Overview waits for the model instead of posting the raw list", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
+    const heartbeats = () =>
+      Ref.get(f.systemMessages).pipe(
+        Effect.map((all) => all.filter((message) => message.title === "Overview").length),
+      );
     yield* Ref.set(f.catalog, []);
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
     yield* f.service.tick;
-    assert.lengthOf(
-      (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
-      1,
-    );
-    assert.isEmpty((yield* Ref.get(f.state)).overviewJudgements ?? []);
-    assert.isEmpty(yield* Ref.get(f.sends));
+    assert.equal(yield* heartbeats(), 0);
+    const waiting = (yield* f.service.overview()).find((item) => item.key === "disk");
+    assert.isNull(waiting!.deliveredRevision);
     yield* Ref.set(f.catalog, [provider]);
     yield* f.service.tick;
+    assert.equal(yield* heartbeats(), 1);
     assert.isEmpty(yield* Ref.get(f.sends));
-    assert.isEmpty((yield* Ref.get(f.state)).overviewJudgements ?? []);
   }),
 );
 it.effect("internal overview collection waits for the next window even when no items arrive", () =>
@@ -5945,51 +6231,28 @@ it.effect("a pending card nobody answered expires after 24 hours", () =>
   }),
 );
 
-it.effect("Overview changes and severity escalation do not launch unsolicited reply turns", () =>
+it.effect("each Overview change launches one hidden heartbeat turn and no chat post", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
-    const judgements = () =>
-      Ref.get(f.sends).pipe(
-        Effect.map(
-          (all) =>
-            all.filter((sent) => String(sent.commandId).includes("overview-heartbeat:")).length,
-        ),
+    const heartbeats = () =>
+      Ref.get(f.systemMessages).pipe(
+        Effect.map((all) => all.filter((message) => message.title === "Overview")),
       );
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
-    yield* Ref.set(f.inboxSnapshots, [healthSnapshot("Disk still needs attention")]);
-    yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
-    assert.lengthOf(
-      (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
-      2,
-    );
-    assert.equal(yield* judgements(), 0);
+    const first = yield* heartbeats();
+    assert.lengthOf(first, 1);
+    assert.include(first[0]!.text, "reply with exactly NOTHING_TO_REPORT");
+    assert.include(first[0]!.text, "\n• Disk needs attention");
     yield* Ref.set(f.inboxSnapshots, [
       { ...healthSnapshot(), items: [{ key: "disk", severity: "critical", title: "Disk full" }] },
     ]);
     yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
-    yield* Ref.set(f.inboxSnapshots, [
-      {
-        ...healthSnapshot(),
-        items: [{ key: "disk", severity: "critical", title: "Disk is full" }],
-      },
-    ]);
-    yield* TestClock.adjust("15 minutes");
-    yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
-    yield* Ref.set(f.inboxSnapshots, [
-      {
-        ...healthSnapshot(),
-        items: [{ key: "disk", severity: "critical", title: "Disk full again" }],
-      },
-    ]);
-    yield* TestClock.adjust("24 hours");
-    yield* f.service.tick;
-    assert.equal(yield* judgements(), 0);
+    assert.lengthOf(yield* heartbeats(), 2);
+    assert.notInclude(yield* Ref.get(f.dispatches), "thread.system-message.record");
+    assert.isEmpty(yield* Ref.get(f.sends));
   }),
 );
 
@@ -6663,7 +6926,7 @@ it.effect("reads only enabled inventory skills by name and caps the body at 64 K
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
-it.effect("Overview delivery does not ask the model for unsolicited acknowledgments", () =>
+it.effect("Overview delivery asks the model once for an unchanged item", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);

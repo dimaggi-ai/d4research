@@ -2,7 +2,7 @@
   "uuid": "snap-shot@t3.codes",
   "name": "d4research SnapShots",
   "description": "Allows d4research to capture the focused window, identify it for optional accessibility text, and animate it into d4research. Disable this extension to revoke access.",
-  "shell-version": ["45", "46", "47", "48", "49", "50"],
-  "version": 2,
-  "url": "https://github.com/pingdotgg/t3code"
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "version": 3,
+  "url": "https://github.com/dimaggi-ai/d4research"
 }

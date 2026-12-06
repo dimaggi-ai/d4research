@@ -1,11 +1,14 @@
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
-import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import {
+  appendNiaSystemNotices,
+  prependNiaEarlierSessions,
+} from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";
-import { useThreadShell } from "../../state/entities";
+import { useThreadHistory, useThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import ChatView, { type ChatViewComposerHandle } from "../ChatView";
 import { D4AgentPanel } from "./D4Agent";
@@ -117,9 +120,14 @@ export function D4AgentChat({
     conversationThreadId === state.threadId
       ? state.brainContext
       : state.openSessions?.find((session) => session.threadId === conversationThreadId)?.context;
-  const agentShell = useThreadShell(
-    state.threadId ? { environmentId, threadId: state.threadId } : null,
-  );
+  const agentRef = state.threadId ? { environmentId, threadId: state.threadId } : null;
+  const agentShell = useThreadShell(agentRef);
+  const agentHistory = useThreadHistory(agentRef);
+  // Earlier sessions sit above the thread's first item, so they wait until it is loaded.
+  const earlierSessionsEnd =
+    conversationThreadId === state.threadId && !agentHistory.hasMoreHistory && agentShell
+      ? Date.parse(agentShell.createdAt)
+      : undefined;
   const activity = agentActivityLabel({
     runtime: agentShell?.runtime ?? null,
     latestRun: agentShell?.latestRun ?? null,
@@ -182,7 +190,16 @@ export function D4AgentChat({
                       conversationContext === undefined
                         ? items
                         : appendNiaSystemNotices(
-                            items,
+                            earlierSessionsEnd === undefined
+                              ? items
+                              : prependNiaEarlierSessions(
+                                  items,
+                                  state.transcript ?? [],
+                                  environmentId,
+                                  conversationThreadId,
+                                  conversationContext,
+                                  earlierSessionsEnd,
+                                ),
                             state.transcript ?? [],
                             environmentId,
                             conversationThreadId,

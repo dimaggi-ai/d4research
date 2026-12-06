@@ -1,6 +1,7 @@
 import { findThreadSearchOccurrences } from "@d4research/shared/threadSearch";
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { THREAD_FIND_BLOCK_TAGS } from "@d4research/shared/threadFindText";
+import { useEffect, useEffectEvent, useRef } from "react";
+import { THREAD_FIND_BLOCK_TAGS } from "@d4research/shared/threadFindBlockTags";
+
 import { observeResize } from "~/lib/observeResize";
 
 const THREAD_FIND_HIGHLIGHT_NAME = "t3-thread-find";
@@ -27,7 +28,18 @@ export function collectThreadFindRanges(container: HTMLElement, query: string): 
     if (!rowId) continue;
 
     let text = "";
-    let nodes: { node: Node; start: number; end: number }[] = [];
+    let nodes: { node: Node; start: number; end: number; crlf: boolean }[] = [];
+    // Each CRLF is one character in the matched text but two in the DOM node.
+    const domOffset = (entry: (typeof nodes)[number], offset: number) => {
+      let raw = offset - entry.start;
+      if (!entry.crlf) return raw;
+      const value = entry.node.nodeValue ?? "";
+      for (let index = value.indexOf("\r\n"); index !== -1 && index < raw;) {
+        raw++;
+        index = value.indexOf("\r\n", index + 2);
+      }
+      return raw;
+    };
     const flush = () => {
       let startIndex = 0;
       let endIndex = 0;
@@ -39,8 +51,8 @@ export function collectThreadFindRanges(container: HTMLElement, query: string): 
         const end = nodes[endIndex];
         if (!start || !end) continue;
         const range = container.ownerDocument.createRange();
-        range.setStart(start.node, offset - start.start);
-        range.setEnd(end.node, offset + query.length - end.start);
+        range.setStart(start.node, domOffset(start, offset));
+        range.setEnd(end.node, domOffset(end, offset + query.length));
         const occurrence = occurrenceByRowId.get(rowId) ?? 0;
         ranges.push({ rowId, occurrence, range });
         occurrenceByRowId.set(rowId, occurrence + 1);
@@ -62,7 +74,7 @@ export function collectThreadFindRanges(container: HTMLElement, query: string): 
         const value = node.nodeValue ?? "";
         const start = text.length;
         text += inPre ? value : value.replace(/\r?\n/g, " ");
-        nodes.push({ node, start, end: text.length });
+        nodes.push({ node, start, end: text.length, crlf: !inPre && value.includes("\r\n") });
       }
       for (const child of node.childNodes) visit(child, inPre || tag === "pre");
       if (block) flush();
@@ -120,16 +132,13 @@ export function useThreadFindHighlights(input: {
 
   const rangesRef = useRef<readonly ThreadFindRange[]>([]);
   const paintRef = useRef<ReturnType<typeof makeThreadFindHighlightPainter> | null>(null);
-  const selectionRef = useRef({ activeRowId, activeOccurrence, onActiveRange });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keeps the native DOM mutation painter current with the active search selection.
-  useLayoutEffect(() => {
-    selectionRef.current = { activeRowId, activeOccurrence, onActiveRange };
-  }, [activeRowId, activeOccurrence, onActiveRange]);
+  // The observer repaints with whichever match is selected when text changes.
+  const readSelection = useEffectEvent(() => ({ activeRowId, activeOccurrence, onActiveRange }));
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns native CSS highlight registrations and the DOM mutation observer for search results.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paints CSS Highlight ranges for the query, repainting on DOM mutations, and clears them on cleanup
   useEffect(() => {
     if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight === "undefined") {
-      selectionRef.current.onActiveRange(null);
+      readSelection().onActiveRange(null);
       return;
     }
     const clearHighlights = () => {
@@ -138,7 +147,7 @@ export function useThreadFindHighlights(input: {
     };
     rangesRef.current = [];
     if (!container || query.length === 0) {
-      selectionRef.current.onActiveRange(null);
+      readSelection().onActiveRange(null);
       clearHighlights();
       return;
     }
@@ -164,7 +173,7 @@ export function useThreadFindHighlights(input: {
       }
       for (const row of cache.keys()) if (!rows.has(row)) cache.delete(row);
       rangesRef.current = ranges;
-      paint.update(cache, ranges, selectionRef.current);
+      paint.update(cache, ranges, readSelection());
     };
     let frame: number | null = null;
     let dirty = false;
@@ -178,7 +187,7 @@ export function useThreadFindHighlights(input: {
       });
     };
     const observer = new MutationObserver((mutations) => {
-      // Timers and status chrome tick every second; only searchable text and folds matter.
+      // Ignore timer and status mutations outside searchable text and folds.
       const relevant = mutations.filter(affectsSearchableText);
       if (relevant.length === 0) return;
       for (const mutation of relevant) {
@@ -225,10 +234,16 @@ export function useThreadFindHighlights(input: {
     };
   }, [container, query]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Repaints native CSS highlight ranges when the selected result changes.
+  // onActiveRange is read at paint time: its identity follows the caller's
+  // layout inputs, and repainting the active highlight for those is wasted work.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- repaints the active CSS Highlight range when the selected match changes
   useEffect(() => {
-    paintRef.current?.select({ activeRowId, activeOccurrence, onActiveRange });
-  }, [activeOccurrence, activeRowId, onActiveRange]);
+    paintRef.current?.select({
+      activeRowId,
+      activeOccurrence,
+      onActiveRange: readSelection().onActiveRange,
+    });
+  }, [activeOccurrence, activeRowId]);
 }
 
 type ThreadFindSelection = Pick<

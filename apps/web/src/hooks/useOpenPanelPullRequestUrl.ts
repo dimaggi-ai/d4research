@@ -2,6 +2,7 @@ import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@d4research/contracts";
 
 import {
+  pullRequestReferenceHostTarget,
   readPullRequestDetailSnapshot,
   resolvePullRequestReferenceHost,
 } from "../components/pullRequest/pullRequestDetail.logic";
@@ -69,7 +70,7 @@ export function useOpenPanelPullRequestUrl(threadRef: ScopedThreadRef | null) {
       : null;
   const fallbackUrl = reference
     ? (requestedReference?.url ??
-      projectChangeRequestUrl(project?.repositoryIdentity, reference.repository, reference.number))
+      pullRequestReferenceHostTarget(reference, project?.repositoryIdentity).url)
     : undefined;
   const detail = useEnvironmentQuery(
     reference && environmentId

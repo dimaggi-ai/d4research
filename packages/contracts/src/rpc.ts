@@ -1,3 +1,5 @@
+import * as StormGate from "./stormGate.ts";
+import { ApnsDeviceId, ApnsRegistration, ApnsStatus, ApnsError } from "./apns.ts";
 import {
   NotesError,
   NotesListInput,
@@ -9,7 +11,6 @@ import { AgentMonitorError } from "./agentMonitor.ts";
 import {
   D4AgentError,
   D4AgentSwitchContextInput,
-  D4AgentResolveMemoryProposalInput,
   D4AgentState,
   D4AgentIdentity,
   D4AgentActionRecord,
@@ -26,22 +27,6 @@ import {
   PipelineRunResumeInput,
   PipelineRunResumeResult,
 } from "./pipelineRunResume.ts";
-import {
-  BrainStatus,
-  BrainProposalSummary,
-  BrainProposal,
-  BrainProposalQuery,
-  BrainProposalDetail,
-  BrainAcceptProposalInput,
-  BrainRejectProposalInput,
-  BrainLintIssue,
-  BrainCatalogEntry,
-  BrainReadInput,
-  BrainReadResult,
-  BrainSearchInput,
-  BrainSearchResponse,
-  SecondBrainError,
-} from "./secondBrain.ts";
 import {
   AlmanacBrowseInput,
   AlmanacBrowseResult,
@@ -79,6 +64,12 @@ import {
 } from "./orchestrationV2.ts";
 import { OrchestrationDispatchCommandError } from "./orchestrationDispatch.ts";
 import {
+  AgentMcpServers,
+  AgentToolsList,
+  AgentToolsListError,
+  AgentToolsListInput,
+} from "./agentTools.ts";
+import {
   McpAppCallToolInput,
   McpAppCallToolResult,
   McpAppReadResourceInput,
@@ -100,6 +91,7 @@ import {
   PeerLinkRemoveResult,
   PeerLinkRequestAnswerInput,
   PeerLinkRequestError,
+  ThreadHandoffError,
   PeerLinkSummary,
   PeerLinkThreadHistoryInput,
   PeerLinkThreadInput,
@@ -125,7 +117,15 @@ import {
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
-import { ThreadId, NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  EnvironmentId,
+  IsoDateTime,
+  NonNegativeInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+  TurnItemId,
+} from "./baseSchemas.ts";
 import { SecretSourceCheckResult } from "./settingsSecretValue.ts";
 import { SecretReference } from "./secretReference.ts";
 import {
@@ -185,6 +185,9 @@ import {
   TaskFolder,
   TaskFolderError,
   WorkspaceAddTaskFolderRepositoryInput,
+  WorkspaceApproveLayoutCommandsInput,
+  WorkspaceLayoutCommandsInput,
+  WorkspaceLayoutCommandsResult,
   WorkspaceListFoldersInput,
   WorkspaceListFoldersResult,
   WorkspaceScanFoldersInput,
@@ -287,6 +290,11 @@ import {
   ProviderMcpSignInError,
   ProviderMcpSignInStartInput,
   ProviderMcpSignInStartResult,
+  McpGatewayServerInput,
+  McpGatewayServers,
+  McpServerIcons,
+  McpGatewaySignInCompleteInput,
+  McpGatewaySignInStartResult,
   ProviderUploadFeedbackError,
   ProviderUploadFeedbackInput,
   ProviderUploadFeedbackResult,
@@ -294,6 +302,7 @@ import {
 import { ProviderInstanceId, ProviderInstanceMutation } from "./providerInstance.ts";
 import {
   IssueCandidates,
+  IssueCandidatesInput,
   IssueCommentInput,
   IssueCommentsPage,
   IssueCommentsPageInput,
@@ -301,11 +310,11 @@ import {
   IssueCreateResult,
   IssueDetail,
   IssueLinkedThreadsResult,
+  IssueDetailInput,
   IssueListInput,
   IssueListResult,
   IssueOperationError,
   IssueReactionInput,
-  IssueRef,
   IssueScopeRef,
   IssueSetStateInput,
   IssueTemplateList,
@@ -379,6 +388,7 @@ import {
   OrchestrationV2GetThreadProjectionError,
   OrchestrationV2RpcSchemas,
   OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadHandoff,
   OrchestrationV2ThreadLaunchError,
 } from "./orchestrationV2.ts";
 import {
@@ -432,6 +442,7 @@ import {
 import {
   DiscoveredLocalServerList,
   ConfiguredLocalServerUrls,
+  HtmlPreviewTheme,
   PreviewCloseInput,
   PreviewError,
   PreviewEvent,
@@ -472,11 +483,9 @@ import {
 import {
   ServerConfigStreamEvent,
   DesktopUpdateCommitInput,
-  OtlpEndpointCheckInput,
   ServerPrepareTriageError,
   ServerPrepareTriageInput,
   ServerPrepareTriageResult,
-  OtlpEndpointCheckResult,
   ServerConfig,
   ServerProviderUpdateError,
   ServerProviderUpdateInput,
@@ -484,6 +493,8 @@ import {
   ServerRemoveKeybindingInput,
   ServerRemoveKeybindingResult,
   ServerProviderUpdatedPayload,
+  ProviderRuntimeModeLimitsInput,
+  ProviderRuntimeModeLimitsResult,
   ServerSelfUpdateError,
   ServerNpmRelease,
   ServerNpmReleaseError,
@@ -523,6 +534,24 @@ import {
   TextGeneratorError,
 } from "./settings.ts";
 import {
+  WorkflowAnswerInput,
+  WorkflowRequestError,
+  WorkflowDefinitionChangeResult,
+  WorkflowDefinitionDeleteInput,
+  WorkflowDefinitionFiles,
+  WorkflowDefinitionGetInput,
+  WorkflowDefinitionSaveInput,
+  WorkflowRunCancelInput,
+  WorkflowRunDetail,
+  WorkflowRunGetInput,
+  WorkflowRunResumeInput,
+  WorkflowRunsAbout,
+  WorkflowRunsAboutInput,
+  WorkflowCounts,
+  WorkflowRunsUpdate,
+  WorkflowRunsSubscribeInput,
+} from "./workflow.ts";
+import {
   ScheduledTaskDeleteInput,
   ScheduledTaskDeleteResult,
   ScheduledTaskError,
@@ -540,6 +569,7 @@ import {
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
+import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
 import {
   ProjectCloneActionInput,
   ProjectCloneActionResult,
@@ -584,6 +614,21 @@ import { OrchestratorMcpFailure } from "./orchestratorMcp.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
+  stormGateStatus: "stormGate.status",
+  stormGateListSources: "stormGate.listSources",
+  stormGateReadSource: "stormGate.readSource",
+  stormGateListRevisions: "stormGate.listRevisions",
+  stormGateSearch: "stormGate.search",
+  stormGateGetFact: "stormGate.getFact",
+  stormGateListProposals: "stormGate.listProposals",
+  stormGateSaveSource: "stormGate.saveSource",
+  stormGateResolvePageProposal: "stormGate.resolvePageProposal",
+  stormGateAcceptMemoryProposal: "stormGate.acceptMemoryProposal",
+  stormGateRejectMemoryProposal: "stormGate.rejectMemoryProposal",
+  projectMemoryList: "projectMemory.list",
+  projectMemoryRead: "projectMemory.read",
+  projectMemorySave: "projectMemory.save",
+  projectMemoryRemove: "projectMemory.remove",
   projectsListEntries: "projects.listEntries",
   projectsWatchEntries: "projects.watchEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
@@ -599,6 +644,7 @@ export const WS_METHODS = {
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
   projectsCreateFromThread: "projects.createFromThread",
+  threadsMoveWorkspace: "threads.moveWorkspace",
 
   // Thread reads
   threadsGetTokenUsage: "threads.getTokenUsage",
@@ -611,6 +657,8 @@ export const WS_METHODS = {
   workspaceScanFolders: "workspace.scanFolders",
   workspaceTaskFolder: "workspace.taskFolder",
   workspaceAddTaskFolderRepository: "workspace.addTaskFolderRepository",
+  workspaceLayoutCommands: "workspace.layoutCommands",
+  workspaceApproveLayoutCommands: "workspace.approveLayoutCommands",
   filesystemGetMetadata: "filesystem.getMetadata",
   agentSessionsScan: "agentSessions.scan",
   agentSessionsImport: "agentSessions.import",
@@ -626,6 +674,11 @@ export const WS_METHODS = {
 
   providerUploadFeedback: "provider.uploadFeedback",
   providerMcpSignInStart: "provider.mcpSignIn.start",
+  mcpGatewayServers: "mcpGateway.servers",
+  mcpServerIcons: "mcpGateway.serverIcons",
+  mcpGatewaySignInStart: "mcpGateway.signIn.start",
+  mcpGatewaySignInComplete: "mcpGateway.signIn.complete",
+  mcpGatewaySignOut: "mcpGateway.signOut",
   providerMcpSignInComplete: "provider.mcpSignIn.complete",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
@@ -672,9 +725,6 @@ export const WS_METHODS = {
   threadWorkspaceSelect: "thread.workspace.select",
   threadWorkspaceCreate: "thread.workspace.create",
   sessionsListResumable: "sessions.listResumable",
-  secondBrainCatalog: "secondBrain.catalog",
-  secondBrainRead: "secondBrain.read",
-  secondBrainSearch: "secondBrain.search",
   almanacStatus: "almanac.status",
   almanacBrowse: "almanac.browse",
   almanacSearch: "almanac.search",
@@ -683,10 +733,6 @@ export const WS_METHODS = {
   almanacRemember: "almanac.remember",
   almanacUpdate: "almanac.update",
   almanacForget: "almanac.forget",
-  projectMemoryList: "projectMemory.list",
-  projectMemoryRead: "projectMemory.read",
-  projectMemorySave: "projectMemory.save",
-  projectMemoryRemove: "projectMemory.remove",
 
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
@@ -725,6 +771,9 @@ export const WS_METHODS = {
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
+  toolsList: "tools.list",
+  toolsAgentMcpServers: "tools.agentMcpServers",
+  serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpdateServer: "server.updateServer",
   serverUpdateServerWithProgress: "server.updateServerWithProgress",
@@ -734,14 +783,10 @@ export const WS_METHODS = {
   serverRunStorageCleanup: "server.runStorageCleanup",
   serverGetStorageCleanupReport: "server.getStorageCleanupReport",
   serverGetDatabaseStorage: "server.getDatabaseStorage",
-  secondBrainStatus: "secondBrain.status",
-  secondBrainListProposals: "secondBrain.listProposals",
-  secondBrainGetProposal: "secondBrain.getProposal",
-  secondBrainAcceptProposal: "secondBrain.acceptProposal",
-  secondBrainRejectProposal: "secondBrain.rejectProposal",
-  secondBrainReindex: "secondBrain.reindex",
-  secondBrainLint: "secondBrain.lint",
-  secondBrainRegenerateIndex: "secondBrain.regenerateIndex",
+  apnsRegisterDevice: "apns.registerDevice",
+  apnsUnregisterDevice: "apns.unregisterDevice",
+  apnsGetStatus: "apns.getStatus",
+
   agentMonitorClaimAttention: "agentMonitor.claimAttention",
   d4AgentGetState: "d4Agent.getState",
   d4AgentSwitchContext: "d4Agent.switchContext",
@@ -752,7 +797,6 @@ export const WS_METHODS = {
   pipelineResumeRun: "pipeline.resumeRun",
   notesList: "notes.list",
   notesRead: "notes.read",
-  d4AgentResolveMemoryProposal: "d4Agent.resolveMemoryProposal",
   d4AgentGetIdentity: "d4Agent.getIdentity",
   d4AgentGetAction: "d4Agent.getAction",
   d4AgentGetSystemHealth: "d4Agent.getSystemHealth",
@@ -763,6 +807,10 @@ export const WS_METHODS = {
   serverReclaimDatabaseSpace: "server.reclaimDatabaseSpace",
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
+  threadHandoffOptions: "threadHandoff.options",
+  threadHandoffStart: "threadHandoff.start",
+  threadHandoffCancel: "threadHandoff.cancel",
+  threadHandoffAdopt: "threadHandoff.adopt",
   peerLinksLink: "peerLinks.link",
   peerLinksUnlink: "peerLinks.unlink",
   peerLinksAnswerRequest: "peerLinks.answerRequest",
@@ -792,7 +840,6 @@ export const WS_METHODS = {
   serverGetProcessResourceHistory: "server.getProcessResourceHistory",
   serverGetResourceTelemetryHistory: "server.getResourceTelemetryHistory",
   serverRetryResourceTelemetry: "server.retryResourceTelemetry",
-  serverCheckOtlpEndpoint: "server.checkOtlpEndpoint",
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
@@ -802,6 +849,17 @@ export const WS_METHODS = {
   serverGetUsageLimitHistory: "server.getUsageLimitHistory",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
+  workflowsSubscribe: "workflows.subscribe",
+  workflowsCounts: "workflows.counts",
+  workflowsGet: "workflows.get",
+  workflowsAbout: "workflows.about",
+  workflowsAnswer: "workflows.answer",
+  workflowsResume: "workflows.resume",
+  workflowsCancel: "workflows.cancel",
+  workflowsGetDefinition: "workflows.getDefinition",
+  workflowsSaveDefinition: "workflows.saveDefinition",
+  workflowsDeleteDefinition: "workflows.deleteDefinition",
+
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
@@ -809,6 +867,7 @@ export const WS_METHODS = {
   scheduledTasksRunNow: "scheduledTasks.runNow",
   scheduledTasksRotateWebhookToken: "scheduledTasks.rotateWebhookToken",
   secretsAnswerRequest: "secrets.answerRequest",
+  agentFeedbackAnswerRequest: "agentFeedback.answerRequest",
   guestShareCreate: "guestShare.create",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
@@ -896,6 +955,7 @@ export const WS_METHODS = {
   worktreeSetupCancel: "worktreeSetup.cancel",
   subscribeTerminalMetadata: "subscribeTerminalMetadata",
   subscribePreviewEvents: "subscribePreviewEvents",
+  subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
   subscribeDeviceState: "subscribeDeviceState",
   subscribeServerConfig: "subscribeServerConfig",
@@ -918,7 +978,9 @@ const WsServerRemoveKeybindingRpc = Rpc.make(WS_METHODS.serverRemoveKeybinding, 
 
 const WsServerProbeRpc = Rpc.make(WS_METHODS.serverProbe, {
   payload: Schema.Struct({}),
-  success: Schema.Struct({}),
+  success: Schema.Struct({
+    serverTime: Schema.optionalKey(IsoDateTime),
+  }),
   error: EnvironmentAuthorizationError,
 });
 
@@ -940,6 +1002,12 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
      * only when it changed. The other fields are ignored and the config stream carries the result.
      */
     modelCatalogOnly: Schema.optional(Schema.Boolean),
+    /**
+     * Usage limits view refreshed: refresh usage limit sources and provider usage limits in
+     * parallel without full provider health checks, PATH/maintenance lookups, or model discovery.
+     * The config stream carries the result.
+     */
+    limitsOnly: Schema.optional(Schema.Boolean),
     /** Read secret references again; unlocking a vault can prompt on the host, so only explicit user refreshes ask. */
     reloadSecrets: Schema.optional(Schema.Boolean),
     /**
@@ -966,6 +1034,15 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
   success: ServerProviderUpdatedPayload,
   error: Schema.Union([EnvironmentAuthorizationError, ProviderSetupError]),
 });
+
+const WsServerGetProviderRuntimeModeLimitsRpc = Rpc.make(
+  WS_METHODS.serverGetProviderRuntimeModeLimits,
+  {
+    payload: ProviderRuntimeModeLimitsInput,
+    success: ProviderRuntimeModeLimitsResult,
+    error: EnvironmentAuthorizationError,
+  },
+);
 
 const WsServerUpdateProviderRpc = Rpc.make(WS_METHODS.serverUpdateProvider, {
   payload: ServerProviderUpdateInput,
@@ -1091,63 +1168,6 @@ const WsServerCommitDesktopUpdateRpc = Rpc.make(WS_METHODS.serverCommitDesktopUp
   error: Schema.Union([ServerSelfUpdateError, EnvironmentAuthorizationError]),
 });
 
-const WsSecondBrainStatusRpc = Rpc.make(WS_METHODS.secondBrainStatus, {
-  payload: Schema.Struct({}),
-  success: BrainStatus,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainListProposalsRpc = Rpc.make(WS_METHODS.secondBrainListProposals, {
-  payload: BrainProposalQuery,
-  success: Schema.Array(BrainProposalSummary),
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainGetProposalRpc = Rpc.make(WS_METHODS.secondBrainGetProposal, {
-  payload: Schema.Struct({ id: Schema.String }),
-  success: BrainProposalDetail,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainAcceptProposalRpc = Rpc.make(WS_METHODS.secondBrainAcceptProposal, {
-  payload: BrainAcceptProposalInput,
-  success: BrainProposal,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainRejectProposalRpc = Rpc.make(WS_METHODS.secondBrainRejectProposal, {
-  payload: BrainRejectProposalInput,
-  success: BrainProposal,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainReindexRpc = Rpc.make(WS_METHODS.secondBrainReindex, {
-  payload: Schema.Struct({}),
-  success: BrainStatus,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainLintRpc = Rpc.make(WS_METHODS.secondBrainLint, {
-  payload: Schema.Struct({}),
-  success: Schema.Struct({ issues: Schema.Array(BrainLintIssue), truncated: Schema.Boolean }),
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainRegenerateIndexRpc = Rpc.make(WS_METHODS.secondBrainRegenerateIndex, {
-  payload: Schema.Struct({}),
-  success: BrainStatus,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-
-const WsSecondBrainCatalogRpc = Rpc.make(WS_METHODS.secondBrainCatalog, {
-  payload: Schema.Struct({}),
-  success: Schema.Array(BrainCatalogEntry),
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainReadRpc = Rpc.make(WS_METHODS.secondBrainRead, {
-  payload: BrainReadInput,
-  success: BrainReadResult,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-const WsSecondBrainSearchRpc = Rpc.make(WS_METHODS.secondBrainSearch, {
-  payload: BrainSearchInput,
-  success: BrainSearchResponse,
-  error: Schema.Union([SecondBrainError, EnvironmentAuthorizationError]),
-});
-
 const almanacError = Schema.Union([AlmanacError, EnvironmentAuthorizationError]);
 const WsAlmanacStatusRpc = Rpc.make(WS_METHODS.almanacStatus, {
   payload: Schema.Struct({}),
@@ -1190,6 +1210,19 @@ const WsAlmanacForgetRpc = Rpc.make(WS_METHODS.almanacForget, {
   error: almanacError,
 });
 
+const WsToolsListRpc = Rpc.make(WS_METHODS.toolsList, {
+  payload: AgentToolsListInput,
+  success: AgentToolsList,
+  error: Schema.Union([AgentToolsListError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+/** Servers the environment's agents load from their own configs, ready to add to T3's list. */
+const WsToolsAgentMcpServersRpc = Rpc.make(WS_METHODS.toolsAgentMcpServers, {
+  payload: Schema.Struct({}),
+  success: AgentMcpServers,
+  error: EnvironmentAuthorizationError,
+});
+
 const WsServerRunStorageCleanupRpc = Rpc.make(WS_METHODS.serverRunStorageCleanup, {
   payload: Schema.Struct({}),
   success: StorageCleanupReport,
@@ -1207,6 +1240,22 @@ const WsServerGetDatabaseStorageRpc = Rpc.make(WS_METHODS.serverGetDatabaseStora
   success: Schema.NullOr(DatabaseStorageStatus),
   stream: true,
   error: EnvironmentAuthorizationError,
+});
+
+const WsApnsRegisterDeviceRpc = Rpc.make(WS_METHODS.apnsRegisterDevice, {
+  payload: ApnsRegistration,
+  success: Schema.Void,
+  error: Schema.Union([ApnsError, EnvironmentAuthorizationError]),
+});
+const WsApnsUnregisterDeviceRpc = Rpc.make(WS_METHODS.apnsUnregisterDevice, {
+  payload: Schema.Struct({ deviceId: ApnsDeviceId }),
+  success: Schema.Void,
+  error: Schema.Union([ApnsError, EnvironmentAuthorizationError]),
+});
+const WsApnsGetStatusRpc = Rpc.make(WS_METHODS.apnsGetStatus, {
+  payload: Schema.Struct({}),
+  success: ApnsStatus,
+  error: Schema.Union([ApnsError, EnvironmentAuthorizationError]),
 });
 
 const WsAgentMonitorClaimAttentionRpc = Rpc.make(WS_METHODS.agentMonitorClaimAttention, {
@@ -1249,11 +1298,6 @@ const WsD4AgentNewSessionRpc = Rpc.make(WS_METHODS.d4AgentNewSession, {
   success: D4AgentEnsureThreadResult,
   error: Schema.Union([D4AgentError, EnvironmentAuthorizationError]),
 });
-const WsD4AgentResolveMemoryProposalRpc = Rpc.make(WS_METHODS.d4AgentResolveMemoryProposal, {
-  payload: D4AgentResolveMemoryProposalInput,
-  success: D4AgentState,
-  error: Schema.Union([D4AgentError, EnvironmentAuthorizationError]),
-});
 const WsD4AgentSwitchContextRpc = Rpc.make(WS_METHODS.d4AgentSwitchContext, {
   payload: D4AgentSwitchContextInput,
   success: D4AgentEnsureThreadResult,
@@ -1293,6 +1337,55 @@ const WsD4AgentClaimSystemAttentionRpc = Rpc.make(WS_METHODS.d4AgentClaimSystemA
   payload: D4AgentClaimSystemAttentionInput,
   success: Schema.Struct({ claimed: Schema.Boolean }),
   error: Schema.Union([D4AgentError, EnvironmentAuthorizationError]),
+});
+
+const ThreadHandoffProjectChoice = Schema.Struct({
+  id: Project.fields.id,
+  title: Project.fields.title,
+  workspaceRoot: Project.fields.workspaceRoot,
+});
+export type ThreadHandoffProjectChoice = typeof ThreadHandoffProjectChoice.Type;
+
+const ThreadHandoffOption = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  projectId: Schema.NullOr(ProjectId),
+  reason: Schema.NullOr(Schema.String),
+  projectSelectionRequired: Schema.optionalKey(Schema.Boolean),
+  projectChoices: Schema.optionalKey(Schema.Array(ThreadHandoffProjectChoice)),
+});
+export type ThreadHandoffOption = typeof ThreadHandoffOption.Type;
+
+const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({ options: Schema.Array(ThreadHandoffOption) }),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    environmentId: EnvironmentId,
+    projectId: Schema.optional(ProjectId),
+    /** The agent's request this accepts, when the move answers one. */
+    turnItemId: Schema.optional(TurnItemId),
+  }),
+  success: OrchestrationV2ThreadHandoff,
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
+  /** With `turnItemId` it declines that request; without, it cancels a move waiting on its turn. */
+  payload: Schema.Struct({ threadId: ThreadId, turnItemId: Schema.optional(TurnItemId) }),
+  success: Schema.Struct({}),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+/** Makes a thread that was moved here over a limited link an ordinary thread of this environment. */
+const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({}),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
 
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
@@ -1504,12 +1597,6 @@ const WsThreadsGetTokenUsageRpc = Rpc.make(WS_METHODS.threadsGetTokenUsage, {
 const WsServerRetryResourceTelemetryRpc = Rpc.make(WS_METHODS.serverRetryResourceTelemetry, {
   payload: Schema.Struct({}),
   success: ResourceTelemetryRetryResult,
-  error: EnvironmentAuthorizationError,
-});
-
-const WsServerCheckOtlpEndpointRpc = Rpc.make(WS_METHODS.serverCheckOtlpEndpoint, {
-  payload: OtlpEndpointCheckInput,
-  success: OtlpEndpointCheckResult,
   error: EnvironmentAuthorizationError,
 });
 
@@ -1799,7 +1886,7 @@ const WsIssuesListRpc = Rpc.make(WS_METHODS.issuesList, {
 });
 
 const WsIssuesDetailRpc = Rpc.make(WS_METHODS.issuesDetail, {
-  payload: IssueRef,
+  payload: IssueDetailInput,
   success: IssueDetail,
   error: IssueRpcError,
 });
@@ -1825,7 +1912,7 @@ const WsIssuesTemplatesRpc = Rpc.make(WS_METHODS.issuesTemplates, {
 
 /** Read when a label or assignee picker opens, not with every issue. */
 const WsIssuesCandidatesRpc = Rpc.make(WS_METHODS.issuesCandidates, {
-  payload: IssueScopeRef,
+  payload: IssueCandidatesInput,
   success: IssueCandidates,
   error: IssueRpcError,
 });
@@ -2110,6 +2197,23 @@ const WsProjectsCreateFromThreadRpc = Rpc.make(WS_METHODS.projectsCreateFromThre
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+export const ThreadWorkspaceDestination = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("project"), projectId: ProjectId }),
+  Schema.Struct({ type: Schema.Literal("scratch") }),
+  Schema.Struct({ type: Schema.Literal("directory"), path: TrimmedNonEmptyString }),
+  Schema.Struct({ type: Schema.Literal("project-directory"), path: TrimmedNonEmptyString }),
+]);
+export type ThreadWorkspaceDestination = typeof ThreadWorkspaceDestination.Type;
+
+const WsThreadsMoveWorkspaceRpc = Rpc.make(WS_METHODS.threadsMoveWorkspace, {
+  payload: Schema.Struct({
+    threadId: ThreadId,
+    target: ThreadWorkspaceDestination,
+  }),
+  success: Schema.Struct({ projectId: ProjectId, cwd: TrimmedNonEmptyString }),
+  error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsShellOpenInEditorRpc = Rpc.make(WS_METHODS.shellOpenInEditor, {
   payload: LaunchEditorInput,
   error: Schema.Union([ExternalLauncherError, EnvironmentAuthorizationError]),
@@ -2153,6 +2257,18 @@ const WsWorkspaceAddTaskFolderRepositoryRpc = Rpc.make(
     error: Schema.Union([TaskFolderError, EnvironmentAuthorizationError]),
   },
 );
+
+const WsWorkspaceLayoutCommandsRpc = Rpc.make(WS_METHODS.workspaceLayoutCommands, {
+  payload: WorkspaceLayoutCommandsInput,
+  success: WorkspaceLayoutCommandsResult,
+  error: Schema.Union([TaskFolderError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkspaceApproveLayoutCommandsRpc = Rpc.make(WS_METHODS.workspaceApproveLayoutCommands, {
+  payload: WorkspaceApproveLayoutCommandsInput,
+  success: WorkspaceLayoutCommandsResult,
+  error: Schema.Union([TaskFolderError, EnvironmentAuthorizationError]),
+});
 
 const WsAgentSessionsScanRpc = Rpc.make(WS_METHODS.agentSessionsScan, {
   payload: AgentSessionScanInput,
@@ -2232,6 +2348,36 @@ const WsProviderMcpSignInStartRpc = Rpc.make(WS_METHODS.providerMcpSignInStart, 
 const WsProviderMcpSignInCompleteRpc = Rpc.make(WS_METHODS.providerMcpSignInComplete, {
   payload: ProviderMcpSignInCompleteInput,
   success: ProviderMcpSignInCompleteResult,
+  error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
+});
+
+const WsMcpGatewayServersRpc = Rpc.make(WS_METHODS.mcpGatewayServers, {
+  payload: Schema.Struct({}),
+  success: McpGatewayServers,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsMcpServerIconsRpc = Rpc.make(WS_METHODS.mcpServerIcons, {
+  payload: Schema.Struct({}),
+  success: McpServerIcons,
+  error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsMcpGatewaySignInStartRpc = Rpc.make(WS_METHODS.mcpGatewaySignInStart, {
+  payload: McpGatewayServerInput,
+  success: McpGatewaySignInStartResult,
+  error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
+});
+
+const WsMcpGatewaySignInCompleteRpc = Rpc.make(WS_METHODS.mcpGatewaySignInComplete, {
+  payload: McpGatewaySignInCompleteInput,
+  success: ProviderMcpSignInCompleteResult,
+  error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
+});
+
+const WsMcpGatewaySignOutRpc = Rpc.make(WS_METHODS.mcpGatewaySignOut, {
+  payload: McpGatewayServerInput,
+  success: Schema.Void,
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });
 
@@ -2426,6 +2572,72 @@ const WsThreadWorkspaceCreateRpc = Rpc.make(WS_METHODS.threadWorkspaceCreate, {
   error: workspaceRpcError,
 });
 
+const WsStormGateStatusRpc = Rpc.make(WS_METHODS.stormGateStatus, {
+  payload: Schema.Struct({}),
+  success: StormGate.StormGateStatus,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateListSourcesRpc = Rpc.make(WS_METHODS.stormGateListSources, {
+  payload: StormGate.StormGateListSourcesInput,
+  success: StormGate.StormGateListSourcesResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateReadSourceRpc = Rpc.make(WS_METHODS.stormGateReadSource, {
+  payload: StormGate.StormGateReadSourceInput,
+  success: StormGate.StormGateReadSourceResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateListRevisionsRpc = Rpc.make(WS_METHODS.stormGateListRevisions, {
+  payload: StormGate.StormGateListRevisionsInput,
+  success: StormGate.StormGateListRevisionsResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateSearchRpc = Rpc.make(WS_METHODS.stormGateSearch, {
+  payload: StormGate.StormGateSearchInput,
+  success: StormGate.StormGateSearchResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateGetFactRpc = Rpc.make(WS_METHODS.stormGateGetFact, {
+  payload: StormGate.StormGateGetFactInput,
+  success: StormGate.StormGateFact,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateListProposalsRpc = Rpc.make(WS_METHODS.stormGateListProposals, {
+  payload: StormGate.StormGateListProposalsInput,
+  success: StormGate.StormGateListProposalsResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateSaveSourceRpc = Rpc.make(WS_METHODS.stormGateSaveSource, {
+  payload: StormGate.StormGateSaveSourceInput,
+  success: StormGate.StormGateSaveSourceResult,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateResolvePageProposalRpc = Rpc.make(WS_METHODS.stormGateResolvePageProposal, {
+  payload: StormGate.StormGateResolvePageProposalInput,
+  success: StormGate.StormGateProposalResolution,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateAcceptMemoryProposalRpc = Rpc.make(WS_METHODS.stormGateAcceptMemoryProposal, {
+  payload: StormGate.StormGateAcceptMemoryProposalInput,
+  success: StormGate.StormGateProposalResolution,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
+const WsStormGateRejectMemoryProposalRpc = Rpc.make(WS_METHODS.stormGateRejectMemoryProposal, {
+  payload: StormGate.StormGateRejectMemoryProposalInput,
+  success: StormGate.StormGateProposalResolution,
+  error: Schema.Union([StormGate.StormGateError, EnvironmentAuthorizationError]),
+});
+
 const memoryRpcError = Schema.Union([ProjectMemoryError, EnvironmentAuthorizationError]);
 const WsProjectMemoryListRpc = Rpc.make(WS_METHODS.projectMemoryList, {
   payload: ProjectMemoryListInput,
@@ -2557,6 +2769,13 @@ const WsPreviewReportStatusRpc = Rpc.make(WS_METHODS.previewReportStatus, {
 const WsSubscribePreviewEventsRpc = Rpc.make(WS_METHODS.subscribePreviewEvents, {
   payload: Schema.Struct({}),
   success: PreviewEvent,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsSubscribeHtmlPreviewThemeRpc = Rpc.make(WS_METHODS.subscribeHtmlPreviewTheme, {
+  payload: Schema.Struct({ threadId: ThreadId, theme: HtmlPreviewTheme }),
+  success: Schema.Literal(true),
   error: EnvironmentAuthorizationError,
   stream: true,
 });
@@ -2782,12 +3001,15 @@ const WsOrchestrationV2LaunchThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.la
   error: Schema.Union([OrchestrationV2ThreadLaunchError, EnvironmentAuthorizationError]),
 });
 
-const WsOrchestrationV2SubscribeShellRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.subscribeShell, {
-  payload: OrchestrationV2RpcSchemas.subscribeShell.input,
-  success: OrchestrationV2RpcSchemas.subscribeShell.output,
-  error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
-  stream: true,
-});
+export const WsOrchestrationV2SubscribeShellRpc = Rpc.make(
+  ORCHESTRATION_V2_WS_METHODS.subscribeShell,
+  {
+    payload: OrchestrationV2RpcSchemas.subscribeShell.input,
+    success: OrchestrationV2RpcSchemas.subscribeShell.output,
+    error: Schema.Union([OrchestrationV2GetShellSnapshotError, EnvironmentAuthorizationError]),
+    stream: true,
+  },
+);
 
 const WsOrchestrationV2SubscribeThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.subscribeThread, {
   payload: OrchestrationV2RpcSchemas.subscribeThread.input,
@@ -2825,9 +3047,12 @@ const WsSubscribeTerminalMetadataRpc = Rpc.make(WS_METHODS.subscribeTerminalMeta
 
 export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerConfig, {
   payload: Schema.Struct({
+    /** Skip keybinding rules and updates for clients without a keybinding UI. */
+    omitKeybindings: Schema.optional(Schema.Boolean),
     /** Opt-in protects older clients that reject unknown theme event types. */
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),
+    hostPressure: Schema.optional(Schema.Boolean),
     /** Advertise client handling before the server offers /usage-limits, or older clients send it as a prompt. */
     usageLimitsCommand: Schema.optional(Schema.Boolean),
     /** Omit per-cwd provider snapshots; the client fetches its cwd through `server.refreshProviders`. */
@@ -2841,6 +3066,11 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
     providerCatalogDigests: Schema.optional(Schema.Boolean),
     /** Send provider changes as `providerStatusDeltas`; older clients reject the event type. */
     providerStatusDeltas: Schema.optional(Schema.Boolean),
+    /**
+     * Send model option descriptors that repeat once, in `modelCapabilityProfiles`, with the models
+     * pointing at them by `optionProfileId`. A snapshot that uses it arrives as `compactSnapshot`.
+     */
+    modelCapabilityProfiles: Schema.optional(Schema.Boolean),
   }),
   success: ServerConfigStreamEvent,
   error: Schema.Union([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
@@ -2863,6 +3093,65 @@ const WsNotesReadRpc = Rpc.make(WS_METHODS.notesRead, {
   payload: NotesReadInput,
   success: NotesReadResult,
   error: Schema.Union([NotesError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkflowsSubscribeRpc = Rpc.make(WS_METHODS.workflowsSubscribe, {
+  payload: WorkflowRunsSubscribeInput,
+  success: WorkflowRunsUpdate,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsWorkflowsCountsRpc = Rpc.make(WS_METHODS.workflowsCounts, {
+  payload: WorkflowRunsSubscribeInput,
+  success: WorkflowCounts,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
+const WsWorkflowsGetRpc = Rpc.make(WS_METHODS.workflowsGet, {
+  payload: WorkflowRunGetInput,
+  success: WorkflowRunDetail,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkflowsAboutRpc = Rpc.make(WS_METHODS.workflowsAbout, {
+  payload: WorkflowRunsAboutInput,
+  success: WorkflowRunsAbout,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkflowsAnswerRpc = Rpc.make(WS_METHODS.workflowsAnswer, {
+  payload: WorkflowAnswerInput,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkflowsResumeRpc = Rpc.make(WS_METHODS.workflowsResume, {
+  payload: WorkflowRunResumeInput,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkflowsCancelRpc = Rpc.make(WS_METHODS.workflowsCancel, {
+  payload: WorkflowRunCancelInput,
+  error: Schema.Union([WorkflowRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsWorkflowsGetDefinitionRpc = Rpc.make(WS_METHODS.workflowsGetDefinition, {
+  payload: WorkflowDefinitionGetInput,
+  success: WorkflowDefinitionFiles,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsWorkflowsSaveDefinitionRpc = Rpc.make(WS_METHODS.workflowsSaveDefinition, {
+  payload: WorkflowDefinitionSaveInput,
+  success: WorkflowDefinitionChangeResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefinition, {
+  payload: WorkflowDefinitionDeleteInput,
+  success: WorkflowDefinitionChangeResult,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
@@ -2914,6 +3203,11 @@ const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentFeedbackAnswerRequestRpc = Rpc.make(WS_METHODS.agentFeedbackAnswerRequest, {
+  payload: AgentFeedbackAnswerInput,
+  error: Schema.Union([AgentFeedbackRequestError, EnvironmentAuthorizationError]),
 });
 
 const WsScheduledTasksListWebhookDeliveriesRpc = Rpc.make(
@@ -2974,6 +3268,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,
+  WsToolsListRpc,
+  WsToolsAgentMcpServersRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
   WsProviderAuthStartRpc,
@@ -2996,17 +3292,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCommitDesktopUpdateRpc,
   WsServerUpsertKeybindingRpc,
   WsServerRemoveKeybindingRpc,
-  WsSecondBrainStatusRpc,
-  WsSecondBrainListProposalsRpc,
-  WsSecondBrainGetProposalRpc,
-  WsSecondBrainAcceptProposalRpc,
-  WsSecondBrainRejectProposalRpc,
-  WsSecondBrainReindexRpc,
-  WsSecondBrainLintRpc,
-  WsSecondBrainRegenerateIndexRpc,
-  WsSecondBrainCatalogRpc,
-  WsSecondBrainReadRpc,
-  WsSecondBrainSearchRpc,
   WsAlmanacStatusRpc,
   WsAlmanacBrowseRpc,
   WsAlmanacSearchRpc,
@@ -3019,6 +3304,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetStorageCleanupReportRpc,
   WsServerGetDatabaseStorageRpc,
   WsAgentMonitorClaimAttentionRpc,
+  WsApnsRegisterDeviceRpc,
+  WsApnsUnregisterDeviceRpc,
+  WsApnsGetStatusRpc,
   WsD4AgentGetStateRpc,
   WsD4AgentSwitchContextRpc,
   WsD4AgentNewSessionRpc,
@@ -3026,7 +3314,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsD4AgentUndoArchiveRpc,
   WsD4AgentReviewActionScopeRpc,
   WsPipelineResumeRunRpc,
-  WsD4AgentResolveMemoryProposalRpc,
   WsD4AgentGetIdentityRpc,
   WsD4AgentGetActionRpc,
   WsD4AgentGetSystemHealthRpc,
@@ -3039,6 +3326,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUpdateSettingsRpc,
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
+  WsThreadHandoffOptionsRpc,
+  WsThreadHandoffStartRpc,
+  WsThreadHandoffCancelRpc,
+  WsThreadHandoffAdoptRpc,
   WsPeerLinksLinkRpc,
   WsPeerLinksUnlinkRpc,
   WsPeerLinksAnswerRequestRpc,
@@ -3057,6 +3348,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerImportAcpRegistrySessionRpc,
   WsServerDeleteAcpRegistrySessionRpc,
   WsServerListAcpRegistryProvidersRpc,
+  WsServerGetProviderRuntimeModeLimitsRpc,
   WsServerSetAcpRegistryProviderRpc,
   WsServerDisableAcpRegistryProviderRpc,
   WsServerLogoutAcpRegistryRpc,
@@ -3067,7 +3359,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetResourceTelemetryHistoryRpc,
   WsThreadsGetTokenUsageRpc,
   WsServerRetryResourceTelemetryRpc,
-  WsServerCheckOtlpEndpointRpc,
   WsServerListTextGeneratorModelsRpc,
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
@@ -3075,6 +3366,16 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetUsageLimitHistoryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerSignalProcessRpc,
+  WsWorkflowsSubscribeRpc,
+  WsWorkflowsCountsRpc,
+  WsWorkflowsGetRpc,
+  WsWorkflowsAboutRpc,
+  WsWorkflowsAnswerRpc,
+  WsWorkflowsResumeRpc,
+  WsWorkflowsCancelRpc,
+  WsWorkflowsGetDefinitionRpc,
+  WsWorkflowsSaveDefinitionRpc,
+  WsWorkflowsDeleteDefinitionRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
@@ -3082,6 +3383,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksRunNowRpc,
   WsScheduledTasksRotateWebhookTokenRpc,
   WsSecretsAnswerRequestRpc,
+  WsAgentFeedbackAnswerRequestRpc,
   WsScheduledTasksListWebhookDeliveriesRpc,
   WsScheduledTasksGetWebhookDeliveryRpc,
   WsServerReportClientActivityRpc,
@@ -3154,6 +3456,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,
   WsProjectsCreateFromThreadRpc,
+  WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,
   WsProjectsMutateRpc,
   WsShellOpenInEditorRpc,
@@ -3162,6 +3465,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkspaceScanFoldersRpc,
   WsWorkspaceTaskFolderRpc,
   WsWorkspaceAddTaskFolderRepositoryRpc,
+  WsWorkspaceLayoutCommandsRpc,
+  WsWorkspaceApproveLayoutCommandsRpc,
   WsFilesystemGetMetadataRpc,
   WsAgentSessionsScanRpc,
   WsAgentSessionsImportRpc,
@@ -3176,6 +3481,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderUploadFeedbackRpc,
   WsProviderMcpSignInStartRpc,
   WsProviderMcpSignInCompleteRpc,
+  WsMcpGatewayServersRpc,
+  WsMcpServerIconsRpc,
+  WsMcpGatewaySignInStartRpc,
+  WsMcpGatewaySignInCompleteRpc,
+  WsMcpGatewaySignOutRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,
@@ -3206,6 +3516,17 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsInitRpc,
   WsThreadWorkspaceInspectRpc,
   WsThreadWorkspaceSelectRpc,
+  WsStormGateStatusRpc,
+  WsStormGateListSourcesRpc,
+  WsStormGateReadSourceRpc,
+  WsStormGateListRevisionsRpc,
+  WsStormGateSearchRpc,
+  WsStormGateGetFactRpc,
+  WsStormGateListProposalsRpc,
+  WsStormGateSaveSourceRpc,
+  WsStormGateResolvePageProposalRpc,
+  WsStormGateAcceptMemoryProposalRpc,
+  WsStormGateRejectMemoryProposalRpc,
   WsThreadWorkspaceCreateRpc,
   WsProjectMemoryListRpc,
   WsProjectMemoryReadRpc,
@@ -3231,6 +3552,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPreviewReportProfilesRpc,
   WsPreviewReportStatusRpc,
   WsSubscribePreviewEventsRpc,
+  WsSubscribeHtmlPreviewThemeRpc,
   WsPreviewStopLocalServerRpc,
   WsSubscribeDiscoveredLocalServersRpc,
   WsDeviceConfigureRpc,

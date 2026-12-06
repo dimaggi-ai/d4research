@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { NIA_SERVERS } from "@d4research/client-runtime/niaServers";
+import { NiaMcpServerList } from "./NiaMcpServerList";
 import { D4AgentSessions } from "../agent/D4AgentSessions";
 import { useD4AgentState } from "../agent/useD4AgentState";
 import { withAgentModelOption } from "./D4AgentControls.logic";
@@ -8,7 +9,6 @@ import {
   systemCheckLabel,
   systemCheckStatus,
   agentUnavailableMessage,
-  brainIndexStatus,
 } from "../agent/d4AgentPresentation";
 import { D4_BRAIN_CONTEXTS, type EnvironmentId, type ServerSettings } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -18,7 +18,6 @@ import { serverEnvironment } from "../../state/server";
 import { Switch } from "../ui/switch";
 import { Input } from "../ui/input";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { NiaMcpServerList } from "./NiaMcpServerList";
 
 type Agent = ServerSettings["d4Agent"];
 type Monitor = ServerSettings["agentMonitor"];
@@ -141,7 +140,7 @@ export function D4AgentControls({
           ))}
         <SettingsRow
           title="Permission level"
-          description="Read-only observes. Ask requires approval for each action. Act sets reminders, submits memory proposals for review, and asks CTO questions when enabled for the selected context."
+          description="Read-only observes. Ask requires approval for each action. Act sets reminders and asks CTO questions when enabled for the selected context."
           control={
             <select
               aria-label="Agent permission level"
@@ -196,12 +195,36 @@ export function D4AgentControls({
               }
             />
             <details className="pb-3">
-              <summary className="cursor-pointer rounded-sm py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-ring">
-                {server.title} setup
+              <summary
+                aria-label={`${server.title} Setup`}
+                className="cursor-pointer rounded-sm py-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-ring"
+              >
+                Setup
               </summary>
               <div className="pl-3">
                 {server.id === "threads" ? (
                   <>
+                    <SettingsRow
+                      title="Permission level"
+                      description="Read-only observes. Ask requires approval for each action. Act may set reminders, propose memory, and ask CTO questions. Sending, threads, and commands always need your approval."
+                      control={
+                        <select
+                          aria-label="Agent permission level"
+                          className={selectClass}
+                          disabled={disabled}
+                          value={agent.permissionMode}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            if (value === "read-only" || value === "ask" || value === "act")
+                              void writeAgent({ permissionMode: value });
+                          }}
+                        >
+                          <option value="read-only">Read-only</option>
+                          <option value="ask">Ask</option>
+                          <option value="act">Act</option>
+                        </select>
+                      }
+                    />
                     {projects.map((project) => (
                       <SettingsRow
                         key={project.id}
@@ -329,7 +352,7 @@ export function D4AgentControls({
                     />
                     <SettingsRow
                       title="Quiet hours"
-                      description="Uses the device time zone saved when enabled, with its UTC offset as a fallback."
+                      description="Uses the device UTC offset saved when enabled."
                       control={
                         <Switch
                           aria-label="Agent quiet hours"
@@ -472,88 +495,25 @@ export function D4AgentControls({
                     ))}
                   </>
                 ) : null}
-                {server.id === "memory" || server.id === "cto" ? (
-                  <>
-                    {(server.id === "memory"
-                      ? (["brainVaultPath", "embeddingBaseUrl", "embeddingModel"] as const)
-                      : (["ctoBaseUrl"] as const)
-                    ).map((field) => {
-                      const title = {
-                        brainVaultPath: "Brain vault path",
-                        embeddingBaseUrl: "Embedding base URL",
-                        embeddingModel: "Embedding model",
-                        ctoBaseUrl: "CTO base URL",
-                      }[field];
-                      const inherits = field === "embeddingBaseUrl" || field === "embeddingModel";
-                      return (
-                        <SettingsRow
-                          key={field}
-                          title={title}
-                          description={
-                            inherits
-                              ? "Leave blank to use the Second Brain embedding setting."
-                              : undefined
-                          }
-                          control={
-                            <div className="w-72 max-w-full">
-                              <Input
-                                aria-label={title}
-                                key={agent[field] ?? ""}
-                                defaultValue={agent[field] ?? ""}
-                                disabled={disabled}
-                                placeholder={inherits ? "Inherit from Second Brain" : undefined}
-                                onBlur={(event) => {
-                                  const value = event.target.value.trim();
-                                  if (value !== (agent[field] ?? ""))
-                                    void writeAgent({ [field]: inherits && !value ? null : value });
-                                }}
-                              />
-                            </div>
-                          }
-                        />
-                      );
-                    })}
-                  </>
-                ) : null}
-                {server.id === "memory" ? (
-                  <>
-                    <SettingsRow
-                      title="Brain embeddings"
-                      control={
-                        <Switch
-                          aria-label="Brain embeddings"
-                          checked={agent.embeddingsEnabled}
+                {server.id === "cto" ? (
+                  <SettingsRow
+                    title="CTO base URL"
+                    control={
+                      <div className="w-72 max-w-full">
+                        <Input
+                          aria-label="CTO base URL"
+                          key={agent.ctoBaseUrl ?? ""}
+                          defaultValue={agent.ctoBaseUrl ?? ""}
                           disabled={disabled}
-                          onCheckedChange={(enabled) =>
-                            void writeAgent({ embeddingsEnabled: Boolean(enabled) })
-                          }
+                          onBlur={(event) => {
+                            const value = event.target.value.trim();
+                            if (value !== (agent.ctoBaseUrl ?? ""))
+                              void writeAgent({ ctoBaseUrl: value });
+                          }}
                         />
-                      }
-                    />
-                    {D4_BRAIN_CONTEXTS.map((context) => {
-                      const index = state.data?.brainIndexes.find(
-                        (item) => item.context === context,
-                      );
-                      return (
-                        <SettingsRow
-                          key={context}
-                          title={`Brain index · ${context}`}
-                          control={
-                            <span className="text-sm text-muted-foreground">
-                              {brainIndexStatus(
-                                index ?? {
-                                  context,
-                                  status: "not-available",
-                                  files: 0,
-                                  lastRebuild: null,
-                                },
-                              )}
-                            </span>
-                          }
-                        />
-                      );
-                    })}
-                  </>
+                      </div>
+                    }
+                  />
                 ) : null}
                 {server.id === "toolGuard" ? (
                   <>

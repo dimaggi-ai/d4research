@@ -57,12 +57,16 @@
     "@opencode/client": "2.0.28",
     "@opencode/protocol": "2.0.28",
     "@opencode/schema": "2.0.28",
+    "@d4research/contracts": "workspace:*",
+    "@d4research/provider-core": "workspace:*",
+    "@d4research/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@d4research/provider-testing": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@d4research/provider-testing": "workspace:*",
     "@types/node": "catalog:",
     "opencode-ai": "1.19.3",
     "vite-plus": "catalog:"

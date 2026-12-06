@@ -29,7 +29,20 @@ const EXTRA_OWNERS = [
   [/^apps\/desktop\/gnome-extension\//, ["@d4research/scripts"]],
   [/^native\/browser-secret\//, ["@d4research/desktop"]],
   [/^native\/kde-snap-shot\//, ["@d4research/desktop"]],
-  [/^native\/libghostty-vt\//, ["@d4research/web"]],
+  [/^native\/libghostty-vt\//, ["@d4research/web", "@d4research/mobile-nitro"]],
+  // apps/mobile-nitro imports/bundles/symlinks shared catalogs, assets, browser streams, and native sources from apps/mobile.
+  [/^apps\/mobile\/gt\.config\.json$/, ["@d4research/mobile-nitro"]],
+  [/^apps\/mobile\/src\/i18n\/translations\//, ["@d4research/mobile-nitro"]],
+  [/^apps\/mobile\/assets\//, ["@d4research/mobile-nitro"]],
+  [
+    /^apps\/mobile\/src\/features\/(browser\/preview-stream|devices\/device-stream)\.browser\.ts$/,
+    ["@d4research/mobile-nitro"],
+  ],
+  [/^apps\/mobile\/modules\/(t3-highlights|t3-terminal)\//, ["@d4research/mobile-nitro"]],
+  [
+    /^apps\/mobile\/modules\/t3-preview-tunnel\/ios\/T3SocksListener\.swift$/,
+    ["@d4research/mobile-nitro"],
+  ],
 ];
 const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 

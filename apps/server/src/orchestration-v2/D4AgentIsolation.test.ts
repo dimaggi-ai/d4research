@@ -1,5 +1,6 @@
 import * as AgentStore from "../d4Agent/D4AgentStore.ts";
 import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -37,7 +38,7 @@ const ownershipLayer = Layer.mock(AgentStore.D4AgentStore)({
 });
 const layerTest = Layer.mergeAll(
   layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectionStore.layer.pipe(Layer.provide(Layer.merge(layerDatabase, NodeCrypto.layer))),
   ProviderReplayHarness.layerWithRegistry(
     { name: "control-reads" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
@@ -123,6 +124,28 @@ it.effect(
       assert.equal(deletion._tag, "Failure");
       if (deletion._tag === "Failure")
         assert.equal(deletion.failure._tag, "OrchestratorCommandRejectedError");
+      const autoSettle = (origin: "internal-server" | undefined) =>
+        Effect.gen(function* () {
+          const { updatedAt } = yield* projections.getThread(owned);
+          return yield* Effect.result(
+            engine
+              .dispatch({
+                type: "thread.auto-settle",
+                commandId: CommandId.make(`auto-settle-${origin ?? "agent"}`),
+                threadId: owned,
+                snapshotAt: updatedAt,
+              })
+              .pipe(Effect.provideService(AgentAccess.DispatchOrigin, origin)),
+          );
+        });
+      const agentSettle = yield* autoSettle(undefined);
+      assert.equal(agentSettle._tag, "Failure");
+      if (agentSettle._tag === "Failure")
+        assert.equal(agentSettle.failure._tag, "OrchestratorCommandRejectedError");
+      // The server sweep passes the ownership guard; the still-running thread then refuses to settle.
+      const serverSettle = yield* autoSettle("internal-server");
+      if (serverSettle._tag === "Failure")
+        assert.notEqual(serverSettle.failure._tag, "OrchestratorCommandRejectedError");
     }).pipe(Effect.provide(layerTest)),
 );
 

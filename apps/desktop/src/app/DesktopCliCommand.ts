@@ -89,6 +89,8 @@ export const make = Effect.gen(function* () {
   const launcher = DesktopCliShim.launcherPath(environment);
   const binDirectory = path.dirname(launcher);
   const ownedPathMarker = path.join(environment.stateDir, "cli-command-path-entry");
+  // Written before PATH changes, so a retry can claim an entry whose record failed.
+  const pendingPathMarker = path.join(environment.stateDir, "cli-command-path-entry-pending");
   const firstLaunchMarker = path.join(environment.stateDir, "cli-command-first-launch");
 
   const fail = (message: string) => new DesktopCliCommandError({ message });
@@ -293,7 +295,8 @@ export const make = Effect.gen(function* () {
   );
 
   const install: DesktopCliCommand["Service"]["install"] = Effect.gen(function* () {
-    if (!environment.isPackaged) return yield* fail("The d4research command needs an installed app.");
+    if (!environment.isPackaged)
+      return yield* fail("The d4research command needs an installed app.");
     yield* ensureLauncher;
     if (windows) {
       // PATH would split the folder at the `;`, leaving two wrong entries behind.
@@ -303,11 +306,39 @@ export const make = Effect.gen(function* () {
         );
       }
       const entries = pathEntries(yield* readUserPath, ";");
-      if (!entries.some((entry) => sameWindowsPath(entry, binDirectory))) {
-        yield* writeUserPath([...entries, binDirectory].join(";"));
+      const present = entries.some((entry) => sameWindowsPath(entry, binDirectory));
+      if (!present) {
+        yield* fs
+          .writeFileString(pendingPathMarker, `${binDirectory}\n`)
+          .pipe(
+            Effect.mapError(() =>
+              fail("Could not record d4research on your PATH, so it was left unchanged."),
+            ),
+          );
+        // PowerShell can fail after setting PATH (e.g. on the change notification), so the pending
+        // record is dropped only when the entry did not land.
+        yield* writeUserPath([...entries, binDirectory].join(";")).pipe(
+          Effect.tapError(() =>
+            readUserPath.pipe(
+              Effect.map((value) =>
+                pathEntries(value, ";").some((entry) => sameWindowsPath(entry, binDirectory)),
+              ),
+              Effect.orElseSucceed(() => false),
+              Effect.flatMap((landed) =>
+                landed ? Effect.void : fs.remove(pendingPathMarker).pipe(Effect.ignore),
+              ),
+            ),
+          ),
+        );
+      }
+      // An entry already present is ours only if an earlier install began adding it.
+      if (!present || (!(yield* exists(ownedPathMarker)) && (yield* exists(pendingPathMarker)))) {
         yield* fs
           .writeFileString(ownedPathMarker, `${binDirectory}\n`)
-          .pipe(Effect.mapError(() => fail("Added d4research to your PATH but could not record it.")));
+          .pipe(
+            Effect.mapError(() => fail("Added d4research to your PATH but could not record it.")),
+          );
+        yield* fs.remove(pendingPathMarker).pipe(Effect.ignore);
       }
       return yield* state;
     }
@@ -379,6 +410,7 @@ export const make = Effect.gen(function* () {
         if (kept.length !== entries.length) yield* writeUserPath(kept.join(";"));
         yield* fs.remove(ownedPathMarker).pipe(Effect.ignore);
       }
+      yield* fs.remove(pendingPathMarker).pipe(Effect.ignore);
       return yield* state;
     }
     for (const directory of knownLocations(environment.homeDirectory, environment.platform)) {
@@ -398,7 +430,8 @@ export const make = Effect.gen(function* () {
       return yield* fail("Install the d4research command first.");
     }
     const setup = startupLine(installed.value);
-    if (setup === undefined) return yield* fail("d4research cannot add d4research to this shell's PATH.");
+    if (setup === undefined)
+      return yield* fail("d4research cannot add d4research to this shell's PATH.");
     const shadowedBy = yield* foreignFirstOnPath;
     if (Option.isSome(shadowedBy)) {
       return yield* fail(
@@ -442,7 +475,10 @@ export const make = Effect.gen(function* () {
           const present =
             (yield* exists(other)) || Option.isSome(yield* fs.readLink(other).pipe(Effect.option));
           if (present && (windows || !(yield* isOurLink(other)))) {
-            return yield* logInfo("left the d4research command to Settings beside another d4research", { other });
+            return yield* logInfo(
+              "left the d4research command to Settings beside another d4research",
+              { other },
+            );
           }
         }
       }

@@ -64,7 +64,7 @@ function threadShortcutLabel(thread: RecentThreadShortcut): string {
   const title = thread.title.trim();
   return title.length > 0
     ? title
-    : m(msg("Thread", { $context: "fallback name for an untitled thread" }));
+    : m(msg({ context: "fallback name for an untitled thread" })`Thread`);
 }
 
 // Launcher shortcuts survive app updates; accept only destinations the app

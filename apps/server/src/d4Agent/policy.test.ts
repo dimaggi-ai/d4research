@@ -1,5 +1,6 @@
 import {
   D4_AGENT_PREFIX,
+  D4_AGENT_TOOLS,
   NIA_USER_INSTRUCTIONS,
 } from "@d4research/provider-core/server/d4AgentPolicy";
 import { assert, describe, it } from "@effect/vitest";
@@ -152,6 +153,74 @@ describe("d4 Agent policies", () => {
         ],
         Date.parse("2026-10-28T12:00:00Z"),
       ),
+      "provider-unavailable",
+    );
+    // A spent allowance scoped to another model (Claude's "Weekly · Fable") leaves this one free.
+    const spentFor = (window: { id: string; modelIds?: string[] }) =>
+      taskModelAvailability(
+        settings,
+        [
+          {
+            ...provider,
+            usageLimits: {
+              checkedAt: "2026-10-28T11:59:00Z",
+              windows: [
+                {
+                  label: "Weekly · Fable",
+                  kind: "weekly",
+                  usedPercent: 100,
+                  resetsAt: "2026-10-30T13:00:00Z",
+                  ...window,
+                },
+              ],
+            },
+          },
+        ],
+        Date.parse("2026-10-28T12:00:00Z"),
+      );
+    assert.equal(spentFor({ id: "seven_day_fable" }), null);
+    assert.equal(spentFor({ id: "weekly", modelIds: ["other"] }), null);
+    assert.equal(spentFor({ id: "seven_day_chosen" }), "provider-unavailable");
+  });
+  it("an exhausted OpenCode Go window blocks Go models but never a local model on the same instance", () => {
+    const openCode: ServerProvider = {
+      ...provider,
+      instanceId: ProviderInstanceId.make("opencode"),
+      driver: ProviderDriverKind.make("opencode"),
+      models: [
+        { slug: "opencode-go/kimi-k2", name: "Kimi K2", isCustom: false, capabilities: null },
+        {
+          slug: "qwen-local/Qwen3.8-Flash-Next:IQ3_S",
+          name: "Qwen local",
+          isCustom: false,
+          capabilities: null,
+        },
+      ],
+      usageLimits: {
+        checkedAt: "2026-10-28T11:59:00Z",
+        windows: [
+          {
+            id: "go_rolling",
+            label: "Go rolling",
+            kind: "session",
+            usedPercent: 100,
+            resetsAt: "2026-10-28T13:00:00Z",
+          },
+        ],
+      },
+    };
+    const now = Date.parse("2026-10-28T12:00:00Z");
+    const withModel = (model: string): D4AgentSettings => ({
+      ...settings,
+      modelSelection: { instanceId: openCode.instanceId, model },
+      taskModelSelection: { instanceId: openCode.instanceId, model },
+    });
+    assert.equal(
+      taskModelAvailability(withModel("qwen-local/Qwen3.8-Flash-Next:IQ3_S"), [openCode], now),
+      null,
+    );
+    assert.equal(
+      taskModelAvailability(withModel("opencode-go/kimi-k2"), [openCode], now),
       "provider-unavailable",
     );
   });
@@ -309,6 +378,7 @@ describe("d4 Agent policies", () => {
       isAllowedAgentMcpRequest([{ method: "tools/call", params: { name: "d4_agent_action" } }]),
     );
     for (const name of [
+      "d4_agent_briefing",
       "d4_agent_list",
       "d4_agent_environment",
       "d4_agent_read_host",
@@ -334,11 +404,9 @@ describe("d4 Agent policies", () => {
     assert.isTrue(Exit.isFailure(decode({ path: "/skills/review/SKILL.md" })));
     assert.isTrue(Exit.isFailure(decode({ name: "" })));
   });
-  it("memory and CTO reads accept a missing context and refuse an unknown one", () => {
+  it("CTO reads accept a missing context and refuse an unknown one", () => {
     const tools = D4AgentToolkit.tools;
     for (const schema of [
-      tools.d4_agent_memory_search.parametersSchema,
-      tools.d4_agent_memory_read.parametersSchema,
       tools.d4_agent_cto_status.parametersSchema,
       tools.d4_agent_cto_brief.parametersSchema,
     ]) {
@@ -398,6 +466,11 @@ describe("Nia task launch", () => {
 it("Nia instructions require resource-based choices while preserving user control and approval boundaries", () => {
   assert.include(
     D4_AGENT_PREFIX,
+    "Before answering personal or project questions, search Storm Gate",
+  );
+  assert.include(D4_AGENT_PREFIX, "proposals require human acceptance");
+  assert.include(
+    D4_AGENT_PREFIX,
     "Call d4_agent_environment before recommending a provider or model",
   );
   assert.include(D4_AGENT_PREFIX, "including custom models");
@@ -415,6 +488,15 @@ it("Nia instructions require resource-based choices while preserving user contro
   assert.include(D4_AGENT_PREFIX, "Never push, publish, deploy, post externally");
   assert.notInclude(D4_AGENT_PREFIX, "For cancelled or interrupted pipeline runs, draft resume");
   assert.notMatch(D4_AGENT_PREFIX, /switch to (Claude|Codex|Grok|Ollama)/i);
+});
+
+it("Nia is the chief of staff in the main chat and briefs from the briefing tool first", () => {
+  assert.include(D4_AGENT_PREFIX, "chief of staff");
+  assert.include(D4_AGENT_PREFIX, "call d4_agent_briefing first");
+  assert.include(D4_AGENT_PREFIX, "needsYou, pending approval cards, running, recentlyFinished");
+  assert.include(D4_AGENT_PREFIX, "at most three concrete next actions");
+  assert.include(D4_AGENT_PREFIX, "never a cause or outcome");
+  assert.include(D4_AGENT_TOOLS.join(","), "d4_agent_briefing");
 });
 
 it("normal Nia chat instructions stay short and data-bound", () => {

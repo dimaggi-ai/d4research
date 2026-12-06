@@ -34,12 +34,16 @@
     "@d4research/provider-core": "workspace:*",
     "@d4research/shared": "workspace:*",
     "@muse-code/sdk": "1.4.6",
+    "@d4research/contracts": "workspace:*",
+    "@d4research/provider-core": "workspace:*",
+    "@d4research/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@d4research/provider-testing": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@d4research/provider-testing": "workspace:*",
     "@types/node": "catalog:",
     "vite-plus": "catalog:"
   }

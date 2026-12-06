@@ -25,7 +25,10 @@ describe("MiddleTruncate", () => {
   });
 
   it("fits every head mounted in the same commit", async () => {
-    const values = ["d4research/investigate-release-build-times", "d4research/remove-stale-worktree-branches"];
+    const values = [
+      "d4research/investigate-release-build-times",
+      "d4research/remove-stale-worktree-branches",
+    ];
     await using screen = await render(
       <>
         {values.map((value) => (

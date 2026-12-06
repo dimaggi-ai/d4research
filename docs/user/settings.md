@@ -11,7 +11,7 @@ and jumps straight to them.
 | **Keybindings**    | Rebindable commands, including thread and model-picker jump keys; see [Keyboard shortcuts](./keybindings.md)                                                                                                                                                                                  |
 | **Providers**      | Provider instances: driver, binary path, config directory, environment variables (with sensitive values stored server-side), accent colors, models, the Ollama preset for Claude, enable/disable, auth status, and update checks                                                              |
 | **Source control** | GitHub / GitLab / Azure DevOps integrations and PR/MR writing preferences; see [Source control](./source-control.md)                                                                                                                                                                          |
-| **Connections**    | Remote environments, pairing, version-skew warnings and server updates, Local Memo backend selection, and built-in composer-document storage controls                                                                                                                                         |
+| **Connections**    | Remote environments, pairing, version-skew warnings, and server updates                                                                                                                                                                                                                       |
 | **Tool Guard**     | The active Tool Guard policy: rule cards, and a full rule editor once the managed integration is installed; see [Tool Guard](./tool-guard.md)                                                                                                                                                 |
 | **Beta**           | Experimental toggles (for example Sidebar v2)                                                                                                                                                                                                                                                 |
 | **Archived**       | Archived threads                                                                                                                                                                                                                                                                              |
@@ -23,8 +23,9 @@ saving.
 
 ## Nia
 
-Nia is the environment's local system-overview agent. Ask about threads, scheduled work,
-system health, and highlights from configured local sources.
+Nia is the environment's chief of staff in the main chat. Ask for a briefing on all
+sessions, what needs you, what is running, or what finished. Nia can also report on
+scheduled work, system health, and highlights from configured local sources.
 
 In web or desktop Settings → General, select an environment and open **Nia**.
 On iPhone or iPad, use Settings → Nia and threads. Settings are shared
@@ -154,33 +155,13 @@ work too. Nia drafts an approval card for that thread and archives it once you a
 idle thread in the context qualifies, including threads you started. Use **Undo archive** in
 the action log to restore an archived thread.
 
-Enable **Brain memory** in the Nia settings and set **Brain vault path** to the
-vault on the environment's host. Memory reads only files approved by that
-context's source manifest, after checking their SHA-256 hashes. Work contexts
-also include approved neutral Global knowledge. Global memory reads Global
-sources only. Missing vaults show **Not available**. A changed or invalid approved
-source blocks retrieval until its configuration has been reviewed.
-
 Map each project to a context in the same settings section. A work context's
 agent digest, thread reads, and attention list include only its mapped projects.
 In Global, Nia can read the messages of every project, so it can monitor and explain all
-work. Global still searches only Global memory and cannot make memory proposals. It acts on a
+work. It acts on a
 work project only after you approve a switch to that project's context. To remove a project's
 mapping, choose **Unmapped** in its context setting.
 Notifications outside the Nia conversation keep their existing behavior.
-
-**Brain embeddings** are optional. Blank endpoint and model fields use the existing
-Second Brain embedding settings. If embedding requests fail, keyword search still
-works. The index status shows the approved file count and the last rebuild for each context.
-**Not indexed** means the current approved sources need indexing. Retrieval builds
-the index from approved sources and rebuilds it when a manifest changes.
-Global sessions cannot create memory proposals. Review memory proposals above the
-Nia conversation with **Approve** or **Reject**.
-The list shows proposals from the current context and pending counts for other contexts.
-Approved proposals have a **Copy text** action so you can add them to the vault
-manually. Approval changes only the proposal status in d4 state; it does not add
-knowledge to the vault. Nia never edits vault files or source manifests and
-never uses another memory system as a fallback.
 
 CTO tools are available only in Dimaggi sessions. Enable **CTO agents** to use them. The default
 **CTO base URL** is `http://127.0.0.1:9093` on the environment's host. Status,
@@ -191,9 +172,10 @@ change context or start a new session before it arrives, a preview stays in the
 action log. Disabling Nia or **CTO agents** cancels the request. Task execution, task changes,
 direction saves, and service operations are unavailable through these tools.
 
-**Heartbeat** is off by default. Choose 15, 30, or 60 minutes to receive an **Overview**
-of new or changed items in each context's conversation. Each post shows up to five items.
-Nia then adds recommendations or takes actions permitted by your settings. Background
+**Heartbeat** is off by default. Choose 15, 30, or 60 minutes to have Nia review new or
+changed **Overview** items. The item list is not posted to the chat. Nia posts an analysis
+only when an item needs your attention, and posts nothing otherwise. Each list stays in
+the server log and in the history of Nia's session thread. Background
 turns cannot start work, send messages to other agents, change schedules, or ask the CTO.
 They can draft research or pipeline runs; a draft always waits until you click **Approve**.
 Money and security items receive recommendations only. Ask Nia to acknowledge, snooze,
@@ -222,7 +204,30 @@ client closes after claiming but before displaying an alert, that device can mis
 it; the attention item remains visible. Alerts expire after five minutes of eligibility so
 reconnecting does not replay old problems. A new attention episode can alert again.
 
-The server persists monitor episodes and delivery claims across restarts. Mobile
-alerts use reports the app has received; delivery while iOS suspends the app is not
-guaranteed. No hosted push service is added. Turn off the corresponding chat,
-monitor, heartbeat, or probe setting to stop that feature.
+The server persists monitor episodes and delivery claims across restarts. To receive
+alerts while the iPhone or iPad app is in the background, install an Apple Push
+Notification service (APNs) signing key on each environment's server:
+
+```sh
+d4research apns configure --key-file /absolute/path/AuthKey_KEYID.p8 --key-id KEYID
+d4research apns test
+```
+
+Replace the path and `KEYID` with your key file and its Apple key ID. Use
+`--base-dir PATH` on both commands if the server uses a custom data directory.
+The Apple team ID defaults to `CR2PTQ345T`; set `--team-id` during configuration
+if your app uses a different team. Open the app, connect to the environment, and
+enable attention notifications before sending a test push.
+Run `d4research apns status` to check whether a key is configured, how many devices
+are registered, and the last delivery error.
+
+The key stays in the server's secret store. The server sends alerts directly to
+Apple; push payloads omit thread titles and conversation content and include the
+identifiers needed to open the alert. Local and push notifications share the same
+device claim. A delivery failure after claiming can still cause a missed alert.
+Without a configured key, mobile alerts require the app's live connection.
+Android continues to use local notifications.
+
+Turn off attention notifications while connected to unregister that device, or run
+`d4research apns disable` to stop pushes from an environment. Turn off the
+corresponding chat, monitor, heartbeat, or probe setting to stop that feature.

@@ -2,10 +2,14 @@ import { AuthFilesystemReadScope } from "@d4research/contracts";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentId } from "@d4research/contracts";
+import {
+  isWorkspaceBrowserPreviewPath,
+  isWorkspaceImagePreviewPath,
+} from "@d4research/shared/filePreview";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
-import { isBrowserPreviewFile, isImagePreviewFile } from "./filePath";
+import { isVideoPreviewFile } from "./filePath";
 import { prepareSourceFileDocument } from "./source-file-document";
 import { sourceHighlightAtom } from "./sourceHighlightingState";
 import type { ReviewDiffTheme } from "../review/shikiReviewHighlighter";
@@ -29,8 +33,9 @@ export function preloadWorkspaceFileContents(input: {
 }): void {
   if (
     !readEnvironmentScope(input.environmentId, AuthFilesystemReadScope) ||
-    isBrowserPreviewFile(input.relativePath) ||
-    isImagePreviewFile(input.relativePath)
+    isWorkspaceBrowserPreviewPath(input.relativePath) ||
+    isWorkspaceImagePreviewPath(input.relativePath) ||
+    isVideoPreviewFile(input.relativePath)
   ) {
     return;
   }

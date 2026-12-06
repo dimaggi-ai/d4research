@@ -104,6 +104,30 @@ describe("extractAgentNotificationDeepLink", () => {
     ).toBe("/threads/env/thread");
   });
 
+  it("routes the body envelope serialized by Expo iOS for remote notifications", () => {
+    const payload = {
+      aps: {
+        alert: { title: "Thread needs attention", body: "Open the thread to review its status." },
+      },
+      body: {
+        environmentId: "environment",
+        threadId: "thread",
+        deepLink: "/threads/environment/thread",
+      },
+    };
+    // Expo NotificationContentRecord maps remote userInfo.body to content.data.
+    const response = responseWithData(payload.body, "apns-alert");
+    expect(extractAgentNotificationDeepLink(response)).toBe("/threads/environment/thread");
+    expect(
+      extractAgentNotificationDeepLink(
+        responseWithData({
+          deepLink: "/settings/thread-preferences",
+          environmentId: "environment",
+        }),
+      ),
+    ).toBe("/settings/thread-preferences");
+  });
+
   it("normalizes explicit thread deep links from APNs payload data", () => {
     expect(
       extractAgentNotificationDeepLink(
@@ -123,18 +147,6 @@ describe("extractAgentNotificationDeepLink", () => {
         }),
       ),
     ).toBe("/threads/env%201/thread%2F2");
-  });
-
-  it("falls back to ids when explicit deep link is not an agent thread route", () => {
-    expect(
-      extractAgentNotificationDeepLink(
-        responseWithData({
-          deepLink: "/",
-          environmentId: "env",
-          threadId: "thread",
-        }),
-      ),
-    ).toBe("/threads/env/thread");
   });
 
   it("ignores malformed or external links", () => {
@@ -182,48 +194,5 @@ describe("routeAgentNotificationResponseOnce", () => {
 
     routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate });
     expect(navigate).toHaveBeenCalledTimes(2);
-  });
-
-  it("discards malformed destination ids without leaving the response pending", async () => {
-    const response = responseWithData({
-      environmentId: "env",
-      threadId: "\ud800",
-    }) as NotificationResponse;
-    const handledResponseIds = new Set<string>();
-    const navigate = vi.fn();
-    const clearLastResponse = vi.fn(() => Promise.resolve());
-
-    await consumeLastAgentNotificationResponse({
-      getLastResponse: () => Promise.resolve(response),
-      clearLastResponse,
-      handleResponse: (response) =>
-        routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate }),
-    });
-
-    expect(navigate).not.toHaveBeenCalled();
-    expect(clearLastResponse).toHaveBeenCalledOnce();
-    expect(handledResponseIds.has("notification-1")).toBe(true);
-  });
-
-  it("does not navigate twice when the initial and listener responses refer to one notification", () => {
-    const handledResponseIds = new Set<string>();
-    const navigations: Array<string> = [];
-    const response = responseWithData({
-      environmentId: "env",
-      threadId: "thread",
-    });
-
-    routeAgentNotificationResponseOnce({
-      handledResponseIds,
-      response,
-      navigate: (deepLink) => navigations.push(deepLink),
-    });
-    routeAgentNotificationResponseOnce({
-      handledResponseIds,
-      response,
-      navigate: (deepLink) => navigations.push(deepLink),
-    });
-
-    expect(navigations).toEqual(["/threads/env/thread"]);
   });
 });

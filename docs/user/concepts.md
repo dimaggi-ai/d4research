@@ -6,7 +6,7 @@ change underneath it.
 ## Environment
 
 One running d4research server and the machine it controls: its filesystem, provider CLIs and
-credentials, settings, projects, local Memo, and runtime state. A remote browser connects to an
+credentials, settings, projects, and runtime state. A remote browser connects to an
 environment; it does not move those resources to the browser device.
 
 ## Project
@@ -51,9 +51,8 @@ authoritative.
 Choosing another provider in a chat that has already started only _stages_ the switch — nothing runs
 yet, and the composer tells you the next message will hand off. That next message is the handoff:
 d4research attaches a bounded transcript to what you wrote, and the new provider answers your
-instruction. Automatic handoffs do not wait for compression or a Memo write. You can switch chats
-after sending; an accepted turn continues on its original thread. The context travels in the saved
-message, without requiring a separate searchable Memo record.
+instruction. Automatic handoffs do not wait for compression. You can switch chats after sending;
+an accepted turn continues on its original thread. The context travels in the saved message.
 
 The attached context keeps the original task and recent messages, up to 60,000 characters, with
 less space available for very long instructions. Omitted history is marked. A failed or disconnected
@@ -63,12 +62,11 @@ In the thread, a handed-off message carries a compact **Handed off to …** row 
 message bubble; expand it to read the context that travelled with it. Handoffs from older versions
 of d4research were a separate machine-written turn, and those still fold away behind the same row.
 
-## Memo
+## Almanac
 
-Memo is local shared memory for handoff context and research findings. The built-in backend is an
-environment-local SQLite database. Oversized text attachments are committed as chunks plus a final
-manifest, and the turn carries compact tokens used to retrieve relevant chunks. The external
-`memo-rest` backend is an explicit alternative, not a hidden hosted dependency.
+Almanac is the only shared memory. It is a separate knowledge service for past conversations,
+documents, and short memories, which agents reach through the `almanac_*` tools. Connect it in
+**Settings → Memory**. See [Almanac](./research-workflows.md#almanac).
 
 ## Checkpoint
 
@@ -77,15 +75,5 @@ or restored. It is separate from the conversation transcript and provider-native
 
 Next: [Install and First Run](./install.md), [Starter Research](./starter-research.md), and
 [Troubleshooting](./troubleshooting.md).
-
-## Optional Meko handoff storage
-
-In **Settings → General → Handoff**, select **Meko MCP** to save a copy of handoff context to an MCP server you configure. This integration is off by default and has no preset server URL or destination IDs. Enabling it sends checkpoint text and its project and thread identifiers to that server. The visible thread remains authoritative; recalled checkpoints only add context.
-
-Enter an HTTPS MCP URL, datapack ID, agent ID, and the name of a server environment variable containing your credential. HTTP is accepted only for loopback addresses. Enter the variable name, such as `MEKO_API_KEY`, rather than its value. The credential is not stored in settings. The server reads it from its environment and sends it to your MCP endpoint. **Inspect API** checks tool compatibility without writing data.
-
-Automatic saves run in the background, allow at most two concurrent operations, and have a 12-second deadline. A save is verified only after Meko returns the same bytes and content hash. Failures appear in the thread; **Recent operations** shows receipts from the current server process. Agents can use `handoff_status` and `handoff_read` to inspect and retrieve checkpoints scoped to their current project and thread.
-
-Select **Local Memo** or **No memory copy** to disable Meko saves and recall. Changing the configuration cancels in-flight requests but cannot undo data already sent. Disabling the integration does not delete checkpoints stored on your MCP server.
 
 Provider icons and model display names can be changed in the web or desktop provider settings. These preferences are local to that client and do not change model identifiers or provider routing. Clear a display name or use **Reset icons and model names** to restore defaults. The native mobile client keeps its own preferences and does not expose these appearance controls.

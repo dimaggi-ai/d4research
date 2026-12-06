@@ -53,13 +53,20 @@ against Metro). Without a cached build for this checkout it builds first, which 
 outlast the lease, so run `vp run mobile:install <ios|android> --prepare` (with
 the same `--abi`) before you open the device.
 
+For the Nitro UI client (`apps/mobile-nitro`), add `--app nitro` to the same
+commands instead of building it with Xcode or Gradle. It installs
+`ai.dimaggi.nitrotrial.dev` (Android: `ai.dimaggi.nitrotrial`); run
+`vp run start` in `apps/mobile-nitro` and pass the dev server as launch
+arguments: `-NitroUIDevServerURL <url>` on iOS, `--es NitroUIDevServerURL <url>`
+on Android (`--metro <url>` does this for a session).
+
 Start `vp run dev:client` from `apps/mobile`, or reuse a healthy Metro belonging
-to this checkout. Open the printed development-client URL with AgentDevice
-`open ai.dimaggi.d4research.dev <url>` plus all returned target arguments.
-The device must reach both Metro and the isolated backend. If developer chrome
-would obscure screenshots or taps, append `&disableAutoLaunch=1&disableFab=1`
-to the development-client URL query; the SDK 58 dev client applies these
-preferences before the app loads.
+to this checkout. Open its printed development-client URL with AgentDevice
+`open ai.dimaggi.d4research.dev <url>` and all returned target arguments.
+The device must be able to reach both Metro and the isolated backend.
+Append `&disableAutoLaunch=1&disableFab=1` to the development-client URL query
+when developer chrome would obscure screenshots or taps; the SDK 58 dev client
+applies these preferences before the app loads.
 
 A JavaScript-only diff, bundle identifier, app version, or recent install date does not prove native compatibility. Always check the whole checkout. Expo fingerprints are computed locally with `APP_VARIANT=development`; no EAS credentials or cloud build are required. Generated `ios/` and `android/` directories are excluded by `.fingerprintignore`, so edit native source modules or config plugins rather than generated output.
 
@@ -196,7 +203,7 @@ Android does not use serve-sim. Use a browser-compatible Android mirror when the
 Exercise only the affected flow on one representative device unless the change specifically concerns platform, OS version, or screen size. Before finishing:
 
 1. Confirm the app connected to the intended disposable environment instead of merely rendering an empty disconnected state.
-2. Capture the relevant final state.
+2. Capture the relevant final state. Inspect the screenshots (`device_screenshot`) as a user would: check layout, visual hierarchy, touch ergonomics, and flow, and iterate on anything that feels off before handing back.
 3. Remove the disposable environment from d4research Dev.
 4. Remove any `adb reverse` rule created for this test with `adb -s <emulator-serial> reverse --remove tcp:<metro-port>`.
 5. Stop only the serve-sim, Metro, backend, emulator, and log processes started by this test.

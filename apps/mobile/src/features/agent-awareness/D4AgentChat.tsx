@@ -1,4 +1,8 @@
-import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import {
+  prependNiaEarlierSessions,
+  withoutHeartbeatTrace,
+} from "@d4research/client-runtime/d4-agent-timeline";
+import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import { AuthOrchestrationOperateScope } from "@d4research/contracts";
 import { useEnvironmentScope } from "../../state/session";
 import { useThreadRequests } from "../../state/use-selected-thread-requests";
@@ -6,6 +10,7 @@ import { PendingApprovalCard } from "../threads/PendingApprovalCard";
 import { PendingUserInputCard } from "../threads/PendingUserInputCard";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { useSharedValue, useDerivedValue } from "react-native-reanimated";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { deriveThreadCheckpointSummaries } from "@d4research/client-runtime/state/thread-checkpoints";
 import {
@@ -14,7 +19,10 @@ import {
   deriveRunlessWorkStartedAt,
 } from "@d4research/client-runtime/state/thread-execution";
 import { resolveThreadWorkingStartedAt } from "@d4research/client-runtime/state/models";
-import { buildThreadFeed, createThreadFeedCache } from "../../lib/threadActivity";
+import {
+  buildThreadFeed,
+  createThreadFeedCache,
+} from "@d4research/client-runtime/work-log/thread-feed";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { AsyncResult } from "effect/reactivity";
@@ -66,6 +74,7 @@ import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { D4AgentPanel } from "./D4Agent";
+import { isNiaSystemRow, niaTrackingNotices } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
@@ -99,12 +108,10 @@ function taskFailureMessage(
   if (!isD4AgentError(failure)) return "Could not send this message. Your draft is preserved.";
   if (failure.reason === "provider-unavailable") {
     const provider = providers.find((entry) => entry.instanceId === selection.instanceId);
+    // Model-scoped: an exhausted OpenCode Go window does not make a local model out of quota.
     const quotaExhausted =
-      provider?.usageLimits?.windows.some(
-        (window) =>
-          window.usedPercent >= 100 &&
-          (window.resetsAt === undefined || Date.parse(window.resetsAt) > Date.now()),
-      ) === true;
+      provider !== undefined &&
+      exhaustedUsageWindow(provider, Date.now(), selection.model) !== undefined;
     return quotaExhausted
       ? "The selected task provider is out of quota. Choose another task model or try again after the quota resets. Your draft is preserved."
       : "The selected task provider is unavailable or not authenticated. Check the provider connection or choose another task model. Your draft is preserved.";
@@ -178,7 +185,7 @@ export function D4AgentRoute({
     (resolveArchivedRoute && !state && query.error === null)
   )
     return (
-      <View className="flex-1 justify-center bg-background p-4">
+      <View className="flex-1 justify-center bg-screen p-4">
         <Text className="text-sm text-foreground-muted">Loading Nia…</Text>
       </View>
     );
@@ -230,6 +237,11 @@ export function D4AgentChat({
   const [selection, setSelection] = useState<ComposerEditorSelection>({ start: 0, end: 0 });
   const [picker, setPicker] = useState<"chat" | "task" | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const overviewPosted = (
+    Option.getOrNull(useEnvironmentThread(environmentId, state.threadId).data)?.visibleTurnItems ??
+    []
+  ).some(isNiaSystemRow);
   const [origin, setOrigin] = useState<AgentDraftOrigin | null>(null);
   if (!text.trim() && origin !== null) setOrigin(null);
   const bindDraft = () => setOrigin((current) => current ?? agentDraftOrigin(state));
@@ -330,21 +342,36 @@ export function D4AgentChat({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      className="flex-1 bg-background"
+      className="flex-1 bg-screen"
     >
-      <AppBar title="Nia" />
+      <AppBar
+        title="Nia"
+        actions={
+          overviewPosted ||
+          niaTrackingNotices(state).length > 0 ||
+          state.actionLog.some((record) => record.status !== "pending")
+            ? [
+                {
+                  accessibilityLabel: showHistory ? "Hide history" : "History",
+                  icon: "clock",
+                  selected: showHistory,
+                  onPress: () => setShowHistory(!showHistory),
+                },
+              ]
+            : undefined
+        }
+      />
       <View style={{ paddingTop: NATIVE_LIQUID_GLASS_SUPPORTED ? insets.top : 0 }}>
         {state.threadId ? (
-          <D4AgentPanel environmentId={environmentId} threadId={state.threadId} />
+          <D4AgentPanel
+            environmentId={environmentId}
+            threadId={state.threadId}
+            showHistory={showHistory}
+          />
         ) : null}
       </View>
       {threadId ? (
-        <NiaThreadFeed
-          key={`${environmentId}:${threadId}`}
-          environmentId={environmentId}
-          threadId={threadId}
-          state={state}
-        />
+        <NiaChatFeed environmentId={environmentId} threadId={threadId} state={state} />
       ) : (
         <View className="flex-1 px-4 py-6">
           <Text className="text-sm text-foreground-muted">
@@ -375,7 +402,7 @@ export function D4AgentChat({
                   bindDraft();
                 }}
               >
-                <Text className="text-accent">
+                <Text className="text-primary-text">
                   {mention.kind} · {mention.title}
                 </Text>
               </Pressable>
@@ -496,7 +523,7 @@ export function D4AgentChat({
                 setError(null);
               }}
             >
-              <Text className="text-accent">{moved.reassignLabel}</Text>
+              <Text className="text-primary-text">{moved.reassignLabel}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -525,7 +552,9 @@ export function D4AgentChat({
   );
 }
 
-function NiaThreadFeed({
+// A session that closed while the user was away is replaced by a new, empty thread. The chat keeps
+// showing the previous conversation until the new session has something to show.
+function NiaChatFeed({
   environmentId,
   threadId,
   state,
@@ -533,6 +562,38 @@ function NiaThreadFeed({
   environmentId: EnvironmentId;
   threadId: ThreadId;
   state: D4AgentState;
+}) {
+  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
+  const chats = state.chatThreadIds ?? [];
+  const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
+  const shown =
+    previous !== undefined &&
+    projection !== null &&
+    projection.visibleTurnItems.every(isNiaSystemRow)
+      ? previous
+      : threadId;
+  return (
+    <NiaThreadFeed
+      key={`${environmentId}:${shown}`}
+      environmentId={environmentId}
+      threadId={shown}
+      state={state}
+      live={shown === state.threadId}
+    />
+  );
+}
+
+function NiaThreadFeed({
+  environmentId,
+  threadId,
+  state,
+  live,
+}: {
+  environmentId: EnvironmentId;
+  threadId: ThreadId;
+  state: D4AgentState;
+  // The current context's session, as opposed to an archived session opened by route.
+  live: boolean;
 }) {
   const detail = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(detail.data);
@@ -548,15 +609,26 @@ function NiaThreadFeed({
     label: "load earlier thread history",
     reportFailure: false,
   });
-  const context =
-    threadId === state.threadId
-      ? state.brainContext
-      : state.openSessions?.find((session) => session.threadId === threadId)?.context;
-  const items = projection?.visibleTurnItems ?? [];
+  const items = withoutHeartbeatTrace(
+    (projection?.visibleTurnItems ?? []).filter((row) => !isNiaSystemRow(row)),
+  );
+  // Earlier sessions sit above the thread's first item, so they wait until it is loaded.
+  const earlierSessionsEnd =
+    live && !detail.history.hasMoreHistory && thread
+      ? DateTime.toEpochMillis(thread.createdAt)
+      : undefined;
+  // System notices stay out of the chat; History lists them.
   const feed = buildThreadFeed(
-    context === undefined
+    earlierSessionsEnd === undefined
       ? items
-      : appendNiaSystemNotices(items, state.transcript ?? [], environmentId, threadId, context),
+      : prependNiaEarlierSessions(
+          items,
+          (state.transcript ?? []).filter((entry) => entry.role !== "system"),
+          environmentId,
+          threadId,
+          state.brainContext,
+          earlierSessionsEnd,
+        ),
     {
       attempts: projection?.attempts,
       nodes: projection?.nodes,
@@ -608,16 +680,25 @@ function NiaThreadFeed({
         contentInsetEndAdjustment={contentInsetEndAdjustment}
         keyboardOffset={0}
         historyControls={
-          detail.history.hasMoreHistory || detail.history.error !== null
+          detail.history.hasMoreHistory ||
+          detail.history.error !== null ||
+          (detail.history.gaps ?? []).length > 0
             ? {
                 hasMoreHistory: detail.history.hasMoreHistory,
                 loading: detail.history.loading,
                 error: detail.history.error,
+                gaps: detail.history.gaps ?? [],
+                onLoadGap: (gapSeamItemId) =>
+                  loadEarlierHistory({ environmentId, input: { threadId, gapSeamItemId } }),
                 onLoadEarlier: () => {
                   void loadEarlierHistory({ environmentId, input: { threadId } });
                 },
                 onLoadThrough: (throughEntryId) => {
-                  void loadEarlierHistory({ environmentId, input: { threadId, throughEntryId } });
+                  void loadEarlierHistory({
+                    environmentId,
+                    // The feed draws gaps, so a message far back loads as the page around it.
+                    input: { threadId, throughEntryId, detach: true },
+                  });
                 },
               }
             : undefined

@@ -47,7 +47,6 @@ const mocks = vi.hoisted(() => ({
     _tag: "Success",
     value: { threadId: "new-agent-thread" as ThreadId },
   })),
-  copy: vi.fn(async (_text: string) => undefined),
   openExternal: vi.fn(async () => true),
   newSession: vi.fn(async () => ({
     _tag: "Success",
@@ -57,7 +56,6 @@ const mocks = vi.hoisted(() => ({
   undo: vi.fn(async () => ({ _tag: "Success" })),
   closeSession: vi.fn(async () => ({ _tag: "Success" })),
   updateSettings: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),
-  resolveProposal: vi.fn(async () => ({ _tag: "Success" })),
   navigationProjects: [] as Array<{ id: ProjectId; title: string }>,
   identityAtom: null as unknown,
   configAtom: null as unknown,
@@ -147,7 +145,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   useAtomValue: (value: string) =>
     value === "preferences"
       ? { _tag: "Success", value: { toolCallVisibility: "showAll" } }
-      : value === "older-settled"
+      : value === "older-settled" || value === "thread-row-permissions"
         ? new Map()
         : value === "list-environments"
           ? {
@@ -155,6 +153,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
               machineByEnvironmentId: new Map(),
               settlementEnvironmentIds: new Set(),
               snoozeEnvironmentIds: new Set(),
+              snoozePresetsByEnvironmentId: new Map(),
               pinningEnvironmentIds: new Set(),
               autoSettleOptOutEnvironmentIds: new Set(),
               pinReorderEnvironmentIds: new Set(),
@@ -183,6 +182,17 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
             : mocks.allowed,
 }));
 vi.mock("../../state/presentation", () => ({ threadListEnvironmentsAtom: "list-environments" }));
+vi.mock("expo-image", () => ({ Image: () => null }));
+vi.mock("react-native-svg", () => ({
+  Defs: () => null,
+  LinearGradient: () => null,
+  Path: () => null,
+  Stop: () => null,
+  Svg: () => null,
+}));
+vi.mock("../../state/thread-row-permissions-atom", () => ({
+  threadRowPermissionsAtom: "thread-row-permissions",
+}));
 vi.mock("../../state/server", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   mocks.identityAtom = Atom.make(
@@ -201,7 +211,6 @@ vi.mock("../../state/server", async () => {
       undoD4AgentArchive: { permissionAtom: () => "permission", kind: "undo-archive" },
       closeD4AgentSession: { permissionAtom: () => "permission", kind: "close-session" },
       newD4AgentSession: { permissionAtom: () => "permission", kind: "new-session" },
-      resolveD4AgentMemoryProposal: { permissionAtom: () => "permission", kind: "proposal" },
       switchD4AgentContext: { permissionAtom: () => "permission", kind: "switch" },
       resolveD4AgentAction: { permissionAtom: () => "permission" },
       updateSettings: { permissionAtom: () => "permission", kind: "update-settings" },
@@ -224,9 +233,7 @@ vi.mock("../../state/use-atom-command", () => ({
                 ? mocks.switchContext
                 : command.kind === "new-session"
                   ? mocks.newSession
-                  : command.kind === "proposal"
-                    ? mocks.resolveProposal
-                    : mocks.resolve,
+                  : mocks.resolve,
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: (atom: string | null) => ({
@@ -288,6 +295,10 @@ vi.mock("./useD4AgentState", () => ({
   }),
 }));
 vi.mock("@react-navigation/native-stack", () => ({ useHeaderHeight: () => 0 }));
+vi.mock("@react-navigation/elements", async () => {
+  const { createContext } = await import("react");
+  return { HeaderHeightContext: createContext(0) };
+});
 vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 }));
 vi.mock("@react-navigation/native", () => ({
   createNavigationContainerRef: () => ({ current: null }),
@@ -300,11 +311,13 @@ vi.mock("../../lib/runtime", async () => {
   return { layer: Layer.empty, runtime: {} };
 });
 vi.mock("expo-secure-store", () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: "WHEN_UNLOCKED_THIS_DEVICE_ONLY",
   deleteItemAsync: vi.fn(),
+  getItem: vi.fn(),
   getItemAsync: vi.fn(),
+  setItem: vi.fn(),
   setItemAsync: vi.fn(),
 }));
-vi.mock("expo-clipboard", () => ({ setStringAsync: (text: string) => mocks.copy(text) }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: mocks.openExternal }));
 vi.mock("../../lib/useUniwindTheme", () => ({
   useUniwindTheme: () => new Proxy<Record<string, string>>({}, { get: () => "#222222" }),
@@ -545,10 +558,19 @@ vi.mock("../home/thread-swipe-actions", () => ({
   SwipeableScrollGateProvider: ({ children }: { children: React.ReactNode }) => children,
   useSwipeableScrollGate: () => ({ swipeEnabled: false, scrollGateHandlers: {} }),
 }));
-vi.mock("../home/FabScrollContext", () => ({ useFabScroll: () => null }));
-vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({
-  useWorkspaceTabs: () => ({ getScrollOffset: () => 0, state: { tabs: { threads: {} } } }),
+vi.mock("../home/FabScrollContext", async () => ({
+  FabTopContext: (await import("react")).createContext<number | null>(null),
+  useFabScroll: () => null,
 }));
+vi.mock("../layout/workspace/WorkspaceTabsContext", () => {
+  const controls = { bottomClearance: 0, getScrollOffset: () => 0, recordScrollOffset: () => {} };
+  return {
+    useWorkspaceTabs: () => ({ getScrollOffset: () => 0, state: { tabs: { threads: {} } } }),
+    useWorkspaceTabControls: () => controls,
+    useWorkspaceTabsSelector: (select: (state: { tabs: { threads: object } }) => unknown) =>
+      select({ tabs: { threads: {} } }),
+  };
+});
 vi.mock("../layout/workspace/ListFilterMenu", () => ({
   ListFilterMenu: ({ label, actions }: { label: string; actions: Array<{ title: string }> }) => (
     <div>
@@ -689,6 +711,7 @@ vi.mock("../threads/threadContentPresentation", () => ({
 }));
 vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
   useAppearancePreferences: vi.fn(() => ({ appearance: { baseFontSize: 14 } })),
+  useAndroidFloatingTabs: () => false,
 }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   useAdaptiveWorkspaceLayout: vi.fn(),
@@ -780,8 +803,6 @@ beforeEach(() => {
   mocks.switchContext.mockClear();
   mocks.newSession.mockClear();
   mocks.closeSession.mockClear();
-  mocks.resolveProposal.mockClear();
-  mocks.copy.mockClear();
   mocks.projects = [];
   mocks.projectContexts = {};
   mocks.refresh.mockClear();
@@ -803,12 +824,10 @@ beforeEach(() => {
   mocks.navigate.mockClear();
   mocks.state = {
     brainContext: "Global",
-    brainIndexes: [],
     contextChangedAt: null,
     sessionChangeReason: null,
-    memoryProposals: [],
-    otherContextProposalCounts: [],
     ctoAskInFlight: false,
+    brainIndexes: [],
     threadId,
     projectId: null,
     modelAvailable: false,
@@ -825,101 +844,6 @@ afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
-});
-
-it("keeps proposal content within the active context and supports approve and reject", async () => {
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "YB",
-    memoryProposals: [
-      {
-        id: "yb-note",
-        context: "YB",
-        text: "Scoped YB proposal",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-      {
-        id: "dimaggi-note",
-        context: "Dimaggi",
-        text: "Hidden Dimaggi proposal",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-    memoryProposalCount: 60,
-    otherContextProposalCounts: [{ context: "Dimaggi", count: 1 }],
-  };
-  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  expect(container.textContent).toContain("Scoped YB proposal");
-  expect(container.textContent).toContain("Memory proposals · 60 pending");
-  expect(container.textContent).toContain("Showing the oldest 1. Review them to see the rest.");
-  expect(container.textContent).toContain("2026-10-24T12:00:00.000Z");
-  expect(container.textContent).toContain("Pending memory proposals · Dimaggi: 1");
-  expect(container.textContent).not.toContain("Hidden Dimaggi proposal");
-  for (const [label, approve] of [
-    ["Approve", true],
-    ["Reject", false],
-  ] as const) {
-    const button = [...container.querySelectorAll("button")].find(
-      (item) => item.textContent === label,
-    )!;
-    await act(async () => button.click());
-    expect(mocks.resolveProposal).toHaveBeenLastCalledWith({
-      environmentId,
-      input: { proposalId: "yb-note", approve },
-    });
-  }
-});
-it("copies approved proposal text without session banners in the header", async () => {
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "Dimaggi",
-    sessionChangeReason: "new-session",
-    ctoAskInFlight: true,
-    memoryProposals: [
-      {
-        id: "approved",
-        context: "Dimaggi",
-        text: "Approved Dimaggi note",
-        status: "approved",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-  };
-  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  expect(container.textContent).not.toContain("New session.");
-  expect(container.textContent).not.toContain("CTO question in progress.");
-  const button = [...container.querySelectorAll("button")].find(
-    (item) => item.textContent === "Copy text",
-  )!;
-  await act(async () => button.click());
-  expect(mocks.copy).toHaveBeenCalledWith("Approved Dimaggi note");
-});
-it("prevents session reset and proposal review without operate permission", async () => {
-  mocks.allowed = false;
-  mocks.state = {
-    ...mocks.state!,
-    brainContext: "YB",
-    memoryProposals: [
-      {
-        id: "yb-note",
-        context: "YB",
-        text: "Pending proposal",
-        status: "pending",
-        createdAt: "2026-10-24T12:00:00.000Z",
-      },
-    ],
-  };
-  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  for (const label of ["Approve", "Reject"]) {
-    const button = [...container.querySelectorAll("button")].find(
-      (item) => item.textContent === label,
-    )!;
-    expect(button.disabled).toBe(true);
-    await act(async () => button.click());
-  }
-  expect(mocks.resolveProposal).not.toHaveBeenCalled();
 });
 
 it("refreshes an open CTO result after completion without collapsing its details", async () => {
@@ -1005,6 +929,15 @@ it("uses the routed Nia thread projection for ordinary HTML and work-log rows", 
       streaming: false,
     },
     {
+      ...itemBase("d4-overview:1", oldThreadId),
+      title: "Overview",
+      type: "notification",
+      source: { kind: "system" },
+      outcome: "completed",
+      summary: "Overview",
+      detail: "Server overview line",
+    },
+    {
       ...itemBase("html", oldThreadId),
       type: "dynamic_tool",
       toolName: "html_render",
@@ -1032,6 +965,7 @@ it("uses the routed Nia thread projection for ordinary HTML and work-log rows", 
   expect(container.querySelector('[data-row-type="html-render"]')).not.toBeNull();
   expect(container.querySelector('[data-row-type="activity-group"]')).not.toBeNull();
   expect(container.textContent).not.toContain("State transcript must not render");
+  expect(JSON.stringify(mocks.feed.mock.lastCall?.[0].feed)).not.toContain("d4-overview:1");
   expect(container.textContent).not.toContain("Ordinary route fallback");
   expect(mocks.feed.mock.lastCall?.[0]).toMatchObject({
     environmentId,
@@ -1040,7 +974,7 @@ it("uses the routed Nia thread projection for ordinary HTML and work-log rows", 
   });
 });
 
-it("keeps state-only Nia notices in the ordinary feed without duplicating conversation or leaking another context", async () => {
+it("keeps task status notices out of the chat and lists them in History for the current context", async () => {
   mocks.state = {
     ...mocks.state!,
     transcript: [
@@ -1075,9 +1009,28 @@ it("keeps state-only Nia notices in the ordinary feed without duplicating conver
       <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
     ),
   );
+  expect(container.textContent).not.toContain("Research report is ready");
+  await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
+  await act(async () =>
+    [...container.querySelectorAll("button")]
+      .find((item) => item.textContent === "History")!
+      .click(),
+  );
   expect(container.textContent).toContain("Research report is ready");
   expect(container.textContent).not.toContain("Other context report");
   expect(container.textContent).not.toContain("Duplicate state reply");
+});
+
+it("keeps the previous Nia chat on screen while a new session thread is still empty", async () => {
+  const previous = ThreadId.make("previous-nia");
+  mocks.state = { ...mocks.state!, chatThreadIds: [previous, threadId] };
+  mocks.projection = threadProjection(threadId, []);
+  await act(() =>
+    root.render(
+      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
+    ),
+  );
+  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, previous]);
 });
 
 it("follows Nia's active session after context changes while retaining an explicit historical route", async () => {
@@ -1122,12 +1075,14 @@ it("shows the active Nia session after sending from an archived route", async ()
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  mocks.threadTarget.mockClear();
   await act(async () =>
     [...container.querySelectorAll("button")]
       .find((button) => button.textContent === "Send")!
       .click(),
   );
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, threadId]);
+  // The active session is still empty here, so its feed keeps the previous chat on screen.
+  expect(mocks.threadTarget).toHaveBeenCalledWith(environmentId, threadId);
 });
 
 it("keeps open sessions out of the chat panel", async () => {
@@ -1668,6 +1623,7 @@ it("pins the agent above filters in the actual mobile HomeScreen", async () => {
     onDeletePendingTask: noop,
     onNewThreadOnBranch: noop,
     onNewThreadInProject: noop,
+    noticeClearance: 0,
   } satisfies React.ComponentProps<typeof HomeScreen>;
   await act(() => root.render(<HomeScreen {...props} />));
   const buttons = [...container.querySelectorAll("button")];

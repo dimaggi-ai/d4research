@@ -16,9 +16,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestConsole from "effect/testing/TestConsole";
 
-import { DEFAULT_SIGNAL_EXPORT } from "@d4research/shared/observability";
-import * as OtelEnvironment from "@d4research/shared/otelEnvironment";
-
+import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ServerLogger from "./serverLogger.ts";
@@ -26,6 +24,7 @@ import {
   announceStartupPairingUrl,
   logBrowserAutoOpenUnavailable,
   maybeOpenBrowser,
+  openStartupBrowser,
 } from "./serverRuntimeStartup.ts";
 
 interface ExportedRequest {
@@ -64,13 +63,6 @@ const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =
         traceBatchWindowMs: 200,
         traceMaxBytes: 1024,
         traceMaxFiles: 1,
-        otlpTracesUrl: undefined,
-        otlpMetricsUrl: undefined,
-        otlpLogsUrl: undefined,
-        otlpTracesExport: DEFAULT_SIGNAL_EXPORT,
-        otlpMetricsExport: DEFAULT_SIGNAL_EXPORT,
-        otlpLogsExport: DEFAULT_SIGNAL_EXPORT,
-        otelEnvironment: OtelEnvironment.none,
         cwd: baseDir,
         baseDir,
         ...derivedPaths,
@@ -154,31 +146,6 @@ const printThroughConsole = (
   });
 
 describe("ServerLoggerLive", () => {
-  it.effect("keeps logs local when an endpoint and service instance id are configured", () =>
-    Effect.gen(function* () {
-      const { requests } = yield* logInSpanThrough({
-        otlpLogsUrl: "https://collector.example.com/v1/logs",
-        otelEnvironment: {
-          ...OtelEnvironment.none,
-          resourceAttributes: { "service.instance.id": "pod-7" },
-        },
-      });
-
-      assert.lengthOf(requests, 0);
-    }),
-  );
-
-  it.effect("keeps desktop-managed server logs local when an endpoint is configured", () =>
-    Effect.gen(function* () {
-      const { requests } = yield* logInSpanThrough({
-        otlpLogsUrl: "https://collector.example.com/v1/logs",
-        mode: "desktop",
-      });
-
-      assert.lengthOf(requests, 0);
-    }),
-  );
-
   it.effect("prints request failures without their connection tickets", () =>
     Effect.gen(function* () {
       const body = yield* printThroughConsole(
@@ -221,21 +188,6 @@ describe("ServerLoggerLive", () => {
     }),
   );
 
-  it.effect("keeps attaching messages locally when legacy exporter settings are present", () =>
-    Effect.gen(function* () {
-      const { requests, spans } = yield* logInSpanThrough({
-        otlpLogsUrl: "https://collector.example.com/v1/logs",
-      });
-
-      assert.lengthOf(requests, 0);
-      assert.lengthOf(spans, 1);
-      assert.deepEqual(
-        spans[0]?.events.map(([name]) => name),
-        ["server logger under test"],
-      );
-    }),
-  );
-
   describe("startup pairing URL", () => {
     const pairingToken = "PAIRTOKEN7Q4K9";
     const pairingUrl = `http://localhost:3773/pair#token=${pairingToken}`;
@@ -243,21 +195,16 @@ describe("ServerLoggerLive", () => {
       Effect.andThen(logBrowserAutoOpenUnavailable),
     );
 
-    it.effect("prints the full URL but keeps its token out of exported log records", () =>
+    it.effect("prints the full URL and sends no log export request", () =>
       Effect.gen(function* () {
-        const { requests, spans } = yield* logInSpanThrough(
-          { otlpLogsUrl: "https://collector.example.com/v1/logs" },
-          announce,
-        );
+        const { requests, spans } = yield* logInSpanThrough({}, announce);
 
-        const body = requests.map((request) => request.body).join("\n");
         assert.lengthOf(requests, 0);
         assert.isTrue(
           spans.some((span) =>
             span.events.some(([name]) => name.includes("Authentication required")),
           ),
         );
-        assert.notInclude(body, pairingToken);
         const printed = (yield* TestConsole.logLines).map((line) =>
           Array.isArray(line) ? line.join(" ") : String(line),
         );
@@ -265,15 +212,30 @@ describe("ServerLoggerLive", () => {
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 
-    it.effect("keeps the token off the span events the trace file records", () =>
+    it.effect("prints the pairing URL and opens the browser on the server's own URL", () =>
       Effect.gen(function* () {
-        const { spans } = yield* logInSpanThrough({}, announce);
-
-        const events = JSON.stringify(
-          spans.flatMap((span) => span.events.map(([name, , attributes]) => [name, attributes])),
+        const launched: Array<string> = [];
+        yield* openStartupBrowser.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              layerConfig({ host: "localhost", port: 3773 }),
+              Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+                issueStartupPairingUrl: (baseUrl) =>
+                  Effect.succeed(`${baseUrl}/pair#token=${pairingToken}`),
+              }),
+              Layer.mock(ExternalLauncher.ExternalLauncher)({
+                launchBrowser: (target) => Effect.sync(() => void launched.push(target)),
+              }),
+            ),
+          ),
         );
-        assert.include(events, "Authentication required");
-        assert.notInclude(events, pairingToken);
+
+        // Another OS account can read a launcher's command line, so the token stays off it.
+        assert.deepStrictEqual(launched, ["http://localhost:3773"]);
+        const printed = (yield* TestConsole.logLines).map((line) =>
+          Array.isArray(line) ? line.join(" ") : String(line),
+        );
+        assert.isTrue(printed.some((line) => line.includes(`pairingUrl: ${pairingUrl}`)));
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 

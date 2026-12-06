@@ -26,6 +26,7 @@ import { useThreadShell } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { readLocalApi } from "~/localApi";
 import { getAppModelOptionsForInstance } from "~/modelSelection";
 import { providerInstanceEntriesFor } from "~/providerInstances";
 import { cn, newMessageId } from "~/lib/utils";
@@ -452,23 +453,30 @@ export default function GitChangesPanel({
   );
 
   const discard = useCallback(
-    (file: GitFileChange) => {
+    async (file: GitFileChange) => {
       const confirmation = file.untracked
         ? `Delete untracked file ${file.path}? This cannot be undone.`
         : `Discard changes to ${file.path}? This cannot be undone.`;
-      if (!window.confirm(confirmation)) return;
+      const confirmed = await readLocalApi()?.dialogs.confirm(confirmation, {
+        variant: "destructive",
+      });
+      if (!confirmed) return;
       void runMutation(() => discardGitChanges(environmentId, cwd, [file.path]));
     },
     [cwd, environmentId, runMutation],
   );
 
   const resolveConflict = useCallback(
-    (file: GitFileChange, resolution: "ours" | "theirs" | "mark_resolved") => {
+    async (file: GitFileChange, resolution: "ours" | "theirs" | "mark_resolved") => {
       const confirmation =
         resolution === "mark_resolved"
           ? `Stage ${file.path} as resolved?`
           : `Replace ${file.path} with the ${resolution} version and stage it as resolved?`;
-      if (!window.confirm(confirmation)) return;
+      const confirmed = await readLocalApi()?.dialogs.confirm(
+        confirmation,
+        resolution === "mark_resolved" ? undefined : { variant: "destructive" },
+      );
+      if (!confirmed) return;
       void runMutation(() => resolveGitConflict(environmentId, cwd, file.path, resolution));
     },
     [cwd, environmentId, runMutation],

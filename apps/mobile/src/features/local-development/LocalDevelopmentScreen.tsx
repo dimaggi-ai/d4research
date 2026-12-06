@@ -1,13 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  Platform,
-  Pressable,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, AppState, Platform, Pressable, TextInput, View } from "react-native";
 import { File, Directory, Paths } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
@@ -15,6 +7,7 @@ import * as Crypto from "expo-crypto";
 import * as Device from "expo-device";
 import { WebView } from "react-native-webview";
 import { AppText as Text } from "../../components/AppText";
+import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView } from "../../components/ScreenScrollView";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { SettingsSection } from "../settings/components/SettingsSection";
@@ -391,7 +384,7 @@ export function LocalDevelopmentScreen() {
               }}
               className="p-3"
             >
-              <Text className={filePath === path ? "text-accent-foreground" : "text-foreground"}>
+              <Text className={filePath === path ? "text-primary-text" : "text-foreground"}>
                 {filePath}
               </Text>
             </Pressable>
@@ -453,22 +446,21 @@ export function LocalDevelopmentScreen() {
             label="Delete file"
             disabled={!ready || busy || !Object.hasOwn(workspace.files, path)}
             onPress={() =>
-              Alert.alert("Delete file?", path, [
-                { text: "Cancel", style: "cancel" },
-                {
-                  text: "Delete",
-                  style: "destructive",
-                  onPress: () => {
-                    void perform(async () => {
-                      const files = { ...current.current.files };
-                      delete files[path];
-                      await persist({ ...current.current, files });
-                      setPath("");
-                      setContent("");
-                    });
-                  },
+              Dialog.confirm({
+                title: "Delete file?",
+                message: path,
+                confirmText: "Delete",
+                destructive: true,
+                onConfirm: () => {
+                  void perform(async () => {
+                    const files = { ...current.current.files };
+                    delete files[path];
+                    await persist({ ...current.current, files });
+                    setPath("");
+                    setContent("");
+                  });
                 },
-              ])
+              })
             }
           />
           <SettingsActionRow
@@ -628,23 +620,19 @@ export function LocalDevelopmentScreen() {
             label="New conversation"
             disabled={!ready || busy}
             onPress={() =>
-              Alert.alert(
-                "Start a new conversation?",
-                "The current conversation will be cleared. Export it first to keep a copy. Files stay in this workspace.",
-                [
-                  { text: "Cancel", style: "cancel" },
-                  {
-                    text: "Clear conversation",
-                    style: "destructive",
-                    onPress: () => {
-                      void perform(async () => {
-                        await persist({ ...current.current, messages: [], pending: undefined });
-                        setProposal(null);
-                      });
-                    },
-                  },
-                ],
-              )
+              Dialog.confirm({
+                title: "Start a new conversation?",
+                message:
+                  "The current conversation will be cleared. Export it first to keep a copy. Files stay in this workspace.",
+                confirmText: "Clear conversation",
+                destructive: true,
+                onConfirm: () => {
+                  void perform(async () => {
+                    await persist({ ...current.current, messages: [], pending: undefined });
+                    setProposal(null);
+                  });
+                },
+              })
             }
           />
         </SettingsSection>
@@ -674,7 +662,7 @@ function Field(props: {
         multiline={props.multiline}
         autoCapitalize="none"
         autoCorrect={false}
-        className="rounded-lg border border-border bg-surface p-3 text-foreground"
+        className="rounded-lg border border-border bg-card p-3 text-foreground"
         style={props.multiline ? { minHeight: 140, textAlignVertical: "top" } : undefined}
       />
     </View>

@@ -8,6 +8,9 @@ on:
     - cron: "23 * * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: mobile-android-apk
   cancel-in-progress: false
@@ -15,7 +18,7 @@ concurrency:
 jobs:
   mirror:
     name: Mirror beta APK
-    if: github.repository == 'pingdotgg/t3code'
+    if: github.repository == 'dimaggi-ai/d4research'
     runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 10
     permissions:

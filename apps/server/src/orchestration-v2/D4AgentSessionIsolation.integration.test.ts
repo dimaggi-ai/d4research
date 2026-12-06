@@ -1,7 +1,8 @@
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
-import { expect, vi } from "vite-plus/test";
+import { expect } from "vite-plus/test";
 import { it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -38,7 +39,6 @@ import * as SystemProbe from "../d4Agent/SystemProbe.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ProjectEnrichment from "../project/ProjectEnrichmentService.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
-import * as SecondBrain from "../second-brain/SecondBrainService.ts";
 import * as Settings from "../serverSettings.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as AgentMonitor from "./AgentMonitorReactor.ts";
@@ -262,7 +262,6 @@ it.live.each([
           monitorUpdate(ybDigestThread),
           monitorUpdate(dimaggiDigestThread),
         ]);
-        const buildTurnContext = vi.fn(() => Effect.die("Legacy memory must not enter d4 turns"));
         const settings = Settings.layerTest({
           d4Agent: {
             ...DEFAULT_D4_AGENT_SETTINGS,
@@ -271,8 +270,7 @@ it.live.each([
             taskModelSelection: selection,
             projectContexts: { [ybProject]: "YB", [dimaggiProject]: "Dimaggi" },
           },
-          secondBrain: { path: "/synthetic-memory", injection: { enabled: true } },
-          handoff: { memoryBackend: "meko", contextCompression: { mode: "smart" } },
+          handoff: { contextCompression: { mode: "smart" } },
         }).pipe(Layer.orDie);
         const database = Sqlite.layerMemory;
         const config = Config.layerTest(directory, directory);
@@ -300,7 +298,7 @@ it.live.each([
           ]),
           Layer.mock(AgentMonitor.AgentMonitorReactor)({ snapshot: Ref.get(updates) }),
           Layer.mock(SystemProbe.SystemProbe)({ check: () => Effect.succeed([]) }),
-        ).pipe(Layer.provideMerge(NodeServices.layer));
+        ).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
         const store = AgentStore.layer.pipe(Layer.provide(common));
         const context = AgentContext.layer.pipe(Layer.provide(Layer.merge(common, store)));
         const projects = RuntimeLayer.layerProjectService.pipe(
@@ -327,7 +325,6 @@ it.live.each([
             runEffectWorker: false,
             layerServerSettings: settings,
             layerProjectService: projects,
-            layerSecondBrain: Layer.mock(SecondBrain.SecondBrainService)({ buildTurnContext }),
           },
         ).pipe(Layer.provide(Layer.mergeAll(context, store, common)));
         const threads = ThreadManagement.layer.pipe(
@@ -380,7 +377,7 @@ it.live.each([
                 Stream.filter(
                   (stored) =>
                     stored.event.type === "run.updated" &&
-                    ["waiting", "failed"].includes(stored.event.payload.status),
+                    ["waiting", "failed", "completed"].includes(stored.event.payload.status),
                 ),
                 Stream.take(1),
                 Stream.runDrain,
@@ -471,7 +468,7 @@ it.live.each([
               Stream.filter(
                 (stored) =>
                   stored.event.type === "run.updated" &&
-                  ["waiting", "failed"].includes(stored.event.payload.status),
+                  ["waiting", "failed", "completed"].includes(stored.event.payload.status),
               ),
               Stream.take(1),
               Stream.runDrain,
@@ -795,7 +792,6 @@ it.live.each([
               .filter((message) => message.role === "user")
               .map((message) => message.text),
           ).toEqual(["Current request"]);
-          expect(buildTurnContext).not.toHaveBeenCalled();
           expect((yield* state.get).bindings).toContainEqual({
             sessionId: second.providerThread.providerSessionId,
             threadId: fresh.threadId,
@@ -803,6 +799,6 @@ it.live.each([
           });
         }).pipe(Effect.provide(Layer.mergeAll(agent, runtime, store, threads, settings)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   { timeout: 60000 },
 );

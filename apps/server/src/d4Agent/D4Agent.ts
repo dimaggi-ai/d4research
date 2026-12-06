@@ -4,6 +4,8 @@ import * as NiaRequestRecovery from "./NiaRequestRecovery.ts";
 import { providerDecisionContext } from "./providerContext.ts";
 import * as OverviewThreads from "./OverviewThreads.ts";
 import * as Overview from "./overview.ts";
+import { buildBriefing, type D4Briefing } from "./briefing.ts";
+import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as OverviewInbox from "./OverviewInbox.ts";
 import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as SessionManager from "../orchestration-v2/ProviderSessionManager.ts";
@@ -171,6 +173,9 @@ export class D4Agent extends Context.Service<
       context?: D4BrainContext;
       operation: "status" | "brief";
     }) => Effect.Effect<unknown, D4AgentError>;
+    readonly releaseSystemAttention: (
+      input: D4AgentClaimSystemAttentionInput,
+    ) => Effect.Effect<void, D4AgentError>;
     readonly claimSystemAttention: (
       input: D4AgentClaimSystemAttentionInput,
     ) => Effect.Effect<{ readonly claimed: boolean }, D4AgentError>;
@@ -189,6 +194,7 @@ export class D4Agent extends Context.Service<
       action: D4AgentAction,
       note?: D4AgentActionNote,
     ) => Effect.Effect<D4AgentActionRecord, D4AgentError>;
+    readonly briefing: () => Effect.Effect<D4Briefing, D4AgentError>;
     readonly list: () => Effect.Effect<
       {
         readonly counts: Record<string, number>;
@@ -1139,13 +1145,48 @@ export const layer = Layer.effect(
             .filter((run) => String(run.userMessageId).startsWith("d4-summary:"))
             .map((run) => run.id),
         );
+        const overviewHidden = Overview.overviewHiddenMessages(
+          projection.runs,
+          projection.messages,
+        );
+        const awaited = (yield* store.get).overviewHeartbeat;
+        const outcome =
+          awaited?.threadId === session.threadId
+            ? Overview.overviewHeartbeatOutcome(
+                projection.runs,
+                projection.messages,
+                awaited.messageId,
+              )
+            : "open";
+        if (awaited !== undefined && outcome !== "open") {
+          // The items are already marked delivered, so a run that produced no judgement must not
+          // lose them: the list itself goes to the chat.
+          if (outcome === "failed") {
+            const fallbackId = `d4-overview-unjudged:${awaited.messageId}`;
+            yield* threads
+              .dispatch({
+                type: "thread.system-message.record",
+                commandId: command(fallbackId),
+                threadId: session.threadId,
+                messageId: MessageId.make(fallbackId),
+                title: "Overview",
+                text: `Nia could not analyze these items:\n${awaited.list}`,
+              })
+              .pipe(Effect.mapError(threadError));
+          }
+          yield* Effect.logInfo("Nia overview heartbeat finished").pipe(
+            Effect.annotateLogs({ messageId: awaited.messageId, outcome }),
+          );
+          yield* store.update(({ overviewHeartbeat: _done, ...value }) => value);
+        }
         const messages = projection.messages.filter(
           (message) =>
             (message.role === "assistant" || message.role === "system") &&
             message.text.trim() &&
+            !overviewHidden.has(message.id) &&
             (message.runId === null || !summaryRuns.has(message.runId)),
         );
-        if (messages.length > 0) {
+        if (messages.length > 0 || overviewHidden.size > 0) {
           references ??= yield* referenceCatalog;
           const entries = messages.map((message) => ({
             id: message.id,
@@ -1154,28 +1195,17 @@ export const layer = Layer.effect(
             createdAt: DateTime.formatIso(message.createdAt),
             ...validateReplyReferences(
               message.text.slice(0, 16000),
-              message.role === "system" &&
-                String(message.id).startsWith("d4-overview:") &&
-                session.context === "Global" &&
-                state.projectId !== null
-                ? [
-                    ...references!,
-                    ...(state.sessions ?? []).map((entry) => ({
-                      kind: "thread" as const,
-                      id: entry.threadId,
-                      title: entry.context,
-                      threadId: entry.threadId,
-                      projectId: state.projectId,
-                    })),
-                  ]
-                : references!,
+              references!,
               session.context,
               config,
               message.role === "system",
             ),
           }));
           yield* store.update((value) => {
-            const all = [...(value.transcript ?? [])];
+            // Posts of older builds can lie outside the snapshot window, so the prefix decides.
+            const all = (value.transcript ?? []).filter(
+              (old) => !overviewHidden.has(old.id) && !old.id.startsWith("d4-overview:"),
+            );
             for (const entry of entries) {
               const index = all.findIndex((old) => old.id === entry.id);
               if (index < 0) all.push(entry);
@@ -1377,6 +1407,86 @@ export const layer = Layer.effect(
         omittedThreads: Math.max(0, topLevel.length - 200),
       };
     });
+    const briefing = Effect.fn("D4Agent.briefing")(function* () {
+      const { state, config } = yield* bound();
+      const allSettings = yield* settingsService.getSettings.pipe(Effect.mapError(storageError));
+      const now = yield* Clock.currentTimeMillis;
+      const visible = (yield* scopedThreads()).filter(
+        (thread) =>
+          thread.deletedAt === null &&
+          thread.archivedAt === null &&
+          thread.id !== state.threadId &&
+          thread.lineage.relationshipToParent !== "subagent" &&
+          thread.lineage.sideChat !== true,
+      );
+      const visibleIds = new Set(visible.map((thread) => thread.id));
+      const reports = (yield* monitor.snapshot.pipe(Effect.mapError(threadError)))
+        .filter((update) => visibleIds.has(update.threadId) && update.report !== null)
+        .map((update) => ({
+          threadId: String(update.threadId),
+          classification: update.report!.classification,
+          attentionRequired: update.report!.attentionRequired,
+          runId: update.report!.runId === null ? null : String(update.report!.runId),
+          ageSeconds: Math.max(0, Math.floor((now - Date.parse(update.report!.observedAt)) / 1000)),
+        }));
+      const overviewItems = (state.overviewItems ?? []).filter(
+        (item) =>
+          (["threads", "scheduled", "system", "cto"].includes(item.source) ||
+            config.overviewSources[item.source] === item.context) &&
+          Overview.overviewVisible(item, state.brainContext) &&
+          item.resolvedAt === null &&
+          item.status !== "acknowledged" &&
+          (item.status !== "snoozed" || (item.snoozedUntil !== null && item.snoozedUntil <= now)) &&
+          (item.expiresAt === undefined || Date.parse(item.expiresAt) > now),
+      );
+      return buildBriefing({
+        now,
+        boundContext: state.brainContext,
+        monitorEnabled: allSettings.agentMonitor.enabled,
+        threads: visible.map((thread) => ({
+          threadId: String(thread.id),
+          title: thread.title,
+          status: thread.status,
+          projectId: String(thread.projectId),
+          context: config.projectContexts[thread.projectId] ?? "Global",
+          updatedAt: DateTime.toEpochMillis(thread.updatedAt),
+          latestRunCompletedAt:
+            thread.latestRunCompletedAt == null
+              ? null
+              : DateTime.toEpochMillis(thread.latestRunCompletedAt),
+          latestRunId: thread.latestRunId === null ? null : String(thread.latestRunId),
+          hasPendingRequest:
+            thread.pendingRuntimeRequest !== null &&
+            thread.pendingRuntimeRequest.kind !== "dynamic_tool_call" &&
+            thread.pendingRuntimeRequest.blocking !== false,
+          pendingRequestKind: thread.pendingRuntimeRequest?.kind ?? null,
+          hasActionableProposedPlan: thread.hasActionableProposedPlan,
+          hasBackgroundTasks: (thread.pendingBackgroundTasks?.length ?? 0) > 0,
+          hasPendingGuestMessage: (thread.pendingGuestMessageCount ?? 0) > 0,
+          settledAt:
+            thread.settledAt !== null
+              ? DateTime.toEpochMillis(thread.settledAt)
+              : thread.settledOverride === "settled"
+                ? DateTime.toEpochMillis(thread.updatedAt)
+                : null,
+          snoozed: isSnoozed(thread, now),
+        })),
+        reports,
+        pendingActions: state.actions
+          .filter(
+            (entry) =>
+              entry.status === "pending" &&
+              entry.context === state.brainContext &&
+              now - Date.parse(entry.createdAt) < PENDING_ACTION_TTL_MS,
+          )
+          .map((entry) => ({ id: entry.id, type: entry.action.type, createdAt: entry.createdAt })),
+        overview: {
+          critical: overviewItems.filter((item) => item.severity === "critical").length,
+          attention: overviewItems.filter((item) => item.severity === "attention").length,
+          info: overviewItems.filter((item) => item.severity === "info").length,
+        },
+      });
+    });
     const environment = Effect.fn("D4Agent.environment")(function* () {
       const { state, config } = yield* bound();
       const catalog = yield* providers.getProviders;
@@ -1488,17 +1598,17 @@ export const layer = Layer.effect(
     const claimSystemAttention = (input: D4AgentClaimSystemAttentionInput) =>
       lock.withPermits(1)(
         Effect.gen(function* () {
+          const previous = yield* store.get;
+          if (
+            previous.systemClaims.some(
+              (entry) => entry.clientId === input.clientId && entry.reportKey === input.reportKey,
+            )
+          )
+            return { claimed: false };
           const checks = yield* systemHealth();
           if (
             !checks.some(
               (entry) => entry.reportKey === input.reportKey && entry.notificationEligible,
-            )
-          )
-            return { claimed: false };
-          const state = yield* store.get;
-          if (
-            state.systemClaims.some(
-              (entry) => entry.clientId === input.clientId && entry.reportKey === input.reportKey,
             )
           )
             return { claimed: false };
@@ -1510,6 +1620,17 @@ export const layer = Layer.effect(
           return { claimed: true };
         }),
       );
+    const releaseSystemAttention = Effect.fn("D4Agent.releaseSystemAttention")(
+      (input: D4AgentClaimSystemAttentionInput) =>
+        lock.withPermits(1)(
+          store.update((value) => ({
+            ...value,
+            systemClaims: value.systemClaims.filter(
+              (entry) => entry.clientId !== input.clientId || entry.reportKey !== input.reportKey,
+            ),
+          })),
+        ),
+    );
     const captureUsage = usageLock.withPermits(1)(
       Effect.gen(function* () {
         const state = yield* store.get;
@@ -1838,20 +1959,13 @@ export const layer = Layer.effect(
         ? yield* referenceCatalog
         : [];
       const transcript = (state.transcript ?? [])
-        .filter((entry) => entry.context === state.brainContext)
+        // List posts stored by an older build stay out of the chat even before the next capture.
+        .filter(
+          (entry) => entry.context === state.brainContext && !entry.id.startsWith("d4-overview:"),
+        )
         .map((entry) => ({
           ...entry,
           links: entry.links.map((link) => {
-            const overviewSession =
-              state.brainContext === "Global" && entry.id.startsWith("d4-overview:")
-                ? state.sessions?.find((session) => session.threadId === link.threadId)
-                : undefined;
-            if (overviewSession)
-              return {
-                label: overviewSession.context,
-                threadId: overviewSession.threadId,
-                projectId: state.projectId,
-              };
             const target = references.find(
               (reference) =>
                 reference.threadId === link.threadId && reference.projectId === link.projectId,
@@ -3686,17 +3800,33 @@ export const layer = Layer.effect(
         return;
       const identity = yield* ensure(context);
       const selectedItems = items.slice(0, Overview.OVERVIEW_POST_LIMIT);
-      const messageId = Overview.overviewMessageId(context, selectedItems);
-      yield* threads
-        .dispatch({
-          type: "thread.system-message.record",
-          commandId: command(messageId),
-          threadId: identity.threadId,
-          messageId: MessageId.make(messageId),
-          title: "Overview",
-          text: Overview.overviewText(items, [], context),
-        })
-        .pipe(Effect.mapError(threadError));
+      // The last delivery time keeps a retry on the same id, and gives a reopened or recurring
+      // item a new one: a reused command id would be answered from its receipt without a run.
+      const messageId = Overview.overviewMessageId(context, selectedItems, [
+        String(initial.overviewHeartbeatAt?.[context] ?? 0),
+      ]);
+      const list = Overview.overviewText(items, [], context);
+      // The list is not posted to the chat. It stays traceable in the server log and as the
+      // heartbeat message in the session thread; the user sees only the model's reply.
+      const sent = yield* send(
+        { text: Overview.overviewHeartbeatPrompt(list) },
+        true,
+        Overview.overviewHeartbeatId(messageId),
+        false,
+        false,
+        context,
+      ).pipe(
+        Effect.provideService(D4AgentAccess.DispatchOrigin, "internal-heartbeat"),
+        Effect.result,
+      );
+      // Undelivered items stay pending, so the next tick retries with the same message id.
+      if (sent._tag === "Failure")
+        return yield* Effect.logWarning("Nia overview heartbeat will be retried").pipe(
+          Effect.annotateLogs({ messageId, list }),
+        );
+      yield* Effect.logInfo("Nia overview heartbeat").pipe(
+        Effect.annotateLogs({ messageId, threadId: identity.threadId, list }),
+      );
       yield* store.update((value) => ({
         ...value,
         overviewItems: (value.overviewItems ?? []).map((item) =>
@@ -3709,7 +3839,8 @@ export const layer = Layer.effect(
             : item,
         ),
         overviewHeartbeatAt: { ...value.overviewHeartbeatAt, [context]: now },
-        // Old queued judgements must not resume after upgrading: Overview is already delivered.
+        overviewHeartbeat: { threadId: identity.threadId, messageId, list },
+        // Judgements queued by an older build must not resume: the heartbeat above replaces them.
         overviewJudgements: [],
       }));
     });
@@ -4437,6 +4568,7 @@ export const layer = Layer.effect(
       ),
       getState,
       claimSystemAttention,
+      releaseSystemAttention,
       ensureThread: Effect.fn("D4Agent.ensureThread")(() =>
         lock.withPermits(1)(ensure(undefined, true)),
       ),
@@ -4468,6 +4600,7 @@ export const layer = Layer.effect(
         withDocumentText(requestAction(action, note)),
       ),
       tasks,
+      briefing: Effect.fn("D4Agent.briefing")(() => lock.withPermits(1)(briefing())),
       list: Effect.fn("D4Agent.list")(() => lock.withPermits(1)(list())),
       environment: Effect.fn("D4Agent.environment")(() => lock.withPermits(1)(environment())),
       systemHealth: Effect.fn("D4Agent.systemHealth")(() =>

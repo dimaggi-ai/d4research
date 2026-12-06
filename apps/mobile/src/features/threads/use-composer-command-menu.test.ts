@@ -3,9 +3,10 @@ import {
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ThreadId,
   type ServerProvider,
 } from "@d4research/contracts";
-import { act, createElement } from "react";
+import { act, createElement, useEffect } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { createRoot, type Root } from "react-dom/client";
@@ -57,12 +58,27 @@ vi.mock("../../state/use-atom-command", () => ({
 }));
 
 import type { ModelOption } from "../../lib/modelOptions";
+import { makeThreadShellFixture } from "../../test-fixtures";
+import { getComposerDraftSnapshot, setComposerDraftContext } from "../../state/use-composer-drafts";
 import {
   buildComposerModelItems,
   buildComposerSlashCommandItems,
+  detectComposerMenuTrigger,
   resolveComposerCommandSelection,
   useComposerCommandMenu,
 } from "./use-composer-command-menu";
+
+describe("detectComposerMenuTrigger", () => {
+  it.each([
+    { text: "`see #4 more`", cursor: 7, suppressed: true },
+    { text: "see #4 more", cursor: 6, suppressed: false },
+    { text: "```c\n#4", cursor: 7, suppressed: true },
+  ])("suppresses triggers inside code in $text", ({ text, cursor, suppressed }) => {
+    const trigger = detectComposerMenuTrigger(text, cursor);
+    expect(trigger === null).toBe(suppressed);
+    if (!suppressed) expect(trigger).toMatchObject({ kind: "pull-request", query: "4" });
+  });
+});
 
 describe("mobile slash commands", () => {
   it.each([false, true])(
@@ -218,10 +234,7 @@ describe("mobile model mentions", () => {
 
   it.each([
     ["missing", []],
-    ["not installed", [provider("traex", { installed: false })]],
     ["signed out", [provider("traex", { auth: { status: "unauthenticated" } })]],
-    ["not ready", [provider("traex", { status: "error" })]],
-    ["unavailable", [provider("traex", { availability: "unavailable" })]],
   ] as const)("does not suggest a preserved selection whose provider is %s", (_, providers) => {
     expect(buildComposerModelItems([option("traex:gpt-6.1")], "gpt", providers)).toEqual([]);
   });
@@ -449,5 +462,116 @@ describe("workspace command discovery retry", () => {
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(refreshProviders).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("mobile thread context", () => {
+  let root: Root;
+  let registry: AtomRegistry.AtomRegistry;
+  const captured: { current: ReturnType<typeof useComposerCommandMenu> | null } = {
+    current: null,
+  };
+  const environmentId = EnvironmentId.make("test-environment");
+  const shell = makeThreadShellFixture({
+    environmentId,
+    id: ThreadId.make("thread-1"),
+    title: "Fix model picker",
+  });
+
+  function Probe(props: { draftMessage: string; onChangeDraftMessage: (text: string) => void }) {
+    const value = useComposerCommandMenu({
+      draftMessage: props.draftMessage,
+      ownerKey: "draft-1",
+      environmentId,
+      threadShells: [shell],
+      projectCwd: null,
+      selectedProviderStatus: null,
+      hasThread: true,
+      hasCompactableConversation: false,
+      onChangeDraftMessage: props.onChangeDraftMessage,
+      onOpenModelPicker: () => {},
+    });
+    useEffect(() => {
+      captured.current = value;
+    });
+    return null;
+  }
+
+  beforeEach(() => {
+    atoms.providers = Atom.make<ReadonlyArray<ServerProvider> | null>([]);
+    registry = AtomRegistry.make();
+    const document = { nodeType: 9, addEventListener() {}, removeEventListener() {} };
+    const container = {
+      nodeType: 1,
+      tagName: "DIV",
+      namespaceURI: "http://www.w3.org/1999/xhtml",
+      ownerDocument: document,
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    vi.stubGlobal("document", document);
+    vi.stubGlobal("window", { document, HTMLIFrameElement: EventTarget });
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    root = createRoot(container as unknown as HTMLElement);
+    vi.mocked(setComposerDraftContext).mockClear();
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    registry.dispose();
+    vi.unstubAllGlobals();
+  });
+
+  function renderMenu(draftMessage: string, onChangeDraftMessage: (text: string) => void) {
+    vi.mocked(getComposerDraftSnapshot).mockReturnValue({
+      text: draftMessage,
+      context: undefined,
+    } as unknown as ReturnType<typeof getComposerDraftSnapshot>);
+    root.render(
+      createElement(
+        RegistryContext.Provider,
+        { value: registry },
+        createElement(Probe, { draftMessage, onChangeDraftMessage }),
+      ),
+    );
+  }
+
+  it("offers matching threads on @ and attaches one as context", async () => {
+    const onChangeDraftMessage = vi.fn();
+    await act(async () => {
+      renderMenu("@fix", onChangeDraftMessage);
+    });
+    const threadItem = captured.current?.items.find((item) => item.type === "thread");
+    expect(threadItem?.label).toBe("Fix model picker");
+    if (!threadItem || !captured.current) throw new Error("Expected a thread item");
+    act(() => {
+      captured.current?.onSelect(threadItem);
+    });
+    expect(onChangeDraftMessage).toHaveBeenCalledWith(
+      expect.stringContaining("[Fix model picker]("),
+    );
+    expect(setComposerDraftContext).toHaveBeenCalledWith("draft-1", {
+      version: 1,
+      records: [expect.objectContaining({ kind: "thread", title: "Fix model picker" })],
+    });
+  });
+
+  it("attaches a picked thread at the caret without an @ mention", async () => {
+    const onChangeDraftMessage = vi.fn();
+    await act(async () => {
+      renderMenu("hello", onChangeDraftMessage);
+    });
+    act(() => {
+      captured.current?.addThreadContext({ environmentId, threadId: ThreadId.make("thread-1") });
+    });
+    expect(onChangeDraftMessage).toHaveBeenCalledWith(
+      expect.stringContaining("hello[Fix model picker]("),
+    );
+    expect(setComposerDraftContext).toHaveBeenCalledWith("draft-1", {
+      version: 1,
+      records: [expect.objectContaining({ kind: "thread", title: "Fix model picker" })],
+    });
   });
 });

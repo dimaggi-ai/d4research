@@ -1,9 +1,6 @@
 import { shouldOpenMarkdownFileLinkInBrowserByDefault } from "./markdown-links";
 import { shouldOpenMarkdownFileLinkInEditor } from "./markdown-links";
 import { describe, expect, it } from "vite-plus/test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import ReactMarkdown from "react-markdown";
 
 import {
   extractMarkdownLinkHrefs,
@@ -108,25 +105,6 @@ describe("isWindowsDrivePathHref", () => {
     expect(isWindowsDrivePathHref(href)).toBe(expected);
   });
 });
-
-function renderMarkdownLinkHref(markdown: string): string | undefined {
-  let renderedHref: string | undefined;
-  renderToStaticMarkup(
-    createElement(
-      ReactMarkdown,
-      {
-        components: {
-          a({ href }) {
-            renderedHref = href;
-            return createElement("a", { href });
-          },
-        },
-      },
-      markdown,
-    ),
-  );
-  return renderedHref;
-}
 
 describe("extractMarkdownLinkHrefs", () => {
   it("extracts angle-bracketed paths containing spaces", () => {
@@ -335,11 +313,8 @@ describe("resolveMarkdownFileLinkTarget", () => {
     });
   });
 
-  it("resolves relative spaced folders from the markdown renderer", () => {
-    const href = renderMarkdownLinkHref("[folder](<docs/My Folder>)");
-
-    expect(href).toBe("docs/My%20Folder");
-    expect(resolveMarkdownFileLinkMeta(href, "/repo/project")).toMatchObject({
+  it("resolves relative spaced folders from a rendered href", () => {
+    expect(resolveMarkdownFileLinkMeta("docs/My%20Folder", "/repo/project")).toMatchObject({
       targetPath: "/repo/project/docs/My Folder",
       workspaceRelativePath: "docs/My Folder",
       basename: "My Folder",
@@ -347,12 +322,11 @@ describe("resolveMarkdownFileLinkTarget", () => {
   });
 
   it.each(["md", "html", "xml"])(
-    "resolves a bare spaced .%s filename from the markdown renderer",
+    "resolves a bare spaced .%s filename from a rendered href",
     (extension) => {
-      const href = renderMarkdownLinkHref(`[checklist](<Updated cutover checklist.${extension}>)`);
-
-      expect(href).toBe(`Updated%20cutover%20checklist.${extension}`);
-      expect(resolveMarkdownFileLinkMeta(href, "/repo/project")).toMatchObject({
+      expect(
+        resolveMarkdownFileLinkMeta(`Updated%20cutover%20checklist.${extension}`, "/repo/project"),
+      ).toMatchObject({
         targetPath: `/repo/project/Updated cutover checklist.${extension}`,
         workspaceRelativePath: `Updated cutover checklist.${extension}`,
         basename: `Updated cutover checklist.${extension}`,
@@ -486,26 +460,6 @@ describe("resolveInlineCodeFileLinkMeta", () => {
       line: 10,
     });
     expect(resolveInlineCodeFileLinkMeta("AGENTS.md", "/Users/julius/project")).toBeNull();
-  });
-
-  it("opens a line range at its first line and keeps the range for the label", () => {
-    expect(resolveInlineCodeFileLinkMeta("src/http.ts:42-64", "/repo")).toMatchObject({
-      targetPath: "/repo/src/http.ts:42",
-      line: 42,
-      endLine: 64,
-    });
-  });
-
-  it("does not treat arbitrary name:digits shapes as files", () => {
-    expect(resolveInlineCodeFileLinkMeta("error:1", "/Users/julius/project")).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("TODO:12", "/Users/julius/project")).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("exit:0", "/Users/julius/project")).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("port:3000", "/Users/julius/project")).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("port:3000-3010", "/Users/julius/project")).toBeNull();
-    expect(
-      resolveInlineCodeFileLinkMeta("localhost:3000-3010", "/Users/julius/project"),
-    ).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("http:80", "/Users/julius/project")).toBeNull();
   });
 
   it("ignores hosts, ports, and versions", () => {

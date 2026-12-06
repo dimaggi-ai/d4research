@@ -84,14 +84,22 @@ export async function mobileQueueWhileRunning({ page, context, app, screenshotDi
           window.__queueFixtureSocket = this;
         });
         const transformed = new WeakSet();
+        // The server splits large frames into "\u001e"-prefixed parts; join them before parsing.
+        let pendingParts = "";
         this.addEventListener("message", (event) => {
           if (transformed.has(event)) return;
+          event.stopImmediatePropagation();
+          if (typeof event.data === "string" && event.data.startsWith("\u001e")) {
+            pendingParts += event.data.slice(1);
+            return;
+          }
+          const whole = pendingParts + event.data;
+          pendingParts = "";
           const next = new MessageEvent("message", {
-            data: JSON.stringify(runningSnapshot(JSON.parse(event.data))),
+            data: JSON.stringify(runningSnapshot(JSON.parse(whole))),
             origin: event.origin,
           });
           transformed.add(next);
-          event.stopImmediatePropagation();
           this.dispatchEvent(next);
         });
       }
@@ -340,8 +348,6 @@ export async function mobileQueueWhileRunning({ page, context, app, screenshotDi
     await send.click();
     const queue = page.getByRole("region", { name: "1 queued message", exact: true });
     await queue.waitFor({ state: "visible", timeout: 10_000 });
-    const queueToggle = queue.getByRole("button", { name: /queued messages/i });
-    if ((await queueToggle.getAttribute("aria-expanded")) !== "true") await queueToggle.click();
     await queue.getByText(`Follow-up from phone ${width}`, { exact: true }).waitFor();
     await stop.waitFor();
     NodeAssert.deepEqual(

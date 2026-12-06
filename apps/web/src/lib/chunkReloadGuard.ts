@@ -3,6 +3,8 @@
 const CHUNK_RELOAD_GUARD_KEY = "t3code:chunk-load-reloaded-build";
 const STARTUP_RELOAD_GUARD_KEY = "t3code:chunk-load-reloaded";
 
+export const chunkLoadState = { reloadScheduled: false };
+
 export function installChunkLoadRecovery(
   target: EventTarget = window,
   getStorage: () => Storage = () => window.sessionStorage,
@@ -15,7 +17,10 @@ export function installChunkLoadRecovery(
     const reloaded = starting
       ? reloadOnce(getStorage, reload, STARTUP_RELOAD_GUARD_KEY, "1")
       : reloadOnceForChunkLoadError(getStorage, reload);
-    if (reloaded) event.preventDefault();
+    if (reloaded) {
+      chunkLoadState.reloadScheduled = true;
+      event.preventDefault();
+    }
   };
   target.addEventListener("vite:preloadError", onPreloadError);
   return {
@@ -78,16 +83,4 @@ export function isChunkLoadError(error: unknown): boolean {
   return (
     message !== undefined && CHUNK_LOAD_ERROR_PREFIXES.some((prefix) => message.startsWith(prefix))
   );
-}
-
-export const chunkLoadState = { reloadScheduled: false };
-
-// Registered from the entry before main loads, so main-chunk and route-chunk failures share one decision.
-export function handleChunkLoadErrors() {
-  window.addEventListener("vite:preloadError", (event) => {
-    if (reloadOnceForChunkLoadError()) {
-      chunkLoadState.reloadScheduled = true;
-      event.preventDefault();
-    }
-  });
 }

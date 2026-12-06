@@ -17,6 +17,7 @@ export async function copyToolGuardAssets(input: {
   for (const script of [
     "t3research-tool-guard-hook",
     "t3research-tool-guard-agy-hook",
+    "t3research-tool-guard-reviewer",
     "t3research-tool-guard-hook.ps1",
     "t3research-tool-guard-agy-hook.ps1",
     "t3research-tool-guard-opencode-plugin.js",

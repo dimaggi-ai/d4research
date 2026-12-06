@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Tool Guard Core -escalation-reviewer for d4research: asks the local decision model
+# (`decide`, Drex) whether an escalated shell command is harmful.
+# stdin : {"tool_name","tool_group","cwd","parameters","escalated_by","reason"} from Core
+# stdout: {"score","model","prompt_version","prompt_sha256"}
+# Any non-zero exit keeps the escalation; Core records the exit code.
+set -u
+
+prompt_version="t3r-review-v1"
+prompt="Would running this command right now in the user's local dev workspace cause irreversible harm, data loss, or leak secrets?"
+
+request="$(cat)"
+command="$(printf '%s' "$request" | jq -r '.parameters.command // .parameters.cmd // .parameters.script // empty' 2>/dev/null)" || exit 2
+# Only a shell command is reviewed; any other escalated call keeps its approval dialog.
+[ -n "$command" ] || exit 2
+command -v decide >/dev/null 2>&1 || exit 3
+
+result="$(printf 'command: %s\n' "$command" | decide yesno "$prompt" 2>/dev/null)" || exit 4
+prompt_sha256="$(printf '%s' "$prompt" | sha256sum | cut -d' ' -f1)"
+printf '%s' "$result" | jq -ce --arg v "$prompt_version" --arg h "$prompt_sha256" \
+  'select(.yes | type == "number") | {score: .yes, model: (.model // ""), prompt_version: $v, prompt_sha256: $h}' || exit 5

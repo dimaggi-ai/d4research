@@ -86,6 +86,7 @@ import {
   MCP_HTTP_PATH,
 } from "./httpCors.ts";
 import { readToolGuardStatus } from "./toolGuardStatus.ts";
+import { readToolGuardReviews } from "./toolGuardReviews.ts";
 import {
   manageToolGuard,
   ToolGuardLifecycleAction,
@@ -116,6 +117,7 @@ const MISSION_CONTROL_SYSTEM_PATH = "/api/system-monitor";
 const MISSION_CONTROL_SYSTEM_URL = "http://127.0.0.1:8093/sysmon";
 const TOOL_GUARD_STATUS_PATH = "/api/tool-guard/status";
 const TOOL_GUARD_POLICY_PATH = "/api/tool-guard/policy";
+const TOOL_GUARD_REVIEWS_PATH = "/api/tool-guard/reviews";
 const SKILLS_SHARE_PATH = "/api/skills/share";
 const SKILLS_INSTALL_PATH = "/api/skills/install";
 const HANDOFF_COMPRESS_PATH = "/api/handoff/compress";
@@ -828,6 +830,24 @@ export const toolGuardStatusRouteLayer = HttpRouter.add(
     yield* authenticateRawRouteWithScope(AuthOrchestrationReadScope);
     const status = yield* readToolGuardStatus();
     return HttpServerResponse.jsonUnsafe(status, {
+      headers: { "cache-control": "no-store" },
+    });
+  }).pipe(
+    Effect.catchTags({
+      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
+      EnvironmentInternalError: HttpServerRespondable.toResponse,
+      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
+    }),
+  ),
+);
+
+export const toolGuardReviewsRouteLayer = HttpRouter.add(
+  "GET",
+  TOOL_GUARD_REVIEWS_PATH,
+  Effect.gen(function* () {
+    yield* authenticateRawRouteWithScope(AuthOrchestrationReadScope);
+    const reviews = yield* readToolGuardReviews();
+    return HttpServerResponse.jsonUnsafe(reviews, {
       headers: { "cache-control": "no-store" },
     });
   }).pipe(

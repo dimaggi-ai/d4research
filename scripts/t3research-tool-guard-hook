@@ -69,19 +69,41 @@ if [ -n "${HOME:-}" ]; then
     protect_args+=(-protect-path "$HOME/$protected")
   done
 fi
+# Codex accepts only "deny" from PreToolUse and runs an "ask" as allow, and T3 approves a
+# Grok "ask" in full access, so there a review rule has to block. Their records carry a
+# -no-dialog agent id: an escalation the reviewer clears there runs with no human prompt,
+# and the d4research Tool Guard settings count those separately.
+no_dialog=0
+agent_id="t3research-local"
+if [ "${1:-}" = "--escalate-as-deny" ] || [ "${T3RESEARCH_TOOL_GUARD_ESCALATE:-}" = "deny" ]; then
+  no_dialog=1
+  agent_id="t3research-local-no-dialog"
+fi
+# Decision-model review of escalations (Drex, through the local `decide` CLI). Core runs
+# the reviewer only for an escalated call and writes its score, model and prompt hash into
+# that call's audit record. A score at or below the maximum clears the escalation; any
+# reviewer error keeps it. Off with T3RESEARCH_TOOL_GUARD_MODEL=0. Skipped when the Core
+# binary predates -escalation-reviewer: an unknown flag would fail every call closed.
+review_args=()
+reviewer="$script_dir/t3research-tool-guard-reviewer"
+if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
+  command -v decide >/dev/null 2>&1 &&
+  "$guard_bin" hook -h 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
+  review_args=(-escalation-reviewer "$reviewer"
+    -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
+fi
 guard() {
   guard_input | "$guard_bin" hook \
     -policy-dir "$policy_dir" \
     -mode "$guard_mode" \
-    -agent-id "t3research-local" \
+    -agent-id "$agent_id" \
     -audit-log "$data_dir/decisions.jsonl" \
     "${protect_args[@]}" \
+    ${review_args[@]+"${review_args[@]}"} \
     -fail-closed-tools bash,write,edit,notebookedit
 }
-# Codex accepts only "deny" from PreToolUse and runs an "ask" as allow, and T3 approves a
-# Grok "ask" in full access, so there a review rule has to block. For Codex an allow is
-# silence rather than a reported hook error.
-if [ "${1:-}" = "--escalate-as-deny" ] || [ "${T3RESEARCH_TOOL_GUARD_ESCALATE:-}" = "deny" ]; then
+# For Codex an allow is silence rather than a reported hook error.
+if [ "$no_dialog" = "1" ]; then
   guard | sed -e '/"permissionDecision":"allow"/d' \
     -e 's/"permissionDecision":"ask"/"permissionDecision":"deny"/' \
     -e 's/"permissionDecisionReason":"/"permissionDecisionReason":"Tool Guard review required; ask the user to run it. /'

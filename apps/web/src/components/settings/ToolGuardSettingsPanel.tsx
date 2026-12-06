@@ -25,6 +25,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useToolGuardStatus } from "../../hooks/useToolGuardStatus";
 import { useToolGuardPolicy } from "../../hooks/useToolGuardPolicy";
+import { useToolGuardReviews, type ToolGuardReviewRow } from "../../hooks/useToolGuardReviews";
 import { readLocalApi } from "../../localApi";
 
 const EFFECT_LABELS: Record<ToolGuardRuleEffect, string> = {
@@ -259,6 +260,89 @@ function RuleEditDialog({
   );
 }
 
+const formatScore = (value: number | null) => (value === null ? "–" : value.toFixed(3));
+
+function ReviewRow({ review }: { review: ToolGuardReviewRow }) {
+  const cleared = review.reviewDecision === "allow";
+  const tone =
+    review.status !== "ok"
+      ? "text-warning"
+      : cleared
+        ? review.noDialog
+          ? "text-destructive"
+          : "text-success"
+        : "text-muted-foreground";
+  const label =
+    review.status !== "ok"
+      ? `review ${review.status}${review.errorClass ? ` (${review.errorClass})` : ""}, kept`
+      : cleared
+        ? review.noDialog
+          ? "cleared, ran with no dialog"
+          : "cleared"
+        : "kept";
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 rounded-md border px-3 py-2 text-xs">
+      <span className="break-words font-medium">{review.rules.join(", ") || "unnamed rule"}</span>
+      <span className={tone}>{label}</span>
+      <span className="truncate text-muted-foreground">
+        {new Date(review.timestamp).toLocaleString()} · {review.agentId || "unknown agent"} ·{" "}
+        {review.toolName}
+      </span>
+      <span className="text-muted-foreground tabular-nums">
+        score {formatScore(review.score)} / max {formatScore(review.maxScore)}
+        {review.model ? ` · ${review.model}` : ""} · {review.elapsedMs} ms
+      </span>
+    </li>
+  );
+}
+
+function ReviewedEscalationsSection() {
+  const reviews = useToolGuardReviews();
+  const { summary } = reviews;
+  return (
+    <SettingsSection
+      title="Reviewed escalations"
+      description="Escalations the decision model judged before an approval dialog. Each review is stored in the hash-chained audit record of the call; tg verify checks it."
+    >
+      {reviews.state === "loading" ? (
+        <p className="py-4 text-center text-xs text-muted-foreground">Loading audit log...</p>
+      ) : !reviews.available ? (
+        <p className="py-4 text-center text-xs text-muted-foreground">
+          {reviews.state === "degraded"
+            ? "Could not read the Tool Guard audit log."
+            : "No managed Tool Guard audit log yet."}
+        </p>
+      ) : (
+        <>
+          <p className="px-1 py-2 text-xs text-muted-foreground">
+            {summary.escalations} escalation{summary.escalations === 1 ? "" : "s"}
+            {reviews.partial ? " in the latest 4 MB of the log" : ""}: {summary.reviewed} reviewed,{" "}
+            {summary.cleared} cleared, {summary.kept} kept, {summary.failed} review errors.
+            {summary.clearedWithoutDialog > 0 ? (
+              <span className="text-destructive">
+                {" "}
+                {summary.clearedWithoutDialog} cleared on a harness with no approval dialog.
+              </span>
+            ) : null}
+          </p>
+          {reviews.reviews.length === 0 ? (
+            <p className="py-4 text-center text-xs text-muted-foreground">
+              No reviewed escalations. The reviewer needs Tool Guard Core with -escalation-reviewer
+              and the decide command.
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {reviews.reviews.map((review, index) => (
+                <ReviewRow key={review.timestamp + "#" + String(index)} review={review} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </SettingsSection>
+  );
+}
+
 export function ToolGuardSettingsPanel() {
   const toolGuardStatus = useToolGuardStatus();
   const toolGuardPolicy = useToolGuardPolicy(true);
@@ -458,6 +542,8 @@ export function ToolGuardSettingsPanel() {
           </p>
         )}
       </SettingsSection>
+
+      <ReviewedEscalationsSection />
 
       <RuleEditDialog
         open={ruleDialogOpen}

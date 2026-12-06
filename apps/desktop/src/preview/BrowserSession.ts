@@ -597,7 +597,7 @@ ${{ url: truncateForPrompt(url) }}`),
                           m(msg`Could not trust the certificate for ${{ host }}`),
                           m(
                             msg(
-                              "T3 Code could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+                              "d4research could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
                             ),
                           ),
                         ),

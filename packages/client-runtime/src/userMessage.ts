@@ -18,7 +18,7 @@ import { imageMimeType } from "@d4research/shared/image";
 import { videoMimeType } from "@d4research/shared/video";
 import { msg } from "gt-i18n";
 
-/** The working row while T3 Code's own compaction runs. */
+/** The working row while d4research's own compaction runs. */
 export const IDLE_COMPACTING_LABELS = {
   beforeCacheExpires: msg("Compacting before the cache expires…"),
   onReturn: msg("Compacting…"),

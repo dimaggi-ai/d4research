@@ -382,8 +382,9 @@ it.effect("restricts registration ownership and removes revoked and expired sess
       assert.equal((yield* apns.status).registeredDeviceCount, 0);
       yield* apns.register(registration, sessionId, ["orchestration:read"]);
       yield* sessions.revoke({ sessionId, revokedAt: now });
-      assert.equal((yield* apns.status).registeredDeviceCount, 0);
+      // The revoked owner's not-yet-pruned row must not lock out an active reclaiming session.
       yield* apns.register(registration, other, ["orchestration:read"]);
+      assert.equal((yield* apns.status).registeredDeviceCount, 1);
       yield* TestClock.adjust("2 hours");
       assert.equal((yield* apns.status).registeredDeviceCount, 0);
       assert.equal(

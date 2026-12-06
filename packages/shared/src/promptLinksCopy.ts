@@ -16,20 +16,20 @@ function promptLinkErrorMessage(error: PromptLinkError, resolve: M): string {
   switch (error) {
     case "prompt-too-long":
       return resolve(
-        msg`This prompt is longer than ${{ maxLength: PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US") }} characters, so T3 Code did not open it.`,
+        msg`This prompt is longer than ${{ maxLength: PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US") }} characters, so d4research did not open it.`,
       );
     case "prompt-only-hidden":
       return resolve(
         msg(
-          "This prompt had only hidden characters, so it may be malicious. T3 Code did not open it.",
+          "This prompt had only hidden characters, so it may be malicious. d4research did not open it.",
         ),
       );
     case "unreadable-pull-request":
-      return resolve(msg("This link names a pull request T3 Code cannot read."));
+      return resolve(msg("This link names a pull request d4research cannot read."));
     case "missing-prompt":
       return resolve(msg("This link has no prompt."));
     case "unreadable-repository":
-      return resolve(msg("This link names a repository T3 Code cannot read."));
+      return resolve(msg("This link names a repository d4research cannot read."));
   }
 }
 

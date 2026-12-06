@@ -143,9 +143,11 @@ const make = Effect.fn("Apns.make")(function* (
     const rows =
       yield* sql<RegistrationRow>`SELECT session_id FROM apns_registrations WHERE device_id=${deviceId}`;
     const owner = rows[0]?.session_id;
+    // A stale owner from a revoked session must not lock the device out; only an
+    // active foreign owner needs access-write to be reassigned.
+    const ownerActive = owner && owner !== sessionId ? yield* activeSession(owner) : undefined;
     if (
-      owner &&
-      owner !== sessionId &&
+      ownerActive &&
       !(session.scopes.includes(AuthAccessWriteScope) && scopes.includes(AuthAccessWriteScope))
     )
       return yield* new ApnsError({ operation: "authorization" });

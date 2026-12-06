@@ -64,9 +64,10 @@ export function ProjectMemorySettings({
                   setDraft({ name, description, content });
                   setEditing(true);
                 } else setError("Could not read memory.");
-              } finally {
-                setBusy(false);
+              } catch {
+                setError("Could not read memory.");
               }
+              setBusy(false);
             }}
           >
             Edit
@@ -91,9 +92,10 @@ export function ProjectMemorySettings({
                   if (draft?.name === memory.name) setDraft(null);
                   query.refresh();
                 } else setError("Could not delete memory.");
-              } finally {
-                setBusy(false);
+              } catch {
+                setError("Could not delete memory.");
               }
+              setBusy(false);
             }}
           >
             Delete
@@ -117,9 +119,10 @@ export function ProjectMemorySettings({
                 setDraft(null);
                 query.refresh();
               } else setError("Could not save memory.");
-            } finally {
-              setBusy(false);
+            } catch {
+              setError("Could not save memory.");
             }
+            setBusy(false);
           }}
         >
           <label className="block text-xs">

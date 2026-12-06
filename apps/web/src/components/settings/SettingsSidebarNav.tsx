@@ -252,17 +252,12 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       {...navArea}
       role="navigation"
       className={cn(
-        "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-14 max-sm:w-full max-sm:border-e-0 max-sm:border-b",
+        "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-14",
         compactSearchOpen &&
           "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-10 max-md:w-full",
       )}
     >
-      <SidebarContent
-        className={cn(
-          "overflow-x-hidden",
-          !compactSearchOpen && "max-sm:overflow-x-auto max-sm:overflow-y-hidden",
-        )}
-      >
+      <SidebarContent>
         <SidebarGroup>
           <div className="flex flex-col gap-2">
             <div
@@ -363,7 +358,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 ))}
               </SidebarMenu>
             ) : (
-              <div className={cn("flex flex-col gap-4", !compactSearchOpen && "max-sm:flex-row")}>
+              <div className="flex flex-col gap-4">
                 {compactSearchOpen ? null : (
                   <SidebarMenu className="w-auto shrink-0 md:hidden">
                     <SidebarMenuItem>

@@ -73,6 +73,7 @@ import {
   missionControlSystemRouteLayer,
   toolGuardLifecycleRouteLayer,
   toolGuardStatusRouteLayer,
+  toolGuardReviewsRouteLayer,
   toolGuardPolicyReadRouteLayer,
   toolGuardPolicyWriteRouteLayer,
   skillsHttpApiLayer,
@@ -966,6 +967,7 @@ const layerMakeRoutes = Layer.mergeAll(
     missionControlSystemRouteLayer,
     toolGuardStatusRouteLayer,
     toolGuardLifecycleRouteLayer,
+    toolGuardReviewsRouteLayer,
     toolGuardPolicyReadRouteLayer,
     toolGuardPolicyWriteRouteLayer,
     skillsShareRouteLayer,
@@ -992,7 +994,11 @@ const layerMakeRoutes = Layer.mergeAll(
         ProjectionStoreV2.layer,
         McpSignInNotices.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(ProjectionStoreV2.layer, RuntimeLayer.layerEventSink, IdAllocatorV2.layer),
+            Layer.mergeAll(
+              ProjectionStoreV2.layer,
+              RuntimeLayer.layerEventSink,
+              IdAllocatorV2.layer,
+            ),
           ),
         ),
       ),

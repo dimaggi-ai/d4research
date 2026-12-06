@@ -34,6 +34,8 @@ export interface ToolGuardManagedPaths {
   readonly legacyBinaryDir: string;
   readonly hook: string;
   readonly agyHook: string;
+  // POSIX-only -escalation-reviewer program the hook passes to Core when `decide` is present.
+  readonly reviewer: string;
   readonly opencodePlugin: string;
   readonly profiles: string;
 }
@@ -61,6 +63,7 @@ export function managedToolGuardPaths(
     legacyBinaryDir: path.join(root, "bin"),
     hook: path.join(root, "scripts", `t3research-tool-guard-hook${windows ? ".ps1" : ""}`),
     agyHook: path.join(root, "scripts", `t3research-tool-guard-agy-hook${windows ? ".ps1" : ""}`),
+    reviewer: path.join(root, "scripts", "t3research-tool-guard-reviewer"),
     opencodePlugin: path.join(root, "scripts", "t3research-tool-guard-opencode-plugin.js"),
     profiles: path.join(root, "profiles"),
   };
@@ -533,8 +536,13 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
         managed.opencodePlugin,
       );
       if (platform !== "win32") {
+        yield* fileSystem.copyFile(
+          path.join(resources.scripts, "t3research-tool-guard-reviewer"),
+          managed.reviewer,
+        );
         yield* fileSystem.chmod(managed.hook, 0o755);
         yield* fileSystem.chmod(managed.agyHook, 0o755);
+        yield* fileSystem.chmod(managed.reviewer, 0o755);
       }
       if (action === "replace-external") yield* removeExternalToolGuardHooksFromConfigs();
       const installedAt = yield* DateTime.now.pipe(Effect.map(DateTime.formatIso));

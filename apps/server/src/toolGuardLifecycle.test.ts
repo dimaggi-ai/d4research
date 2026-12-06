@@ -143,6 +143,10 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
             "#!/bin/sh\n",
           ),
           NodeFSP.writeFile(
+            NodePath.join(resources, "scripts", "t3research-tool-guard-reviewer"),
+            "#!/bin/sh\n",
+          ),
+          NodeFSP.writeFile(
             NodePath.join(resources, "scripts", "t3research-tool-guard-opencode-plugin.js"),
             `${TOOL_GUARD_MANAGED_MARKER}\nconst POLICIES_ROOT = __POLICIES_ROOT__;\nconst AUDIT = __AUDIT_LOG__;\n// requires human review\n`,
           ),

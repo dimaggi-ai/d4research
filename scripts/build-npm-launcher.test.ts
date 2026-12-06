@@ -137,7 +137,7 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         // Nothing for npm to resolve, so nothing that can lag behind the launcher.
         assert.isUndefined(manifest.dependencies);
         assert.isUndefined(manifest.optionalDependencies);
-        assert.equal(npmReleaseDatabaseMigration(manifest), 91);
+        assert.equal(npmReleaseDatabaseMigration(manifest), 124);
 
         const installed = path.join(root, "installed");
         yield* fs.makeDirectory(installed);
@@ -243,13 +243,10 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         const staleDir = path.join(staleHome, "runtime/versions", VERSION);
         const peerDir = path.join(root, "peer-runtime");
         yield* fs.makeDirectory(staleDir, { recursive: true });
-        yield* fs.writeFileString(path.join(staleDir, "d4research"), "");
+        yield* fs.writeFileString(path.join(staleDir, "t3"), "");
         yield* fs.makeDirectory(peerDir);
-        yield* fs.writeFileString(
-          path.join(peerDir, "d4research"),
-          '#!/bin/sh\necho "peer $*"\nexit 7\n',
-        );
-        yield* fs.chmod(path.join(peerDir, "d4research"), 0o755);
+        yield* fs.writeFileString(path.join(peerDir, "t3"), '#!/bin/sh\necho "peer $*"\nexit 7\n');
+        yield* fs.chmod(path.join(peerDir, "t3"), 0o755);
         yield* fs.writeFileString(path.join(peerDir, ".install-complete"), `${VERSION}\n`);
         yield* fs.writeFileString(path.join(peerDir, "sidecar"), "peer sidecar");
         const peerChecks = path.join(root, "peer-checks.txt");
@@ -264,7 +261,7 @@ const { readFileSync, renameSync, rmSync } = fs;
 let checking = false;
 let published = false;
 const checkPeer = () => {
-  const child = spawnSync(dir + "/d4research", ["--version"], { encoding: "utf8" });
+  const child = spawnSync(dir + "/t3", ["--version"], { encoding: "utf8" });
   let sidecar;
   try {
     sidecar = readFileSync(dir + "/sidecar", "utf8");
@@ -325,7 +322,7 @@ fs.readFileSync = (file, ...rest) => {
         const staleOnlyHome = path.join(root, "stale-only-home");
         const staleOnlyDir = path.join(staleOnlyHome, "runtime/versions", VERSION);
         yield* fs.makeDirectory(staleOnlyDir, { recursive: true });
-        yield* fs.writeFileString(path.join(staleOnlyDir, "d4research"), "incomplete");
+        yield* fs.writeFileString(path.join(staleOnlyDir, "t3"), "incomplete");
         yield* fs.makeDirectory(`${staleOnlyDir}.lock`);
         const locked = yield* run(process.execPath, [launcher, "--version"], {
           cwd: root,
@@ -333,7 +330,7 @@ fs.readFileSync = (file, ...rest) => {
         });
         assert.equal(locked.exitCode, 1);
         assert.include(locked.stderr, `delete ${staleOnlyDir}.lock`);
-        assert.equal(yield* fs.readFileString(path.join(staleOnlyDir, "d4research")), "incomplete");
+        assert.equal(yield* fs.readFileString(path.join(staleOnlyDir, "t3")), "incomplete");
 
         // Without a peer, the stale folder is replaced by our own download.
         yield* fs.remove(`${staleOnlyDir}.lock`, { recursive: true });
@@ -466,7 +463,7 @@ console.log(process.pid, provider.pid);
 
         const launcher = NodeChildProcess.spawn(
           process.execPath,
-          [path.join(installed, "package/bin/t3.mjs"), "serve"],
+          [path.join(installed, "package/bin/d4research.mjs"), "serve"],
           { cwd: root, env: { PATH: hostPath, T3CODE_HOME: home }, stdio: "pipe" },
         );
         let pids: Array<number> = [];

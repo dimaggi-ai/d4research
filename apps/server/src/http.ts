@@ -483,7 +483,13 @@ export const missionControlSystemRouteLayer = HttpRouter.add(
         ),
       ),
     );
-  }),
+  }).pipe(
+    Effect.catchTags({
+      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
+      EnvironmentInternalError: HttpServerRespondable.toResponse,
+      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
+    }),
+  ),
 );
 
 export const toolGuardStatusRouteLayer = HttpRouter.add(

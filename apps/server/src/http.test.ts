@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { describe, vi } from "vite-plus/test";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Context from "effect/Context";
@@ -14,8 +15,21 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
 import * as Tracer from "effect/Tracer";
-import { HttpClient, HttpClientRequest, HttpRouter, HttpServerResponse } from "effect/http";
+import {
+  HttpClient,
+  FetchHttpClient,
+  HttpClientRequest,
+  HttpRouter,
+  HttpServerResponse,
+} from "effect/http";
 import { openMediaFile } from "./assets/MediaFile.ts";
+
+import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
+import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as SqlitePersistence from "./persistence/Sqlite.ts";
+import * as SystemMonitor from "./resourceTelemetry/SystemMonitor.ts";
 
 import {
   injectMcpAppCsp,
@@ -168,6 +182,34 @@ describe("browser API CORS", () => {
       expect(allowedHeaders.has(ORCHESTRATION_PROTOCOL_HEADER)).toBe(true);
       expect(allowedHeaders.has("authorization")).toBe(true);
       expect(allowedHeaders.has("dpop")).toBe(true);
+    } finally {
+      await dispose();
+    }
+  });
+});
+
+describe("mission control system route", () => {
+  it("refuses an unauthenticated request without touching host metrics", async () => {
+    const layerApp = Layer.mergeAll(
+      ServerHttp.missionControlSystemRouteLayer,
+      Layer.mock(SystemMonitor.SystemMonitor, () => ({
+        read: Effect.succeed(undefined as never),
+      })),
+      FetchHttpClient.layer,
+      EnvironmentAuth.layer.pipe(
+        Layer.provide(ManagedPolicy.layerTest()),
+        Layer.provide(SqlitePersistence.layerMemory),
+        Layer.provide(ServerSecretStore.layer),
+        Layer.provide(ServerEnvironment.layerIdentity),
+        Layer.provide(
+          ServerConfig.layerTest(process.cwd(), { prefix: "http-system-monitor-test-" }),
+        ),
+      ),
+    ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
+    const { handler, dispose } = HttpRouter.toWebHandler(layerApp, { disableLogger: true });
+    try {
+      const response = await handler(new Request("http://127.0.0.1/api/system-monitor"));
+      expect(response.status).toBe(401);
     } finally {
       await dispose();
     }

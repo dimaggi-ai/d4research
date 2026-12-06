@@ -77,15 +77,9 @@ const sections = [
             </li>
             <li>
               <strong>Agent activity and notifications.</strong> If you enable notifications or Live
-              Activities, we process push tokens and limited activity information needed to provide
-              those features, such as project and thread titles, model name, status, and activity
-              headline.
-            </li>
-            <li>
-              <strong>Product usage data.</strong> By default, T3 Code sends us anonymous usage
-              data, such as which provider and model a turn used, whether it succeeded, and your app
-              version and operating system. We use it to improve the product. You can turn this off
-              at any time; see “Product Usage Data” under Your Choices below.
+              Activities, push tokens are processed by the mobile platform (Apple) to deliver
+              attention alerts, and a limited status snapshot is shown in the app's local Live
+              Activities. Notification payloads contain no project, thread, or model content.
             </li>
             <li>
               <strong>Information you provide to us.</strong> We collect information that you choose
@@ -239,21 +233,6 @@ const sections = [
               >.
             </li>
             <li>
-              <strong>PostHog</strong> <em>(PostHog, Inc.)</em>.<br />
-              We use PostHog to receive and analyze product usage data.<br />
-              You can view PostHog's privacy policy here:{" "}<a href="https://posthog.com/privacy"
-                >https://posthog.com/privacy</a
-              >.
-            </li>
-            <li>
-              <strong>Axiom</strong> <em>(Axiom, Inc.)</em>.<br />
-              We use Axiom for operational diagnostics that help us maintain and troubleshoot the
-              Services.<br />
-              You can view Axiom's privacy policy here:{" "}<a
-                href="https://axiom.co/docs/legal/privacy">https://axiom.co/docs/legal/privacy</a
-              >.
-            </li>
-            <li>
               <strong>Expo</strong> <em>(650 Industries, Inc.)</em>.<br />
               We use Expo for application updates and related mobile-app services.<br />
               You can view Expo's privacy policy here:{" "}<a href="https://expo.dev/privacy"
@@ -335,11 +314,11 @@ const sections = [
             and notification permissions in your device settings.
           </p>
 
-          <h3>Product Usage Data</h3>
+          <h3>Diagnostics</h3>
           <p>
-            To stop sending product usage data, set the environment variable{" "}
-            <code>T3CODE_TELEMETRY_ENABLED=false</code>{" "}where T3 Code runs, for example in your
-            shell profile, and restart T3 Code.
+            T3 Code does not send us product usage data. Logs, traces, and performance metrics
+            are written only to files on the device where T3 Code runs, rotate automatically, and
+            are never transmitted to us.
           </p>
 
           <h3>Cookies and Local Data</h3>
@@ -356,8 +335,9 @@ const sections = [
             We retain account, environment-link, device-registration, notification, and security
             information while your account or the relevant feature is active and for as long as
             reasonably necessary to provide the Services, protect them from abuse, comply with law,
-            and resolve disputes. Operational diagnostic traces are configured to expire after 30
-            days. Some records may remain longer in backups or where retention is required for
+            and resolve disputes. Operational diagnostic logs and traces are kept only on your
+            device and rotate automatically. Some records may remain longer in backups or where
+            retention is required for
             security, fraud prevention, or legal compliance.
           </p>
           <p>

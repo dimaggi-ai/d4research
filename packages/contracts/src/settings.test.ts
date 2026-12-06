@@ -573,7 +573,7 @@ describe("ServerSettings.providerInstances (slice-2 invariant)", () => {
     expect(decoded.providers.agy).toEqual({
       enabled: true,
       binaryPath: "agy",
-      defaultModel: "gemini-3.6-flash-medium",
+      defaultModel: "default",
       launchArgs: "",
       customModels: [],
     });

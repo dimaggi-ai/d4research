@@ -4,6 +4,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 import { assert, expect, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -21,6 +22,7 @@ import {
   type DesktopBackendBootstrap as DesktopBackendBootstrapValue,
 } from "@d4research/contracts";
 import * as NetService from "@d4research/shared/Net";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import packageJson from "../../package.json" with { type: "json" };
@@ -30,6 +32,9 @@ import {
   SERVICE_LAUNCHER_PROTOCOL,
 } from "../cloud/serviceProtocol.ts";
 import { deriveServerPaths } from "../config.ts";
+import * as ProcessRunner from "../processRunner.ts";
+import { acquireServerOwnership } from "../serverOwnership.ts";
+import { resolveLocalOrigin } from "../startupAccess.ts";
 import { resolveServerConfig } from "./config.ts";
 
 const deriveExplicitServerPaths = (baseDir: string, devUrl: URL | undefined) =>
@@ -165,44 +170,73 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+  const acquireOwnership = (baseDir: string) =>
+    acquireServerOwnership(NodePath.join(baseDir, "userdata", "server-runtime.json")).pipe(
+      Effect.provide(Layer.merge(ProcessRunner.layer, NodeCrypto.layer)),
+      Effect.provideService(HostProcess.HomeDirectory, baseDir),
+      Effect.provideService(HostProcess.Environment, {}),
+    );
+
+  const resolveManualWebLaunch = (baseDir: string, cwd: string) =>
+    resolveServerConfig({ ...minimalWebFlags(baseDir), cwd: Option.some(cwd) }, Option.none(), {
+      rejectRunningServer: true,
+    }).pipe(
+      Effect.provide(
+        Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+      ),
+      Effect.mapError(String),
+      Effect.result,
+    );
+
+  it.effect("refuses a manual web launch while a lock-aware server owns the T3 home", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-preflight-live-" });
+      const child = yield* liveProcess;
+      assert(child.pid !== undefined);
+      const owner = yield* acquireOwnership(baseDir);
+      yield* owner.publish({
+        version: 1,
+        pid: child.pid,
+        port: 3773,
+        origin: "http://127.0.0.1:3773",
+        startedAt: "2026-10-01T00:00:00.000Z",
+      });
+      const cwd = path.join(baseDir, "project");
+      const result = yield* resolveManualWebLaunch(baseDir, cwd);
+      assert(Result.isFailure(result));
+      expect(result.failure).toContain("A T3 Code server is already running");
+      expect(result.failure).toContain(`pid ${child.pid}`);
+      expect(yield* fs.exists(cwd)).toBe(false);
+    }),
+  );
+
   it.effect(
-    "refuses a manual web launch when a runtime record belongs to another live process",
+    "allows a manual web launch when a lock-aware record's PID was reused by an unrelated process",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-preflight-live-" });
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-preflight-reused-" });
         const child = yield* liveProcess;
         assert(child.pid !== undefined);
-        const stateDir = path.join(baseDir, "userdata");
-        yield* fs.makeDirectory(stateDir, { recursive: true });
+        // The killed server's lock file stays behind, released.
+        yield* Effect.scoped(acquireOwnership(baseDir));
         yield* fs.writeFileString(
-          path.join(stateDir, "server-runtime.json"),
+          path.join(baseDir, "userdata", "server-runtime.json"),
           yield* encodeUnknownJson({
             version: 1,
             pid: child.pid,
+            ownerId: "4ec9f94a-0000-4000-8000-000000000000",
             port: 3773,
             origin: "http://127.0.0.1:3773",
             startedAt: "2026-10-01T00:00:00.000Z",
           }),
         );
         const cwd = path.join(baseDir, "project");
-        const error = yield* resolveServerConfig(
-          { ...minimalWebFlags(baseDir), cwd: Option.some(cwd) },
-          Option.none(),
-          { rejectRunningServer: true },
-        ).pipe(
-          Effect.provide(
-            Layer.merge(
-              NetService.layer,
-              ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
-            ),
-          ),
-          Effect.flip,
-        );
-        expect(String(error)).toContain("A T3 Code server is already running");
-        expect(String(error)).toContain(`pid ${child.pid}`);
-        expect(yield* fs.exists(cwd)).toBe(false);
+        const result = yield* resolveManualWebLaunch(baseDir, cwd);
+        expect(result).toEqual(Result.succeed(expect.objectContaining({ cwd })));
       }),
   );
 
@@ -908,20 +942,49 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     lan: Option.none<boolean>(),
   });
 
+  it.effect("binds, selects a port for and announces 127.0.0.1 when the host is localhost", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* FileSystem.FileSystem.pipe(
+        Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-cli-localhost-host-" })),
+      );
+      const selected: Array<string | undefined> = [];
+      const config = yield* resolveServerConfig(
+        { ...minimalWebFlags(baseDir), port: Option.none(), host: Option.some("localhost") },
+        Option.none(),
+        {
+          selectAutomaticPort: (_preferred, host) =>
+            Effect.sync(() => {
+              selected.push(host);
+              return 50_123;
+            }),
+        },
+      ).pipe(
+        Effect.provide(
+          Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        ),
+      );
+
+      expect(config.host).toBe("127.0.0.1");
+      expect(selected).toEqual(["127.0.0.1"]);
+      expect(resolveLocalOrigin(config.host, config.port)).toBe("http://127.0.0.1:50123");
+    }),
+  );
+
   it.effect("uses the automatic port selector only when no port is configured", () =>
     Effect.gen(function* () {
       const baseDir = yield* FileSystem.FileSystem.pipe(
         Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-cli-auto-port-" })),
       );
-      const selected: number[] = [];
-      const selectAutomaticPort = (preferred: number) =>
+      const selected: Array<readonly [number, string | undefined]> = [];
+      const selectAutomaticPort = (preferred: number, host: string | undefined) =>
         Effect.sync(() => {
-          selected.push(preferred);
+          selected.push([preferred, host]);
           return 50_123;
         });
       const resolvePort = (flags: {
         readonly mode?: Option.Option<"web" | "desktop">;
         readonly port: Option.Option<number>;
+        readonly host?: Option.Option<string>;
       }) =>
         resolveServerConfig({ ...minimalWebFlags(baseDir), ...flags }, Option.none(), {
           selectAutomaticPort,
@@ -936,12 +999,18 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         );
 
       expect(yield* resolvePort({ port: Option.none() })).toBe(50_123);
-      expect(selected).toEqual([3773]);
+      expect(yield* resolvePort({ port: Option.none(), host: Option.some("100.64.0.7") })).toBe(
+        50_123,
+      );
+      expect(selected).toEqual([
+        [3773, undefined],
+        [3773, "100.64.0.7"],
+      ]);
       expect(yield* resolvePort({ port: Option.some(8788) })).toBe(8788);
       expect(
         yield* resolvePort({ mode: Option.some("desktop" as const), port: Option.none() }),
       ).toBe(3773);
-      expect(selected).toEqual([3773]);
+      expect(selected).toHaveLength(2);
     }),
   );
 

@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@d4research/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts";
 import {
   sourceControlClients,
   type SourceControlDefinition,
@@ -21,7 +21,7 @@ export const openOnHostLabel = (
 ): string =>
   host === UNKNOWN_SOURCE_CONTROL_CLIENT
     ? resolve(msg("Open on host"))
-    : resolve(msg("Open on {host}", { host: host.label }));
+    : resolve(msg`Open on ${{ host: host.label }}`);
 
 /** The host's own name, for a control that has room for a word but not a sentence. */
 export const hostDisplayName = (provider: string): string => {
@@ -43,16 +43,22 @@ export async function showPullRequestLinkContextMenu({
   url,
   openLabel,
   position,
+  source,
 }: {
   readonly url: string;
   readonly openLabel: string;
   readonly position: { readonly x: number; readonly y: number };
+  readonly source: ContextMenuSource;
 }): Promise<void> {
   const api = readLocalApi();
   if (!api) return;
   let action: PullRequestLinkContextMenuAction | null = null;
   try {
-    action = await api.contextMenu.show(pullRequestLinkContextMenuItems(openLabel), position);
+    action = await api.contextMenu.show(
+      pullRequestLinkContextMenuItems(openLabel),
+      position,
+      source,
+    );
   } catch {
     return;
   }

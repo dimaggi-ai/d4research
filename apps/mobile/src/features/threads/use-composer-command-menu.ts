@@ -11,20 +11,25 @@ import type {
 } from "@d4research/contracts";
 import {
   type ComposerEnvironmentCandidate,
+  type ComposerProjectCandidate,
   matchComposerEnvironmentItems,
+  matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@d4research/client-runtime/composerThreadItems";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/models";
 
 const EMPTY_THREAD_SHELLS: ReadonlyArray<EnvironmentThreadShell> = [];
 const EMPTY_ENVIRONMENTS: ReadonlyArray<ComposerEnvironmentCandidate> = [];
+const EMPTY_PROJECTS: ReadonlyArray<ComposerProjectCandidate> = [];
 const NO_LINKED_ENVIRONMENTS: ReadonlyMap<EnvironmentId, string> = new Map();
 import { COMPOSER_CONTEXT_MAX_RECORDS } from "@d4research/contracts";
 import {
   formatComposerContextReference,
+  isInsideMarkdownCode,
   threadContextRecord,
 } from "@d4research/shared/composerContextReferences";
-import { environmentComposerContext, pullRequestComposerContext } from "../../lib/composerContext";
+import { pullRequestComposerContext } from "@d4research/client-runtime/pull-request-agent-tasks";
+import { environmentComposerContext } from "../../lib/composerContext";
 import { uuidv4 } from "../../lib/uuid";
 import {
   getComposerDraftSnapshot,
@@ -70,7 +75,7 @@ import {
 import type { ModelOption } from "../../lib/modelOptions";
 import { m, type MessageResolver } from "../../i18n/messages";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
-import { matchesSlashSkillQuery } from "./composerSlashSkillSearch";
+import { scoreSlashSkillQuery } from "./composerSlashSkillSearch";
 
 const idleWorkspaceSnapshotRefreshAtom: Atom.Atom<unknown> = Atom.make<void>(undefined).pipe(
   Atom.withLabel("mobile:provider-workspace-snapshot-refresh:idle"),
@@ -85,6 +90,11 @@ function composerSelectionAtEnd(draftMessage: string): ComposerEditorSelection {
  * still has the text it was placed in. Otherwise the composer's own caret is
  * clamped to the draft, and a caret from another owner starts at the end.
  */
+export function detectComposerMenuTrigger(text: string, cursor: number) {
+  const trigger = detectComposerTrigger(text, cursor);
+  return trigger && !isInsideMarkdownCode(text, cursor) ? trigger : null;
+}
+
 export function resolveComposerMenuSelection(input: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -102,9 +112,9 @@ export function resolveComposerMenuSelection(input: {
 }
 
 const PULL_REQUEST_STATE_LABELS = {
-  open: msg("open", { $context: "pull request state" }),
-  closed: msg("closed", { $context: "pull request state" }),
-  merged: msg("merged", { $context: "pull request state" }),
+  open: msg({ context: "pull request state" })`open`,
+  closed: msg({ context: "pull request state" })`closed`,
+  merged: msg({ context: "pull request state" })`merged`,
 } as const;
 
 export function buildComposerSlashCommandItems(
@@ -294,6 +304,7 @@ export function useComposerCommandMenu({
   ownerKey,
   environmentId,
   threadShells = EMPTY_THREAD_SHELLS,
+  projects = EMPTY_PROJECTS,
   environments = EMPTY_ENVIRONMENTS,
   linkedEnvironments = NO_LINKED_ENVIRONMENTS,
   currentThreadId = null,
@@ -319,6 +330,7 @@ export function useComposerCommandMenu({
   readonly ownerKey: string | null;
   readonly environmentId: EnvironmentId | null;
   readonly threadShells?: ReadonlyArray<EnvironmentThreadShell>;
+  readonly projects?: ReadonlyArray<ComposerProjectCandidate>;
   readonly environments?: ReadonlyArray<ComposerEnvironmentCandidate>;
   /** The machines `environmentId` links to, by name, whose threads the picker also offers. */
   readonly linkedEnvironments?: ReadonlyMap<EnvironmentId, string>;
@@ -392,7 +404,7 @@ export function useComposerCommandMenu({
     if (!enabled || selection.start !== selection.end) {
       return null;
     }
-    return detectComposerTrigger(draftMessage, selection.end);
+    return detectComposerMenuTrigger(draftMessage, selection.end);
   })();
   const pathSearch = useComposerPathSearch({
     environmentId,
@@ -431,7 +443,7 @@ export function useComposerCommandMenu({
           isDraft: entry.isDraft,
         },
         label: `#${entry.number}`,
-        description: `${entry.isDraft ? gt("Draft", { $context: "pull request state" }) : messages(PULL_REQUEST_STATE_LABELS[entry.state])} · ${
+        description: `${entry.isDraft ? gt({ context: "pull request state" })`Draft` : messages(PULL_REQUEST_STATE_LABELS[entry.state])} · ${
           entry.repository.toLowerCase() === pullRequestRepository?.toLowerCase()
             ? ""
             : `${entry.repository} · `
@@ -466,8 +478,12 @@ export function useComposerCommandMenu({
       );
 
       const skillItems = visibleSkills
-        .filter((skill) => matchesSlashSkillQuery(skill, q))
-        .map((skill) => ({
+        .flatMap((skill) => {
+          const score = scoreSlashSkillQuery(skill, q);
+          return score === null ? [] : [{ skill, score }];
+        })
+        .sort((left, right) => left.score - right.score)
+        .map(({ skill }) => ({
           id: `skill:${skill.name}`,
           type: "skill" as const,
           skill,
@@ -589,6 +605,11 @@ export function useComposerCommandMenu({
         ...threadItems,
         ...environmentItems,
         ...modelItems,
+        ...(environmentId
+          ? matchComposerProjectItems({ projects, environmentId, query: trigger.query }).map(
+              (item) => ({ ...item, kind: "directory" as const }),
+            )
+          : []),
         ...pathSearch.entries.map((entry) => {
           const parts = entry.path.normalize("NFC").split("/");
           return {
@@ -622,7 +643,10 @@ export function useComposerCommandMenu({
     const existing = getComposerDraftSnapshot(ownerKey).context?.records ?? [];
     const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
     if (!alreadyAttached && existing.length >= COMPOSER_CONTEXT_MAX_RECORDS) {
-      Dialog.alert("Too many context items", "Remove some context from the draft and try again.");
+      Dialog.alert(
+        gt`Too many context items`,
+        gt`Remove some context from the draft and try again.`,
+      );
       return false;
     }
     const result = replaceTextRange(
@@ -656,8 +680,8 @@ export function useComposerCommandMenu({
       const alreadyAttached = existing.some((entry) => entry.contextId === record.contextId);
       if (!alreadyAttached && existing.length >= COMPOSER_CONTEXT_MAX_RECORDS) {
         Dialog.alert(
-          gt("Too many context items"),
-          gt("Remove some context from the draft and try again."),
+          gt`Too many context items`,
+          gt`Remove some context from the draft and try again.`,
         );
         return;
       }
@@ -696,8 +720,8 @@ export function useComposerCommandMenu({
         COMPOSER_CONTEXT_MAX_RECORDS
       ) {
         Dialog.alert(
-          gt("Too many context items"),
-          gt("Remove some context from the draft and try again."),
+          gt`Too many context items`,
+          gt`Remove some context from the draft and try again.`,
         );
         return;
       }
@@ -764,7 +788,7 @@ export function useComposerCommandMenu({
     error:
       trigger?.kind === "pull-request"
         ? pullRequestProjectId === null || pullRequestRepository === null
-          ? gt("Pull requests are unavailable for this project.")
+          ? gt`Pull requests are unavailable for this project.`
           : pullRequestSearch.error
         : null,
     onSelect,

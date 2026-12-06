@@ -1,7 +1,4 @@
-import {
-  type OrchestrationV2UserInputQuestion,
-  TrimmedNonEmptyString,
-} from "@d4research/contracts";
+import { type OrchestrationV2UserInputQuestion, TrimmedNonEmptyString } from "@d4research/contracts";
 import type { AcpAdapterV2Flavor } from "@d4research/provider-acp/server/adapter";
 import * as Schema from "effect/Schema";
 
@@ -57,6 +54,7 @@ export const extractOmpElicitationForm: NonNullable<
       const content: Record<string, string> = {};
       for (const question of questions) {
         const answer = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+        if (answer === undefined) continue;
         if (typeof answer !== "string" || !answer.trim()) return { action: "cancel" };
         if (question.options.some((option) => option.value === answer))
           content[question.id] = answer;

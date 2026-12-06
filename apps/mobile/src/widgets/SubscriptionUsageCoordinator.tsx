@@ -2,13 +2,15 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useLocale, useMessages } from "gt-react-native";
 import * as Linking from "expo-linking";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { Platform } from "react-native";
+import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "../state/presentation";
+import { republishAgentActivityWidget } from "./publishAgentActivityWidget";
 import { publishSubscriptionUsage } from "./publishSubscriptionUsage";
-import { useSubscriptionUsage } from "./useSubscriptionUsage";
 import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
+import { createWidgetTheme } from "./widgetTheme";
 import type { MessageResolver } from "../i18n/messages";
 
 // Isolate quota changes from the much busier thread/config presentation stream.
@@ -36,19 +38,51 @@ function snapshotAtom(locale: string, resolve: MessageResolver) {
 }
 
 export function SubscriptionUsageCoordinator() {
+  const {
+    themeMode,
+    themeAppearance,
+    themeVariablesByAppearance,
+    isReady: appearanceReady,
+  } = useAppearancePreferences();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const resolve = useMessages();
   const locale = useLocale();
   const snapshot = useAtomValue(snapshotAtom(locale, resolve));
-  useSubscriptionUsage(catalog.isReady);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes subscription usage to the native home screen widget
+  const androidAppearance = Platform.OS === "android" ? themeAppearance : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes subscription usage and theme to the native home screen widget
   useEffect(() => {
-    if (!catalog.isReady) return;
+    if (!catalog.isReady || !appearanceReady) return;
     void Promise.resolve()
-      .then(() => publishSubscriptionUsage(snapshot))
+      .then(() =>
+        publishSubscriptionUsage({
+          ...snapshot,
+          theme: createWidgetTheme(themeMode, themeVariablesByAppearance),
+        }),
+      )
       .catch((error: unknown) => {
         console.warn("Could not update subscription usage widget", error);
       });
-  }, [catalog.isReady, snapshot]);
+  }, [
+    catalog.isReady,
+    appearanceReady,
+    snapshot,
+    themeMode,
+    themeVariablesByAppearance,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Android stores resolved colors; System appearance changes must republish them.
+    androidAppearance,
+  ]);
+  const republishActivity = useEffectEvent(() => {
+    republishAgentActivityWidget(resolve).catch((error: unknown) => {
+      console.warn("Could not update agent activity widget", error);
+    });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- republishes the agent activity widget's copy in the new UI language
+  useEffect(
+    () => republishActivity(),
+    [
+      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the widget's copy follows the UI language.
+      locale,
+    ],
+  );
   return null;
 }

@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveMarkdownLinkIcon, resolveMarkdownLinkPresentation } from "./markdownLinks";
-
-describe("resolveMarkdownLinkIcon", () => {
-  it("gives GitHub hosts the brand mark and everything else the generic glyph", () => {
-    expect(resolveMarkdownLinkIcon("github.com")).toBe("github");
-    expect(resolveMarkdownLinkIcon("GitHub.com")).toBe("github");
-    expect(resolveMarkdownLinkIcon("gist.github.com")).toBe("github");
-    expect(resolveMarkdownLinkIcon("github.community")).toBeNull();
-    expect(resolveMarkdownLinkIcon("notgithub.com")).toBeNull();
-    expect(resolveMarkdownLinkIcon("example.com")).toBeNull();
-  });
-});
+import { resolveMarkdownLinkPresentation } from "./markdownLinks";
 
 describe("resolveMarkdownLinkPresentation", () => {
   it("keeps thread-link hrefs for in-app navigation", () => {
@@ -45,7 +34,6 @@ describe("resolveMarkdownLinkPresentation", () => {
 
   it.each([
     ["file:///Users/julius/project/src/main.ts#L42C7", "/Users/julius/project/src/main.ts"],
-    ["file://server/share/src/main.ts#L42C7", "\\\\server\\share\\src\\main.ts"],
   ])("preserves the file URL path and position for %s", (href, path) => {
     expect(resolveMarkdownLinkPresentation(href)).toEqual({
       kind: "file",

@@ -25,6 +25,7 @@ import {
   type ServerSettingsPatch,
   withIdleCompaction,
 } from "@d4research/contracts";
+import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import { deepMerge } from "./Struct.ts";
 import { createModelSelection, readCustomModelEntries } from "./model.ts";
@@ -56,7 +57,6 @@ const TEXT_GENERATION_FALLBACK_DRIVERS = [
   "codex",
   "claudeAgent",
   "cursor",
-  "grok",
   "muse",
   "pi",
   "opencode",
@@ -72,7 +72,9 @@ export function fallbackTextGenerationModelSelection(
   const threadDefault = options?.defaultModelSelection;
   // The thread default's custom model wins on its instance; the driver default still serves when that model is unusable.
   const selectionsFor = (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => {
-    const config = providerInstances[instanceId]?.config as { customModels?: unknown } | undefined;
+    const instance = providerInstances[instanceId];
+    if (instance && instance.driver !== driver) return [];
+    const config = instance?.config as { customModels?: unknown } | undefined;
     const driverDefault = { instanceId, model: defaultTextGenerationModel(driver) };
     return threadDefault?.instanceId === instanceId &&
       readCustomModelEntries(config?.customModels).some(
@@ -391,6 +393,7 @@ export function applyServerSettingsPatch(
     sourceControlHosts: sourceControlHostsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
+    mcpServers: mcpServersPatch,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectAgentBrowserAccessOverrides: _legacyBrowserAccess,
@@ -692,6 +695,12 @@ export function applyServerSettingsPatch(
           ),
         }
       : {}),
+    // Each server is replaced whole: deepMerge would mix a stdio and an http
+    // transport, or keep a variable the client removed.
+    ...(mcpServersPatch !== undefined
+      ? { mcpServers: mergeSettingsEntries(current.mcpServers, mcpServersPatch) }
+      : {}),
+    ...(patch.disabledSkills !== undefined ? { disabledSkills: patch.disabledSkills } : {}),
     ...(patch.sourceControlWriterModelSelection !== undefined
       ? { sourceControlWriterModelSelection: patch.sourceControlWriterModelSelection }
       : {}),

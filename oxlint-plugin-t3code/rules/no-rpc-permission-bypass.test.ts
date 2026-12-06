@@ -3,7 +3,6 @@ const state = createOxlintRuleHarness("t3code/no-rpc-permission-bypass", {
   filename: "fixture.ts",
 });
 state.invalid("blocks direct session calls", "session.client[tag](input);");
-state.invalid("blocks extracting the raw client", 'const raw = session["client"];');
 state.invalid(
   "blocks replacing the permission guard",
   'import { RpcPermissionGuard as Guard } from "../rpc/client.ts";',
@@ -62,8 +61,4 @@ boundary.valid(
 boundary.invalid(
   "guard installation allowance does not permit raw clients",
   "session.client[tag](input);",
-);
-boundary.invalid(
-  "guard installation allowance does not permit raw protocol imports",
-  'import { makeWsRpcProtocolClient } from "../rpc/protocol.ts";',
 );

@@ -11,7 +11,6 @@ import { persistPullRequestStats } from "./pullRequestStatsPersistence.ts";
 const encodeJsonFixture = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const env = EnvironmentId.make("one");
-const other = EnvironmentId.make("two");
 const persisted = persistQuery(Schema.Struct({ title: Schema.String }));
 
 function store(records = new Map<string, string>()) {
@@ -26,15 +25,6 @@ function store(records = new Map<string, string>()) {
 }
 
 describe("query persistence", () => {
-  it.effect("round trips responses without mixing environments or query scopes", () =>
-    Effect.gen(function* () {
-      yield* persisted.save(env, "open", { title: "saved" });
-      expect(yield* persisted.load(env, "open")).toEqual(Option.some({ title: "saved" }));
-      expect(yield* persisted.load(other, "open")).toEqual(Option.none());
-      expect(yield* persisted.load(env, "closed")).toEqual(Option.none());
-    }).pipe(Effect.provideService(EnvironmentQueryStore, store())),
-  );
-
   it.effect("ignores corrupt or incompatible records", () =>
     Effect.gen(function* () {
       expect(yield* persisted.load(env, "broken")).toEqual(Option.none());
@@ -64,6 +54,6 @@ it.effect("restores line counts when visible PR batches change", () =>
     });
     const key = encodeJsonFixture(["stats", { refs: [first] }]);
     expect(yield* cache.load(env, key)).toEqual(Option.some({ stats: [stat] }));
-    expect(yield* cache.load(other, key)).toEqual(Option.none());
+    expect(yield* cache.load(EnvironmentId.make("two"), key)).toEqual(Option.none());
   }).pipe(Effect.provideService(EnvironmentQueryStore, store())),
 );

@@ -19,7 +19,10 @@ import {
   deriveRunlessWorkStartedAt,
 } from "@d4research/client-runtime/state/thread-execution";
 import { resolveThreadWorkingStartedAt } from "@d4research/client-runtime/state/models";
-import { buildThreadFeed, createThreadFeedCache } from "../../lib/threadActivity";
+import {
+  buildThreadFeed,
+  createThreadFeedCache,
+} from "@d4research/client-runtime/work-log/thread-feed";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { AsyncResult } from "effect/reactivity";
@@ -677,16 +680,25 @@ function NiaThreadFeed({
         contentInsetEndAdjustment={contentInsetEndAdjustment}
         keyboardOffset={0}
         historyControls={
-          detail.history.hasMoreHistory || detail.history.error !== null
+          detail.history.hasMoreHistory ||
+          detail.history.error !== null ||
+          (detail.history.gaps ?? []).length > 0
             ? {
                 hasMoreHistory: detail.history.hasMoreHistory,
                 loading: detail.history.loading,
                 error: detail.history.error,
+                gaps: detail.history.gaps ?? [],
+                onLoadGap: (gapSeamItemId) =>
+                  loadEarlierHistory({ environmentId, input: { threadId, gapSeamItemId } }),
                 onLoadEarlier: () => {
                   void loadEarlierHistory({ environmentId, input: { threadId } });
                 },
                 onLoadThrough: (throughEntryId) => {
-                  void loadEarlierHistory({ environmentId, input: { threadId, throughEntryId } });
+                  void loadEarlierHistory({
+                    environmentId,
+                    // The feed draws gaps, so a message far back loads as the page around it.
+                    input: { threadId, throughEntryId, detach: true },
+                  });
                 },
               }
             : undefined

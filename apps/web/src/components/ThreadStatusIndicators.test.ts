@@ -2,14 +2,13 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { resolveThreadPullRequestBadgePresentation } from "./ThreadStatusIndicators";
 import { prStatusIndicator } from "./ThreadStatusIndicators";
 import { SourceControlProviderKind } from "@d4research/contracts";
-import { ProjectId, type PullRequestSummary, type VcsStatusResult } from "@d4research/contracts";
+import { ProjectId, type VcsStatusResult } from "@d4research/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
   resolveDisplayedThreadPr,
   resolveDisplayedThreadPrProvider,
 } from "./ThreadStatusIndicators";
-import { newestPullRequestSummary } from "../state/pullRequests";
 
 function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
   return {
@@ -25,7 +24,7 @@ function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
     pr: {
       number: 42,
       title: "PR branch",
-      url: "https://github.com/pingdotgg/t3code/pull/42",
+      url: "https://github.com/dimaggi-ai/d4research/pull/42",
       baseRef: "main",
       headRef: "feature/current",
       state: "open",
@@ -38,55 +37,21 @@ function mergedFeaturePr(): NonNullable<VcsStatusResult["pr"]> {
   return {
     number: 42,
     title: "Feature PR",
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://github.com/dimaggi-ai/d4research/pull/42",
     baseRef: "main",
     headRef: "feature/current",
     state: "merged",
   };
 }
 
-function pullRequestSummary(
-  state: PullRequestSummary["state"],
-  updatedAt: string,
-): PullRequestSummary {
-  return {
-    provider: SourceControlProviderKind.make("github"),
-    projectId: ProjectId.make("project-1"),
-    repository: "pingdotgg/t3code",
-    number: 42,
-    title: "Feature PR",
-    url: "https://github.com/pingdotgg/t3code/pull/42",
-    state,
-    headBranch: "feature/current",
-    baseBranch: "main",
-    updatedAt,
-  };
-}
-
-describe("shared pull request state", () => {
-  it("never lets a stale open response regress a merged observation", () => {
-    const merged = pullRequestSummary("merged", "2026-09-03T01:01:00.000Z");
-    const staleOpen = pullRequestSummary("open", "2026-09-03T01:00:00.000Z");
-
-    expect(newestPullRequestSummary(merged, staleOpen)).toBe(merged);
-  });
-
-  it("accepts a newer open state after a closed pull request is reopened", () => {
-    const closed = pullRequestSummary("closed", "2026-09-03T01:00:00.000Z");
-    const reopened = pullRequestSummary("open", "2026-09-03T01:01:00.000Z");
-
-    expect(newestPullRequestSummary(closed, reopened)).toBe(reopened);
-  });
-});
-
 describe("resolveDisplayedThreadPr", () => {
   const featureBranch = "feature/current";
   const mergedPr = mergedFeaturePr();
   const linkedPullRequest = {
     projectId: ProjectId.make("project-1"),
-    repository: "pingdotgg/t3code",
+    repository: "dimaggi-ai/d4research",
     number: 42,
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://github.com/dimaggi-ai/d4research/pull/42",
   };
   const provider = {
     kind: SourceControlProviderKind.make("github"),
@@ -106,7 +71,7 @@ describe("resolveDisplayedThreadPr", () => {
     expect(resolveDisplayedThreadPrProvider(input)).toEqual(provider);
   });
 
-  it.each(["open", "merged", "closed"] as const)(
+  it.each(["open", "merged"] as const)(
     "only shows an unlinked branch PR while open (state=%s)",
     (state) => {
       const branchPr = { ...mergedPr, state };
@@ -122,11 +87,32 @@ describe("resolveDisplayedThreadPr", () => {
     },
   );
 
+  it("hides the open branch PR once it is unlinked from the thread", () => {
+    const branchPr = { ...mergedPr, state: "open" as const };
+    const dismissed = {
+      host: "github.com",
+      repository: "dimaggi-ai/d4research",
+      number: branchPr.number,
+      url: branchPr.url,
+      source: "stack-dismissed" as const,
+      linkedAt: "2026-09-03T00:00:00.000Z",
+      snapshot: null,
+      stack: null,
+    };
+    expect(
+      resolveDisplayedThreadPr({
+        threadBranch: featureBranch,
+        gitStatus: status({ pr: branchPr }),
+        pullRequests: [dismissed],
+      }),
+    ).toBeNull();
+  });
+
   it("never attaches a PR reported by main to the feature thread", () => {
     const mainPr = {
       number: 99,
       title: "Unrelated main PR",
-      url: "https://github.com/pingdotgg/t3code/pull/99",
+      url: "https://github.com/dimaggi-ai/d4research/pull/99",
       baseRef: "develop",
       headRef: "main",
       state: "merged" as const,

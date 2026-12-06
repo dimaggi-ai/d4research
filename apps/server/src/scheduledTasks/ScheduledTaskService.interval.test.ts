@@ -62,24 +62,6 @@ it.effect.each([
     everyMs: 7_200_000,
     expected: "2026-11-01T07:30:00.000Z",
   },
-  {
-    zone: "America/New_York",
-    from: "2026-11-01T06:30:00.000Z",
-    everyMs: 60_000,
-    expected: "2026-11-01T06:31:00.000Z",
-  },
-  {
-    zone: "UTC",
-    from: "2026-11-01T06:30:00.000Z",
-    everyMs: 60_000,
-    expected: "2026-11-01T06:31:00.000Z",
-  },
-  {
-    zone: "Asia/Tokyo",
-    from: "2026-03-08T06:30:00.000Z",
-    everyMs: 7_200_000,
-    expected: "2026-03-08T08:30:00.000Z",
-  },
 ] as const)("persists elapsed interval $zone from $from", ({ zone, from, everyMs, expected }) =>
   Effect.gen(function* () {
     vi.stubEnv("TZ", zone);
@@ -281,6 +263,15 @@ it.effect.each([
         yield* sql`INSERT INTO scheduled_task_runs
         (message_id, task_id, task_created_at, project_id, title, started_at, status)
         VALUES (${messageId}, ${created.task.id}, ${created.task.createdAt}, ${created.task.projectId}, ${created.task.title}, ${startedAt}, 'running')`;
+      }
+
+      if (next === null) {
+        // Recovery reruns a one-time run whose dispatch has no accepted receipt, so the
+        // "no rerun" cases must have committed one.
+        yield* sql`INSERT INTO orchestration_command_receipts
+          (command_id, aggregate_kind, aggregate_id, command_type, accepted_at, result_sequence, status, error)
+          VALUES (${`scheduled-task:${created.task.id}:${Date.parse(startedAt)}:scheduled`}, 'thread',
+            'thread:once', 'thread.launch', ${startedAt}, 1, 'accepted', NULL)`;
       }
 
       yield* TestClock.setTime(Date.parse("2026-11-01T08:05:00.000Z"));

@@ -11,6 +11,8 @@ downloads, and mobile-store apps install T3 Code, not d4research.
 
 ## Start d4research
 
+Install the `t3` command to `~/.local/bin`:
+
 ```bash
 git clone git@github.com:dimaggi-ai/d4research.git
 cd d4research

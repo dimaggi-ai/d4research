@@ -1,43 +1,50 @@
 import {
   CommandId,
   type EnvironmentId,
-  type ScopedThreadRef,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ModelSelection,
-  type ProviderInteractionMode,
+  type ScopedThreadRef,
   type ThreadId,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "@d4research/contracts";
-import { msg } from "gt-react";
 import { Atom } from "effect/reactivity";
+import { msg, plural, part } from "gt-react";
 import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
 import { m } from "../../i18n/messages";
+import {
+  getUploadedAttachments,
+  refreshExpiredAttachmentUploads,
+} from "../../lib/attachmentUploadQueue";
 import { findRevertCheckpoint } from "../../session-logic";
-import type { ChatMessage } from "../../types";
-import { randomUUID } from "../../lib/utils";
+import { type ChatMessage } from "../../types";
+import { randomUUID } from "~/lib/utils";
 import { toastManager } from "../ui/toast";
 import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
-  type DraftId,
+  type ComposerThreadTarget,
   useComposerDraftStore,
+  DraftId,
 } from "../../composerDraftStore";
-import { prepareRevertedMessageAttachments, waitForRevertedMessage } from "../ChatView.logic";
-import { readPreparedConnection } from "../../state/session";
-import { recallComposerMessage } from "./composerPromptHistory";
-import type { ComposerThreadTarget } from "../../composerDraftStore";
 import {
   cloneComposerImageForRetry,
-  readFileAsDataUrl,
   type ComposerSendSnapshot,
+  readFileAsDataUrl,
+  prepareRevertedMessageAttachments,
+  waitForRevertedMessage,
 } from "../ChatView.logic";
-import {
-  refreshExpiredAttachmentUploads,
-  getUploadedAttachments,
-} from "../../lib/attachmentUploadQueue";
+import { readPreparedConnection } from "../../state/session";
+import { recallComposerMessage } from "./composerPromptHistory";
+import { fileContextReference, imageContextReference } from "../../lib/composerContextRecords";
+import { formatInlineContextReference } from "../../lib/composerContextReferences";
 
+// Kept per route so a send in flight, and the multiple-model selections, survive
+// ChatView remounting while the user navigates.
+export const draftFanoutSelectionsAtom = Atom.family((_routeKey: string) =>
+  Atom.make<ReadonlyArray<ModelSelection> | null>(null).pipe(Atom.keepAlive),
+);
 const draftSendStateByRouteKey = new Map<
   string,
   {
@@ -45,9 +52,6 @@ const draftSendStateByRouteKey = new Map<
     readonly uncertainSubmissions: { current: Map<string, ThreadId> };
   }
 >();
-export const draftFanoutSelectionsAtom = Atom.family((_routeKey: string) =>
-  Atom.make<ReadonlyArray<ModelSelection> | null>(null).pipe(Atom.keepAlive),
-);
 export function draftSendState(routeKey: string) {
   let state = draftSendStateByRouteKey.get(routeKey);
   if (!state) {
@@ -57,12 +61,11 @@ export function draftSendState(routeKey: string) {
   return state;
 }
 
-export interface MultipleModelTarget {
-  readonly selection: ModelSelection;
-  readonly text: string;
-  readonly interactionMode: ProviderInteractionMode;
-}
-
+/**
+ * Reverts the thread to before `message` and puts that message's text, mentions
+ * and attachments back in the composer draft. Returns the restored prompt, or the
+ * error to show; on error the draft is untouched.
+ */
 export async function rewindToMessage(input: {
   readonly message: ChatMessage;
   readonly environmentId: EnvironmentId;
@@ -141,15 +144,56 @@ export async function rewindToMessage(input: {
         type: "warning",
         title: m(msg("Some repositories were not rewound")),
         description: m(
-          msg(
-            "{count, plural, one {{repositories} had no snapshot from before these turns, so it keeps the changes. Check the uncommitted changes there.} other {{repositories} had no snapshot from before these turns, so they keep the changes. Check the uncommitted changes there.}}",
-            { repositories: unrestored.join(", "), count: unrestored.length },
-          ),
+          msg`${plural(
+            { count: unrestored.length },
+            {
+              one: part`${{ repositories: unrestored.join(", ") }} had no snapshot from before these turns, so it keeps the changes. Check the uncommitted changes there.`,
+              other: part`${{ repositories: unrestored.join(", ") }} had no snapshot from before these turns, so they keep the changes. Check the uncommitted changes there.`,
+            },
+          )}`,
         ),
       });
     }
+    const images: ComposerImageAttachment[] = [];
+    const restoredFiles: ComposerFileAttachment[] = [];
+    const chipsByAttachmentId = new Map<string, string>();
+    files.forEach((file, index) => {
+      const attachment = {
+        id: randomUUID(),
+        name: file.name,
+        mimeType: file.type,
+        sizeBytes: file.size,
+        file,
+      };
+      const original = message.attachments?.[index];
+      let reference;
+      if (original?.type === "image") {
+        const image = {
+          ...attachment,
+          type: "image" as const,
+          previewUrl: URL.createObjectURL(file),
+        };
+        images.push(image);
+        reference = imageContextReference(image);
+      } else {
+        const restoredFile = { ...attachment, type: "file" as const };
+        restoredFiles.push(restoredFile);
+        reference = fileContextReference(restoredFile);
+      }
+      if (original) chipsByAttachmentId.set(original.id, formatInlineContextReference(reference));
+    });
+    // The sent text names attachments by their old chip ids; point those chips at the copies.
+    const attachmentChips = new Map(
+      (message.context?.records ?? []).flatMap((record) => {
+        const chip =
+          (record.kind === "image" || record.kind === "file") && "attachmentId" in record
+            ? chipsByAttachmentId.get(record.attachmentId)
+            : undefined;
+        return chip === undefined ? [] : [[record.contextId, chip] as const];
+      }),
+    );
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
-    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message);
+    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message, attachmentChips);
     const nextPrompt =
       restoredPrompt.length === 0
         ? currentPrompt
@@ -161,22 +205,6 @@ export async function rewindToMessage(input: {
     store.addThreadContexts(draftTarget, mentions.threadContexts, { appendReference: false });
     store.addEnvironmentContexts(draftTarget, mentions.environmentContexts, {
       appendReference: false,
-    });
-    const images: ComposerImageAttachment[] = [];
-    const restoredFiles: ComposerFileAttachment[] = [];
-    files.forEach((file, index) => {
-      const attachment = {
-        id: randomUUID(),
-        name: file.name,
-        mimeType: file.type,
-        sizeBytes: file.size,
-        file,
-      };
-      if (message.attachments?.[index]?.type === "image") {
-        images.push({ ...attachment, type: "image", previewUrl: URL.createObjectURL(file) });
-      } else {
-        restoredFiles.push({ ...attachment, type: "file" });
-      }
     });
     store.addImages(draftTarget, images, { allowDuplicates: true });
     store.addFiles(draftTarget, restoredFiles, { allowDuplicates: true });
@@ -243,6 +271,15 @@ export function restoreComposerDraft(
   return images;
 }
 
+export interface MultipleModelTarget {
+  readonly selection: ModelSelection;
+  readonly text: string;
+}
+
+/**
+ * The attachments a turn sends: the server's upload records when it takes uploads, otherwise
+ * images inlined as data URLs. Waits for in-flight uploads; rejects when one cannot go out.
+ */
 export function prepareTurnAttachments(input: {
   readonly environmentId: EnvironmentId;
   readonly attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>;
@@ -260,9 +297,7 @@ export function prepareTurnAttachments(input: {
         });
         const uploaded = getUploadedAttachments({ environmentId, images: [attachment] })?.[0];
         if (!uploaded) {
-          throw new Error(
-            m(msg("Attachment ''{name}'' failed to upload.", { name: attachment.name })),
-          );
+          throw new Error(m(msg`Attachment '${{ name: attachment.name }}' failed to upload.`));
         }
         return uploaded;
       }

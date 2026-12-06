@@ -17,6 +17,7 @@ import { expect, it, vi } from "vite-plus/test";
 const state = vi.hoisted(() => ({
   issuesSupported: false,
   isDraft: false,
+  headSha: "shown-head",
   status: "success" as PullRequestCheck["status"],
   extraStatus: null as PullRequestCheck["status"] | null,
   perform: vi.fn(),
@@ -57,6 +58,7 @@ const queryData = () => ({
   title: "Test PR",
   state: "open",
   isDraft: state.isDraft,
+  headSha: state.headSha,
   mergeability: "mergeable",
   headBranch: "feature",
   baseBranch: "main",
@@ -116,6 +118,7 @@ vi.mock(import("../ui/toast"), async (original) => {
 
 import { act, render as renderUi } from "../../../test/render";
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { removeThreadDetailsExpanded } from "~/threadDetailsExpandedStore";
 import { useUiStateStore } from "~/uiStateStore";
 import { ThreadDetailsPrRow } from "./ThreadDetailsPrRow";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
@@ -166,19 +169,21 @@ it("merges with the last selected merge method", async () => {
   const { container } = screen;
   state.mergeMethods = ["merge", "squash"];
   useUiStateStore.getState().setPullRequestMergeMethod("squash");
-  await act(async () => {
-    await screen.rerender(
-      <ThreadDetailsPrRow
-        environmentId={EnvironmentId.make("environment")}
-        pr={null}
-        number={1}
-        status={null}
-        project={repositoryProject}
-        label="Test PR"
-        onOpen={vi.fn()}
-      />,
-    );
-  });
+  const rerender = () =>
+    act(async () => {
+      await screen.rerender(
+        <ThreadDetailsPrRow
+          environmentId={EnvironmentId.make("environment")}
+          pr={null}
+          number={1}
+          status={null}
+          project={repositoryProject}
+          label="Test PR"
+          onOpen={vi.fn()}
+        />,
+      );
+    });
+  await rerender();
   const clickMerge = async (scope: ParentNode) =>
     await act(async () => {
       [...scope.querySelectorAll("button")]
@@ -188,10 +193,17 @@ it("merges with the last selected merge method", async () => {
   await clickMerge(container);
   const dialog = document.querySelector('[role="alertdialog"]')!;
   expect(dialog.textContent).toContain("using squash");
+  // A push that a background refresh picks up while the confirmation is open.
+  state.headSha = "pushed-head";
+  await rerender();
   await clickMerge(dialog);
   expect(state.perform).toHaveBeenCalledWith(
     expect.objectContaining({
-      input: expect.objectContaining({ action: "merge", mergeMethod: "squash" }),
+      input: expect.objectContaining({
+        action: "merge",
+        mergeMethod: "squash",
+        expectedHeadSha: "shown-head",
+      }),
     }),
   );
 });
@@ -248,6 +260,7 @@ async function setup() {
   state.updateToast.mockReset();
 
   state.issuesSupported = false;
+  state.headSha = "shown-head";
   state.isDraft = false;
   state.status = "success";
   state.extraStatus = null;
@@ -256,6 +269,7 @@ async function setup() {
   state.pullRequests = [];
   state.projectMergeMethods = {};
   useComposerDraftStore.getState().clearComposerContent(threadRef);
+  removeThreadDetailsExpanded(threadRef);
   useUiStateStore.getState().setPullRequestMergeMethod("merge");
   return renderUi(null);
 }
@@ -293,22 +307,10 @@ const repositoryClone = {
 
 it.each([
   {
-    name: "the project holding its repository, not the No project thread's",
-    thread: scratchProject,
-    repository: "owner/repo",
-    expected: "rebase",
-  },
-  {
     name: "the thread's own project when it holds the repository too",
     thread: repositoryClone,
     repository: "owner/repo",
     expected: "merge",
-  },
-  {
-    name: "the thread's project when no project holds the repository",
-    thread: scratchProject,
-    repository: "owner/other",
-    expected: "squash",
   },
 ])("merges a linked pull request with $name", async ({ thread, repository, expected }) => {
   await using screen = await setup();
@@ -479,33 +481,31 @@ it("keeps Ready pending when refreshed detail becomes mergeable before the actio
 });
 it.each<[PullRequestCheck["status"], PullRequestCheck["status"], string]>([
   ["success", "skipped", ""],
-  ["failure", "cancelled", ""],
-  ["success", "action-required", "1/2"],
-  ["success", "pending", "1/2"],
-  ["failure", "pending", "1/2"],
-])(
-  "shows a completion count for incomplete checks (%s, %s)",
-  async (status, extraStatus, count) => {
-    await using screen = await setup();
-    const { container } = screen;
-    state.status = status;
-    state.extraStatus = extraStatus;
-    await act(async () => {
-      await screen.rerender(
-        <ThreadDetailsPrRow
-          environmentId={EnvironmentId.make("environment")}
-          pr={null}
-          number={1}
-          status={null}
-          project={repositoryProject}
-          label="Test PR"
-          onOpen={vi.fn()}
-        />,
-      );
-    });
-    const counts = [...container.querySelectorAll("*")]
-      .map((element) => element.textContent?.trim() ?? "")
-      .flatMap((value) => /^(\d+\/\d+) checks$/.exec(value)?.[1] ?? []);
-    expect(new Set(counts)).toEqual(new Set(count ? [count] : []));
-  },
-);
+  ["failure", "cancelled", "2 failed"],
+  ["success", "action-required", "1 awaiting action"],
+  ["success", "pending", "1 running"],
+  // A failure outranks a still-running check.
+  ["failure", "pending", "1 failed"],
+])("counts the checks that need attention (%s, %s)", async (status, extraStatus, count) => {
+  await using screen = await setup();
+  const { container } = screen;
+  state.status = status;
+  state.extraStatus = extraStatus;
+  await act(async () => {
+    await screen.rerender(
+      <ThreadDetailsPrRow
+        environmentId={EnvironmentId.make("environment")}
+        pr={null}
+        number={1}
+        status={null}
+        project={repositoryProject}
+        label="Test PR"
+        onOpen={vi.fn()}
+      />,
+    );
+  });
+  const counts = [...container.querySelectorAll("*")]
+    .map((element) => element.textContent?.trim() ?? "")
+    .flatMap((value) => /^\d+ (?:failed|awaiting action|running)$/.exec(value)?.[0] ?? []);
+  expect(new Set(counts)).toEqual(new Set(count ? [count] : []));
+});

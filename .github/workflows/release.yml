@@ -53,7 +53,7 @@ jobs:
   # without it and checks the variable itself.
   resolve_commit:
     name: Resolve release commit
-    if: github.event_name != 'schedule' || vars.PAUSE_NIGHTLY != 'true'
+    if: github.repository == 'dimaggi-ai/d4research' && (github.event_name != 'schedule' || vars.PAUSE_NIGHTLY != 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -452,6 +452,15 @@ jobs:
       # carry; each Linux package job compiles its own per arch.
       - name: Build JS bundle
         run: vp run ${{ steps.bundle_build.outputs.script }}
+
+      # Upload only the expected hidden file, without opting all build outputs into hidden uploads.
+      - name: Stage web asset manifest
+        shell: bash
+        run: |
+          manifest=apps/server/dist/client/.vite/manifest.json
+          if [[ -f "$manifest" ]]; then
+            cp "$manifest" apps/server/dist/client/vite-manifest.release.json
+          fi
 
       # Two paths under apps/ so the artifact root is apps/; consumers download
       # into `apps` to restore both at their original locations.
@@ -853,7 +862,7 @@ jobs:
   # A nightly install finds updates in releases.atom, which holds the 10 newest git tags of any
   # kind, so a burst of other tags hides every nightly. The `update-feed` release is the fixed URL
   # newer installs also read. Every unpaused scheduled tick and every nightly repairs it, then fails when
-  # the feed's first nightly is not the newest one. See docs/operations/release.md#update-feed.
+  # the feed's first nightly is not the newest one. See docs/operations/03_release.md#update-feed.
   update_feed:
     name: Check the update feed
     needs: [preflight, release]
@@ -892,7 +901,7 @@ jobs:
           gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" --jq '{tag_name, name, body}' > nightly.json
           gh release view update-feed > /dev/null 2>&1 ||
             gh release create update-feed --prerelease --latest=false --title "Update feed" \
-              --notes "The desktop updater reads this release to find the newest nightly. Do not delete it. See docs/operations/release.md."
+              --notes "The desktop updater reads this release to find the newest nightly. Do not delete it. See docs/operations/03_release.md."
           gh release upload update-feed nightly.json --clobber
 
       # Every run, because the pointer can be current while the release's flags are wrong. A draft's
@@ -916,7 +925,7 @@ jobs:
             echo "::warning::releases.atom could not be read, so this run did not check it."
             exit 0
           fi
-          echo "::error::The first nightly in releases.atom is not $RELEASE_TAG. Nightly installs older than 0.1.10-nightly.20261112.4603 cannot reach it, and neither can later builds that do not read the pointer when the feed names an older nightly. A preview from a branch not rebased onto main is the usual cause. See docs/operations/release.md#update-feed."
+          echo "::error::The first nightly in releases.atom is not $RELEASE_TAG. Nightly installs older than 0.1.10-nightly.20261112.4603 cannot reach it, and neither can later builds that do not read the pointer when the feed names an older nightly. A preview from a branch not rebased onto main is the usual cause. See docs/operations/03_release.md#update-feed."
           exit 1
 
   # The `t3` npm package is a launcher that downloads this version's CLI
@@ -929,6 +938,9 @@ jobs:
     if: ${{ vars.RELEASE_PUBLISH_ENABLED == 'true' && !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # npm's trusted publisher for `t3` names this environment, which admits only
+    # main and v* tags.
+    environment: production
     permissions:
       contents: read
       id-token: write
@@ -995,13 +1007,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # No owner input: the token covers this repository only, with contents write.
       - id: app_token
         name: Mint release app token
         uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
+          permission-contents: write
 
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -1025,33 +1038,20 @@ jobs:
           echo "name=${APP_SLUG}[bot]" >> "$GITHUB_OUTPUT"
           echo "email=${user_id}+${APP_SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
 
-      - name: Setup dependencies
-        uses: ./.github/actions/setup-ci-deps
-        with:
-          install-args: --filter=@d4research/scripts... --filter=@d4research/oxlint-plugin-t3code...
-
-      - id: update_versions
-        name: Update version strings
+      # Rewrites the version string in place: the manifests stay formatted, and
+      # the lockfile records no workspace package version.
+      - name: Update version strings
         env:
           RELEASE_VERSION: ${{ needs.preflight.outputs.version }}
-        run: node scripts/update-release-package-versions.ts "$RELEASE_VERSION" --github-output
-
-      - name: Format package.json files
-        if: steps.update_versions.outputs.changed == 'true'
-        run: vp fmt apps/server/package.json apps/desktop/package.json apps/web/package.json packages/contracts/package.json
-
-      - name: Refresh lockfile
-        if: steps.update_versions.outputs.changed == 'true'
-        run: vp install --lockfile-only --ignore-scripts
+        run: node .github/scripts/set-release-version.cjs "$RELEASE_VERSION"
 
       - name: Commit and push version bump
-        if: steps.update_versions.outputs.changed == 'true'
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
           RELEASE_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if git diff --quiet -- apps/server/package.json apps/desktop/package.json apps/web/package.json packages/contracts/package.json pnpm-lock.yaml; then
+          if git diff --quiet -- apps/server/package.json apps/desktop/package.json apps/web/package.json packages/contracts/package.json; then
             echo "No version changes to commit."
             exit 0
           fi
@@ -1059,8 +1059,8 @@ jobs:
           git config user.name "${{ steps.app_bot.outputs.name }}"
           git config user.email "${{ steps.app_bot.outputs.email }}"
 
-          git add apps/server/package.json apps/desktop/package.json apps/web/package.json packages/contracts/package.json pnpm-lock.yaml
-          git commit -m "chore(release): prepare $RELEASE_TAG"
+          git add apps/server/package.json apps/desktop/package.json apps/web/package.json packages/contracts/package.json
+          git commit --no-verify -m "chore(release): prepare $RELEASE_TAG"
 
           # The release branch moves while this job runs, so a rejected push rebases and retries.
           for attempt in 1 2 3 4 5; do

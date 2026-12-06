@@ -120,14 +120,14 @@ function RefreshFilesButton(props: { isPending: boolean; onRefresh: () => void }
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={gt("Refresh workspace files")}
+            aria-label={gt`Refresh workspace files`}
             onClick={props.onRefresh}
           />
         }
       >
         <RefreshIcon refreshing={props.isPending} />
       </TooltipTrigger>
-      <TooltipPopup>{props.isPending ? gt("Refreshing…") : gt("Refresh files")}</TooltipPopup>
+      <TooltipPopup>{props.isPending ? gt`Refreshing…` : gt`Refresh files`}</TooltipPopup>
     </Tooltip>
   );
 }
@@ -142,14 +142,14 @@ function CollapseDirectoriesButton(props: { onCollapse: () => void }) {
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={gt("Collapse all directories except the open file")}
+            aria-label={gt`Collapse all directories except the open file`}
             onClick={props.onCollapse}
           />
         }
       >
         <ChevronsDownUpIcon />
       </TooltipTrigger>
-      <TooltipPopup>{gt("Collapse all, keeping the open file")}</TooltipPopup>
+      <TooltipPopup>{gt`Collapse all, keeping the open file`}</TooltipPopup>
     </Tooltip>
   );
 }
@@ -174,7 +174,7 @@ function FileSearchField({
         size="sm"
         value={props.value}
         aria-label={props.ariaLabel}
-        placeholder={gt("Search files")}
+        placeholder={gt`Search files`}
         data-workspace-focus-default
         spellCheck={false}
         onChange={(event) => props.onValueChange(event.target.value)}
@@ -525,7 +525,7 @@ export default function FileBrowserPanel({
           toastManager.add({
             type: "error",
             title: "Failed to copy mention",
-            description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
+            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           });
         }
         return;
@@ -542,7 +542,7 @@ export default function FileBrowserPanel({
           toastManager.add({
             type: "error",
             title: "Failed to copy absolute path",
-            description: thrownErrorMessage(error, m) ?? gt("An error occurred."),
+            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
           });
         }
         return;
@@ -668,7 +668,7 @@ export default function FileBrowserPanel({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={gt("Expand all folders")}
+                aria-label={gt`Expand all folders`}
                 disabled={hostFolder}
                 onClick={() => setExpandAllRequestId((id) => id + 1)}
               />
@@ -676,13 +676,13 @@ export default function FileBrowserPanel({
           >
             <ChevronsUpDownIcon />
           </TooltipTrigger>
-          <TooltipPopup>{gt("Expand all folders")}</TooltipPopup>
+          <TooltipPopup>{gt`Expand all folders`}</TooltipPopup>
         </Tooltip>
         <CollapseDirectoriesButton onCollapse={() => setCollapseRequestId((value) => value + 1)} />
         <FileSearchField
           ref={searchInputRef}
           name="project-files-search"
-          ariaLabel={gt("Search {projectName} files", { projectName })}
+          ariaLabel={gt`Search ${{ projectName }} files`}
           value={query}
           onValueChange={setQuery}
         />
@@ -698,14 +698,14 @@ export default function FileBrowserPanel({
                     type="button"
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={gt("Clear file selection")}
+                    aria-label={gt`Clear file selection`}
                     onClick={clearSelection}
                   />
                 }
               >
                 <XIcon />
               </TooltipTrigger>
-              <TooltipPopup>{gt("Clear selection")}</TooltipPopup>
+              <TooltipPopup>{gt`Clear selection`}</TooltipPopup>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger

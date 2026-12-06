@@ -2,7 +2,7 @@ import {
   alternateComposerDispatchAction,
   type ActiveTurnComposerAction,
 } from "@d4research/client-runtime/state/composer-dispatch";
-import { msg } from "gt-react-native";
+import { msg, type Msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -10,16 +10,21 @@ import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 
 export interface ComposerSendPresentation {
   readonly label: string;
-  readonly icon: "arrow.up" | "checkmark" | "list.number" | "arrow.turn.left.up";
+  readonly icon:
+    | "arrow.up"
+    | "tray.and.arrow.up"
+    | "checkmark"
+    | "list.number"
+    | "arrow.turn.left.up";
   readonly action: ActiveTurnComposerAction | null;
   readonly alternate: ActiveTurnComposerAction | null;
   readonly offersFollowUpChoice: boolean;
 }
 
-const ACTION_LABEL: Record<ActiveTurnComposerAction, string> = {
-  queue: msg("Queue", { $context: "verb, sends the message after the current turn" }),
-  steer: msg("Steer", { $context: "verb, sends the message into the running turn" }),
-  restart: msg("Restart", { $context: "verb, restarts the turn with the message" }),
+const ACTION_LABEL: Record<ActiveTurnComposerAction, string | Msg> = {
+  queue: msg({ context: "verb, sends the message after the current turn" })`Queue`,
+  steer: msg({ context: "verb, sends the message into the running turn" })`Steer`,
+  restart: msg({ context: "verb, restarts the turn with the message" })`Restart`,
 };
 
 export function resolveComposerSendPresentation(
@@ -45,8 +50,8 @@ export function resolveComposerSendPresentation(
     return {
       label: input.deliveryDeferred
         ? resolve(ACTION_LABEL.queue)
-        : resolve(msg("Send", { $context: "verb, sends the message" })),
-      icon: "arrow.up",
+        : resolve(msg({ context: "verb, sends the message" })`Send`),
+      icon: input.deliveryDeferred ? "tray.and.arrow.up" : "arrow.up",
       action: null,
       alternate: null,
       offersFollowUpChoice: false,

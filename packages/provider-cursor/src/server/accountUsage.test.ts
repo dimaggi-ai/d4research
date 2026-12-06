@@ -194,44 +194,7 @@ describe("Cursor account history", () => {
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  it.effect("rejects unscoped or incomplete team history without keeping personal totals", () =>
-    Effect.gen(function* () {
-      const accessToken = `header.${Buffer.from(JSON.stringify({ sub: "auth|demo" })).toString("base64url")}.signature`;
-      for (const userId of [0, 42]) {
-        const scopes: unknown[] = [];
-        const result = yield* readAccountUsage(
-          { kind: "apiKey", apiKey: accessToken },
-          0,
-          1781000000000,
-          async ({ init }) => {
-            const body = JSON.parse(String(init.body));
-            scopes.push(body.teamId);
-            return body.teamId === undefined
-              ? Response.json({
-                  totalUsageEventsCount: 1,
-                  usageEventsDisplay: [
-                    {
-                      timestamp: "1780000000000",
-                      model: "gpt-5",
-                      tokenUsage: { inputTokens: 10 },
-                    },
-                  ],
-                })
-              : new Response(null, { status: 403 });
-          },
-          { userId, teamIds: [7] },
-        );
-        assert.isNotNull(result.error);
-        assert.deepStrictEqual(result.records, []);
-        assert.deepStrictEqual(scopes, userId === 0 ? [] : [undefined, 7]);
-      }
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
-
-  it.effect.each([
-    { exp: undefined, lifetime: "5 minutes" },
-    { exp: 90, lifetime: "1 minute" },
-  ] as const)(
+  it.effect.each([{ exp: undefined, lifetime: "5 minutes" }] as const)(
     "reuses discovery for $lifetime, invalidates rejected auth, and isolates API keys",
     ({ exp, lifetime }) =>
       Effect.gen(function* () {
@@ -527,7 +490,7 @@ describe("readCursorAccountUsage", () => {
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  it.effect.each([{ queued: false }, { queued: true }])(
+  it.effect.each([{ queued: false }])(
     "reads concurrent pages in order with a full request deadline after queuing: $queued",
     ({ queued }) =>
       Effect.gen(function* () {

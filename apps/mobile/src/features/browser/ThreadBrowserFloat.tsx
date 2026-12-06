@@ -3,15 +3,17 @@ import type { EnvironmentId, PreviewSessionSnapshot, ThreadId } from "@d4researc
 import { previewPdfAssetUrl } from "@d4research/shared/preview";
 import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
-import { useCallback, useEffect, useState } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { useAppForeground } from "../../lib/appState";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { usePreparedConnection } from "../../state/session";
-import { browserTabTitle, browserTabUrl } from "./browserTabs";
+import { browserTabTitle } from "./browserTabs";
 import { PreviewStreamWebView } from "./PreviewStreamWebView";
+import { useThreadServerBrowserTabs } from "../../state/preview";
+import { usePreparedConnection } from "../../state/session";
 
 const PLAYER_LONG_SIDE = 184;
 const PLAYER_ENTERING = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
@@ -20,26 +22,30 @@ const PLAYER_EXITING = FadeOut.duration(120).reduceMotion(ReduceMotion.System);
 export function ThreadBrowserFloat(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
-  readonly tabs: ReadonlyArray<PreviewSessionSnapshot>;
-  readonly loaded: boolean;
+  /** Whether the environment serves browser tabs. */
+  readonly enabled: boolean;
   readonly top: number;
   readonly onOpen: (tabId: string) => void;
 }) {
+  // Read here rather than by the thread screen, so a list read re-renders only the float.
+  const { tabs, loaded } = useThreadServerBrowserTabs(props);
   const [tabId, setTabId] = useState<string | null>(null);
-  const [known, setKnown] = useState<{
-    tabs: typeof props.tabs;
-    reveals: ReadonlyMap<string, string | undefined>;
+  // The reveal requests already seen, so only a tab revealed after the first
+  // list pops the player.
+  const [seen, setSeen] = useState<{
+    readonly tabs: ReadonlyArray<PreviewSessionSnapshot>;
+    readonly reveals: ReadonlyMap<string, string | undefined>;
   } | null>(null);
-  if (props.loaded && known?.tabs !== props.tabs) {
-    const previous = known?.reveals;
-    setKnown({
-      tabs: props.tabs,
-      reveals: new Map(props.tabs.map((tab) => [tab.tabId, tab.revealRequest?.id])),
+  if (loaded && seen?.tabs !== tabs) {
+    setSeen({
+      tabs,
+      reveals: new Map(tabs.map((tab) => [tab.tabId, tab.revealRequest?.id])),
     });
+    const previous = seen?.reveals;
     const opened =
       previous === undefined
         ? undefined
-        : props.tabs.findLast(
+        : tabs.findLast(
             (tab) =>
               tab.reveal === true &&
               (tab.revealRequest
@@ -49,22 +55,15 @@ export function ThreadBrowserFloat(props: {
     if (opened !== undefined) setTabId(opened.tabId);
   }
   const focused = useIsFocused();
-  const [foreground, setForeground] = useState(AppState.currentState !== "background");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribes to native AppState so background views stop streaming.
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) =>
-      setForeground(state !== "background"),
-    );
-    return () => subscription.remove();
-  }, []);
-  const tab = props.tabs.find((entry) => entry.tabId === tabId) ?? null;
+  const foreground = useAppForeground();
+  const tab = tabs.find((entry) => entry.tabId === tabId) ?? null;
   const onOpen = props.onOpen;
-  const open = useCallback(() => {
+  const open = () => {
     if (tabId === null) return;
     setTabId(null);
     onOpen(tabId);
-  }, [onOpen, tabId]);
-  const close = useCallback(() => setTabId(null), []);
+  };
+  const close = () => setTabId(null);
   if (!tab || !focused) return null;
   return (
     <FloatingBrowserPlayer
@@ -107,10 +106,8 @@ function FloatingBrowserPlayer(props: {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Open browser, {title}", {
-          title: browserTabTitle(props.tab, resolveMessage),
-        })}
-        accessibilityHint={gt("Opens the browser tab full screen")}
+        accessibilityLabel={gt`Open browser, ${{ title: browserTabTitle(props.tab, resolveMessage) }}`}
+        accessibilityHint={gt`Opens the browser tab full screen`}
         onPress={props.onOpen}
         className="flex-1"
       >
@@ -119,7 +116,11 @@ function FloatingBrowserPlayer(props: {
             environmentId={props.environmentId}
             threadId={props.threadId}
             tabId={props.tab.tabId}
-            pdfUri={previewPdfAssetUrl(browserTabUrl(props.tab), httpBaseUrl)}
+            pdfUri={
+              props.tab.navStatus._tag === "Success"
+                ? previewPdfAssetUrl(props.tab.navStatus.url, httpBaseUrl)
+                : null
+            }
             interactive={false}
             background={background}
             compact
@@ -131,7 +132,7 @@ function FloatingBrowserPlayer(props: {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Close floating preview")}
+        accessibilityLabel={gt`Close floating preview`}
         hitSlop={8}
         onPress={props.onClose}
         className="absolute right-1.5 top-1.5 size-6 items-center justify-center rounded-full bg-black/55"

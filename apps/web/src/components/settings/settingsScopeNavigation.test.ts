@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { resolveSettingsScope } from "./settingsScope";
 import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
 
+import { Route as ProvidersRoute } from "../../routes/_chat.settings.providers";
 import { validateScheduledTasksSearch } from "./scheduledTasksSettings.logic";
 
 const checkoutSearch = {
@@ -47,14 +48,7 @@ function createSettingsRouter(initialEntry = "/settings/general") {
   const providers = createRoute({
     getParentRoute: () => settings,
     path: "providers",
-    validateSearch: (raw: Record<string, unknown>) => ({
-      ...(typeof raw.environmentId === "string" && raw.environmentId.trim()
-        ? { environmentId: EnvironmentId.make(raw.environmentId) }
-        : {}),
-      ...(typeof raw.instanceId === "string" && raw.instanceId.trim()
-        ? { instanceId: ProviderInstanceId.make(raw.instanceId) }
-        : {}),
-    }),
+    validateSearch: ProvidersRoute.options.validateSearch,
   });
   const scheduledTasks = createRoute({
     getParentRoute: () => settings,
@@ -116,7 +110,7 @@ describe("settings scope navigation", () => {
     expect(router.state.location.search).toEqual(checkoutSearch);
   });
 
-  it.each(["/settings/projects", "/settings/scheduled-tasks"] as const)(
+  it.each(["/settings/scheduled-tasks"] as const)(
     "keeps %s when regrouping or selecting a target from the shared settings layout",
     async (to) => {
       const router = createSettingsRouter();

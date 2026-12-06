@@ -56,13 +56,13 @@ export const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const git = yield* GitVcsDriver.GitVcsDriver;
 
-  // Missing roots keep lexical paths; other resolution failures and filesystem roots grant nothing.
-  const resolveRoot = (value: string) => {
+  // Registered roots may be missing. Worktree entries must still resolve to grant access.
+  const resolveRoot = (value: string, allowMissing = true) => {
     const resolvedPath = path.resolve(value);
     return fileSystem.realPath(resolvedPath).pipe(
       Effect.catchTags({
         PlatformError: (cause) =>
-          Effect.succeed(cause.reason._tag === "NotFound" ? resolvedPath : null),
+          Effect.succeed(allowMissing && cause.reason._tag === "NotFound" ? resolvedPath : null),
       }),
       Effect.map((root) => (root === null || isFilesystemRoot(root, path) ? null : root)),
     );
@@ -81,9 +81,9 @@ export const make = Effect.gen(function* () {
         path,
         home,
       );
-      const managed = (yield* Effect.forEach(managedDirectories, resolveRoot)).filter(
-        (root) => root !== null,
-      );
+      const managed = (yield* Effect.forEach(managedDirectories, (root) =>
+        resolveRoot(root),
+      )).filter((root) => root !== null);
       if (managed.some(within)) return true;
 
       const projects = yield* projectStore.listShells().pipe(Effect.orElseSucceed(() => []));
@@ -121,7 +121,7 @@ export const make = Effect.gen(function* () {
       const projectWorktrees = new Map<string, ReadonlyArray<string>>();
       const isProjectWorktree = Effect.fnUntraced(function* (
         projectId: string,
-        worktreePath: string,
+        realWorktreePath: string,
         workspaceRoot: string | null,
       ) {
         const project = projects.find((candidate) => candidate.id === projectId);
@@ -135,25 +135,25 @@ export const make = Effect.gen(function* () {
         let listed = projectWorktrees.get(root);
         if (listed === undefined) {
           listed = yield* git.listWorktreePaths(root).pipe(
-            Effect.flatMap((paths) => Effect.forEach(paths, resolveRoot)),
+            Effect.flatMap((paths) => Effect.forEach(paths, (entry) => resolveRoot(entry, false))),
             Effect.map((paths) => paths.filter((listedPath) => listedPath !== null)),
             Effect.orElseSucceed((): ReadonlyArray<string> => []),
           );
           projectWorktrees.set(root, listed);
         }
-        const real = yield* resolveRoot(worktreePath);
-        return real !== null && listed.includes(real);
+        return listed.includes(realWorktreePath);
       });
       for (const { worktreePath, projectId, workspaceRoot } of threads) {
         // A relative path would resolve against the server's own cwd. One under a
         // managed folder is still resolved: it can be a symlink to a checkout elsewhere.
         if (!path.isAbsolute(worktreePath)) continue;
-        if (!within(yield* resolveRoot(worktreePath))) continue;
+        const real = yield* resolveRoot(worktreePath, false);
+        if (real === null || !within(real)) continue;
         const lexical = path.resolve(worktreePath);
         if (managedDirectories.some((directory) => isWithinRoot(path, lexical, directory))) {
           return true;
         }
-        if (yield* isProjectWorktree(projectId, worktreePath, workspaceRoot)) return true;
+        if (yield* isProjectWorktree(projectId, real, workspaceRoot)) return true;
       }
       return false;
     },

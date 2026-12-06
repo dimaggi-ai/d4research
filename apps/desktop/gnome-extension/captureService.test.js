@@ -1,11 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { CaptureService, CLIENT_NAMES, isWaylandSession } from "./captureService.js";
-
-it("supports GNOME 50 without the removed X11 API, rejecting older X11 sessions", () => {
-  expect(isWaylandSession({})).toBe(true);
-  expect(isWaylandSession({ is_wayland_compositor: () => true })).toBe(true);
-  expect(isWaylandSession({ is_wayland_compositor: () => false })).toBe(false);
-});
+import { CaptureService, CLIENT_NAMES } from "./captureService.js";
 
 function fixture(overrides = {}) {
   let snapshots = 0;
@@ -120,24 +114,4 @@ it("prepares focus/effects only after pixels and identity have been captured", a
     animationStarted: true,
   });
   expect(events).toEqual(["caller-pid", "snapshot", "feedback"]);
-});
-
-it("does not create overlays or activate after the session locks during capture", async () => {
-  let available = true;
-  let feedback = 0;
-  const { service } = fixture({
-    getProcessId: async () => 42,
-    isAvailable: () => available,
-    takeSnapshot: async () => {
-      available = false;
-      return {};
-    },
-    beginFeedback: () => {
-      feedback++;
-    },
-  });
-  await expect(service.capture(":1.23", { flash: true, animate: true })).rejects.toThrow(
-    "unavailable",
-  );
-  expect(feedback).toBe(0);
 });

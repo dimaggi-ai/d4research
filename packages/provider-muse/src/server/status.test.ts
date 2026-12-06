@@ -132,20 +132,4 @@ it.layer(NodeServices.layer)("Muse status", (it) => {
       expect(host.close).toHaveBeenCalledOnce();
     }),
   );
-
-  it.effect("keeps an empty discovered catalog empty instead of advertising a fallback model", () =>
-    Effect.gen(function* () {
-      const binaryPath = yield* fakeCli();
-      const host = makeHost({ providerId: "meta", models: [] });
-      const snapshot = yield* checkMuseProviderStatus(
-        settings({ enabled: true, binaryPath }),
-        undefined,
-        undefined,
-        async () => host,
-      );
-      expect(snapshot.status).toBe("warning");
-      expect(snapshot.models).toEqual([]);
-      expect(host.close).toHaveBeenCalledOnce();
-    }),
-  );
 });

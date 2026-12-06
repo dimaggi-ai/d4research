@@ -20,6 +20,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Muse text genera
       const service = yield* makeMuseTextGeneration(mock.settings);
       const result = yield* service.generateReviewGuide({
         cwd: mock.directory,
+        projectCwd: mock.directory,
         modelSelection,
         number: 1,
         title: "Fix transport",

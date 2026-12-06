@@ -1,3 +1,5 @@
+// Without the app styles the dialog popup is static and base-ui's fixed inert layer covers it.
+import "~/index.css";
 import { SourceControlProviderKind } from "@d4research/contracts";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";

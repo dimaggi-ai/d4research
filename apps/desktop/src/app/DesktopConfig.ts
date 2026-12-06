@@ -1,3 +1,4 @@
+import { OtlpHeadersFromString, OtlpProtocol } from "@d4research/shared/observability";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Option from "effect/Option";

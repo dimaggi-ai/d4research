@@ -79,6 +79,7 @@ import * as Monitor from "../orchestration-v2/AgentMonitorReactor.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- The system APNs case signs locally generated credentials.
 import * as NodeCrypto from "node:crypto";
+import * as EffectNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttp2 from "node:http2";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
 import { AuthSessionId } from "@d4research/contracts";
@@ -1722,6 +1723,7 @@ const realProjectLayer = RuntimeLayer.layerProjectService.pipe(
   Layer.provide(Sqlite.layerMemory),
   Layer.provide(Settings.layerTest()),
   Layer.provide(Config.layerTest(process.cwd(), { prefix: "d4-agent-project-" })),
+  Layer.provide(EffectNodeCrypto.layer),
 );
 it.effect("ensureThread creates a project and thread in a fresh environment", () =>
   Effect.scoped(

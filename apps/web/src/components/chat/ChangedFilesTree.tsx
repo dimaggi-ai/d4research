@@ -1,7 +1,7 @@
 import { observeResize } from "~/lib/observeResize";
 import { useSyncLayout } from "@legendapp/list/react";
 import { type OrchestrationV2CheckpointFileTotals, type RunId } from "@d4research/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { type MouseEvent, type ReactNode, memo, useLayoutEffect, useRef, useState } from "react";
 import { type TurnDiffFileChange } from "../../types";
 import {
@@ -134,10 +134,13 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
             />
             <span className="flex shrink-0 items-center gap-1 whitespace-nowrap font-medium text-foreground text-xs leading-4">
               <span>
-                {gt(
-                  "{count, plural, one {{formattedCount} changed file} other {{formattedCount} changed files}}",
-                  { count: totals.count, formattedCount: totals.count.toLocaleString() },
-                )}
+                {gt`${plural(
+                  { count: totals.count },
+                  {
+                    one: part`${{ formattedCount: totals.count.toLocaleString() }} changed file`,
+                    other: part`${{ formattedCount: totals.count.toLocaleString() }} changed files`,
+                  },
+                )}`}
               </span>
               {hasNonZeroStat(totals) && (
                 <DiffStatLabel
@@ -164,7 +167,7 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                     variant="outline"
                     className="!size-[22px]"
                     aria-label={
-                      allDirectoriesExpanded ? gt("Collapse all folders") : gt("Expand all folders")
+                      allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`
                     }
                     data-scroll-anchor-ignore
                     onClick={() => {
@@ -181,7 +184,7 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                 )}
               </TooltipTrigger>
               <TooltipPopup side="top">
-                {allDirectoriesExpanded ? gt("Collapse all folders") : gt("Expand all folders")}
+                {allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`}
               </TooltipPopup>
             </Tooltip>
           ) : null}
@@ -192,7 +195,7 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                   type="button"
                   size="xs"
                   variant="outline"
-                  aria-label={gt("Open diff")}
+                  aria-label={gt`Open diff`}
                   onClick={() => onOpenTurnDiff(runId, firstFilePath)}
                 />
               }
@@ -241,10 +244,13 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
             variant="ghost-muted"
             onClick={() => onOpenTurnDiff(runId, firstFilePath)}
           >
-            {gt(
-              "{count, plural, one {{formattedCount} more file in the full diff} other {{formattedCount} more files in the full diff}}",
-              { count: hiddenFileCount, formattedCount: hiddenFileCount.toLocaleString() },
-            )}
+            {gt`${plural(
+              { count: hiddenFileCount },
+              {
+                one: part`${{ formattedCount: hiddenFileCount.toLocaleString() }} more file in the full diff`,
+                other: part`${{ formattedCount: hiddenFileCount.toLocaleString() }} more files in the full diff`,
+              },
+            )}`}
           </Button>
         </div>
       )}

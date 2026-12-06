@@ -10,7 +10,7 @@ import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@d4research/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
-import { sanitizeNewRefName } from "@d4research/shared/git";
+import { foldRefSearchText, sanitizeNewRefName } from "@d4research/shared/git";
 import { workspaceRelativeFilePath } from "@d4research/shared/path";
 import { toSortableTimestamp } from "@d4research/client-runtime/state/thread-sort";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -86,6 +86,16 @@ export function shouldShowEnvironmentIndicator(input: {
   return input.activeEnvironment !== null && !input.activeEnvironment.isPrimary;
 }
 
+/** Whether a new thread here may choose between Current checkout and New worktree. */
+export function offersWorkspaceModes(input: {
+  isScratchProject: boolean;
+  isGitRepo: boolean;
+  tracksGitRepositories: boolean;
+}): boolean {
+  // No project never has git, even while its status loads and isGitRepo still assumes it does.
+  return !input.isScratchProject && (input.isGitRepo || input.tracksGitRepositories);
+}
+
 export function shouldShowComposerContextStrip(input: {
   isDraftHeroState: boolean;
   persistInActiveThreads: boolean;
@@ -125,15 +135,6 @@ export function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m)
 /** Only a real pointer/keyboard choice may move a started thread to another workspace. */
 export function isExplicitWorkspaceModeSelectionReason(reason: string): boolean {
   return reason === "item-press" || reason === "list-navigation";
-}
-
-export function resolveCurrentCheckoutWorkspaceMetadata(
-  currentCheckoutBranch: string | null | undefined,
-): { readonly worktreePath: null; readonly branch?: string } {
-  return {
-    worktreePath: null,
-    ...(currentCheckoutBranch ? { branch: currentCheckoutBranch } : {}),
-  };
 }
 
 export const WORKTREE_SUBMODULES_LABELS: Record<WorktreeSubmodules, string> = {
@@ -206,7 +207,7 @@ export function resolvePreviousWorktreeLabel(
   resolve: MessageResolver = m,
 ): string {
   return seed.branch
-    ? resolve(msg("Previous worktree ({branch})", { branch: seed.branch }))
+    ? resolve(msg`Previous worktree (${{ branch: seed.branch }})`)
     : resolve(msg("Previous worktree"));
 }
 
@@ -247,13 +248,14 @@ export function resolveBranchToolbarValue(input: {
   envMode: EnvMode;
   activeWorktreePath: string | null;
   activeThreadBranch: string | null;
-  currentGitBranch: string | null;
+  /** `null` when the checkout has a detached HEAD, `undefined` until its status is known. */
+  currentGitBranch: string | null | undefined;
 }): string | null {
   const { envMode, activeWorktreePath, activeThreadBranch, currentGitBranch } = input;
   if (isIsolatedEnvMode(envMode) && !activeWorktreePath) {
-    return activeThreadBranch ?? currentGitBranch;
+    return activeThreadBranch ?? currentGitBranch ?? null;
   }
-  return currentGitBranch ?? activeThreadBranch;
+  return currentGitBranch === undefined ? activeThreadBranch : currentGitBranch;
 }
 
 export interface BranchHold {
@@ -319,8 +321,8 @@ export function resolveBranchTriggerLabel(
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
     // Only the server can determine a local branch's configured remote.
     return startFromOrigin && resolvedActiveBranchIsRemote === false
-      ? resolve(msg("From {branch} (remote)", { branch: resolvedActiveBranch }))
-      : resolve(msg("From {branch}", { branch: resolvedActiveBranch }));
+      ? resolve(msg`From ${{ branch: resolvedActiveBranch }} (remote)`)
+      : resolve(msg`From ${{ branch: resolvedActiveBranch }}`);
   }
   return resolvedActiveBranch;
 }
@@ -419,7 +421,8 @@ export function shouldIncludeBranchPickerItem(input: {
   createBranchItemValue: string | null;
   checkoutPullRequestItemValue: string | null;
 }): boolean {
-  const { itemValue, normalizedQuery, createBranchItemValue, checkoutPullRequestItemValue } = input;
+  const { itemValue, createBranchItemValue, checkoutPullRequestItemValue } = input;
+  const normalizedQuery = foldRefSearchText(input.normalizedQuery);
 
   if (normalizedQuery.length === 0) {
     return true;
@@ -433,7 +436,7 @@ export function shouldIncludeBranchPickerItem(input: {
     return true;
   }
 
-  const lowerItemValue = itemValue.toLowerCase();
+  const lowerItemValue = foldRefSearchText(itemValue);
   if (lowerItemValue.includes(normalizedQuery)) {
     return true;
   }

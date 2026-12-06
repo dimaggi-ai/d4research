@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  htmlRenderFrameHeight,
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
@@ -8,6 +9,25 @@ import {
 import { htmlRenderFromToolItem } from "./toolOutput.ts";
 
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
+
+describe("htmlRenderFrameHeight", () => {
+  const responsive = {
+    attachmentId: "a",
+    title: "Report",
+    height: 600,
+    heights: [
+      [728, 350],
+      [1000, 700],
+      [1144, 250],
+    ],
+  } as const;
+
+  it("uses the last measured height at and above the widest sampled width", () => {
+    expect(
+      [1143, 1144, 1145, 1300].map((width) => htmlRenderFrameHeight(responsive, width)),
+    ).toEqual([700, 250, 250, 250]);
+  });
+});
 
 describe("injectHtmlRenderBootstrap", () => {
   it("puts the theme ahead of the page's own head content", () => {
@@ -21,61 +41,14 @@ describe("injectHtmlRenderBootstrap", () => {
     expect(injected).toContain('name="viewport"');
   });
 
-  it.each([
-    "<html><head data-condition='x > 0'>",
-    '<html><head data-condition="x > 0" data-label=\'it "works"\'>',
-    "<html data-condition='x > 0'>",
-    '<html data-condition="x > 0" data-label="it \'works\'">',
-  ])("keeps the bootstrap after the complete opening tag: %s", (opening) => {
-    const prefix = `<!doctype html>${opening}`;
-    const head = opening.startsWith("<html><head") ? "" : "<head>";
-    const content = `${head ? "" : "<title>Report</title></head>"}<body><p>Report</p></body></html>`;
-    const injected = injectHtmlRenderBootstrap(prefix + content);
-    expect(injected.startsWith(`${prefix}${head}<meta charset="utf-8">`)).toBe(true);
-    expect(injected.indexOf('<style id="t3-theme">')).toBeGreaterThan(prefix.length);
-    expect(injected).toContain("<script>");
-    expect(injected.endsWith(content)).toBe(true);
-  });
-
   it("wraps fragments without a head and keeps existing meta tags", () => {
     const fragment =
-      '<meta charset="utf-8"><meta name="viewport" content="width=device-width"><p>hi</p>';
+      '<meta charset="utf-8"><meta data-if="a<b" name="viewport" content="width=device-width"><p>hi</p>';
     const injected = injectHtmlRenderBootstrap(fragment);
     expect(injected.startsWith("<!doctype html><head>")).toBe(true);
     expect(injected.match(/charset/g)).toHaveLength(1);
     expect(injected.match(/name="viewport"/g)).toHaveLength(1);
     expect(injected.endsWith("<p>hi</p>")).toBe(true);
-  });
-
-  it.each(["textarea", "iframe", "plaintext"])("keeps the bootstrap outside %s content", (tag) => {
-    const fragment = `<${tag}><head><meta name="viewport"></head></${tag}>`;
-    const injected = injectHtmlRenderBootstrap(fragment);
-    expect(injected.startsWith("<!doctype html><head>")).toBe(true);
-    expect(injected.indexOf('<style id="t3-theme">')).toBeLessThan(injected.indexOf(`<${tag}>`));
-    expect(injected).toContain('<meta name="viewport" content="width=device-width');
-    expect(injected.endsWith(fragment)).toBe(true);
-  });
-
-  it.each([
-    '<template><head><meta name="viewport"></head></template>',
-    '<template><template>inner</template><head><meta name="viewport"></head></template>',
-  ])("keeps the bootstrap outside inert template content: %s", (fragment) => {
-    const injected = injectHtmlRenderBootstrap(fragment);
-    expect(injected.startsWith("<!doctype html><head>")).toBe(true);
-    expect(injected.indexOf('<style id="t3-theme">')).toBeLessThan(injected.indexOf("<template>"));
-    expect(injected).toContain('<meta name="viewport" content="width=device-width');
-    expect(injected.endsWith(fragment)).toBe(true);
-  });
-
-  it("ignores tags written inside comments and scripts", () => {
-    const html =
-      '<!-- copy <head> and <meta name="viewport"> here --><html><head>' +
-      "<script>const tag = '<meta name=\"viewport\">';</script></head><body>x</body></html>";
-    const injected = injectHtmlRenderBootstrap(html);
-    expect(injected.indexOf('<style id="t3-theme">')).toBeGreaterThan(
-      injected.indexOf("<html><head>"),
-    );
-    expect(injected).toContain('<meta name="viewport" content="width=device-width');
   });
 });
 

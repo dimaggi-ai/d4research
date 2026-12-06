@@ -1,95 +1,102 @@
-# Running d4research in the Background
+# Running d4research in the background
 
-d4research can run as a user-level systemd service on Linux. The current source distribution uses
-the repository-owned unit and build artifacts described below.
+Run d4research as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
 
-This is a maintainer-managed deployment. From the d4research checkout:
+## Manage the service
 
-```bash
-T3CODE_DEPLOY_RESTART_MODE=build-only \
-T3CODE_DEPLOY_REQUIRE_VOICE=0 \
-bash scripts/deploy-local.sh --build-only
+Install the `d4research` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
 
-install -d ~/.local/share/d4research
-ln -sfn "$(pwd -P)" ~/.local/share/d4research/current
-install -Dm644 ops/systemd/d4research.service \
-  ~/.config/systemd/user/d4research.service
-systemctl --user daemon-reload
-systemctl --user enable --now d4research.service
+| Task                                    | Command                                                   |
+| --------------------------------------- | --------------------------------------------------------- |
+| Set up access from other devices        | `d4research up`                                                   |
+| Check how other devices reach it        | `d4research status`                                               |
+| Install and start (or repair)           | `d4research service install`                                      |
+| Check status and log path               | `d4research service status`                                       |
+| Update to a newer release               | `d4research update`                                               |
+| Restart                                 | `d4research service restart`                                      |
+| Stop and remove from startup            | `d4research service uninstall`                                    |
+| Remove service, launcher, and downloads | `d4research uninstall` (keeps `~/.t3/userdata` and `service.env`) |
+
+- Pairing codes are never written to logs; run `d4research pair` or `d4research up` on the host to connect a device.
+- `d4research update` asks before restarting (pass `--yes` in scripts). Pin a version with `d4research update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`.
+
+## Local network access
+
+New services bind to localhost only. Run `d4research up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `d4research up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`.
+
+## Configure the service environment
+
+Add `KEY=VALUE` entries to `service.env` in your T3 home directory (`~/.t3/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.
+
+```dotenv
+T3CODE_PORT=3773
+T3CODE_HOST=127.0.0.1
 ```
 
-Check the service and recent logs:
+- `PATH`, `T3CODE_HOME`, `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
+- Run `d4research service restart` after editing (and `chmod 600 ~/.t3/service.env` if it holds secrets).
 
-```bash
-systemctl --user status d4research.service
-journalctl --user -u d4research.service -n 100 --no-pager
+## Platform support
+
+- **Linux**: Requires systemd user services with lingering enabled so d4research starts at boot and survives logout.
+- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `d4research` path in `~/Library/LaunchAgents/ai.dimaggi.d4research.service.plist`.
+- **Windows**: Runs windowless via Task Scheduler (`t3code-<domain>-<user>`) while signed in and auto-restarts on exit. Lock the screen instead of signing out for unattended access.
+
+## Keep the server responsive under memory pressure (Linux)
+
+On Linux, agents run at lower priority than the server, but heavy memory use can still trigger the OOM killer. Run as your normal user:
+
+```sh
+d4research service protect
 ```
 
-Update an existing installation from its checkout with:
+It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `d4research service restart` for OOM-killer protection to take effect, or `d4research service protect --undo` to remove it.
 
-```bash
-bash scripts/deploy-local.sh
-```
+When the host is in trouble, the sidebar (or a pill at the bottom of the thread
+list on mobile) says so: **Low on memory** (this can happen before
+memory runs out), **Almost out of disk space** (where d4research keeps its data and
+worktrees), or **Machine overloaded** (work waiting for a CPU or for the disk).
+A machine that is merely busy shows nothing. With several machines in trouble,
+one notice covers them all. On Linux the warning names the agents using the most
+memory or CPU, and you can force stop one there to free the machine for the
+rest. Their threads also show a warning icon in the thread list.
 
-The deployment script builds first, then schedules a detached restart and waits for the web
-manifest and app root to become ready. Let active provider and terminal work finish before an
-update. The stable `~/.local/share/d4research/current` link keeps the unit independent of a
-developer-specific checkout path.
+You can hide the notice until the problem clears, for an hour, or until tomorrow
+(on mobile, swipe the pill away to hide it until the problem clears). Hiding
+lasts only on that device, and a different problem always shows. A notice hidden
+until the problem clears also shows again if the problem comes back later, or if
+no device was connected to that machine for a while. The thread warning icons
+stay. A machine running an older T3
+Code can't tell when a problem clears, so there only the timed choices are
+offered and a swipe hides the pill for an hour.
 
-Disable and remove the user unit with:
+## Troubleshooting
 
-```bash
-systemctl --user disable --now d4research.service
-rm ~/.config/systemd/user/d4research.service
-systemctl --user daemon-reload
-```
+Run `d4research service status` on the host to see the log path and health checks:
 
-This does not delete the checkout or its d4research state. Back up the configured T3 home before
-removing local data. The background service currently requires Linux with systemd.
-
-Detailed readiness, voice-service, and worker-log behavior is in
-[Local Deployment](../operations/local-deployment.md).
+| Status                                 | Fix                                                                                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linger-disabled`                      | Run `sudo loginctl enable-linger "$(id -un)"` (or `ssh -t your-server '...'`), then retry setup as your normal user. Never run d4research as root. |
+| `linger-unavailable`                   | Check `loginctl show-user "$(id -un)" --property=Linger` and verify `systemd-logind`.                                                           |
+| `user-manager-unavailable`             | Run `systemctl --user status` in a login session to verify systemd user support.                                                                |
+| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status d4research.service`, then run `d4research service install`.                                                      |
+| `restart-pending`                      | Run `d4research service restart` to switch to the newly installed version.                                                                              |
 
 ## Reclaim database space
 
-d4research removes superseded internal history on its own while it runs; your
-conversations are kept. Databases created before this shrank automatically
-still hold the freed space on disk until a one-time offline repair returns it
-and turns on automatic shrinking. Settings > Maintenance (web and desktop) or
-Settings > Maintenance (mobile) suggests the repair when at least 1 GiB can be
-reclaimed.
+d4research automatically prunes old internal history while keeping conversations. Older databases that still hold freed space show a **Reclaim** button in **Settings → Maintenance** when at least 1 GiB is reclaimable (pauses the server/agents during repair).
 
-When the desktop app or the background service runs d4research on that machine,
-select **Reclaim** in Settings on web or desktop. d4research checks for free disk
-space, then stops, repairs the database, and starts again. It is offline while
-the repair runs, and running agents stop. If the repair fails, Settings shows
-why.
+For manually started servers (or CLI use), stop any hand-started server or desktop app and run:
 
-In other cases, such as a server you started by hand, run `d4research doctor` on the
-machine that hosts the environment. It reports the database size and the
-space it can reclaim, then asks which repairs to run;
-pass `--fix` to run the recommended ones without a prompt (for scripts), or
-`--dry-run` to only report. An installed background service for the same data
-directory is stopped for the repair and started again afterwards, also when
-the repair fails. Quit a server you started by hand, or the desktop app, first:
-the repair refuses to touch a database that is in use, and names the server
-process that holds it when it can tell. While the repair runs, a server started
-for the same data directory, for example by a desktop app connecting over SSH,
-is refused until the repair ends. Use `--base-dir` for a different data
-directory.
+```sh
+d4research doctor          # Interactive repair (auto-stops/restarts a background service)
+d4research doctor --dry-run
+d4research doctor --fix    # Non-interactive recommended repairs
+```
 
-The repair's time grows with the size of the whole database, not only the
-space it reclaims, and can exceed an hour on a large database or a slow disk;
-`d4research doctor` shows each step as it runs. It rebuilds the database through a
-temporary copy, so it needs free space of about twice the data still in use
-(the database size minus the reclaimable space): once in the system temporary
-directory (on Linux and macOS, `TMPDIR`, or `/var/tmp` when it is not set) and
-once next to the database for its write-ahead log.
+- Needs free disk space of ~2× active data size (in `TMPDIR`/`/var/tmp` and beside the database). Large databases can take over an hour.
+- `d4research doctor` optionally offers to remove the legacy pre-0.1.0 `state.sqlite` backup only when all active projects and threads exist in the current database (`--fix` never deletes it automatically).
 
-If your environment still has its previous database (`state.sqlite`) next to
-the current one, that file remains available for rollback. `d4research doctor` offers to
-delete it, but never selects that repair for you and `--fix` skips it: once it
-is gone, a release that uses the previous database starts with no threads or settings. It does
-not offer to delete it while any project or thread you have not deleted is
-missing from the current database, so the old file stays available for
-recovery.
+## Repository-owned deployment
+
+A checkout can also run from the repository-owned unit `ops/systemd/d4research.service` and be updated with `bash scripts/deploy-local.sh`. That path is for maintainers; setup, readiness checks, and logs are in [Local Deployment](../operations/local-deployment.md).

@@ -50,6 +50,22 @@ describe("mergeServers", () => {
     });
   });
 
+  it.each(["127.0.0.1"])(
+    "matches configured loopback alias %s to a live localhost server",
+    (host) => {
+      const result = mergeServers({
+        scanner: [
+          scannerServer({ requestedUrl: `http://localhost:5173/dashboard?mode=test#results` }),
+        ],
+        configuredUrls: [`http://${host}:5173/dashboard?mode=test#results`],
+        recentlySeenUrls: [],
+      });
+      expect(result).toHaveLength(1);
+      expect(result[0]?.source).toBe("configured");
+      expect(result[0]?.requestedUrl).toBe("http://localhost:5173/dashboard?mode=test#results");
+    },
+  );
+
   it("keeps configured entries that the scanner doesn't see, with listening=false", () => {
     const result = mergeServers({
       scanner: [],

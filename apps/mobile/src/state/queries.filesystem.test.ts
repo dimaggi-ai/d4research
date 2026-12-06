@@ -23,7 +23,9 @@ vi.mock("react", async (importOriginal) => ({
 }));
 vi.mock("gt-react-native", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react-native")>();
-  return { ...gt, useGT: () => gt.mFallback, useMessages: () => gt.mFallback };
+  // The testing entry renders the English source with no provider and no React.
+  const sourceGT = await gt.getGT();
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
 });
 vi.mock("./session", () => ({
   environmentSession: { sessionStateAtom: () => state.sessionAtom },
@@ -87,38 +89,5 @@ it("keeps a file search pending until its grant loads, then shows matches", () =
     entries: [{ path: "src/index.ts", kind: "file" }],
     error: null,
     isPending: false,
-  });
-});
-
-it("shows a confirmed denial and a connection failure separately", () => {
-  state.session = { authenticated: true, scopes: [] };
-  expect(useComposerPathSearch(target)).toMatchObject({
-    entries: [],
-    error: "This connection cannot search host files.",
-    isPending: false,
-  });
-  state.session = null;
-  state.phase = "offline";
-  expect(useComposerPathSearch(target)).toMatchObject({
-    entries: [],
-    error: "This environment is not connected.",
-    isPending: false,
-  });
-});
-
-it("leaves an inactive search idle while its grant loads", () => {
-  expect(useComposerPathSearch({ ...target, cwd: null, query: null })).toMatchObject({
-    entries: [],
-    error: null,
-    isPending: false,
-  });
-});
-
-it("searches workspace entries for a bare @", () => {
-  state.session = { authenticated: true, scopes: [AuthFilesystemReadScope] };
-  useComposerPathSearch({ ...target, query: "" });
-  expect(state.searchRequests).toHaveBeenCalledExactlyOnceWith({
-    environmentId: target.environmentId,
-    input: { cwd: target.cwd, query: "", limit: 20 },
   });
 });

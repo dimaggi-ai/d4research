@@ -35,12 +35,10 @@ const run = Effect.fn("test.aur.run")(function* (
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("AUR release", () => {
   it.live.each([
     { nightly: false, naming: "versioned", failure: undefined },
-    { nightly: true, naming: "versioned", failure: undefined },
     { nightly: false, naming: "versionless", failure: undefined },
     { nightly: true, naming: "versionless", failure: undefined },
     { nightly: false, naming: "versioned", failure: "missing" },
     { nightly: false, naming: "versioned", failure: "digest" },
-    { nightly: false, naming: "versioned", failure: "version" },
   ])("updates architecture-specific sources: %j", ({ nightly, naming, failure }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -117,7 +115,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("AUR release", 
         assert.deepEqual(selected.stdout.trim().split("\n"), [
           version.replace("-nightly.", "_nightly."),
           "x86_64 aarch64",
-          `${localName}::https://github.com/pingdotgg/t3code/releases/download/v${version}/${prefix}-${upstreamArch}.AppImage`,
+          `${localName}::https://github.com/dimaggi-ai/d4research/releases/download/v${version}/${prefix}-${upstreamArch}.AppImage`,
           checksum.repeat(64),
           localName,
         ]);

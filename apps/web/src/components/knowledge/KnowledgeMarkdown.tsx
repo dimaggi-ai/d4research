@@ -1,8 +1,11 @@
 import type { EnvironmentId } from "@d4research/contracts";
 import { useState } from "react";
-import { KNOWLEDGE_REMARK_PLUGINS } from "./markdownPolicy";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
+import type { MarkdownExtensions } from "~/markdown/wordsHast";
+
+// Knowledge content must not trigger image or link requests while a reader reviews it.
+const KNOWLEDGE_MARKDOWN_EXTENSIONS: MarkdownExtensions = { inert: true };
 
 export function KnowledgeMarkdown({
   text,
@@ -56,7 +59,7 @@ export function KnowledgeMarkdown({
             cwd={undefined}
             environmentId={environmentId}
             parseRawHtml={false}
-            extraRemarkPlugins={KNOWLEDGE_REMARK_PLUGINS}
+            extensions={KNOWLEDGE_MARKDOWN_EXTENSIONS}
           />
         )}
       </div>

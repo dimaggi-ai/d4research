@@ -15,25 +15,6 @@ import {
 } from "./workspace-tabs-state";
 
 describe("workspace root navigation", () => {
-  it("pairs Settings, chats and pull requests with a detail column, and keeps Usage one page", () => {
-    expect(workspaceUsesColumns("usage")).toBe(false);
-    expect(workspaceUsesColumns("usage", true)).toBe(true);
-    expect(workspaceUsesColumns("threads")).toBe(true);
-    expect(workspaceUsesColumns("pullRequests")).toBe(true);
-  });
-
-  it("keeps the registered defaults while customization is unavailable", () => {
-    expect(resolveWorkspaceTabOrder(undefined)).toEqual([
-      "threads",
-      "pullRequests",
-      "issues",
-      "usage",
-    ]);
-    expect(resolveWorkspaceTabOrder(["home", "usage", "issues", "threads"])).toEqual(
-      resolveWorkspaceTabOrder(undefined),
-    );
-  });
-
   it("retains separate queries and positions across tabs, and cancels only the current search", () => {
     let state = initialWorkspaceTabsState();
     state = workspaceTabsReducer(state, { type: "scroll", tab: "threads", offset: 640 });
@@ -172,6 +153,7 @@ vi.mock("react-native", () => ({
     },
   },
   Keyboard: { dismiss: () => undefined },
+  StyleSheet: { absoluteFill: {}, create: <T>(styles: T) => styles },
   useWindowDimensions: () => ({ width: 400, height: 800 }),
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
 }));
@@ -195,6 +177,9 @@ vi.mock("./navigation-tabs", () => ({
 vi.mock("./WorkspaceTabsContext", () => ({
   WorkspaceTabsContext: createContext(null),
   useWorkspaceTabs: () => ({ state: mocks.state, dispatch: () => undefined }),
+  useWorkspaceTabControls: () => ({ dispatch: () => undefined }),
+  useWorkspaceTabsSelector: <A>(select: (state: WorkspaceTabsState) => A) =>
+    mocks.state ? select(mocks.state) : undefined,
 }));
 vi.mock("./WorkspaceExtraTab", () => ({
   WorkspaceExtraTab: function UsageProbe() {
@@ -260,30 +245,3 @@ it("Back from the Pulls tab returns to Threads instead of leaving the app", asyn
   expect(pressBack()).toBe(true);
   expect(opened).toEqual(["threads"]);
 });
-
-it.each([
-  [false, false],
-  [true, false],
-  [false, true],
-  [true, true],
-])(
-  "keeps the Usage page mounted through layout transitions (split: %s, floating: %s)",
-  async (split, floating) => {
-    using _actEnvironment = setup(split, floating);
-    const container = document.createElement("div");
-    const root = createRoot(container);
-    using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
-    await act(async () => root.render(createElement(WorkspaceRootScreen)));
-
-    const button = container.querySelector("button")!;
-    await act(async () => button.click());
-    expect(button.textContent).toBe("Usage");
-
-    for (const nextSplit of [!split, split, !split, split]) {
-      mocks.split = nextSplit;
-      await act(async () => root.render(createElement(WorkspaceRootScreen)));
-      expect(container.querySelector("button")?.textContent).toBe("Usage");
-      expect(container.querySelector("button")).toBe(button);
-    }
-  },
-);

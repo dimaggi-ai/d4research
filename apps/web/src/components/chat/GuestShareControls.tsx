@@ -12,9 +12,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useQuietThreadProjection } from "~/state/entities";
 import { serverEnvironment } from "~/state/server";
-
 import { useAtomCommand } from "~/state/use-atom-command";
-
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -26,7 +24,6 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
-
 import { guestShareDialogThreadAtom } from "./guestShareDialogState";
 
 function useThreadGuestShare(threadRef: ScopedThreadRef | null): ThreadGuestShare | null {
@@ -92,7 +89,7 @@ function GuestShareDialog({
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt("Could not create a guest link."),
+      message: error instanceof Error ? error.message : gt`Could not create a guest link.`,
     });
   };
 
@@ -120,20 +117,20 @@ function GuestShareDialog({
             <div className="flex items-center gap-2">
               <Input
                 readOnly
-                aria-label={gt("Guest link")}
+                aria-label={gt`Guest link`}
                 value={state.url}
                 onFocus={(event) => event.currentTarget.select()}
               />
               <Button size="sm" variant="outline" onClick={() => copyToClipboard(state.url)}>
                 {isCopied ? <CheckIcon /> : <CopyIcon />}
-                {isCopied ? gt("Copied") : gt("Copy", { $context: "verb, copy the link" })}
+                {isCopied ? gt`Copied` : gt({ context: "verb, copy the link" })`Copy`}
               </Button>
             </div>
           ) : (
             <p className="text-muted-foreground text-sm">
               {activeShare !== null
-                ? gt("A new link ends the current one.")
-                : gt("The link works once and expires in 24 hours.")}
+                ? gt`A new link ends the current one.`
+                : gt`The link works once and expires in 24 hours.`}
             </p>
           )}
           {state.status === "failed" ? (
@@ -162,7 +159,7 @@ function GuestShareDialog({
                 onClick={() => void create()}
                 disabled={!canCreate || state.status === "creating"}
               >
-                {state.status === "creating" ? gt("Creating...") : gt("Create link")}
+                {state.status === "creating" ? gt`Creating...` : gt`Create link`}
               </Button>
             </>
           )}

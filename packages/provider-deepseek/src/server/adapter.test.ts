@@ -300,7 +300,6 @@ describe("local DeepSeek adapter", () => {
       const fresh = yield* test.runtime.ensureThread({ ...input, forceNewNativeThread: true });
       assert.equal(fresh.id, test.providerThread.id);
       const snapshot = yield* test.runtime.readThreadSnapshot({ providerThread: fresh });
-      assert.deepStrictEqual(snapshot.providerTurns, []);
       assert.deepStrictEqual(snapshot.messages, []);
       assert.equal(fresh.firstRunOrdinal, null);
       assert.equal(fresh.lastRunOrdinal, null);
@@ -538,6 +537,19 @@ const mcpService = (present = true) =>
     recordHtmlRender: () => Effect.void,
     takeHtmlRender: () => Effect.undefined,
     read: () => Effect.succeed(present ? niaRegistration : undefined),
+    toolResultEpoch: () => Effect.succeed(0),
+    recordToolResult: () => Effect.void,
+    takeToolResult: () => Effect.undefined,
+    clearToolResults: () => Effect.void,
+    recordApprovalRequest: () => Effect.die("unused"),
+    findApprovalRequest: () => Effect.undefined,
+    forgetApprovalRequest: () => Effect.void,
+    showsApprovalRequests: () => Effect.void,
+    recoversToolResultImages: () => Effect.void,
+    areToolResultImagesRecovered: () => Effect.succeed(false),
+    areApprovalRequestsShown: () => Effect.succeed(false),
+    answerApprovalRequests: () => Effect.void,
+    takeApprovalRequest: () => Effect.undefined,
   });
 const sse = (toolCall: boolean) =>
   new Response(

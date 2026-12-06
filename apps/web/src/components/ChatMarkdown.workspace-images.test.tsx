@@ -81,6 +81,7 @@ function renderFilePreview(cwd: string, relativePath: string): string {
       relativePath={relativePath}
       text="![diagram](images/diagram.png)"
       threadRef={threadRef}
+      workspaceMutationId={null}
     />,
   );
 }
@@ -197,7 +198,6 @@ describe("ChatMarkdown workspace images", () => {
         "![reference][shot]",
         String.raw`[shot]: C:\Users\shawn\.t3\workspace-image.svg`,
         String.raw`[settings](C:\Users\shawn\.claude\settings.json)`,
-        String.raw`![unc](\\wsl.localhost\Ubuntu\.t3\workspace-image.svg)`,
       ].join("\n\n"),
     );
 
@@ -205,7 +205,7 @@ describe("ChatMarkdown workspace images", () => {
       {
         _tag: "media-file",
         threadId: threadRef.threadId,
-        path: String.raw`C:\Users\shawn\.t3\_build\workspace-image.svg`,
+        path: "C:/Users/shawn/.t3/_build/workspace-image.svg",
       },
       {
         _tag: "media-file",
@@ -214,7 +214,6 @@ describe("ChatMarkdown workspace images", () => {
       },
     ]);
     expect(html).toContain('href="C:/Users/shawn/.claude/settings.json"');
-    expect(html).toContain("Image unavailable");
   });
 
   it("still decodes character references in Windows image paths", () => {

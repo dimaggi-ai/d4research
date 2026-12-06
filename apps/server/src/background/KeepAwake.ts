@@ -14,6 +14,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as HostProcess from "@d4research/shared/HostProcess";
 
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
+import { windowsPowerShellPath } from "@d4research/shared/windowsSystem";
 import { forkParked } from "../serverActivation.ts";
 import * as Settings from "../serverSettings.ts";
 
@@ -31,6 +32,7 @@ function inhibitorCommand(
   platform: NodeJS.Platform,
   serverPid: number,
   isWsl: boolean,
+  env: NodeJS.ProcessEnv,
 ):
   | {
       readonly command: string;
@@ -77,7 +79,7 @@ function inhibitorCommand(
       };
     case "win32":
       return {
-        command: "powershell.exe",
+        command: windowsPowerShellPath(env),
         args: [
           "-NoProfile",
           "-NonInteractive",
@@ -145,7 +147,7 @@ export const layer = Layer.effectDiscard(
         Effect.map((release) => release.toLowerCase().includes("microsoft")),
         Effect.orElseSucceed(() => false),
       ));
-    const command = inhibitorCommand(platform, process.pid, isWsl);
+    const command = inhibitorCommand(platform, process.pid, isWsl, yield* HostProcess.Environment);
     if (command === undefined) return;
     const settings = yield* Settings.ServerSettingsService;
     const events = yield* OrchestrationEventStore.OrchestrationEventStore;

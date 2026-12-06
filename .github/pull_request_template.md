@@ -30,8 +30,10 @@ For a feature, explain how it meets CONTRIBUTING.md's vouched-contributor except
 - [ ] Editorial review passed for changed reader-facing prose, or this is a code-only change
 
 <!-- Describe the focused tests or manual checks you ran and the observed results
-for the changed behavior. State anything you could not check. "Tests pass" alone
-is insufficient. Broad repo-wide checks are not required.
+for the changed behavior. Ephemeral repro output or before/after captures satisfy
+verification when a narrow fix does not warrant a permanent CI test ("Tests kept: none"
+is fine). State anything you could not check. "Tests pass" alone is insufficient;
+broad repo-wide checks are not required.
 
 For UI changes, include clear before/after screenshots. Include a short recording
 when motion, timing, transitions, or interaction details are needed to demonstrate

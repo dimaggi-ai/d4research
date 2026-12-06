@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react-native";
-import { RequestActionButton } from "./RequestActionButton";
+import { Button } from "../../components/ui/Button";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -21,7 +21,7 @@ export function ThreadCreationFailedCard(props: {
         <T>Your prompt was kept in the project draft.</T>
       </Text>
       <View className="flex-row">
-        <RequestActionButton label={gt("Edit task")} onPress={props.onEditTask} />
+        <Button label={gt`Edit task`} tone="primary" onPress={props.onEditTask} />
       </View>
     </View>
   );

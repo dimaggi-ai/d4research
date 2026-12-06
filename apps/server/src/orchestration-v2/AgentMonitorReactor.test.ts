@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The APNs integration case generates a key and serves HTTP/2 on loopback.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
+import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -49,7 +50,10 @@ const database = SqlitePersistence.layerMemory;
 const stores = Layer.mergeAll(
   database,
   EventStore.layer.pipe(Layer.provide(database)),
-  ProjectionStore.layer.pipe(Layer.provide(database)),
+  ProjectionStore.layer.pipe(
+    Layer.provide(NodePlatformCrypto.layerDigest),
+    Layer.provide(database),
+  ),
 );
 const services = Layer.mergeAll(
   stores,

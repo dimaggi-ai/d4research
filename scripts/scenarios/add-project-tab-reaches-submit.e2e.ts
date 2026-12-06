@@ -9,9 +9,10 @@ test(
     await t3.project("demo");
     await t3.open();
 
-    await screen.getByRole("button", "Add project").tap();
+    await screen.getByRole("combobox", "Projects").tap();
+    await screen.getByRole("option", "Add project").tap();
     await screen.getByText("Git URL").tap();
-    await screen.getByRole("combobox").fill("https://github.com/pingdotgg/t3code.git");
+    await screen.getByRole("combobox").fill("https://github.com/dimaggi-ai/d4research.git");
     const submit = screen.getByRole("button", "Continue (Enter)");
     await expect(submit).toBeEnabled();
 

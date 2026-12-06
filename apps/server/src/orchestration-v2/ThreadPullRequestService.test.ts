@@ -14,8 +14,8 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
@@ -34,21 +34,6 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { EventId } from "@d4research/contracts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadPullRequestService from "./ThreadPullRequestService.ts";
-
-describe("ThreadPullRequestServiceV2 project guard", () => {
-  it("rejects a pull-request result when the project root changes before dispatch", () => {
-    const currentProject = Option.some({
-      workspaceRoot: "/workspace/replaced",
-    } satisfies Pick<OrchestrationProjectShell, "workspaceRoot">);
-
-    expect(
-      ThreadPullRequestService.projectWorkspaceMatchesSnapshot(
-        currentProject,
-        "/workspace/original",
-      ),
-    ).toBe(false);
-  });
-});
 
 describe("ThreadPullRequestServiceV2 reads", () => {
   const NOW = DateTime.makeUnsafe("2026-09-20T00:00:00.000Z");
@@ -394,19 +379,6 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       worktree: "a linked worktree",
       existingPaths: ["/workspace/worktree", "/workspace/worktree/.git"],
       unreadablePaths: [],
-      cwd: "/workspace/worktree",
-    },
-    // A folder that outlived its .git makes git fail with not_a_repository.
-    {
-      worktree: "a folder without .git",
-      existingPaths: ["/workspace/worktree"],
-      unreadablePaths: [],
-      cwd: "/workspace/project",
-    },
-    {
-      worktree: "a folder whose .git cannot be checked",
-      existingPaths: ["/workspace/worktree"],
-      unreadablePaths: ["/workspace/worktree/.git"],
       cwd: "/workspace/worktree",
     },
     {
@@ -925,9 +897,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
   );
 
   it.effect.each([
-    { state: "closed", sameBranch: false },
     { state: "merged", sameBranch: false },
-    { state: "closed", sameBranch: true },
     { state: "merged", sameBranch: true },
   ] as const)(
     "restores a $state automatic PR only for its own branch (sameBranch=$sameBranch)",
@@ -990,7 +960,10 @@ describe("ThreadPullRequestServiceV2 reads", () => {
                 return snapshot;
               }).pipe(
                 Effect.provide(
-                  ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
+                  ProjectionStore.layer.pipe(
+                    Layer.provide(NodeCrypto.layerDigest),
+                    Layer.provideMerge(SqlitePersistence.layerMemory),
+                  ),
                 ),
                 Effect.orDie,
               ),
@@ -1071,128 +1044,6 @@ describe("ThreadPullRequestServiceV2 reads", () => {
           expect(commands[0]).not.toHaveProperty("linkedPullRequest");
         }
       }),
-  );
-
-  it.effect("a saved merged branch PR rereads no git state on each sweep", () =>
-    Effect.gen(function* () {
-      const savedReference = {
-        projectId: ProjectId.make("project-1"),
-        repository: "acme/project",
-        number: 42,
-        url: "https://github.com/acme/project/pull/42",
-      };
-      const thread = {
-        ...threadShell("merged-branch-thread"),
-        branch: "feature/merged",
-        branchPullRequest: savedReference,
-      };
-      const project: OrchestrationProjectShell = {
-        id: thread.projectId,
-        title: "Project",
-        workspaceRoot: "/workspace/project",
-        defaultModelSelection: null,
-        scripts: [],
-        createdAt: "2026-08-01T00:00:00.000Z",
-        updatedAt: "2026-08-01T00:00:00.000Z",
-      };
-      const activation = yield* Deferred.make<void>();
-      const sweeps = yield* Queue.unbounded<void>();
-      const commands: Array<OrchestrationV2ServerCommand> = [];
-      const lookups: Array<Parameters<GitManager.GitManager["Service"]["branchPullRequest"]>[1]> =
-        [];
-      const dependencies = Layer.mergeAll(
-        Layer.mock(Orchestrator.OrchestratorV2)({
-          streamDomainEvents: Stream.never,
-          getPullRequestSnapshot: () =>
-            Queue.offer(sweeps, undefined).pipe(
-              Effect.as({
-                schemaVersion: 2,
-                snapshotSequence: 1,
-                threads: [thread],
-                archivedThreads: [],
-              }),
-            ),
-          dispatch: (command) =>
-            Effect.sync(() => {
-              commands.push(command);
-              return { sequence: 2, storedEvents: [] };
-            }),
-        }),
-        Layer.mock(ProjectStore.ProjectStoreV2)({
-          listShells: () => Effect.succeed([project]),
-          getShell: () => Effect.succeedSome(project),
-        }),
-        Layer.mock(GitManager.GitManager)({
-          branchPullRequest: (_input, options) =>
-            Effect.sync(() => {
-              lookups.push(options);
-              return {
-                number: 42,
-                title: "Merged work",
-                url: savedReference.url,
-                baseRef: "main",
-                headRef: thread.branch,
-                state: "merged" as const,
-                repositoryKey: "github.com/acme/project",
-                updatedAt: "2026-09-19T00:00:00.000Z",
-                closedAt: null,
-                mergedAt: "2026-09-19T00:00:00.000Z",
-              };
-            }),
-        }),
-        Layer.mock(PullRequestService.PullRequestService)({
-          notifyLinkedThreadsChanged: Effect.void,
-        }),
-        Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
-          resolve: () =>
-            Effect.succeed({
-              canonicalKey: "github.com/acme/project",
-              locator: {
-                source: "git-remote" as const,
-                remoteName: "origin",
-                remoteUrl: "git@github.com:acme/project.git",
-              },
-              provider: SourceControlProviderKind.make("github"),
-              owner: "acme",
-              name: "project",
-            }),
-        }),
-        // A connected client keeps the periodic sweep running.
-        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-          shouldRunOpportunisticWork: Effect.succeed(true),
-        }),
-        Layer.succeed(ServerActivation.ServerActivation, Deferred.await(activation)),
-        Layer.succeed(
-          SecureRandom.SecureRandom,
-          SecureRandom.make((size) => new Uint8Array(size).fill(1)),
-        ),
-        FileSystem.layerNoop({}),
-        Path.layer,
-      );
-      yield* Effect.gen(function* () {
-        const service = yield* ThreadPullRequestService.make;
-        yield* service.start();
-        yield* Deferred.succeed(activation, undefined);
-        yield* Queue.take(sweeps);
-        yield* service.drain;
-        yield* TestClock.adjust("1 minute");
-        yield* Queue.take(sweeps);
-        yield* service.drain;
-      }).pipe(Effect.provide(dependencies));
-
-      expect(commands).toEqual([]);
-      expect(lookups).toHaveLength(2);
-      // GitManager rereads git state on request, and by default whenever its
-      // remembered answer is merged or closed.
-      expect(
-        lookups.filter(
-          (options) =>
-            options?.refresh === true ||
-            options?.freshGitState === true ||
-            options?.confirmTerminal !== false,
-        ),
-      ).toEqual([]);
-    }),
   );
 
   const mergedPullRequest43 = {

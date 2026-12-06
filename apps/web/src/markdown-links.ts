@@ -1,5 +1,8 @@
 import { isLocalEditorFileUrl } from "@d4research/contracts";
-import { resolveMarkdownFileLink } from "@d4research/shared/markdownLinks";
+import {
+  parseMarkdownFileLink,
+  resolveMarkdownFileLink,
+} from "@d4research/shared/markdownLinks";
 import { formatWorkspaceRelativePath } from "./filePathDisplay";
 import {
   isTerminalLinkActivation,
@@ -156,7 +159,11 @@ export function rewriteMarkdownFileUriHref(href: string | undefined): string | n
   const normalizedHref = normalizeMarkdownLinkDestination(href);
   const target = parseFileUrlHref(normalizedHref, { decodePath: false });
   if (!target) return null;
-  return `${target.path}${target.hash}`;
+  const rewritten = `${target.path}${target.hash}`;
+  // Only the scheme marks some host paths, like `/nix/store/x/bin/tool`, as files.
+  return parseMarkdownFileLink(rewritten) || !parseMarkdownFileLink(normalizedHref)
+    ? rewritten
+    : normalizedHref;
 }
 
 function looksLikePosixFilesystemPath(path: string): boolean {
@@ -395,10 +402,40 @@ export function isLocalEditorFileHref(href: string): boolean {
   }
 }
 
+// Every message resolves its links and code spans more than once while rendering.
+const MAX_MEMOIZED = 4_000;
+const inlineCodeMetas = new Map<string, MarkdownFileLinkMeta | null>();
+const linkMetas = new Map<string, MarkdownFileLinkMeta | null>();
+
+function memoized(
+  store: Map<string, MarkdownFileLinkMeta | null>,
+  key: string,
+  resolve: () => MarkdownFileLinkMeta | null,
+): MarkdownFileLinkMeta | null {
+  const known = store.get(key);
+  if (known !== undefined) return known;
+  if (store.size >= MAX_MEMOIZED) store.clear();
+  const meta = resolve();
+  store.set(key, meta);
+  return meta;
+}
+
 export function resolveInlineCodeFileLinkMeta(
   codeText: string,
   cwd?: string,
   workspaceRoot: string | undefined = cwd,
+): MarkdownFileLinkMeta | null {
+  return memoized(
+    inlineCodeMetas,
+    `${cwd ?? ""}\u0000${workspaceRoot ?? ""}\u0000${codeText}`,
+    () => resolveInlineCodeFileLinkMetaUncached(codeText, cwd, workspaceRoot),
+  );
+}
+
+function resolveInlineCodeFileLinkMetaUncached(
+  codeText: string,
+  cwd: string | undefined,
+  workspaceRoot: string | undefined,
 ): MarkdownFileLinkMeta | null {
   const trimmed = codeText.trim();
   if (trimmed.length === 0 || INLINE_CODE_DISQUALIFIER_PATTERN.test(trimmed)) return null;
@@ -587,6 +624,19 @@ export function resolveMarkdownFileLinkMeta(
   href: string | undefined,
   cwd?: string,
   alternateDirectory: string | undefined = cwd,
+): MarkdownFileLinkMeta | null {
+  if (href === undefined) return null;
+  return memoized(
+    linkMetas,
+    `${cwd ?? ""}\u0000${alternateDirectory ?? ""}\u0000${href}`,
+    () => resolveMarkdownFileLinkMetaUncached(href, cwd, alternateDirectory),
+  );
+}
+
+function resolveMarkdownFileLinkMetaUncached(
+  href: string | undefined,
+  cwd: string | undefined,
+  alternateDirectory: string | undefined,
 ): MarkdownFileLinkMeta | null {
   const { baseDir, workspaceRoot } = resolveMarkdownLinkDirectories(cwd, alternateDirectory);
   const resolved = resolveMarkdownFileLink(href, workspaceRoot, baseDir);

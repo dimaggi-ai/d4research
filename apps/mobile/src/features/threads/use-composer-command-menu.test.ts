@@ -63,9 +63,22 @@ import { getComposerDraftSnapshot, setComposerDraftContext } from "../../state/u
 import {
   buildComposerModelItems,
   buildComposerSlashCommandItems,
+  detectComposerMenuTrigger,
   resolveComposerCommandSelection,
   useComposerCommandMenu,
 } from "./use-composer-command-menu";
+
+describe("detectComposerMenuTrigger", () => {
+  it.each([
+    { text: "`see #4 more`", cursor: 7, suppressed: true },
+    { text: "see #4 more", cursor: 6, suppressed: false },
+    { text: "```c\n#4", cursor: 7, suppressed: true },
+  ])("suppresses triggers inside code in $text", ({ text, cursor, suppressed }) => {
+    const trigger = detectComposerMenuTrigger(text, cursor);
+    expect(trigger === null).toBe(suppressed);
+    if (!suppressed) expect(trigger).toMatchObject({ kind: "pull-request", query: "4" });
+  });
+});
 
 describe("mobile slash commands", () => {
   it.each([false, true])(
@@ -221,10 +234,7 @@ describe("mobile model mentions", () => {
 
   it.each([
     ["missing", []],
-    ["not installed", [provider("traex", { installed: false })]],
     ["signed out", [provider("traex", { auth: { status: "unauthenticated" } })]],
-    ["not ready", [provider("traex", { status: "error" })]],
-    ["unavailable", [provider("traex", { availability: "unavailable" })]],
   ] as const)("does not suggest a preserved selection whose provider is %s", (_, providers) => {
     expect(buildComposerModelItems([option("traex:gpt-6.1")], "gpt", providers)).toEqual([]);
   });

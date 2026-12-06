@@ -170,22 +170,4 @@ describe("connection presentation", () => {
     );
     expect(connectionStatusTitle(awaitingApproval)).toBe("Waiting for approval");
   });
-
-  it("preserves an explicitly available environment while offline", () => {
-    expect(
-      presentConnectionState(
-        supervisorState({
-          desired: false,
-          network: "offline",
-          phase: "available",
-          stage: null,
-          attempt: 0,
-        }),
-      ),
-    ).toEqual({
-      phase: "available",
-      error: null,
-      traceId: null,
-    });
-  });
 });

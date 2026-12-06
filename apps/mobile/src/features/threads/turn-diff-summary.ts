@@ -4,7 +4,7 @@ import {
   threadFeedRunIsUnsettled,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
-} from "../../lib/threadActivity";
+} from "@d4research/client-runtime/work-log/thread-feed";
 
 export interface TurnDiffSummary {
   readonly checkpointTurnCount: number;

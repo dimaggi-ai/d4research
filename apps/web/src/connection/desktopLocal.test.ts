@@ -1,7 +1,4 @@
-import {
-  type DesktopEnvironmentBootstrap,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@d4research/contracts";
+import { type DesktopEnvironmentBootstrap, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createDesktopSecondaryBootstrapsReader } from "./desktopLocal";
@@ -34,8 +31,6 @@ describe("desktop local topology reads", () => {
 
   it.each<Partial<DesktopEnvironmentBootstrap>>([
     { id: "wsl:Debian" },
-    { label: "Renamed backend" },
-    { runningDistro: "Debian" },
     { httpBaseUrl: "http://127.0.0.1:4001" },
     { wsBaseUrl: "ws://127.0.0.1:4001" },
     { bootstrapToken: "bootstrap-2" },

@@ -145,7 +145,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   useAtomValue: (value: string) =>
     value === "preferences"
       ? { _tag: "Success", value: { toolCallVisibility: "showAll" } }
-      : value === "older-settled"
+      : value === "older-settled" || value === "thread-row-permissions"
         ? new Map()
         : value === "list-environments"
           ? {
@@ -153,6 +153,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
               machineByEnvironmentId: new Map(),
               settlementEnvironmentIds: new Set(),
               snoozeEnvironmentIds: new Set(),
+              snoozePresetsByEnvironmentId: new Map(),
               pinningEnvironmentIds: new Set(),
               autoSettleOptOutEnvironmentIds: new Set(),
               pinReorderEnvironmentIds: new Set(),
@@ -181,6 +182,17 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
             : mocks.allowed,
 }));
 vi.mock("../../state/presentation", () => ({ threadListEnvironmentsAtom: "list-environments" }));
+vi.mock("expo-image", () => ({ Image: () => null }));
+vi.mock("react-native-svg", () => ({
+  Defs: () => null,
+  LinearGradient: () => null,
+  Path: () => null,
+  Stop: () => null,
+  Svg: () => null,
+}));
+vi.mock("../../state/thread-row-permissions-atom", () => ({
+  threadRowPermissionsAtom: "thread-row-permissions",
+}));
 vi.mock("../../state/server", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   mocks.identityAtom = Atom.make(
@@ -283,6 +295,10 @@ vi.mock("./useD4AgentState", () => ({
   }),
 }));
 vi.mock("@react-navigation/native-stack", () => ({ useHeaderHeight: () => 0 }));
+vi.mock("@react-navigation/elements", async () => {
+  const { createContext } = await import("react");
+  return { HeaderHeightContext: createContext(0) };
+});
 vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 }));
 vi.mock("@react-navigation/native", () => ({
   createNavigationContainerRef: () => ({ current: null }),
@@ -295,8 +311,11 @@ vi.mock("../../lib/runtime", async () => {
   return { layer: Layer.empty, runtime: {} };
 });
 vi.mock("expo-secure-store", () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: "WHEN_UNLOCKED_THIS_DEVICE_ONLY",
   deleteItemAsync: vi.fn(),
+  getItem: vi.fn(),
   getItemAsync: vi.fn(),
+  setItem: vi.fn(),
   setItemAsync: vi.fn(),
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: mocks.openExternal }));
@@ -539,10 +558,19 @@ vi.mock("../home/thread-swipe-actions", () => ({
   SwipeableScrollGateProvider: ({ children }: { children: React.ReactNode }) => children,
   useSwipeableScrollGate: () => ({ swipeEnabled: false, scrollGateHandlers: {} }),
 }));
-vi.mock("../home/FabScrollContext", () => ({ useFabScroll: () => null }));
-vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({
-  useWorkspaceTabs: () => ({ getScrollOffset: () => 0, state: { tabs: { threads: {} } } }),
+vi.mock("../home/FabScrollContext", async () => ({
+  FabTopContext: (await import("react")).createContext<number | null>(null),
+  useFabScroll: () => null,
 }));
+vi.mock("../layout/workspace/WorkspaceTabsContext", () => {
+  const controls = { bottomClearance: 0, getScrollOffset: () => 0, recordScrollOffset: () => {} };
+  return {
+    useWorkspaceTabs: () => ({ getScrollOffset: () => 0, state: { tabs: { threads: {} } } }),
+    useWorkspaceTabControls: () => controls,
+    useWorkspaceTabsSelector: (select: (state: { tabs: { threads: object } }) => unknown) =>
+      select({ tabs: { threads: {} } }),
+  };
+});
 vi.mock("../layout/workspace/ListFilterMenu", () => ({
   ListFilterMenu: ({ label, actions }: { label: string; actions: Array<{ title: string }> }) => (
     <div>
@@ -683,6 +711,7 @@ vi.mock("../threads/threadContentPresentation", () => ({
 }));
 vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
   useAppearancePreferences: vi.fn(() => ({ appearance: { baseFontSize: 14 } })),
+  useAndroidFloatingTabs: () => false,
 }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   useAdaptiveWorkspaceLayout: vi.fn(),
@@ -1594,6 +1623,7 @@ it("pins the agent above filters in the actual mobile HomeScreen", async () => {
     onDeletePendingTask: noop,
     onNewThreadOnBranch: noop,
     onNewThreadInProject: noop,
+    noticeClearance: 0,
   } satisfies React.ComponentProps<typeof HomeScreen>;
   await act(() => root.render(<HomeScreen {...props} />));
   const buttons = [...container.querySelectorAll("button")];

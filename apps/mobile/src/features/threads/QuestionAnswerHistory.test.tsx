@@ -21,6 +21,7 @@ describe("QuestionAnswerHistory", () => {
       const markup = renderToStaticMarkup(
         <QuestionAnswerHistory
           environmentId={EnvironmentId.make("environment-local")}
+          questions={undefined}
           answer={{
             requestId: ApprovalRequestId.make("question-request"),
             answers,

@@ -31,7 +31,7 @@ export function useComposerMenuProps() {
   };
 }
 
-function isInsideComposerFloatingLayer(target: EventTarget | null): boolean {
+export function isInsideComposerFloatingLayer(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(COMPOSER_FLOATING_LAYER_SELECTOR) !== null;
 }
 
@@ -58,6 +58,21 @@ export function isInsideRestingComposerControlScope(target: EventTarget | null):
  */
 export function markOpenToPermissions(trigger: HTMLElement): void {
   trigger.dataset.openToPermissions = "true";
+}
+
+export function focusRequestedPermission(open: boolean, trigger: HTMLElement | null): void {
+  if (!trigger?.dataset.openToPermissions) return;
+  delete trigger.dataset.openToPermissions;
+  if (open) focusCheckedPermission(trigger);
+}
+
+/** Focuses the checked permission in the menu this trigger opened. */
+function focusCheckedPermission(trigger: HTMLElement | null): void {
+  const popupId = trigger?.getAttribute("aria-controls");
+  const popup = popupId ? document.getElementById(popupId) : null;
+  popup
+    ?.querySelector<HTMLElement>("[data-composer-permissions] [aria-checked='true']")
+    ?.focus({ preventScroll: true });
 }
 
 /**

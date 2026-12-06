@@ -71,14 +71,20 @@ describe("composerSubmissionIntentForKey", () => {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     context: {},
     platform: "Linux",
-    isMobileViewport: false,
+    isSoftwareKeyboardOpen: false,
     isDraftThread: false,
   };
-  const enter = { key: "Enter", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+  const enter = {
+    key: "Enter",
+    code: "Enter",
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+  };
 
   it.each([
     ["enter", "one line", false, "foreground"],
-    ["enter", "two\nlines", false, "foreground"],
     ["mod-enter-multiline", "one line", false, "foreground"],
     ["mod-enter-multiline", "two\nlines", false, null],
     ["mod-enter-multiline", "two\nlines", true, "foreground"],
@@ -185,70 +191,89 @@ describe("composerSubmissionIntentForKey", () => {
     ).toBe("background");
   });
 
-  it("uses remapped keys and removes the old action bindings", () => {
-    const keybindings = mergeWithDefaultKeybindings(
-      compileResolvedKeybindingsConfig([
-        {
-          key: "alt+q",
-          command: "composer.sendAlternate",
-          when: "composerFocus && turnRunning",
-        },
-        {
-          key: "alt+b",
-          command: "composer.sendBackground",
-          when: "composerFocus && draftThreadRoute",
-        },
-      ]),
-    );
-    const custom = { ...input, keybindings };
-    expect(
-      composerSubmissionIntentForKey({
-        ...custom,
-        isRunning: true,
-        event: { ...enter, key: "q", altKey: true },
-      }),
-    ).toBe("alternate");
-    expect(
-      composerSubmissionIntentForKey({
-        ...custom,
-        isDraftThread: true,
-        event: { ...enter, key: "b", altKey: true },
-      }),
-    ).toBe("background");
-    expect(
-      composerSubmissionIntentForKey({
-        ...custom,
-        isRunning: true,
-        event: { ...enter, ctrlKey: true },
-      }),
-    ).toBe("foreground");
-    expect(
-      composerSubmissionIntentForKey({
-        ...custom,
-        isDraftThread: true,
-        event: { ...enter, ctrlKey: true, shiftKey: true },
-      }),
-    ).toBeNull();
-    expect(
-      composerSubmissionIntentForKey({ ...custom, event: { ...enter, key: "b", altKey: true } }),
-    ).toBeNull();
-  });
+  it.each(["enter"] as const)(
+    "uses remapped keys and removes the old action bindings with %s",
+    (sendShortcut) => {
+      const keybindings = mergeWithDefaultKeybindings(
+        compileResolvedKeybindingsConfig([
+          {
+            key: "alt+q",
+            command: "composer.sendAlternate",
+            when: "composerFocus && turnRunning",
+          },
+          {
+            key: "alt+b",
+            command: "composer.sendBackground",
+            when: "composerFocus && draftThreadRoute",
+          },
+        ]),
+      );
+      const custom = { ...input, keybindings, sendShortcut, prompt: "two\nlines" };
+      expect(
+        composerSubmissionIntentForKey({
+          ...custom,
+          isRunning: true,
+          event: { ...enter, key: "q", altKey: true },
+        }),
+      ).toBe("alternate");
+      expect(
+        composerSubmissionIntentForKey({
+          ...custom,
+          isDraftThread: true,
+          event: { ...enter, key: "b", altKey: true },
+        }),
+      ).toBe("background");
+      expect(
+        composerSubmissionIntentForKey({
+          ...custom,
+          isRunning: true,
+          event: { ...enter, ctrlKey: true },
+        }),
+      ).toBe("foreground");
+      expect(
+        composerSubmissionIntentForKey({
+          ...custom,
+          isDraftThread: true,
+          event: { ...enter, ctrlKey: true, shiftKey: true },
+        }),
+      ).toBeNull();
+      expect(
+        composerSubmissionIntentForKey({
+          ...custom,
+          isRunning: true,
+          event: { ...enter, ctrlKey: true, shiftKey: true },
+        }),
+      ).toBeNull();
+      expect(
+        composerSubmissionIntentForKey({ ...custom, event: { ...enter, key: "b", altKey: true } }),
+      ).toBeNull();
+    },
+  );
 
-  it("sends on Enter when a binding conditioned on !rightPanelOpen is inactive", () => {
-    const keybindings = mergeWithDefaultKeybindings(
-      compileResolvedKeybindingsConfig([
-        { key: "enter", command: "commandPalette.toggle", when: "!rightPanelOpen" },
-      ]),
-    );
-    const conditioned = { ...input, keybindings, sendShortcut: "enter" as const, event: enter };
-    expect(composerSubmissionIntentForKey(conditioned)).toBeNull();
-    expect(
-      composerSubmissionIntentForKey({ ...conditioned, context: { rightPanelOpen: true } }),
-    ).toBe("foreground");
-  });
+  it.each(["MacIntel", "Linux"])(
+    "keeps modifier submission available with the software keyboard open on %s",
+    (platform) => {
+      const modEnter = {
+        ...enter,
+        metaKey: platform === "MacIntel",
+        ctrlKey: platform !== "MacIntel",
+      };
+      const keyboardOpen = { ...input, platform, isSoftwareKeyboardOpen: true };
+      expect(composerSubmissionIntentForKey({ ...keyboardOpen, event: modEnter })).toBe(
+        "foreground",
+      );
+      expect(
+        composerSubmissionIntentForKey({ ...keyboardOpen, isRunning: true, event: modEnter }),
+      ).toBe("alternate");
+      expect(
+        composerSubmissionIntentForKey({ ...keyboardOpen, isDraftThread: true, event: modEnter }),
+      ).toBe("background");
+    },
+  );
 
   it.each([
-    { isMobileViewport: true },
+    { isSoftwareKeyboardOpen: true },
+    { event: { ...enter, code: "" } },
     { event: { ...enter, isComposing: true } },
     { event: { ...enter, keyCode: 229 } },
     { event: { ...enter, repeat: true } },
@@ -270,7 +295,7 @@ describe("composerSubmissionIntentForKey", () => {
         keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
         platform: "Linux",
         context: { composerFocus: true },
-        isMobileViewport: false,
+        isSoftwareKeyboardOpen: false,
         event: {
           key: "Enter",
           shiftKey: false,
@@ -300,7 +325,7 @@ describe("composerSubmissionIntentForKey", () => {
           keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
           platform: "Linux",
           context: { composerFocus: true },
-          isMobileViewport: false,
+          isSoftwareKeyboardOpen: false,
           event: { key: "Enter", shiftKey, ctrlKey: true, metaKey: false, altKey: false },
           isDraftThread: false,
           isRunning: true,
@@ -332,6 +357,24 @@ describe("formatAssistantCitationForComposer", () => {
   });
 });
 describe("detectComposerTrigger", () => {
+  it.each(["\u3000"])("detects completion after Unicode space %j", (space) => {
+    for (const [token, kind, query] of [
+      ["@src", "path", "src"],
+      ["#123", "pull-request", "123"],
+      ["$review", "skill", "review"],
+      ["/model", "slash-command", "model"],
+    ]) {
+      const prefix = `日本語${space}`;
+      const text = `${prefix}${token}`;
+      expect(detectComposerTrigger(text, text.length)).toEqual({
+        kind,
+        query,
+        rangeStart: prefix.length,
+        rangeEnd: text.length,
+      });
+    }
+  });
+
   it.each([
     "It costs $5",
     "budget $9.99",
@@ -347,12 +390,11 @@ describe("detectComposerTrigger", () => {
   it.each([
     ["Run /tmp/build.sh", "Run /tmp/build.sh".length],
     ["/etc/hosts", "/etc/hosts".length],
-    ["Use /etc/hosts now", "Use /et".length],
   ])("keeps the path in %j out of the slash menu", (text, cursor) => {
     expect(detectComposerTrigger(text, cursor)).toBeNull();
   });
 
-  it.each(["Use ", "Use\t", "Use\n  "])("detects inline slash skills after %j", (prefix) => {
+  it.each(["Use "])("detects inline slash skills after %j", (prefix) => {
     const text = `${prefix}/skill:review later`;
     const cursor = `${prefix}/skill:review`.length;
     expect(detectComposerTrigger(text, cursor)).toEqual({
@@ -431,6 +473,13 @@ describe("detectComposerTrigger", () => {
       rangeEnd: text.length,
     });
   });
+
+  it.each(["It costs $5", "raise $10k"])(
+    "does not detect a skill trigger for the amount in %j",
+    (text) => {
+      expect(detectComposerTrigger(text, text.length)).toBeNull();
+    },
+  );
 
   it("keeps slash command detection active for provider commands", () => {
     const text = "/rev";

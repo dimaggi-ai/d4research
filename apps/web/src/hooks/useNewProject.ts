@@ -7,7 +7,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
+import type { EnvironmentId, ScopedProjectRef } from "@d4research/contracts";
 import { msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
@@ -17,7 +18,6 @@ import { linkProjects } from "~/projectLinks";
 import { projectEnvironment } from "~/state/projects";
 import { sourceControlEnvironment } from "~/state/sourceControl";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useNewThreadHandler } from "./useHandleNewThread";
 import { suggestAppAccessForRemote } from "../components/sourceControlAppAccessToast";
 
 function errorMessage(error: unknown): string {
@@ -31,7 +31,6 @@ export function useNewProject() {
   const publishRepository = useAtomCommand(sourceControlEnvironment.publishRepository, {
     reportFailure: false,
   });
-  const handleNewThread = useNewThreadHandler();
 
   const publishNewRepository = async (input: {
     readonly environmentId: EnvironmentId;
@@ -53,11 +52,9 @@ export function useNewProject() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: m(msg("Could not create the {label} repository", { label })),
+            title: m(msg`Could not create the ${{ label }} repository`),
             description: m(
-              msg("{error} Use Publish Repository in the Git menu to try again.", {
-                error: errorMessage(squashAtomCommandFailure(result)),
-              }),
+              msg`${{ error: errorMessage(squashAtomCommandFailure(result)) }} Use Publish Repository in the Git menu to try again.`,
             ),
           }),
         );
@@ -67,19 +64,22 @@ export function useNewProject() {
     toastManager.add(
       stackedThreadToast({
         type: "success",
-        title: m(msg("Published to {label}", { label })),
+        title: m(msg`Published to ${{ label }}`),
         description: result.value.repository.nameWithOwner,
       }),
     );
     void suggestAppAccessForRemote(input.environmentId, result.value.remoteUrl);
   };
 
-  return async (input: {
-    readonly environmentId: EnvironmentId;
-    readonly name: string;
-    readonly publishTo: NewProjectPublishTarget | null;
-    readonly attachToProjectKey?: string | null;
-  }): Promise<boolean> => {
+  return async (
+    input: {
+      readonly environmentId: EnvironmentId;
+      readonly name: string;
+      readonly publishTo: NewProjectPublishTarget | null;
+      readonly attachToProjectKey?: string | null;
+    },
+    openProject: (projectRef: ScopedProjectRef, project: EnvironmentProject) => Promise<void>,
+  ): Promise<boolean> => {
     const result = await createNew({
       environmentId: input.environmentId,
       input: { name: input.name },
@@ -103,17 +103,14 @@ export function useNewProject() {
         commitError === undefined
           ? {
               type: "success",
-              title: m(msg("Created {name}", { name: input.name })),
+              title: m(msg`Created ${{ name: input.name }}`),
               description: workspaceRoot,
             }
           : {
               type: "warning",
-              title: m(msg("Created {name} without a first commit", { name: input.name })),
+              title: m(msg`Created ${{ name: input.name }} without a first commit`),
               description: m(
-                msg("{error} The project is in {path}.", {
-                  error: commitError,
-                  path: workspaceRoot,
-                }),
+                msg`${{ error: commitError }} The project is in ${{ path: workspaceRoot }}.`,
               ),
             },
       ),
@@ -134,9 +131,7 @@ export function useNewProject() {
           type: "error",
           title: m(msg("Failed to open project")),
           description: m(
-            msg("{error} It will appear in the sidebar once this client catches up.", {
-              error: errorMessage(error),
-            }),
+            msg`${{ error: errorMessage(error) }} It will appear in the sidebar once this client catches up.`,
           ),
         }),
       );
@@ -144,7 +139,7 @@ export function useNewProject() {
     });
     if (project === null) return true;
     if (input.attachToProjectKey) await linkProjects([project], input.attachToProjectKey);
-    await handleNewThread(projectRef).catch((error: unknown) => {
+    await openProject(projectRef, project).catch((error: unknown) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",

@@ -44,7 +44,7 @@ configure. See [local data](./install.md#local-data) and
 
 ## Is there voice input?
 
-Yes. On iPhone and Android, dictation uses on-device speech by default, with the option to use a paired environment. On macOS 26 or later, desktop users can choose Apple Speech directly under **On this Mac** or choose an environment. Web and other desktop users can enable dictation by choosing an environment. The transcript goes into your draft for review. See [Voice input](./voice-input.md).
+Yes—on-device speech on iOS, Android, and macOS 26+ desktop, or via a paired environment on web/desktop/mobile. See [Voice input](./voice-input.md).
 
 Sending audio to an environment or external speech provider requires an explicit choice.
 
@@ -54,3 +54,7 @@ Check the provider's status in **Settings → Providers** on the host environmen
 sign in to its CLI there, or set an absolute **Binary path** if it is outside the server's
 `PATH`. Authentication and model readiness can still fail when the binary is present.
 See [provider setup](./install.md#providers).
+
+## Worktrees are eating my disk. How do I clean them up?
+
+Enable automatic cleanup or run **Delete now** in **Settings → Worktrees → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).

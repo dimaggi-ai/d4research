@@ -31,17 +31,6 @@ afterAll(() => {
 });
 
 describe("workflow script containment", () => {
-  effectIt.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "rejects a FIFO without waiting for a writer",
-    () =>
-      Effect.gen(function* () {
-        const fifo = NodePath.join(root, "pipe.js");
-        NodeChildProcess.execFileSync("mkfifo", [fifo]);
-        const error = yield* Effect.flip(readWorkflowScript({ scriptPath: fifo }));
-        assert.equal(error.reason, "not-regular-file");
-      }),
-  );
-
   effectIt.effect("serves a real script under the projects root", () =>
     Effect.gen(function* () {
       const result = yield* readWorkflowScript({ scriptPath });

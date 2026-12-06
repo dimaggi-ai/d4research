@@ -1,6 +1,6 @@
 import type { EnvironmentId, UsageLimitsReport } from "@d4research/contracts";
 import { limitsNotice } from "@d4research/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -32,9 +32,9 @@ function AccountSummary({ account }: { readonly account: UsageLimitsReport["acco
         <RedactedSensitiveText
           key={label}
           value={label}
-          ariaLabel={gt("Toggle account label visibility")}
-          revealTooltip={gt("Click to reveal account")}
-          hideTooltip={gt("Click to hide account")}
+          ariaLabel={gt`Toggle account label visibility`}
+          revealTooltip={gt`Click to reveal account`}
+          hideTooltip={gt`Click to hide account`}
           className="max-w-full truncate align-bottom font-sans text-xs leading-normal"
         />
       ) : (
@@ -58,9 +58,13 @@ export function usageLimitsBannerItem(
     <AccountSummary account={single} />
   ) : (
     resolve(
-      msg("{count, plural, one {{count} account} other {{count} accounts}}", {
-        count: report.accounts.length,
-      }),
+      msg`${plural(
+        { count: report.accounts.length },
+        {
+          one: part`${{ count: report.accounts.length }} account`,
+          other: part`${{ count: report.accounts.length }} accounts`,
+        },
+      )}`,
     )
   );
   return {

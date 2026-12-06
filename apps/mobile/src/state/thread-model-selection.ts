@@ -2,7 +2,6 @@ import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-run
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   type EnvironmentId,
   type ModelSelection,
   type ThreadId,
@@ -13,7 +12,7 @@ import * as Dialog from "../components/ui/Dialog";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import { appAtomRegistry } from "./atom-registry";
-import { serverEnvironment } from "./server";
+import { activeComposerDraftKey, getQueuedRunEdit, isQueuedRunEditSaving } from "./queued-run-edit";
 import { readEnvironmentScope } from "./session";
 import { environmentThreadShells, threadEnvironment } from "./threads";
 import {
@@ -23,21 +22,24 @@ import {
 
 /** Sets an existing thread's pick on the thread, so any next turn runs on it. */
 export function selectThreadModel(
-  ref: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+  ref: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly draftKey?: string;
+  },
   value: ModelSelection,
 ): void {
   const threadKey = scopedThreadKey(ref.environmentId, ref.threadId);
   // Its own object, so an older reply for an equal pick cannot release this one.
   const modelSelection = { ...value };
-  const provider = appAtomRegistry
-    .get(serverEnvironment.configValueAtom(ref.environmentId))
-    ?.providers.find((candidate) => candidate.instanceId === modelSelection.instanceId);
-  updateComposerDraftSettings(threadKey, {
-    modelSelection,
-    ...(provider?.showInteractionModeToggle === false
-      ? { interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE }
-      : {}),
-  });
+  const draftKey = activeComposerDraftKey(
+    threadKey,
+    ref.draftKey ?? threadKey,
+    getQueuedRunEdit(threadKey),
+  );
+  if (draftKey !== threadKey && isQueuedRunEditSaving(threadKey)) return;
+  updateComposerDraftSettings(draftKey, { modelSelection });
+  if (draftKey !== threadKey) return;
   const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   // Another instance replaces the live session, which may hold an open question; that pick
   // still waits for a sent message.
@@ -61,9 +63,7 @@ export function selectThreadModel(
       Dialog.alert(
         m(msg("Could not apply model selection")),
         m(
-          msg("This model pick was not saved. {detail}", {
-            detail: errorDisplayMessage(error, m) ?? m(msg("Try again.")),
-          }),
+          msg`This model pick was not saved. ${{ detail: errorDisplayMessage(error, m) ?? m(msg("Try again.")) }}`,
         ),
       );
     }

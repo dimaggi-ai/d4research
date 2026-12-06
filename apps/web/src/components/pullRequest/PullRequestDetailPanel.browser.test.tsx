@@ -121,11 +121,27 @@ vi.mock(import("~/state/usePullRequestStack"), async (original) => ({
 }));
 // Action and scroll tests use stand-ins; activity tests render the real Summary.
 vi.mock(import("./PullRequestSummaryTab"), async (original) => {
-  const actual = await original();
+  // The real module imports itself through WorkflowReferences → PullRequestDetailPanel, so
+  // awaiting it here would wait on this factory forever. Load it on first render instead.
+  const { lazy, Suspense } = await import("react");
+  type SummaryTabModule = typeof import("./PullRequestSummaryTab");
+  const RealSummaryTab = lazy(() =>
+    original().then((actual) => ({ default: actual.PullRequestSummaryTab })),
+  );
   return {
-    ...actual,
-    PullRequestSummaryTab: ((props: ComponentProps<typeof actual.PullRequestSummaryTab>) => {
-      if (activityDetail !== null) return <actual.PullRequestSummaryTab {...props} />;
+    PullRequestMetaRow: lazy(() =>
+      original().then((actual) => ({ default: actual.PullRequestMetaRow })),
+    ) as never,
+    PullRequestSection: lazy(() =>
+      original().then((actual) => ({ default: actual.PullRequestSection })),
+    ) as never,
+    PullRequestSummaryTab: ((props: ComponentProps<SummaryTabModule["PullRequestSummaryTab"]>) => {
+      if (activityDetail !== null)
+        return (
+          <Suspense fallback={null}>
+            <RealSummaryTab {...props} />
+          </Suspense>
+        );
       const { onFixFinding, scrollerRef } = props;
       return (
         <div ref={scrollerRef} data-testid="summary-scroller" className="h-full overflow-y-auto">
@@ -584,7 +600,7 @@ it("restores the selected PR tab when switching threads and remounting the right
         visible
         composerDraftTarget={ref}
         keybindings={[]}
-        configuredPreviewUrls={[]}
+        previewScripts={undefined}
         workspaceMutationId={null}
         getShortcutContext={shortcutContext}
         onSendAnnotation={() => {}}

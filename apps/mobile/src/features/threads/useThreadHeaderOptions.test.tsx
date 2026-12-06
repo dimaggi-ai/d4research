@@ -33,7 +33,15 @@ vi.mock("../workspace/useAndroidWorkspaceNavigation", () => ({
 }));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => () => {} }));
 
-vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
+vi.mock("../../state/session", () => ({
+  useEnvironmentScope: () => true,
+  readEnvironmentScope: () => true,
+}));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
+vi.mock("../../state/server", () => ({ serverEnvironment: { configValueAtom: () => ({}) } }));
+vi.mock("../../state/shell", () => ({ shellEnvironment: { openInEditor: {} } }));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
 vi.mock("../../components/ui/AppBar", () => ({
   AppBar: (props: import("../../components/ui/AppBar.types").AppBarProps) => {
     harness.renderedMenus = props.menus ?? [];
@@ -115,6 +123,7 @@ function Header(props: { readonly gitStatus: VcsStatusResult | null; readonly ti
         onRunProjectScript: async () => {},
       }}
       hasThreadCwd
+      cwd={null}
       inspectorMode={null}
       onOpenFilesInspector={() => {}}
     />

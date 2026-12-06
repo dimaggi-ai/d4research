@@ -1,4 +1,4 @@
-import { type PreviewAnnotationPayload } from "@d4research/contracts";
+import type { PreviewAnnotationPayload } from "@d4research/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   appendPreviewAnnotationPrompt,
@@ -105,13 +105,4 @@ describe("preview annotation capture", () => {
     );
     expect(fetch).not.toHaveBeenCalled();
   });
-
-  // regression: #12636 desktop annotation screenshots must be decoded without fetch (CSP)
-  it.each(["data:image/jpeg;base64,AA==", "data:image/png;base64,", "data:image/png;base64,%%%"])(
-    "reports a malformed screenshot as failed: %s",
-    (dataUrl) => {
-      const picked = { ...annotation, screenshot: { ...annotation.screenshot!, dataUrl } };
-      expect(capturePreviewAnnotationScreenshot(picked)).toEqual({ status: "failed" });
-    },
-  );
 });

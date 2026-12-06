@@ -1,23 +1,25 @@
 import { useGT } from "gt-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Animated, {
+  cubicBezier,
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
 
-import { constrainAuxiliaryPaneWidth, type WorkspacePaneLayout } from "../../lib/layout";
+import type { WorkspacePaneLayout } from "../../lib/layout";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { InspectorPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
-/**
- * Receives the pane layout via props (not the workspace context hook) so this module stays
- * import-cycle-free with AdaptiveWorkspaceLayout.
- */
+// CSS form of WORKSPACE_PANE_TIMING's Easing.inOut(Easing.cubic).
+const PANE_EASING = cubicBezier(0.65, 0, 0.35, 1);
+
+/** Pass layout props to avoid an import cycle with AdaptiveWorkspaceLayout. */
 export function WorkspaceInspectorPane(props: {
   readonly renderedInspectorWidth: SharedValue<number>;
   readonly active?: boolean;
@@ -38,10 +40,10 @@ export function WorkspaceInspectorPane(props: {
 
   const inspectorProgress = useSharedValue(inspectorVisible ? 1 : 0);
   const { renderedInspectorWidth } = props;
-  const renderedContentWidth = useSharedValue(inspectorWidth ?? 0);
+  const reduceMotion = useReducedMotion();
 
   const onClosed = props.onClosed;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Animate the native inspector position and width when visibility or resizing changes.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the Reanimated inspector progress and width shared values when visibility or width changes
   useEffect(() => {
     inspectorProgress.set(
       withTiming(inspectorVisible ? 1 : 0, WORKSPACE_PANE_TIMING, (finished) => {
@@ -63,16 +65,6 @@ export function WorkspaceInspectorPane(props: {
     resizing,
   ]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the native content width aligned with the inspector during resizing and transitions.
-  useEffect(() => {
-    const targetWidth = inspectorWidth ?? 0;
-    if (!inspectorVisible || resizing) {
-      renderedContentWidth.set(targetWidth);
-      return;
-    }
-    renderedContentWidth.set(withTiming(targetWidth, WORKSPACE_PANE_TIMING));
-  }, [inspectorVisible, inspectorWidth, renderedContentWidth, resizing]);
-
   const inspectorStyle = useAnimatedStyle(
     () => ({
       opacity: inspectorProgress.value,
@@ -81,31 +73,30 @@ export function WorkspaceInspectorPane(props: {
     }),
     [],
   );
-  const inspectorContentStyle = useAnimatedStyle(() => ({ width: renderedContentWidth.value }), []);
-  const beginResize = useCallback(() => {
+  // A hidden or resizing pane takes its width at once; a visible one eases with the column.
+  const inspectorContentStyle = {
+    width: inspectorWidth ?? 0,
+    transitionProperty: "width",
+    transitionDuration:
+      !inspectorVisible || resizing || reduceMotion ? 0 : WORKSPACE_PANE_TIMING.duration,
+    transitionTimingFunction: PANE_EASING,
+  } as const;
+  const beginResize = () => {
     resizeStartWidth.current = inspectorWidth ?? 0;
     setResizing(true);
-  }, [inspectorWidth]);
-  const resizeBy = useCallback(
-    (delta: number) => {
-      setAuxiliaryPaneWidth(
-        constrainAuxiliaryPaneWidth({
-          preferredWidth: resizeStartWidth.current + delta,
-          availableWidth: panes.contentPaneWidth,
-        }),
-      );
-    },
-    [panes.contentPaneWidth, setAuxiliaryPaneWidth],
-  );
-  const endResize = useCallback(() => {
+  };
+  const resizeBy = (delta: number) => {
+    setAuxiliaryPaneWidth(resizeStartWidth.current + delta);
+  };
+  const endResize = () => {
     setResizing(false);
-  }, []);
+  };
 
   return (
     <>
       {inspectorVisible ? (
         <WorkspacePaneDivider
-          accessibilityLabel={gt("Resize detail pane")}
+          accessibilityLabel={gt`Resize detail pane`}
           currentWidth={inspectorWidth ?? 0}
           resizeDirection={-1}
           onResizeStart={beginResize}

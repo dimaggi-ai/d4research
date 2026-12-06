@@ -1,18 +1,17 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentThreadState } from "@d4research/client-runtime/state/threads";
-import { CommandId, MessageId, OrchestrationV2DispatchCommandError } from "@d4research/contracts";
-import * as Cause from "effect/Cause";
+import { RunId } from "@d4research/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
-import { Profiler, useState, type ComponentProps } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { createRef, Profiler, type ComponentProps } from "react";
+import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 const state = vi.hoisted(() => ({
   threadState: null as unknown as Atom.Writable<AsyncResult.AsyncResult<EnvironmentThreadState>>,
-  projection: null as { projection: { messages: unknown[] } } | null,
   workflow: null as unknown,
   commandResult: undefined as unknown,
+  commandCalls: 0,
 }));
 
 vi.mock(import("@d4research/client-runtime/state/thread-workflows"), async (importOriginal) => ({
@@ -22,6 +21,24 @@ vi.mock(import("@d4research/client-runtime/state/thread-workflows"), async (impo
 
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
+  // The linked environment is connected, but its thread is not in the loaded shell.
+  useQuietThreadShell: ((target: { readonly environmentId: string } | null) =>
+    target === null || target.environmentId === "environment:linked"
+      ? null
+      : { title: "Release lead" }) as never,
+}));
+
+vi.mock(import("../../state/environments"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironment: ((environmentId: string | null) =>
+    environmentId === "environment:linked" ? { environmentId } : null) as never,
+}));
+
+vi.mock(import("../../state/query"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentQuery: (() => ({
+    data: { tasks: [{ id: "task:webhook", title: "PR dispatcher" }] },
+  })) as never,
 }));
 
 // The thread detail atoms are real, fed by one state atom the test writes.
@@ -45,7 +62,10 @@ vi.mock(import("../../state/threads"), async (importOriginal) => {
 
 vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAtomCommand: (() => async () => state.commandResult) as never,
+  useAtomCommand: (() => async () => {
+    state.commandCalls += 1;
+    return state.commandResult;
+  }) as never,
 }));
 
 vi.mock(import("../../assets/assetUrls"), async (importOriginal) => ({
@@ -54,230 +74,35 @@ vi.mock(import("../../assets/assetUrls"), async (importOriginal) => ({
     resources.map((resource) => `https://assets.test/${resource.attachmentId}`)) as never,
 }));
 
-import { act, render as renderUi, render as renderComponent } from "../../../test/render";
-import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@d4research/client-runtime/state/threads";
-import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
-import { ToastProvider } from "../ui/toast";
 import "~/index.css";
+import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@d4research/client-runtime/state/threads";
+
+import { act, render as renderUi } from "../../../test/render";
+import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
+import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 
 function setup() {
-  state.projection = null;
   state.workflow = null;
   state.commandResult = undefined;
+  state.commandCalls = 0;
 }
-
-import { QueuedRunsControl } from "./QueuedRunsControl";
-import { ExpandedImageDialog } from "./ExpandedImageDialog";
-import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 
 const baseProps = {
   environmentId: "environment:test" as never,
   optimisticMessages: [],
   threadId: "thread:test" as never,
   editingRunId: null,
+  editBlockedReason: null,
   onEditQueuedRun: () => undefined,
   onCancelEdit: () => undefined,
+  timestampFormat: "locale",
+  onOpenThread: () => undefined,
+  onImageExpand: () => undefined,
 } satisfies ComponentProps<typeof QueuedRunsControl>;
 
-async function render(props: Partial<ComponentProps<typeof QueuedRunsControl>> = {}) {
-  const registry = AtomRegistry.make();
-  if (state.projection)
-    registry.set(
-      state.threadState,
-      AsyncResult.success({
-        ...EMPTY_ENVIRONMENT_THREAD_STATE,
-        data: Option.some({
-          ...makeThreadProjectionFixture(),
-          messages: state.projection.projection.messages,
-        } as ReturnType<typeof makeThreadProjectionFixture>),
-      }),
-    );
-  await using stack = new AsyncDisposableStack();
-  stack.defer(() => registry.dispose());
-  const screen = await renderComponent(
-    <RegistryContext.Provider value={registry}>
-      <QueuedRunsControl {...baseProps} {...props} />
-    </RegistryContext.Provider>,
-    { router: false },
-  );
-  const disposeScreen = screen[Symbol.asyncDispose].bind(screen);
-  stack.defer(disposeScreen);
-  const resources = stack.move();
-  return Object.assign(screen, { [Symbol.asyncDispose]: () => resources[Symbol.asyncDispose]() });
+async function renderQueue(props: Partial<ComponentProps<typeof QueuedRunsControl>> = {}) {
+  return renderUi(<QueuedRunsControl {...baseProps} {...props} />);
 }
-
-it.each([false, true])(
-  "opens queued images in the existing gallery, pending=%s",
-  async (pending) => {
-    setup();
-    const attachments = ["first.png", "second.png"].map((name) => ({
-      type: "image" as const,
-      id: name,
-      name,
-      mimeType: "image/png",
-      sizeBytes: 128,
-    }));
-    state.workflow = {
-      activeRun: null,
-      queuedRuns: pending
-        ? []
-        : [
-            {
-              run: { id: "run:queued", userMessageId: "message:queued" },
-              text: "Later",
-              attachments,
-            },
-          ],
-    };
-    function QueueWithGallery() {
-      const [preview, setPreview] = useState<ExpandedImagePreview | null>(null);
-      return (
-        <>
-          <QueuedRunsControl
-            {...baseProps}
-            optimisticMessages={
-              pending
-                ? [
-                    {
-                      id: MessageId.make("message:pending"),
-                      inputIntent: "queued_turn",
-                      text: "Later",
-                      attachments: attachments.map((attachment) => ({
-                        ...attachment,
-                        previewUrl: `https://assets.test/${attachment.id}`,
-                      })),
-                    },
-                  ]
-                : []
-            }
-            onImageExpand={setPreview}
-          />
-          {preview ? (
-            <ExpandedImageDialog preview={preview} onClose={() => setPreview(null)} />
-          ) : null}
-        </>
-      );
-    }
-    await using _screen = await renderUi(<QueueWithGallery />);
-
-    await page.getByRole("button", { name: "Preview second.png", exact: true }).click();
-    await expect.element(page.getByRole("dialog")).toBeVisible();
-    await expect.element(page.getByText("second.png (2/2)", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Previous media", exact: true }).click();
-    await expect.element(page.getByText("first.png (1/2)", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Back, close image preview", exact: true }).click();
-    await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-    await expect.element(page.getByText("Later", { exact: true })).toBeVisible();
-  },
-);
-
-const labels = (container: HTMLElement) =>
-  [...container.querySelectorAll("[aria-label]")].map((element) =>
-    element.getAttribute("aria-label"),
-  );
-
-describe("QueuedRunsControl automatic completion delivery", () => {
-  it("does not render a queue control when only hidden delivery remains", async () => {
-    state.projection = {
-      projection: {
-        messages: [
-          {
-            delegatedCompletion: {
-              parentRunId: "run:parent",
-              generation: 1,
-              taskIds: ["task:child"],
-            },
-            id: "message:completion",
-          },
-        ],
-      },
-    };
-    state.workflow = {
-      activeRun: { id: "run:active" },
-      canPromoteToSteer: true,
-      canReorder: true,
-      queuedRuns: [],
-    };
-
-    await using screen = await render();
-
-    expect(screen.container.childElementCount).toBe(0);
-  });
-});
-
-describe("QueuedRunsControl attachments and edit mode", () => {
-  const workflowWithAttachment = () => ({
-    activeRun: { id: "run:active" },
-    canPromoteToSteer: true,
-    canReorder: true,
-    queuedRuns: [
-      {
-        run: { id: "run:queued", userMessageId: "message:queued" },
-        text: "Queued with a screenshot",
-        attachments: [
-          {
-            type: "image",
-            id: "attachment-1",
-            name: "screenshot.png",
-            mimeType: "image/png",
-            sizeBytes: 128,
-          },
-        ],
-      },
-    ],
-  });
-
-  it("renders an attachment thumbnail on the queued row", async () => {
-    state.projection = { projection: { messages: [] } };
-    state.workflow = workflowWithAttachment();
-
-    await using screen = await render();
-
-    expect(screen.container.querySelector("img")?.getAttribute("src")).toBe(
-      "https://assets.test/attachment-1",
-    );
-    expect(screen.container.textContent).toContain("Queued with a screenshot");
-    expect(labels(screen.container)).toContain("Edit queued message");
-    expect(labels(screen.container)).toContain(
-      "Reorder queued message (drag, or press the arrow keys)",
-    );
-    expect(labels(screen.container)).not.toContain("Move queued message up");
-  });
-
-  it("drops the optimistic pending row once the projection holds its message", async () => {
-    state.projection = {
-      projection: { messages: [{ id: "message:acknowledged", text: "hello" }] },
-    };
-    state.workflow = {
-      activeRun: { id: "run:active" },
-      canPromoteToSteer: true,
-      canReorder: true,
-      queuedRuns: [],
-    };
-
-    await using screen = await render({
-      optimisticMessages: [
-        {
-          id: "message:acknowledged" as never,
-          inputIntent: "queued_turn",
-          text: "hello",
-          attachments: [],
-        },
-      ],
-    });
-
-    expect(screen.container.childElementCount).toBe(0);
-  });
-
-  it("keeps the original queued message visible while editing", async () => {
-    state.projection = { projection: { messages: [] } };
-    state.workflow = workflowWithAttachment();
-
-    await using screen = await render({ editingRunId: "run:queued" as never });
-
-    expect(screen.container.textContent).toContain("Queued with a screenshot");
-  });
-});
 
 it("does not re-render while assistant text streams into the thread", async () => {
   setup();
@@ -339,36 +164,38 @@ it("does not re-render while assistant text streams into the thread", async () =
   expect(renders).toBeGreaterThan(settled);
 });
 
-it("tells the user why Send now was rejected", async () => {
+it("keeps the send shortcut without sending while editing the first queued message", async () => {
   setup();
-  const reason = "Target run run:active is stopping and cannot be steered.";
+  const firstRunId = RunId.make("run:first");
+  const secondRunId = RunId.make("run:second");
   state.workflow = {
     activeRun: { id: "run:active" },
     canPromoteToSteer: true,
     queuedRuns: [
       {
-        run: { id: "run:queued", userMessageId: "message:queued" },
-        text: "Follow up",
+        run: { id: firstRunId, userMessageId: "message:first" },
+        text: "First follow up",
         attachments: [],
+        stopBlocksPromotion: false,
+      },
+      {
+        run: { id: secondRunId, userMessageId: "message:second" },
+        text: "Second follow up",
+        attachments: [],
+        stopBlocksPromotion: false,
       },
     ],
   };
-  state.commandResult = AsyncResult.failure(
-    Cause.fail(
-      new OrchestrationV2DispatchCommandError({
-        commandId: CommandId.make("command:promote"),
-        commandType: "queued-message.promote-to-steer",
-        message: reason,
-        detail: reason,
-      }),
-    ),
-  );
-  await using _screen = await renderUi(
-    <ToastProvider timeout={0}>
-      <QueuedRunsControl {...baseProps} />
-    </ToastProvider>,
-  );
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using screen = await renderQueue({ ref, editingRunId: firstRunId });
 
-  await page.getByRole("button", { name: "Steer" }).click();
-  await vi.waitFor(() => expect(page.getByText(reason).element()).toBeVisible());
+  await expect.element(page.getByText("First follow up", { exact: true })).toBeVisible();
+  expect(ref.current?.steerNext(false)).toBe(true);
+  expect(state.commandCalls).toBe(0);
+
+  await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} editingRunId={secondRunId} />);
+  await act(async () => {
+    expect(ref.current?.steerNext(false)).toBe(true);
+  });
+  expect(state.commandCalls).toBe(1);
 });

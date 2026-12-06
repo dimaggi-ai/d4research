@@ -76,6 +76,8 @@ http.createServer((req,res) => {
         }),
       ),
     updateProviderInstance: () => Effect.die("unused"),
+
+    updateProjectMcpServer: () => Effect.die("unused"),
     streamChanges: Stream.empty,
     subscribeChanges: changes
       ? PubSub.subscribe(changes).pipe(Effect.map(Stream.fromSubscription))

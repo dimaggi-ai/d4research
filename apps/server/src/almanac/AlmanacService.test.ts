@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as NodeURL from "node:url";
@@ -12,8 +13,12 @@ const provider = NodeURL.fileURLToPath(
   new URL("./fakeMemoryProvider.testkit.mjs", import.meta.url),
 );
 
+// The service falls back to MEMORY_MCP_* variables; an agent session sets them, so tests read none.
 const withCommand = (command: string, almanac: { scope?: string; profile?: string } = {}) =>
-  Almanac.layer.pipe(Layer.provide(ServerSettings.layerTest({ almanac: { command, ...almanac } })));
+  Almanac.layer.pipe(
+    Layer.provide(ServerSettings.layerTest({ almanac: { command, ...almanac } })),
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+  );
 
 describe("AlmanacService", () => {
   it.effect("reports an unset command without starting a process", () =>

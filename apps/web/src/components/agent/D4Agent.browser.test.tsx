@@ -255,25 +255,32 @@ vi.mock("../../state/use-atom-command", () => ({
                   ? mocks.respondToApproval
                   : mocks.resolve,
 }));
-vi.mock("../../state/query", () => ({
-  formatEnvironmentQueryError: vi.fn(),
-  useEnvironmentQuery: (atom: string | null) => ({
-    data:
-      atom === "identity"
-        ? mocks.identityMissing
-          ? null
-          : { threadId: mocks.state?.threadId, projectId: mocks.state?.projectId }
-        : atom === "detail"
-          ? mocks.detail
-          : atom
-            ? mocks.state
-            : null,
-    refresh: mocks.refresh,
-    isPending: atom === "identity" && mocks.identityPending,
-    isSuccess: true,
-    error: null,
-  }),
-}));
+vi.mock("../../state/query", async () => {
+  const { AsyncResult } = await import("effect/reactivity");
+  return {
+    formatEnvironmentQueryError: vi.fn(),
+    useEnvironmentQuerySelector: (
+      _atom: unknown,
+      select: (result: ReturnType<typeof AsyncResult.initial>) => unknown,
+    ) => select(AsyncResult.initial()),
+    useEnvironmentQuery: (atom: string | null) => ({
+      data:
+        atom === "identity"
+          ? mocks.identityMissing
+            ? null
+            : { threadId: mocks.state?.threadId, projectId: mocks.state?.projectId }
+          : atom === "detail"
+            ? mocks.detail
+            : atom
+              ? mocks.state
+              : null,
+      refresh: mocks.refresh,
+      isPending: atom === "identity" && mocks.identityPending,
+      isSuccess: true,
+      error: null,
+    }),
+  };
+});
 vi.mock("../../state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/entities")>()),
   useServerConfigs: () => new Map(),

@@ -1,3 +1,5 @@
+// Without the app styles the dialog popup is static and base-ui's fixed inert layer covers it.
+import "~/index.css";
 import {
   EnvironmentId,
   ProviderDriverKind,

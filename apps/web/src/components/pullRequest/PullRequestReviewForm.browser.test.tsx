@@ -44,6 +44,8 @@ it("submits only the line comments still in the draft when dictation finishes", 
       textareaRef={createRef()}
       pending={false}
       onPendingChange={vi.fn()}
+      headSha={undefined}
+      onRefused={vi.fn()}
       onSubmitted={vi.fn()}
     />,
   );

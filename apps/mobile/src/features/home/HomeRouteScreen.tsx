@@ -12,9 +12,13 @@ import { useGT, useMessages } from "gt-react-native";
 
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { pickableProjectGroups } from "@d4research/client-runtime/state/project-grouping";
+import { useThreadSearchHistory } from "./useThreadSearchHistory";
 
 import { useProjects } from "../../state/entities";
-import { steadyNavigationThreadShellsAtom } from "../../state/threads";
+import {
+  steadyLiveNavigationThreadShellsAtom,
+  steadyNavigationThreadShellsAtom,
+} from "../../state/threads";
 import { useLaunchingThreads, usePendingNewTasks } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -37,7 +41,10 @@ import {
 } from "./homeThreadList";
 import { usePendingTaskListActions } from "./usePendingTaskListActions";
 import { useThreadListActions } from "./useThreadListActions";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "../layout/workspace/WorkspaceTabsContext";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -45,17 +52,20 @@ import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmpty
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
 
-const normalSteadyThreadShellsAtom = (() => {
+// The d4 agent keeps its own project; its threads belong to the agent entry, not the thread list.
+const withoutAgentThreads = (source: Atom.Atom<ReadonlyArray<EnvironmentThreadShell>>) => {
   let previous: ReadonlyArray<EnvironmentThreadShell> = [];
   return Atom.make((get) => {
-    const next = get(steadyNavigationThreadShellsAtom).filter(
+    const next = get(source).filter(
       (thread) => thread.projectId !== get(agentProjectIdAtom(thread.environmentId)),
     );
     if (arrayElementsEqual(previous, next)) return previous;
     previous = next;
     return next;
   });
-})();
+};
+const normalSteadyThreadShellsAtom = withoutAgentThreads(steadyNavigationThreadShellsAtom);
+const normalSteadyLiveThreadShellsAtom = withoutAgentThreads(steadyLiveNavigationThreadShellsAtom);
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -67,28 +77,35 @@ export function HomeRouteScreen() {
   const projects = useProjects();
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
+  const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
+  const [localSearchQuery, setLocalSearchQuery] = useState("");
+  const searchQuery =
+    Platform.OS === "android" ? primarySidebarSearchQuery : (threadsTab?.query ?? localSearchQuery);
   const threads = useLaunchingThreads(
-    useAtomValueWhileVisible(normalSteadyThreadShellsAtom, visible),
+    useAtomValueWhileVisible(
+      searchQuery.trim().length > 0
+        ? normalSteadyLiveThreadShellsAtom
+        : normalSteadyThreadShellsAtom,
+      visible,
+    ),
   );
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
-  const workspace = useWorkspaceTabs();
-  const [localSearchQuery, setLocalSearchQuery] = useState("");
-  const searchQuery =
-    Platform.OS === "android"
-      ? primarySidebarSearchQuery
-      : (workspace?.state.tabs.threads.query ?? localSearchQuery);
+  const workspace = useWorkspaceTabControls();
+  const [noticeClearance, setNoticeClearance] = useState(0);
   const setSearchQuery = (query: string) => {
     if (Platform.OS === "android") setPrimarySidebarSearchQuery(query);
     else if (workspace) workspace.dispatch({ type: "query", query, tab: "threads" });
     else setLocalSearchQuery(query);
   };
+  const { remember: rememberQuery } = useThreadSearchHistory(setSearchQuery);
   // Split layouts keep the query; only the stacked layout opens the thread over the list.
   // Android's search field keeps its own open state, which a cleared query would leave open.
   const clearsSearchOnOpen = Platform.OS !== "android" && !layout.usesSplitView;
   const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) => {
+    rememberQuery(searchQuery);
     if (searchQuery !== "" && clearsSearchOnOpen && workspace)
       runWhenHomeCovered(() => workspace.cancelSearch("threads"));
     selectDetail({ name: "Thread", params });
@@ -179,13 +196,13 @@ export function HomeRouteScreen() {
     <AndroidHomeFabLayout onStartNewTask={startNewTask}>
       <>
         <WorkspaceListHeader
-          accessibilityLabel={gt("T3 Code, Threads")}
+          accessibilityLabel={gt`T3 Code, Threads`}
           onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
           search={{
             value: searchQuery,
             onChangeText: setSearchQuery,
-            placeholder: gt("Search", { $context: "search field placeholder" }),
-            accessibilityLabel: gt("Search threads"),
+            placeholder: gt({ context: "search field placeholder" })`Search`,
+            accessibilityLabel: gt`Search threads`,
           }}
           filter={{
             customized: selectedEnvironmentId !== null || selectedProjectKey !== null,
@@ -248,8 +265,13 @@ export function HomeRouteScreen() {
           selectedProjectKey={selectedProjectKey}
           threads={threads}
           visible={visible}
+          noticeClearance={noticeClearance}
         />
-        <ThreadUndoNotice visible={visible} />
+        <ThreadUndoNotice
+          visible={visible}
+          onOpenThread={selectThreadRoute}
+          onClearanceChange={setNoticeClearance}
+        />
       </>
     </AndroidHomeFabLayout>
   );

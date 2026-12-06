@@ -654,7 +654,6 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
           readThreadSnapshot: ({ providerThread }) =>
             Effect.succeed({
               providerThread: threads.get(providerThread.id) ?? providerThread,
-              providerTurns: turns.get(providerThread.id) ?? [],
               messages: messages.get(providerThread.id) ?? [],
               runtimeRequests: [],
             }),

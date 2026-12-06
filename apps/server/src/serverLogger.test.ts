@@ -16,6 +16,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestConsole from "effect/testing/TestConsole";
 
+import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ServerLogger from "./serverLogger.ts";
@@ -23,6 +24,7 @@ import {
   announceStartupPairingUrl,
   logBrowserAutoOpenUnavailable,
   maybeOpenBrowser,
+  openStartupBrowser,
 } from "./serverRuntimeStartup.ts";
 
 interface ExportedRequest {
@@ -210,15 +212,30 @@ describe("ServerLoggerLive", () => {
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 
-    it.effect("keeps the token off the span events the trace file records", () =>
+    it.effect("prints the pairing URL and opens the browser on the server's own URL", () =>
       Effect.gen(function* () {
-        const { spans } = yield* logInSpanThrough({}, announce);
-
-        const events = JSON.stringify(
-          spans.flatMap((span) => span.events.map(([name, , attributes]) => [name, attributes])),
+        const launched: Array<string> = [];
+        yield* openStartupBrowser.pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              layerConfig({ host: "localhost", port: 3773 }),
+              Layer.mock(EnvironmentAuth.EnvironmentAuth)({
+                issueStartupPairingUrl: (baseUrl) =>
+                  Effect.succeed(`${baseUrl}/pair#token=${pairingToken}`),
+              }),
+              Layer.mock(ExternalLauncher.ExternalLauncher)({
+                launchBrowser: (target) => Effect.sync(() => void launched.push(target)),
+              }),
+            ),
+          ),
         );
-        assert.include(events, "Authentication required");
-        assert.notInclude(events, pairingToken);
+
+        // Another OS account can read a launcher's command line, so the token stays off it.
+        assert.deepStrictEqual(launched, ["http://localhost:3773"]);
+        const printed = (yield* TestConsole.logLines).map((line) =>
+          Array.isArray(line) ? line.join(" ") : String(line),
+        );
+        assert.isTrue(printed.some((line) => line.includes(`pairingUrl: ${pairingUrl}`)));
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 

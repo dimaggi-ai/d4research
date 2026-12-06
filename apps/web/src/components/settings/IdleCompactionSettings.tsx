@@ -69,7 +69,7 @@ export function IdleCompactionSettings() {
         resetAction={
           settings.idleCompactionEnabled ? (
             <SettingResetButton
-              ariaLabel={gt("Reset {title} to default", { title: "idle compaction" })}
+              ariaLabel={gt`Reset idle compaction to default`}
               onClick={() => update({ idleCompactionEnabled: false })}
             />
           ) : null
@@ -92,9 +92,7 @@ export function IdleCompactionSettings() {
         resetAction={
           !settings.idleCompactionAllowBackgroundWork ? (
             <SettingResetButton
-              ariaLabel={gt("Reset {title} to default", {
-                title: "compaction with background work",
-              })}
+              ariaLabel={gt`Reset compaction with background work to default`}
               onClick={() => update({ idleCompactionAllowBackgroundWork: true })}
             />
           ) : null
@@ -119,7 +117,7 @@ export function IdleCompactionSettings() {
         resetAction={
           settings.idleCompactionMinutes !== DEFAULT_SERVER_SETTINGS.idleCompactionMinutes ? (
             <SettingResetButton
-              ariaLabel={gt("Reset {title} to default", { title: "idle compaction timeout" })}
+              ariaLabel={gt`Reset idle compaction timeout to default`}
               onClick={() =>
                 update({ idleCompactionMinutes: DEFAULT_SERVER_SETTINGS.idleCompactionMinutes })
               }
@@ -146,9 +144,7 @@ export function IdleCompactionSettings() {
         resetAction={
           settings.idleCompactionTokens !== DEFAULT_SERVER_SETTINGS.idleCompactionTokens ? (
             <SettingResetButton
-              ariaLabel={gt("Reset {title} to default", {
-                title: "idle compaction token threshold",
-              })}
+              ariaLabel={gt`Reset idle compaction token threshold to default`}
               onClick={() =>
                 update({ idleCompactionTokens: DEFAULT_SERVER_SETTINGS.idleCompactionTokens })
               }

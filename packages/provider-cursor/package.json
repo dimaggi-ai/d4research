@@ -62,12 +62,12 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@cursor/sdk": "1.4.2",
+    "@cursor/sdk": "1.5.5",
     "@d4research/contracts": "workspace:*",
     "@d4research/provider-core": "workspace:*",
     "@d4research/shared": "workspace:*",
     "effect": "catalog:",
-    "jsonc-parser": "3.3.1",
+    "jsonc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {

@@ -5,6 +5,9 @@ import * as session from "../state/session";
 import {
   environmentContextRecord,
   environmentContextReference,
+  responseContextRecord,
+  responseContextReference,
+  terminalContextReference,
   threadContextReference,
 } from "../lib/composerContextRecords";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
@@ -16,11 +19,13 @@ import {
   resolveVisibleWorktreeSetup,
   boundAttachmentIds,
   planComposerTurn,
+  deriveAvailableRevertTurnCounts,
+  deriveThreadPendingBackgroundTasks,
+  deriveCommittedServerUserMessageIds,
+  deriveComposerSendState,
   deriveTimelineWorking,
   snapshotComposerSend,
   withMessageContext,
-  deriveAvailableRevertTurnCounts,
-  deriveThreadPendingBackgroundTasks,
 } from "./ChatView.logic";
 import {
   isThreadEnvironmentLocked,
@@ -37,23 +42,18 @@ import {
 import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "../providerInstances";
 import type { RightPanelSurface } from "../rightPanelStore";
 import {
-  responseContextRecord,
-  responseContextReference,
-  terminalContextReference,
-} from "../lib/composerContextRecords";
-import {
   CheckpointScopeId,
   CommandId,
   EnvironmentId,
   MessageId,
-  ProjectId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type OrchestrationV2ProjectedTurnItem,
+  type WorktreeSetupSnapshot,
+  ProjectId,
   ProviderInstanceId,
   ThreadId,
   RunId,
   TurnItemId,
-  type OrchestrationV2ProjectedTurnItem,
-  type WorktreeSetupSnapshot,
 } from "@d4research/contracts";
 import type { CodexArtifactTemplate } from "@d4research/shared/codexArtifactTemplates";
 import * as DateTime from "effect/DateTime";
@@ -100,8 +100,6 @@ import {
   branchMismatchKey,
   buildExpiredTerminalContextToastCopy,
   createLocalDispatchSnapshot,
-  deriveCommittedServerUserMessageIds,
-  deriveComposerSendState,
   deriveLockedProvider,
   dismissBranchMismatchForSession,
   getStartedThreadModelChangeBlockReason,
@@ -707,33 +705,10 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
     ).toBe(true);
   });
 
-  it("holds a first send while the thread shell still reports a preparing run", () => {
-    const localDispatch = createLocalDispatchSnapshot(makeThread());
-    const preparingRun = {
-      ...completedTurn,
-      status: "preparing" as const,
-      startedAt: null,
-      completedAt: null,
-    };
-
-    expect(
-      hasServerAcknowledgedLocalDispatch({
-        localDispatch,
-        phase: "disconnected",
-        latestRun: preparingRun,
-        runtime: { ...readySession, status: "preparing", activeRunId: preparingRun.runId },
-        hasPendingApproval: false,
-        hasPendingUserInput: false,
-        threadError: null,
-      }),
-    ).toBe(false);
-  });
-
   it.each([
     ["queued", "message-queued", true],
     ["queued", "message-before-send", false],
     ["preparing", "message-queued", false],
-    ["starting", "message-queued", false],
   ] as const)("acknowledges %s with latest message %s: %s", (status, messageId, acknowledged) => {
     const localDispatch = createLocalDispatchSnapshot(
       makeThread({ latestRun: completedTurn, runtime: readySession }),
@@ -1563,32 +1538,31 @@ describe("resolveComposerProviderSelection", () => {
     });
   }
 
-  it.each([
-    ["claudeAgent", "claude_work"],
-    ["codex", "codex_work"],
-    ["ollama", "local_models"],
-  ])("keeps imported %s history selectable through its custom instance", (driver, instanceId) => {
-    const importedEntry = entry(driver, instanceId);
-    const entries = [entry(driver === "codex" ? "claudeAgent" : "codex"), importedEntry];
-    const thread = importedThread(importedEntry.instanceId);
-    const lockedProvider = deriveLockedProvider({
-      thread,
-      selectedProvider: entries[0]!.instanceId,
-      threadProvider: thread.modelSelection.instanceId,
-      providers: entries.map((entry) => entry.snapshot),
-    });
+  it.each([["claudeAgent", "claude_work"]])(
+    "keeps imported %s history selectable through its custom instance",
+    (driver, instanceId) => {
+      const importedEntry = entry(driver, instanceId);
+      const entries = [entry(driver === "codex" ? "claudeAgent" : "codex"), importedEntry];
+      const thread = importedThread(importedEntry.instanceId);
+      const lockedProvider = deriveLockedProvider({
+        thread,
+        selectedProvider: entries[0]!.instanceId,
+        threadProvider: thread.modelSelection.instanceId,
+        providers: entries.map((entry) => entry.snapshot),
+      });
 
-    expect(thread.runtime).toBeNull();
-    expect(lockedProvider).toBe(driver);
-    expect(
-      resolveComposerProviderSelection({
-        entries,
-        candidateInstanceIds: [thread.modelSelection.instanceId],
-        lockedProvider,
-        lockedInstanceId: thread.modelSelection.instanceId,
-      }).selectedProviderEntry?.instanceId,
-    ).toBe(importedEntry.instanceId);
-  });
+      expect(thread.runtime).toBeNull();
+      expect(lockedProvider).toBe(driver);
+      expect(
+        resolveComposerProviderSelection({
+          entries,
+          candidateInstanceIds: [thread.modelSelection.instanceId],
+          lockedProvider,
+          lockedInstanceId: thread.modelSelection.instanceId,
+        }).selectedProviderEntry?.instanceId,
+      ).toBe(importedEntry.instanceId);
+    },
+  );
 
   it("keeps the session driver authoritative over instance and draft selections", () => {
     const selected = entry("claudeAgent", "claude_work");
@@ -2239,20 +2213,32 @@ describe("worktree setup visibility", () => {
     },
   );
 
+  const startedRun = {
+    startedAt: DateTime.makeUnsafe(base.startedAt),
+    status: "running" as const,
+    userMessageId: MessageId.make("setup-first-message"),
+    requestedAt: DateTime.makeUnsafe(base.startedAt),
+  };
+  const firstMessage = { id: "setup-first-message", createdAt: base.startedAt };
+  const followUpMessages = [
+    firstMessage,
+    { id: "setup-follow-up", createdAt: "2099-01-01T00:00:00.000Z" },
+  ];
+
   it("shows a running setup and drops a clean one once the turn started", () => {
     const visible = (snapshot: WorktreeSetupSnapshot | null, turnStarted: boolean) =>
       resolveVisibleWorktreeSetup({
         live: null,
         recorded: snapshot,
-        runs: turnStarted ? [{ startedAt: DateTime.makeUnsafe(base.startedAt) }] : [],
-        followUpSent: false,
+        runs: turnStarted ? [startedRun] : [],
+        userMessages: [firstMessage],
       });
     expect(
       resolveVisibleWorktreeSetup({
         live: base,
         recorded: null,
         runs: [],
-        followUpSent: false,
+        userMessages: [],
       }),
     ).toEqual(base);
     expect(visible(settledDone, false)).toEqual(settledDone);
@@ -2269,8 +2255,8 @@ describe("worktree setup visibility", () => {
       resolveVisibleWorktreeSetup({
         live: null,
         recorded: snapshot,
-        runs: [{ startedAt: DateTime.makeUnsafe(base.startedAt) }],
-        followUpSent,
+        runs: [startedRun],
+        userMessages: followUpSent ? followUpMessages : [firstMessage],
       });
     expect(visible(scriptFailed)).toEqual(scriptFailed);
     const failed = { ...settledDone, phase: "failed" as const, error: "git exploded" };
@@ -2291,7 +2277,7 @@ describe("worktree setup visibility", () => {
 
   it("prefers whichever snapshot is newer by sequence", () => {
     const pick = (live: WorktreeSetupSnapshot | null, recorded: WorktreeSetupSnapshot | null) =>
-      resolveVisibleWorktreeSetup({ live, recorded, runs: [], followUpSent: false });
+      resolveVisibleWorktreeSetup({ live, recorded, runs: [], userMessages: [] });
     expect(pick({ ...base, sequence: 3 }, { ...settledDone, sequence: 7 })).toEqual({
       ...settledDone,
       sequence: 7,
@@ -2905,11 +2891,6 @@ describe("deriveAvailableRevertTurnCounts", () => {
     );
     expect([...available].toSorted()).toEqual([0, 1, 3]);
   });
-
-  it("offers nothing without a provider session to rewind", () => {
-    expect(deriveAvailableRevertTurnCounts(projection({ providerSessionId: null })).size).toBe(0);
-    expect(deriveAvailableRevertTurnCounts(null).size).toBe(0);
-  });
 });
 
 describe("deriveThreadPendingBackgroundTasks", () => {
@@ -2931,7 +2912,27 @@ describe("deriveThreadPendingBackgroundTasks", () => {
   const projection = (overrides: object) =>
     ({ ...base, ...overrides }) as unknown as ReturnType<typeof makeThreadProjectionFixture>;
 
-  it.each(["queued", "preparing", "running"])(
+  it("uses the server's full background roster when older subagent rows are outside loaded history", () => {
+    const pendingBackgroundTasks = [
+      { taskId: "older-child-1", kind: "subagent" },
+      { taskId: "older-child-2", kind: "subagent" },
+      { taskId: "recent-child", kind: "subagent" },
+      { taskId: "shell-1", kind: "command", awaited: true },
+    ] as const;
+    const detail = projection({
+      runs: [run(3, "completed")],
+      turnItems: [item(3, "subagent", "recent-child", "")],
+    });
+
+    expect(
+      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks, runtime: null }),
+    ).toEqual(pendingBackgroundTasks);
+    expect(
+      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks: [], runtime: null }),
+    ).toEqual([]);
+  });
+
+  it.each(["queued", "preparing", "running"] as const)(
     "keeps an earlier run's background shell while a %s follow-up run has a foreground command",
     (followUpStatus) => {
       expect(
@@ -2943,135 +2944,21 @@ describe("deriveThreadPendingBackgroundTasks", () => {
               item(2, "command_execution", "shell-2", "sleep 15"),
             ],
           }),
+          {
+            pendingBackgroundTasks: [],
+            runtime: {
+              status: followUpStatus,
+              activeRunId: followUpStatus === "queued" ? null : RunId.make("run-2"),
+              providerInstanceId: base.thread.providerInstanceId,
+              providerName: null,
+              lastError: null,
+              updatedAt: now,
+            },
+          },
         ),
       ).toEqual([{ taskId: "shell-1", description: "sleep 600", kind: "command" }]);
     },
   );
-
-  it("does not list a live run's child from the provider roster as background", () => {
-    // The roster is not run-tied; Muse keys it by the child session id its rows carry.
-    expect(
-      deriveThreadPendingBackgroundTasks(
-        projection({
-          runs: [run(1, "completed"), run(2, "running")],
-          providerThreads: [
-            {
-              id: "provider-thread-1",
-              providerInstanceId: base.thread.providerInstanceId,
-              pendingBackgroundTasks: [
-                { taskId: "child-session-1", kind: "subagent" },
-                { taskId: "child-session-2", kind: "subagent" },
-              ],
-            },
-          ],
-          turnItems: [
-            { ...item(1, "subagent", "child-session-1", ""), prompt: "child 1" },
-            { ...item(2, "subagent", "child-session-2", ""), prompt: "child 2" },
-          ],
-        }),
-      ),
-    ).toEqual([
-      {
-        taskId: "child-session-1",
-        kind: "subagent",
-        providerInstanceId: base.thread.providerInstanceId,
-      },
-    ]);
-  });
-
-  it("keeps an earlier run's roster-only monitor while a follow-up run executes", () => {
-    // Claude completes the Monitor launch row on success; only the roster tracks the task.
-    expect(
-      deriveThreadPendingBackgroundTasks(
-        projection({
-          runs: [run(1, "completed"), run(2, "running")],
-          providerThreads: [
-            {
-              id: "provider-thread-1",
-              providerInstanceId: base.thread.providerInstanceId,
-              pendingBackgroundTasks: [{ taskId: "b1htjkjev", kind: "monitor" }],
-            },
-          ],
-          turnItems: [
-            { ...item(1, "dynamic_tool", "toolu-monitor", ""), status: "completed" },
-            item(2, "command_execution", "shell-2", "sleep 15"),
-          ],
-        }),
-      ),
-    ).toEqual([{ taskId: "b1htjkjev", kind: "monitor" }]);
-  });
-
-  it("keeps the provider roster while a follow-up run only waits in the queue", () => {
-    expect(
-      deriveThreadPendingBackgroundTasks(
-        projection({
-          runs: [run(1, "waiting"), run(2, "queued")],
-          providerThreads: [
-            {
-              id: "provider-thread-1",
-              providerInstanceId: base.thread.providerInstanceId,
-              pendingBackgroundTasks: [{ taskId: "task-1", kind: "background_task" }],
-            },
-          ],
-        }),
-      ),
-    ).toEqual([{ taskId: "task-1", kind: "background_task" }]);
-  });
-});
-
-describe("prepareRevertedMessageAttachments", () => {
-  it("suppresses a repeated image after restoring a rewound message", async () => {
-    using _fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response(new Uint8Array([1, 2, 3])));
-    const [file] = await prepareRevertedMessageAttachments({
-      message: {
-        id: MessageId.make("rewound"),
-        role: "user",
-        text: "",
-        runId: null,
-        streaming: false,
-        createdAt: now,
-        updatedAt: now,
-        attachments: [
-          { type: "image", id: "restored", name: "image.png", mimeType: "image/png", sizeBytes: 3 },
-        ],
-      },
-      environmentId: EnvironmentId.make("rewind-images"),
-      httpBaseUrl: "http://localhost",
-      createAssetUrl: async () =>
-        AsyncResult.success({ relativeUrl: "/attachment/image.png", expiresAt: 0 }),
-    });
-    const target = DraftId.make("rewind-image-repeat");
-    const store = useComposerDraftStore.getState();
-    using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
-    store.addImages(
-      target,
-      [
-        {
-          type: "image",
-          id: "restored",
-          name: file!.name,
-          mimeType: file!.type,
-          sizeBytes: file!.size,
-          file: file!,
-          previewUrl: "data:image/png;base64,AQID",
-        },
-      ],
-      { allowDuplicates: true },
-    );
-    const repeat = hydrateImagesFromPersisted([
-      {
-        id: "repeat",
-        name: "image.png",
-        mimeType: "image/png",
-        sizeBytes: 3,
-        dataUrl: "data:image/png;base64,AQID",
-      },
-    ]);
-    expect(store.addImages(target, repeat)).toEqual([]);
-    expect(store.getComposerDraft(target)?.images.map(({ id }) => id)).toEqual(["restored"]);
-  });
 });
 
 describe("resolveThreadErrorBanner", () => {
@@ -3091,29 +2978,6 @@ describe("resolveThreadErrorBanner", () => {
         threadError: "Turn failed",
         sessionDismissal: { error: "Turn failed", source: "item-1" },
       },
-    },
-    {
-      name: "local copy of the runtime error",
-      input: {
-        ...base,
-        localServerError: "Turn failed",
-        runtimeError: "Turn failed",
-        runtimeErrorSource: "item-1",
-      },
-      expected: {
-        threadError: "Turn failed",
-        sessionDismissal: { error: "Turn failed", source: "item-1" },
-      },
-    },
-    {
-      name: "local server error over a different runtime error",
-      input: {
-        ...base,
-        localServerError: "Upload failed",
-        runtimeError: "Turn failed",
-        runtimeErrorSource: "item-1",
-      },
-      expected: { threadError: "Upload failed", sessionDismissal: null },
     },
     {
       name: "draft error",

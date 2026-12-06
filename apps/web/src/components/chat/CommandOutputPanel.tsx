@@ -26,11 +26,11 @@ export function useCommandOutputStreaming(environmentId: EnvironmentId): boolean
  * It subscribes only while mounted, so collapsed rows and other threads receive nothing.
  */
 export function CommandOutputPanel(props: {
-  readonly onInitialOutputReady?: (() => void) | undefined;
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly itemId: TurnItemId;
   readonly source?: TurnItemSource["commandOutput"] | undefined;
+  readonly onInitialOutputReady?: (() => void) | undefined;
 }) {
   const input = { threadId: props.threadId, itemId: props.itemId };
   const { data, error } = useEnvironmentQuery<CommandOutputView, unknown>(

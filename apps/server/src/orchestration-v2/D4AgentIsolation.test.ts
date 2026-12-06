@@ -1,5 +1,6 @@
 import * as AgentStore from "../d4Agent/D4AgentStore.ts";
 import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -37,7 +38,7 @@ const ownershipLayer = Layer.mock(AgentStore.D4AgentStore)({
 });
 const layerTest = Layer.mergeAll(
   layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+  ProjectionStore.layer.pipe(Layer.provide(Layer.merge(layerDatabase, NodeCrypto.layer))),
   ProviderReplayHarness.layerWithRegistry(
     { name: "control-reads" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),

@@ -26,6 +26,7 @@ process.stdout.write('{"status":"SUCCESS","response":{"stops":[],"transcription"
       const service = yield* makeAgyTextGeneration(settingsFrom({ binaryPath }));
       const result = yield* service.generateReviewGuide({
         cwd,
+        projectCwd: cwd,
         modelSelection: { instanceId: ProviderInstanceId.make("agy"), model: "default" },
         number: 1,
         title: "Fix transport",

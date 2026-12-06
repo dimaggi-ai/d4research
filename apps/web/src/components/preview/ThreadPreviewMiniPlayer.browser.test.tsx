@@ -8,6 +8,7 @@ import {
   type ScopedThreadRef,
   ThreadId,
 } from "@d4research/contracts";
+import { useState } from "react";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -20,8 +21,9 @@ import {
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deviceEnvironment } from "../../state/device";
 import { ChatCanvas } from "../chat/ChatCanvas";
+import { createChatCanvasStore } from "../chat/canvasStore";
 import { deviceStreamScreenAtom } from "../device/deviceStreamSession";
-import { ThreadPreviewMiniPlayer } from "./ThreadPreviewMiniPlayer";
+import { ThreadPreviewMiniPlayer, useThreadPreviewCanvasSource } from "./ThreadPreviewMiniPlayer";
 
 vi.mock(import("../device/DeviceStreamView"), () => ({
   DeviceStreamView: (({ viewId }: { viewId: string }) => (
@@ -43,8 +45,16 @@ function Harness({ threadRef = defaultThreadRef }: { readonly threadRef?: Scoped
   const miniPlayer = usePreviewMiniPlayerStore((state) =>
     selectThreadPreviewMiniPlayer(state.byThreadKey, threadRef),
   );
+  const [store] = useState(createChatCanvasStore);
+  const preview = useThreadPreviewCanvasSource(threadRef, miniPlayer);
   return (
-    <ChatCanvas composerOverlayElement={null}>
+    <ChatCanvas
+      store={store}
+      threadRef={threadRef}
+      preview={preview}
+      rightPanelOpen={false}
+      composerOverlayElement={null}
+    >
       {miniPlayer ? (
         <ThreadPreviewMiniPlayer threadRef={threadRef} miniPlayer={miniPlayer} />
       ) : null}

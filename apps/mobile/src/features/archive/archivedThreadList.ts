@@ -5,7 +5,14 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
+import { threadSearchSubject } from "@d4research/client-runtime/state/thread-search";
 import type { EnvironmentId } from "@d4research/contracts";
+import {
+  foldSearchQuery,
+  projectSearchPathTerm,
+  rankSearchItems,
+  scoreThreadSearch,
+} from "@d4research/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
@@ -36,6 +43,7 @@ export function buildArchivedThreadGroups(input: {
   readonly sortOrder: ArchivedThreadSortOrder;
 }): ReadonlyArray<ArchivedThreadGroup> {
   const query = input.searchQuery.trim().toLocaleLowerCase();
+  const foldedQuery = foldSearchQuery(input.searchQuery);
   const groups: ArchivedThreadGroup[] = [];
 
   for (const entry of input.snapshots) {
@@ -60,13 +68,17 @@ export function buildArchivedThreadGroups(input: {
       const groupMatches =
         query.length === 0 ||
         matchesQuery(project.title, query) ||
-        matchesQuery(project.workspaceRoot, query) ||
+        matchesQuery(projectSearchPathTerm(project.workspaceRoot), query) ||
         matchesQuery(environmentLabel, query);
+      // Threads match as in every other thread search; the list keeps its own order.
       const matchingThreads = groupMatches
         ? projectThreads
-        : projectThreads.filter(
-            (thread) => matchesQuery(thread.title, query) || matchesQuery(thread.branch, query),
-          );
+        : rankSearchItems(projectThreads, (thread, options) =>
+            scoreThreadSearch(foldedQuery, threadSearchSubject(thread, null), 0, {
+              ...options,
+              picks: false,
+            }),
+          ).map(({ item }) => item);
 
       if (matchingThreads.length === 0) {
         continue;
@@ -105,7 +117,7 @@ export function buildArchivedThreadGroups(input: {
   );
 }
 
-/** An offline environment is an expected state, so it is named rather than loaded and failed. */
+// An offline environment is an expected state, so it is named rather than loaded and failed.
 export function splitArchiveEnvironments(
   environments: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>,
   connectedIds: ReadonlySet<EnvironmentId>,

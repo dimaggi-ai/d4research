@@ -22,6 +22,12 @@ vi.mock("../../state/session", () => ({
   useEnvironmentScope: () => true,
   readEnvironmentScope: () => true,
 }));
+vi.mock("../home/home-route-visibility", async () => {
+  const { useAtomValue } = await import("@effect/atom-react");
+  return {
+    useAtomValueWhileVisible: (atom: Parameters<typeof useAtomValue>[0]) => useAtomValue(atom),
+  };
+});
 vi.mock("../../lib/clock", () => ({ useNowMinuteMs: () => 0 }));
 vi.mock("react-native", () => ({ Alert: {}, Pressable: "button", View: "div" }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: "span" }));

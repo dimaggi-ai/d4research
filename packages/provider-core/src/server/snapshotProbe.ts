@@ -11,6 +11,7 @@ import type {
   ServerProviderModel,
   ServerProviderUpdateRequiredModel,
   ServerProviderState,
+  ServerProviderUsageLimits,
 } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as PlatformError from "effect/PlatformError";

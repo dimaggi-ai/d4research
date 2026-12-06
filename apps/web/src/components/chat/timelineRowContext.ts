@@ -1,5 +1,6 @@
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { SideThreadOpenIntent } from "@d4research/client-runtime/side-thread";
+import type { ThreadRunSummary } from "@d4research/client-runtime/state/models";
 import type {
   ProviderApprovalDecision,
   ResponseContextRecord,
@@ -20,7 +21,7 @@ import {
 import type { AsyncResult, Atom } from "effect/reactivity";
 import type { CommandOutputView } from "@d4research/client-runtime/state/command-output";
 import type { WorkflowOpening } from "@d4research/client-runtime/state/subagentRuntime";
-import { useEffect, useRef, createContext, type MouseEvent, type ReactNode } from "react";
+import { createContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
 import type { CodexArtifactTemplate } from "@d4research/shared/codexArtifactTemplates";
 import type { PendingApproval } from "../../session-logic";
@@ -104,8 +105,10 @@ export interface TimelineRowSharedState {
   onFileDownload: (attachment: ChatFileAttachment) => void;
   openPullRequest: (event: MouseEvent<HTMLElement>, url: string) => void;
   onToggleWorkGroup: (groupId: string, anchorKey: string) => void;
-  onToggleWorkEntry: (anchorKey: string, collapsed: boolean, entryId?: string) => void;
-  onWorkEntryContentReady?: (anchorKey: string, entryId: string) => void;
+  /** `collapsed` and `entryId` let the timeline keep the toggled entry, not the group, in view. */
+  onToggleWorkEntry: (anchorKey: string, collapsed?: boolean, entryId?: string) => void;
+  /** Keeps an entry in view once its first async output commits after expanding. */
+  onWorkEntryContentReady?: ((anchorKey: string, entryId?: string) => void) | undefined;
   onCancelWorktreeSetup: (() => void) | null;
   retryableWorkspacePreparationRunIds: ReadonlySet<RunId>;
   onRetryWorkspacePreparation: ((runId: RunId) => void) | null;
@@ -121,6 +124,7 @@ export interface TimelineRowActivityState {
   awaitingUser: boolean;
   isPreparingWorktree: boolean;
   providerStartingLabel: string | null;
+  providerStarting: NonNullable<ThreadRunSummary["providerStarting"]> | null;
   latestRunId: RunId | null;
   backgroundWorktreeSetup: WorktreeSetupSnapshot | null;
   liveAnswerPreview: string | null;
@@ -144,7 +148,7 @@ export interface WorkGroupViewedImage {
 export const WorkGroupViewCtx = createContext<{
   state: WorkGroupViewState;
   viewedImages: ReadonlyArray<WorkGroupViewedImage>;
-  onToggleEntry: (collapsed: boolean, entryId: string) => void;
+  onToggleEntry: (collapsed?: boolean, entryId?: string) => void;
   onContentReady?: ((entryId: string) => void) | undefined;
 } | null>(null);
 

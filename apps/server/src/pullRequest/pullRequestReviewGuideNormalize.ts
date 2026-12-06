@@ -1,7 +1,4 @@
-import type {
-  PullRequestReviewGuideExcerpt,
-  PullRequestReviewGuideStop,
-} from "@d4research/contracts";
+import type { PullRequestReviewGuideExcerpt, PullRequestReviewGuideStop } from "@d4research/contracts";
 import type { ReviewGuideGenerationResult } from "@d4research/provider-core/server/textGeneration";
 import { unquoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 

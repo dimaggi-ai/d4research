@@ -41,7 +41,7 @@ export function resolveUserMessageIntentBadge(
       };
     case "steer":
       return {
-        label: resolve(msg("Steer", { $context: "badge, message sent into the running turn" })),
+        label: resolve(msg({ context: "badge, message sent into the running turn" })`Steer`),
         accessibilityLabel: resolve(msg("Steered the active turn")),
         explanation: resolve(
           msg("This message was intended to steer the agent while its turn was still running."),

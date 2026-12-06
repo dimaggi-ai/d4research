@@ -1,3 +1,4 @@
+import { Button } from "../../components/ui/Button";
 import {
   codexFeedbackNotice,
   type CodexFeedbackSubmission,
@@ -29,7 +30,7 @@ export function ComposerFeedback({
           </Text>
           {submission.status !== "uploading" ? (
             <Pressable
-              accessibilityLabel={gt("Dismiss feedback notice")}
+              accessibilityLabel={gt`Dismiss feedback notice`}
               accessibilityRole="button"
               hitSlop={12}
               onPress={onDismiss}
@@ -50,15 +51,13 @@ export function ComposerFeedback({
           </Text>
         ) : null}
         {submission.status === "sent" ? (
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            label={gt`Copy ID`}
+            tone="text"
             onPress={() =>
               copyTextWithHaptic(submission.feedbackId, { target: "Codex feedback thread ID" })
             }
-            className="self-start py-1 active:opacity-60"
-          >
-            <Text className="text-sm text-foreground">{gt("Copy ID")}</Text>
-          </Pressable>
+          />
         ) : null}
       </View>
     </View>

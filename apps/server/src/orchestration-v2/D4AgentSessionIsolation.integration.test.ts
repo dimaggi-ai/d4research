@@ -2,6 +2,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { expect } from "vite-plus/test";
 import { it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -297,7 +298,7 @@ it.live.each([
           ]),
           Layer.mock(AgentMonitor.AgentMonitorReactor)({ snapshot: Ref.get(updates) }),
           Layer.mock(SystemProbe.SystemProbe)({ check: () => Effect.succeed([]) }),
-        ).pipe(Layer.provideMerge(NodeServices.layer));
+        ).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
         const store = AgentStore.layer.pipe(Layer.provide(common));
         const context = AgentContext.layer.pipe(Layer.provide(Layer.merge(common, store)));
         const projects = RuntimeLayer.layerProjectService.pipe(
@@ -376,7 +377,7 @@ it.live.each([
                 Stream.filter(
                   (stored) =>
                     stored.event.type === "run.updated" &&
-                    ["waiting", "failed"].includes(stored.event.payload.status),
+                    ["waiting", "failed", "completed"].includes(stored.event.payload.status),
                 ),
                 Stream.take(1),
                 Stream.runDrain,
@@ -467,7 +468,7 @@ it.live.each([
               Stream.filter(
                 (stored) =>
                   stored.event.type === "run.updated" &&
-                  ["waiting", "failed"].includes(stored.event.payload.status),
+                  ["waiting", "failed", "completed"].includes(stored.event.payload.status),
               ),
               Stream.take(1),
               Stream.runDrain,
@@ -798,6 +799,6 @@ it.live.each([
           });
         }).pipe(Effect.provide(Layer.mergeAll(agent, runtime, store, threads, settings)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   { timeout: 60000 },
 );

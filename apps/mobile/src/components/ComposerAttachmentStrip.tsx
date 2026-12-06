@@ -2,12 +2,17 @@ import { useGT } from "gt-react-native";
 import { FilePreviewGallery, useFilePreviewGallery } from "./ui/FilePreviewGallery";
 import { composerImageGallery } from "../lib/composerImageGallery";
 import { SymbolView } from "./ui/AppSymbol";
+import { wholeUploadPercent } from "@d4research/client-runtime/upload-progress";
 import { imageMimeType } from "@d4research/shared/image";
 import { videoMimeType } from "@d4research/shared/video";
-import { useEffect, useMemo, useState } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { Paths } from "expo-file-system";
 import { Image, Pressable, ScrollView, View } from "react-native";
 
 import { AppText as Text } from "./ui/AppText";
+import { AppActivityIndicator } from "./ui/AppActivityIndicator";
+import { MaterializedPreviewKey, materializedPreviewAtom } from "../lib/composerImagePreview";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import {
   isFileBackedComposerAttachment,
@@ -20,8 +25,7 @@ import { rememberDraftImage } from "../lib/sentImageHandoff";
 import { VideoAttachmentTile } from "./VideoAttachmentTile";
 import { type MediaActionsSource } from "../lib/mediaActionsSource";
 import { PresentationSource } from "./ui/NativePresentation";
-import { FilePreviewModal, type FilePreviewSource } from "./ui/FilePreviewModal";
-import { VideoPreviewModal, type VideoPreviewSource } from "./ui/VideoPreviewModal";
+import type { FilePreviewSource } from "./ui/FilePreviewModal";
 import { isPdfFile } from "../lib/filePreview";
 import type { EnvironmentId } from "@d4research/contracts";
 import {
@@ -31,10 +35,7 @@ import {
 
 export interface ComposerAttachmentStripProps {
   readonly environmentId?: EnvironmentId;
-  readonly onPressImage?: (previewUri: string) => void;
-  /** Attachment images to display. */
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
-  /** Called when the user taps the remove button on an image. */
   readonly onRemove: (imageId: string) => void;
   readonly onPressPreview?: (source: FilePreviewSource) => void;
   readonly onPressVideo?: (
@@ -45,6 +46,8 @@ export interface ComposerAttachmentStripProps {
   readonly imageSize?: number;
   readonly imageBorderRadius?: number;
   readonly removeButtonPlacement?: "overlay" | "gutter";
+  /** Pasted images still being prepared, shown as placeholders after the attachments. */
+  readonly pendingImageCount?: number;
 }
 
 type ComposerAttachmentThumbnailProps = {
@@ -79,11 +82,8 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
           accessibilityRole={upload.status === "failed" ? "button" : "text"}
           accessibilityLabel={
             upload.status === "failed"
-              ? gt("Retry uploading {name}", { name: props.attachment.name })
-              : gt("Uploading {name}, {percent}%", {
-                  name: props.attachment.name,
-                  percent: Math.floor(upload.progress * 100),
-                })
+              ? gt`Retry uploading ${{ name: props.attachment.name }}`
+              : gt`Uploading ${{ name: props.attachment.name }}, ${{ percent: wholeUploadPercent(upload.progress) }}%`
           }
           accessibilityHint={upload.status === "failed" ? upload.reason : undefined}
           disabled={upload.status !== "failed"}
@@ -101,7 +101,7 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
           />
           {!props.compact ? (
             <Text className="text-2xs text-white">
-              {upload.status === "failed" ? gt("Retry") : `${Math.floor(upload.progress * 100)}%`}
+              {upload.status === "failed" ? gt`Retry` : `${wholeUploadPercent(upload.progress)}%`}
             </Text>
           ) : null}
         </Pressable>
@@ -110,75 +110,31 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
   );
 }
 
-const PREVIEW_CACHE_DIRECTORY = "t3-composer-previews";
-
-/**
- * Fabric re-parses an image source URL on every layout pass of the node, and a
- * multi-megabyte data URL makes each Fabric commit slow enough that concurrent
- * UI-thread commits (the question card's coverage animation) win the race every
- * time until the renderer aborts.
- */
+/** Fabric re-parses URLs each layout; large data URLs can stall and abort commits. */
 const INLINE_PREVIEW_FALLBACK_MAX_CHARS = 256_000;
 
-async function materializeDataUrlPreview(id: string, dataUrl: string): Promise<string | null> {
-  const comma = dataUrl.indexOf(",");
-  if (comma < 0) return null;
-  const { Directory, File, Paths } = await import("expo-file-system");
-  const mimeType = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? "image/jpeg";
-  const extension = (mimeType.split("/")[1] ?? "jpg").replace("jpeg", "jpg");
-  const directory = new Directory(Paths.cache, PREVIEW_CACHE_DIRECTORY);
-  directory.create({ idempotent: true, intermediates: true });
-  const file = new File(directory, `${id}.${extension}`);
-  if (!file.exists) {
-    file.create();
-    await file.write(dataUrl.slice(comma + 1), { encoding: "base64" });
-  }
-  return file.uri;
-}
-
-async function rebaseComposerAttachmentUri(fileUri: string): Promise<string | null> {
-  const { Paths } = await import("expo-file-system");
-  return resolveOwnedComposerAttachmentFileUri(fileUri, Paths.document.uri);
-}
+const noMaterializedPreview = Atom.make(AsyncResult.initial<string | null>()).pipe(
+  Atom.withLabel("composer-image-preview:none"),
+);
 
 function useComposerImagePreviewUri(attachment: DraftComposerImageAttachment): string | null {
-  const { id, fileUri, previewUri } = attachment;
-  const [rebased, setRebased] = useState<{ fileUri: string; uri: string } | null>(null);
-  const [materialized, setMaterialized] = useState<{ id: string; uri: string | null } | null>(null);
+  const { fileUri, previewUri } = attachment;
   const inlinePreview = fileUri === undefined && previewUri.startsWith("data:");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Resolve a persisted preview URI against the current native file cache.
-  useEffect(() => {
-    if (fileUri === undefined) return;
-    let cancelled = false;
-    void rebaseComposerAttachmentUri(fileUri).then((owned) => {
-      if (!cancelled && owned !== null && owned !== previewUri) setRebased({ fileUri, uri: owned });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [fileUri, previewUri]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Materialize inline preview bytes in the native file cache and cancel stale results.
-  useEffect(() => {
-    if (!inlinePreview) return;
-    let cancelled = false;
-    void materializeDataUrlPreview(id, previewUri)
-      .then((uri) => {
-        if (!cancelled && uri !== null) setMaterialized({ id, uri });
-      })
-      .catch((error: unknown) => {
-        console.warn("[composer-attachments] could not cache an image preview", error);
-        if (!cancelled) setMaterialized({ id, uri: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, inlinePreview, previewUri]);
-  if (fileUri !== undefined && rebased?.fileUri === fileUri) return rebased.uri;
-  if (fileUri !== undefined) return previewUri.startsWith("data:") ? fileUri : previewUri;
+  const materialized = useAtomValue(
+    inlinePreview
+      ? materializedPreviewAtom(new MaterializedPreviewKey(attachment))
+      : noMaterializedPreview,
+  );
+  if (fileUri !== undefined) {
+    // Reinstalls move the app container, so a stored file URI may point at the old one.
+    const owned = resolveOwnedComposerAttachmentFileUri(fileUri, Paths.document.uri);
+    if (owned !== null) return owned;
+    return previewUri.startsWith("data:") ? fileUri : previewUri;
+  }
   if (inlinePreview) {
-    if (materialized?.id !== id) return null;
+    if (!AsyncResult.isSuccess(materialized)) return null;
     return (
-      materialized.uri ??
+      materialized.value ??
       (previewUri.length <= INLINE_PREVIEW_FALLBACK_MAX_CHARS ? previewUri : null)
     );
   }
@@ -198,7 +154,7 @@ function ComposerImageAttachment(
     <PresentationSource identifier={sourceIdentifier}>
       <Pressable
         accessibilityRole="imagebutton"
-        accessibilityLabel={gt("Open {name}", { name: attachment.name })}
+        accessibilityLabel={gt`Open ${{ name: attachment.name }}`}
         disabled={!props.onPressPreview}
         onPress={() =>
           props.onPressPreview?.(
@@ -274,7 +230,7 @@ function ComposerFileAttachment(
       <PresentationSource identifier={sourceIdentifier}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Open {name}", { name: attachment.name })}
+          accessibilityLabel={gt`Open ${{ name: attachment.name }}`}
           disabled={!canPreview && onPressDocument === undefined}
           onPress={() =>
             canPreview
@@ -318,15 +274,12 @@ function ComposerVideoAttachment(props: {
   const { attachment } = props;
   const sourceIdentifier = `draft:${attachment.id}`;
   const style = { width: props.size, height: props.size, borderRadius: props.borderRadius };
-  const actionsSource = useMemo<MediaActionsSource>(
-    () => ({
-      name: attachment.name,
-      mimeType: videoMimeType(attachment) ?? attachment.mimeType,
-      sourceIdentifier,
-      attachment,
-    }),
-    [attachment, sourceIdentifier],
-  );
+  const actionsSource: MediaActionsSource = {
+    name: attachment.name,
+    mimeType: videoMimeType(attachment) ?? attachment.mimeType,
+    sourceIdentifier,
+    attachment,
+  };
 
   return (
     <VideoAttachmentTile
@@ -343,15 +296,14 @@ function ComposerVideoAttachment(props: {
 
 export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
   const gt = useGT();
-  const [preview, setPreview] = useState<FilePreviewSource | null>(null);
-  const [videoPreview, setVideoPreview] = useState<VideoPreviewSource | null>(null);
-  const gallery = useMemo(() => composerImageGallery(props.attachments), [props.attachments]);
+  const gallery = composerImageGallery(props.attachments);
   const size = props.imageSize ?? 72;
   const radius = props.imageBorderRadius ?? 16;
   const removeButtonPlacement = props.removeButtonPlacement ?? "overlay";
   const removeButtonGutter = removeButtonPlacement === "gutter" ? 10 : 0;
 
-  if (props.attachments.length === 0) {
+  const pendingImageCount = props.pendingImageCount ?? 0;
+  if (props.attachments.length === 0 && pendingImageCount === 0) {
     return null;
   }
 
@@ -378,33 +330,13 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
                 attachment={attachment}
                 size={size}
                 borderRadius={radius}
-                onPressPreview={
-                  props.onPressPreview ??
-                  ((source) => {
-                    if (props.onPressImage && source.kind === "image" && "uri" in source)
-                      props.onPressImage(source.uri);
-                    else setPreview(source);
-                  })
-                }
-                onPressVideo={
-                  props.onPressVideo ??
-                  ((attachment, sourceIdentifier) =>
-                    setVideoPreview({ type: "local", attachment, sourceIdentifier }))
-                }
-                onPressDocument={
-                  props.onPressDocument ??
-                  ((attachment) =>
-                    setPreview({
-                      kind: "document",
-                      attachment,
-                      name: attachment.name,
-                      mimeType: attachment.mimeType,
-                    }))
-                }
+                onPressPreview={props.onPressPreview}
+                onPressVideo={props.onPressVideo}
+                onPressDocument={props.onPressDocument}
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt("Remove {name}", { name: attachment.name })}
+                accessibilityLabel={gt`Remove ${{ name: attachment.name }}`}
                 className="absolute h-[22px] w-[22px] items-center justify-center rounded-[11px] bg-black/55"
                 style={{
                   top: removeButtonPlacement === "gutter" ? 0 : 4,
@@ -423,10 +355,23 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
               </Pressable>
             </View>
           ))}
+          {Array.from({ length: pendingImageCount }, (_, index) => (
+            <View
+              key={`pending-${index}`}
+              accessibilityLabel={gt`Preparing pasted image`}
+              className="items-center justify-center bg-subtle"
+              style={{
+                width: size,
+                height: size,
+                borderRadius: radius,
+                marginTop: removeButtonGutter,
+              }}
+            >
+              <AppActivityIndicator />
+            </View>
+          ))}
         </View>
       </ScrollView>
-      <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
-      <VideoPreviewModal source={videoPreview} onRequestClose={() => setVideoPreview(null)} />
     </FilePreviewGallery>
   );
 }

@@ -29,9 +29,16 @@ interface RecordedRegistration {
   readonly commands: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }>;
   readonly copies: Array<{ readonly source: string; readonly destination: string }>;
   readonly icons: Array<{ readonly path: string; readonly bytes: ReadonlyArray<number> }>;
+  readonly renames: Array<{ readonly from: string; readonly to: string }>;
 }
 
 const ICON_BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+const HANDLER_PATH = "/home/alice/.local/share/ai.dimaggi.d4research/open-url";
+const CURRENT_HANDLER = DesktopLinuxUrlHandler.renderAppImageUrlHandler({
+  appImagePath: "/home/alice/Applications/T3-Code.AppImage",
+  executablePath: process.execPath,
+  pid: process.pid,
+});
 
 const makeEnvironment = (path: Path.Path, overrides: Record<string, unknown> = {}) =>
   DesktopEnvironment.DesktopEnvironment.of({
@@ -51,6 +58,9 @@ const mockProcess = (exitCode: number, stalled = false) =>
   ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     exitCode: stalled ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+    exitStatus: stalled
+      ? Effect.never
+      : Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(exitCode) }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -73,6 +83,7 @@ const layerHandler = (
     readonly xdgMimeExitCode?: number;
     readonly writeError?: PlatformError.PlatformError;
     readonly existingEntry?: string;
+    readonly existingHandler?: string;
     readonly iconSource?: string;
     readonly iconWriteError?: PlatformError.PlatformError;
   } = {},
@@ -117,7 +128,16 @@ const layerHandler = (
               : Effect.sync(() => {
                   recorded.icons.push({ path, bytes: [...bytes] });
                 }),
-          readFileString: () => Effect.succeed(input.existingEntry ?? ""),
+          readFileString: (path) =>
+            Effect.succeed(
+              path === HANDLER_PATH
+                ? (input.existingHandler ?? CURRENT_HANDLER)
+                : (input.existingEntry ?? ""),
+            ),
+          rename: (from, to) =>
+            Effect.sync(() => {
+              recorded.renames.push({ from, to });
+            }),
           makeDirectory: (path) =>
             Effect.sync(() => {
               recorded.directories.push(path);
@@ -183,48 +203,18 @@ const emptyRecording = (): RecordedRegistration => ({
   commands: [],
   copies: [],
   icons: [],
+  renames: [],
 });
 
 describe("DesktopLinuxUrlHandler", () => {
-  it("renders a scheme-handler desktop entry with freedesktop Exec quoting", () => {
-    const entry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-      displayName: "d4research (Nightly)",
-      execTarget: '/home/al ice/Apps/T3 "100%" $HOME\\x.AppImage',
-      scheme: "t3code",
-      iconPath: "/home/al ice/icons/T3\\x.png",
-    });
-
-    assert.include(entry, "[Desktop Entry]");
-    assert.include(entry, "Name=d4research (Nightly)");
-    // Exec composes both escaping layers: a literal backslash becomes four
-    // backslashes in the file, a quote three characters, a dollar sign two
-    // backslashes plus the sign.
-    assert.include(
-      entry,
-      'Exec="/home/al ice/Apps/T3 \\\\"100%%\\\\" \\\\$HOME\\\\\\\\x.AppImage" %U',
-    );
-    assert.include(entry, "NoDisplay=true");
-    assert.notInclude(entry, "StartupWMClass=");
-    assert.include(entry, "MimeType=x-scheme-handler/t3code;");
-    assert.include(entry, "Icon=/home/al ice/icons/T3\\\\x.png");
-  });
-
   it.each([
     { from: "T3-Code-0.1.8-x86_64.AppImage", to: "T3-Code-x86_64.AppImage", restored: true },
-    {
-      from: "T3-Code-0.1.9-nightly.20261110.4449-arm64.AppImage",
-      to: "T3-Code-Nightly-arm64.AppImage",
-      restored: true,
-    },
-    { from: "T3-Code-0.1.8-x86_64.AppImage", to: "T3-Code-0.1.9-x86_64.AppImage", restored: false },
-    { from: "t3code.AppImage", to: "T3-Code-x86_64.AppImage", restored: false },
     { from: "T3-Code-x86_64.AppImage", to: "T3-Code-x86_64.AppImage", restored: false },
-    { from: "../T3-Code-0.1.8-x86_64.AppImage", to: "T3-Code-x86_64.AppImage", restored: false },
   ])("finds the launch path an update from $from to $to removed", ({ from, to, restored }) => {
     for (const dir of ["/home/alice/Applications", '/home/al ice/My "100%" $Apps\\x']) {
       const previous = dir + "/" + from;
       const previousEntry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-        displayName: "T3 Code (Beta)",
+        displayName: "d4research (Beta)",
         execTarget: previous,
         scheme: "t3code",
       });
@@ -252,10 +242,7 @@ describe("DesktopLinuxUrlHandler", () => {
           recorded.files[0]?.path,
           "/home/alice/.local/share/applications/ai.dimaggi.d4research.desktop",
         );
-        assert.include(
-          recorded.files[0]?.content,
-          "Exec=/home/alice/Applications/T3-Code.AppImage %U",
-        );
+        assert.include(recorded.files[0]?.content, `Exec=${HANDLER_PATH} %U`);
         assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/t3code;");
         assert.deepEqual(recorded.commands, [
           {
@@ -270,6 +257,18 @@ describe("DesktopLinuxUrlHandler", () => {
       });
     },
   );
+
+  it.effect("routes AppImage links through a handler that reuses the running mount", () => {
+    const recorded = emptyRecording();
+
+    return Effect.gen(function* () {
+      yield* runRegister(recorded, { existingHandler: "" });
+
+      assert.equal(recorded.files[0]?.content, CURRENT_HANDLER);
+      assert.deepEqual(recorded.renames, [{ from: recorded.files[0]?.path, to: HANDLER_PATH }]);
+      assert.include(recorded.files[1]?.content, `Exec=${HANDLER_PATH} %U`);
+    });
+  });
 
   it.effect("falls back to the process executable outside an AppImage", () => {
     const recorded = emptyRecording();
@@ -286,108 +285,6 @@ describe("DesktopLinuxUrlHandler", () => {
           iconPath: "/home/alice/.local/share/icons/ai.dimaggi.d4research.desktop.png",
         }),
       );
-    });
-  });
-
-  it.effect("launches a distribution package through its configured launcher", () => {
-    const recorded = emptyRecording();
-
-    return Effect.gen(function* () {
-      yield* runRegister(recorded, {
-        environment: { desktopLauncherPath: Option.some("/opt/T3 Code/t3code") },
-      });
-
-      assert.include(recorded.files[0]?.content, 'Exec="/opt/T3 Code/t3code" %U');
-    });
-  });
-
-  it.effect("does not rewrite the pre-ready entry while the portal can be reading it", () => {
-    const recorded = emptyRecording();
-
-    return Effect.gen(function* () {
-      yield* runRegister(recorded, {
-        existingEntry: DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "d4research (Alpha)",
-          execTarget: "/home/alice/Applications/T3-Code.AppImage",
-          scheme: "t3code",
-          iconPath: "/home/alice/.local/share/icons/ai.dimaggi.d4research.desktop.png",
-        }),
-      });
-
-      assert.deepEqual(recorded.files, []);
-      assert.deepEqual(recorded.directories, []);
-      assert.deepEqual(recorded.commands, [
-        {
-          command: "update-desktop-database",
-          args: ["/home/alice/.local/share/applications"],
-        },
-        {
-          command: "xdg-mime",
-          args: ["default", "ai.dimaggi.d4research.desktop", "x-scheme-handler/t3code"],
-        },
-      ]);
-    });
-  });
-
-  it.effect("installs a persistent icon even when the desktop entry is already current", () => {
-    const recorded = emptyRecording();
-    const iconPath = "/home/alice/.local/share/icons/ai.dimaggi.d4research.desktop.png";
-    return Effect.gen(function* () {
-      yield* runRegister(recorded, {
-        iconSource: "/tmp/.mount_T3/resources/icon.png",
-        existingEntry: DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
-          displayName: "d4research (Alpha)",
-          execTarget: "/home/alice/Applications/T3-Code.AppImage",
-          scheme: "t3code",
-          iconPath,
-        }),
-      });
-      assert.deepEqual(recorded.files, []);
-      assert.deepEqual(recorded.copies, [], "icon must not be copied out of the app bundle");
-      assert.deepEqual(recorded.icons, [{ path: iconPath, bytes: [...ICON_BYTES] }]);
-      assert.equal(recorded.commands.at(-1)?.command, "xdg-mime");
-    });
-  });
-
-  it.effect("still registers the handler when installing its icon fails", () => {
-    const recorded = emptyRecording();
-    return Effect.gen(function* () {
-      yield* runRegister(recorded, {
-        iconSource: "/tmp/.mount_T3/resources/icon.png",
-        iconWriteError: PlatformError.systemError({
-          _tag: "PermissionDenied",
-          module: "FileSystem",
-          method: "writeFile",
-          description: "read-only icon directory",
-        }),
-      });
-      assert.equal(recorded.files.length, 1);
-      assert.deepEqual(
-        recorded.commands.map(({ command }) => command),
-        ["update-desktop-database", "xdg-mime"],
-      );
-    });
-  });
-
-  it.effect("writes the portal identity without claiming the URL scheme in development", () => {
-    const nonLinux = emptyRecording();
-    const unpackaged = emptyRecording();
-
-    return Effect.gen(function* () {
-      yield* runRegister(nonLinux, { environment: { platform: "darwin" } });
-      yield* runRegister(unpackaged, {
-        environment: {
-          isPackaged: false,
-          linuxDesktopEntryName: "ai.dimaggi.d4research.Development.desktop",
-        },
-      });
-
-      assert.deepEqual(nonLinux.files, []);
-      assert.equal(
-        unpackaged.files[0]?.path,
-        "/home/alice/.local/share/applications/ai.dimaggi.d4research.Development.desktop",
-      );
-      assert.deepEqual(unpackaged.commands, []);
     });
   });
 

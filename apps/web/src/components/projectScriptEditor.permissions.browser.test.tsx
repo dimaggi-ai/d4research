@@ -129,6 +129,8 @@ describe("ProjectScriptEditorDialog", () => {
       expect(onSubmit).toHaveBeenCalledExactlyOnceWith(
         scriptId,
         expect.objectContaining({ command: "vp test" }),
+        expect.any(Function),
+        false,
       );
     },
   );
@@ -169,7 +171,12 @@ describe("ProjectScriptEditorDialog", () => {
     await submit();
 
     expect(persistedKeybinding).toBeNull();
-    expect(onSubmit).toHaveBeenCalledWith(null, expect.objectContaining({ keybinding: null }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ keybinding: null }),
+      expect.any(Function),
+      false,
+    );
   });
 
   it.each([false, true])(
@@ -274,6 +281,8 @@ describe("ProjectScriptEditorDialog", () => {
         expect(onSubmit).toHaveBeenCalledWith(
           "test",
           expect.objectContaining({ keybinding: null }),
+          expect.any(Function),
+          false,
         );
       }
     },

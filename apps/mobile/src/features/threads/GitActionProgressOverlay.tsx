@@ -1,7 +1,5 @@
 import { useGT } from "gt-react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import * as Haptics from "expo-haptics";
-import { useEffect, useRef } from "react";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 import { Toast } from "../../components/ui/Toast";
 import { useBarInset } from "../../components/ui/useBarInset";
@@ -16,20 +14,6 @@ export function GitActionProgressOverlay(props: {
   const gt = useGT();
   const { progress, onDismiss } = props;
   const openPullRequest = props.onOpenPullRequest;
-  const prevPhaseRef = useRef(progress.phase);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Triggers native haptic feedback when the external git action finishes.
-  useEffect(() => {
-    const prev = prevPhaseRef.current;
-    prevPhaseRef.current = progress.phase;
-
-    if (prev === "running" && progress.phase === "success") {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } else if (prev === "running" && progress.phase === "error") {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    }
-  }, [progress.phase]);
-
   const top = useBarInset() + 8;
   const handlePress = () => {
     if (progress.prUrl) {
@@ -37,9 +21,6 @@ export function GitActionProgressOverlay(props: {
         ? openPullRequest(progress.prUrl)
         : tryOpenExternalUrl(progress.prUrl, "pull-request"));
       return;
-    }
-    if (progress.phase === "success" || progress.phase === "error") {
-      onDismiss();
     }
   };
 
@@ -54,9 +35,11 @@ export function GitActionProgressOverlay(props: {
       className="absolute inset-x-3 z-[100]"
       style={{ top }}
       pointerEvents="box-none"
+      onAccessibilityEscape={onDismiss}
     >
       <Toast
-        message={progress.label ?? gt("Source control")}
+        singleLine
+        message={progress.label ?? gt`Source control`}
         description={progress.description ?? undefined}
         tone={
           progress.phase === "error"
@@ -66,8 +49,14 @@ export function GitActionProgressOverlay(props: {
               : "default"
         }
         busy={progress.phase === "running"}
-        action={progress.prUrl ? { label: gt("Open PR"), onPress: handlePress } : undefined}
-        onDismiss={progress.phase === "running" ? undefined : onDismiss}
+        action={
+          progress.prUrl
+            ? {
+                label: gt({ context: "verb, opens the pull request" })`View`,
+                onPress: handlePress,
+              }
+            : undefined
+        }
       />
     </Animated.View>
   );

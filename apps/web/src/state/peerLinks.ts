@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   linkableMachines,
   linkedEnvironmentNames,
@@ -16,6 +16,7 @@ import {
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
+import { useContext, useEffect, useEffectEvent } from "react";
 
 import { useNowMinute } from "../hooks/useNowMinute";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -33,7 +34,7 @@ export const peerLinkListsAtom = environmentAtomList("peer-links:lists", (enviro
 );
 
 /** Whether `environmentId` offers links, so its threads may name another machine. */
-const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
+export const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
     offersLinkedEnvironments(get(environmentPresentations.serverConfigsAtom).get(environmentId)),
   ).pipe(Atom.withLabel(`peer-links:offered:${environmentId}`)),
@@ -44,9 +45,11 @@ const offersNoLinksAtom = Atom.make(false).pipe(Atom.withLabel("peer-links:offer
 /**
  * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
  * Its agents can read threads there, and so can a client allowed to read threads on it.
+ * A `wanted` machine the names lack makes them reread.
  */
 export function useLinkedEnvironments(
   environmentId: EnvironmentId | null,
+  wanted?: EnvironmentId,
 ): ReadonlyMap<EnvironmentId, string> {
   const offered = useAtomValue(
     environmentId === null ? offersNoLinksAtom : offersLinkedEnvironmentsAtom(environmentId),
@@ -57,6 +60,13 @@ export function useLinkedEnvironments(
       ? peerLinkEnvironment.names({ environmentId, input: {} })
       : null,
   );
+  const registry = useContext(RegistryContext);
+  const queried = offered ? environmentId : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- links made outside this client are not pushed, so meeting an unknown machine asks the server again
+  useEffect(() => {
+    if (queried === null || wanted === undefined) return;
+    peerLinkEnvironment.refreshNamesLacking(registry, queried, [wanted]);
+  }, [registry, queried, wanted]);
   return linkedEnvironmentNames({
     links: offered ? (links.data?.links ?? []) : [],
     environments: identities,

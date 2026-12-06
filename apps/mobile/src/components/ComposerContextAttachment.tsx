@@ -1,14 +1,21 @@
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { T, useGT } from "gt-react-native";
 import { m } from "../i18n/messages";
+
+import { Button } from "./ui/Button";
+import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import { AsyncResult } from "effect/reactivity";
 import * as Dialog from "./ui/Dialog";
 import type { ComposerContextRecord, EnvironmentId } from "@d4research/contracts";
 import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { composerAttachmentInlineUri, isFileBackedComposerAttachment } from "../lib/composerImages";
-import { loadLocalAttachmentPreview } from "../lib/localAttachmentPreview";
+import {
+  loadLocalAttachmentPreview,
+  useLocalAttachmentPreview,
+} from "../lib/localAttachmentPreview";
 import { downloadAndShareAttachment } from "../lib/attachmentDownload";
 import { assetImageSource } from "../lib/assetImageSource";
 import { useAssetUrlState, useRefreshAssetUrl } from "../state/assets";
@@ -24,14 +31,11 @@ export function ComposerContextAttachment(props: {
   const gt = useGT();
   const { record, attachment } = props;
   const shareSourceIdentifier = useId();
-  const resource = useMemo(
-    () => ({
-      _tag: "attachment" as const,
-      attachmentId: record.attachmentId,
-      fileName: record.name,
-    }),
-    [record.attachmentId, record.name],
-  );
+  const resource = {
+    _tag: "attachment" as const,
+    attachmentId: record.attachmentId,
+    fileName: record.name,
+  };
   const local = attachment?.fileUri
     ? (attachment as DraftComposerAttachment & { fileUri: string })
     : undefined;
@@ -39,74 +43,52 @@ export function ComposerContextAttachment(props: {
   const remoteEnvironmentId = local || inlineUri ? null : (props.environmentId ?? null);
   const asset = useAssetUrlState(remoteEnvironmentId, resource);
   const refresh = useRefreshAssetUrl(remoteEnvironmentId, resource);
-  const [localUri, setLocalUri] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const localPreview = useLocalAttachmentPreview(local ?? null);
+  const error = localPreview.error ? gt`The local file is unavailable. Attach it again.` : null;
   const [sharing, setSharing] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Acquire and release the native local attachment preview file lease.
-  useEffect(() => {
-    if (!local) return;
-    const controller = new AbortController();
-    let dispose: (() => void) | undefined;
-    void loadLocalAttachmentPreview(local, controller.signal)
-      .then((preview) => {
-        if (!preview) return;
-        if (controller.signal.aborted) return preview.dispose();
-        dispose = preview.dispose;
-        setLocalUri(preview.uri);
-        setError(null);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setError(gt("The local file is unavailable. Attach it again."));
-      });
-    return () => {
-      controller.abort();
-      dispose?.();
-    };
-  }, [local, gt]);
-  const uri = local ? localUri : (inlineUri ?? (asset._tag === "Success" ? asset.url : null));
+  const uri = local
+    ? localPreview.uri
+    : (inlineUri ?? (asset._tag === "Success" ? asset.url : null));
   const share = async () => {
     if (sharing) return;
     setSharing(true);
     const controller = new AbortController();
-    await (async () => {
+    const result = await settlePromise(async () => {
       if (local) {
         const preview = await loadLocalAttachmentPreview(local, controller.signal);
-        await (async () => {
-          await preview?.share(controller.signal, shareSourceIdentifier);
-        })().finally(() => {
-          preview?.dispose();
-        });
-      } else {
-        const url = await refresh();
-        if (!url) throw new Error(gt("Reconnect to the environment and try again."));
-        await downloadAndShareAttachment({
-          url,
-          attachment: record,
-          signal: controller.signal,
-          sourceIdentifier: shareSourceIdentifier,
-        });
-      }
-    })()
-      .catch((cause: unknown) => {
-        Dialog.alert(
-          gt("Could not open attachment"),
-          cause instanceof Error
-            ? (errorDisplayMessage(cause, m) ?? cause.message)
-            : gt("Try again."),
+        if (!preview) return;
+        const shared = await settlePromise(() =>
+          preview.share(controller.signal, shareSourceIdentifier),
         );
-      })
-      .finally(() => {
-        setSharing(false);
+        preview.dispose();
+        if (AsyncResult.isFailure(shared)) throw squashAtomCommandFailure(shared);
+        return;
+      }
+      const url = await refresh();
+      if (!url) throw new Error(gt`Reconnect to the environment and try again.`);
+      await downloadAndShareAttachment({
+        url,
+        attachment: record,
+        signal: controller.signal,
+        sourceIdentifier: shareSourceIdentifier,
       });
+    });
+    setSharing(false);
+    if (AsyncResult.isFailure(result)) {
+      const cause = squashAtomCommandFailure(result);
+      Dialog.alert(
+        gt`Could not open attachment`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
+      );
+    }
   };
   return (
     <View className="gap-3">
       {record.kind === "image" && uri ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Preview {name}", { name: record.name })}
+          accessibilityLabel={gt`Preview ${{ name: record.name }}`}
           onPress={() => setPreviewOpen(true)}
         >
           <Image
@@ -127,16 +109,14 @@ export function ComposerContextAttachment(props: {
         </Text>
       ) : null}
       <PresentationSource identifier={shareSourceIdentifier}>
-        <Pressable
-          accessibilityRole="button"
+        <Button
+          label={sharing ? gt`Opening attachment…` : gt`Open or share attachment`}
+          tone="secondary"
           disabled={sharing}
           onPress={() => void share()}
-          className="rounded-xl bg-subtle p-4"
-        >
-          <Text className="text-foreground">
-            {sharing ? gt("Opening attachment…") : gt("Open or share attachment")}
-          </Text>
-        </Pressable>
+          fullWidth
+          loading={sharing}
+        />
       </PresentationSource>
       {previewOpen && record.kind === "image" && uri ? (
         <FilePreviewModal

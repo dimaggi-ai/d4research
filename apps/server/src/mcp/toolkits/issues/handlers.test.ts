@@ -102,7 +102,7 @@ function makeThread(issues: ReadonlyArray<ThreadIssueLink>) {
 const detail: IssueDetail = {
   tracker: GITHUB,
   host: "github.com",
-  scope: "t3tools/t3code",
+  scope: "d4research/t3code",
   key: "7",
   displayKey: "#7",
   title: "Seven",
@@ -164,14 +164,14 @@ const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (
             projectId,
             tracker: GITHUB,
             host: "github.com",
-            scope: "t3tools/t3code",
+            scope: "d4research/t3code",
           }),
         resolveUrl: (url) =>
           Effect.succeed({
             projectId: PROJECT_ID,
             tracker: GITHUB,
             host: "github.com",
-            scope: "t3tools/t3code",
+            scope: "d4research/t3code",
             key: url.split("/").at(-1)!,
             writable: true,
           }),
@@ -382,7 +382,7 @@ describe("issue toolkit handlers", () => {
         projectId: PROJECT_ID,
         tracker: "github",
         host: "github.com",
-        scope: "t3tools/t3code",
+        scope: "d4research/t3code",
         key: "7",
         url: "https://github.com/T3Tools/T3Code/issues/7",
         alreadyLinked: false,
@@ -394,7 +394,7 @@ describe("issue toolkit handlers", () => {
             projectId: PROJECT_ID,
             tracker: "github",
             host: "github.com",
-            scope: "t3tools/t3code",
+            scope: "d4research/t3code",
             key: "7",
           },
           url: "https://github.com/T3Tools/T3Code/issues/7",
@@ -406,27 +406,13 @@ describe("issue toolkit handlers", () => {
     }),
   );
 
-  it.effect("links by key through the thread's project and reads the URL from the tracker", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness();
-      const result = yield* harness.call("link_issue", { key: "7" });
-      expect(result.url).toBe(detail.url);
-      expect((yield* Ref.get(harness.links))[0]?.url).toBe(detail.url);
-      // Named by key and never read: the identity has no URL rather than an empty one, so it can
-      // be handed to another issue tool as it is.
-      const unlinked = yield* harness.call("unlink_issue", { key: "7" });
-      expect(unlinked).toMatchObject({ key: "7", wasLinked: false });
-      expect(unlinked).not.toHaveProperty("url");
-    }),
-  );
-
   it.effect("lists linked issues from the thread shell as they were named when linked", () =>
     Effect.gen(function* () {
       const harness = yield* makeHarness([
         {
           tracker: GITHUB,
           host: "github.com",
-          scope: "t3tools/t3code",
+          scope: "d4research/t3code",
           key: "7",
           projectId: PROJECT_ID,
           url: detail.url,

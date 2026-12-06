@@ -1,22 +1,14 @@
 import type { FilesystemEntryMetadata } from "@d4research/contracts";
 import { filePreviewDelimiter } from "@d4research/shared/delimitedPreview";
-import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
 import {
-  isWorkspaceBrowserPreviewPath,
-  isWorkspaceImagePreviewPath,
+  joinPath,
+  resolveMarkdownLinkPath,
+  resolvePathLinkTarget,
+} from "@d4research/shared/fileLinks";
+import {
   isWorkspaceAudioPreviewPath,
   isWorkspaceVideoPreviewPath,
 } from "@d4research/shared/filePreview";
-
-export interface FileBreadcrumb {
-  readonly label: string;
-  readonly path: string;
-  readonly kind: "project" | "directory" | "file";
-}
-
-export function isVideoPreviewFile(path: string): boolean {
-  return isWorkspaceVideoPreviewPath(path);
-}
 
 function isWindowsAbsolutePath(value: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(value) || value.startsWith("\\\\");
@@ -33,14 +25,6 @@ export function fileRoutePathSegments(path: string): string[] {
 
 function isWindowsPathStyle(value: string): boolean {
   return isWindowsAbsolutePath(value) || /^[A-Za-z]:\\/.test(value);
-}
-
-function joinPath(base: string, next: string, separator: "/" | "\\"): string {
-  const cleanBase = base.replace(/[\\/]+$/, "");
-  if (separator === "\\") {
-    return `${cleanBase}\\${next.replaceAll("/", "\\")}`;
-  }
-  return `${cleanBase}/${next.replace(/^\/+/, "")}`;
 }
 
 export function basename(path: string): string {
@@ -75,16 +59,37 @@ function normalizeRelativePath(value: string): string | null {
   return segments.length > 0 ? segments.join("/") : null;
 }
 
+export function resolveFileLinkPath(
+  workspaceRoot: string | null | undefined,
+  targetPath: string,
+): string | null {
+  if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
+    if (!workspaceRoot) return null;
+    const expanded = resolvePathLinkTarget(targetPath, workspaceRoot);
+    return isAbsolutePath(expanded) ? expanded : null;
+  }
+  return isAbsolutePath(targetPath) ? targetPath : normalizeRelativePath(targetPath);
+}
+
+export function resolveMarkdownFileLinkPath(
+  workspaceRoot: string,
+  markdownDirectory: string,
+  targetPath: string,
+): string | null {
+  if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
+    return resolveFileLinkPath(workspaceRoot, targetPath);
+  }
+  return resolveMarkdownLinkPath(targetPath, markdownDirectory);
+}
+
 export function resolveWorkspaceRelativeFilePath(
   workspaceRoot: string | null | undefined,
   targetPath: string,
 ): string | null {
-  if (!isAbsolutePath(targetPath)) {
-    if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
-      return null;
-    }
-    return normalizeRelativePath(targetPath);
-  }
+  const resolved = resolveFileLinkPath(workspaceRoot, targetPath);
+  if (resolved === null) return null;
+  targetPath = resolved;
+  if (!isAbsolutePath(targetPath)) return targetPath;
   if (!workspaceRoot) {
     return null;
   }
@@ -105,12 +110,8 @@ export function resolveWorkspaceRelativeFilePath(
   return normalizeRelativePath(relativePath);
 }
 
-export function isBrowserPreviewFile(path: string): boolean {
-  return isWorkspaceBrowserPreviewPath(path);
-}
-
-export function isImagePreviewFile(path: string): boolean {
-  return isWorkspaceImagePreviewPath(path.split(/[?#]/, 1)[0] ?? "");
+export function isVideoPreviewFile(path: string): boolean {
+  return isWorkspaceVideoPreviewPath(path);
 }
 
 export function isAudioPreviewFile(path: string): boolean {
@@ -118,23 +119,11 @@ export function isAudioPreviewFile(path: string): boolean {
 }
 
 export function isSvgImagePreviewFile(path: string): boolean {
-  return /\.svg$/i.test(path.split(/[?#]/, 1)[0] ?? "");
+  return /\.svg$/i.test(path);
 }
 
 export function isMarkdownPreviewFile(path: string): boolean {
   return /\.(?:md|mdx|markdown|mdown|mkd)$/i.test(path);
-}
-
-export function fileBreadcrumbs(projectName: string, relativePath: string): FileBreadcrumb[] {
-  const parts = relativePath.split("/").filter(Boolean);
-  return [
-    { label: projectName, path: "", kind: "project" },
-    ...parts.map((part, index) => ({
-      label: part,
-      path: parts.slice(0, index + 1).join("/"),
-      kind: index === parts.length - 1 ? ("file" as const) : ("directory" as const),
-    })),
-  ];
 }
 
 export function needsWorkspaceFileContents(input: {
@@ -162,16 +151,4 @@ export function fileHeaderSubtitle(projectName: string, relativePath: string): s
   return isAbsolutePath(relativePath)
     ? parentDir
     : [projectName, parentDir].filter(Boolean).join(" · ");
-}
-
-export function resolveFileLinkPath(
-  workspaceRoot: string | null | undefined,
-  targetPath: string,
-): string | null {
-  if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
-    if (!workspaceRoot) return null;
-    const expanded = resolvePathLinkTarget(targetPath, workspaceRoot);
-    return isAbsolutePath(expanded) ? expanded : null;
-  }
-  return isAbsolutePath(targetPath) ? targetPath : normalizeRelativePath(targetPath);
 }

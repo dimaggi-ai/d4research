@@ -39,7 +39,7 @@ export function filePreviewReadErrorMessage(
       return resolve(msg("The path resolves to a location outside the workspace."));
     case "path_not_found":
       return error.cwd && error.relativePath && !isAbsolutePath(error.relativePath)
-        ? resolve(msg("This file does not exist in {cwd}.", { cwd: error.cwd }))
+        ? resolve(msg`This file does not exist in ${{ cwd: error.cwd }}.`)
         : resolve(msg("This file does not exist."));
     case "operation_failed":
       return error.operation === "realpath-workspace-root"

@@ -4,6 +4,7 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
@@ -14,9 +15,93 @@ import {
 } from "@d4research/provider-core/server/usageLimits";
 import {
   ANTIGRAVITY_QUOTA_ENDPOINTS,
-  antigravitySummaryWindows,
   decodeAntigravityQuotaSummary,
 } from "./antigravityUsageLimits.ts";
+
+const SUMMARY_WINDOW_MINS = new Map([
+  ["5h", 5 * 60],
+  ["weekly", 7 * 24 * 60],
+]);
+type QuotaSummary = Effect.Success<ReturnType<typeof decodeAntigravityQuotaSummary>>;
+type QuotaBucket = NonNullable<QuotaSummary["buckets"]>[number];
+
+function iso(value: string | undefined): string | undefined {
+  const parsed = value ? DateTime.make(value) : Option.none();
+  return Option.isSome(parsed) ? DateTime.formatIso(parsed.value) : undefined;
+}
+
+function summaryResetTime(
+  bucket: QuotaBucket,
+  windowDurationMins: number | undefined,
+  requestedAt: number,
+): string | undefined {
+  // Untouched summary buckets report a rolling full-window reset.
+  const untouched =
+    bucket.remainingFraction === 1 &&
+    bucket.description === undefined &&
+    windowDurationMins !== undefined &&
+    Math.abs(Date.parse(bucket.resetTime ?? "") - requestedAt - windowDurationMins * 60_000) <=
+      60_000;
+  return untouched ? undefined : bucket.resetTime;
+}
+
+function quotaWindow(
+  id: string,
+  label: string,
+  bucket: QuotaBucket,
+  resetTime: string | undefined,
+  kind: ServerProviderUsageWindow["kind"],
+  windowDurationMins: number | undefined,
+): ServerProviderUsageWindow | undefined {
+  if (bucket.remainingFraction === undefined || !Number.isFinite(bucket.remainingFraction)) {
+    return undefined;
+  }
+  const resetsAt = iso(resetTime);
+  return {
+    id,
+    label,
+    kind,
+    usedPercent: (1 - Math.max(0, Math.min(1, bucket.remainingFraction))) * 100,
+    ...(resetsAt ? { resetsAt } : {}),
+    ...(windowDurationMins === undefined ? {} : { windowDurationMins }),
+  };
+}
+
+/** Windows from a decoded `retrieveUserQuotaSummary` answer requested at `requestedAt`. */
+function antigravitySummaryWindows(summary: QuotaSummary, requestedAt: number) {
+  const windows = new Map<string, ServerProviderUsageWindow>();
+  const groups = summary.groups?.some((group) => group.buckets?.length)
+    ? summary.groups
+    : [{ displayName: undefined, buckets: summary.buckets }];
+  for (const group of groups ?? []) {
+    for (const bucket of group.buckets ?? []) {
+      if (bucket.disabled) continue;
+      // Argon and Carbon are metered separately from the default Gemini buckets.
+      const family = bucket.bucketId.startsWith("gemini-argon-")
+        ? group.displayName?.trim() || "Gemini Argon"
+        : bucket.bucketId.startsWith("gemini-carbon-")
+          ? group.displayName?.trim() || "Gemini Carbon"
+          : bucket.bucketId.startsWith("gemini-")
+            ? "Gemini"
+            : bucket.bucketId.startsWith("3p-")
+              ? "Claude & GPT (shared)"
+              : group.displayName?.trim() || bucket.bucketId;
+      const weekly = bucket.window === "weekly";
+      const session = bucket.window === "5h";
+      const windowDurationMins = SUMMARY_WINDOW_MINS.get(bucket.window ?? "");
+      const window = quotaWindow(
+        bucket.bucketId,
+        `${family} · ${weekly ? "Weekly" : session ? "5-hour" : bucket.displayName?.trim() || "Quota"}`,
+        bucket,
+        summaryResetTime(bucket, windowDurationMins, requestedAt),
+        weekly ? "weekly" : session ? "session" : "other",
+        windowDurationMins,
+      );
+      if (window) windows.set(window.id, window);
+    }
+  }
+  return [...windows.values()];
+}
 
 // Agy falls back to this file when no desktop keyring is reachable. Agy refreshes
 // the access token whenever it runs, and the status check runs `agy models` first.
@@ -84,7 +169,7 @@ export const readAgyUsageLimits = Effect.fn("readAgyUsageLimits")(function* (
             Effect.flatMap((ok) => ok.json),
             Effect.flatMap(decodeAntigravityQuotaSummary),
           );
-          return yield* antigravitySummaryWindows(summary, requestedAt);
+          return antigravitySummaryWindows(summary, requestedAt);
         }).pipe(
           Effect.timeout("10 seconds"),
           Effect.orElseSucceed((): ServerProviderUsageWindow[] => []),

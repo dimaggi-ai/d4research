@@ -10,10 +10,10 @@ import {
   type PreviewStreamDownload,
   type PreviewStreamFileChooser,
   type PreviewStreamInput,
+  type PreviewStreamSelectMenu,
 } from "@d4research/client-runtime/preview/server-browser-stream";
 import type { EnvironmentId, PreviewStreamHostSetup } from "@d4research/contracts";
 import {
-  useEffect,
   useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
@@ -23,13 +23,17 @@ import {
 } from "react";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { Platform, Pressable, TextInput, View } from "react-native";
+import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
 import * as Clipboard from "expo-clipboard";
 
 import { AppText } from "../../components/ui/AppText";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
+import { Sheet } from "../../components/ui/Sheet";
 import { PdfPreview } from "../../components/PdfPreview";
 import { m } from "../../i18n/messages";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { usePreviewStreamAccess } from "../../state/preview";
 import { previewPromptText } from "./previewPromptText";
@@ -54,13 +58,15 @@ export interface PreviewPictureInPictureState {
 type NativeStreamBridge = {
   readonly ref?: Ref<PreviewStreamRef>;
   readonly onUnauthorized: () => void;
+  /** Asks for fresh access after a refusal, once `delayMs` has passed. */
+  readonly onRefused: (delayMs: number) => void;
   readonly onGone?: () => void;
   readonly onViewport?: (viewport: { readonly width: number; readonly height: number }) => void;
   /** The direction a drag scrolls the page, every few dozen pixels of it. */
   readonly onScrollDirection?: (direction: "up" | "down") => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
   readonly onPictureInPicture?: (state: PreviewPictureInPictureState, detail?: string) => void;
-  /** True while frames show, so commands reach the page. Pass a stable function. */
+  /** True while frames show, so commands reach the page. */
   readonly onStreamingChange?: (streaming: boolean) => void;
   readonly compact?: boolean;
   readonly pdfUri?: string | null;
@@ -68,6 +74,7 @@ type NativeStreamBridge = {
 
 async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean) {
   const body = new FormData();
+  const stagedUris: string[] = [];
   if (pick) {
     const { getDocumentAsync } = await import("expo-document-picker");
     const endHandoff = beginForegroundHandoff();
@@ -78,7 +85,7 @@ async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean)
       endHandoff();
     }
     for (const asset of result.canceled ? [] : result.assets) {
-      // React Native's FormData uploads a file part from its URI.
+      stagedUris.push(asset.uri);
       body.append("file", {
         uri: asset.uri,
         name: asset.name,
@@ -86,16 +93,20 @@ async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean)
       } as unknown as Blob);
     }
   }
-  const response = await fetch(chooser.uploadUrl, {
-    method: "POST",
-    body,
-    credentials: chooser.credentials ? "include" : "omit",
-  });
-  if (!response.ok) throw new Error((await response.text()) || m(msg("The upload was refused.")));
+  try {
+    const response = await fetch(chooser.uploadUrl, {
+      method: "POST",
+      body,
+      credentials: chooser.credentials ? "include" : "omit",
+    });
+    if (!response.ok) throw new Error((await response.text()) || m(msg("The upload was refused.")));
+  } finally {
+    await removeDocumentPickerCacheFiles(stagedUris);
+  }
 }
 
 function offerDownload(download: PreviewStreamDownload) {
-  Dialog.alert(m(msg("Downloaded {fileName}", { fileName: download.fileName })), undefined, [
+  Dialog.alert(m(msg`Downloaded ${{ fileName: download.fileName }}`), undefined, [
     { text: m(msg("Not now")), style: "cancel" },
     {
       text: m(msg("Save or share")),
@@ -123,10 +134,17 @@ export function PreviewStreamWebView(
       readonly paused?: boolean;
     },
 ) {
-  const { access, error, refresh } = usePreviewStreamAccess(props.environmentId);
+  const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
   const gt = useGT();
   if (access && !props.paused) {
-    return <AuthorizedPreviewStream {...props} access={access} onUnauthorized={refresh} />;
+    return (
+      <AuthorizedPreviewStream
+        {...props}
+        access={access}
+        onUnauthorized={refresh}
+        onRefused={retryAfter}
+      />
+    );
   }
   return (
     <View
@@ -145,11 +163,11 @@ export function PreviewStreamWebView(
               error ? "text-center text-sm text-foreground-muted" : "text-sm text-foreground-muted"
             }
           >
-            {error || gt("Connecting to browser...")}
+            {error || gt`Connecting to browser...`}
           </AppText>
           {error && (
             <View className="items-center">
-              <Button label={gt("Retry")} tone="secondary" onPress={refresh} />
+              <Button label={gt`Retry`} tone="secondary" onPress={refresh} />
             </View>
           )}
         </>
@@ -172,14 +190,6 @@ function AuthorizedPreviewStream({
   }
   const processRetried = useRef(false);
   const unauthorized = useRef(0);
-  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the retry timer and cancels pending stream recovery on unmount.
-  useEffect(
-    () => () => {
-      if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
-    },
-    [],
-  );
   const configuration = JSON.stringify({
     access: props.access,
     threadId: props.threadId,
@@ -187,10 +197,10 @@ function AuthorizedPreviewStream({
     interactive: props.interactive,
     background: props.background,
     labels: {
-      page: gt("Browser page"),
-      pageInput: gt("Browser page input"),
-      pictureInPictureNotReady: gt("The page has not shown yet. Try again in a moment."),
-      pictureInPictureUnavailable: gt("Picture in picture is unavailable."),
+      page: gt`Browser page`,
+      pageInput: gt`Browser page input`,
+      pictureInPictureNotReady: gt`The page has not shown yet. Try again in a moment.`,
+      pictureInPictureUnavailable: gt`Picture in picture is unavailable.`,
     },
   } satisfies PreviewStreamConfiguration);
   return (
@@ -202,14 +212,7 @@ function AuthorizedPreviewStream({
       onUnauthorized={() => {
         const refusals = ++unauthorized.current;
         if (refusals >= MAX_REFUSALS) return false;
-        if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
-        refreshTimer.current = setTimeout(
-          () => {
-            refreshTimer.current = null;
-            props.onUnauthorized();
-          },
-          refusals === 1 ? 0 : 1_000 * 2 ** (refusals - 1),
-        );
+        props.onRefused(refusals === 1 ? 0 : 1_000 * 2 ** (refusals - 1));
         return true;
       }}
       onRetry={() => {
@@ -247,7 +250,7 @@ function PreviewStreamDocumentView({
   onRetry,
   onStreaming,
   onRecoverProcess,
-}: Omit<NativeStreamBridge, "onUnauthorized"> & {
+}: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
   readonly background: string;
   readonly onUnauthorized: () => boolean;
@@ -260,14 +263,15 @@ function PreviewStreamDocumentView({
   const messages = useMessages();
   const active = useRef(false);
   const failed = useRef(false);
+  const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<"connecting" | "streaming" | "error">("connecting");
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [hostSetup, setHostSetup] = useState<PreviewStreamHostSetup | null>(null);
-  const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [control, setControl] = useState<PreviewStreamControl | null>(null);
   const dialogRef = useRef<PreviewStreamControl["dialog"]>(null);
   const [promptText, setPromptText] = useState("");
+  const [password, setPassword] = useState("");
   const [fileChooser, setFileChooser] = useState<PreviewStreamFileChooser | null>(null);
   const answerFileChooser = (pick: boolean) => {
     const chooser = fileChooser;
@@ -280,6 +284,7 @@ function PreviewStreamDocumentView({
       ),
     );
   };
+  const [selectMenu, setSelectMenu] = useState<PreviewStreamSelectMenu | null>(null);
   const command = (input: PreviewStreamInput) =>
     webView.current?.injectJavaScript(
       `window.T3PreviewStream?.command(${JSON.stringify(input)}); true;`,
@@ -301,10 +306,12 @@ function PreviewStreamDocumentView({
   const fail = (message: string) => {
     if (!active.current || failed.current) return;
     failed.current = true;
+    clearBootstrapTimer();
     webView.current?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
     onStreamingChange?.(false);
     setControl(null);
     setFileChooser(null);
+    setSelectMenu(null);
     onControl?.(null);
     setError(message);
     setStatus("error");
@@ -334,7 +341,7 @@ function PreviewStreamDocumentView({
     html: previewStreamDocument(
       configuration,
       previewStreamScript,
-      gt("Browser viewer stopped unexpectedly."),
+      gt`Browser viewer stopped unexpectedly.`,
     ),
     baseUrl: Platform.OS === "android" ? "https://localhost/" : "file:///",
   };
@@ -358,7 +365,7 @@ function PreviewStreamDocumentView({
           </AppText>
           {control?.canOperate ? (
             <Button
-              label={gt("Take control")}
+              label={gt`Take control`}
               tone="secondary"
               disabled={control.controller === "another-viewer"}
               onPress={() => command({ type: "takeControl" })}
@@ -395,9 +402,11 @@ function PreviewStreamDocumentView({
             switch (message.type) {
               case "control": {
                 setControl(message);
+                if (message.controller !== "you") setSelectMenu(null);
                 const previousDialog = dialogRef.current;
                 dialogRef.current = message.dialog;
                 setPromptText((draft) => previewPromptText(previousDialog, message.dialog, draft));
+                setPassword((draft) => previewPromptText(previousDialog, message.dialog, draft));
                 onControl?.(message);
                 return;
               }
@@ -432,6 +441,9 @@ function PreviewStreamDocumentView({
               case "fileChooser":
                 setFileChooser(message.chooser);
                 return;
+              case "selectMenu":
+                setSelectMenu(message.menu);
+                return;
               case "pictureInPicture":
                 onPictureInPicture?.(message, message.detail);
                 return;
@@ -462,19 +474,51 @@ function PreviewStreamDocumentView({
       {!compact && fileChooser && control?.controller === "you" ? (
         <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">
           <AppText className="text-sm text-secondary-foreground">
-            {fileChooser.multiple
-              ? gt("The page asks for files.")
-              : gt("The page asks for a file.")}
+            {fileChooser.multiple ? gt`The page asks for files.` : gt`The page asks for a file.`}
           </AppText>
           <View className="flex-row justify-end gap-3">
-            <Button label={gt("Cancel")} tone="text" onPress={() => answerFileChooser(false)} />
+            <Button label={gt`Cancel`} tone="text" onPress={() => answerFileChooser(false)} />
             <Button
-              label={fileChooser.multiple ? gt("Choose files") : gt("Choose file")}
+              label={fileChooser.multiple ? gt`Choose files` : gt`Choose file`}
               tone="secondary"
               onPress={() => answerFileChooser(true)}
             />
           </View>
         </View>
+      ) : null}
+      {!compact && selectMenu && control?.controller === "you" ? (
+        <Sheet
+          key={selectMenu.id}
+          title={gt`Choose an option`}
+          onClose={() =>
+            setSelectMenu((current) => (current?.id === selectMenu.id ? null : current))
+          }
+        >
+          {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- Sheet content; the sheet keeps its own header handling. */}
+          <LegendList
+            data={selectMenu.options}
+            // The page answers by option index.
+            keyExtractor={(_, index) => String(index)}
+            extraData={selectMenu}
+            estimatedItemSize={48}
+            className="flex-1"
+            nestedScrollEnabled
+            contentInsetAdjustmentBehavior="automatic"
+            contentContainerStyle={{ padding: 16 }}
+            renderItem={({ item, index }) => (
+              <ListChoiceRow
+                label={item.label}
+                selected={index === selectMenu.selectedIndex}
+                separated={index > 0}
+                disabled={item.disabled}
+                onPress={() => {
+                  setSelectMenu(null);
+                  command({ type: "selectMenu", id: selectMenu.id, index });
+                }}
+              />
+            )}
+          />
+        </Sheet>
       ) : null}
       {!compact && control?.dialog ? (
         <View className="absolute inset-x-3 top-16 gap-3 rounded-xl border border-secondary-border bg-secondary p-4">
@@ -483,7 +527,7 @@ function PreviewStreamDocumentView({
             <>
               {control.dialog.type === "prompt" ? (
                 <TextInput
-                  accessibilityLabel={gt("Dialog response")}
+                  accessibilityLabel={gt`Dialog response`}
                   className="rounded-lg border border-input-border bg-input px-3 py-2 text-foreground"
                   placeholderTextColorClassName="accent-placeholder"
                   selectionColorClassName="accent-focus/32"
@@ -491,20 +535,60 @@ function PreviewStreamDocumentView({
                   onChangeText={setPromptText}
                 />
               ) : null}
+              {control.dialog.type === "auth" ? (
+                <>
+                  <TextInput
+                    accessibilityLabel={gt`Username`}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    className="min-h-[48px] rounded-lg border border-input-border bg-input px-3 py-2 text-foreground android:min-h-[50px]"
+                    placeholder={gt`Username`}
+                    placeholderTextColorClassName="accent-placeholder"
+                    selectionColorClassName="accent-focus/32"
+                    value={promptText}
+                    onChangeText={setPromptText}
+                  />
+                  <TextInput
+                    accessibilityLabel={gt`Password`}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry
+                    className="min-h-[48px] rounded-lg border border-input-border bg-input px-3 py-2 text-foreground android:min-h-[50px]"
+                    placeholder={gt`Password`}
+                    placeholderTextColorClassName="accent-placeholder"
+                    selectionColorClassName="accent-focus/32"
+                    value={password}
+                    onChangeText={setPassword}
+                  />
+                </>
+              ) : null}
               <View className="flex-row justify-end gap-3">
                 <Button
-                  label={gt("Dismiss", { $context: "rejects a page dialog" })}
+                  label={gt({ context: "rejects a page dialog" })`Dismiss`}
                   tone="text"
-                  onPress={() => command({ type: "dialog", accept: false })}
+                  onPress={() =>
+                    command({
+                      type: "dialog",
+                      accept: false,
+                      authChallengeId: control.dialog?.authChallengeId,
+                    })
+                  }
                 />
                 <Button
-                  label={gt("Accept", { $context: "accepts a page dialog" })}
+                  label={gt({ context: "accepts a page dialog" })`Accept`}
                   tone="secondary"
                   onPress={() =>
                     command({
                       type: "dialog",
                       accept: true,
                       ...(control.dialog?.type === "prompt" ? { promptText } : {}),
+                      ...(control.dialog?.type === "auth"
+                        ? {
+                            authChallengeId: control.dialog.authChallengeId,
+                            username: promptText,
+                            password,
+                          }
+                        : {}),
                     })
                   }
                 />
@@ -512,7 +596,7 @@ function PreviewStreamDocumentView({
             </>
           ) : (
             <AppText className="text-xs text-foreground-muted">
-              {gt("Take control to respond.")}
+              {gt`Take control to respond.`}
             </AppText>
           )}
         </View>
@@ -528,13 +612,13 @@ function PreviewStreamDocumentView({
               accessibilityLiveRegion="polite"
               className="text-center text-sm text-foreground-muted"
             >
-              {status === "error" ? error : gt("Connecting to browser...")}
+              {status === "error" ? error : gt`Connecting to browser...`}
             </AppText>
           )}
           {status === "error" && hostSetup && !compact ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Copy {command}", { command: hostSetup.command })}
+              accessibilityLabel={gt`Copy ${{ command: hostSetup.command }}`}
               className="w-full flex-row items-center gap-2 rounded-xl border border-secondary-border bg-secondary px-4 py-3"
               onPress={() => {
                 void Clipboard.setStringAsync(hostSetup.command).catch(() => undefined);
@@ -544,14 +628,14 @@ function PreviewStreamDocumentView({
                 {hostSetup.command}
               </AppText>
               <AppText className="text-xs text-foreground-muted">
-                {gt("Copy", { $context: "verb" })}
+                {gt({ context: "verb" })`Copy`}
               </AppText>
             </Pressable>
           ) : null}
           {status === "error" && !gone && !compact ? (
             <View className="items-center">
               <Button
-                label={hostSetup ? gt("Try again") : gt("Reconnect")}
+                label={hostSetup ? gt`Try again` : gt`Reconnect`}
                 tone="secondary"
                 onPress={onRetry}
               />

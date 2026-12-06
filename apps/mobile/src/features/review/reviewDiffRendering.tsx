@@ -1,4 +1,4 @@
-import { Platform, Text as NativeText, View } from "react-native";
+import { Text as NativeText, View } from "react-native";
 
 import { cn } from "../../lib/cn";
 import { MOBILE_CODE_SURFACE } from "../../lib/typography";
@@ -6,13 +6,7 @@ import { MOBILE_CODE_SURFACE } from "../../lib/typography";
 import type { ReviewRenderableLineRow } from "./reviewModel";
 import type { ReviewHighlightedToken } from "./reviewHighlightedToken.types";
 
-export const REVIEW_MONO_FONT_FAMILY = Platform.select({
-  ios: "ui-monospace",
-  android: "monospace",
-  default: "monospace",
-});
-
-export const REVIEW_DIFF_LINE_HEIGHT = MOBILE_CODE_SURFACE.rowHeight;
+const REVIEW_DIFF_LINE_HEIGHT = MOBILE_CODE_SURFACE.rowHeight;
 
 export function renderVisibleWhitespace(value: string): string {
   const expandedTabs = value.replace(/\t/g, "    ");
@@ -25,7 +19,7 @@ export function changeTone(change: ReviewRenderableLineRow["change"]): string {
   return "bg-card";
 }
 
-export function changeBarTone(change: ReviewRenderableLineRow["change"]): string {
+function changeBarTone(change: ReviewRenderableLineRow["change"]): string {
   if (change === "add") return "bg-emerald-400";
   if (change === "delete") return "bg-rose-400";
   return "bg-border/50";
@@ -79,9 +73,8 @@ export function DiffTokenText(props: {
       <NativeText
         numberOfLines={1}
         selectable
-        className={cn("font-normal text-foreground", props.className)}
+        className={cn("font-mono font-normal text-foreground", props.className)}
         style={{
-          fontFamily: REVIEW_MONO_FONT_FAMILY,
           fontSize,
           lineHeight,
         }}
@@ -91,50 +84,61 @@ export function DiffTokenText(props: {
     );
   }
 
-  const renderedTokens = [];
-  let offset = 0;
-  for (const token of props.tokens) {
-    const start = offset;
-    offset += token.content.length;
-
-    const fontWeight =
-      token.fontStyle !== null && (token.fontStyle & 2) === 2 ? ("700" as const) : ("500" as const);
-    const fontStyle =
-      token.fontStyle !== null && (token.fontStyle & 1) === 1
-        ? ("italic" as const)
-        : ("normal" as const);
-
-    renderedTokens.push(
-      <NativeText
-        key={`${start}:${token.content.length}:${token.color ?? ""}:${token.fontStyle ?? ""}`}
-        selectable
-        style={{
-          color: token.color ?? undefined,
-          fontFamily: REVIEW_MONO_FONT_FAMILY,
-          fontWeight,
-          fontStyle,
-          backgroundColor:
-            token.diffHighlight && props.change ? diffHighlightColor(props.change) : undefined,
-          borderRadius: token.diffHighlight ? 4 : undefined,
-        }}
-      >
-        {token.content.length > 0 ? renderVisibleWhitespace(token.content) : " "}
-      </NativeText>,
-    );
-  }
-
   return (
     <NativeText
       numberOfLines={1}
       selectable
-      className={cn("font-normal text-foreground", props.className)}
+      className={cn("font-mono font-normal text-foreground", props.className)}
       style={{
-        fontFamily: REVIEW_MONO_FONT_FAMILY,
         fontSize,
         lineHeight,
       }}
     >
-      {renderedTokens}
+      {(() => {
+        const starts = tokenStartOffsets(props.tokens);
+
+        return props.tokens.map((token, index) => {
+          const start = starts[index]!;
+
+          const fontWeight =
+            token.fontStyle !== null && (token.fontStyle & 2) === 2
+              ? ("700" as const)
+              : ("500" as const);
+          const fontStyle =
+            token.fontStyle !== null && (token.fontStyle & 1) === 1
+              ? ("italic" as const)
+              : ("normal" as const);
+
+          return (
+            <NativeText
+              key={`${start}:${token.content.length}:${token.color ?? ""}:${token.fontStyle ?? ""}`}
+              selectable
+              style={{
+                color: token.color ?? undefined,
+                fontWeight,
+                fontStyle,
+                backgroundColor:
+                  token.diffHighlight && props.change
+                    ? diffHighlightColor(props.change)
+                    : undefined,
+                borderRadius: token.diffHighlight ? 4 : undefined,
+              }}
+            >
+              {token.content.length > 0 ? renderVisibleWhitespace(token.content) : " "}
+            </NativeText>
+          );
+        });
+      })()}
     </NativeText>
   );
+}
+
+function tokenStartOffsets(tokens: ReadonlyArray<{ readonly content: string }>): number[] {
+  const starts: number[] = [];
+  let offset = 0;
+  for (const token of tokens) {
+    starts.push(offset);
+    offset += token.content.length;
+  }
+  return starts;
 }

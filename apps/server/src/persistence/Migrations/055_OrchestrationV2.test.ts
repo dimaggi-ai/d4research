@@ -17,11 +17,10 @@ layer("055_OrchestrationV2", (it) => {
     Effect.sync(() => {
       const ids = migrationEntries.map(([id]) => id);
       // 37, 38, 45 and 46 stay reserved for migrations d4research shipped and retired.
+      const unassigned = new Set([37, 38, 45, 46]);
       assert.deepStrictEqual(
         ids,
-        Array.from({ length: 124 }, (_, index) => index + 1).filter(
-          (id) => id !== 37 && id !== 38 && id !== 45 && id !== 46,
-        ),
+        Array.from({ length: 150 }, (_, index) => index + 1).filter((id) => !unassigned.has(id)),
       );
     }),
   );

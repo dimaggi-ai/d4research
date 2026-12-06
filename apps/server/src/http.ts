@@ -450,6 +450,7 @@ export const missionControlSystemRouteLayer = HttpRouter.add(
   "GET",
   MISSION_CONTROL_SYSTEM_PATH,
   Effect.gen(function* () {
+    yield* authenticateRawRouteWithScope(AuthOrchestrationReadScope);
     const httpClient = yield* HttpClient.HttpClient;
     const monitor = yield* SystemMonitor;
     return yield* httpClient.get(MISSION_CONTROL_SYSTEM_URL).pipe(

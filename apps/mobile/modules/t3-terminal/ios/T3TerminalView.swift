@@ -679,7 +679,7 @@ public final class T3TerminalView: ExpoView, UITextFieldDelegate, UIEditMenuInte
     let bytes = Data(data.utf8)
     output.write(bytes, reset: reset)
     streamedOutput = output
-    if reset && bytes.isEmpty && surface != nil {
+    if reset && bytes.isEmpty && hasSurface {
       // Clearing must not rebuild the surface; only a replay needs a fresh one.
       feedData(Data("\u{1B}[3J\u{1B}[H\u{1B}[2J".utf8))
     } else if reset {

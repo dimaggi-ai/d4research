@@ -101,6 +101,51 @@ memoryLayer()("reconcileForkMigrationHistory fork ledger", (it) => {
   );
 });
 
+memoryLayer()("reconcileForkMigrationHistory released niactx ledger", (it) => {
+  it.effect("keeps historical slots and project memories when APNs sat at 121-122", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 120 });
+      for (const [id, name] of [
+        [37, "ProjectionThreadTurnUsage"],
+        [38, "ProjectionThreadResumeSchedule"],
+        [45, "ProjectionQueuedMessages"],
+        [46, "ProjectionQueuedMessagesScheduledAt"],
+      ] as const) {
+        yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${id}, ${name})`;
+      }
+      for (const [id, name] of [
+        [121, "ApnsRegistrations"],
+        [122, "ApnsSessionOwnership"],
+      ] as const) {
+        yield* byName.get(name)!;
+        yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${id}, ${name})`;
+      }
+      yield* sql`INSERT INTO project_memories (project_id, name, description, content, updated_at)
+        VALUES ('p', 'kept', 'd', 'c', '2026-12-06T00:00:00.000Z')`;
+
+      const executed = (yield* runMigrations()).map(([, name]) => name);
+      assert.notInclude(executed, "DropProjectMemories");
+      assert.notInclude(executed, "ApnsRegistrations");
+      assert.deepStrictEqual(yield* sql`SELECT name FROM project_memories`, [{ name: "kept" }]);
+      const ledger = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+        SELECT migration_id, name FROM effect_sql_migrations WHERE migration_id IN (45, 121, 122, 123)
+        ORDER BY migration_id
+      `;
+      assert.deepStrictEqual(
+        ledger.map((row) => [Number(row.migration_id), row.name]),
+        [
+          [45, "ProjectionQueuedMessages"],
+          [121, "DropProjectMemories"],
+          [122, "ApnsRegistrations"],
+          [123, "ApnsSessionOwnership"],
+        ],
+      );
+      assert.deepStrictEqual(yield* runMigrations(), []);
+    }),
+  );
+});
+
 memoryLayer()("reconcileForkMigrationHistory unknown ledger", (it) => {
   it.effect("refuses a migration name this build does not know before changing schema", () =>
     Effect.gen(function* () {
@@ -137,17 +182,15 @@ if (snapshotPath !== undefined) {
   it.layer(NodeSqliteClient.layer({ filename: snapshotPath }))(
     "reconcileForkMigrationHistory released d4research snapshot",
     (it) => {
-      it.effect("upgrades a released d4research database without translation", () =>
+      it.effect("upgrades a released d4research database to this ledger", () =>
         Effect.gen(function* () {
           const sql = yield* SqlClient.SqlClient;
-          const before = yield* sql<{ readonly migration_id: number }>`
-            SELECT max(migration_id) AS migration_id FROM effect_sql_migrations
+          yield* runMigrations();
+          const ledger = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+            SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id
           `;
-          const executed = yield* runMigrations();
-          assert.deepStrictEqual(
-            executed.map(([id]) => id),
-            migrationEntries.map(([id]) => id).filter((id) => id > Number(before[0]!.migration_id)),
-          );
+          const recorded = new Set(ledger.map((row) => `${row.migration_id}_${row.name}`));
+          for (const [id, name] of migrationEntries) assert.isTrue(recorded.has(`${id}_${name}`));
           assert.deepStrictEqual(yield* runMigrations(), []);
         }),
       );

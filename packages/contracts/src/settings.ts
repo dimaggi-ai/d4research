@@ -1033,11 +1033,11 @@ export const AgySettings = makeProviderSettingsSchema(
       }),
     ),
     defaultModel: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("gemini-3.6-flash-medium")),
+      Schema.withDecodingDefault(Effect.succeed("default")),
       Schema.annotateKey({
         title: "Default model",
         description: "Model used when a thread does not select one explicitly.",
-        providerSettingsForm: { placeholder: "gemini-3.6-flash-medium" },
+        providerSettingsForm: { placeholder: "default" },
       }),
     ),
     launchArgs: Schema.String.pipe(

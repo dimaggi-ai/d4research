@@ -10,6 +10,7 @@ import {
   type ProviderSession,
   type ThreadId,
   TurnId,
+  type TurnTokenUsage,
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
@@ -296,8 +297,7 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
             // 0 waits for the turn; DEFAULT_TURN_TIMEOUT stays the hard ceiling.
             "--print-timeout",
             "0",
-            "--model",
-            model,
+            ...(model.trim().toLowerCase() === "default" ? [] : ["--model", model]),
             ...(context.conversationId
               ? ["--conversation", context.conversationId]
               : ["--new-project"]),
@@ -307,6 +307,7 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
           ];
           let responseText = "";
           let resultStatus: string | undefined;
+          let tokenUsage: TurnTokenUsage | undefined;
           const stderrRef = yield* Ref.make("");
           const turnScope = yield* Scope.make();
           releaseTurn = Effect.gen(function* () {
@@ -374,6 +375,22 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
             if (event.event === "result") {
               context.conversationId = event.result.conversation_id;
               resultStatus = event.result.status;
+              const usage = event.result.usage;
+              if (usage) {
+                tokenUsage = {
+                  usageScope: "main_agent",
+                  usageStatus: resultStatus === "SUCCESS" ? "complete" : "partial",
+                  hasSubagents: false,
+                  inputTokens: usage.input_tokens,
+                  outputTokens: usage.output_tokens,
+                  ...(usage.thinking_tokens === undefined
+                    ? {}
+                    : { reasoningTokens: Math.min(usage.output_tokens, usage.thinking_tokens) }),
+                  ...(usage.cache_read_tokens === undefined
+                    ? {}
+                    : { cachedInputTokens: usage.cache_read_tokens }),
+                };
+              }
               const finalResponse = event.result.response;
               if (finalResponse !== undefined) {
                 // Some models return only a terminal result; publish any answer suffix missing from the live stream.
@@ -512,14 +529,17 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
             provider: PROVIDER,
             threadId: input.threadId,
             turnId,
-            payload: interrupted
-              ? { state: "cancelled", stopReason: "cancelled" }
-              : succeeded
-                ? { state: "completed", stopReason: "end_turn" }
-                : {
-                    state: "failed",
-                    errorMessage: failureDetail,
-                  },
+            payload: {
+              ...(tokenUsage ? { tokenUsage } : {}),
+              ...(interrupted
+                ? { state: "cancelled", stopReason: "cancelled" }
+                : succeeded
+                  ? { state: "completed", stopReason: "end_turn" }
+                  : {
+                      state: "failed",
+                      errorMessage: failureDetail,
+                    }),
+            },
           });
           if (!interrupted && !succeeded) {
             return yield* new ProviderAdapterRequestError({

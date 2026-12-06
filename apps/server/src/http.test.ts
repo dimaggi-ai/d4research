@@ -192,9 +192,9 @@ describe("mission control system route", () => {
   it("refuses an unauthenticated request without touching host metrics", async () => {
     const layerApp = Layer.mergeAll(
       ServerHttp.missionControlSystemRouteLayer,
-      Layer.mock(SystemMonitor.SystemMonitor, () => ({
+      Layer.mock(SystemMonitor.SystemMonitor, {
         read: Effect.succeed(undefined as never),
-      })),
+      }),
       FetchHttpClient.layer,
       EnvironmentAuth.layer.pipe(
         Layer.provide(ManagedPolicy.layerTest()),

@@ -51,7 +51,7 @@ import { isTimelineScrollTarget } from "./chat/timelineScrollTarget";
 import { ThreadFind, ThreadFindCanvas, type ThreadFindControls } from "./chat/ThreadFindProvider";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 
 import { queuedRunEditBlockedReason } from "@d4research/client-runtime/queued-run-edit";
@@ -173,7 +173,6 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   type RunId,
-  type RuntimeRequestId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProviderInteractionMode,
   ProviderDriverKind,
@@ -363,8 +362,6 @@ import {
   DEFAULT_THREAD_TERMINAL_ID,
   MAX_TERMINALS_PER_GROUP,
   type ChatMessage,
-  type SessionPhase,
-  type Thread,
 } from "../types";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { buildThreadRouteParams } from "../threadRoutes";
@@ -2659,6 +2656,8 @@ function ChatViewContent(props: ChatViewProps) {
     ? threadError
     : null;
   const [, setThreadErrorBannerDismissTick] = useState(0);
+  const threadErrorIsServerRuntimeError =
+    localServerError === null && visibleThreadError === serverRuntime?.lastError;
   const defaultRuntimeMode = resolveProjectSettings(settings, activeThread?.projectId ?? null)
     .settings.defaultRuntimeMode;
   const runtimeMode =
@@ -8177,7 +8176,6 @@ function ChatViewContent(props: ChatViewProps) {
         submission: {
           id: newMessageId(),
           command: trimmed,
-          // oxlint-disable-next-line react/purity -- runs in an event handler (oxc#27309)
           createdAt: new Date().toISOString(),
         },
         clearDraft: () => {
@@ -8421,7 +8419,6 @@ function ChatViewContent(props: ChatViewProps) {
       composerAttachmentsSnapshot.map((attachment) => attachment.id),
     );
     const messageIdForSend = newMessageId();
-    // oxlint-disable-next-line react/purity -- runs in an event handler (oxc#27309)
     const messageCreatedAt = new Date().toISOString();
     // A stale Claude session compacts before this message so the turn does not re-read the
     // old history. The message queues behind the /compact run, since steering into it is
@@ -9396,7 +9393,6 @@ function ChatViewContent(props: ChatViewProps) {
 
     const threadIdForSend = activeThread.id;
     const messageIdForSend = newMessageId();
-    // oxlint-disable-next-line react/purity -- runs in an event handler (oxc#27309)
     const messageCreatedAt = new Date().toISOString();
     const composedFollowUpText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
@@ -10585,16 +10581,15 @@ function ChatViewContent(props: ChatViewProps) {
                 onOpenProviderSetup={openProviderSetupStable}
               />
               <ThreadErrorBanner
-                error={timelineThreadError}
+                // The missing-workspace notice already explains this server error.
+                error={
+                  workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
+                }
                 errorCode={
-                  localServerError === null && visibleThreadError === serverRuntime?.lastError
-                    ? (serverRuntime?.lastErrorCode ?? null)
-                    : null
+                  threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
                 }
                 errorClass={
-                  localServerError === null && visibleThreadError === serverRuntime?.lastError
-                    ? (serverRuntime?.lastErrorClass ?? null)
-                    : null
+                  threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
                 }
                 onDismiss={() => {
                   setThreadError(activeThread.id, null);
@@ -10635,6 +10630,11 @@ function ChatViewContent(props: ChatViewProps) {
                     activeThreadShell?.hasPendingUserInput === true)
                 }
                 activeTurnStartedAt={paintOnlyDisplayedTimeline ? null : activeWorkStartedAt}
+                providerStartingLabel={
+                  !paintOnlyDisplayedTimeline && providerStartingRun?.providerStartingLabelMsg
+                    ? messages(providerStartingRun.providerStartingLabelMsg)
+                    : null
+                }
                 worktreeSetup={paintOnlyDisplayedTimeline ? null : worktreeSetup}
                 onCancelWorktreeSetup={onCancelWorktreeSetupStable}
                 {...(paintOnlyDisplayedTimeline
@@ -10670,6 +10670,7 @@ function ChatViewContent(props: ChatViewProps) {
                 timelineEntries={displayedTimeline.entries}
                 runs={paintOnlyDisplayedTimeline ? [] : (serverProjection?.runs ?? [])}
                 latestRun={paintOnlyDisplayedTimeline ? null : activeActivityRun}
+                usageLimitRunId={paintOnlyDisplayedTimeline ? null : usageLimitRunId}
                 runningRunId={paintOnlyDisplayedTimeline ? null : activeRunningTurnId}
                 turnDiffSummaries={
                   paintOnlyDisplayedTimeline ? EMPTY_HELD_TURN_DIFF_SUMMARIES : turnDiffSummaries
@@ -11201,8 +11202,8 @@ function ChatViewContent(props: ChatViewProps) {
                   <ThreadDetailsPanel
                     anchor={threadPanelPopoverAnchorRef}
                     handle={threadPanelPopoverHandle}
-                    projectId={activeThread.projectId}
-                    worktreePath={activeThread.worktreePath}
+                    projectId={detailsProjectId}
+                    worktreePath={detailsWorktreePath}
                     isServerThread={isServerThread}
                     forceNewWorktree={multipleModelSelections !== null}
                     environmentId={activeThread.environmentId}

@@ -100,7 +100,9 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
         });
       }
       yield* cancelIdleClose();
-      const guardKey = Object.entries(sharedToolGuardEnvironment())
+      // Snapshot once: the key recorded for a server must match the environment it spawned with.
+      const guardEnvironment = sharedToolGuardEnvironment();
+      const guardKey = Object.entries(guardEnvironment)
         .map(([name, value]) => `${name}=${value}`)
         .join("\n");
       if (state.server !== null) {
@@ -130,6 +132,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
                     ? { serverPassword: input.serverPassword }
                     : {}),
                   ...(environment ? { environment } : {}),
+                  toolGuardEnvironment: guardEnvironment,
                   ...(input.verify ? { verify: input.verify } : {}),
                 })
                 .pipe(Effect.provideService(Scope.Scope, serverScope)),

@@ -43,29 +43,36 @@ shows an `ask` as a normal approval.
 OpenCode has no hook config either; its guard is a plugin file. The lifecycle renders
 `scripts/t3research-tool-guard-opencode-plugin.js` (managed integration root substituted) into
 `$XDG_CONFIG_HOME/opencode/plugin/t3research-tool-guard.js` on install, enable, and server start,
-and removes it on disable. It never writes over a file without the managed marker, including an
-empty file or a symbolic link. OpenCode's `tool.execute.before` can only allow or throw, so the
+and removes it on disable. It never writes over or removes a symbolic link, a directory, or a file
+without the managed marker, including an empty one. OpenCode's `tool.execute.before` can only allow or throw, so the
 plugin passes `-escalate-as deny` and stops the call on any non-allow verdict, including an `ask`
 or a reply with no decision. OpenCode calls every function a plugin module exports as a plugin, so
-the default export is the only export. An unmanaged Tool Guard plugin in that directory counts as
-an external hook: install refuses, and replace renames it with a `.replaced-by-d4research` suffix.
+the default export is the only export. An unmanaged Tool Guard plugin in any directory OpenCode
+loads global plugins from (`plugin/` or `plugins/` under `$XDG_CONFIG_HOME/opencode` or
+`~/.opencode`) counts as an external hook: install refuses, and replace renames it with a
+`.replaced-by-d4research` suffix.
 
 The wrapper script exits immediately (allowing the tool) unless `T3RESEARCH_TOOL_GUARD_MODE` is
 set. The Claude, Codex, Agy, Grok, and Pi adapters set that variable per provider process through
 `toolGuardEnvironment` ([`toolGuardRuntime.ts`][runtime]), but only while the managed integration
 is enabled. This creates a double gate: a hook entry alone does nothing outside a session launched
 by an enabled d4research environment. An OpenCode server serves threads in several runtime modes,
-so it gets only the switch and the Core path from `sharedToolGuardEnvironment`. The server reads
-its environment at spawn: an idle shared server restarts when the switch changes, a busy one keeps
-its setting until its borrowers release it, and a per-session server keeps it for the session. A
-configured external OpenCode server URL is not started by d4research and is not guarded.
+so it gets only the switch and the Core path from `sharedToolGuardEnvironment`, which sets both to
+empty strings when unused so values inherited from d4research's own shell cannot turn the plugin
+on. The server reads its environment at spawn: an idle shared server restarts when the switch
+changes, while a busy one keeps its setting, and sessions opened meanwhile join it, until every
+borrower releases it. A per-session server keeps its setting for the session. A configured
+external OpenCode server URL is not started by d4research and is not guarded.
 
 When active, the wrapper runs `tg hook` with `-policy-dir`, `-mode`, an audit log at
 `<data-dir>/decisions.jsonl`, a `-protect-path` list, and
 `-fail-closed-tools bash,write,edit,notebookedit` (those tools deny when the engine itself fails).
 The protected paths are the policy directory, the managed install directory (binary, wrappers,
-profiles, and audit log), the provider hook configs listed above, `~/.claude/settings.local.json`,
-and `~/.claude/hooks`. A write to any of them is denied before policy evaluation. The wrapper does
+profiles, and audit log), an absolute `tg` binary path, the provider hook configs listed above,
+`~/.claude/settings.local.json`, `~/.claude/hooks`, and the OpenCode config directories
+(`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), because a plugin or config written there runs on
+OpenCode's next start outside any check. The OpenCode plugin protects the same paths. A write to
+any of them is denied before policy evaluation. The wrapper does
 not pass Core's `-protect-self`, because that flag protects all of `~/.claude` and would block
 Claude's own memory and plan files. `T3RESEARCH_TOOL_GUARD_BIN`,
 `T3RESEARCH_TOOL_GUARD_DATA_DIR`, and `T3RESEARCH_TOOL_GUARD_POLICY_DIR` override binary, audit

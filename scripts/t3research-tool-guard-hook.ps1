@@ -52,8 +52,15 @@ if ($env:GROK_HOOK_EVENT) {
 # hook configs that call this wrapper. Core's -protect-self would cover all of ~/.claude,
 # which also blocks Claude's own memory and plan files.
 $protectArguments = @("-protect-path", $policyDirectory, "-protect-path", $integrationDirectory)
+if ([System.IO.Path]::IsPathRooted($guardBinary)) { $protectArguments += @("-protect-path", $guardBinary) }
 $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $env:HOME }
 if ($userHome) {
+  # The OpenCode directories hold the managed OpenCode plugin and any plugin that would load beside it.
+  $openCodeConfig = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $userHome ".config" }
+  $protectArguments += @(
+    "-protect-path", (Join-Path $openCodeConfig "opencode"),
+    "-protect-path", (Join-Path $userHome ".opencode")
+  )
   foreach ($protected in @(
       ".claude\settings.json", ".claude\settings.local.json", ".claude\hooks",
       ".codex\hooks.json", ".gemini\config\hooks.json", ".gemini\settings.json"

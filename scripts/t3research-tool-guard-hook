@@ -63,7 +63,10 @@ else
   guard_root="$policy_dir"
 fi
 protect_args=(-protect-path "$policy_dir" -protect-path "$guard_root")
+case "$guard_bin" in /*) protect_args+=(-protect-path "$guard_bin") ;; esac
 if [ -n "${HOME:-}" ]; then
+  # The OpenCode directories hold the managed OpenCode plugin and any plugin that would load beside it.
+  protect_args+=(-protect-path "${XDG_CONFIG_HOME:-$HOME/.config}/opencode" -protect-path "$HOME/.opencode")
   for protected in .claude/settings.json .claude/settings.local.json .claude/hooks \
     .codex/hooks.json .gemini/config/hooks.json .gemini/settings.json; do
     protect_args+=(-protect-path "$HOME/$protected")

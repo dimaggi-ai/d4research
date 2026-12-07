@@ -109,6 +109,13 @@ export const StoredState = Schema.Struct({
   overviewHeartbeatAt: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
   overviewCtoCheckedAt: Schema.optionalKey(Schema.Number),
   overviewCollectedAt: Schema.optionalKey(Schema.Number),
+  // Thread id -> the idle run already reported as waiting on the user. Absent until the first
+  // check, which seeds old idle threads without posting them.
+  forgottenReported: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Struct({ runId: Schema.String, at: Schema.Number })),
+  ),
+  // `inbox:<source>:<key>` -> when that announced inbox item was posted.
+  announcedInboxKeys: Schema.optionalKey(Schema.Record(Schema.String, IsoDateTime)),
   pendingRetirements: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

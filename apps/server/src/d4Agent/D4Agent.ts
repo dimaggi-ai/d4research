@@ -7,6 +7,7 @@ import * as Overview from "./overview.ts";
 import { buildBriefing, type D4Briefing } from "./briefing.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as OverviewInbox from "./OverviewInbox.ts";
+import * as IdleNotices from "./IdleNotices.ts";
 import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as SessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as Pipelines from "./D4AgentPipelines.ts";
@@ -468,6 +469,7 @@ const REPORTED_RUN_STATUSES: ReadonlySet<string> = new Set([
   "failed",
 ]);
 const TASK_RESULT_FOLLOWUP = 4000;
+const IDLE_NOTICE_INTERVAL_MS = 60_000;
 const REFERENCE_EVENT_TYPES = [
   "thread.created",
   "thread.metadata-updated",
@@ -3553,7 +3555,17 @@ export const layer = Layer.effect(
       const inbox = Option.isSome(overviewInbox)
         ? yield* overviewInbox.value.read(config.overviewSources)
         : { snapshots: [], diagnostics: [] };
-      const snapshots: Overview.OverviewSnapshot[] = [...inbox.snapshots];
+      // Announced items are posted as chat lines; the heartbeat model must not repeat them.
+      const announced = new Set<string>();
+      const snapshots: Overview.OverviewSnapshot[] = inbox.snapshots.map((snapshot) => ({
+        source: snapshot.source,
+        context: snapshot.context,
+        items: snapshot.items.map(({ announce, links: _links, ...item }) => {
+          if (announce === true)
+            announced.add(Overview.overviewIdentity({ ...snapshot, key: item.key }));
+          return item;
+        }),
+      }));
       const externalSources = new Set(inbox.snapshots.map((snapshot) => snapshot.source));
       // Removing a mapping revokes access immediately, including already-delivered item bodies.
       let items = (state.overviewItems ?? []).filter(
@@ -3619,18 +3631,9 @@ export const layer = Layer.effect(
               title: Overview.cleanOverviewText(`${thread.title}: ${report.classification}`),
               ref: `thread:${thread.id}`,
             });
-          else if (latest !== undefined && latest.status === "completed")
-            byContext.get(context)!.push({
-              key: `completed:${thread.id}`,
-              severity: "info",
-              title: Overview.cleanOverviewText(`Completed: ${thread.title}`),
-              // A new run changes the revision, so it is announced again as the same line.
-              body: `latest run ${latest.runId}`,
-              ref: `thread:${thread.id}`,
-              observedAt: Date.parse(latest.completedAt),
-            });
-          // A cancelled or interrupted run is idle to the monitor but is not finished work.
-          else if (latest !== undefined)
+          // A completed run is routine and the thread list already shows it, so it has no item;
+          // a cancelled or interrupted run is idle to the monitor but is not finished work.
+          else if (latest !== undefined && latest.status !== "completed")
             byContext.get(context)!.push({
               key: `interrupted:${thread.id}`,
               severity: "attention",
@@ -3729,6 +3732,12 @@ export const layer = Layer.effect(
         items = [...Overview.ingestOverview(items, snapshot, now, initialized.has(id))];
         initialized.add(id);
       }
+      if (announced.size > 0)
+        items = items.map((item) =>
+          announced.has(Overview.overviewIdentity(item)) && item.deliveredRevision !== item.revision
+            ? { ...item, deliveredRevision: item.revision, deliveredAt: now }
+            : item,
+        );
       yield* store.update((value) => ({
         ...value,
         overviewItems: items,
@@ -3871,6 +3880,7 @@ export const layer = Layer.effect(
       Effect.Success<ReturnType<typeof threads.getThreadShell>>
     >();
     let taskSequence: number | undefined;
+    let idleNoticesAt: number | undefined;
     const tick = lock.withPermits(1)(
       Effect.gen(function* () {
         const config = yield* settings;
@@ -4163,6 +4173,12 @@ export const layer = Layer.effect(
         );
         const health = yield* systemHealth();
         if (!config.enabled) return;
+        const noticeNow = yield* Clock.currentTimeMillis;
+        if (idleNoticesAt === undefined || noticeNow - idleNoticesAt >= IDLE_NOTICE_INTERVAL_MS) {
+          idleNoticesAt = noticeNow;
+          yield* IdleNotices.reportForgottenThreads({ store, threads, overviewThreads }, noticeNow);
+          yield* IdleNotices.announceInbox({ store, overviewInbox }, config, noticeNow);
+        }
         const active = (yield* store.get).sessions?.find(
           (entry) => entry.threadId === current.threadId,
         );

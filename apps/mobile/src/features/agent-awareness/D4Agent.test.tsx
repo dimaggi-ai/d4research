@@ -4,11 +4,12 @@ import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@d4research/client-runtime/state
 import type { ThreadFeedProps } from "../threads/ThreadFeed";
 import { environmentProjects } from "../../state/projects";
 import { AtomRegistry } from "effect/reactivity";
-import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
+import { ThreadFeedItemsMapContext, ThreadScreenSlotsContext } from "../threads/threadScreenSlots";
+import { ThreadSelectionParamsContext } from "../../state/use-thread-selection";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { HomeScreen } from "../home/HomeScreen";
-import { D4AgentChat, D4AgentRoute } from "./D4AgentChat";
-import { act } from "react";
+import { D4AgentComposer, D4AgentRoute } from "./D4AgentChat";
+import { act, use } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { D4AgentEntry, D4AgentHomeHeader, D4AgentPanel } from "./D4Agent";
@@ -37,6 +38,7 @@ import {
 const mocks = vi.hoisted(() => ({
   projection: null as OrchestrationV2ThreadProjection | null,
   feed: vi.fn(),
+  composerSent: vi.fn(),
   loadEarlier: vi.fn(async () => ({ _tag: "Success" })),
   threadTarget: vi.fn(),
   resolve: vi.fn(async () => ({
@@ -432,6 +434,7 @@ vi.mock("../threads/ThreadComposer", () => ({
   COMPOSER_EXPANDED_CHROME: 0,
   COMPOSER_LAYOUT_TRANSITION: undefined,
   COMPOSER_TRANSITION_DURATION_MS: 0,
+  THREAD_COMPOSER_BOTTOM_GUTTER: 0,
   useComposerSurfaceShape: () => ({
     usesLargeControls: false,
     borderRadius: 27,
@@ -677,7 +680,10 @@ vi.mock("../../state/session", () => ({
   useEnvironmentScope: vi.fn(),
 }));
 vi.mock("../../state/use-thread-detail", () => ({ useSelectedThreadDetailState: vi.fn() }));
-vi.mock("../../state/use-thread-selection", () => ({ useThreadSelection: vi.fn() }));
+vi.mock("../../state/use-thread-selection", async () => ({
+  ThreadSelectionParamsContext: (await import("react")).createContext(null),
+  useThreadSelection: vi.fn(),
+}));
 vi.mock("../threads/GitActionProgressOverlay", () => ({ GitActionProgressOverlay: vi.fn() }));
 vi.mock("../terminal/terminalMenu", () => ({
   buildTerminalMenuSessions: vi.fn(),
@@ -790,10 +796,60 @@ function threadProjection(
     updatedAt: DateTime.makeUnsafe("2026-10-24T12:00:00.000Z"),
   };
 }
+// Stands in for the ordinary thread screen: it reads what Nia's route supplies through context.
+function ThreadScreenProbe({ shownThreadId }: { shownThreadId: ThreadId | null }) {
+  const slots = use(ThreadScreenSlotsContext);
+  const mapFeedItems = use(ThreadFeedItemsMapContext);
+  const selection = use(ThreadSelectionParamsContext);
+  const rows = mocks.projection?.visibleTurnItems ?? [];
+  if (slots === null) return <p>Ordinary thread screen</p>;
+  return (
+    <div data-shown={shownThreadId} data-selected={String(selection?.threadId)}>
+      <h1>{slots.title}</h1>
+      {(mapFeedItems === null ? rows : mapFeedItems(rows)).map((row) => (
+        <div key={row.item.id} data-item-id={row.item.id}>
+          {row.item.type === "assistant_message" || row.item.type === "user_message"
+            ? row.item.text
+            : row.item.type}
+        </div>
+      ))}
+      <slots.Composer
+        bottomInset={0}
+        contentMaxWidth={undefined}
+        onHeightChange={() => undefined}
+        onEditorFocusChange={() => undefined}
+        onSent={mocks.composerSent}
+      />
+    </div>
+  );
+}
+const renderNiaRoute = (routeThreadId: ThreadId) =>
+  root.render(
+    <D4AgentRoute environmentId={environmentId} threadId={routeThreadId}>
+      {(shown) => <ThreadScreenProbe shownThreadId={shown} />}
+    </D4AgentRoute>,
+  );
+const renderComposer = (state: D4AgentState) =>
+  root.render(
+    <D4AgentComposer
+      environmentId={environmentId}
+      state={state}
+      refresh={mocks.refresh}
+      onSessionSent={() => undefined}
+      bottomInset={0}
+      contentMaxWidth={undefined}
+      onHeightChange={() => undefined}
+      onEditorFocusChange={() => undefined}
+      onSent={mocks.composerSent}
+    />,
+  );
+const shownThread = () =>
+  container.querySelector<HTMLElement>("[data-shown]")?.dataset.shown ?? null;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   mocks.projection = threadProjection();
   mocks.feed.mockClear();
+  mocks.composerSent.mockClear();
   mocks.threadTarget.mockClear();
   mocks.resolve.mockClear();
   mocks.connectionPhase = "connected";
@@ -904,7 +960,7 @@ it("refreshes an open CTO result after completion without collapsing its details
   expect(container.textContent).toContain("Review slow question");
 });
 
-it("uses the routed Nia thread projection for ordinary HTML and work-log rows", async () => {
+it("shows the routed Nia session on the ordinary thread screen with Nia's composer", async () => {
   const oldThreadId = ThreadId.make("old-global-session");
   mocks.state = {
     ...mocks.state!,
@@ -952,26 +1008,20 @@ it("uses the routed Nia thread projection for ordinary HTML and work-log rows", 
       exitCode: 0,
     },
   ]);
-  await act(() =>
-    root.render(
-      <D4AgentRoute environmentId={environmentId} threadId={oldThreadId}>
-        <p>Ordinary route fallback</p>
-      </D4AgentRoute>,
-    ),
-  );
+  await act(() => renderNiaRoute(oldThreadId));
   expect(mocks.threadTarget).toHaveBeenCalledWith(environmentId, oldThreadId);
+  expect(shownThread()).toBe(oldThreadId);
+  expect(container.querySelector<HTMLElement>("[data-selected]")?.dataset.selected).toBe(
+    oldThreadId,
+  );
+  expect(container.querySelector("h1")?.textContent).toBe("Nia");
   expect(container.textContent).toContain("Ordinary projected reply");
-  expect(container.textContent).toContain("Nia chart");
-  expect(container.querySelector('[data-row-type="html-render"]')).not.toBeNull();
-  expect(container.querySelector('[data-row-type="activity-group"]')).not.toBeNull();
+  // The server posts overviews as real notifications, so the chat keeps them in the feed.
+  expect(container.querySelector('[data-item-id="d4-overview:1"]')).not.toBeNull();
+  expect(container.querySelector('[data-item-id="html"]')).not.toBeNull();
+  expect(container.querySelector('[data-item-id="command"]')).not.toBeNull();
   expect(container.textContent).not.toContain("State transcript must not render");
-  expect(JSON.stringify(mocks.feed.mock.lastCall?.[0].feed)).not.toContain("d4-overview:1");
-  expect(container.textContent).not.toContain("Ordinary route fallback");
-  expect(mocks.feed.mock.lastCall?.[0]).toMatchObject({
-    environmentId,
-    threadId: oldThreadId,
-    detailRef: { environmentId, threadId: oldThreadId },
-  });
+  expect(container.querySelector('textarea[aria-label="Message Nia"]')).not.toBeNull();
 });
 
 it("keeps task status notices out of the chat and lists them in History for the current context", async () => {
@@ -1004,11 +1054,7 @@ it("keeps task status notices out of the chat and lists them in History for the 
       },
     ],
   };
-  await act(() =>
-    root.render(
-      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-    ),
-  );
+  await act(() => renderNiaRoute(threadId));
   expect(container.textContent).not.toContain("Research report is ready");
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
   await act(async () =>
@@ -1025,47 +1071,32 @@ it("keeps the previous Nia chat on screen while a new session thread is still em
   const previous = ThreadId.make("previous-nia");
   mocks.state = { ...mocks.state!, chatThreadIds: [previous, threadId] };
   mocks.projection = threadProjection(threadId, []);
-  await act(() =>
-    root.render(
-      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-    ),
-  );
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, previous]);
+  await act(() => renderNiaRoute(threadId));
+  expect(shownThread()).toBe(previous);
 });
 
 it("follows Nia's active session after context changes while retaining an explicit historical route", async () => {
   const historical = ThreadId.make("historical-nia");
   mocks.state = { ...mocks.state!, chatThreadIds: [historical, threadId] };
-  const renderRoute = () =>
-    root.render(
-      <D4AgentRoute environmentId={environmentId} threadId={historical}>
-        <p>Fallback</p>
-      </D4AgentRoute>,
-    );
+  const renderRoute = () => renderNiaRoute(historical);
   await act(renderRoute);
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, historical]);
+  expect(shownThread()).toBe(historical);
   mocks.state = { ...mocks.state!, threadId: ThreadId.make("rotated-global") };
   await act(renderRoute);
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, historical]);
+  expect(shownThread()).toBe(historical);
   mocks.state = { ...mocks.state!, brainContext: "YB", threadId: ThreadId.make("yb-session") };
   await act(renderRoute);
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, "yb-session"]);
+  expect(shownThread()).toBe("yb-session");
   mocks.state = { ...mocks.state!, threadId: ThreadId.make("rotated-yb") };
   await act(renderRoute);
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, "rotated-yb"]);
+  expect(shownThread()).toBe("rotated-yb");
 });
 
 it("shows the active Nia session after sending from an archived route", async () => {
   const historical = ThreadId.make("historical-nia");
   mocks.state = { ...mocks.state!, chatThreadIds: [historical, threadId] };
-  await act(() =>
-    root.render(
-      <D4AgentRoute environmentId={environmentId} threadId={historical}>
-        <p>Fallback</p>
-      </D4AgentRoute>,
-    ),
-  );
-  expect(mocks.threadTarget.mock.lastCall).toEqual([environmentId, historical]);
+  await act(() => renderNiaRoute(historical));
+  expect(shownThread()).toBe(historical);
   const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
@@ -1083,6 +1114,8 @@ it("shows the active Nia session after sending from an archived route", async ()
   );
   // The active session is still empty here, so its feed keeps the previous chat on screen.
   expect(mocks.threadTarget).toHaveBeenCalledWith(environmentId, threadId);
+  // The screen follows its feed to the end so the reply shows as it arrives.
+  expect(mocks.composerSent).toHaveBeenCalledOnce();
 });
 
 it("keeps open sessions out of the chat panel", async () => {
@@ -1193,13 +1226,7 @@ it("shows the rewrite without a review step and allows sending the original", as
 });
 
 it("sends an agent draft only on explicit submit and preserves the single-chat route", async () => {
-  await act(() =>
-    root.render(
-      <D4AgentRoute environmentId={environmentId} threadId={threadId}>
-        <p>Native content</p>
-      </D4AgentRoute>,
-    ),
-  );
+  await act(() => renderNiaRoute(threadId));
   const input = container.querySelector(
     'textarea[aria-label="Message Nia"]',
   ) as HTMLTextAreaElement;
@@ -1255,11 +1282,7 @@ it("saves the picked task model on the server without changing Nia's chat model"
       slashCommands: [],
     },
   ];
-  await act(() =>
-    root.render(
-      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-    ),
-  );
+  await act(() => renderComposer(mocks.state!));
   const press = (label: string) =>
     [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
   await act(async () =>
@@ -1287,11 +1310,7 @@ it("saves the picked task model on the server without changing Nia's chat model"
 });
 
 it("always shows a concrete task model and dictates into the Nia draft", async () => {
-  await act(() =>
-    root.render(
-      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-    ),
-  );
+  await act(() => renderComposer(mocks.state!));
   const press = (label: string) =>
     [...container.querySelectorAll("button")].find((item) => item.textContent === label);
   expect(container.textContent).not.toContain("No task model");
@@ -1675,17 +1694,7 @@ it("puts every environment's Nia entry in one compact row on mobile home", async
   expect(buttons[0]?.parentElement?.parentElement).toBe(buttons[1]?.parentElement?.parentElement);
 });
 
-it("removes project-only actions from the dedicated mobile chat", async () => {
-  await act(() =>
-    root.render(<ThreadRouteScreen route={{ params: { environmentId, threadId } }} />),
-  );
-  expect(mocks.nativeRoute).not.toHaveBeenCalled();
-  expect(container.textContent).toContain("Nia");
-  for (const label of ["Initialize Git", "Add project script", "Open in Files"])
-    expect(container.textContent).not.toContain(label);
-});
-
-it("keeps a disabled historical agent route on the special chat surface with sending disabled", async () => {
+it("keeps a disabled historical agent route on Nia's screen with sending disabled", async () => {
   mocks.enabled = false;
   mocks.state = {
     ...mocks.state!,
@@ -1693,13 +1702,9 @@ it("keeps a disabled historical agent route on the special chat surface with sen
     threadId: null,
     chatThreadIds: [threadId],
   };
-  await act(() =>
-    root.render(<ThreadRouteScreen route={{ params: { environmentId, threadId } }} />),
-  );
-  expect(mocks.nativeRoute).not.toHaveBeenCalled();
-  expect(container.textContent).toContain("Nia");
-  for (const label of ["Initialize Git", "Add project script", "Open in Files"])
-    expect(container.textContent).not.toContain(label);
+  await act(() => renderNiaRoute(threadId));
+  expect(shownThread()).toBe(threadId);
+  expect(container.querySelector("h1")?.textContent).toBe("Nia");
   expect(
     container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')?.disabled,
   ).toBe(true);
@@ -1741,23 +1746,20 @@ it("reloads an idle-closed archived agent chat without mounting the native missi
     mocks.nativeRoute();
     return <button>Initialize Git</button>;
   }
-  await act(() =>
+  const renderRoute = () =>
     root.render(
       <D4AgentRoute environmentId={environmentId} threadId={threadId}>
-        <NativeMissingRoute />
+        {(shown) =>
+          shown === null ? <NativeMissingRoute /> : <ThreadScreenProbe shownThreadId={shown} />
+        }
       </D4AgentRoute>,
-    ),
-  );
+    );
+  await act(renderRoute);
   expect(mocks.nativeRoute).not.toHaveBeenCalled();
   mocks.stateUnavailable = false;
   mocks.statePending = false;
-  await act(() =>
-    root.render(
-      <D4AgentRoute environmentId={environmentId} threadId={threadId}>
-        <NativeMissingRoute />
-      </D4AgentRoute>,
-    ),
-  );
+  await act(renderRoute);
+  expect(shownThread()).toBe(threadId);
   expect(container.textContent).toContain("Retained conversation");
   expect(container.textContent).not.toContain("Initialize Git");
   expect(mocks.nativeRoute).not.toHaveBeenCalled();
@@ -1793,10 +1795,7 @@ it("inserts a scoped stable mention and sends its id after the target is renamed
     },
   ];
   mocks.state = { ...mocks.state!, brainContext: "YB" };
-  const renderChat = () =>
-    root.render(
-      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-    );
+  const renderChat = () => renderComposer(mocks.state!);
   await act(renderChat);
   const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
@@ -1839,11 +1838,7 @@ it("keeps the draft and says why when another client changed Nia's context first
     _tag: "Failure",
     cause: Cause.fail(new D4AgentError({ reason: "stale" })),
   } as never);
-  await act(() =>
-    root.render(
-      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-    ),
-  );
+  await act(() => renderComposer(mocks.state!));
   const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
   await act(() => {
@@ -1907,11 +1902,7 @@ it("keeps a failed draft and distinguishes exhausted worker quota", async () => 
     _tag: "Failure",
     cause: Cause.fail(new D4AgentError({ reason: "provider-unavailable" })),
   } as never);
-  await act(() =>
-    root.render(
-      <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-    ),
-  );
+  await act(() => renderComposer(mocks.state!));
   const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
   await act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
@@ -1930,12 +1921,7 @@ it("keeps a failed draft and distinguishes exhausted worker quota", async () => 
 });
 
 it("keeps a draft bound to its context until the user reassigns it", async () => {
-  const render = (state: typeof mocks.state) =>
-    act(() =>
-      root.render(
-        <D4AgentChat environmentId={environmentId} state={state!} refresh={mocks.refresh} />,
-      ),
-    );
+  const render = (state: typeof mocks.state) => act(() => renderComposer(state!));
   await render(mocks.state);
   const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
   const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;

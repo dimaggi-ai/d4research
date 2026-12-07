@@ -285,6 +285,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -1142,10 +1143,18 @@ export interface ChatViewComposerHandle {
   insertTextAtEnd: (text: string) => boolean;
 }
 
+export interface ChatViewTimelineHandle {
+  /** A custom composer is about to send: anchor the turn it starts, as a local send does. */
+  followNewTurn: () => void;
+}
+
 type ChatViewProps = {
   header?: ReactNode;
   composer?: ReactNode;
   composerHandle?: RefObject<ChatViewComposerHandle | null>;
+  timelineHandle?: RefObject<ChatViewTimelineHandle | null>;
+  /** The chat without workspace tools: no files, tasks, terminal, diff, or right panel. */
+  conversationOnly?: boolean;
   mapTimelineItems?: (
     items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   ) => ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
@@ -1862,6 +1871,8 @@ function ChatViewContent(props: ChatViewProps) {
     header,
     composer,
     composerHandle,
+    timelineHandle,
+    conversationOnly = false,
     mapTimelineItems,
   } = props;
   const embedded = parentPanel !== undefined;
@@ -2786,7 +2797,7 @@ function ChatViewContent(props: ChatViewProps) {
     usePanelAnimationSettings();
 
   const activeTerminalDrawerPresence = usePanelPresence(
-    Boolean(activeThreadKey && terminalUiState.terminalOpen),
+    Boolean(activeThreadKey && terminalUiState.terminalOpen && !conversationOnly),
     true,
     panelAnimationsActive,
     activeThreadKey,
@@ -2799,7 +2810,7 @@ function ChatViewContent(props: ChatViewProps) {
   };
 
   const rightPanelPresence = usePanelPresence(
-    rightPanelOpen && activeThreadRef !== null,
+    rightPanelOpen && activeThreadRef !== null && !conversationOnly,
     rightPanelPresenceValue,
     panelAnimationsActive,
     activeThreadKey,
@@ -5589,6 +5600,10 @@ function ChatViewContent(props: ChatViewProps) {
     });
   };
   const scrollToEndStable = useStableCallback(scrollToEnd);
+  // Leaving free-scrolling lets the run observer anchor the dispatched user message.
+  useImperativeHandle(timelineHandle, () => ({ followNewTurn: () => scrollToEndStable() }), [
+    scrollToEndStable,
+  ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Attaches timeline wheel, touch, pointer and keyboard listeners after the list DOM mounts.
   useEffect(() => {
     const composer = composerRef;
@@ -7226,6 +7241,7 @@ function ChatViewContent(props: ChatViewProps) {
         );
       },
       "terminal.toggle": () => {
+        if (conversationOnly) return false;
         if (!terminalUiState.terminalOpen && !canReadTerminal && !canOperateTerminal) return false;
         toggleTerminalVisibilityStable();
       },
@@ -7233,23 +7249,24 @@ function ChatViewContent(props: ChatViewProps) {
         if (!isServerThread || serverConfig?.threadFind !== true) return false;
         openThreadFindStable();
       },
-      "rightPanel.toggle": () => toggleRightPanelStable(),
+      "rightPanel.toggle": () => (conversationOnly ? false : toggleRightPanelStable()),
       "rightPanel.toggleMaximized": ({ event }) => {
+        if (conversationOnly) return false;
         if (!event.repeat) toggleRightPanelMaximizedStable();
       },
-      "threadPanel.toggle": () => toggleThreadPanelStable(),
+      "threadPanel.toggle": () => (conversationOnly ? false : toggleThreadPanelStable()),
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
         if (!event.repeat) closeRightPanelSurfaceStable(activeRightPanelSurface);
       },
       "terminal.split": ({ terminalFocusOwner }) => {
-        if (!canOperateTerminal) return false;
+        if (!canOperateTerminal || conversationOnly) return false;
         if (terminalFocusOwner === "right-panel") return void splitPanelTerminalStable();
         openTerminalIfClosed();
         splitTerminalStable();
       },
       "terminal.splitVertical": ({ terminalFocusOwner }) => {
-        if (!canOperateTerminal) return false;
+        if (!canOperateTerminal || conversationOnly) return false;
         if (terminalFocusOwner === "right-panel") return void splitPanelTerminalStable("vertical");
         openTerminalIfClosed();
         splitTerminalStable("vertical");
@@ -7264,12 +7281,12 @@ function ChatViewContent(props: ChatViewProps) {
           requestCloseTerminalStable(terminalUiState.activeTerminalId);
       },
       "terminal.new": ({ terminalFocusOwner }) => {
-        if (!canOperateTerminal) return false;
+        if (!canOperateTerminal || conversationOnly) return false;
         if (terminalFocusOwner === "right-panel") return void addTerminalSurfaceStable();
         openTerminalIfClosed();
         createNewTerminalStable();
       },
-      "diff.toggle": () => onToggleDiffStable(),
+      "diff.toggle": () => (conversationOnly ? false : onToggleDiffStable()),
       "modelPicker.toggle": ({ event }) => {
         if (!event.repeat) composerRef.current?.toggleModelPicker();
       },
@@ -7312,7 +7329,7 @@ function ChatViewContent(props: ChatViewProps) {
     },
     fallback: (command) => {
       const scriptId = projectScriptIdFromCommand(command);
-      if (!scriptId || !activeProject || !canOperateTerminal) return undefined;
+      if (!scriptId || !activeProject || !canOperateTerminal || conversationOnly) return undefined;
       const script = activeProjectScripts.find((entry) => entry.id === scriptId);
       return script ? () => void runProjectScriptStable(script) : undefined;
     },
@@ -7321,7 +7338,7 @@ function ChatViewContent(props: ChatViewProps) {
   // A focused desktop browser page forwards these chords as menu actions.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribes the mounted chat to native desktop right-panel menu actions.
   useEffect(() => {
-    if (embedded || backgroundThread) return;
+    if (embedded || backgroundThread || conversationOnly) return;
     return window.desktopBridge?.onMenuAction((action) => {
       if (action === "rightPanel.toggle") toggleRightPanelStable();
       else if (action === "rightPanel.toggleMaximized") toggleRightPanelMaximizedStable();
@@ -7330,6 +7347,7 @@ function ChatViewContent(props: ChatViewProps) {
   }, [
     embedded,
     backgroundThread,
+    conversationOnly,
     toggleRightPanelStable,
     toggleRightPanelMaximizedStable,
     closeActiveRightPanelSurfaceStable,
@@ -10490,8 +10508,10 @@ function ChatViewContent(props: ChatViewProps) {
                   className="pointer-events-none fixed top-[var(--workspace-fixed-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
                 />
               ) : null}
-              {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-              {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+              {!rightPanelControlsAtRoot && !rightPanelControlsInPanel && !conversationOnly
+                ? panelLayoutControls
+                : null}
+              {inlineRightPanelOwnsTitleBar && !conversationOnly ? threadPanelHeaderControl : null}
               {header != null ? (
                 <div
                   className={cn(
@@ -11269,6 +11289,7 @@ function ChatViewContent(props: ChatViewProps) {
         </div>
 
         {!embedded &&
+          !conversationOnly &&
           mountedTerminalThreadRefs.map(
             ({ key: mountedThreadKey, threadRef: mountedThreadRef }) => (
               <PersistentThreadTerminalDrawer

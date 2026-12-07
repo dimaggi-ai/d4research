@@ -1,5 +1,6 @@
 import { D4AgentRoute } from "../agent-awareness/D4AgentChat";
 import { D4AgentPanel } from "../agent-awareness/D4Agent";
+import { ThreadScreenSlotsContext } from "./threadScreenSlots";
 import * as Dialog from "../../components/ui/Dialog";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
@@ -420,7 +421,17 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
       environmentId={environmentIdRaw ? EnvironmentId.make(environmentIdRaw) : null}
       threadId={threadIdRaw ? ThreadId.make(threadIdRaw) : null}
     >
-      <NativeThreadRouteScreen {...props} />
+      {(shownThreadId) => (
+        <NativeThreadRouteScreen
+          {...props}
+          // Nia's chat shows her current session, which can differ from the session the route opened.
+          route={
+            shownThreadId === null
+              ? props.route
+              : { ...props.route, params: { ...props.route.params, threadId: shownThreadId } }
+          }
+        />
+      )}
     </D4AgentRoute>
   );
 }
@@ -825,8 +836,9 @@ function ThreadRouteContent(
       : selectedThread?.linkOrigin
         ? gt`From ${{ origin: selectedThread.linkOrigin.label }}`
         : null;
+  const slots = use(ThreadScreenSlotsContext);
   const gitStatus = useEnvironmentQuery(
-    selectedThread !== null && selectedThreadCwd !== null
+    selectedThread !== null && selectedThreadCwd !== null && slots === null
       ? vcsEnvironment.status({
           environmentId: selectedThread.environmentId,
           input: { cwd: selectedThreadCwd },
@@ -1403,7 +1415,8 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
-              title={selectedThread.title}
+              title={slots?.title ?? selectedThread.title}
+              workspaceTools={slots === null}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
               environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}

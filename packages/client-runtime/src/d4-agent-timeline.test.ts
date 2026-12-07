@@ -50,6 +50,10 @@ it("retains only source-only notices in the viewed context and preserves thread 
   expect(item.source).toEqual({ kind: "system" });
   expect(item.detail).toContain("Research result");
   expect(item.detail).toContain("t3-thread:");
+  // Every render maps the feed again; an unchanged notice must stay the same row.
+  expect(
+    appendNiaSystemNotices([], [notice("report:global", 1)], environmentId, threadId, "Global")[0],
+  ).toBe(items[0]);
 });
 
 it("shows forgotten and announced lines with http(s) links only", () => {

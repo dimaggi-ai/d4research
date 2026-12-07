@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
-import { useState } from "react";
+import { createContext, use, useState } from "react";
 import { useMessages } from "gt-react-native";
 import {
   EnvironmentId,
@@ -39,6 +39,9 @@ type ThreadSelectionRouteParams = {
   readonly environmentId?: string | string[];
   readonly threadId?: string | string[];
 };
+
+/** Shows a thread other than the one the route names; Nia's chat follows her current session. */
+export const ThreadSelectionParamsContext = createContext<ThreadSelectionRouteParams | null>(null);
 
 function firstRouteParam(value: string | string[] | undefined): string | null {
   const first = Array.isArray(value) ? value[0] : value;
@@ -213,5 +216,6 @@ type ThreadSelectionState = ReturnType<typeof useResolvedThreadSelection>;
 
 export function useThreadSelection(): ThreadSelectionState {
   const route = useRoute<RouteProp<Record<string, ThreadSelectionRouteParams | undefined>>>();
-  return useResolvedThreadSelection(route.params);
+  const shown = use(ThreadSelectionParamsContext);
+  return useResolvedThreadSelection(shown ?? route.params);
 }

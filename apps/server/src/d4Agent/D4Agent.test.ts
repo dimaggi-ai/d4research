@@ -58,6 +58,7 @@ import * as Store from "./D4AgentStore.ts";
 import { contextScopeHash } from "./brainScope.ts";
 import * as Access from "./D4AgentAccess.ts";
 import { sha256Hex } from "@d4research/shared/hash";
+import { formatThreadLink } from "@d4research/shared/threadLinks";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- The fake HTTP server records exactly which CTO endpoints the service requests.
 import * as NodeHttp from "node:http";
 import * as Probe from "./SystemProbe.ts";
@@ -6384,6 +6385,13 @@ it.effect("a forgotten thread gets one visible line in the Global chat, without 
       [targetId]: { runId: "run-1", at: Date.parse("2026-10-26T14:00:00Z") },
     });
     assert.isEmpty(yield* Ref.get(f.sends));
+    // The open chat shows it live, as a message of Nia's current thread.
+    assert.deepInclude(yield* Ref.get(f.systemMessages), {
+      threadId: (yield* Ref.get(f.state)).threadId!,
+      title: "Waiting on you: Private. Finished 1 h ago, no activity since.",
+      text: `Waiting on you: Private. Finished 1 h ago, no activity since.\n\n${formatThreadLink({ environmentId: null, threadId: targetId }, "Private")}`,
+    });
+    assert.include(yield* Ref.get(f.systemMessageIds), `forgotten:${targetId}:run-1`);
   }),
 );
 
@@ -6528,6 +6536,18 @@ it.effect("an announced inbox item is posted once and kept out of the heartbeat"
     assert.notProperty(item!, "announce");
     assert.isEmpty(
       (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
+    );
+    assert.deepEqual(
+      (yield* Ref.get(f.systemMessages)).filter(
+        (message) => message.title === "Release 2.0 is out",
+      ),
+      [
+        {
+          threadId: (yield* Ref.get(f.state)).threadId!,
+          title: "Release 2.0 is out",
+          text: "Release 2.0 is out\n\nLine one\nLine two\n\n[Notes](https://example.com/notes)",
+        },
+      ],
     );
   }),
 );

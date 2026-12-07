@@ -30,7 +30,8 @@ import {
   deriveThreadRuntime,
   threadRuntimeHasInterruptibleRun,
 } from "@d4research/client-runtime/state/thread-execution";
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
+import { ThreadFeedItemsMapContext } from "../features/threads/threadScreenSlots";
 
 import {
   CommandId,
@@ -323,21 +324,27 @@ export function useThreadComposerState(input: {
   // cannot be an either/or with the loaded messages.
   const pendingCreationMessage = selectedThreadCreation?.message ?? null;
   const [feedCache] = useState(createThreadFeedCache);
+  const mapFeedItems = use(ThreadFeedItemsMapContext);
   const selectedThreadFeed = (() => {
     const pendingCreation =
       pendingCreationMessage !== null &&
       !selectedThreadMessages?.some((message) => message.id === pendingCreationMessage.messageId)
         ? [pendingThreadCreationMessage(pendingCreationMessage)]
         : [];
-    const feed = buildThreadFeed(selectedThreadVisibleTurnItems, {
-      anchoredMessages: pendingCreation,
-      attempts: selectedThreadAttempts,
-      nodes: selectedThreadNodes,
-      checkpointSummaries,
-      cache: feedCache,
-      resolve,
-      locale,
-    });
+    const feed = buildThreadFeed(
+      mapFeedItems === null
+        ? selectedThreadVisibleTurnItems
+        : mapFeedItems(selectedThreadVisibleTurnItems),
+      {
+        anchoredMessages: pendingCreation,
+        attempts: selectedThreadAttempts,
+        nodes: selectedThreadNodes,
+        checkpointSummaries,
+        cache: feedCache,
+        resolve,
+        locale,
+      },
+    );
     const pendingAcknowledgments = selectPendingAcknowledgedMessages(acknowledgedMessages, {
       threadKey: selectedThreadKey,
       queuedMessages: selectedThreadQueuedMessages,

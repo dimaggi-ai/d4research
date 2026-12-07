@@ -64,6 +64,7 @@ import {
   type D4AgentSendInput,
   type D4AgentSettings,
   type D4AgentState,
+  type D4AgentTranscriptEntry,
   type D4HostRoutinesState,
   type D4AgentSystemCheck,
   type D4AgentEnsureThreadResult,
@@ -1127,6 +1128,37 @@ export const layer = Layer.effect(
       sessionSnapshots.set(threadId, { cursor, projection });
       return projection;
     });
+    // The transcript alone reaches a chat only on its next state poll, so each notice is also posted
+    // into its context's session, where an open chat shows it live. History still reads the transcript.
+    const postNotices = Effect.fn("D4Agent.postNotices")(function* (
+      lines: ReadonlyArray<D4AgentTranscriptEntry>,
+    ) {
+      if (lines.length === 0) return;
+      const current = yield* store.get;
+      for (const line of lines) {
+        const threadId =
+          line.context === current.brainContext
+            ? current.threadId
+            : ((current.sessions ?? []).find((entry) => entry.context === line.context)?.threadId ??
+              null);
+        if (threadId === null) continue;
+        yield* threads
+          .dispatch({
+            type: "thread.system-message.record",
+            commandId: command(`notice:${line.id}`),
+            threadId,
+            messageId: MessageId.make(line.id),
+            ...IdleNotices.noticeMessage(line),
+          })
+          .pipe(
+            Effect.catch(() =>
+              Effect.logWarning("Nia notice stays in History only").pipe(
+                Effect.annotateLogs({ noticeId: line.id }),
+              ),
+            ),
+          );
+      }
+    });
     const displayCursors = new Map<string, string>();
     const usageCursors = new Map<string, string>();
     const captureDisplay = Effect.fn("D4Agent.captureDisplay")(function* () {
@@ -1211,7 +1243,8 @@ export const layer = Layer.effect(
             for (const entry of entries) {
               const index = all.findIndex((old) => old.id === entry.id);
               if (index < 0) all.push(entry);
-              else all[index] = entry;
+              // A posted notice comes back here; its stored entry keeps the links it was written with.
+              else if (all[index]!.role !== "system") all[index] = entry;
             }
             return { ...value, transcript: all.slice(-200) };
           });
@@ -2965,6 +2998,23 @@ export const layer = Layer.effect(
           action.type === "prepare-routine")
           ? taskTitle(action.text)
           : null;
+      const createdLine =
+        created === null
+          ? null
+          : {
+              id: `action-created:${record.id}`,
+              role: "system" as const,
+              text: `New thread: ${created}`,
+              context: record.context,
+              createdAt: now,
+              links: [
+                {
+                  label: created,
+                  threadId: ThreadId.make(`d4-action:${record.id}`),
+                  projectId: "projectId" in action ? action.projectId : null,
+                },
+              ],
+            };
       yield* store.update((value) => ({
         ...value,
         actions: value.actions.map((entry) => (entry.id === record.id ? resolved : entry)),
@@ -2977,28 +3027,11 @@ export const layer = Layer.effect(
               ),
             }
           : {}),
-        ...(created === null
+        ...(createdLine === null
           ? {}
-          : {
-              transcript: [
-                ...(value.transcript ?? []),
-                {
-                  id: `action-created:${record.id}`,
-                  role: "system" as const,
-                  text: `New thread: ${created}`,
-                  context: record.context,
-                  createdAt: now,
-                  links: [
-                    {
-                      label: created,
-                      threadId: ThreadId.make(`d4-action:${record.id}`),
-                      projectId: "projectId" in action ? action.projectId : null,
-                    },
-                  ],
-                },
-              ].slice(-200),
-            }),
+          : { transcript: [...(value.transcript ?? []), createdLine].slice(-200) }),
       }));
+      if (createdLine !== null) yield* postNotices([createdLine]);
       if (result._tag === "Failure") return yield* Effect.fail(result.failure);
       return resolved;
     });
@@ -4025,25 +4058,19 @@ export const layer = Layer.effect(
                             : "Finished without a reported outcome"
                 }${settleSingleTask ? " and settled" : ""}: ${shell.title}.`;
                 const text = excerpt === "" ? headline : `${headline}\n${excerpt}`;
+                const reportLine = {
+                  id: `report:${entry.actionId}:${completedRun.id}`,
+                  role: "system" as const,
+                  text,
+                  context: entry.context,
+                  createdAt: at,
+                  links: [
+                    { label: shell.title, threadId: entry.threadId, projectId: entry.projectId },
+                  ],
+                };
                 yield* store.update((value) => ({
                   ...value,
-                  transcript: [
-                    ...(value.transcript ?? []),
-                    {
-                      id: `report:${entry.actionId}:${completedRun.id}`,
-                      role: "system" as const,
-                      text,
-                      context: entry.context,
-                      createdAt: at,
-                      links: [
-                        {
-                          label: shell.title,
-                          threadId: entry.threadId,
-                          projectId: entry.projectId,
-                        },
-                      ],
-                    },
-                  ].slice(-200),
+                  transcript: [...(value.transcript ?? []), reportLine].slice(-200),
                   agentThreads: (value.agentThreads ?? []).map((record) =>
                     record.threadId === entry.threadId ? { ...record, reportedAt: at } : record,
                   ),
@@ -4066,6 +4093,7 @@ export const layer = Layer.effect(
                           },
                         ].slice(-20),
                 }));
+                yield* postNotices([reportLine]);
                 reportedAt = at;
                 if (settleSingleTask)
                   // Settling only moves the thread out of Working; history and reopening stay.
@@ -4114,6 +4142,9 @@ export const layer = Layer.effect(
               createdAt: at,
               links: [{ label: shell.title, threadId: entry.threadId, projectId: entry.projectId }],
             };
+            const reported = ((yield* store.get).transcript ?? []).some(
+              (line) => line.id === reportId,
+            );
             yield* store.update((value) => ({
               ...value,
               // One line per task: the completion report becomes the archive notice.
@@ -4147,6 +4178,7 @@ export const layer = Layer.effect(
                 },
               ],
             }));
+            if (!reported) yield* postNotices([archivedLine]);
             taskCursors.delete(entry.threadId);
             archiveCursors.delete(entry.threadId);
           }
@@ -4176,8 +4208,15 @@ export const layer = Layer.effect(
         const noticeNow = yield* Clock.currentTimeMillis;
         if (idleNoticesAt === undefined || noticeNow - idleNoticesAt >= IDLE_NOTICE_INTERVAL_MS) {
           idleNoticesAt = noticeNow;
-          yield* IdleNotices.reportForgottenThreads({ store, threads, overviewThreads }, noticeNow);
-          yield* IdleNotices.announceInbox({ store, overviewInbox }, config, noticeNow);
+          yield* postNotices(
+            yield* IdleNotices.reportForgottenThreads(
+              { store, threads, overviewThreads },
+              noticeNow,
+            ),
+          );
+          yield* postNotices(
+            yield* IdleNotices.announceInbox({ store, overviewInbox }, config, noticeNow),
+          );
         }
         const active = (yield* store.get).sessions?.find(
           (entry) => entry.threadId === current.threadId,

@@ -53,6 +53,14 @@ if ($env:GROK_HOOK_EVENT) {
 # which also blocks Claude's own memory and plan files.
 $protectArguments = @("-protect-path", $policyDirectory, "-protect-path", $integrationDirectory)
 if ([System.IO.Path]::IsPathRooted($guardBinary)) { $protectArguments += @("-protect-path", $guardBinary) }
+# OpenCode also loads plugins and config from every project, and Core matches ** across path
+# components. A pattern needs a drive root, so this covers the drive the agent works on.
+$driveRoot = [System.IO.Path]::GetPathRoot((Get-Location).ProviderPath)
+if ($driveRoot) {
+  foreach ($protected in @(".opencode", "opencode.json", "opencode.jsonc")) {
+    $protectArguments += @("-protect-path", [System.IO.Path]::Combine($driveRoot, "**", $protected))
+  }
+}
 $userHome = if ($env:USERPROFILE) { $env:USERPROFILE } else { $env:HOME }
 if ($userHome) {
   # The OpenCode directories hold the managed OpenCode plugin and any plugin that would load beside it.

@@ -64,6 +64,10 @@ else
 fi
 protect_args=(-protect-path "$policy_dir" -protect-path "$guard_root")
 case "$guard_bin" in /*) protect_args+=(-protect-path "$guard_bin") ;; esac
+# OpenCode also loads plugins and config from every project, and Core matches ** across path components.
+for protected in .opencode opencode.json opencode.jsonc; do
+  protect_args+=(-protect-path "/**/$protected")
+done
 if [ -n "${HOME:-}" ]; then
   # The OpenCode directories hold the managed OpenCode plugin and any plugin that would load beside it.
   protect_args+=(-protect-path "${XDG_CONFIG_HOME:-$HOME/.config}/opencode" -protect-path "$HOME/.opencode")

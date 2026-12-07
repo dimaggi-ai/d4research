@@ -1,4 +1,8 @@
-import type { D4AgentSettings, D4AgentTranscriptEntry } from "@d4research/contracts";
+import {
+  isListedThreadLineage,
+  type D4AgentSettings,
+  type D4AgentTranscriptEntry,
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -14,7 +18,7 @@ const FORGOTTEN_IDLE_MS = 60 * 60_000;
 // Bookkeeping right after a run ends (checkpoint, settle, title) still bumps the thread.
 const FORGOTTEN_ACTIVITY_SLACK_MS = 5 * 60_000;
 // The first check after deploy posts only recent idle threads and records the rest silently.
-const FORGOTTEN_SEED_POST_MS = 24 * 3_600_000;
+const FORGOTTEN_SEED_POST_MS = 3 * 3_600_000;
 const FORGOTTEN_RETAIN_MS = 14 * 86_400_000;
 const ANNOUNCED_RETAIN_MS = 30 * 86_400_000;
 const TRANSCRIPT_LIMIT = 200;
@@ -56,7 +60,12 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
         thread === null ||
         thread.archivedAt !== null ||
         thread.deletedAt !== null ||
-        thread.projectId === state.projectId
+        thread.projectId === state.projectId ||
+        // Subagents, side chats, workflow steps and delegated children report to their parent.
+        !isListedThreadLineage(thread.lineage) ||
+        thread.delegatedFrom !== undefined ||
+        thread.settledAt !== null ||
+        (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > now)
       )
         continue;
       const completedAt = Date.parse(run.completedAt);

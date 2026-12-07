@@ -570,10 +570,22 @@ export const D4AgentTurnUsage = Schema.Struct({
   }),
 });
 export type D4AgentTurnUsage = typeof D4AgentTurnUsage.Type;
+// An external link on a visible Nia line: http(s) only, so a producer cannot plant javascript:.
+export const D4AgentLinkUrl = Schema.String.check(
+  Schema.isMaxLength(2000),
+  Schema.makeFilter((value: string) =>
+    /^https?:\/\/\S+$/i.test(value) && URL.canParse(value)
+      ? true
+      : "expected an http(s) URL without whitespace",
+  ),
+);
 export const D4AgentLink = Schema.Struct({
   label: Schema.String,
   threadId: Schema.NullOr(ThreadId),
   projectId: Schema.NullOr(ProjectId),
+  // External links carry null thread and project ids, so clients that predate url still decode.
+  // Writers validate with D4AgentLinkUrl; a check here pushes the ws.ts RPC types past TS2589.
+  url: Schema.optionalKey(Schema.String),
 });
 export type D4AgentLink = typeof D4AgentLink.Type;
 /** Prompt message id prefix of Nia's hidden Overview heartbeat turns. */

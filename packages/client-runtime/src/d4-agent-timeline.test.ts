@@ -6,7 +6,11 @@ import {
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
-import { niaConversationItems, prependNiaEarlierSessions } from "./d4-agent-timeline.ts";
+import {
+  niaConversationItems,
+  niaTrackingNotices,
+  prependNiaEarlierSessions,
+} from "./d4-agent-timeline.ts";
 
 const environmentId = EnvironmentId.make("local");
 const threadId = ThreadId.make("nia");
@@ -117,4 +121,32 @@ it("puts earlier sessions ahead of the thread's own items without repeating them
       Date.parse("2026-07-28T10:00:00.000Z"),
     ),
   ).toBe(none);
+});
+
+it("lists the viewed context's tracking notices, newest first, in History", () => {
+  const entry = (id: string, context = "Global", role = "system") =>
+    ({
+      id,
+      role,
+      context,
+      text: id,
+      createdAt: "2026-07-28T10:00:00.000Z",
+      links: [],
+    }) as unknown as D4AgentTranscriptEntry;
+  const notices = niaTrackingNotices({
+    brainContext: "Global",
+    transcript: [
+      entry("report:a"),
+      entry("forgotten:research:run-1"),
+      entry("inbox:health:release"),
+      entry("report:private", "YB"),
+      entry("d4-overview:existing"),
+      entry("report:assistant", "Global", "assistant"),
+    ],
+  });
+  expect(notices.map((notice) => notice.id)).toEqual([
+    "inbox:health:release",
+    "forgotten:research:run-1",
+    "report:a",
+  ]);
 });

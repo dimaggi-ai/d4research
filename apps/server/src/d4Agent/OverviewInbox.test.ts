@@ -155,3 +155,43 @@ describe("OverviewInbox", () => {
     }).pipe(Effect.provide(testLayer({ "mail.json": snapshot({ items: [] }) }))),
   );
 });
+
+describe("OverviewInbox announce items", () => {
+  const read = (items: ReadonlyArray<Record<string, unknown>>) =>
+    Effect.gen(function* () {
+      return yield* (yield* Inbox.OverviewInbox).read({ mail: "Personal" });
+    }).pipe(Effect.provide(testLayer({ "mail.json": snapshot({ items }) })));
+  const invalid = (result: Effect.Success<ReturnType<typeof read>>) =>
+    result.snapshots.length === 0 && result.diagnostics.length === 1;
+
+  it.effect("accepts a 4000-character body only on an announced item", () =>
+    Effect.gen(function* () {
+      const body = "a".repeat(3998) + "\nb";
+      const announced = yield* read([{ ...item, announce: true, body }]);
+      assert.equal(announced.snapshots[0]?.items[0]?.body, body);
+      assert.isTrue(invalid(yield* read([{ ...item, announce: true, body: body + "c" }])));
+      assert.isTrue(invalid(yield* read([{ ...item, body: "a".repeat(501) }])));
+      assert.isFalse(invalid(yield* read([{ ...item, body: "a".repeat(500) }])));
+    }),
+  );
+
+  it.effect("accepts http(s) links only, at most 20", () =>
+    Effect.gen(function* () {
+      const link = { label: "Notes", url: "https://example.com/a?b=c" };
+      const accepted = yield* read([{ ...item, announce: true, links: [link] }]);
+      assert.deepEqual(accepted.snapshots[0]?.items[0]?.links, [link]);
+      for (const url of [
+        "javascript:alert(1)",
+        "JAVASCRIPT://example.com/%0aalert(1)",
+        "data:text/html,hi",
+        "https://exa mple.com",
+        "https://example.com/" + "a".repeat(2000),
+      ])
+        assert.isTrue(invalid(yield* read([{ ...item, links: [{ label: "x", url }] }])), url);
+      assert.isTrue(
+        invalid(yield* read([{ ...item, links: Array.from({ length: 21 }, () => link) }])),
+      );
+      assert.isTrue(invalid(yield* read([{ ...item, links: [{ label: "", url: link.url }] }])));
+    }),
+  );
+});

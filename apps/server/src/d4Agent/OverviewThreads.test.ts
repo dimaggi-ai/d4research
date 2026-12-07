@@ -206,3 +206,38 @@ it.effect("reports cancelled and interrupted runs with their status, regardless 
     );
   }).pipe(Effect.provide(layer)),
 );
+
+it.effect("readIdle returns latest ended runs idle for the given time within seven days", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(now);
+    const hour = 3_600_000;
+    for (const [id, completedAt, status] of [
+      ["just-idle", now - hour, "completed"],
+      ["not-yet", now - hour + 1, "completed"],
+      ["quick-failure", now - 2 * hour, "failed"],
+      ["week-old", now - 7 * day - 1, "completed"],
+      ["running", null, "running"],
+    ] as const) {
+      yield* insert({ id, completedAt, status, startedAt: (completedAt ?? now) - 1_000 });
+    }
+    yield* insert({
+      id: "superseded",
+      threadId: "shared",
+      ordinal: 1,
+      completedAt: now - 3 * hour,
+    });
+    yield* insert({ id: "newer", threadId: "shared", ordinal: 2, completedAt: now - 10_000 });
+    yield* insert({ id: "scheduled", completedAt: now - 2 * hour });
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json)
+      VALUES ('scheduled-message', 'scheduled', 'scheduled', 'user', 0, ${iso(now)}, ${iso(now)}, '{"scheduledTaskId":"task"}')`;
+    const idle = yield* (yield* OverviewThreads.OverviewThreads).readIdle(hour);
+    assert.deepEqual(
+      idle.map((run) => [run.runId, run.status]),
+      [
+        ["just-idle", "completed"],
+        ["quick-failure", "failed"],
+      ],
+    );
+  }).pipe(Effect.provide(layer)),
+);

@@ -224,6 +224,15 @@ export const pendingOverview = (
         item.deliveredRevision !== item.revision,
     ),
   );
+const overviewQuietHours = (settings: D4AgentSettings) =>
+  settings.quietHours ?? {
+    startMinute: 22 * 60,
+    endMinute: 7 * 60,
+    utcOffsetMinutes: -480,
+    timeZone: "America/Los_Angeles",
+  };
+export const overviewQuiet = (settings: D4AgentSettings, now: number) =>
+  isQuietHour(now, overviewQuietHours(settings));
 export function overviewDue(
   settings: D4AgentSettings,
   items: ReadonlyArray<OverviewItem>,
@@ -231,12 +240,7 @@ export function overviewDue(
   lastAt: number,
   busy: boolean,
 ) {
-  const quiet = settings.quietHours ?? {
-    startMinute: 22 * 60,
-    endMinute: 7 * 60,
-    utcOffsetMinutes: -480,
-    timeZone: "America/Los_Angeles",
-  };
+  const quiet = overviewQuietHours(settings);
   return (
     settings.enabled &&
     settings.heartbeatMinutes !== null &&

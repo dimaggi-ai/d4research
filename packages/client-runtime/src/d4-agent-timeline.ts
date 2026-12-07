@@ -19,7 +19,7 @@ export function niaTrackingNotices(state: Pick<D4AgentState, "brainContext" | "t
       (entry) =>
         entry.role === "system" &&
         entry.context === state.brainContext &&
-        /^(?:action-created|report|archived):/.test(entry.id),
+        /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
     )
     .reverse();
 }
@@ -57,6 +57,18 @@ export function niaConversationItems(
   );
 }
 
+// The chat renders Markdown links as new-tab anchors; the server accepts only http(s) URLs.
+function externalLink(link: D4AgentTranscriptEntry["links"][number]): string[] {
+  if (link.url === undefined || !/^https?:\/\//i.test(link.url)) return [];
+  const label =
+    link.label
+      .replace(/[[\]\\\r\n]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || link.url;
+  const destination = /[()<>\s]/.test(link.url) ? `<${link.url.replace(/[<>]/g, "")}>` : link.url;
+  return [`[${label}](${destination})`];
+}
+
 // Nia's state is refetched on a timer. Reusing a row whose entry did not change keeps the feed
 // caches, which key on row identity, from rebuilding the whole history on every refetch.
 const earlierRows = new Map<string, { signature: string; row: OrchestrationV2ProjectedTurnItem }>();
@@ -67,9 +79,11 @@ function earlierRow(
   threadId: ThreadId,
 ): OrchestrationV2ProjectedTurnItem {
   const links = entry.links.flatMap((link) =>
-    link.threadId === null || entry.text.includes(link.threadId)
-      ? []
-      : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
+    link.threadId === null
+      ? externalLink(link)
+      : entry.text.includes(link.threadId)
+        ? []
+        : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
   );
   const text = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
   const key = `${environmentId}\u0000${threadId}\u0000${entry.id}`;

@@ -6,6 +6,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { formatThreadLink } from "@d4research/shared/threadLinks";
 
 import type { ThreadManagementService } from "../orchestration-v2/ThreadManagementService.ts";
 import type { D4AgentStore } from "./D4AgentStore.ts";
@@ -23,6 +24,27 @@ const FORGOTTEN_RETAIN_MS = 14 * 86_400_000;
 const ANNOUNCED_RETAIN_MS = 30 * 86_400_000;
 const TRANSCRIPT_LIMIT = 200;
 
+// A notice goes into the chat as a system message under the entry's id, so clients that still
+// merge the transcript skip it. Thread links name no environment: they open in the chat's own.
+export function noticeMessage(entry: D4AgentTranscriptEntry): { title: string; text: string } {
+  const links = entry.links.flatMap((link) => {
+    if (link.threadId !== null)
+      return [formatThreadLink({ environmentId: null, threadId: link.threadId }, link.label)];
+    if (link.url === undefined || !/^https?:\/\//i.test(link.url)) return [];
+    const label =
+      link.label
+        .replace(/[[\]\\\r\n]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim() || link.url;
+    const destination = /[()<>\s]/.test(link.url) ? `<${link.url.replace(/[<>]/g, "")}>` : link.url;
+    return [`[${label}](${destination})`];
+  });
+  return {
+    title: entry.text.split("\n")[0]?.trim() || entry.text,
+    text: links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text,
+  };
+}
+
 // One visible line per idle run, written without the model and outside the heartbeat.
 interface ForgottenServices {
   readonly store: D4AgentStore["Service"];
@@ -32,7 +54,7 @@ interface ForgottenServices {
 export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads")(
   function* (services: ForgottenServices, now: number) {
     const { store, threads, overviewThreads } = services;
-    if (Option.isNone(overviewThreads)) return;
+    if (Option.isNone(overviewThreads)) return [];
     const idle = yield* overviewThreads.value.readIdle(FORGOTTEN_IDLE_MS);
     const state = yield* store.get;
     const own = new Set<string>([
@@ -99,7 +121,7 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
     const unchanged =
       Object.keys(previous).length === Object.keys(reported).length &&
       Object.entries(reported).every(([threadId, entry]) => previous[threadId] === entry);
-    if (!seeding && lines.length === 0 && unchanged) return;
+    if (!seeding && lines.length === 0 && unchanged) return [];
     yield* store.update((value) => ({
       ...value,
       forgottenReported: reported,
@@ -107,8 +129,11 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
         ? {}
         : { transcript: [...(value.transcript ?? []), ...lines].slice(-TRANSCRIPT_LIMIT) }),
     }));
+    return lines;
   },
-  Effect.catch(() => Effect.logWarning("Nia forgotten-thread check will be retried")),
+  Effect.catch(() =>
+    Effect.logWarning("Nia forgotten-thread check will be retried").pipe(Effect.as([])),
+  ),
 );
 
 // Announced inbox items are posted once as written, held only by quiet hours.
@@ -119,7 +144,7 @@ interface AnnounceServices {
 export const announceInbox = Effect.fn("D4Agent.announceInbox")(
   function* (services: AnnounceServices, config: D4AgentSettings, now: number) {
     const { store, overviewInbox } = services;
-    if (Option.isNone(overviewInbox) || Overview.overviewQuiet(config, now)) return;
+    if (Option.isNone(overviewInbox) || Overview.overviewQuiet(config, now)) return [];
     const inbox = yield* overviewInbox.value.read(config.overviewSources);
     const previous = (yield* store.get).announcedInboxKeys ?? {};
     const createdAt = DateTime.formatIso(DateTime.makeUnsafe(now));
@@ -148,7 +173,7 @@ export const announceInbox = Effect.fn("D4Agent.announceInbox")(
     const kept = Object.entries(previous).filter(
       ([id, at]) => present.has(id) || now - Date.parse(at) < ANNOUNCED_RETAIN_MS,
     );
-    if (lines.length === 0 && kept.length === Object.keys(previous).length) return;
+    if (lines.length === 0 && kept.length === Object.keys(previous).length) return [];
     yield* store.update((value) => ({
       ...value,
       announcedInboxKeys: {
@@ -159,6 +184,9 @@ export const announceInbox = Effect.fn("D4Agent.announceInbox")(
         ? {}
         : { transcript: [...(value.transcript ?? []), ...lines].slice(-TRANSCRIPT_LIMIT) }),
     }));
+    return lines;
   },
-  Effect.catch(() => Effect.logWarning("Nia inbox announcement will be retried")),
+  Effect.catch(() =>
+    Effect.logWarning("Nia inbox announcement will be retried").pipe(Effect.as([])),
+  ),
 );

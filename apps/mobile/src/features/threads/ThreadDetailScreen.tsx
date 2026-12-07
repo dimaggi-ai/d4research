@@ -98,6 +98,7 @@ import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@d4research/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
+  use,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -106,8 +107,8 @@ import {
   useSyncExternalStore,
   type ComponentProps,
 } from "react";
+import { ThreadFeedItemsMapContext, ThreadScreenSlotsContext } from "./threadScreenSlots";
 import { useGT, useLocale, useMessages, plural, part } from "gt-react-native";
-
 import {
   AppState,
   Keyboard,
@@ -495,20 +496,24 @@ function ThreadTimelineFeed(
       : environmentThreadDetails.sequenceAtom(feedProps.detailRef),
   );
   const [feedCache] = useState(createThreadFeedCache);
+  const mapFeedItems = use(ThreadFeedItemsMapContext);
   const projectedMessages = structure?.projection.messages;
   const pendingCreation =
     pendingCreationMessage !== null &&
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const baseFeed = buildThreadFeed(timelineVisibleTurnItems, {
-    anchoredMessages: pendingCreation,
-    attempts: structure?.projection.attempts,
-    nodes: structure?.projection.nodes,
-    cache: feedCache,
-    resolve,
-    locale,
-  });
+  const baseFeed = buildThreadFeed(
+    mapFeedItems === null ? timelineVisibleTurnItems : mapFeedItems(timelineVisibleTurnItems),
+    {
+      anchoredMessages: pendingCreation,
+      attempts: structure?.projection.attempts,
+      nodes: structure?.projection.nodes,
+      cache: feedCache,
+      resolve,
+      locale,
+    },
+  );
   const pendingAcknowledgments = selectPendingAcknowledgedMessages(acknowledgedMessages, {
     threadKey,
     queuedMessages: feedProps.queuedMessages.filter((message) => message.creation === undefined),
@@ -661,6 +666,7 @@ function ThreadDetailBody(
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
+  const slots = use(ThreadScreenSlotsContext);
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
   useEffect(() => {
@@ -1656,6 +1662,17 @@ function ThreadDetailBody(
     });
   };
 
+  const handleSlotComposerSent = () => {
+    const scope = threadScope.current.signal;
+    // The sent message lands in the feed a moment later; following the end keeps it and the reply in view.
+    requestAnimationFrame(() => {
+      if (scope.aborted) return;
+      void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
+        freeze.set(false);
+      });
+    });
+  };
+
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
@@ -2175,7 +2192,15 @@ function ThreadDetailBody(
                 </View>
 
                 <View style={composerSlotHidden ? { display: "none" } : undefined}>
-                  {isProviderSubagent ? (
+                  {slots ? (
+                    <slots.Composer
+                      bottomInset={composerBottomInset}
+                      contentMaxWidth={contentMaxWidth}
+                      onHeightChange={handleComposerHeightChange}
+                      onEditorFocusChange={handleOwnedInputFocusChange}
+                      onSent={handleSlotComposerSent}
+                    />
+                  ) : isProviderSubagent ? (
                     <View
                       className="self-center px-3 pt-1.5"
                       style={{

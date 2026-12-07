@@ -10,7 +10,7 @@ import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";
 import { useThreadHistory, useThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
-import ChatView, { type ChatViewComposerHandle } from "../ChatView";
+import ChatView, { type ChatViewComposerHandle, type ChatViewTimelineHandle } from "../ChatView";
 import { D4AgentPanel } from "./D4Agent";
 import { useD4AgentState } from "./useD4AgentState";
 import { agentActivityLabel, agentWatchLabel, niaPresence } from "./d4AgentPresentation";
@@ -118,6 +118,7 @@ export function D4AgentChat({
   }
   const composerHandle = useRef<ChatViewComposerHandle>(null);
   const routineDraft = useNiaRoutineDraft(environmentId, state);
+  const timelineHandle = useRef<ChatViewTimelineHandle>(null);
   const conversationContext =
     conversationThreadId === state.threadId
       ? state.brainContext
@@ -171,6 +172,7 @@ export function D4AgentChat({
               active={activity.tone === "working"}
               refresh={refresh}
               banner={approvals}
+              onSending={() => timelineHandle.current?.followNewTurn()}
               onSent={(visibleId) => setSelection((current) => ({ ...current, visibleId }))}
             />
           </>
@@ -190,6 +192,8 @@ export function D4AgentChat({
                     header={header}
                     composer={composerSlot}
                     composerHandle={composerHandle}
+                    timelineHandle={timelineHandle}
+                    conversationOnly
                     tasksContent={
                       <NiaRoutines
                         draft={routineDraft}

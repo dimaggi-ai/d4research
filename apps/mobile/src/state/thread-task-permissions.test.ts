@@ -86,6 +86,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("react", () => ({
+  createContext: <A>(defaultValue: A) => ({ defaultValue }),
+  use: <A>(context: { defaultValue: A }) => context.defaultValue,
   useCallback: <A>(callback: A) => callback,
   useEffect: () => {},
   useLayoutEffect: () => {},

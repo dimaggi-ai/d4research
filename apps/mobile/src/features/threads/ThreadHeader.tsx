@@ -59,6 +59,8 @@ export function ThreadHeader(props: {
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
   readonly browser?: ThreadBrowserHeaderControl | null;
+  /** False for a thread with no workspace to act on, such as Nia's: no files, terminal, git, or browser. */
+  readonly workspaceTools?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -133,43 +135,68 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const items: AppBarMenuItem[] = [];
-  if (props.browser) {
-    items.push({
-      id: "browser",
-      title: gt`Browser`,
-      icon: "globe",
-      subtitle:
-        props.browser.openTabs > 0
-          ? gt`${{ count: props.browser.openTabs }} open`
-          : gt`Opens the server browser`,
-      onPress: props.browser.onOpen,
-    });
-  }
-  if (props.hasThreadCwd) {
-    items.push({
-      id: "files",
-      title: filesVisible ? gt`Close files` : gt`Open files`,
-      icon: "folder",
-      selected: filesVisible,
-      disabled: !props.gitControls.canOpenFiles,
-      onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
-    });
-  }
-  if (terminalMenu) {
-    items.push({
-      id: "terminal-menu",
-      title: terminalMenu.title,
-      icon: "terminal",
-      items: terminalMenu.items,
-    });
-  }
-  if (gitMenu) {
-    items.push({
-      id: "git-menu",
-      title: gitMenu.title,
-      icon: "point.topleft.down.curvedto.point.bottomright.up",
-      items: gitMenu.items,
-    });
+  if (props.workspaceTools !== false) {
+    if (props.browser) {
+      items.push({
+        id: "browser",
+        title: gt`Browser`,
+        icon: "globe",
+        subtitle:
+          props.browser.openTabs > 0
+            ? gt`${{ count: props.browser.openTabs }} open`
+            : gt`Opens the server browser`,
+        onPress: props.browser.onOpen,
+      });
+    }
+    if (props.hasThreadCwd) {
+      items.push({
+        id: "files",
+        title: filesVisible ? gt`Close files` : gt`Open files`,
+        icon: "folder",
+        selected: filesVisible,
+        disabled: !props.gitControls.canOpenFiles,
+        onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+      });
+    }
+    if (terminalMenu) {
+      items.push({
+        id: "terminal-menu",
+        title: terminalMenu.title,
+        icon: "terminal",
+        items: terminalMenu.items,
+      });
+    }
+    if (gitMenu) {
+      items.push({
+        id: "git-menu",
+        title: gitMenu.title,
+        icon: "point.topleft.down.curvedto.point.bottomright.up",
+        items: gitMenu.items,
+      });
+    }
+    const devinCwd = props.cwd;
+    if (devinCwd && serverConfig?.availableEditors.includes("devin")) {
+      items.push({
+        id: "open-in-devin",
+        title: gt`Open in ${{ editor: "Devin" }}`,
+        icon: "desktopcomputer",
+        subtitle: serverConfig.environment.label,
+        disabled: !canOperate,
+        onPress: () => {
+          if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+          void openInEditor({ environmentId, input: { cwd: devinCwd, editor: "devin" } }).then(
+            (result) => {
+              if (AsyncResult.isFailure(result)) {
+                Dialog.alert(
+                  gt`Open in ${{ editor: "Devin" }}`,
+                  String(Cause.squash(result.cause)),
+                );
+              }
+            },
+          );
+        },
+      });
+    }
   }
   if (props.activityMenu) {
     const activityIcon = props.activityMenu.icon;
@@ -179,26 +206,6 @@ export function ThreadHeader(props: {
       // Menu items take SF Symbol names; Android maps them like the bar's own icons.
       icon: typeof activityIcon === "string" ? activityIcon : activityIcon.ios,
       items: props.activityMenu.items,
-    });
-  }
-  const devinCwd = props.cwd;
-  if (devinCwd && serverConfig?.availableEditors.includes("devin")) {
-    items.push({
-      id: "open-in-devin",
-      title: gt`Open in ${{ editor: "Devin" }}`,
-      icon: "desktopcomputer",
-      subtitle: serverConfig.environment.label,
-      disabled: !canOperate,
-      onPress: () => {
-        if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
-        void openInEditor({ environmentId, input: { cwd: devinCwd, editor: "devin" } }).then(
-          (result) => {
-            if (AsyncResult.isFailure(result)) {
-              Dialog.alert(gt`Open in ${{ editor: "Devin" }}`, String(Cause.squash(result.cause)));
-            }
-          },
-        );
-      },
     });
   }
   const menus: AppBarMenu[] = items.length

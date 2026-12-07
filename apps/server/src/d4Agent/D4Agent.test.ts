@@ -6397,6 +6397,14 @@ it.effect("a thread with activity after its run, or still busy, is not forgotten
       { activeRunId: RunId.make("run-2") },
       { latestRunId: RunId.make("run-2") },
       { archivedAt: later },
+      { settledAt: later },
+      {
+        lineage: {
+          parentThreadId: ThreadId.make("parent"),
+          relationshipToParent: "subagent",
+          rootThreadId: ThreadId.make("parent"),
+        },
+      },
     ] satisfies ReadonlyArray<Partial<OrchestrationV2ThreadShell>>) {
       const f = yield* overviewFixture;
       yield* setIdleRun(f, completedAt, "run-1", changes);
@@ -6406,52 +6414,54 @@ it.effect("a thread with activity after its run, or still busy, is not forgotten
   }),
 );
 
-it.effect("the first check posts only idle threads of the last day and records older ones", () =>
-  Effect.gen(function* () {
-    const f = yield* overviewFixture;
-    const otherId = ThreadId.make("older");
-    yield* Ref.update(f.shells, (all) => [
-      ...all.map((thread) =>
-        thread.id === targetId
-          ? {
-              ...thread,
-              latestRunId: RunId.make("run-1"),
-              updatedAt: idleAt(Date.parse("2026-10-26T11:00:00Z")),
-            }
-          : thread,
-      ),
-      {
-        ...target,
-        id: otherId,
-        title: "Old",
-        latestRunId: RunId.make("run-old"),
-        updatedAt: idleAt(Date.parse("2026-10-25T08:00:00Z")),
-      },
-    ]);
-    yield* Ref.set(f.idleThreadRuns, [
-      {
-        threadId: targetId,
-        runId: "run-1",
-        status: "failed",
-        completedAt: "2026-10-26T11:00:00.000Z",
-      },
-      {
-        threadId: otherId,
-        runId: "run-old",
-        status: "completed",
-        completedAt: "2026-10-25T08:00:00.000Z",
-      },
-    ]);
-    yield* f.service.tick;
-    assert.deepEqual(
-      (yield* forgottenLines(f)).map((line) => line.id),
-      [`forgotten:${targetId}:run-1`],
-    );
-    assert.deepEqual(
-      Object.keys((yield* Ref.get(f.state)).forgottenReported ?? {}).sort(),
-      [otherId, targetId].sort(),
-    );
-  }),
+it.effect(
+  "the first check posts only idle threads of the last three hours and records older ones",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* overviewFixture;
+      const otherId = ThreadId.make("older");
+      yield* Ref.update(f.shells, (all) => [
+        ...all.map((thread) =>
+          thread.id === targetId
+            ? {
+                ...thread,
+                latestRunId: RunId.make("run-1"),
+                updatedAt: idleAt(Date.parse("2026-10-26T12:30:00Z")),
+              }
+            : thread,
+        ),
+        {
+          ...target,
+          id: otherId,
+          title: "Old",
+          latestRunId: RunId.make("run-old"),
+          updatedAt: idleAt(Date.parse("2026-10-25T08:00:00Z")),
+        },
+      ]);
+      yield* Ref.set(f.idleThreadRuns, [
+        {
+          threadId: targetId,
+          runId: "run-1",
+          status: "failed",
+          completedAt: "2026-10-26T12:30:00.000Z",
+        },
+        {
+          threadId: otherId,
+          runId: "run-old",
+          status: "completed",
+          completedAt: "2026-10-25T08:00:00.000Z",
+        },
+      ]);
+      yield* f.service.tick;
+      assert.deepEqual(
+        (yield* forgottenLines(f)).map((line) => line.id),
+        [`forgotten:${targetId}:run-1`],
+      );
+      assert.deepEqual(
+        Object.keys((yield* Ref.get(f.state)).forgottenReported ?? {}).sort(),
+        [otherId, targetId].sort(),
+      );
+    }),
 );
 
 it.effect("a new idle run in a reported thread is reported again, at most once a minute", () =>

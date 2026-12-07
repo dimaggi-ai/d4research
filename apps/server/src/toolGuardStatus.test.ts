@@ -11,6 +11,14 @@ describe("Tool Guard integration status", () => {
         externalHookDetected: true,
       }),
     ).toBe("external");
+    // A managed hook an uninstall left behind does nothing, so install stays possible.
+    expect(
+      classifyToolGuardIntegration({
+        binaryAvailable: true,
+        managedHookDetected: true,
+        externalHookDetected: false,
+      }),
+    ).toBe("available");
   });
 
   it("reports an external hook instead of installing a duplicate", () => {

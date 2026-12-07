@@ -60,7 +60,8 @@
     "@opencode/client": "2.0.28",
     "@opencode/protocol": "2.0.28",
     "@opencode/schema": "2.0.28",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "jsonc-parser": "catalog:"
   },
   "devDependencies": {
     "@d4research/provider-testing": "workspace:*",

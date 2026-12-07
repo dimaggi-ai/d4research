@@ -2,16 +2,20 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import { sharedToolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 
 import * as ServerConfig from "./config.ts";
 import {
   findToolGuardBinary,
   externalToolGuardHookPaths,
+  findExternalOpencodeGuardConfigs,
   findExternalOpencodeGuardPlugins,
+  isRunnableToolGuardCore,
   managedToolGuardPaths,
   readToolGuardManifest,
   TOOL_GUARD_CORE_URL,
   TOOL_GUARD_MANAGED_MARKER,
+  toolGuardCorePathCandidates,
 } from "./toolGuardLifecycle.ts";
 
 export type ToolGuardIntegration =
@@ -44,7 +48,8 @@ export function classifyToolGuardIntegration(input: {
   readonly enabled?: boolean;
 }): ToolGuardIntegration {
   if (input.installed) return input.enabled ? "managed" : "disabled";
-  if (input.managedHookDetected || input.externalHookDetected) return "external";
+  // A managed hook left behind by an uninstall does nothing, and install replaces it.
+  if (input.externalHookDetected) return "external";
   if (input.binaryAvailable) return "available";
   return "unavailable";
 }
@@ -69,7 +74,10 @@ export const readToolGuardStatus = Effect.fn("readToolGuardStatus")(function* ()
   const managedHookDetected = hookConfigs.some((content) =>
     content.includes(TOOL_GUARD_MANAGED_MARKER),
   );
-  const externalOpencodePlugins = yield* findExternalOpencodeGuardPlugins();
+  const externalOpencodePlugins = [
+    ...(yield* findExternalOpencodeGuardPlugins()),
+    ...(yield* findExternalOpencodeGuardConfigs()),
+  ];
   const externalHookDetected =
     externalOpencodePlugins.length > 0 ||
     hookConfigs.some(
@@ -98,11 +106,24 @@ export const readToolGuardStatus = Effect.fn("readToolGuardStatus")(function* ()
     installed,
     enabled,
   });
+  // Providers run the Core path pinned at start or enable, or `tg` on PATH when none was found.
+  const runtime = sharedToolGuardEnvironment();
+  const pinnedCore = runtime.T3RESEARCH_TOOL_GUARD_BIN ?? "";
+  const pinnedCoreRuns =
+    pinnedCore !== ""
+      ? yield* isRunnableToolGuardCore(pinnedCore)
+      : yield* Effect.forEach(yield* toolGuardCorePathCandidates(), isRunnableToolGuardCore).pipe(
+          Effect.map((runnable) => runnable.some(Boolean)),
+        );
   const message =
     integration === "managed"
-      ? managedHookDetected
-        ? "d4research Tool Guard is installed and enabled."
-        : "d4research Tool Guard is enabled, but its provider hooks need repair."
+      ? runtime.T3RESEARCH_TOOL_GUARD_MODE === ""
+        ? "d4research Tool Guard is enabled but could not start, so tool calls are not checked. Check the server log, then disable and enable Tool Guard."
+        : !pinnedCoreRuns
+          ? `d4research Tool Guard is enabled, but Tool Guard Core was not found, so guarded tool calls are denied. Install it from ${TOOL_GUARD_CORE_URL}/releases, then disable and enable Tool Guard.`
+          : managedHookDetected
+            ? "d4research Tool Guard is installed and enabled."
+            : "d4research Tool Guard is enabled, but its provider hooks need repair."
       : integration === "disabled"
         ? "d4research Tool Guard is installed but disabled; native provider permissions are active."
         : integration === "external"

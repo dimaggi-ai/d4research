@@ -1,33 +1,11 @@
 #!/usr/bin/env bash
-# Antigravity protocol adapter for t3research-tool-guard-hook.
+# Antigravity protocol adapter for t3research-tool-guard-hook. Core reads Antigravity's own
+# payload, so file tools are evaluated as well as shell commands.
 set -u
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-input="$(cat)"
-
-fail_closed() {
-  printf '%s\n' '{"decision":"deny","reason":"Tool Guard could not evaluate this command and failed closed."}'
-  exit 0
-}
-
-command -v jq >/dev/null 2>&1 || fail_closed
-command="$(printf '%s' "$input" | jq -r '((.toolCall.args.CommandLine // .toolCall.args.command // .toolCall.args.cmd) // empty) | if type == "array" then map(tostring) | join(" ") else tostring end' 2>/dev/null)" || fail_closed
-if [ -z "$command" ]; then
-  printf '%s\n' '{"decision":"allow"}'
-  exit 0
+# A failed exec ends a non-interactive shell with no output, so the check comes first.
+if [ -x "$script_dir/t3research-tool-guard-hook" ]; then
+  exec "$script_dir/t3research-tool-guard-hook" --antigravity
 fi
-
-normalized="$(jq -nc --arg command "$command" '{tool_name:"Bash",tool_input:{command:$command}}')" || fail_closed
-guard_output="$(printf '%s' "$normalized" | "$script_dir/t3research-tool-guard-hook")" || fail_closed
-decision="$(printf '%s' "$guard_output" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)" || fail_closed
-reason="$(printf '%s' "$guard_output" | jq -r '.hookSpecificOutput.permissionDecisionReason // "Tool Guard policy decision"' 2>/dev/null)" || fail_closed
-
-# Agy runs headless here and lets an "ask" through, so a review rule has to block.
-if [ "$decision" = "ask" ]; then
-  decision="deny"
-  reason="Tool Guard review required; ask the user to run it. $reason"
-fi
-case "$decision" in
-  deny|allow) jq -nc --arg decision "$decision" --arg reason "$reason" '{decision:$decision,reason:$reason}' ;;
-  *) fail_closed ;;
-esac
+printf '{"decision":"deny","reason":"Tool Guard could not run, so this call was denied."}\n'

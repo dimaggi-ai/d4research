@@ -37,8 +37,22 @@ Disabling or uninstalling Tool Guard returns the environment to native provider 
 external Tool Guard hook already exists, d4research lists the provider configuration files that own
 it and offers **Replace with d4research**. Replacement requires confirmation, removes only hook
 entries identified as Tool Guard, preserves unrelated provider hooks, and then installs the managed
-integration. Removed external Tool Guard entries are not restored by a later uninstall. After
-replacement, use **Disable**, **Enable**, and **Uninstall** normally.
+integration. An external OpenCode plugin file is renamed with a `.replaced-by-d4research` suffix.
+A plugin listed in an OpenCode config file cannot be removed automatically; d4research names the
+file so you can remove the entry yourself. **Uninstall** puts the replaced hooks and plugin files
+back. If a provider configuration file cannot be read at that point, the hooks for it are saved
+in a `.tool-guard-hooks.json` file next to it. If that file cannot be written either, Tool Guard
+stays installed and disabled and names the file; make it writable and select **Uninstall** again.
+After replacement, use **Disable**, **Enable**, and **Uninstall** normally.
+
+While Tool Guard is enabled, d4research starts OpenCode with pure mode (`OPENCODE_PURE`) off,
+because pure mode skips the guard plugin; your other OpenCode plugins load too. If you set
+`OPENCODE_CONFIG_CONTENT`, it must be a JSON or JSONC object, or OpenCode does not start while
+Tool Guard is enabled.
+
+**Enable** requires Tool Guard Core. If Core disappears while Tool Guard is enabled, guarded tool
+calls are denied. Install Core again, then select **Disable** and **Enable**, or disable Tool
+Guard.
 
 The d4research installation copies the provider wrappers and policy profiles into the
 environment's d4research data directory. It does not copy Core: every guarded tool call runs the

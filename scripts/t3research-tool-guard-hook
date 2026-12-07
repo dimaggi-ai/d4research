@@ -117,11 +117,23 @@ fi
 # which holds the tool call. `type -P` skips the decide() function above and finds only the CLI.
 review_args=()
 reviewer="$script_dir/t3research-tool-guard-reviewer"
+decide_bin="$(type -P decide)"
 if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
-  [ -n "$(type -P decide)" ] &&
+  [ -n "$decide_bin" ] &&
   "$guard_bin" hook -h </dev/null 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
   review_args=(-escalation-reviewer "$reviewer"
     -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
+  # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
+  # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
+  export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
+  protect_args+=(-protect-path "$decide_bin")
+  decide_target="$(readlink -f "$decide_bin" 2>/dev/null)"
+  [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
+  IFS=: read -ra path_dirs <<<"${PATH:-}"
+  for dir in "${path_dirs[@]}"; do
+    case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
+  done
+  [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
 fi
 guard() {
   guard_input | "$guard_bin" hook \

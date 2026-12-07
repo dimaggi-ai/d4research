@@ -119,9 +119,20 @@ When Core supports it (`tg hook -h` lists `-escalation-reviewer-max-score`), the
 passes `-escalation-reviewer` and `-escalation-reviewer-max-score`
 (`T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE`, default `0.10`). Core then sends each `ask` with one
 parameter spelling to the reviewer, which asks the local decision model whether the command
-would cause irreversible harm, data loss, or a secret leak. A score at or below the maximum
-turns the `ask` into an allow; a higher score, a non-shell tool, or any reviewer error keeps the
-`ask`. Core writes the review into the call's audit record as `deep_eval_result`, inside the hash
+would cause irreversible harm, data loss, or a secret leak, or would publish, push, deploy, or
+send anything off the machine. A score at or below the maximum turns the `ask` into an allow; a
+higher score, a non-shell tool, a command longer than 6000 bytes, or any reviewer error keeps
+the `ask`. The length limit exists because `decide` reads only its first 12000 characters and the
+model reads 16384 tokens, so padding could hide the harmful part of a longer command. The limit
+counts bytes because a byte-level tokenizer spends at most one token per byte.
+
+The agent under review must not be able to replace its own reviewer. The wrapper resolves
+`decide` once, passes that absolute path as `T3RESEARCH_TOOL_GUARD_DECIDE`, and protects it, its
+link target, `decide` in every `PATH` directory, and `~/.config/typesafe/env`, which holds the
+model endpoint. The reviewer runs `decide` with a system-only `PATH` and only `HOME` and `TYPESAFE_BASE_URL`
+from its environment, and starts
+a Python `decide` with `python3 -I` so that modules planted next to it or in user site-packages
+do not load. Core writes the review into the call's audit record as `deep_eval_result`, inside the hash
 chain. `T3RESEARCH_TOOL_GUARD_MODEL=0` turns the reviewer off. The wrapper tags calls from
 harnesses with no approval dialog (`--escalate-as-deny` and the Antigravity hook) with agent id
 `t3research-local-no-dialog`, because a cleared escalation there runs with no human ever seeing it.

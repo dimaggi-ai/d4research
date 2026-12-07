@@ -210,6 +210,10 @@ const stageLifecycle = Effect.fn("stageLifecycle")(function* (prefix: string) {
         NodePath.join(resources, "scripts", "t3research-tool-guard-agy-hook"),
         "#!/bin/sh\n",
       ),
+      NodeFSP.writeFile(
+        NodePath.join(resources, "scripts", "t3research-tool-guard-reviewer"),
+        "#!/bin/sh\n",
+      ),
       NodeFSP.copyFile(
         OPENCODE_PLUGIN_TEMPLATE,
         NodePath.join(resources, "scripts", "t3research-tool-guard-opencode-plugin.js"),

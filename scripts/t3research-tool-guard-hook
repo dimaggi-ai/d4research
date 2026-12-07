@@ -102,14 +102,36 @@ if [ -n "${HOME:-}" ]; then
     protect_args+=(-protect-path "$HOME/$protected")
   done
 fi
+# Where an escalation returns as a denial (Codex, Grok in full access, headless Antigravity)
+# there is no approval dialog, so an escalation the reviewer clears runs with no human prompt.
+# Those records carry a -no-dialog agent id, which the Tool Guard settings count separately.
+agent_id="t3research-local"
+if [ -n "$escalate_as_deny" ] || [ "$dialect" = "antigravity" ]; then
+  agent_id="t3research-local-no-dialog"
+fi
+# Decision-model review of escalations (Drex, through the local `decide` CLI). Core runs the
+# reviewer only for an escalated call and writes its score, model and prompt hash into that
+# call's audit record. A score at or below the maximum clears the escalation; any reviewer error
+# keeps it. Off with T3RESEARCH_TOOL_GUARD_MODEL=0. Skipped when the Core binary predates
+# -escalation-reviewer: an unknown flag would fail every call closed. `type -P` skips the
+# decide() function above and finds only the CLI.
+review_args=()
+reviewer="$script_dir/t3research-tool-guard-reviewer"
+if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
+  [ -n "$(type -P decide)" ] &&
+  "$guard_bin" hook -h 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
+  review_args=(-escalation-reviewer "$reviewer"
+    -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
+fi
 guard() {
   guard_input | "$guard_bin" hook \
     -policy-dir "$policy_dir" \
     -mode "$guard_mode" \
-    -agent-id "t3research-local" \
+    -agent-id "$agent_id" \
     -dialect "$dialect" \
     -audit-log "$data_dir/decisions.jsonl" \
     "${protect_args[@]}" \
+    ${review_args[@]+"${review_args[@]}"} \
     -fail-closed-tools "$fail_closed_tools" \
     "$@"
 }

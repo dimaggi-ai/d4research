@@ -112,6 +112,20 @@ Claude's own memory and plan files. `T3RESEARCH_TOOL_GUARD_BIN`,
 `T3RESEARCH_TOOL_GUARD_DATA_DIR`, and `T3RESEARCH_TOOL_GUARD_POLICY_DIR` override binary, audit
 directory, and policy directory.
 
+### Escalation reviewer
+
+When Core supports it (`tg hook -h` lists `-escalation-reviewer-max-score`), the bundled
+`scripts/t3research-tool-guard-reviewer` is executable, and `decide` is on `PATH`, the wrapper
+passes `-escalation-reviewer` and `-escalation-reviewer-max-score`
+(`T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE`, default `0.10`). Core then sends each `ask` with one
+parameter spelling to the reviewer, which asks the local decision model whether the command
+would cause irreversible harm, data loss, or a secret leak. A score at or below the maximum
+turns the `ask` into an allow; a higher score, a non-shell tool, or any reviewer error keeps the
+`ask`. Core writes the review into the call's audit record as `deep_eval_result`, inside the hash
+chain. `T3RESEARCH_TOOL_GUARD_MODEL=0` turns the reviewer off. The wrapper tags calls from
+harnesses with no approval dialog (`--escalate-as-deny`) with agent id
+`t3research-local-no-dialog`, because a cleared escalation there runs with no human ever seeing it.
+
 ## Mode mapping
 
 Every runtime mode, including `full-access`, runs the guard in `enforcement`. Full access lifts the
@@ -208,9 +222,13 @@ are read-only, allowing users to inspect the policy before installing.
 
 Decisions append to `decisions.jsonl` under the managed data directory, which defaults to
 `$T3CODE_HOME/userdata/tool-guard`, or the `audit/` directory beside an installed profile tree.
-No in-app audit viewer exists yet; the log is a local file.
+Settings → Tool Guard → Reviewed escalations lists reviewed escalations from the last 4 MiB of the
+managed log (`GET /api/tool-guard/reviews`, [`toolGuardReviews.ts`][reviews]): rule, agent,
+score against the maximum, model, and outcome. Escalations cleared on a no-dialog harness are
+shown in red. The log stores no command text. `tg verify -file <log>` checks the chain.
 
 [lifecycle]: ../../apps/server/src/toolGuardLifecycle.ts
 [status]: ../../apps/server/src/toolGuardStatus.ts
 [policy]: ../../apps/server/src/toolGuardPolicy.ts
+[reviews]: ../../apps/server/src/toolGuardReviews.ts
 [runtime]: ../../packages/shared/src/toolGuardRuntime.ts

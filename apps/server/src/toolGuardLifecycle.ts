@@ -37,6 +37,8 @@ export interface ToolGuardManagedPaths {
   readonly legacyBinaryDir: string;
   readonly hook: string;
   readonly agyHook: string;
+  // POSIX-only -escalation-reviewer program the hook passes to Core when `decide` is present.
+  readonly reviewer: string;
   readonly opencodePlugin: string;
   readonly profiles: string;
 }
@@ -64,6 +66,7 @@ export function managedToolGuardPaths(
     legacyBinaryDir: path.join(root, "bin"),
     hook: path.join(root, "scripts", `t3research-tool-guard-hook${windows ? ".ps1" : ""}`),
     agyHook: path.join(root, "scripts", `t3research-tool-guard-agy-hook${windows ? ".ps1" : ""}`),
+    reviewer: path.join(root, "scripts", "t3research-tool-guard-reviewer"),
     opencodePlugin: path.join(root, "scripts", "t3research-tool-guard-opencode-plugin.js"),
     profiles: path.join(root, "profiles"),
   };
@@ -852,6 +855,9 @@ const installToolGuardResources = Effect.fn("installToolGuardResources")(functio
     [`t3research-tool-guard-hook${suffix}`, managed.hook],
     [`t3research-tool-guard-agy-hook${suffix}`, managed.agyHook],
     [OPENCODE_PLUGIN_TEMPLATE, managed.opencodePlugin],
+    ...(platform === "win32"
+      ? []
+      : ([["t3research-tool-guard-reviewer", managed.reviewer]] as const)),
   ] as const;
   for (const [name, target] of scripts) {
     const content = yield* fileSystem.readFileString(path.join(resources.scripts, name));

@@ -5,6 +5,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
+import { sharedToolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 
@@ -14,6 +15,8 @@ interface OpenCodeServerOwnerState {
   server: OpenCodeRuntime.OpenCodeServerProcess | null;
   serverScope: Scope.Closeable | null;
   borrowers: number;
+  // Guard variables the running server was started with.
+  guardKey: string;
   idleCloseFiber: Fiber.Fiber<void, never> | null;
 }
 
@@ -42,6 +45,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
     server: null,
     serverScope: null,
     borrowers: 0,
+    guardKey: "",
     idleCloseFiber: null,
   };
 
@@ -85,8 +89,14 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
   const acquireServer = mutex.withPermit(
     Effect.gen(function* () {
       yield* cancelIdleClose();
+      const guardKey = Object.entries(sharedToolGuardEnvironment())
+        .map(([name, value]) => `${name}=${value}`)
+        .join("\n");
       if (state.server !== null) {
-        if (yield* state.server.isRunning) {
+        // A Tool Guard toggle reaches the server's plugin only through its environment, so an
+        // idle server restarts; a busy one keeps serving until its borrowers release it.
+        const guardChanged = state.borrowers === 0 && state.guardKey !== guardKey;
+        if (!guardChanged && (yield* state.server.isRunning)) {
           state.borrowers += 1;
           return state.server;
         }
@@ -119,6 +129,7 @@ export const make = Effect.fn("OpenCodeServerOwner.make")(function* (input: {
           const server = started.value;
           state.server = server;
           state.serverScope = serverScope;
+          state.guardKey = guardKey;
           state.borrowers = 1;
           yield* watchServerExit(server).pipe(Effect.forkIn(ownerScope));
           return server;

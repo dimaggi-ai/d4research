@@ -7,6 +7,7 @@ import * as Path from "effect/Path";
 
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
+import { setToolGuardRuntimeEnabled } from "@d4research/shared/toolGuardRuntime";
 
 describe("resolveOpenCodeServerPassword", () => {
   it("does not send an inherited local password to an external server", () => {
@@ -20,23 +21,26 @@ describe("resolveOpenCodeServerPassword", () => {
 });
 
 describe("startOpenCodeServerProcess", () => {
-  it.effect("gives a server started without a configured password a generated one", () =>
+  it.effect("gives a started server a generated password and the shared Tool Guard switch", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-opencode-password-" });
       const binaryPath = path.join(tempDir, "opencode");
       const receivedPath = path.join(tempDir, "received");
+      const guardPath = path.join(tempDir, "guard");
       yield* fs.writeFileString(
         binaryPath,
         [
           "#!/bin/sh",
           `printf %s "$OPENCODE_SERVER_PASSWORD" > "${receivedPath}"`,
+          `printf '%s %s' "$T3RESEARCH_TOOL_GUARD_MODE" "$T3RESEARCH_TOOL_GUARD_BIN" > "${guardPath}"`,
           'echo "opencode server listening on http://127.0.0.1:4096"',
           "",
         ].join("\n"),
       );
       yield* fs.chmod(binaryPath, 0o755);
+      setToolGuardRuntimeEnabled(true, "/guard/hook", "/guard/tg");
 
       const server = yield* OpenCodeRuntime.OpenCodeRuntime.pipe(
         Effect.flatMap((runtime) =>
@@ -64,6 +68,10 @@ describe("startOpenCodeServerProcess", () => {
 
       expect(server.serverPassword).toMatch(/^[\w-]{43}$/);
       expect(yield* fs.readFileString(receivedPath)).toBe(server.serverPassword);
-    }).pipe(Effect.provide(NodeServices.layer)),
+      expect(yield* fs.readFileString(guardPath)).toBe("enforcement /guard/tg");
+    }).pipe(
+      Effect.ensuring(Effect.sync(() => setToolGuardRuntimeEnabled(false))),
+      Effect.provide(NodeServices.layer),
+    ),
   );
 });

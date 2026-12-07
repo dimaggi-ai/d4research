@@ -52,6 +52,7 @@ import {
 } from "@d4research/shared/model";
 import { parseSemver } from "@d4research/shared/semver";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
+import { sharedToolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 const encodeUnknownJsonStringExit = Schema.encodeUnknownExit(Schema.fromJsonString(Schema.Unknown));
 const OPENCODE_EMPTY_CONFIG_CONTENT = "{}";
 
@@ -697,6 +698,9 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
           cwd: input.directory,
           env: {
             ...input.environment,
+            // One server serves threads in several runtime modes, so it gets only the
+            // shared guard switch that the managed Tool Guard plugin reads.
+            ...sharedToolGuardEnvironment(),
             OPENCODE_SERVER_PASSWORD: serverPassword,
             // The value is set explicitly (rather than relying on inheritance) because
             // `extendEnv` is false whenever `input.environment` is provided.
@@ -836,14 +840,14 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
     const url = readyOption.value;
     const version = yield* (
       input.verify?.(url) ??
-        verifyOpenCodeServerVersion(
-          createOpenCodeSdkClient({
-            baseUrl: url,
-            directory: input.directory,
-            serverPassword,
-          }),
-          input.environment,
-        )
+      verifyOpenCodeServerVersion(
+        createOpenCodeSdkClient({
+          baseUrl: url,
+          directory: input.directory,
+          serverPassword,
+        }),
+        input.environment,
+      )
     );
 
     return {

@@ -9,6 +9,7 @@ import { expect } from "vite-plus/test";
 
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
+import { setToolGuardRuntimeEnabled } from "@d4research/shared/toolGuardRuntime";
 
 const unusedRuntimeMethod = () =>
   Effect.fail(
@@ -205,4 +206,42 @@ it.effect("cleans up an interrupted startup and allows a retry", () =>
       }),
     ).pipe(Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, runtime));
   }),
+);
+
+it.effect("restarts an idle server when Tool Guard is toggled but keeps a busy one", () =>
+  Effect.gen(function* () {
+    const testRuntime = yield* makeRuntime;
+    const release = yield* Deferred.make<void>();
+    const borrowed = yield* Deferred.make<void>();
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const owner = yield* OpenCodeServerOwner.make({
+          binaryPath: "opencode",
+          directory: "/project",
+        });
+        const url = owner.withServer((server) => Effect.succeed(server.url));
+        expect(yield* url).toBe("http://127.0.0.1:1");
+
+        setToolGuardRuntimeEnabled(true, "/guard/hook", "/guard/tg");
+        expect(yield* url).toBe("http://127.0.0.1:2");
+        expect(yield* Ref.get(testRuntime.closes)).toBe(1);
+
+        const busy = yield* owner
+          .withServer(() =>
+            Deferred.succeed(borrowed, undefined).pipe(Effect.andThen(Deferred.await(release))),
+          )
+          .pipe(Effect.forkChild);
+        yield* Deferred.await(borrowed);
+        setToolGuardRuntimeEnabled(false);
+        expect(yield* url).toBe("http://127.0.0.1:2");
+        yield* Deferred.succeed(release, undefined);
+        yield* Fiber.join(busy);
+        expect(yield* url).toBe("http://127.0.0.1:3");
+        expect(yield* Ref.get(testRuntime.starts)).toBe(3);
+      }),
+    ).pipe(
+      Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, testRuntime.runtime),
+      Effect.ensuring(Effect.sync(() => setToolGuardRuntimeEnabled(false))),
+    );
+  }).pipe(Effect.provide(TestClock.layer())),
 );

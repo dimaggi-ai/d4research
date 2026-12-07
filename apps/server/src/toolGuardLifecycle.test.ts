@@ -2,6 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@d4research/shared/HostProcess";
@@ -21,8 +22,15 @@ import {
   removeManagedHook,
   removeExternalToolGuardHooks,
   renderOpencodePlugin,
+  REPLACED_OPENCODE_PLUGIN_SUFFIX,
   TOOL_GUARD_MANAGED_MARKER,
 } from "./toolGuardLifecycle.ts";
+import { readToolGuardStatus } from "./toolGuardStatus.ts";
+
+const OPENCODE_PLUGIN_TEMPLATE = NodePath.resolve(
+  import.meta.dirname,
+  "../../../scripts/t3research-tool-guard-opencode-plugin.js",
+);
 
 describe("Tool Guard hook configuration", () => {
   it("adds and removes only the d4research-managed hook", () => {
@@ -101,70 +109,62 @@ it.layer(NodeServices.layer)("Tool Guard Core discovery", (it) => {
   );
 });
 
+// Stages Core, profiles, and scripts in a temporary home, with the real OpenCode plugin template.
+const stageLifecycle = Effect.fn("stageLifecycle")(function* (prefix: string) {
+  const environment = yield* HostProcess.Environment;
+  const root = yield* Effect.promise(() => NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), prefix)));
+  const home = NodePath.join(root, "home");
+  const resources = NodePath.join(root, "resources");
+  const binary = NodePath.join(root, "tg");
+  yield* Effect.promise(() =>
+    Promise.all([
+      NodeFSP.mkdir(NodePath.join(resources, "profiles", "local-coding"), {
+        recursive: true,
+      }),
+      NodeFSP.mkdir(NodePath.join(resources, "profiles", "local-coding-shadow"), {
+        recursive: true,
+      }),
+      NodeFSP.mkdir(NodePath.join(resources, "scripts"), { recursive: true }),
+      NodeFSP.mkdir(home, { recursive: true }),
+    ]),
+  );
+  yield* Effect.promise(() =>
+    Promise.all([
+      NodeFSP.writeFile(binary, "#!/bin/sh\n", { mode: 0o755 }),
+      NodeFSP.writeFile(
+        NodePath.join(resources, "profiles", "local-coding", "policy.yaml"),
+        "mode: enforcement\n",
+      ),
+      NodeFSP.writeFile(
+        NodePath.join(resources, "profiles", "local-coding-shadow", "policy.yaml"),
+        "mode: shadow\n",
+      ),
+      NodeFSP.writeFile(
+        NodePath.join(resources, "scripts", "t3research-tool-guard-hook"),
+        "#!/bin/sh\n",
+      ),
+      NodeFSP.writeFile(
+        NodePath.join(resources, "scripts", "t3research-tool-guard-agy-hook"),
+        "#!/bin/sh\n",
+      ),
+      NodeFSP.copyFile(
+        OPENCODE_PLUGIN_TEMPLATE,
+        NodePath.join(resources, "scripts", "t3research-tool-guard-opencode-plugin.js"),
+      ),
+    ]),
+  );
+  // The provided environment is a copy, so these writes stay inside the test.
+  delete environment.XDG_CONFIG_HOME;
+  environment.HOME = home;
+  environment.T3RESEARCH_TOOL_GUARD_BIN = binary;
+  environment.D4RESEARCH_TOOL_GUARD_RESOURCES = resources;
+  return { home, binary, environment };
+});
+
 it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
   it.effect("installs, disables, enables, and uninstalls environment-local resources", () =>
     Effect.gen(function* () {
-      const environment = yield* HostProcess.Environment;
-      const root = yield* Effect.promise(() =>
-        NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tool-guard-test-")),
-      );
-      const home = NodePath.join(root, "home");
-      const resources = NodePath.join(root, "resources");
-      const binary = NodePath.join(root, "tg");
-      yield* Effect.promise(() =>
-        Promise.all([
-          NodeFSP.mkdir(NodePath.join(resources, "profiles", "local-coding"), {
-            recursive: true,
-          }),
-          NodeFSP.mkdir(NodePath.join(resources, "profiles", "local-coding-shadow"), {
-            recursive: true,
-          }),
-          NodeFSP.mkdir(NodePath.join(resources, "scripts"), { recursive: true }),
-          NodeFSP.mkdir(home, { recursive: true }),
-        ]),
-      );
-      yield* Effect.promise(() =>
-        Promise.all([
-          NodeFSP.writeFile(binary, "#!/bin/sh\n", { mode: 0o755 }),
-          NodeFSP.writeFile(
-            NodePath.join(resources, "profiles", "local-coding", "policy.yaml"),
-            "mode: enforcement\n",
-          ),
-          NodeFSP.writeFile(
-            NodePath.join(resources, "profiles", "local-coding-shadow", "policy.yaml"),
-            "mode: shadow\n",
-          ),
-          NodeFSP.writeFile(
-            NodePath.join(resources, "scripts", "t3research-tool-guard-hook"),
-            "#!/bin/sh\n",
-          ),
-          NodeFSP.writeFile(
-            NodePath.join(resources, "scripts", "t3research-tool-guard-agy-hook"),
-            "#!/bin/sh\n",
-          ),
-          NodeFSP.writeFile(
-            NodePath.join(resources, "scripts", "t3research-tool-guard-opencode-plugin.js"),
-            `${TOOL_GUARD_MANAGED_MARKER}\nconst POLICIES_ROOT = __POLICIES_ROOT__;\nconst AUDIT = __AUDIT_LOG__;\n// requires human review\n`,
-          ),
-        ]),
-      );
-
-      const previousHome = environment.HOME;
-      const previousBinary = environment.T3RESEARCH_TOOL_GUARD_BIN;
-      const previousResources = environment.D4RESEARCH_TOOL_GUARD_RESOURCES;
-      environment.HOME = home;
-      environment.T3RESEARCH_TOOL_GUARD_BIN = binary;
-      environment.D4RESEARCH_TOOL_GUARD_RESOURCES = resources;
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          if (previousHome === undefined) delete environment.HOME;
-          else environment.HOME = previousHome;
-          if (previousBinary === undefined) delete environment.T3RESEARCH_TOOL_GUARD_BIN;
-          else environment.T3RESEARCH_TOOL_GUARD_BIN = previousBinary;
-          if (previousResources === undefined) delete environment.D4RESEARCH_TOOL_GUARD_RESOURCES;
-          else environment.D4RESEARCH_TOOL_GUARD_RESOURCES = previousResources;
-        }),
-      );
+      const { home, binary, environment } = yield* stageLifecycle("d2-tool-guard-test-");
 
       yield* Effect.promise(() =>
         NodeFSP.mkdir(NodePath.join(home, ".claude"), { recursive: true }).then(() =>
@@ -215,13 +215,11 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
         ),
       ).not.toContain("--escalate-as-deny");
       // OpenCode has no hook config to edit; its guard is a plugin file rendered
-      // with the managed policy and audit paths.
-      const pluginTarget = opencodePluginTargetPath(home, path);
+      // with the managed integration root.
+      const pluginTarget = opencodePluginTargetPath(home, environment, path);
       const pluginContent = yield* Effect.promise(() => NodeFSP.readFile(pluginTarget, "utf8"));
       expect(pluginContent).toContain(TOOL_GUARD_MANAGED_MARKER);
-      expect(pluginContent).toContain(managed.profiles);
-      expect(pluginContent).not.toContain("__POLICIES_ROOT__");
-      expect(pluginContent).toContain("requires human review");
+      expect(pluginContent).toContain(`const ROOT = ${JSON.stringify(managed.root)};`);
 
       expect((yield* manageToolGuard("disable")).ok).toBe(true);
       expect(
@@ -266,51 +264,153 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
     ),
   );
 
-  it.effect("renders plugin placeholders as valid JS string literals", () =>
+  it.effect("renders the integration root as a JavaScript string, `$` sequences included", () =>
     Effect.sync(() => {
-      const rendered = renderOpencodePlugin(
-        "const P = __POLICIES_ROOT__;\nconst A = __AUDIT_LOG__;\n",
-        "C:\\state\\tool-guard\\integration\\profiles",
-        "C:\\state\\tool-guard\\integration\\audit\\decisions.jsonl",
-      );
-      expect(rendered).toContain(
-        'const P = "C:\\\\state\\\\tool-guard\\\\integration\\\\profiles";',
-      );
-      expect(rendered).not.toContain("__POLICIES_ROOT__");
-      expect(rendered).not.toContain("__AUDIT_LOG__");
+      for (const root of ["C:\\state\\tool-guard\\integration", "/tmp/a$$b$'c$&d/integration"]) {
+        expect(renderOpencodePlugin("const ROOT = __INTEGRATION_ROOT__;\n", root)).toBe(
+          `const ROOT = ${JSON.stringify(root)};\n`,
+        );
+      }
     }),
   );
 
-  it.effect("a user's OpenCode guard plugin counts as external", () =>
-    Effect.gen(function* () {
-      const environment = yield* HostProcess.Environment;
-      const root = yield* Effect.promise(() =>
-        NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tool-guard-ext-oc-")),
-      );
-      const home = NodePath.join(root, "home");
-      const pluginDir = NodePath.join(home, ".config", "opencode", "plugin");
-      yield* Effect.promise(() =>
-        NodeFSP.mkdir(pluginDir, { recursive: true }).then(() =>
-          NodeFSP.writeFile(NodePath.join(pluginDir, "toolguard.js"), "// Tool Guard bridge\n"),
-        ),
-      );
-      const previousHome = environment.HOME;
-      environment.HOME = home;
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          if (previousHome === undefined) delete environment.HOME;
-          else environment.HOME = previousHome;
-        }),
-      );
+  it.effect(
+    "renames a user's OpenCode guard plugin on replace and never overwrites an unmanaged file",
+    () =>
+      Effect.gen(function* () {
+        const { home, environment } = yield* stageLifecycle("d2-tool-guard-ext-oc-");
+        const path = yield* Path.Path;
+        const pluginDir = NodePath.join(home, ".config", "opencode", "plugin");
+        const userPlugin = NodePath.join(pluginDir, "toolguard.mjs");
+        yield* Effect.promise(() =>
+          NodeFSP.mkdir(pluginDir, { recursive: true }).then(() =>
+            NodeFSP.writeFile(userPlugin, "// Tool Guard bridge\n"),
+          ),
+        );
 
-      const result = yield* manageToolGuard("install");
-      expect(result.ok).toBe(false);
-      expect(result.message.toLowerCase()).toContain("external");
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-ext-oc" })),
-      Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.provideService(HostProcess.Environment, { ...process.env }),
-    ),
+        const install = yield* manageToolGuard("install");
+        expect(install.ok).toBe(false);
+        expect(install.message.toLowerCase()).toContain("external");
+        const status = yield* readToolGuardStatus();
+        expect(status.integration).toBe("external");
+        expect(status.externalHookConfigPaths).toEqual([userPlugin]);
+
+        const replaced = yield* manageToolGuard("replace-external");
+        expect(replaced.ok).toBe(true);
+        expect(replaced.message).toContain(userPlugin);
+        expect(yield* Effect.promise(() => NodeFSP.readdir(pluginDir))).toEqual([
+          "t3research-tool-guard.js",
+          `toolguard.mjs${REPLACED_OPENCODE_PLUGIN_SUFFIX}`,
+        ]);
+
+        // An empty file still belongs to the user.
+        const target = opencodePluginTargetPath(home, environment, path);
+        expect((yield* manageToolGuard("disable")).ok).toBe(true);
+        yield* Effect.promise(() => NodeFSP.writeFile(target, ""));
+        const enabled = yield* manageToolGuard("enable");
+        expect(enabled.message).toContain(`d4research did not write is at ${target}`);
+        expect(yield* Effect.promise(() => NodeFSP.readFile(target, "utf8"))).toBe("");
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-ext-oc" })),
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(HostProcess.Environment, { ...process.env }),
+      ),
   );
+});
+
+// Runs the rendered managed plugin as OpenCode would, against a stand-in tg that records its
+// arguments and prints a fixed reply.
+describe("managed OpenCode plugin", () => {
+  const loadPlugin = async (mode: string | undefined, reply: string) => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-oc-plugin-"));
+    const argvLog = NodePath.join(root, "argv.json");
+    const stub = NodePath.join(root, "tg.mjs");
+    await NodeFSP.writeFile(
+      stub,
+      `#!/usr/bin/env node\nimport fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(argvLog)}, JSON.stringify(process.argv.slice(2)));\nprocess.stdin.resume();\nprocess.stdin.on("end", () => process.stdout.write(${JSON.stringify(reply)}));\n`,
+      { mode: 0o755 },
+    );
+    const pluginFile = NodePath.join(root, "plugin", "t3research-tool-guard.js");
+    await NodeFSP.mkdir(NodePath.dirname(pluginFile), { recursive: true });
+    const integrationRoot = NodePath.join(root, "integration$$");
+    await NodeFSP.writeFile(
+      pluginFile,
+      renderOpencodePlugin(
+        await NodeFSP.readFile(OPENCODE_PLUGIN_TEMPLATE, "utf8"),
+        integrationRoot,
+      ),
+    );
+    const saved = {
+      mode: process.env.T3RESEARCH_TOOL_GUARD_MODE,
+      bin: process.env.T3RESEARCH_TOOL_GUARD_BIN,
+    };
+    if (mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
+    else process.env.T3RESEARCH_TOOL_GUARD_MODE = mode;
+    process.env.T3RESEARCH_TOOL_GUARD_BIN = stub;
+    try {
+      // The plugin reads its mode when OpenCode imports it.
+      const module = await import(/* @vite-ignore */ NodeURL.pathToFileURL(pluginFile).href);
+      const hooks = await module.default({ directory: root });
+      const before = hooks["tool.execute.before"] as
+        | ((input: { tool: string }, output: { args: unknown }) => Promise<void>)
+        | undefined;
+      const run = before && (() => before({ tool: "bash" }, { args: { command: "ls" } }));
+      const argv = async () => JSON.parse(await NodeFSP.readFile(argvLog, "utf8")) as string[];
+      return { exports: Object.keys(module), run, argv, pluginFile, integrationRoot };
+    } finally {
+      if (saved.mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
+      else process.env.T3RESEARCH_TOOL_GUARD_MODE = saved.mode;
+      if (saved.bin === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_BIN;
+      else process.env.T3RESEARCH_TOOL_GUARD_BIN = saved.bin;
+    }
+  };
+  const verdict = (decision: string, reason = "policy says so") =>
+    JSON.stringify({
+      hookSpecificOutput: { permissionDecision: decision, permissionDecisionReason: reason },
+    });
+
+  it("exports only the plugin and stays inactive outside an enabled environment", async () => {
+    const plugin = await loadPlugin(undefined, verdict("deny"));
+    // OpenCode calls every exported function as a plugin.
+    expect(plugin.exports).toEqual(["default"]);
+    expect(plugin.run).toBeUndefined();
+  });
+
+  it("runs a call only on an explicit allow", async () => {
+    const allowed = await loadPlugin("enforcement", verdict("allow"));
+    await expect(allowed.run!()).resolves.toBeUndefined();
+    const argv = await allowed.argv();
+    expect(argv).toContain("-fail-closed");
+    expect(argv).toContain(NodePath.join(allowed.integrationRoot, "profiles", "local-coding"));
+    for (const protectedPath of [
+      allowed.integrationRoot,
+      allowed.pluginFile,
+      NodePath.dirname(allowed.pluginFile),
+    ]) {
+      expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
+    }
+
+    for (const [reply, message] of [
+      [verdict("deny"), /bash blocked\. policy says so/],
+      [verdict("ask"), /requires human review and was not run/],
+      [verdict("defer"), /bash blocked/],
+      ["{}", /Tool Guard returned no decision/],
+      [verdict(""), /Tool Guard returned no decision/],
+      ["not json", /unreadable decision/],
+    ] as const) {
+      const plugin = await loadPlugin("enforcement", reply);
+      await expect(plugin.run!()).rejects.toThrow(message);
+    }
+  });
+
+  it("records without blocking in shadow mode", async () => {
+    const plugin = await loadPlugin("shadow", verdict("deny"));
+    await expect(plugin.run!()).resolves.toBeUndefined();
+    const argv = await plugin.argv();
+    expect(argv).not.toContain("-fail-closed");
+    expect(argv).toContain(
+      NodePath.join(plugin.integrationRoot, "profiles", "local-coding-shadow"),
+    );
+  });
 });

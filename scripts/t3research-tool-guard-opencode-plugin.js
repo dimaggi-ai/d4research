@@ -13,7 +13,8 @@ import * as NodeURL from "node:url";
 // environment set T3RESEARCH_TOOL_GUARD_MODE; everywhere else this plugin stays
 // out of the way.
 const MODE = process.env.T3RESEARCH_TOOL_GUARD_MODE || "";
-const TG = process.env.T3RESEARCH_TOOL_GUARD_BIN || process.env.TG_BIN || "tg";
+// d4research always sets the binary, empty when it found no Core, so only PATH is a fallback.
+const TG = process.env.T3RESEARCH_TOOL_GUARD_BIN || "tg";
 const ROOT = __INTEGRATION_ROOT__;
 // Shadow mode records decisions without stopping calls; anything else enforces.
 const SHADOW = MODE === "shadow";
@@ -22,15 +23,21 @@ const AUDIT = NodePath.join(ROOT, "audit", "decisions.jsonl");
 const SELF = NodeURL.fileURLToPath(import.meta.url);
 
 // Protect what the guard runs from: its policy, the managed install, the tg
-// binary, the OpenCode config directories (a plugin or config written there runs
+// binary, the OpenCode config directories and every project's .opencode
+// directory and OpenCode config (a plugin, tool, or config written there runs
 // outside this check on the next start), and the other wrappers' hook configs.
-function protectedPaths() {
+function protectedPaths(cwd) {
   const home = NodeOS.homedir();
+  // Core matches ** across path components; a pattern needs the drive root on Windows.
+  const anyProject = NodePath.join(NodePath.parse(NodePath.resolve(cwd)).root, "**");
   return [
     ROOT,
     SELF,
     NodePath.dirname(NodePath.dirname(SELF)),
     NodePath.join(home, ".opencode"),
+    ...[".opencode", "opencode.json", "opencode.jsonc"].map((relative) =>
+      NodePath.join(anyProject, relative),
+    ),
     ...(NodePath.isAbsolute(TG) ? [TG] : []),
     ...[
       ".claude/settings.json",
@@ -69,7 +76,7 @@ function decide(cwd, toolName, args) {
     "-audit-log",
     AUDIT,
   ];
-  for (const protectedPath of protectedPaths()) argv.push("-protect-path", protectedPath);
+  for (const protectedPath of protectedPaths(cwd)) argv.push("-protect-path", protectedPath);
   // tg allows calls when it loaded no policy; a missing policy directory must
   // not read as an approval. Shadow mode only records, so it never fails closed.
   if (!SHADOW) argv.push("-fail-closed");
@@ -82,7 +89,13 @@ function decide(cwd, toolName, args) {
 
   let out;
   try {
-    out = NodeChildProcess.execFileSync(TG, argv, { input: payload, encoding: "utf8" });
+    // The call blocks OpenCode's whole server, so a stalled tg must end; a timeout throws and denies.
+    out = NodeChildProcess.execFileSync(TG, argv, {
+      input: payload,
+      encoding: "utf8",
+      timeout: 30_000,
+      windowsHide: true,
+    });
   } catch (err) {
     return {
       decision: "deny",

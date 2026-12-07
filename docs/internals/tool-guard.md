@@ -43,7 +43,9 @@ shows an `ask` as a normal approval.
 OpenCode has no hook config either; its guard is a plugin file. The lifecycle renders
 `scripts/t3research-tool-guard-opencode-plugin.js` (managed integration root substituted) into
 `$XDG_CONFIG_HOME/opencode/plugin/t3research-tool-guard.js` on install, enable, and server start,
-and removes it on disable. It never writes over or removes a symbolic link, a directory, or a file
+and removes it on disable. It writes the plugin before it switches the runtime on: OpenCode reads
+plugins only when a server starts, and a server that started with the switch on but no plugin
+would stay unguarded until it idled. It never writes over or removes a symbolic link, a directory, or a file
 without the managed marker, including an empty one. OpenCode's `tool.execute.before` can only allow or throw, so the
 plugin passes `-escalate-as deny` and stops the call on any non-allow verdict, including an `ask`
 or a reply with no decision. OpenCode calls every function a plugin module exports as a plugin, so
@@ -69,9 +71,17 @@ When active, the wrapper runs `tg hook` with `-policy-dir`, `-mode`, an audit lo
 `-fail-closed-tools bash,write,edit,notebookedit` (those tools deny when the engine itself fails).
 The protected paths are the policy directory, the managed install directory (binary, wrappers,
 profiles, and audit log), an absolute `tg` binary path, the provider hook configs listed above,
-`~/.claude/settings.local.json`, `~/.claude/hooks`, and the OpenCode config directories
-(`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), because a plugin or config written there runs on
-OpenCode's next start outside any check. The OpenCode plugin protects the same paths. A write to
+`~/.claude/settings.local.json`, `~/.claude/hooks`, the OpenCode config directories
+(`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), and in every project the `.opencode` directory,
+`opencode.json`, and `opencode.jsonc`, because a plugin, tool, or config written there runs on
+OpenCode's next start outside any check. The whole `.opencode` directory is protected, so a
+renamed or linked directory cannot bring one in. The project entries are Core `**`
+patterns from the filesystem root; on Windows they cover the drive of the working directory.
+Changing these project files therefore needs a human while the guard is on. Core cannot tell a
+read from a write in some shell commands, so one that names such a path, such as
+`git add opencode.json` or `rg x opencode.json`, is denied too; `cat` and path-less `git` and
+`rg` commands are not. Matching is byte-exact, so a differently cased name on a case-insensitive
+filesystem is not covered. The OpenCode plugin protects the same paths. A write to
 any of them is denied before policy evaluation. The wrapper does
 not pass Core's `-protect-self`, because that flag protects all of `~/.claude` and would block
 Claude's own memory and plan files. `T3RESEARCH_TOOL_GUARD_BIN`,

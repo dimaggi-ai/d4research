@@ -532,11 +532,25 @@ export const readToolGuardManifest = Effect.fn("readToolGuardManifest")(function
   };
 });
 
+/**
+ * Writes the OpenCode plugin, then switches the runtime on. OpenCode reads plugins only when a
+ * server starts and d4research restarts a server only when the switch changes, so a server that
+ * started between the two steps in the other order would run without the plugin until it idled.
+ * Returns the OpenCode warning or null.
+ */
 const enableToolGuardRuntime = Effect.fn("enableToolGuardRuntime")(function* (
   managed: ToolGuardManagedPaths,
 ) {
+  const opencodeWarning = yield* installManagedOpencodePlugin(managed).pipe(
+    Effect.catchCause((cause) =>
+      Effect.succeed(
+        `The OpenCode Tool Guard plugin could not be written, so OpenCode tool calls are not guarded: ${String(cause)}`,
+      ),
+    ),
+  );
   const binary = yield* findToolGuardBinary();
   setToolGuardRuntimeEnabled(true, managed.hook, binary ?? undefined);
+  return opencodeWarning;
 });
 
 export const initializeToolGuardRuntime = Effect.fn("initializeToolGuardRuntime")(function* () {
@@ -548,13 +562,8 @@ export const initializeToolGuardRuntime = Effect.fn("initializeToolGuardRuntime"
   yield* fileSystem.remove(managed.legacyBinaryDir, { recursive: true, force: true });
   const manifest = yield* readToolGuardManifest(managed.manifest);
   if (manifest?.enabled === true) {
-    yield* enableToolGuardRuntime(managed);
-    // Re-render so an upgraded server's plugin replaces the one an older build wrote.
-    const warning = yield* installManagedOpencodePlugin(managed).pipe(
-      Effect.catchCause((cause) =>
-        Effect.succeed(`The OpenCode Tool Guard plugin could not be updated: ${String(cause)}`),
-      ),
-    );
+    // Re-renders the plugin, so an upgraded server's plugin replaces the one an older build wrote.
+    const warning = yield* enableToolGuardRuntime(managed);
     if (warning) yield* Effect.logWarning(warning);
   } else setToolGuardRuntimeEnabled(false);
 });
@@ -628,9 +637,8 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
         installedAt,
       });
       yield* setManagedHooksEnabled(true, managed.hook, managed.agyHook);
-      yield* enableToolGuardRuntime(managed);
+      const opencodeWarning = yield* enableToolGuardRuntime(managed);
       const codexWarning = yield* trustManagedCodexHook(managed.hook);
-      const opencodeWarning = yield* installManagedOpencodePlugin(managed);
       return {
         ok: true,
         message: withWarning(
@@ -648,9 +656,8 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
     if (action === "enable") {
       yield* writeJson(managed.manifest, { ...manifest, version: 1, enabled: true });
       yield* setManagedHooksEnabled(true, managed.hook, managed.agyHook);
-      yield* enableToolGuardRuntime(managed);
+      const opencodeWarning = yield* enableToolGuardRuntime(managed);
       const codexWarning = yield* trustManagedCodexHook(managed.hook);
-      const opencodeWarning = yield* installManagedOpencodePlugin(managed);
       return {
         ok: true,
         message: withWarning(

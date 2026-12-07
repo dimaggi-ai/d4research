@@ -11,6 +11,7 @@ export const REQUIRED_SERVER_BUILD_ARTIFACTS = [
   "dist/tool-guard/scripts/t3research-tool-guard-agy-hook",
   "dist/tool-guard/scripts/t3research-tool-guard-hook.ps1",
   "dist/tool-guard/scripts/t3research-tool-guard-agy-hook.ps1",
+  "dist/tool-guard/scripts/t3research-tool-guard-opencode-plugin.js",
 ] as const;
 
 export async function prepareServerBuildDirectory(serverDirectory: string): Promise<void> {

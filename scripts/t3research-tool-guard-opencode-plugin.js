@@ -1,0 +1,125 @@
+// d4research-tool-guard-managed: rendered into the OpenCode global plugin
+// directory by the Tool Guard lifecycle, with the managed integration root
+// substituted for __INTEGRATION_ROOT__. OpenCode can only allow or throw from
+// tool.execute.before, so every non-allow verdict throws.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+
+// Same double gate as the hook wrappers: a plugin file on disk alone is not
+// enforcement. Only OpenCode servers launched by an enabled d4research
+// environment set T3RESEARCH_TOOL_GUARD_MODE; everywhere else this plugin stays
+// out of the way.
+const MODE = process.env.T3RESEARCH_TOOL_GUARD_MODE || "";
+const TG = process.env.T3RESEARCH_TOOL_GUARD_BIN || process.env.TG_BIN || "tg";
+const ROOT = __INTEGRATION_ROOT__;
+// Shadow mode records decisions without stopping calls; anything else enforces.
+const SHADOW = MODE === "shadow";
+const POLICIES = NodePath.join(ROOT, "profiles", SHADOW ? "local-coding-shadow" : "local-coding");
+const AUDIT = NodePath.join(ROOT, "audit", "decisions.jsonl");
+const SELF = NodeURL.fileURLToPath(import.meta.url);
+
+// Protect what the guard runs from: its policy, the managed install, the tg
+// binary, the OpenCode config directories (a plugin or config written there runs
+// outside this check on the next start), and the other wrappers' hook configs.
+function protectedPaths() {
+  const home = NodeOS.homedir();
+  return [
+    ROOT,
+    SELF,
+    NodePath.dirname(NodePath.dirname(SELF)),
+    NodePath.join(home, ".opencode"),
+    ...(NodePath.isAbsolute(TG) ? [TG] : []),
+    ...[
+      ".claude/settings.json",
+      ".claude/settings.local.json",
+      ".claude/hooks",
+      ".codex/hooks.json",
+      ".gemini/config/hooks.json",
+      ".gemini/settings.json",
+    ].map((relative) => NodePath.join(home, relative)),
+  ];
+}
+
+// Not exported: OpenCode calls every function a plugin module exports as a
+// plugin, so the default export must be the only one.
+function decide(cwd, toolName, args) {
+  const payload = JSON.stringify({
+    hook_event_name: "PreToolUse",
+    cwd,
+    tool_name: toolName,
+    tool_input: args || {},
+  });
+  const argv = [
+    "hook",
+    "-policy-dir",
+    POLICIES,
+    "-mode",
+    SHADOW ? "shadow" : "enforcement",
+    "-dialect",
+    "claude",
+    "-agent-id",
+    "t3research-local",
+    // A review escalation has no approver on this path, so it must become a
+    // block the agent can show the user; an unreviewed "ask" is never a pass.
+    "-escalate-as",
+    "deny",
+    "-audit-log",
+    AUDIT,
+  ];
+  for (const protectedPath of protectedPaths()) argv.push("-protect-path", protectedPath);
+  // tg allows calls when it loaded no policy; a missing policy directory must
+  // not read as an approval. Shadow mode only records, so it never fails closed.
+  if (!SHADOW) argv.push("-fail-closed");
+  try {
+    // tg opens the audit lock file without creating its directory.
+    NodeFS.mkdirSync(NodePath.dirname(AUDIT), { recursive: true });
+  } catch {
+    // An unwritable audit directory is reported by tg itself.
+  }
+
+  let out;
+  try {
+    out = NodeChildProcess.execFileSync(TG, argv, { input: payload, encoding: "utf8" });
+  } catch (err) {
+    return {
+      decision: "deny",
+      reason:
+        "Tool Guard could not evaluate this call: " +
+        (err && err.message ? err.message : String(err)),
+    };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(out);
+  } catch {
+    return { decision: "deny", reason: "Tool Guard returned an unreadable decision." };
+  }
+  const hook = parsed && parsed.hookSpecificOutput;
+  const decision = hook && hook.permissionDecision;
+  if (typeof decision !== "string" || decision === "") {
+    return { decision: "deny", reason: "Tool Guard returned no decision." };
+  }
+  return { decision, reason: (hook && hook.permissionDecisionReason) || "" };
+}
+
+export default async (options) => {
+  if (!MODE) return {};
+  const cwd = (options && (options.directory || options.worktree)) || process.cwd();
+  return {
+    "tool.execute.before": async (input, output) => {
+      const verdict = decide(cwd, input.tool, output.args);
+      // Only an explicit allow runs the tool; deny, ask, or any decision this
+      // file does not recognize stops it. Shadow mode never stops a call.
+      if (SHADOW || verdict.decision === "allow") return;
+      if (verdict.decision === "ask") {
+        throw new Error(
+          `Tool Guard: ${input.tool} requires human review and was not run. ${verdict.reason} This plugin cannot prompt you; approve out of band.`,
+        );
+      }
+      throw new Error(`Tool Guard: ${input.tool} blocked. ${verdict.reason}`);
+    },
+  };
+};

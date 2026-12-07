@@ -193,6 +193,7 @@ const fixture = (
     ]);
     const inboxSnapshots = yield* Ref.make<ReadonlyArray<Inbox.OverviewSnapshot>>([]);
     const completedThreadRuns = yield* Ref.make<ReadonlyArray<OverviewThreads.TerminalRun>>([]);
+    const idleThreadRuns = yield* Ref.make<ReadonlyArray<OverviewThreads.IdleRun>>([]);
     const scheduledRuns = yield* Ref.make<
       Effect.Success<ReturnType<ScheduledTasks.ScheduledTaskService["Service"]["completedRuns"]>>
     >([]);
@@ -315,6 +316,7 @@ const fixture = (
           ),
           Layer.succeed(OverviewThreads.OverviewThreads, {
             readCompleted: () => Ref.get(completedThreadRuns),
+            readIdle: () => Ref.get(idleThreadRuns),
           }),
           Layer.succeed(Inbox.OverviewInbox, {
             read: () =>
@@ -618,6 +620,7 @@ const fixture = (
       systemMessages,
       inboxSnapshots,
       completedThreadRuns,
+      idleThreadRuns,
       scheduledRuns,
       failSystemMessage,
       systemMessageIds,
@@ -4821,7 +4824,7 @@ it.effect(
     }),
 );
 
-it.effect("Global Overview shows one linked line per work thread and per scheduled task", () =>
+it.effect("Global Overview shows scheduled tasks but no routine thread completions", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
     yield* f.settings.updateSettings({
@@ -4873,8 +4876,8 @@ it.effect("Global Overview shows one linked line per work thread and per schedul
     assert.equal(posts.length, 1);
     assert.equal(posts[0]!.threadId, globalThread);
     const text = posts[0]!.text;
-    assert.equal(text.split("Completed: Private").length, 2);
-    assert.include(text, `• Dimaggi: [[thread:${targetId}|Completed: Private]]`);
+    assert.notInclude(text, "Completed: Private");
+    assert.isFalse((yield* f.service.overview()).some((item) => item.key.startsWith("completed:")));
     assert.include(text, "• Dimaggi: Nightly: failed");
     assert.notInclude(text, "Nightly: succeeded");
   }),
@@ -6286,6 +6289,263 @@ it.effect("a cancelled run shows as interrupted work in the Overview, never as c
     );
     assert.equal(item?.severity, "attention");
     assert.include(item?.body, "run-7 (ordinal 7) ended cancelled");
+  }),
+);
+
+it.effect("a stored completed thread item from an older build resolves on the next snapshot", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    yield* f.service.tick;
+    const at = Date.parse("2026-10-26T13:00:00Z");
+    yield* Ref.update(f.state, (state) => ({
+      ...state,
+      overviewItems: [
+        ...(state.overviewItems ?? []),
+        {
+          context: "Global" as const,
+          source: "threads",
+          key: `completed:${targetId}`,
+          revision: "old",
+          severity: "info" as const,
+          title: "Completed: Private",
+          firstSeenAt: at,
+          lastSeenAt: at,
+          deliveredRevision: "old",
+          deliveredAt: at,
+          status: "open" as const,
+          snoozedUntil: null,
+          resolvedAt: null,
+        },
+      ],
+    }));
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    const stale = (yield* Ref.get(f.state)).overviewItems?.find(
+      (item) => item.key === `completed:${targetId}`,
+    );
+    assert.isNotNull(stale?.resolvedAt);
+  }),
+);
+
+const idleAt = (ms: number) => DateTime.makeUnsafe(ms);
+const forgottenFixture = (completedAt: string, runId = "run-1") =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    yield* setIdleRun(f, completedAt, runId);
+    return f;
+  });
+const setIdleRun = (
+  f: Effect.Success<ReturnType<typeof fixture>>,
+  completedAt: string,
+  runId: string,
+  shellChanges: Partial<OrchestrationV2ThreadShell> = {},
+) =>
+  Effect.gen(function* () {
+    yield* Ref.set(f.idleThreadRuns, [
+      { threadId: targetId, runId, status: "completed", completedAt },
+    ]);
+    yield* Ref.update(f.shells, (all) =>
+      all.map((thread) =>
+        thread.id === targetId
+          ? {
+              ...thread,
+              latestRunId: RunId.make(runId),
+              updatedAt: idleAt(Date.parse(completedAt) + 30_000),
+              ...shellChanges,
+            }
+          : thread,
+      ),
+    );
+  });
+const forgottenLines = (f: Effect.Success<ReturnType<typeof fixture>>) =>
+  Ref.get(f.state).pipe(
+    Effect.map((state) =>
+      (state.transcript ?? []).filter((entry) => entry.id.startsWith("forgotten:")),
+    ),
+  );
+
+it.effect("a forgotten thread gets one visible line in the Global chat, without the model", () =>
+  Effect.gen(function* () {
+    const f = yield* forgottenFixture("2026-10-26T12:30:00.000Z");
+    yield* f.service.tick;
+    yield* TestClock.adjust("1 minute");
+    yield* f.service.tick;
+    const lines = yield* forgottenLines(f);
+    assert.lengthOf(lines, 1);
+    assert.deepEqual(lines[0], {
+      id: `forgotten:${targetId}:run-1`,
+      role: "system",
+      text: "Waiting on you: Private. Finished 1 h ago, no activity since.",
+      context: "Global",
+      createdAt: "2026-10-26T14:00:00.000Z",
+      links: [{ label: "Private", threadId: targetId, projectId: target.projectId }],
+    });
+    assert.deepEqual((yield* Ref.get(f.state)).forgottenReported, {
+      [targetId]: { runId: "run-1", at: Date.parse("2026-10-26T14:00:00Z") },
+    });
+    assert.isEmpty(yield* Ref.get(f.sends));
+  }),
+);
+
+it.effect("a thread with activity after its run, or still busy, is not forgotten", () =>
+  Effect.gen(function* () {
+    const completedAt = "2026-10-26T12:00:00.000Z";
+    const later = idleAt(Date.parse(completedAt) + 10 * 60_000);
+    for (const changes of [
+      { updatedAt: later },
+      { latestUserMessageAt: later },
+      { activeRunId: RunId.make("run-2") },
+      { latestRunId: RunId.make("run-2") },
+      { archivedAt: later },
+      { settledAt: later },
+      {
+        lineage: {
+          parentThreadId: ThreadId.make("parent"),
+          relationshipToParent: "subagent",
+          rootThreadId: ThreadId.make("parent"),
+        },
+      },
+    ] satisfies ReadonlyArray<Partial<OrchestrationV2ThreadShell>>) {
+      const f = yield* overviewFixture;
+      yield* setIdleRun(f, completedAt, "run-1", changes);
+      yield* f.service.tick;
+      assert.isEmpty(yield* forgottenLines(f), JSON.stringify(changes));
+    }
+  }),
+);
+
+it.effect(
+  "the first check posts only idle threads of the last three hours and records older ones",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* overviewFixture;
+      const otherId = ThreadId.make("older");
+      yield* Ref.update(f.shells, (all) => [
+        ...all.map((thread) =>
+          thread.id === targetId
+            ? {
+                ...thread,
+                latestRunId: RunId.make("run-1"),
+                updatedAt: idleAt(Date.parse("2026-10-26T12:30:00Z")),
+              }
+            : thread,
+        ),
+        {
+          ...target,
+          id: otherId,
+          title: "Old",
+          latestRunId: RunId.make("run-old"),
+          updatedAt: idleAt(Date.parse("2026-10-25T08:00:00Z")),
+        },
+      ]);
+      yield* Ref.set(f.idleThreadRuns, [
+        {
+          threadId: targetId,
+          runId: "run-1",
+          status: "failed",
+          completedAt: "2026-10-26T12:30:00.000Z",
+        },
+        {
+          threadId: otherId,
+          runId: "run-old",
+          status: "completed",
+          completedAt: "2026-10-25T08:00:00.000Z",
+        },
+      ]);
+      yield* f.service.tick;
+      assert.deepEqual(
+        (yield* forgottenLines(f)).map((line) => line.id),
+        [`forgotten:${targetId}:run-1`],
+      );
+      assert.deepEqual(
+        Object.keys((yield* Ref.get(f.state)).forgottenReported ?? {}).sort(),
+        [otherId, targetId].sort(),
+      );
+    }),
+);
+
+it.effect("a new idle run in a reported thread is reported again, at most once a minute", () =>
+  Effect.gen(function* () {
+    const f = yield* forgottenFixture("2026-10-26T12:30:00.000Z");
+    yield* f.service.tick;
+    yield* setIdleRun(f, "2026-10-26T12:50:00.000Z", "run-2");
+    yield* f.service.tick;
+    assert.lengthOf(yield* forgottenLines(f), 1);
+    yield* TestClock.adjust("1 minute");
+    yield* f.service.tick;
+    assert.deepEqual(
+      (yield* forgottenLines(f)).map((line) => line.id),
+      [`forgotten:${targetId}:run-1`, `forgotten:${targetId}:run-2`],
+    );
+  }),
+);
+
+const announceSnapshot = (item: Partial<Inbox.OverviewItem> = {}): Inbox.OverviewSnapshot => ({
+  source: "health",
+  context: "Global",
+  items: [
+    {
+      key: "release",
+      severity: "info",
+      title: "Release 2.0 is out",
+      body: "Line one\nLine two",
+      announce: true,
+      links: [{ label: "Notes", url: "https://example.com/notes" }],
+      ...item,
+    },
+  ],
+});
+const announcedLines = (f: Effect.Success<ReturnType<typeof fixture>>) =>
+  Ref.get(f.state).pipe(
+    Effect.map((state) =>
+      (state.transcript ?? []).filter((entry) => entry.id.startsWith("inbox:")),
+    ),
+  );
+
+it.effect("an announced inbox item is posted once and kept out of the heartbeat", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    yield* Ref.set(f.inboxSnapshots, [announceSnapshot()]);
+    yield* f.service.tick;
+    yield* TestClock.adjust("1 minute");
+    yield* f.service.tick;
+    const lines = yield* announcedLines(f);
+    assert.deepEqual(lines, [
+      {
+        id: "inbox:health:release",
+        role: "system",
+        text: "Release 2.0 is out\n\nLine one\nLine two",
+        context: "Global",
+        createdAt: "2026-10-26T14:00:00.000Z",
+        links: [
+          { label: "Notes", threadId: null, projectId: null, url: "https://example.com/notes" },
+        ],
+      },
+    ]);
+    const item = (yield* f.service.overview()).find((entry) => entry.key === "release");
+    assert.isDefined(item);
+    assert.equal(item!.deliveredRevision, item!.revision);
+    assert.notProperty(item!, "announce");
+    assert.isEmpty(
+      (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview"),
+    );
+  }),
+);
+
+it.effect("an announced inbox item waits for quiet hours to end", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    // 23:00 in Los Angeles.
+    yield* TestClock.setTime(Date.parse("2026-10-27T06:00:00Z"));
+    yield* Ref.set(f.inboxSnapshots, [announceSnapshot()]);
+    yield* f.service.tick;
+    assert.isEmpty(yield* announcedLines(f));
+    yield* TestClock.setTime(Date.parse("2026-10-27T14:05:00Z"));
+    yield* f.service.tick;
+    assert.deepEqual(
+      (yield* announcedLines(f)).map((line) => line.createdAt),
+      ["2026-10-27T14:05:00.000Z"],
+    );
   }),
 );
 

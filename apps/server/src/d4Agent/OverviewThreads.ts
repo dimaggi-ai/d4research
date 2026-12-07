@@ -16,6 +16,15 @@ const CompletedRun = Schema.Struct({
 });
 export type TerminalRun = typeof CompletedRun.Type;
 const decodeCompletedRuns = Schema.decodeUnknownEffect(Schema.Array(CompletedRun));
+// The latest run of a thread when it ended, whatever its duration, and nothing followed it.
+const IdleRun = Schema.Struct({
+  threadId: ThreadId,
+  runId: Schema.String,
+  status: Schema.Literals(["completed", "cancelled", "interrupted", "failed"]),
+  completedAt: IsoDateTime,
+});
+export type IdleRun = typeof IdleRun.Type;
+const decodeIdleRuns = Schema.decodeUnknownEffect(Schema.Array(IdleRun));
 
 export class OverviewThreadsError extends Schema.TaggedError<OverviewThreadsError>()(
   "OverviewThreadsError",
@@ -29,6 +38,10 @@ export class OverviewThreads extends Context.Service<
       ReadonlyArray<typeof CompletedRun.Type>,
       OverviewThreadsError
     >;
+    /** Latest runs that ended between seven days and `idleMs` ago, scheduled-task runs excluded. */
+    readonly readIdle: (
+      idleMs: number,
+    ) => Effect.Effect<ReadonlyArray<IdleRun>, OverviewThreadsError>;
   }
 >()("d4research/d4Agent/OverviewThreads") {}
 
@@ -58,7 +71,28 @@ const make = Effect.gen(function* () {
     },
     Effect.mapError((cause) => new OverviewThreadsError({ cause })),
   );
-  return OverviewThreads.of({ readCompleted });
+  const readIdle = Effect.fn("OverviewThreads.readIdle")(
+    function* (idleMs: number) {
+      const now = yield* Clock.currentTimeMillis;
+      const rows = yield* sql`
+        SELECT thread_id AS threadId, run_id AS runId, status, completed_at AS completedAt
+        FROM orchestration_v2_projection_runs AS ended
+        WHERE status IN ('completed', 'cancelled', 'interrupted', 'failed')
+          AND completed_at IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM orchestration_v2_projection_runs AS later
+            WHERE later.thread_id = ended.thread_id AND later.ordinal > ended.ordinal)
+          AND NOT EXISTS (SELECT 1 FROM orchestration_v2_projection_messages AS message
+            WHERE message.run_id = ended.run_id
+              AND json_extract(message.payload_json, '$.scheduledTaskId') IS NOT NULL)
+          AND unixepoch(completed_at, 'subsec') >= ${(now - 7 * 86_400_000) / 1000}
+          AND unixepoch(completed_at, 'subsec') <= ${(now - idleMs) / 1000}
+        ORDER BY unixepoch(completed_at, 'subsec') DESC, run_id ASC
+      `;
+      return yield* decodeIdleRuns(rows);
+    },
+    Effect.mapError((cause) => new OverviewThreadsError({ cause })),
+  );
+  return OverviewThreads.of({ readCompleted, readIdle });
 });
 
 export const layer = Layer.effect(OverviewThreads, make);

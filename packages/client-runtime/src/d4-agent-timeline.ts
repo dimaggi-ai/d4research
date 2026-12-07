@@ -40,6 +40,18 @@ export function withoutHeartbeatTrace(
   );
 }
 
+// The chat renders Markdown links as new-tab anchors; the server accepts only http(s) URLs.
+function externalLink(link: D4AgentTranscriptEntry["links"][number]): string[] {
+  if (link.url === undefined || !/^https?:\/\//i.test(link.url)) return [];
+  const label =
+    link.label
+      .replace(/[[\]\\\r\n]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || link.url;
+  const destination = /[()<>\s]/.test(link.url) ? `<${link.url.replace(/[<>]/g, "")}>` : link.url;
+  return [`[${label}](${destination})`];
+}
+
 export function appendNiaSystemNotices(
   allItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   transcript: ReadonlyArray<D4AgentTranscriptEntry>,
@@ -53,7 +65,7 @@ export function appendNiaSystemNotices(
     (entry) =>
       entry.role === "system" &&
       entry.context === context &&
-      /^(?:action-created|report|archived):/.test(entry.id),
+      /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
   );
   let result: OrchestrationV2ProjectedTurnItem[] | undefined;
   let nextPosition = items.reduce((next, row) => Math.max(next, row.position + 1), 0);
@@ -65,7 +77,7 @@ export function appendNiaSystemNotices(
     const at = DateTime.makeUnsafe(entry.createdAt);
     const links = entry.links.flatMap((link) =>
       link.threadId === null
-        ? []
+        ? externalLink(link)
         : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
     );
     const detail = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
@@ -124,9 +136,11 @@ function earlierRow(
   threadId: ThreadId,
 ): OrchestrationV2ProjectedTurnItem {
   const links = entry.links.flatMap((link) =>
-    link.threadId === null || entry.text.includes(link.threadId)
-      ? []
-      : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
+    link.threadId === null
+      ? externalLink(link)
+      : entry.text.includes(link.threadId)
+        ? []
+        : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
   );
   const text = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
   const key = `${environmentId}\u0000${threadId}\u0000${entry.id}`;

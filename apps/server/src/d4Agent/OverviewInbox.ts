@@ -1,4 +1,4 @@
-import type { D4BrainContext } from "@d4research/contracts";
+import { D4AgentLinkUrl, type D4BrainContext } from "@d4research/contracts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { sha256Hex } from "@d4research/shared/hash";
 import * as Context from "effect/Context";
@@ -13,15 +13,33 @@ const isoDate = Schema.String.check(
   Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/),
   Schema.makeFilter((value: string) => Number.isFinite(Date.parse(value))),
 );
+// An announced item is posted to the chat as written, so it may carry a longer body and links.
+const ANNOUNCE_BODY_LIMIT = 4000;
+const BODY_LIMIT = 500;
 export const OverviewItem = Schema.Struct({
   key: Schema.String.check(Schema.isMinLength(1)),
   severity: Schema.Literals(["info", "attention", "critical"]),
   title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
-  body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))),
+  body: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(ANNOUNCE_BODY_LIMIT))),
   recommendation: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(500))),
   ref: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(300))),
   expiresAt: Schema.optionalKey(isoDate),
-});
+  announce: Schema.optionalKey(Schema.Boolean),
+  links: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
+        url: D4AgentLinkUrl,
+      }),
+    ).check(Schema.isMaxLength(20)),
+  ),
+}).check(
+  Schema.makeFilter((item) =>
+    item.announce === true || item.body === undefined || item.body.length <= BODY_LIMIT
+      ? true
+      : `a body over ${BODY_LIMIT} characters needs announce`,
+  ),
+);
 export type OverviewItem = typeof OverviewItem.Type;
 const Snapshot = Schema.Struct({
   version: Schema.Literal(1),
@@ -38,12 +56,19 @@ export interface OverviewSnapshot {
 const maxBytes = 256 * 1024;
 const internalSources = new Set(["threads", "scheduled", "system", "cto"]);
 const clean = (value: string) => value.replace(/[\p{Cc}\p{Cf}]/gu, "").replace(/\[\[|\]\]/g, "");
+// An announced body becomes a chat line, so it keeps its line breaks.
+const cleanLines = (value: string) => value.split("\n").map(clean).join("\n");
 function sanitize(item: OverviewItem): OverviewItem {
   return {
     ...item,
     key: clean(item.key),
     title: clean(item.title),
-    ...(item.body === undefined ? {} : { body: clean(item.body) }),
+    ...(item.body === undefined
+      ? {}
+      : { body: item.announce === true ? cleanLines(item.body) : clean(item.body) }),
+    ...(item.links === undefined
+      ? {}
+      : { links: item.links.map((link) => ({ label: clean(link.label), url: link.url })) }),
     ...(item.recommendation === undefined ? {} : { recommendation: clean(item.recommendation) }),
     ...(item.ref === undefined ? {} : { ref: clean(item.ref) }),
   };

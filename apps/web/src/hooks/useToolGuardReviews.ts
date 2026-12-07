@@ -51,6 +51,24 @@ const EMPTY: ToolGuardReviewsState = {
   reviews: [],
 };
 
+// Kept outside the hook: React Compiler cannot lower a throw inside try/catch.
+async function fetchToolGuardReviews(signal: AbortSignal): Promise<ToolGuardReviewsState> {
+  const response = await fetch("/api/tool-guard/reviews", {
+    credentials: "include",
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new Error(`status ${response.status}`);
+  const payload = (await response.json()) as Omit<ToolGuardReviewsState, "state">;
+  return {
+    state: "ready",
+    available: payload.available === true,
+    partial: payload.partial === true,
+    summary: { ...EMPTY.summary, ...payload.summary },
+    reviews: Array.isArray(payload.reviews) ? payload.reviews : [],
+  };
+}
+
 export function useToolGuardReviews(): ToolGuardReviewsState {
   const [state, setState] = useState<ToolGuardReviewsState>(EMPTY);
 
@@ -59,20 +77,7 @@ export function useToolGuardReviews(): ToolGuardReviewsState {
     const controller = new AbortController();
     const load = async () => {
       try {
-        const response = await fetch("/api/tool-guard/reviews", {
-          credentials: "include",
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error(`status ${response.status}`);
-        const payload = (await response.json()) as Omit<ToolGuardReviewsState, "state">;
-        setState({
-          state: "ready",
-          available: payload.available === true,
-          partial: payload.partial === true,
-          summary: { ...EMPTY.summary, ...payload.summary },
-          reviews: Array.isArray(payload.reviews) ? payload.reviews : [],
-        });
+        setState(await fetchToolGuardReviews(controller.signal));
       } catch {
         if (controller.signal.aborted) return;
         setState({ ...EMPTY, state: "degraded" });

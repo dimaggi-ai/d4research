@@ -741,7 +741,8 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
             // shared guard switch that the managed Tool Guard plugin reads.
             ...guardEnvironment,
             // Pure mode loads no external plugin, the managed guard plugin included.
-            ...(guardEnvironment.T3RESEARCH_TOOL_GUARD_MODE ? { OPENCODE_PURE: "" } : {}),
+            // OpenCode rejects an empty OPENCODE_PURE at startup, so "off" is spelled out.
+            ...(guardEnvironment.T3RESEARCH_TOOL_GUARD_MODE ? { OPENCODE_PURE: "false" } : {}),
             OPENCODE_SERVER_PASSWORD: serverPassword,
             // The value is set explicitly (rather than relying on inheritance) because
             // `extendEnv` is false whenever `input.environment` is provided.

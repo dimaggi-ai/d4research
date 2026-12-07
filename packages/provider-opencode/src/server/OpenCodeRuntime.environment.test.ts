@@ -35,6 +35,8 @@ describe("startOpenCodeServerProcess", () => {
         binaryPath,
         [
           "#!/bin/sh",
+          // OpenCode 1.19 exits at startup unless a set OPENCODE_PURE is one of these booleans.
+          'case "${OPENCODE_PURE-unset}" in unset|true|yes|on|1|y|false|no|off|0|n) ;; *) exit 1 ;; esac',
           `printf %s "$OPENCODE_SERVER_PASSWORD" > "${receivedPath}"`,
           `printf '%s %s' "$T3RESEARCH_TOOL_GUARD_MODE" "$T3RESEARCH_TOOL_GUARD_BIN" > "${guardPath}"`,
           `printf %s "$OPENCODE_CONFIG_CONTENT" > "${configPath}"`,
@@ -84,7 +86,7 @@ describe("startOpenCodeServerProcess", () => {
         OPENCODE_PURE: "1",
       });
       // Pure mode would skip the managed plugin.
-      expect(yield* fs.readFileString(purePath)).toBe("");
+      expect(yield* fs.readFileString(purePath)).toBe("false");
       expect(JSON.parse(yield* fs.readFileString(configPath))).toEqual({
         plugin: ["user-plugin", "file:///guard/plugin.js"],
         model: "m",

@@ -64,8 +64,8 @@ The plugin directory alone does not reach every server: an OpenCode instance env
 its own `HOME` or `XDG_CONFIG_HOME`, and `--pure` (`OPENCODE_PURE`) skips external plugins. The OpenCode
 adapter therefore also lists the plugin's `file://` URL in the `plugin` array of
 `OPENCODE_CONFIG_CONTENT` (OpenCode loads a plugin listed there under any config home and
-deduplicates it against the directory copy) and sets `OPENCODE_PURE` to an empty string, which
-OpenCode reads as off. The user's own `plugin` entries in that variable are kept.
+deduplicates it against the directory copy) and sets `OPENCODE_PURE` to `false`. OpenCode
+accepts only boolean words for that variable and refuses to start when it is empty. The user's own `plugin` entries in that variable are kept.
 
 An unmanaged Tool Guard plugin counts as an external hook. OpenCode loads global plugins from
 `plugin/` or `plugins/` under `$XDG_CONFIG_HOME/opencode` or `~/.opencode`, and only files ending

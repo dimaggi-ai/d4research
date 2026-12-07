@@ -23,11 +23,16 @@ const makeRuntime = Effect.gen(function* () {
   const starts = yield* Ref.make(0);
   const closes = yield* Ref.make(0);
   const failNextStart = yield* Ref.make(false);
+  const guardModes = yield* Ref.make<ReadonlyArray<string | undefined>>([]);
   const started = yield* Deferred.make<void>();
   const closed = yield* Deferred.make<void>();
   const runtime: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
-    startOpenCodeServerProcess: () =>
+    startOpenCodeServerProcess: (input) =>
       Effect.gen(function* () {
+        yield* Ref.update(guardModes, (modes) => [
+          ...modes,
+          input.toolGuardEnvironment?.T3RESEARCH_TOOL_GUARD_MODE,
+        ]);
         if (yield* Ref.getAndSet(failNextStart, false)) {
           return yield* new OpenCodeRuntime.OpenCodeRuntimeError({
             operation: "startOpenCodeServerProcess",
@@ -55,7 +60,7 @@ const makeRuntime = Effect.gen(function* () {
     loadOpenCodeInventory: unusedRuntimeMethod,
     loadOpenCodeSkills: unusedRuntimeMethod,
   };
-  return { runtime, starts, closes, failNextStart, started, closed };
+  return { runtime, starts, closes, failNextStart, guardModes, started, closed };
 });
 
 it.effect("shares concurrent borrowers and closes after the idle TTL", () =>
@@ -238,6 +243,8 @@ it.effect("restarts an idle server when Tool Guard is toggled but keeps a busy o
         yield* Fiber.join(busy);
         expect(yield* url).toBe("http://127.0.0.1:3");
         expect(yield* Ref.get(testRuntime.starts)).toBe(3);
+        // Each server spawns with the guard snapshot its key was recorded from.
+        expect(yield* Ref.get(testRuntime.guardModes)).toEqual(["", "enforcement", ""]);
       }),
     ).pipe(
       Effect.provideService(OpenCodeRuntime.OpenCodeRuntime, testRuntime.runtime),

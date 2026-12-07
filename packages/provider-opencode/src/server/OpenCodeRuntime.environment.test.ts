@@ -21,7 +21,7 @@ describe("resolveOpenCodeServerPassword", () => {
 });
 
 describe("startOpenCodeServerProcess", () => {
-  it.effect("gives a started server a generated password and the shared Tool Guard switch", () =>
+  it.effect("gives a started server a generated password and only d4research's guard switch", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -42,33 +42,40 @@ describe("startOpenCodeServerProcess", () => {
       yield* fs.chmod(binaryPath, 0o755);
       setToolGuardRuntimeEnabled(true, "/guard/hook", "/guard/tg");
 
-      const server = yield* OpenCodeRuntime.OpenCodeRuntime.pipe(
-        Effect.flatMap((runtime) =>
-          runtime.startOpenCodeServerProcess({
-            binaryPath,
-            directory: tempDir,
-            port: 4096,
-            environment: { PATH: process.env.PATH, OPENCODE_SERVER_PASSWORD: "" },
-            verify: () => Effect.succeed("1.0.0"),
-          }),
-        ),
-        Effect.provide(
-          OpenCodeRuntime.layer.pipe(
-            Layer.provide(
-              Layer.succeed(
-                OpenCodeServerLedger.OpenCodeServerLedger,
-                OpenCodeServerLedger.OpenCodeServerLedger.of({
-                  track: () => Effect.succeed(Effect.void),
-                }),
+      const start = (environment: NodeJS.ProcessEnv) =>
+        OpenCodeRuntime.OpenCodeRuntime.pipe(
+          Effect.flatMap((runtime) =>
+            runtime.startOpenCodeServerProcess({
+              binaryPath,
+              directory: tempDir,
+              port: 4096,
+              environment: { PATH: process.env.PATH, ...environment },
+              verify: () => Effect.succeed("1.0.0"),
+            }),
+          ),
+          Effect.provide(
+            OpenCodeRuntime.layer.pipe(
+              Layer.provide(
+                Layer.succeed(
+                  OpenCodeServerLedger.OpenCodeServerLedger,
+                  OpenCodeServerLedger.OpenCodeServerLedger.of({
+                    track: () => Effect.succeed(Effect.void),
+                  }),
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
+      const server = yield* start({ OPENCODE_SERVER_PASSWORD: "" });
       expect(server.serverPassword).toMatch(/^[\w-]{43}$/);
       expect(yield* fs.readFileString(receivedPath)).toBe(server.serverPassword);
       expect(yield* fs.readFileString(guardPath)).toBe("enforcement /guard/tg");
+
+      // A switch inherited from the shell that started d4research must not turn the plugin on.
+      setToolGuardRuntimeEnabled(false);
+      yield* start({ T3RESEARCH_TOOL_GUARD_MODE: "enforcement", T3RESEARCH_TOOL_GUARD_BIN: "/x" });
+      expect(yield* fs.readFileString(guardPath)).toBe(" ");
     }).pipe(
       Effect.ensuring(Effect.sync(() => setToolGuardRuntimeEnabled(false))),
       Effect.provide(NodeServices.layer),

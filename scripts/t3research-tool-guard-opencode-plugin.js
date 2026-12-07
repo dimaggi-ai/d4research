@@ -21,14 +21,17 @@ const POLICIES = NodePath.join(ROOT, "profiles", SHADOW ? "local-coding-shadow" 
 const AUDIT = NodePath.join(ROOT, "audit", "decisions.jsonl");
 const SELF = NodeURL.fileURLToPath(import.meta.url);
 
-// Protect what the guard runs from: its policy, the managed install, this
-// plugin and its directory, and the provider hook configs the other wrappers use.
+// Protect what the guard runs from: its policy, the managed install, the tg
+// binary, the OpenCode config directories (a plugin or config written there runs
+// outside this check on the next start), and the other wrappers' hook configs.
 function protectedPaths() {
   const home = NodeOS.homedir();
   return [
     ROOT,
     SELF,
-    NodePath.dirname(SELF),
+    NodePath.dirname(NodePath.dirname(SELF)),
+    NodePath.join(home, ".opencode"),
+    ...(NodePath.isAbsolute(TG) ? [TG] : []),
     ...[
       ".claude/settings.json",
       ".claude/settings.local.json",

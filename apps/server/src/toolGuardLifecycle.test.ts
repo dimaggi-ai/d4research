@@ -282,23 +282,27 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
         const path = yield* Path.Path;
         const pluginDir = NodePath.join(home, ".config", "opencode", "plugin");
         const userPlugin = NodePath.join(pluginDir, "toolguard.mjs");
-        yield* Effect.promise(() =>
-          NodeFSP.mkdir(pluginDir, { recursive: true }).then(() =>
-            NodeFSP.writeFile(userPlugin, "// Tool Guard bridge\n"),
-          ),
-        );
+        // OpenCode also loads plugins/ and ~/.opencode.
+        const otherPlugin = NodePath.join(home, ".opencode", "plugins", "guard.js");
+        yield* Effect.promise(async () => {
+          await NodeFSP.mkdir(pluginDir, { recursive: true });
+          await NodeFSP.writeFile(userPlugin, "// Tool Guard bridge\n");
+          await NodeFSP.mkdir(NodePath.dirname(otherPlugin), { recursive: true });
+          await NodeFSP.writeFile(otherPlugin, 'run("/opt/bin/tg hook")\n');
+        });
 
         const install = yield* manageToolGuard("install");
         expect(install.ok).toBe(false);
         expect(install.message.toLowerCase()).toContain("external");
         const status = yield* readToolGuardStatus();
         expect(status.integration).toBe("external");
-        expect(status.externalHookConfigPaths).toEqual([userPlugin]);
+        expect(status.externalHookConfigPaths).toEqual([userPlugin, otherPlugin]);
 
         const replaced = yield* manageToolGuard("replace-external");
         expect(replaced.ok).toBe(true);
         expect(replaced.message).toContain(userPlugin);
-        expect(yield* Effect.promise(() => NodeFSP.readdir(pluginDir))).toEqual([
+        expect(replaced.message).toContain(otherPlugin);
+        expect((yield* Effect.promise(() => NodeFSP.readdir(pluginDir))).toSorted()).toEqual([
           "t3research-tool-guard.js",
           `toolguard.mjs${REPLACED_OPENCODE_PLUGIN_SUFFIX}`,
         ]);
@@ -310,6 +314,23 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
         const enabled = yield* manageToolGuard("enable");
         expect(enabled.message).toContain(`d4research did not write is at ${target}`);
         expect(yield* Effect.promise(() => NodeFSP.readFile(target, "utf8"))).toBe("");
+
+        // So are a directory and a link, even a link to a managed copy.
+        const managedCopy = NodePath.join(home, "managed-copy.js");
+        yield* Effect.promise(async () => {
+          await NodeFSP.rm(target);
+          await NodeFSP.mkdir(target);
+        });
+        expect((yield* manageToolGuard("enable")).message).toContain(
+          `d4research did not write is at ${target}`,
+        );
+        yield* Effect.promise(async () => {
+          await NodeFSP.rmdir(target);
+          await NodeFSP.writeFile(managedCopy, `// ${TOOL_GUARD_MANAGED_MARKER}\n`);
+          await NodeFSP.symlink(managedCopy, target);
+        });
+        expect((yield* manageToolGuard("disable")).ok).toBe(true);
+        expect(yield* Effect.promise(() => NodeFSP.readlink(target))).toBe(managedCopy);
       }).pipe(
         Effect.scoped,
         Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-ext-oc" })),
@@ -357,7 +378,7 @@ describe("managed OpenCode plugin", () => {
         | undefined;
       const run = before && (() => before({ tool: "bash" }, { args: { command: "ls" } }));
       const argv = async () => JSON.parse(await NodeFSP.readFile(argvLog, "utf8")) as string[];
-      return { exports: Object.keys(module), run, argv, pluginFile, integrationRoot };
+      return { exports: Object.keys(module), run, argv, pluginFile, integrationRoot, stub };
     } finally {
       if (saved.mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
       else process.env.T3RESEARCH_TOOL_GUARD_MODE = saved.mode;
@@ -386,7 +407,9 @@ describe("managed OpenCode plugin", () => {
     for (const protectedPath of [
       allowed.integrationRoot,
       allowed.pluginFile,
-      NodePath.dirname(allowed.pluginFile),
+      // The OpenCode config directory and the absolute tg binary.
+      NodePath.dirname(NodePath.dirname(allowed.pluginFile)),
+      allowed.stub,
     ]) {
       expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
     }

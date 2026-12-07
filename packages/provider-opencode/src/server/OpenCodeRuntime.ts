@@ -377,6 +377,8 @@ export class OpenCodeRuntime extends Context.Service<
       readonly directory: string;
       readonly serverPassword?: string;
       readonly environment?: NodeJS.ProcessEnv;
+      /** The guard switch a caller recorded for this server; read once at spawn when absent. */
+      readonly toolGuardEnvironment?: Readonly<Record<string, string>>;
       readonly port?: number;
       readonly hostname?: string;
       readonly timeoutMs?: number;
@@ -700,7 +702,7 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
             ...input.environment,
             // One server serves threads in several runtime modes, so it gets only the
             // shared guard switch that the managed Tool Guard plugin reads.
-            ...sharedToolGuardEnvironment(),
+            ...(input.toolGuardEnvironment ?? sharedToolGuardEnvironment()),
             OPENCODE_SERVER_PASSWORD: serverPassword,
             // The value is set explicitly (rather than relying on inheritance) because
             // `extendEnv` is false whenever `input.environment` is provided.

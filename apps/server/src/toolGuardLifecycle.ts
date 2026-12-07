@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as HostProcess from "@d4research/shared/HostProcess";
 
@@ -145,18 +146,31 @@ const OPENCODE_PLUGIN_EXTENSIONS = [".js", ".mjs", ".cjs", ".ts", ".mts"];
 // Replace-external renames rather than deletes a user's plugin, so it can be restored.
 export const REPLACED_OPENCODE_PLUGIN_SUFFIX = ".replaced-by-d4research";
 
-// OpenCode loads global plugins from $XDG_CONFIG_HOME/opencode/plugin.
-const opencodePluginDir = (
+const opencodeConfigDir = (
   home: string,
   environment: NodeJS.ProcessEnv,
   path: Pick<Path.Path, "join">,
-) => path.join(environment.XDG_CONFIG_HOME || path.join(home, ".config"), "opencode", "plugin");
+) => path.join(environment.XDG_CONFIG_HOME || path.join(home, ".config"), "opencode");
 
 export const opencodePluginTargetPath = (
   home: string,
   environment: NodeJS.ProcessEnv,
   path: Pick<Path.Path, "join">,
-) => path.join(opencodePluginDir(home, environment, path), "t3research-tool-guard.js");
+) => path.join(opencodeConfigDir(home, environment, path), "plugin", "t3research-tool-guard.js");
+
+// Every global directory OpenCode loads plugins from, so a user guard plugin in any of them
+// is found.
+const opencodePluginDirs = (
+  home: string,
+  environment: NodeJS.ProcessEnv,
+  path: Pick<Path.Path, "join">,
+) =>
+  [opencodeConfigDir(home, environment, path), path.join(home, ".opencode")].flatMap((base) => [
+    path.join(base, "plugin"),
+    path.join(base, "plugins"),
+  ]);
+
+const EXTERNAL_TOOL_GUARD_PATTERN = /tool[-_ ]?guard|tg-guard|[/\\]tg(?:\.exe)?\s+hook/iu;
 
 // The root is inserted as a JSON string so Windows separators stay valid JavaScript, and
 // through a function so `$` sequences in the path are not read as replacement patterns.
@@ -202,19 +216,23 @@ export const findExternalOpencodeGuardPlugins = Effect.fn("findExternalOpencodeG
     const environment = yield* HostProcess.Environment;
     const home = toolGuardHome(platform, environment);
     if (!home) return [];
-    const pluginDir = opencodePluginDir(home, environment, path);
-    const entries = yield* fileSystem
-      .readDirectory(pluginDir)
-      .pipe(Effect.orElseSucceed((): Array<string> => []));
     const found: Array<string> = [];
-    for (const entry of entries.toSorted()) {
-      if (!OPENCODE_PLUGIN_EXTENSIONS.some((extension) => entry.endsWith(extension))) continue;
-      const pluginPath = path.join(pluginDir, entry);
-      const content = yield* fileSystem
-        .readFileString(pluginPath)
-        .pipe(Effect.orElseSucceed(() => ""));
-      if (/tool[-_ ]?guard/iu.test(content) && !content.includes(TOOL_GUARD_MANAGED_MARKER)) {
-        found.push(pluginPath);
+    for (const pluginDir of opencodePluginDirs(home, environment, path)) {
+      const entries = yield* fileSystem
+        .readDirectory(pluginDir)
+        .pipe(Effect.orElseSucceed((): Array<string> => []));
+      for (const entry of entries.toSorted()) {
+        if (!OPENCODE_PLUGIN_EXTENSIONS.some((extension) => entry.endsWith(extension))) continue;
+        const pluginPath = path.join(pluginDir, entry);
+        const content = yield* fileSystem
+          .readFileString(pluginPath)
+          .pipe(Effect.orElseSucceed(() => ""));
+        if (
+          EXTERNAL_TOOL_GUARD_PATTERN.test(content) &&
+          !content.includes(TOOL_GUARD_MANAGED_MARKER)
+        ) {
+          found.push(pluginPath);
+        }
       }
     }
     return found;
@@ -303,6 +321,23 @@ const setManagedHooksEnabled = Effect.fn("setManagedHooksEnabled")(function* (
   );
 });
 
+// "absent" only when nothing is at the path. A symbolic link, a directory, or a file that
+// cannot be read reads as "" so it is treated as the user's and never written or removed.
+const readManagedOpencodePlugin = Effect.fn("readManagedOpencodePlugin")(function* (
+  target: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const isLink = yield* fileSystem.readLink(target).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  );
+  if (isLink) return "";
+  const info = yield* fileSystem.stat(target).pipe(Effect.option);
+  if (Option.isNone(info)) return "absent" as const;
+  if (info.value.type !== "File") return "";
+  return yield* fileSystem.readFileString(target).pipe(Effect.orElseSucceed(() => ""));
+});
+
 /**
  * OpenCode has no hook config to edit; its guard is a plugin file. The rendered
  * plugin carries the managed marker, so only files this lifecycle wrote are ever
@@ -334,14 +369,8 @@ const installManagedOpencodePlugin = Effect.fn("installManagedOpencodePlugin")(f
     return "This d4research build has no OpenCode Tool Guard plugin; OpenCode tool calls are not guarded.";
   }
   const target = opencodePluginTargetPath(home, environment, path);
-  const isLink = yield* fileSystem.readLink(target).pipe(
-    Effect.as(true),
-    Effect.orElseSucceed(() => false),
-  );
-  const existing = isLink
-    ? null
-    : yield* fileSystem.readFileString(target).pipe(Effect.orElseSucceed(() => null));
-  if (isLink || (existing !== null && !existing.includes(TOOL_GUARD_MANAGED_MARKER))) {
+  const existing = yield* readManagedOpencodePlugin(target);
+  if (existing !== "absent" && !existing.includes(TOOL_GUARD_MANAGED_MARKER)) {
     return `A file d4research did not write is at ${target}, so it was left in place; OpenCode tool calls are not guarded by d4research.`;
   }
   yield* fileSystem.makeDirectory(path.dirname(target), { recursive: true });
@@ -359,8 +388,10 @@ const removeManagedOpencodePlugin = Effect.fn("removeManagedOpencodePlugin")(fun
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const target = opencodePluginTargetPath(home, environment, path);
-  const existing = yield* fileSystem.readFileString(target).pipe(Effect.orElseSucceed(() => ""));
-  if (existing.includes(TOOL_GUARD_MANAGED_MARKER)) yield* fileSystem.remove(target);
+  const existing = yield* readManagedOpencodePlugin(target);
+  if (existing !== "absent" && existing.includes(TOOL_GUARD_MANAGED_MARKER)) {
+    yield* fileSystem.remove(target);
+  }
 });
 
 /**

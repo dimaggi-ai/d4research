@@ -6,9 +6,13 @@ import * as NodeURL from "node:url";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@d4research/shared/HostProcess";
-import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import {
+  sharedToolGuardEnvironment,
+  toolGuardEnvironment,
+} from "@d4research/shared/toolGuardRuntime";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "./config.ts";
@@ -264,6 +268,42 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
     ),
   );
 
+  it.effect("writes the OpenCode plugin before switching the guard on", () =>
+    Effect.gen(function* () {
+      const { home, environment } = yield* stageLifecycle("d2-tool-guard-order-");
+      const path = yield* Path.Path;
+      const target = opencodePluginTargetPath(home, environment, path);
+      expect((yield* manageToolGuard("install")).ok).toBe(true);
+      expect((yield* manageToolGuard("disable")).ok).toBe(true);
+      // OpenCode reads plugins only at server start, so a server started once the switch is
+      // on must already find the plugin.
+      const modesAtPluginWrite: Array<string | undefined> = [];
+      const enabled = yield* manageToolGuard("enable").pipe(
+        Effect.provideServiceEffect(
+          FileSystem.FileSystem,
+          Effect.map(FileSystem.FileSystem, (fileSystem) => ({
+            ...fileSystem,
+            writeFileString: (...args: Parameters<typeof fileSystem.writeFileString>) => {
+              if (args[0] === target) {
+                modesAtPluginWrite.push(sharedToolGuardEnvironment().T3RESEARCH_TOOL_GUARD_MODE);
+              }
+              return fileSystem.writeFileString(...args);
+            },
+          })),
+        ),
+      );
+      expect(enabled.ok).toBe(true);
+      expect(modesAtPluginWrite).toEqual([""]);
+      expect(sharedToolGuardEnvironment().T3RESEARCH_TOOL_GUARD_MODE).toBe("enforcement");
+      expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-order" })),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.Environment, { ...process.env }),
+    ),
+  );
+
   it.effect("renders the integration root as a JavaScript string, `$` sequences included", () =>
     Effect.sync(() => {
       for (const root of ["C:\\state\\tool-guard\\integration", "/tmp/a$$b$'c$&d/integration"]) {
@@ -343,7 +383,12 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
 // Runs the rendered managed plugin as OpenCode would, against a stand-in tg that records its
 // arguments and prints a fixed reply.
 describe("managed OpenCode plugin", () => {
-  const loadPlugin = async (mode: string | undefined, reply: string) => {
+  // binary "" is what d4research sends when it found no Core.
+  const loadPlugin = async (
+    mode: string | undefined,
+    reply: string,
+    binary: "stub" | "" = "stub",
+  ) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-oc-plugin-"));
     const argvLog = NodePath.join(root, "argv.json");
     const stub = NodePath.join(root, "tg.mjs");
@@ -365,10 +410,12 @@ describe("managed OpenCode plugin", () => {
     const saved = {
       mode: process.env.T3RESEARCH_TOOL_GUARD_MODE,
       bin: process.env.T3RESEARCH_TOOL_GUARD_BIN,
+      tgBin: process.env.TG_BIN,
     };
     if (mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
     else process.env.T3RESEARCH_TOOL_GUARD_MODE = mode;
-    process.env.T3RESEARCH_TOOL_GUARD_BIN = stub;
+    process.env.T3RESEARCH_TOOL_GUARD_BIN = binary === "stub" ? stub : "";
+    process.env.TG_BIN = stub;
     try {
       // The plugin reads its mode when OpenCode imports it.
       const module = await import(/* @vite-ignore */ NodeURL.pathToFileURL(pluginFile).href);
@@ -384,6 +431,8 @@ describe("managed OpenCode plugin", () => {
       else process.env.T3RESEARCH_TOOL_GUARD_MODE = saved.mode;
       if (saved.bin === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_BIN;
       else process.env.T3RESEARCH_TOOL_GUARD_BIN = saved.bin;
+      if (saved.tgBin === undefined) delete process.env.TG_BIN;
+      else process.env.TG_BIN = saved.tgBin;
     }
   };
   const verdict = (decision: string, reason = "policy says so") =>
@@ -407,8 +456,12 @@ describe("managed OpenCode plugin", () => {
     for (const protectedPath of [
       allowed.integrationRoot,
       allowed.pluginFile,
-      // The OpenCode config directory and the absolute tg binary.
+      // The OpenCode config directory, every project's OpenCode plugins and config, and the
+      // absolute tg binary.
       NodePath.dirname(NodePath.dirname(allowed.pluginFile)),
+      ...[".opencode", "opencode.json", "opencode.jsonc"].map((relative) =>
+        NodePath.join(NodePath.parse(allowed.pluginFile).root, "**", relative),
+      ),
       allowed.stub,
     ]) {
       expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
@@ -425,6 +478,13 @@ describe("managed OpenCode plugin", () => {
       const plugin = await loadPlugin("enforcement", reply);
       await expect(plugin.run!()).rejects.toThrow(message);
     }
+  });
+
+  it("never runs an inherited TG_BIN when d4research found no Core", async () => {
+    const plugin = await loadPlugin("enforcement", verdict("allow"), "");
+    // Only tg on PATH remains; this test's policy directory is empty, so it fails closed.
+    await expect(plugin.run!()).rejects.toThrow(/Tool Guard/);
+    await expect(plugin.argv()).rejects.toThrow();
   });
 
   it("records without blocking in shadow mode", async () => {

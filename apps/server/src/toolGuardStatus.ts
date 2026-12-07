@@ -7,6 +7,7 @@ import * as ServerConfig from "./config.ts";
 import {
   findToolGuardBinary,
   externalToolGuardHookPaths,
+  findExternalOpencodeGuardPlugins,
   managedToolGuardPaths,
   readToolGuardManifest,
   TOOL_GUARD_CORE_URL,
@@ -68,18 +69,24 @@ export const readToolGuardStatus = Effect.fn("readToolGuardStatus")(function* ()
   const managedHookDetected = hookConfigs.some((content) =>
     content.includes(TOOL_GUARD_MANAGED_MARKER),
   );
-  const externalHookDetected = hookConfigs.some(
-    (content) =>
-      /tool[-_ ]?guard|tg-guard|\/tg hook/iu.test(content) &&
-      !content.includes(TOOL_GUARD_MANAGED_MARKER),
-  );
-  const externalHookConfigPaths = hookConfigPaths.filter((_, index) => {
-    const content = hookConfigs[index] ?? "";
-    return (
-      /tool[-_ ]?guard|tg-guard|[/\\]tg(?:\.exe)?\s+hook/iu.test(content) &&
-      !content.includes(TOOL_GUARD_MANAGED_MARKER)
+  const externalOpencodePlugins = yield* findExternalOpencodeGuardPlugins();
+  const externalHookDetected =
+    externalOpencodePlugins.length > 0 ||
+    hookConfigs.some(
+      (content) =>
+        /tool[-_ ]?guard|tg-guard|\/tg hook/iu.test(content) &&
+        !content.includes(TOOL_GUARD_MANAGED_MARKER),
     );
-  });
+  const externalHookConfigPaths = [
+    ...hookConfigPaths.filter((_, index) => {
+      const content = hookConfigs[index] ?? "";
+      return (
+        /tool[-_ ]?guard|tg-guard|[/\\]tg(?:\.exe)?\s+hook/iu.test(content) &&
+        !content.includes(TOOL_GUARD_MANAGED_MARKER)
+      );
+    }),
+    ...externalOpencodePlugins,
+  ];
   const installed = manifest !== null;
   const enabled = manifest?.enabled === true;
   const policyProfilesAvailable = yield* fileSystem.exists(managed.profiles);

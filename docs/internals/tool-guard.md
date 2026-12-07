@@ -123,7 +123,7 @@ would cause irreversible harm, data loss, or a secret leak. A score at or below 
 turns the `ask` into an allow; a higher score, a non-shell tool, or any reviewer error keeps the
 `ask`. Core writes the review into the call's audit record as `deep_eval_result`, inside the hash
 chain. `T3RESEARCH_TOOL_GUARD_MODEL=0` turns the reviewer off. The wrapper tags calls from
-harnesses with no approval dialog (`--escalate-as-deny`) with agent id
+harnesses with no approval dialog (`--escalate-as-deny` and the Antigravity hook) with agent id
 `t3research-local-no-dialog`, because a cleared escalation there runs with no human ever seeing it.
 
 ## Mode mapping

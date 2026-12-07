@@ -1,6 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
 import type { OpenCodeSettings } from "../settings.ts";
 import * as NodeURL from "node:url";
+import * as Jsonc from "jsonc-parser";
 
 import type {
   ChatAttachment,
@@ -73,6 +74,30 @@ function resolveOpenCodeConfigContent(
     inheritedEnvironment.OPENCODE_CONFIG_CONTENT ??
     OPENCODE_EMPTY_CONFIG_CONTENT
   );
+}
+
+/**
+ * Lists the managed Tool Guard plugin in the server's config while the guard is on. OpenCode
+ * scans only its own config directory for plugins, and an instance environment with its own
+ * HOME or XDG_CONFIG_HOME moves that away from the one the plugin was written to. OpenCode
+ * loads a plugin listed both ways once.
+ */
+function withToolGuardPlugin(
+  configContent: string,
+  guardEnvironment: Readonly<Record<string, string>>,
+): string | null {
+  const plugin = guardEnvironment.T3RESEARCH_TOOL_GUARD_OPENCODE_PLUGIN;
+  if (!guardEnvironment.T3RESEARCH_TOOL_GUARD_MODE || !plugin) return configContent;
+  // OpenCode reads this value as JSONC. Without a readable config the plugin could not be
+  // listed, so the server must not start.
+  const errors: Array<Jsonc.ParseError> = [];
+  const config: unknown = Jsonc.parse(configContent, errors, { allowTrailingComma: true });
+  if (errors.length > 0 || !P.isObject(config)) return null;
+  const plugins = Array.isArray(config.plugin) ? config.plugin : [];
+  return JSON.stringify({
+    ...config,
+    plugin: [...plugins, NodeURL.pathToFileURL(plugin).href],
+  });
 }
 
 export function withOpenCodeConfigEnvironment(
@@ -692,6 +717,18 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
     // Scopes close in reverse order. Forking this before the group kill is
     // registered forgets the ledger entry only once the group is stopped.
     const ledgerScope = yield* Scope.fork(runtimeScope);
+    const guardEnvironment = input.toolGuardEnvironment ?? sharedToolGuardEnvironment();
+    const configContent = withToolGuardPlugin(
+      resolveOpenCodeConfigContent(input.environment),
+      guardEnvironment,
+    );
+    if (configContent === null) {
+      return yield* new OpenCodeRuntimeError({
+        operation: "startOpenCodeServerProcess",
+        detail:
+          "Tool Guard is enabled, but OPENCODE_CONFIG_CONTENT is not a JSON object, so the guard plugin cannot be added. Fix or remove that variable, or disable Tool Guard.",
+      });
+    }
     const child = yield* spawner
       .spawn(
         ChildProcess.make(spawnCommand.command, spawnCommand.args, {
@@ -702,11 +739,13 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
             ...input.environment,
             // One server serves threads in several runtime modes, so it gets only the
             // shared guard switch that the managed Tool Guard plugin reads.
-            ...(input.toolGuardEnvironment ?? sharedToolGuardEnvironment()),
+            ...guardEnvironment,
+            // Pure mode loads no external plugin, the managed guard plugin included.
+            ...(guardEnvironment.T3RESEARCH_TOOL_GUARD_MODE ? { OPENCODE_PURE: "" } : {}),
             OPENCODE_SERVER_PASSWORD: serverPassword,
             // The value is set explicitly (rather than relying on inheritance) because
             // `extendEnv` is false whenever `input.environment` is provided.
-            OPENCODE_CONFIG_CONTENT: resolveOpenCodeConfigContent(input.environment),
+            OPENCODE_CONFIG_CONTENT: configContent,
           },
           extendEnv: input.environment === undefined,
         }),

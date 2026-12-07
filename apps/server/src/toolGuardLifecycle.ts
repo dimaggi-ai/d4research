@@ -5,7 +5,9 @@ import * as DateTime from "effect/DateTime";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Semaphore from "effect/Semaphore";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import { parse as parseJsonc } from "jsonc-parser";
 
 import * as ServerConfig from "./config.ts";
 import { withCodexAppServerClient } from "./provider/CodexProvider.ts";
@@ -127,12 +129,96 @@ const isExternalToolGuardEntry = (entry: unknown) => {
   );
 };
 
+export interface ReplacedToolGuardHook {
+  readonly config: string;
+  readonly event: string;
+  /** The matcher group as it was. */
+  readonly entry: unknown;
+  /** What replace-external left of the group, or null when it removed the whole group. */
+  readonly remaining: unknown;
+}
+
+export interface ReplacedOpencodePlugin {
+  readonly original: string;
+  readonly backup: string;
+}
+
+/** What replace-external moved aside, so uninstall can put it back. */
+export interface ReplacedToolGuardIntegrations {
+  readonly hooks: ReadonlyArray<ReplacedToolGuardHook>;
+  readonly plugins: ReadonlyArray<ReplacedOpencodePlugin>;
+}
+
+// A matcher group can hold unrelated hooks beside a guard hook, so only the guard hooks go.
+const withoutExternalToolGuardHooks = (entry: unknown): unknown => {
+  if (!isExternalToolGuardEntry(entry)) return entry;
+  const group = objectValue(entry);
+  if (!Array.isArray(group.hooks)) return null;
+  const hooks = group.hooks.filter((hook) => !isExternalToolGuardEntry(hook));
+  return hooks.length > 0 && !isExternalToolGuardEntry({ ...group, hooks })
+    ? { ...group, hooks }
+    : null;
+};
+
+export function externalToolGuardHookEntries(config: unknown) {
+  return Object.entries(objectValue(objectValue(config).hooks)).flatMap(([event, entries]) =>
+    Array.isArray(entries)
+      ? entries
+          .filter(isExternalToolGuardEntry)
+          .map((entry) => ({ event, entry, remaining: withoutExternalToolGuardHooks(entry) }))
+      : [],
+  );
+}
+
+// The guard hooks of a group on their own, for a group the user changed after the replace.
+const toolGuardHooksOnly = (entry: unknown): unknown => {
+  const group = objectValue(entry);
+  return Array.isArray(group.hooks)
+    ? { ...group, hooks: group.hooks.filter(isExternalToolGuardEntry) }
+    : entry;
+};
+
+/**
+ * Puts groups back as they were, so a repeated restore is harmless. A group the user edited
+ * since the replace keeps the edit and gets its guard hooks back as a separate group.
+ */
+export function restoreToolGuardHooks(
+  config: unknown,
+  restored: ReadonlyArray<Omit<ReplacedToolGuardHook, "config">>,
+): JsonObject {
+  const root = { ...objectValue(config) };
+  const hooks = { ...objectValue(root.hooks) };
+  // Identical groups are restored once each, so a count, not a lookup, decides what is missing.
+  const needed = new Map<string, number>();
+  for (const { event, entry, remaining } of restored) {
+    const current: Array<unknown> = Array.isArray(hooks[event]) ? [...hooks[event]] : [];
+    const forms = new Set([JSON.stringify(entry), JSON.stringify(toolGuardHooksOnly(entry))]);
+    const key = `${event}\u0000${JSON.stringify(entry)}`;
+    const count = (needed.get(key) ?? 0) + 1;
+    needed.set(key, count);
+    const present = current.filter((candidate) => forms.has(JSON.stringify(candidate))).length;
+    if (present < count) {
+      const left =
+        remaining === null
+          ? -1
+          : current.findIndex(
+              (candidate) => JSON.stringify(candidate) === JSON.stringify(remaining),
+            );
+      if (left !== -1) current[left] = entry;
+      else current.push(remaining === null ? entry : toolGuardHooksOnly(entry));
+    }
+    hooks[event] = current;
+  }
+  if (Object.keys(hooks).length > 0) root.hooks = hooks;
+  return root;
+}
+
 export function removeExternalToolGuardHooks(config: unknown): JsonObject {
   const root = { ...objectValue(config) };
   const hooks = { ...objectValue(root.hooks) };
   for (const [event, entries] of Object.entries(hooks)) {
     if (!Array.isArray(entries)) continue;
-    const remaining = entries.filter((entry) => !isExternalToolGuardEntry(entry));
+    const remaining = entries.map(withoutExternalToolGuardHooks).filter((entry) => entry !== null);
     if (remaining.length === 0) delete hooks[event];
     else hooks[event] = remaining;
   }
@@ -142,9 +228,12 @@ export function removeExternalToolGuardHooks(config: unknown): JsonObject {
 }
 
 const OPENCODE_PLUGIN_TEMPLATE = "t3research-tool-guard-opencode-plugin.js";
-const OPENCODE_PLUGIN_EXTENSIONS = [".js", ".mjs", ".cjs", ".ts", ".mts"];
+// OpenCode loads `{plugin,plugins}/*.{ts,js}` from each config directory and nothing else.
+const OPENCODE_PLUGIN_EXTENSIONS = [".js", ".ts"];
+const OPENCODE_GLOBAL_CONFIG_FILES = ["config.json", "opencode.json", "opencode.jsonc"];
 // Replace-external renames rather than deletes a user's plugin, so it can be restored.
 export const REPLACED_OPENCODE_PLUGIN_SUFFIX = ".replaced-by-d4research";
+const REPLACED_HOOKS_SUFFIX = ".tool-guard-hooks.json";
 
 const opencodeConfigDir = (
   home: string,
@@ -190,11 +279,26 @@ const readJson = Effect.fn("readToolGuardJson")(function* (filePath: string) {
 
 const encodeJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown, { space: 2 }));
 
+/**
+ * A crash or full disk mid-write must not truncate a provider config or the manifest, so the
+ * value is written beside the target and renamed over it. The real path is replaced, so a
+ * symlinked config stays a symlink, and the old file's mode is kept. A rename would also replace
+ * a file the user made read-only, so such a file is refused as a direct write would be.
+ */
 const writeJson = Effect.fn("writeToolGuardJson")(function* (filePath: string, value: JsonObject) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   yield* fileSystem.makeDirectory(path.dirname(filePath), { recursive: true });
-  yield* fileSystem.writeFileString(filePath, `${yield* encodeJson(value)}\n`);
+  const target = yield* fileSystem.realPath(filePath).pipe(Effect.orElseSucceed(() => filePath));
+  const mode = yield* fileSystem.stat(target).pipe(
+    Effect.map((info) => info.mode & 0o777),
+    Effect.orElseSucceed(() => null),
+  );
+  if (mode !== null) yield* fileSystem.access(target, { writable: true });
+  const staged = `${target}.tool-guard.new`;
+  yield* fileSystem.writeFileString(staged, `${yield* encodeJson(value)}\n`);
+  if (mode !== null) yield* fileSystem.chmod(staged, mode);
+  yield* fileSystem.rename(staged, target);
 });
 
 const providerHookPaths = (home: string, path: Pick<Path.Path, "join">) => [
@@ -239,6 +343,42 @@ export const findExternalOpencodeGuardPlugins = Effect.fn("findExternalOpencodeG
   },
 );
 
+/**
+ * Global OpenCode configs whose `plugin` list names a Tool Guard plugin. The list may hold
+ * comments, so these files are only read: replace-external leaves them for the user to edit.
+ */
+export const findExternalOpencodeGuardConfigs = Effect.fn("findExternalOpencodeGuardConfigs")(
+  function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const platform = yield* HostProcess.Platform;
+    const environment = yield* HostProcess.Environment;
+    const home = toolGuardHome(platform, environment);
+    if (!home) return [];
+    const found: Array<string> = [];
+    const configPaths = [
+      opencodeConfigDir(home, environment, path),
+      path.join(home, ".opencode"),
+    ].flatMap((base) => OPENCODE_GLOBAL_CONFIG_FILES.map((name) => path.join(base, name)));
+    for (const configPath of configPaths) {
+      const content = yield* fileSystem
+        .readFileString(configPath)
+        .pipe(Effect.orElseSucceed(() => ""));
+      if (!content) continue;
+      const plugins: unknown = objectValue(parseJsonc(content)).plugin;
+      const entries = Array.isArray(plugins) ? plugins : [];
+      if (
+        entries.some(
+          (entry) => typeof entry === "string" && EXTERNAL_TOOL_GUARD_PATTERN.test(entry),
+        )
+      ) {
+        found.push(configPath);
+      }
+    }
+    return found;
+  },
+);
+
 const hasExternalToolGuardHook = Effect.fn("hasExternalToolGuardHook")(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -247,6 +387,7 @@ const hasExternalToolGuardHook = Effect.fn("hasExternalToolGuardHook")(function*
   const home = toolGuardHome(platform, environment);
   if (!home) return false;
   if ((yield* findExternalOpencodeGuardPlugins()).length > 0) return true;
+  if ((yield* findExternalOpencodeGuardConfigs()).length > 0) return true;
   const contents = yield* Effect.forEach(externalToolGuardHookPaths(home, path), (configPath) =>
     fileSystem.readFileString(configPath).pipe(Effect.orElseSucceed(() => "")),
   );
@@ -257,38 +398,127 @@ const hasExternalToolGuardHook = Effect.fn("hasExternalToolGuardHook")(function*
   );
 });
 
+/**
+ * Each change is written to the manifest before it is made, so a crash leaves a record
+ * that uninstall can restore from; restoring a change that never happened is a no-op. A
+ * failure puts back what was already changed.
+ */
 const removeExternalToolGuardHooksFromConfigs = Effect.fn(
   "removeExternalToolGuardHooksFromConfigs",
-)(function* () {
+)(function* (
+  manifestPath: string,
+  manifestFor: (replaced: ReplacedToolGuardIntegrations) => JsonObject,
+) {
+  const record = (replaced: ReplacedToolGuardIntegrations) =>
+    writeJson(manifestPath, manifestFor(replaced));
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = toolGuardHome(platform, environment);
-  if (!home) return null;
-  yield* Effect.forEach(
-    externalToolGuardHookPaths(home, path),
-    (configPath) =>
-      Effect.gen(function* () {
-        if (!(yield* fileSystem.exists(configPath))) return;
-        const current = yield* readJson(configPath);
-        const next = removeExternalToolGuardHooks(current);
-        const encode = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
-        if ((yield* encode(current)) !== (yield* encode(next))) yield* writeJson(configPath, next);
-      }),
-    { discard: true },
-  );
-  const plugins = yield* findExternalOpencodeGuardPlugins();
-  yield* Effect.forEach(
-    plugins,
-    (pluginPath) =>
-      fileSystem.rename(pluginPath, `${pluginPath}${REPLACED_OPENCODE_PLUGIN_SUFFIX}`),
-    { discard: true },
-  );
-  return plugins.length > 0
-    ? `External OpenCode Tool Guard plugins were renamed with the ${REPLACED_OPENCODE_PLUGIN_SUFFIX} suffix: ${plugins.join(", ")}.`
-    : null;
+  const replaced: { hooks: Array<ReplacedToolGuardHook>; plugins: Array<ReplacedOpencodePlugin> } =
+    { hooks: [], plugins: [] };
+  if (!home) return { replaced, warning: null };
+  yield* Effect.gen(function* () {
+    // Plugins first: a rename is the change most likely to fail and the cheapest to undo.
+    for (const original of yield* findExternalOpencodeGuardPlugins()) {
+      // A backup from an earlier replace is kept, so a second replace takes the next free name.
+      let backup = `${original}${REPLACED_OPENCODE_PLUGIN_SUFFIX}`;
+      for (let index = 2; yield* fileSystem.exists(backup); index += 1) {
+        backup = `${original}${REPLACED_OPENCODE_PLUGIN_SUFFIX}.${index}`;
+      }
+      replaced.plugins.push({ original, backup });
+      yield* record(replaced);
+      yield* fileSystem.rename(original, backup);
+    }
+    for (const configPath of externalToolGuardHookPaths(home, path)) {
+      if (!(yield* fileSystem.exists(configPath))) continue;
+      const current = yield* readJson(configPath);
+      const removed = externalToolGuardHookEntries(current);
+      if (removed.length === 0) continue;
+      replaced.hooks.push(...removed.map((hook) => ({ config: configPath, ...hook })));
+      yield* record(replaced);
+      yield* writeJson(configPath, removeExternalToolGuardHooks(current));
+    }
+  }).pipe(Effect.onError(() => restoreReplacedToolGuardIntegrations(replaced).pipe(Effect.ignore)));
+  const configs = yield* findExternalOpencodeGuardConfigs();
+  const renamed =
+    replaced.plugins.length > 0
+      ? `External OpenCode Tool Guard plugins were renamed with the ${REPLACED_OPENCODE_PLUGIN_SUFFIX} suffix and are restored on uninstall: ${replaced.plugins.map((plugin) => plugin.original).join(", ")}.`
+      : null;
+  const listed =
+    configs.length > 0
+      ? `Remove the Tool Guard plugin from the plugin list in ${configs.join(", ")}; until then OpenCode tool calls are checked twice.`
+      : null;
+  return { replaced, warning: renamed && listed ? `${renamed} ${listed}` : (renamed ?? listed) };
 });
+
+/**
+ * Puts back what replace-external moved aside. A plugin whose original path is taken again
+ * keeps its backup and is reported, so nothing the user wrote since is overwritten.
+ */
+const restoreReplacedToolGuardIntegrations = Effect.fn("restoreReplacedToolGuardIntegrations")(
+  function* (replaced: ReplacedToolGuardIntegrations) {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const configs = new Set(replaced.hooks.map((hook) => hook.config));
+    const kept: Array<string> = [];
+    // Hooks that are neither back in their config nor saved beside it exist only in the manifest.
+    const unrestored: Array<ReplacedToolGuardHook> = [];
+    for (const configPath of configs) {
+      const hooks = replaced.hooks.filter((hook) => hook.config === configPath);
+      yield* Effect.gen(function* () {
+        const current = yield* readJson(configPath);
+        yield* writeJson(configPath, restoreToolGuardHooks(current, hooks));
+      }).pipe(
+        // Uninstall deletes the manifest, so the hooks are saved beside the config instead.
+        Effect.catchCause(() =>
+          Effect.gen(function* () {
+            const saved = `${configPath}${REPLACED_HOOKS_SUFFIX}`;
+            yield* writeJson(saved, { hooks: hooks.map(({ event, entry }) => ({ event, entry })) });
+            kept.push(`${configPath} (its Tool Guard hooks are saved in ${saved})`);
+          }).pipe(
+            Effect.catchCause(() =>
+              Effect.sync(() => {
+                kept.push(configPath);
+                unrestored.push(...hooks);
+              }),
+            ),
+          ),
+        ),
+      );
+    }
+    for (const plugin of replaced.plugins) {
+      if (!(yield* fileSystem.exists(plugin.backup))) continue;
+      if (yield* fileSystem.exists(plugin.original)) kept.push(plugin.backup);
+      else {
+        yield* fileSystem
+          .rename(plugin.backup, plugin.original)
+          .pipe(Effect.catchCause(() => Effect.sync(() => kept.push(plugin.backup))));
+      }
+    }
+    return {
+      warning:
+        kept.length > 0
+          ? `These were not restored because the file is unreadable or the original path is in use: ${kept.join(", ")}.`
+          : null,
+      unrestored,
+    };
+  },
+);
+
+const decodeReplacedIntegrations = Schema.decodeUnknownOption(
+  Schema.Struct({
+    hooks: Schema.Array(
+      Schema.Struct({
+        config: Schema.String,
+        event: Schema.String,
+        entry: Schema.Unknown,
+        remaining: Schema.Unknown,
+      }),
+    ),
+    plugins: Schema.Array(Schema.Struct({ original: Schema.String, backup: Schema.String })),
+  }),
+);
 
 const setManagedHooksEnabled = Effect.fn("setManagedHooksEnabled")(function* (
   enabled: boolean,
@@ -316,7 +546,11 @@ const setManagedHooksEnabled = Effect.fn("setManagedHooksEnabled")(function* (
           ? addManagedHook(current, providerHookCommand)
           : removeManagedHook(current);
         yield* writeJson(configPath, next);
-      }),
+      }).pipe(
+        // Turning off must not fail on a config the user broke. The hook it may still hold
+        // allows everything once the runtime is off.
+        enabled ? Effect.asVoid : Effect.catchCause(() => Effect.void),
+      ),
     { discard: true },
   );
 });
@@ -339,10 +573,9 @@ const readManagedOpencodePlugin = Effect.fn("readManagedOpencodePlugin")(functio
 });
 
 /**
- * OpenCode has no hook config to edit; its guard is a plugin file. The rendered
- * plugin carries the managed marker, so only files this lifecycle wrote are ever
- * replaced or removed. Anything else at the target path, including an empty file
- * or a symbolic link, is left alone and reported. Returns a warning or null.
+ * The rendered plugin carries the managed marker, so only files this lifecycle wrote are
+ * replaced or removed. Anything else at the target path, including an empty file or a
+ * symbolic link, is left alone and reported.
  */
 const installManagedOpencodePlugin = Effect.fn("installManagedOpencodePlugin")(function* (
   managed: ToolGuardManagedPaths,
@@ -352,7 +585,7 @@ const installManagedOpencodePlugin = Effect.fn("installManagedOpencodePlugin")(f
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = toolGuardHome(platform, environment);
-  if (!home) return null;
+  if (!home) return { plugin: null, warning: null };
   // This build's template first, so an upgrade re-renders the plugin; then the copy an
   // earlier install staged.
   const resources = yield* resolveResources();
@@ -366,19 +599,33 @@ const installManagedOpencodePlugin = Effect.fn("installManagedOpencodePlugin")(f
     if (template) break;
   }
   if (!template) {
-    return "This d4research build has no OpenCode Tool Guard plugin; OpenCode tool calls are not guarded.";
+    return {
+      plugin: null,
+      warning:
+        "This d4research build has no OpenCode Tool Guard plugin; OpenCode tool calls are not guarded.",
+    };
   }
   const target = opencodePluginTargetPath(home, environment, path);
   const existing = yield* readManagedOpencodePlugin(target);
   if (existing !== "absent" && !existing.includes(TOOL_GUARD_MANAGED_MARKER)) {
-    return `A file d4research did not write is at ${target}, so it was left in place; OpenCode tool calls are not guarded by d4research.`;
+    return {
+      plugin: null,
+      warning: `A file d4research did not write is at ${target}, so it was left in place; OpenCode tool calls are not guarded by d4research.`,
+    };
   }
   yield* fileSystem.makeDirectory(path.dirname(target), { recursive: true });
   yield* fileSystem.writeFileString(target, renderOpencodePlugin(template, managed.root));
-  const external = yield* findExternalOpencodeGuardPlugins();
-  return external.length > 0
-    ? `Other OpenCode Tool Guard plugins also run, so OpenCode tool calls are checked twice: ${external.join(", ")}.`
-    : null;
+  const external = [
+    ...(yield* findExternalOpencodeGuardPlugins()),
+    ...(yield* findExternalOpencodeGuardConfigs()),
+  ];
+  return {
+    plugin: target,
+    warning:
+      external.length > 0
+        ? `Other OpenCode Tool Guard plugins also run, so OpenCode tool calls are checked twice: ${external.join(", ")}.`
+        : null,
+  };
 });
 
 const removeManagedOpencodePlugin = Effect.fn("removeManagedOpencodePlugin")(function* (
@@ -453,27 +700,44 @@ const validateProviderHookConfigs = Effect.fn("validateProviderHookConfigs")(fun
   yield* Effect.forEach(externalToolGuardHookPaths(home, path), readJson, { discard: true });
 });
 
-export const findToolGuardBinary = Effect.fn("findToolGuardBinary")(function* () {
+/** The wrapper denies every call when Core cannot run, so only a runnable file counts. */
+export const isRunnableToolGuardCore = Effect.fn("isRunnableToolGuardCore")(function* (
+  candidate: string,
+) {
   const fileSystem = yield* FileSystem.FileSystem;
+  const platform = yield* HostProcess.Platform;
+  const info = yield* fileSystem.stat(candidate).pipe(Effect.option);
+  if (Option.isNone(info) || info.value.type !== "File") return false;
+  return platform === "win32" || (info.value.mode & 0o111) !== 0;
+});
+
+/** The `tg` a wrapper runs when no Core path is pinned. */
+export const toolGuardCorePathCandidates = Effect.fn("toolGuardCorePathCandidates")(function* () {
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const environment = yield* HostProcess.Environment;
+  const binaryName = platform === "win32" ? "tg.exe" : "tg";
+  return (environment.PATH ?? "")
+    .split(platform === "win32" ? ";" : ":")
+    .map((entry) => entry.trim().replace(/^"|"$/g, ""))
+    .filter(Boolean)
+    .map((entry) => path.join(entry, binaryName));
+});
+
+export const findToolGuardBinary = Effect.fn("findToolGuardBinary")(function* () {
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = toolGuardHome(platform, environment);
   const binaryName = platform === "win32" ? "tg.exe" : "tg";
-  const pathSeparator = platform === "win32" ? ";" : ":";
-  const pathCandidates = (environment.PATH ?? "")
-    .split(pathSeparator)
-    .map((entry) => entry.trim().replace(/^"|"$/g, ""))
-    .filter(Boolean)
-    .map((entry) => path.join(entry, binaryName));
   const candidates = [
     environment.T3RESEARCH_TOOL_GUARD_BIN,
-    ...pathCandidates,
+    ...(yield* toolGuardCorePathCandidates()),
     home ? path.join(home, "workspace", "github", "tool-guard-core", "bin", binaryName) : undefined,
     home ? path.join(home, "tools", "tg-guard", binaryName) : undefined,
   ].filter((candidate): candidate is string => Boolean(candidate));
   for (const candidate of candidates) {
-    if (yield* fileSystem.exists(candidate)) return candidate;
+    if (yield* isRunnableToolGuardCore(candidate)) return candidate;
   }
   return null;
 });
@@ -507,12 +771,17 @@ const resolveResources = Effect.fn("resolveToolGuardResources")(function* () {
     }
   }
   let scripts: string | undefined;
-  const hookName = `t3research-tool-guard-hook${platform === "win32" ? ".ps1" : ""}`;
+  const suffix = platform === "win32" ? ".ps1" : "";
+  const required = [
+    `t3research-tool-guard-hook${suffix}`,
+    `t3research-tool-guard-agy-hook${suffix}`,
+    OPENCODE_PLUGIN_TEMPLATE,
+  ];
   for (const candidate of scriptsCandidates) {
-    if (
-      (yield* fileSystem.exists(path.join(candidate, hookName))) &&
-      (yield* fileSystem.exists(path.join(candidate, OPENCODE_PLUGIN_TEMPLATE)))
-    ) {
+    const present = yield* Effect.forEach(required, (name) =>
+      fileSystem.exists(path.join(candidate, name)),
+    );
+    if (present.every(Boolean)) {
       scripts = candidate;
       break;
     }
@@ -526,9 +795,14 @@ export const readToolGuardManifest = Effect.fn("readToolGuardManifest")(function
   const fileSystem = yield* FileSystem.FileSystem;
   if (!(yield* fileSystem.exists(manifestPath))) return null;
   const value = yield* readJson(manifestPath);
+  const replaced = Option.getOrUndefined(decodeReplacedIntegrations(value.replaced));
   return {
+    // Rewrites start from the stored value, so a record this build cannot decode is kept.
+    raw: value,
     enabled: value.enabled === true,
     installedAt: typeof value.installedAt === "string" ? value.installedAt : null,
+    replaced,
+    replacedUnreadable: value.replaced !== undefined && replaced === undefined,
   };
 });
 
@@ -541,32 +815,84 @@ export const readToolGuardManifest = Effect.fn("readToolGuardManifest")(function
 const enableToolGuardRuntime = Effect.fn("enableToolGuardRuntime")(function* (
   managed: ToolGuardManagedPaths,
 ) {
-  const opencodeWarning = yield* installManagedOpencodePlugin(managed).pipe(
+  const opencode = yield* installManagedOpencodePlugin(managed).pipe(
     Effect.catchCause((cause) =>
-      Effect.succeed(
-        `The OpenCode Tool Guard plugin could not be written, so OpenCode tool calls are not guarded: ${String(cause)}`,
-      ),
+      Effect.succeed({
+        plugin: null,
+        warning: `The OpenCode Tool Guard plugin could not be written, so OpenCode tool calls are not guarded: ${String(cause)}`,
+      }),
     ),
   );
   const binary = yield* findToolGuardBinary();
-  setToolGuardRuntimeEnabled(true, managed.hook, binary ?? undefined);
-  return opencodeWarning;
+  setToolGuardRuntimeEnabled(true, managed.hook, binary ?? undefined, opencode.plugin ?? undefined);
+  return opencode.warning;
 });
 
-export const initializeToolGuardRuntime = Effect.fn("initializeToolGuardRuntime")(function* () {
+/**
+ * Copies this build's wrappers into the managed install, and on install its profiles too.
+ * Startup and enable refresh only the wrappers, so a wrapper fix reaches an existing install
+ * while policy edits saved in the managed profiles survive. A changed script is written beside
+ * its target and renamed over it, because bash reads a running script from disk as it goes.
+ */
+const installToolGuardResources = Effect.fn("installToolGuardResources")(function* (
+  managed: ToolGuardManagedPaths,
+  copyProfiles: boolean,
+) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const config = yield* ServerConfig.ServerConfig;
   const platform = yield* HostProcess.Platform;
-  const managed = managedToolGuardPaths(config.stateDir, path, platform);
-  yield* fileSystem.remove(managed.legacyBinaryDir, { recursive: true, force: true });
-  const manifest = yield* readToolGuardManifest(managed.manifest);
-  if (manifest?.enabled === true) {
-    // Re-renders the plugin, so an upgraded server's plugin replaces the one an older build wrote.
-    const warning = yield* enableToolGuardRuntime(managed);
-    if (warning) yield* Effect.logWarning(warning);
-  } else setToolGuardRuntimeEnabled(false);
+  const resources = yield* resolveResources();
+  if (!resources.profiles || !resources.scripts) return false;
+  const suffix = platform === "win32" ? ".ps1" : "";
+  yield* fileSystem.makeDirectory(path.dirname(managed.hook), { recursive: true });
+  if (copyProfiles) {
+    yield* fileSystem.copy(resources.profiles, managed.profiles, { overwrite: true });
+  }
+  const scripts = [
+    [`t3research-tool-guard-hook${suffix}`, managed.hook],
+    [`t3research-tool-guard-agy-hook${suffix}`, managed.agyHook],
+    [OPENCODE_PLUGIN_TEMPLATE, managed.opencodePlugin],
+  ] as const;
+  for (const [name, target] of scripts) {
+    const content = yield* fileSystem.readFileString(path.join(resources.scripts, name));
+    const current = yield* fileSystem.readFileString(target).pipe(Effect.orElseSucceed(() => null));
+    if (current === content) continue;
+    const staged = `${target}.new`;
+    yield* fileSystem.writeFileString(staged, content);
+    if (platform !== "win32") yield* fileSystem.chmod(staged, 0o755);
+    yield* fileSystem.rename(staged, target);
+  }
+  return true;
 });
+
+export const initializeToolGuardRuntime = Effect.fn("initializeToolGuardRuntime")(
+  function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const config = yield* ServerConfig.ServerConfig;
+    const platform = yield* HostProcess.Platform;
+    const managed = managedToolGuardPaths(config.stateDir, path, platform);
+    yield* fileSystem.remove(managed.legacyBinaryDir, { recursive: true, force: true });
+    const manifest = yield* readToolGuardManifest(managed.manifest);
+    // A failed refresh keeps the installed wrappers; it must not leave an enabled guard off.
+    if (manifest) {
+      yield* installToolGuardResources(managed, false).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Tool Guard wrappers could not be refreshed", cause),
+        ),
+      );
+    }
+    if (manifest?.enabled === true) {
+      // Re-renders the plugin, so an upgraded server's plugin replaces the one an older build wrote.
+      const warning = yield* enableToolGuardRuntime(managed);
+      if (warning) yield* Effect.logWarning(warning);
+    } else setToolGuardRuntimeEnabled(false);
+  },
+  // A broken Tool Guard install must not stop the server; Settings reports its state.
+  Effect.catchCause((cause) => Effect.logError("Tool Guard could not be initialized", cause)),
+);
+
+const toolGuardLifecycleLock = Semaphore.makeUnsafe(1);
 
 export const manageToolGuard = Effect.fn("manageToolGuard")(
   function* (action: ToolGuardLifecycleAction) {
@@ -576,7 +902,8 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
     const platform = yield* HostProcess.Platform;
     const managed = managedToolGuardPaths(config.stateDir, path, platform);
     const manifest = yield* readToolGuardManifest(managed.manifest);
-    yield* validateProviderHookConfigs();
+    // Only adding hooks needs every config readable; disable and uninstall skip a broken one.
+    if (action !== "disable" && action !== "uninstall") yield* validateProviderHookConfigs();
 
     if (action === "install" || action === "replace-external") {
       if (manifest) return { ok: true, message: "d4research Tool Guard is already installed." };
@@ -604,39 +931,29 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
       if (action === "replace-external" && !externalHookDetected) {
         return { ok: false, message: "No external Tool Guard hook was found to replace." };
       }
-      yield* fileSystem.makeDirectory(path.dirname(managed.hook), { recursive: true });
-      yield* fileSystem.copy(resources.profiles, managed.profiles, { overwrite: true });
-      yield* fileSystem.copyFile(
-        path.join(
-          resources.scripts,
-          `t3research-tool-guard-hook${platform === "win32" ? ".ps1" : ""}`,
-        ),
-        managed.hook,
-      );
-      yield* fileSystem.copyFile(
-        path.join(
-          resources.scripts,
-          `t3research-tool-guard-agy-hook${platform === "win32" ? ".ps1" : ""}`,
-        ),
-        managed.agyHook,
-      );
-      yield* fileSystem.copyFile(
-        path.join(resources.scripts, OPENCODE_PLUGIN_TEMPLATE),
-        managed.opencodePlugin,
-      );
-      if (platform !== "win32") {
-        yield* fileSystem.chmod(managed.hook, 0o755);
-        yield* fileSystem.chmod(managed.agyHook, 0o755);
-      }
-      const replacedWarning =
-        action === "replace-external" ? yield* removeExternalToolGuardHooksFromConfigs() : null;
+      yield* installToolGuardResources(managed, true);
       const installedAt = yield* DateTime.now.pipe(Effect.map(DateTime.formatIso));
-      yield* writeJson(managed.manifest, {
+      const manifestFor = (enabled: boolean, replaced?: ReplacedToolGuardIntegrations) => ({
         version: 1,
-        enabled: true,
+        enabled,
         installedAt,
+        ...(replaced ? { replaced } : {}),
       });
+      // Until the managed hooks are in place the install is recorded as disabled.
+      const replacement =
+        action === "replace-external"
+          ? yield* removeExternalToolGuardHooksFromConfigs(managed.manifest, (replaced) =>
+              manifestFor(false, replaced),
+            ).pipe(
+              Effect.onError(() =>
+                fileSystem.remove(managed.manifest, { force: true }).pipe(Effect.ignore),
+              ),
+            )
+          : null;
+      const replacedWarning = replacement?.warning ?? null;
+      // A failure here leaves the install recorded as disabled, with its replace record intact.
       yield* setManagedHooksEnabled(true, managed.hook, managed.agyHook);
+      yield* writeJson(managed.manifest, manifestFor(true, replacement?.replaced));
       const opencodeWarning = yield* enableToolGuardRuntime(managed);
       const codexWarning = yield* trustManagedCodexHook(managed.hook);
       return {
@@ -654,8 +971,15 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
     if (!manifest) return { ok: false, message: "d4research Tool Guard is not installed." };
 
     if (action === "enable") {
-      yield* writeJson(managed.manifest, { ...manifest, version: 1, enabled: true });
+      if (!(yield* findToolGuardBinary())) {
+        return {
+          ok: false,
+          message: `Tool Guard Core was not found. Install it from ${TOOL_GUARD_CORE_URL}/releases or set T3RESEARCH_TOOL_GUARD_BIN, then retry.`,
+        };
+      }
+      yield* installToolGuardResources(managed, false);
       yield* setManagedHooksEnabled(true, managed.hook, managed.agyHook);
+      yield* writeJson(managed.manifest, { ...manifest.raw, version: 1, enabled: true });
       const opencodeWarning = yield* enableToolGuardRuntime(managed);
       const codexWarning = yield* trustManagedCodexHook(managed.hook);
       return {
@@ -672,7 +996,7 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
     const home = toolGuardHome(platform, environment);
     if (home) yield* removeManagedOpencodePlugin(home, environment);
     if (action === "disable") {
-      yield* writeJson(managed.manifest, { ...manifest, version: 1, enabled: false });
+      yield* writeJson(managed.manifest, { ...manifest.raw, version: 1, enabled: false });
       setToolGuardRuntimeEnabled(false);
       return {
         ok: true,
@@ -680,10 +1004,45 @@ export const manageToolGuard = Effect.fn("manageToolGuard")(
       };
     }
 
+    const restored = manifest.replaced
+      ? yield* restoreReplacedToolGuardIntegrations(manifest.replaced)
+      : null;
+    const restoreWarning = restored?.warning ?? null;
+    // The manifest may hold the only copy of a user's hooks; it is deleted only once they are safe.
+    if (restored && restored.unrestored.length > 0) {
+      yield* writeJson(managed.manifest, {
+        ...manifest.raw,
+        version: 1,
+        enabled: false,
+        replaced: { hooks: restored.unrestored, plugins: [] },
+      });
+      setToolGuardRuntimeEnabled(false);
+      return {
+        ok: false,
+        message: `Tool Guard is disabled but not uninstalled: the hooks it replaced could not be written back or saved. Make ${[...new Set(restored.unrestored.map((hook) => hook.config))].join(", ")} writable, then uninstall again.`,
+      };
+    }
+    let unreadableWarning: string | null = null;
+    if (manifest.replacedUnreadable) {
+      const saved = path.join(path.dirname(managed.root), "replaced-integrations.json");
+      yield* writeJson(saved, { replaced: manifest.raw.replaced ?? null });
+      unreadableWarning = `The record of the Tool Guard hooks replaced at install could not be read, so nothing was restored; it is saved in ${saved}.`;
+    }
     yield* fileSystem.remove(managed.root, { recursive: true, force: true });
     setToolGuardRuntimeEnabled(false);
-    return { ok: true, message: "d4research Tool Guard was uninstalled." };
+    return {
+      ok: true,
+      message: withWarning(
+        manifest.replaced && manifest.replaced.hooks.length + manifest.replaced.plugins.length > 0
+          ? "d4research Tool Guard was uninstalled and the Tool Guard hooks it replaced were restored."
+          : "d4research Tool Guard was uninstalled.",
+        restoreWarning ?? unreadableWarning,
+      ),
+    };
   },
+  // Two requests at once could both see no manifest, and the second would overwrite the
+  // replace record of the first.
+  (effect) => toolGuardLifecycleLock.withPermits(1)(effect),
   Effect.catchCause((cause) =>
     Effect.succeed({
       ok: false,

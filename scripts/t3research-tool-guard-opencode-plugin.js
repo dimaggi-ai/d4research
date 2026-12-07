@@ -34,18 +34,33 @@ function protectedPaths(cwd) {
     ROOT,
     SELF,
     NodePath.dirname(NodePath.dirname(SELF)),
+    // The directory OpenCode scans for this process's global plugins, which is not the one
+    // this file is in when the server has its own HOME or XDG_CONFIG_HOME.
+    NodePath.join(process.env.XDG_CONFIG_HOME || NodePath.join(home, ".config"), "opencode"),
     NodePath.join(home, ".opencode"),
-    ...[".opencode", "opencode.json", "opencode.jsonc"].map((relative) =>
-      NodePath.join(anyProject, relative),
-    ),
+    ...[
+      ".opencode",
+      "opencode.json",
+      "opencode.jsonc",
+      ".claude/settings.json",
+      ".claude/settings.local.json",
+      ".codex/config.toml",
+      ".codex/hooks.json",
+      ".grok/settings.json",
+      ".grok/hooks",
+      ".pi/extensions",
+    ].map((relative) => NodePath.join(anyProject, relative)),
     ...(NodePath.isAbsolute(TG) ? [TG] : []),
     ...[
       ".claude/settings.json",
       ".claude/settings.local.json",
       ".claude/hooks",
+      ".codex/config.toml",
       ".codex/hooks.json",
       ".gemini/config/hooks.json",
       ".gemini/settings.json",
+      ".grok/settings.json",
+      ".grok/hooks",
     ].map((relative) => NodePath.join(home, relative)),
   ];
 }

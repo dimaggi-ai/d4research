@@ -29,18 +29,22 @@ describe("startOpenCodeServerProcess", () => {
       const binaryPath = path.join(tempDir, "opencode");
       const receivedPath = path.join(tempDir, "received");
       const guardPath = path.join(tempDir, "guard");
+      const configPath = path.join(tempDir, "config");
+      const purePath = path.join(tempDir, "pure");
       yield* fs.writeFileString(
         binaryPath,
         [
           "#!/bin/sh",
           `printf %s "$OPENCODE_SERVER_PASSWORD" > "${receivedPath}"`,
           `printf '%s %s' "$T3RESEARCH_TOOL_GUARD_MODE" "$T3RESEARCH_TOOL_GUARD_BIN" > "${guardPath}"`,
+          `printf %s "$OPENCODE_CONFIG_CONTENT" > "${configPath}"`,
+          `printf %s "\${OPENCODE_PURE-unset}" > "${purePath}"`,
           'echo "opencode server listening on http://127.0.0.1:4096"',
           "",
         ].join("\n"),
       );
       yield* fs.chmod(binaryPath, 0o755);
-      setToolGuardRuntimeEnabled(true, "/guard/hook", "/guard/tg");
+      setToolGuardRuntimeEnabled(true, "/guard/hook", "/guard/tg", "/guard/plugin.js");
 
       const start = (environment: NodeJS.ProcessEnv) =>
         OpenCodeRuntime.OpenCodeRuntime.pipe(
@@ -71,11 +75,26 @@ describe("startOpenCodeServerProcess", () => {
       expect(server.serverPassword).toMatch(/^[\w-]{43}$/);
       expect(yield* fs.readFileString(receivedPath)).toBe(server.serverPassword);
       expect(yield* fs.readFileString(guardPath)).toBe("enforcement /guard/tg");
+      // An instance HOME or XDG_CONFIG_HOME moves OpenCode's plugin directory, so the server
+      // config lists the managed plugin, after any plugin the user configured.
+      yield* start({
+        // OpenCode reads this value as JSONC.
+        OPENCODE_CONFIG_CONTENT: '{ // user\n "plugin": ["user-plugin"], "model": "m", }',
+        XDG_CONFIG_HOME: path.join(tempDir, "elsewhere"),
+        OPENCODE_PURE: "1",
+      });
+      // Pure mode would skip the managed plugin.
+      expect(yield* fs.readFileString(purePath)).toBe("");
+      expect(JSON.parse(yield* fs.readFileString(configPath))).toEqual({
+        plugin: ["user-plugin", "file:///guard/plugin.js"],
+        model: "m",
+      });
 
       // A switch inherited from the shell that started d4research must not turn the plugin on.
       setToolGuardRuntimeEnabled(false);
       yield* start({ T3RESEARCH_TOOL_GUARD_MODE: "enforcement", T3RESEARCH_TOOL_GUARD_BIN: "/x" });
       expect(yield* fs.readFileString(guardPath)).toBe(" ");
+      expect(yield* fs.readFileString(configPath)).not.toContain("plugin.js");
     }).pipe(
       Effect.ensuring(Effect.sync(() => setToolGuardRuntimeEnabled(false))),
       Effect.provide(NodeServices.layer),

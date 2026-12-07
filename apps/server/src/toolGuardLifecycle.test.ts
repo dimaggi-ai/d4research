@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -7,6 +8,7 @@ import * as NodeURL from "node:url";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import {
+  setToolGuardRuntimeEnabled,
   sharedToolGuardEnvironment,
   toolGuardEnvironment,
 } from "@d4research/shared/toolGuardRuntime";
@@ -18,7 +20,9 @@ import * as Path from "effect/Path";
 import * as ServerConfig from "./config.ts";
 import {
   addManagedHook,
+  externalToolGuardHookEntries,
   findToolGuardBinary,
+  initializeToolGuardRuntime,
   managedToolGuardPaths,
   managedToolGuardCommand,
   manageToolGuard,
@@ -27,6 +31,7 @@ import {
   removeExternalToolGuardHooks,
   renderOpencodePlugin,
   REPLACED_OPENCODE_PLUGIN_SUFFIX,
+  restoreToolGuardHooks,
   TOOL_GUARD_MANAGED_MARKER,
 } from "./toolGuardLifecycle.ts";
 import { readToolGuardStatus } from "./toolGuardStatus.ts";
@@ -69,6 +74,10 @@ describe("Tool Guard hook configuration", () => {
         PreToolUse: [
           { hooks: [{ command: "/tools/tg-guard/hook.sh" }] },
           { hooks: [{ command: "python /hooks/secret-leak-guard.py" }] },
+          {
+            matcher: "Bash",
+            hooks: [{ command: "/opt/bin/tg hook" }, { command: "python /hooks/lint.py" }],
+          },
         ],
         PostToolUse: [{ hooks: [{ command: "/tools/tg-guard/hook-postresolve.sh" }] }],
         SessionStart: [{ hooks: [{ command: "python /hooks/session-validator.py" }] }],
@@ -76,13 +85,59 @@ describe("Tool Guard hook configuration", () => {
       untouched: true,
     };
 
-    expect(removeExternalToolGuardHooks(original)).toEqual({
+    const removed = removeExternalToolGuardHooks(original);
+    expect(removed).toEqual({
       hooks: {
-        PreToolUse: [{ hooks: [{ command: "python /hooks/secret-leak-guard.py" }] }],
+        PreToolUse: [
+          { hooks: [{ command: "python /hooks/secret-leak-guard.py" }] },
+          // A hook that shares a matcher group with the guard stays.
+          { matcher: "Bash", hooks: [{ command: "python /hooks/lint.py" }] },
+        ],
         SessionStart: [{ hooks: [{ command: "python /hooks/session-validator.py" }] }],
       },
       untouched: true,
     });
+
+    // Uninstall puts every group back as it was, and a second restore changes nothing.
+    const entries = externalToolGuardHookEntries(original);
+    const restored = restoreToolGuardHooks(removed, entries);
+    // A restored group may land in another position within its event.
+    const sortHooks = (config: unknown): unknown =>
+      JSON.parse(
+        JSON.stringify(config, (_key, value: unknown) =>
+          Array.isArray(value) ? value.map((item) => JSON.stringify(item)).toSorted() : value,
+        ),
+      );
+    expect(sortHooks(restored)).toEqual(sortHooks(original));
+    expect(restoreToolGuardHooks(restored, entries)).toEqual(restored);
+
+    // A group the user edited keeps the edit, and its guard hook returns on its own.
+    const edited = removeExternalToolGuardHooks(original);
+    const lintGroup = {
+      matcher: "Bash",
+      hooks: [{ command: "python /hooks/lint.py" }, { command: "python /hooks/fmt.py" }],
+    };
+    (edited.hooks as { PreToolUse: Array<unknown> }).PreToolUse[1] = lintGroup;
+    const editedRestore = restoreToolGuardHooks(edited, entries) as {
+      hooks: { PreToolUse: Array<unknown> };
+    };
+    expect(editedRestore.hooks.PreToolUse).toContainEqual(lintGroup);
+    expect(editedRestore.hooks.PreToolUse).toContainEqual({
+      matcher: "Bash",
+      hooks: [{ command: "/opt/bin/tg hook" }],
+    });
+    expect(restoreToolGuardHooks(editedRestore, entries)).toEqual(editedRestore);
+
+    // Two identical guard groups both come back.
+    const twice = {
+      hooks: { PreToolUse: [original.hooks.PreToolUse[0], original.hooks.PreToolUse[0]] },
+    };
+    expect(
+      restoreToolGuardHooks(
+        removeExternalToolGuardHooks(twice),
+        externalToolGuardHookEntries(twice),
+      ),
+    ).toEqual(twice);
   });
 });
 
@@ -108,7 +163,11 @@ it.layer(NodeServices.layer)("Tool Guard Core discovery", (it) => {
     }).pipe(
       Effect.scoped,
       Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.provideService(HostProcess.Environment, { ...process.env }),
+      // A session that d4research guards carries its own Core path, which outranks PATH.
+      Effect.provideService(HostProcess.Environment, {
+        ...process.env,
+        T3RESEARCH_TOOL_GUARD_BIN: undefined,
+      }),
     ),
   );
 });
@@ -149,6 +208,10 @@ const stageLifecycle = Effect.fn("stageLifecycle")(function* (prefix: string) {
       ),
       NodeFSP.writeFile(
         NodePath.join(resources, "scripts", "t3research-tool-guard-agy-hook"),
+        "#!/bin/sh\n",
+      ),
+      NodeFSP.writeFile(
+        NodePath.join(resources, "scripts", "t3research-tool-guard-reviewer"),
         "#!/bin/sh\n",
       ),
       NodeFSP.copyFile(
@@ -239,9 +302,50 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
           ),
         ),
       ).toBe(false);
+      // Enabling without a runnable Core would leave every guarded call denied.
+      const notExecutable = NodePath.join(home, "tg-not-executable");
+      yield* Effect.promise(() => NodeFSP.writeFile(notExecutable, "", { mode: 0o644 }));
+      environment.T3RESEARCH_TOOL_GUARD_BIN = notExecutable;
+      const previousPath = environment.PATH;
+      environment.PATH = "";
+      expect((yield* manageToolGuard("enable")).message).toContain("Core was not found");
+      environment.T3RESEARCH_TOOL_GUARD_BIN = binary;
+      environment.PATH = previousPath;
+      // Enable copies this build's wrapper over the one an older build installed, and keeps
+      // the policy edits saved in the managed profile.
+      const installedHook = yield* Effect.promise(() => NodeFSP.readFile(managed.hook, "utf8"));
+      const editedPolicy = NodePath.join(managed.profiles, "local-coding", "policy.yaml");
+      yield* Effect.promise(() =>
+        Promise.all([
+          NodeFSP.writeFile(managed.hook, "stale"),
+          NodeFSP.writeFile(editedPolicy, "mode: enforcement\n# edited\n"),
+        ]),
+      );
       expect((yield* manageToolGuard("enable")).ok).toBe(true);
+      expect(yield* Effect.promise(() => NodeFSP.readFile(managed.hook, "utf8"))).toBe(
+        installedHook,
+      );
+      expect(yield* Effect.promise(() => NodeFSP.readFile(editedPolicy, "utf8"))).toContain(
+        "# edited",
+      );
+      // A wrapper refresh that fails at startup must not leave an enabled guard switched off.
+      const bundledHook = NodePath.join(
+        environment.D4RESEARCH_TOOL_GUARD_RESOURCES!,
+        "scripts",
+        "t3research-tool-guard-hook",
+      );
+      yield* Effect.promise(() => NodeFSP.chmod(bundledHook, 0o000));
+      setToolGuardRuntimeEnabled(false);
+      expect((yield* readToolGuardStatus()).message).toContain("could not start");
+      yield* initializeToolGuardRuntime();
+      yield* Effect.promise(() => NodeFSP.chmod(bundledHook, 0o644));
+      expect(sharedToolGuardEnvironment().T3RESEARCH_TOOL_GUARD_MODE).toBe("enforcement");
       expect(yield* Effect.promise(() => NodeFSP.readFile(pluginTarget, "utf8"))).toContain(
         TOOL_GUARD_MANAGED_MARKER,
+      );
+      // A broken provider config must not block turning the guard off.
+      yield* Effect.promise(() =>
+        NodeFSP.writeFile(NodePath.join(home, ".codex/hooks.json"), "not-json"),
       );
       expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
       expect(
@@ -321,14 +425,36 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
         const { home, environment } = yield* stageLifecycle("d2-tool-guard-ext-oc-");
         const path = yield* Path.Path;
         const pluginDir = NodePath.join(home, ".config", "opencode", "plugin");
-        const userPlugin = NodePath.join(pluginDir, "toolguard.mjs");
+        const userPlugin = NodePath.join(pluginDir, "toolguard.js");
         // OpenCode also loads plugins/ and ~/.opencode.
-        const otherPlugin = NodePath.join(home, ".opencode", "plugins", "guard.js");
+        const otherPlugin = NodePath.join(home, ".opencode", "plugins", "guard.ts");
+        // OpenCode loads only .js and .ts files, so this one never runs.
+        const unloaded = NodePath.join(pluginDir, "guard.mjs");
+        // A backup an earlier replace left behind.
+        const olderBackup = `${userPlugin}${REPLACED_OPENCODE_PLUGIN_SUFFIX}`;
+        // The plugin list in a global config may carry comments, so it is reported, not edited.
+        const opencodeConfig = NodePath.join(home, ".config", "opencode", "opencode.jsonc");
+        const homeOpencodeConfig = NodePath.join(home, ".opencode", "opencode.json");
+        const claudeSettings = NodePath.join(home, ".claude", "settings.json");
+        const claudeHooks = {
+          hooks: {
+            PreToolUse: [{ matcher: "Bash", hooks: [{ command: "/opt/bin/tg hook" }] }],
+          },
+        };
         yield* Effect.promise(async () => {
           await NodeFSP.mkdir(pluginDir, { recursive: true });
           await NodeFSP.writeFile(userPlugin, "// Tool Guard bridge\n");
+          await NodeFSP.writeFile(unloaded, "// Tool Guard bridge\n");
+          await NodeFSP.writeFile(olderBackup, "older\n");
           await NodeFSP.mkdir(NodePath.dirname(otherPlugin), { recursive: true });
           await NodeFSP.writeFile(otherPlugin, 'run("/opt/bin/tg hook")\n');
+          await NodeFSP.writeFile(
+            opencodeConfig,
+            '{\n  // guard\n  "plugin": ["opencode-tool-guard"],\n}\n',
+          );
+          await NodeFSP.writeFile(homeOpencodeConfig, '{"plugin": ["/opt/bin/tg-guard.js"]}');
+          await NodeFSP.mkdir(NodePath.dirname(claudeSettings), { recursive: true });
+          await NodeFSP.writeFile(claudeSettings, JSON.stringify(claudeHooks));
         });
 
         const install = yield* manageToolGuard("install");
@@ -336,16 +462,29 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
         expect(install.message.toLowerCase()).toContain("external");
         const status = yield* readToolGuardStatus();
         expect(status.integration).toBe("external");
-        expect(status.externalHookConfigPaths).toEqual([userPlugin, otherPlugin]);
+        expect(status.externalHookConfigPaths).toEqual([
+          claudeSettings,
+          userPlugin,
+          otherPlugin,
+          opencodeConfig,
+          homeOpencodeConfig,
+        ]);
 
         const replaced = yield* manageToolGuard("replace-external");
         expect(replaced.ok).toBe(true);
         expect(replaced.message).toContain(userPlugin);
         expect(replaced.message).toContain(otherPlugin);
+        expect(replaced.message).toContain(opencodeConfig);
         expect((yield* Effect.promise(() => NodeFSP.readdir(pluginDir))).toSorted()).toEqual([
+          "guard.mjs",
           "t3research-tool-guard.js",
-          `toolguard.mjs${REPLACED_OPENCODE_PLUGIN_SUFFIX}`,
+          `toolguard.js${REPLACED_OPENCODE_PLUGIN_SUFFIX}`,
+          `toolguard.js${REPLACED_OPENCODE_PLUGIN_SUFFIX}.2`,
         ]);
+        expect(yield* Effect.promise(() => NodeFSP.readFile(olderBackup, "utf8"))).toBe("older\n");
+        expect(yield* Effect.promise(() => NodeFSP.readFile(claudeSettings, "utf8"))).not.toContain(
+          "/opt/bin/tg hook",
+        );
 
         // An empty file still belongs to the user.
         const target = opencodePluginTargetPath(home, environment, path);
@@ -371,12 +510,164 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
         });
         expect((yield* manageToolGuard("disable")).ok).toBe(true);
         expect(yield* Effect.promise(() => NodeFSP.readlink(target))).toBe(managedCopy);
+
+        // Uninstall puts back what replace-external moved aside.
+        expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
+        expect(yield* Effect.promise(() => NodeFSP.readFile(userPlugin, "utf8"))).toBe(
+          "// Tool Guard bridge\n",
+        );
+        expect(yield* Effect.promise(() => NodeFSP.readFile(otherPlugin, "utf8"))).toBe(
+          'run("/opt/bin/tg hook")\n',
+        );
+        expect(yield* Effect.promise(() => NodeFSP.readFile(olderBackup, "utf8"))).toBe("older\n");
+        expect(
+          JSON.parse(yield* Effect.promise(() => NodeFSP.readFile(claudeSettings, "utf8"))),
+        ).toEqual(claudeHooks);
       }).pipe(
         Effect.scoped,
         Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-ext-oc" })),
         Effect.provideService(HostProcess.Platform, "linux"),
         Effect.provideService(HostProcess.Environment, { ...process.env }),
       ),
+  );
+
+  it.effect("undoes a failed replace and saves hooks an uninstall cannot put back", () =>
+    Effect.gen(function* () {
+      const { home } = yield* stageLifecycle("d2-tool-guard-rollback-");
+      const config = yield* ServerConfig.ServerConfig;
+      const path = yield* Path.Path;
+      const managed = managedToolGuardPaths(config.stateDir, path, "linux");
+      const plugin = NodePath.join(home, ".config", "opencode", "plugin", "toolguard.js");
+      const claudeSettings = NodePath.join(home, ".claude", "settings.json");
+      const codexHooks = NodePath.join(home, ".codex", "hooks.json");
+      const claude = JSON.stringify({
+        hooks: { PreToolUse: [{ hooks: [{ command: "/opt/bin/tg hook" }] }] },
+      });
+      const codex = JSON.stringify({
+        hooks: { PreToolUse: [{ hooks: [{ command: "/x/tool-guard.sh" }] }] },
+      });
+      yield* Effect.promise(async () => {
+        await NodeFSP.mkdir(NodePath.dirname(plugin), { recursive: true });
+        await NodeFSP.writeFile(plugin, "// Tool Guard bridge\n");
+        await NodeFSP.mkdir(NodePath.dirname(claudeSettings), { recursive: true });
+        await NodeFSP.writeFile(claudeSettings, claude);
+        await NodeFSP.mkdir(NodePath.dirname(codexHooks), { recursive: true });
+        // Read-only, so the replace fails after it has already changed the Claude settings.
+        await NodeFSP.writeFile(codexHooks, codex, { mode: 0o444 });
+      });
+      const exists = (file: string) =>
+        Effect.promise(() =>
+          NodeFSP.access(file).then(
+            () => true,
+            () => false,
+          ),
+        );
+
+      expect((yield* manageToolGuard("replace-external")).ok).toBe(false);
+      expect(yield* Effect.promise(() => NodeFSP.readFile(claudeSettings, "utf8"))).toContain(
+        "/opt/bin/tg hook",
+      );
+      expect(yield* Effect.promise(() => NodeFSP.readFile(plugin, "utf8"))).toBe(
+        "// Tool Guard bridge\n",
+      );
+      expect(yield* exists(managed.manifest)).toBe(false);
+
+      yield* Effect.promise(() => NodeFSP.chmod(codexHooks, 0o644));
+      expect((yield* manageToolGuard("replace-external")).ok).toBe(true);
+      // The manifest is the only record of the removed hooks, so an unreadable config gets
+      // them in a file beside it.
+      yield* Effect.promise(() => NodeFSP.writeFile(claudeSettings, "not-json"));
+      const uninstall = yield* manageToolGuard("uninstall");
+      expect(uninstall.ok).toBe(true);
+      const saved = `${claudeSettings}.tool-guard-hooks.json`;
+      expect(uninstall.message).toContain(saved);
+      expect(JSON.parse(yield* Effect.promise(() => NodeFSP.readFile(saved, "utf8")))).toEqual({
+        hooks: [{ event: "PreToolUse", entry: { hooks: [{ command: "/opt/bin/tg hook" }] } }],
+      });
+      expect(JSON.parse(yield* Effect.promise(() => NodeFSP.readFile(codexHooks, "utf8")))).toEqual(
+        JSON.parse(codex),
+      );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-rollback" })),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.Environment, { ...process.env }),
+    ),
+  );
+
+  it.effect("never loses the record of the hooks a replace removed", () =>
+    Effect.gen(function* () {
+      const { home } = yield* stageLifecycle("d2-tool-guard-record-");
+      const config = yield* ServerConfig.ServerConfig;
+      const path = yield* Path.Path;
+      const managed = managedToolGuardPaths(config.stateDir, path, "linux");
+      const dotfile = NodePath.join(home, "dotfiles", "claude.json");
+      const claudeSettings = NodePath.join(home, ".claude", "settings.json");
+      const geminiDir = NodePath.join(home, ".gemini");
+      const geminiSettings = NodePath.join(geminiDir, "settings.json");
+      const claude = { hooks: { PreToolUse: [{ hooks: [{ command: "/opt/bin/tg hook" }] }] } };
+      const gemini = { hooks: { BeforeTool: [{ hooks: [{ command: "/opt/bin/tg hook" }] }] } };
+      yield* Effect.promise(async () => {
+        await NodeFSP.mkdir(NodePath.dirname(dotfile), { recursive: true });
+        await NodeFSP.writeFile(dotfile, JSON.stringify(claude), { mode: 0o600 });
+        await NodeFSP.mkdir(NodePath.dirname(claudeSettings), { recursive: true });
+        await NodeFSP.symlink(dotfile, claudeSettings);
+        await NodeFSP.mkdir(geminiDir, { recursive: true });
+        await NodeFSP.writeFile(geminiSettings, JSON.stringify(gemini));
+      });
+      const readText = (file: string) => Effect.promise(() => NodeFSP.readFile(file, "utf8"));
+      const manifest = readText(managed.manifest).pipe(
+        Effect.map((text) => JSON.parse(text) as { replaced: unknown }),
+      );
+
+      // Both requests find no install; the second must not overwrite the first one's record.
+      const results = yield* Effect.all(
+        [manageToolGuard("replace-external"), manageToolGuard("replace-external")],
+        { concurrency: "unbounded" },
+      );
+      expect(results.map((result) => result.ok)).toEqual([true, true]);
+      expect((yield* manifest).replaced).toMatchObject({
+        hooks: [{ config: claudeSettings }, { config: geminiSettings }],
+      });
+      // A config is replaced through its link target, which keeps its mode.
+      const link = yield* Effect.promise(() => NodeFSP.lstat(claudeSettings));
+      expect(link.isSymbolicLink()).toBe(true);
+      expect(yield* readText(dotfile)).not.toContain("/opt/bin/tg hook");
+      expect((yield* Effect.promise(() => NodeFSP.stat(dotfile))).mode & 0o777).toBe(0o600);
+
+      // A hook that can be neither written back nor saved beside its config keeps the install.
+      yield* Effect.promise(() => NodeFSP.chmod(geminiDir, 0o555));
+      const blocked = yield* manageToolGuard("uninstall");
+      yield* Effect.promise(() => NodeFSP.chmod(geminiDir, 0o755));
+      expect(blocked.ok).toBe(false);
+      expect(blocked.message).toContain(geminiSettings);
+      expect(JSON.parse(yield* readText(dotfile))).toEqual(claude);
+      expect((yield* manifest).replaced).toEqual({
+        hooks: [expect.objectContaining({ config: geminiSettings })],
+        plugins: [],
+      });
+      expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
+      expect(JSON.parse(yield* readText(geminiSettings))).toEqual(gemini);
+
+      // A record this build cannot read survives enable and disable, and uninstall saves it.
+      expect((yield* manageToolGuard("replace-external")).ok).toBe(true);
+      const current = JSON.parse(yield* readText(managed.manifest));
+      yield* Effect.promise(() =>
+        NodeFSP.writeFile(managed.manifest, JSON.stringify({ ...current, replaced: "future" })),
+      );
+      expect((yield* manageToolGuard("disable")).ok).toBe(true);
+      expect((yield* manageToolGuard("enable")).ok).toBe(true);
+      expect((yield* manifest).replaced).toBe("future");
+      const uninstalled = yield* manageToolGuard("uninstall");
+      const saved = NodePath.join(NodePath.dirname(managed.root), "replaced-integrations.json");
+      expect(uninstalled.message).toContain(saved);
+      expect(JSON.parse(yield* readText(saved))).toEqual({ replaced: "future" });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-record" })),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.Environment, { ...process.env }),
+    ),
   );
 });
 
@@ -459,8 +750,12 @@ describe("managed OpenCode plugin", () => {
       // The OpenCode config directory, every project's OpenCode plugins and config, and the
       // absolute tg binary.
       NodePath.dirname(NodePath.dirname(allowed.pluginFile)),
-      ...[".opencode", "opencode.json", "opencode.jsonc"].map((relative) =>
-        NodePath.join(NodePath.parse(allowed.pluginFile).root, "**", relative),
+      NodePath.join(
+        process.env.XDG_CONFIG_HOME || NodePath.join(NodeOS.homedir(), ".config"),
+        "opencode",
+      ),
+      ...[".opencode", "opencode.json", ".claude/settings.local.json", ".codex/config.toml"].map(
+        (relative) => NodePath.join(NodePath.parse(allowed.pluginFile).root, "**", relative),
       ),
       allowed.stub,
     ]) {
@@ -495,5 +790,150 @@ describe("managed OpenCode plugin", () => {
     expect(argv).toContain(
       NodePath.join(plugin.integrationRoot, "profiles", "local-coding-shadow"),
     );
+  });
+});
+
+// Runs the bash hook wrapper against a stand-in tg that records its arguments and input.
+describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hook wrapper", () => {
+  const SCRIPTS = NodePath.resolve(import.meta.dirname, "../../../scripts");
+  const LS = JSON.stringify({ tool_name: "Bash", tool_input: { command: "ls" } });
+  const AGY_WRITE = JSON.stringify({
+    toolCall: { name: "write_to_file", args: { TargetFile: "/x", CodeContent: "{}" } },
+  });
+  const allow = JSON.stringify({
+    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" },
+  });
+
+  const runWrapper = async (options: {
+    readonly script?: string;
+    readonly args?: ReadonlyArray<string>;
+    readonly input?: string;
+    readonly mode?: string;
+    readonly binary?: "stub" | "missing";
+    readonly reply?: string;
+    readonly exitCode?: number;
+  }) => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-wrapper-"));
+    const argvLog = NodePath.join(root, "argv");
+    const stdinLog = NodePath.join(root, "stdin");
+    const stub = NodePath.join(root, "tg");
+    await NodeFSP.writeFile(
+      stub,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\nprintf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
+      { mode: 0o755 },
+    );
+    const environment: NodeJS.ProcessEnv = {
+      PATH: process.env.PATH,
+      HOME: NodePath.join(root, "home"),
+      T3RESEARCH_TOOL_GUARD_BIN:
+        options.binary === "missing" ? NodePath.join(root, "missing-tg") : stub,
+      T3RESEARCH_TOOL_GUARD_DATA_DIR: NodePath.join(root, "audit"),
+    };
+    if (options.mode !== undefined) environment.T3RESEARCH_TOOL_GUARD_MODE = options.mode;
+    const result = NodeChildProcess.spawnSync(
+      NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook"),
+      [...(options.args ?? [])],
+      { input: options.input ?? LS, env: environment, encoding: "utf8" },
+    );
+    const read = (file: string) => NodeFSP.readFile(file, "utf8").catch(() => null);
+    return {
+      status: result.status,
+      stdout: result.stdout.trim(),
+      argv: (await read(argvLog))?.split("\n") ?? null,
+      stdin: await read(stdinLog),
+      home: environment.HOME!,
+    };
+  };
+  const decisionOf = (stdout: string): unknown => JSON.parse(stdout);
+
+  it("stays out of the way outside an enabled session", async () => {
+    const claude = await runWrapper({});
+    expect([claude.status, claude.stdout, claude.argv]).toEqual([0, "", null]);
+    // Antigravity reads an empty reply as a failure, so it gets an explicit allow.
+    const agy = await runWrapper({ script: "t3research-tool-guard-agy-hook", input: AGY_WRITE });
+    expect(decisionOf(agy.stdout)).toMatchObject({ decision: "allow" });
+    expect(agy.argv).toBeNull();
+  });
+
+  it("denies when Core is missing or fails, since silence is an allow", async () => {
+    for (const run of [{ binary: "missing" as const }, { exitCode: 1, reply: "" }, { reply: "" }]) {
+      const result = await runWrapper({ mode: "enforcement", ...run });
+      expect(result.status).toBe(0);
+      expect(decisionOf(result.stdout)).toMatchObject({
+        hookSpecificOutput: { permissionDecision: "deny" },
+      });
+    }
+    const codex = await runWrapper({
+      mode: "enforcement",
+      args: ["--escalate-as-deny"],
+      binary: "missing",
+    });
+    expect(decisionOf(codex.stdout)).toMatchObject({
+      hookSpecificOutput: { permissionDecision: "deny" },
+    });
+    const agy = await runWrapper({
+      mode: "enforcement",
+      script: "t3research-tool-guard-agy-hook",
+      input: AGY_WRITE,
+      exitCode: 1,
+      reply: "",
+    });
+    expect(decisionOf(agy.stdout)).toMatchObject({ decision: "deny" });
+  });
+
+  it("passes Antigravity's own payload to Core, so file tools are checked", async () => {
+    const reply = JSON.stringify({ decision: "deny", reason: "protected" });
+    const agy = await runWrapper({
+      mode: "enforcement",
+      script: "t3research-tool-guard-agy-hook",
+      input: AGY_WRITE,
+      reply,
+    });
+    expect(agy.stdout).toBe(reply);
+    expect(agy.stdin).toBe(AGY_WRITE);
+    expect(agy.argv?.join(" ")).toContain("-dialect antigravity");
+    expect(agy.argv?.join(" ")).toContain("-escalate-as deny");
+    // The list replaces Core's default fail-closed set, so it must name Agy's own tools.
+    const failClosed = agy.argv?.[agy.argv.indexOf("-fail-closed-tools") + 1]?.split(",");
+    expect(failClosed).toEqual(
+      expect.arrayContaining([
+        "bash",
+        "multiedit",
+        "apply_patch",
+        "run_command",
+        "write_to_file",
+        "replace_file_content",
+      ]),
+    );
+    // A blocked review rule tells the agent to ask the user.
+    const escalated = await runWrapper({
+      mode: "enforcement",
+      script: "t3research-tool-guard-agy-hook",
+      input: AGY_WRITE,
+      reply: JSON.stringify({
+        decision: "deny",
+        reason: "Escalation returned as a denial (-escalate-as deny): needs review",
+      }),
+    });
+    expect(decisionOf(escalated.stdout)).toEqual({
+      decision: "deny",
+      reason: "Tool Guard review required; ask the user to run it. needs review",
+    });
+  });
+
+  it("answers Codex with silence on allow and protects the configs that can switch it off", async () => {
+    const codex = await runWrapper({ mode: "enforcement", args: ["--escalate-as-deny"] });
+    expect([codex.status, codex.stdout]).toEqual([0, ""]);
+    const argv = codex.argv ?? [];
+    expect(argv.join(" ")).toContain("-escalate-as deny");
+    for (const protectedPath of [
+      NodePath.join(codex.home, ".codex/config.toml"),
+      NodePath.join(codex.home, ".claude/settings.local.json"),
+      "/**/.claude/settings.local.json",
+      "/**/.codex/config.toml",
+      "/**/.pi/extensions",
+    ]) {
+      expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
+    }
   });
 });

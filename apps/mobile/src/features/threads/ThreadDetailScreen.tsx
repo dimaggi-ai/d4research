@@ -96,6 +96,7 @@ import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@d4research/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
+  use,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -103,6 +104,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { ThreadScreenSlotsContext } from "./threadScreenSlots";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import {
@@ -559,6 +561,7 @@ function ThreadDetailBody(
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
+  const slots = use(ThreadScreenSlotsContext);
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
   useEffect(() => {
@@ -1502,6 +1505,17 @@ function ThreadDetailBody(
     });
   };
 
+  const handleSlotComposerSent = () => {
+    const scope = threadScope.current.signal;
+    // The sent message lands in the feed a moment later; following the end keeps it and the reply in view.
+    requestAnimationFrame(() => {
+      if (scope.aborted) return;
+      void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
+        freeze.set(false);
+      });
+    });
+  };
+
   const handleScrollToEnd = () => {
     void Haptics.selectionAsync();
     void scrollMessageToEnd({ animated: !reduceMotion, closeKeyboard: false }).catch(() => {
@@ -1953,7 +1967,15 @@ function ThreadDetailBody(
                 </View>
 
                 <View style={composerSlotHidden ? { display: "none" } : undefined}>
-                  {isProviderSubagent ? (
+                  {slots ? (
+                    <slots.Composer
+                      bottomInset={composerBottomInset}
+                      contentMaxWidth={contentMaxWidth}
+                      onHeightChange={handleComposerHeightChange}
+                      onEditorFocusChange={handleOwnedInputFocusChange}
+                      onSent={handleSlotComposerSent}
+                    />
+                  ) : isProviderSubagent ? (
                     <View
                       className="self-center px-3 pt-1.5"
                       style={{

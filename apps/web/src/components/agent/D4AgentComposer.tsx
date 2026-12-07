@@ -97,6 +97,7 @@ export function D4AgentComposer({
   active,
   refresh,
   banner,
+  onSending,
   onSent,
 }: {
   ref?: Ref<ChatViewComposerHandle>;
@@ -105,6 +106,8 @@ export function D4AgentComposer({
   active: boolean;
   refresh: () => void;
   banner?: ReactNode;
+  /** A send that starts a turn now, not one queued behind the running turn. */
+  onSending?: () => void;
   onSent?: (threadId: ThreadId) => void;
 }) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
@@ -338,6 +341,7 @@ export function D4AgentComposer({
     sendingRef.current = true;
     setSending(true);
     setError(null);
+    if (!active || followUpBehavior === "steer") onSending?.();
     await (async () => {
       await awaitAttachmentUploads(submittedAttachments.map((attachment) => attachment.id));
       const uploaded = getUploadedAttachments({ environmentId, images: submittedAttachments });

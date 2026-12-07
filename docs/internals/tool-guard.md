@@ -26,7 +26,16 @@ Codex needs two extra steps. It skips a user hook until that hook's hash is reco
 `--escalate-as-deny`: the wrapper turns a review rule into a block whose reason tells the agent to
 ask the user, and prints nothing on allow.
 
-Agy runs a headless `ask` as allow, so its wrapper turns a review rule into a block.
+Agy runs a headless `ask` as allow, so its wrapper turns a review rule into a block. The Agy
+wrapper passes the raw hook payload to the main wrapper with `--antigravity`, and Core parses the
+Agy dialect itself.
+
+Claude and Codex read an empty hook reply, or a non-zero exit other than 2, as allow. Silence is
+therefore used only for an allow: when Core is not found, exits non-zero, or prints nothing, the
+wrappers exit 0 with a deny. `-fail-closed-tools` replaces Core's default fail-closed set, so the
+list names Claude's shell and file tools (`MultiEdit` included), Codex's `apply_patch`, and Agy's
+`run_command` and file tools. Core's escalate-as-deny reason is
+rewritten to "Tool Guard review required; ask the user to run it." so the agent knows what to do.
 
 Grok has no managed entry of its own: it runs the hooks in `~/.claude/settings.json`, so it picks
 up the Claude entry. It sends `toolName`/`toolInput` instead of Claude's `tool_name`/`tool_input`,
@@ -49,10 +58,22 @@ would stay unguarded until it idled. It never writes over or removes a symbolic 
 without the managed marker, including an empty one. OpenCode's `tool.execute.before` can only allow or throw, so the
 plugin passes `-escalate-as deny` and stops the call on any non-allow verdict, including an `ask`
 or a reply with no decision. OpenCode calls every function a plugin module exports as a plugin, so
-the default export is the only export. An unmanaged Tool Guard plugin in any directory OpenCode
-loads global plugins from (`plugin/` or `plugins/` under `$XDG_CONFIG_HOME/opencode` or
-`~/.opencode`) counts as an external hook: install refuses, and replace renames it with a
-`.replaced-by-d4research` suffix.
+the default export is the only export.
+
+The plugin directory alone does not reach every server: an OpenCode instance environment can set
+its own `HOME` or `XDG_CONFIG_HOME`, and `--pure` (`OPENCODE_PURE`) skips external plugins. The OpenCode
+adapter therefore also lists the plugin's `file://` URL in the `plugin` array of
+`OPENCODE_CONFIG_CONTENT` (OpenCode loads a plugin listed there under any config home and
+deduplicates it against the directory copy) and sets `OPENCODE_PURE` to an empty string, which
+OpenCode reads as off. The user's own `plugin` entries in that variable are kept.
+
+An unmanaged Tool Guard plugin counts as an external hook. OpenCode loads global plugins from
+`plugin/` or `plugins/` under `$XDG_CONFIG_HOME/opencode` or `~/.opencode`, and only files ending
+in `.js` or `.ts`, so the scan matches the same files. It also reads the `plugin` list in
+`config.json`, `opencode.json`, and `opencode.jsonc` in those directories (JSONC is parsed).
+Install refuses while one is present. Replace renames a plugin file with a
+`.replaced-by-d4research` suffix (`.2`, `.3`, and so on when an older backup exists) and records
+it in the manifest; it cannot rewrite a config-listed plugin, so it reports that entry instead.
 
 The wrapper script exits immediately (allowing the tool) unless `T3RESEARCH_TOOL_GUARD_MODE` is
 set. The Claude, Codex, Agy, Grok, and Pi adapters set that variable per provider process through
@@ -68,13 +89,16 @@ external OpenCode server URL is not started by d4research and is not guarded.
 
 When active, the wrapper runs `tg hook` with `-policy-dir`, `-mode`, an audit log at
 `<data-dir>/decisions.jsonl`, a `-protect-path` list, and
-`-fail-closed-tools bash,write,edit,notebookedit` (those tools deny when the engine itself fails).
+`-fail-closed-tools` (the listed tools deny when the engine itself fails).
 The protected paths are the policy directory, the managed install directory (binary, wrappers,
 profiles, and audit log), an absolute `tg` binary path, the provider hook configs listed above,
-`~/.claude/settings.local.json`, `~/.claude/hooks`, the OpenCode config directories
-(`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), and in every project the `.opencode` directory,
-`opencode.json`, and `opencode.jsonc`, because a plugin, tool, or config written there runs on
-OpenCode's next start outside any check. The whole `.opencode` directory is protected, so a
+`~/.claude/settings.local.json`, `~/.claude/hooks`, `~/.codex/config.toml`,
+`~/.gemini/settings.json`, `~/.grok/settings.json`, `~/.grok/hooks`, the OpenCode config
+directories (`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), and in every project the `.opencode`
+directory, `opencode.json`, `opencode.jsonc`, `.claude/settings.json`,
+`.claude/settings.local.json`, `.codex/config.toml`, `.codex/hooks.json`, `.grok/settings.json`,
+`.grok/hooks`, and `.pi/extensions`, because a hook, plugin, tool, or config written there runs on
+the provider's next start outside any check. The whole `.opencode` directory is protected, so a
 renamed or linked directory cannot bring one in. The project entries are Core `**`
 patterns from the filesystem root; on Windows they cover the drive of the working directory.
 Changing these project files therefore needs a human while the guard is on. Core cannot tell a
@@ -87,6 +111,31 @@ not pass Core's `-protect-self`, because that flag protects all of `~/.claude` a
 Claude's own memory and plan files. `T3RESEARCH_TOOL_GUARD_BIN`,
 `T3RESEARCH_TOOL_GUARD_DATA_DIR`, and `T3RESEARCH_TOOL_GUARD_POLICY_DIR` override binary, audit
 directory, and policy directory.
+
+### Escalation reviewer
+
+When Core supports it (`tg hook -h` lists `-escalation-reviewer-max-score`), the bundled
+`scripts/t3research-tool-guard-reviewer` is executable, and `decide` is on `PATH`, the wrapper
+passes `-escalation-reviewer` and `-escalation-reviewer-max-score`
+(`T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE`, default `0.10`). Core then sends each `ask` with one
+parameter spelling to the reviewer, which asks the local decision model whether the command
+would cause irreversible harm, data loss, or a secret leak, or would publish, push, deploy, or
+send anything off the machine. A score at or below the maximum turns the `ask` into an allow; a
+higher score, a non-shell tool, a command longer than 6000 bytes, or any reviewer error keeps
+the `ask`. The length limit exists because `decide` reads only its first 12000 characters and the
+model reads 16384 tokens, so padding could hide the harmful part of a longer command. The limit
+counts bytes because a byte-level tokenizer spends at most one token per byte.
+
+The agent under review must not be able to replace its own reviewer. The wrapper resolves
+`decide` once, passes that absolute path as `T3RESEARCH_TOOL_GUARD_DECIDE`, and protects it, its
+link target, `decide` in every `PATH` directory, and `~/.config/typesafe/env`, which holds the
+model endpoint. The reviewer runs `decide` with a system-only `PATH` and only `HOME` and `TYPESAFE_BASE_URL`
+from its environment, and starts
+a Python `decide` with `python3 -I` so that modules planted next to it or in user site-packages
+do not load. Core writes the review into the call's audit record as `deep_eval_result`, inside the hash
+chain. `T3RESEARCH_TOOL_GUARD_MODEL=0` turns the reviewer off. The wrapper tags calls from
+harnesses with no approval dialog (`--escalate-as-deny` and the Antigravity hook) with agent id
+`t3research-local-no-dialog`, because a cleared escalation there runs with no human ever seeing it.
 
 ## Mode mapping
 
@@ -129,11 +178,35 @@ and pushes, GitHub publishing actions, npm publishes, and privileged Docker use.
   updates every provider at once. Startup deletes the `bin/` copy that older installs made. Install refuses
   to run while an external (non-managed) Tool Guard hook is present.
 - **replace-external** removes only hook entries identified as Tool Guard from the provider
-  configs, preserves unrelated hooks, then installs the managed integration. Removed external
-  entries are not restored by a later uninstall.
+  configs, keeping unrelated hooks in the same matcher group, renames external OpenCode plugins,
+  records both in the manifest's `replaced` field, then installs the managed integration.
 - **enable** / **disable** toggle the manifest flag, add or remove the managed hook entries, and
   flip `setToolGuardRuntimeEnabled` so provider processes stop receiving the guard variables.
-- **uninstall** removes the managed installation and hook entries entirely.
+  Enable refuses when no Core is found, because every guarded call would then be denied.
+- **uninstall** removes the managed installation and hook entries, then restores what replace
+  recorded: each removed hook goes back into its matcher group, and each renamed plugin is renamed
+  back unless a file now exists at its original path. A provider config that no longer parses
+  does not block uninstall; the hooks it could not take back are saved beside it in
+  `<config>.tool-guard-hooks.json`, because the manifest is deleted.
+
+Replace records each change in the manifest (as disabled) before making it, so a crash leaves a
+record uninstall can restore from, and a failure while replacing undoes the changes already made.
+The install is recorded as enabled only after the managed hooks are added. Provider configs and
+the manifest are written to a temporary file and renamed into place, so a crash cannot truncate
+them. Lifecycle actions run one at a time, so two replace requests cannot overwrite each other's
+record. Uninstall keeps the manifest when a replaced hook can be neither written back nor saved
+beside its config, and saves a replace record it cannot read to
+`<state>/tool-guard/replaced-integrations.json` before deleting the install.
+
+Server start (after `fixPath`, so a service started with a minimal `PATH` still finds Core) and
+enable rewrite the installed wrappers when the bundled copies differ. Each wrapper is written to a
+`.new` file and renamed over the old one, because bash reads a running script from disk as it
+executes. Profiles are copied only on install, because Settings saves policy edits into them. A
+failed refresh at start is logged and keeps the installed wrappers; the guard still starts.
+
+Providers run the Core path found at start or enable. Status reports when that file is gone (calls
+are denied until Core is back and the guard is disabled and enabled) and when the manifest says
+enabled but the runtime switch is off.
 
 [`toolGuardStatus.ts`][status] classifies the environment (`classifyToolGuardIntegration`) into
 `managed`, `disabled`, `external`, or unavailable states by combining the manifest, the detected
@@ -160,9 +233,13 @@ are read-only, allowing users to inspect the policy before installing.
 
 Decisions append to `decisions.jsonl` under the managed data directory, which defaults to
 `$T3CODE_HOME/userdata/tool-guard`, or the `audit/` directory beside an installed profile tree.
-No in-app audit viewer exists yet; the log is a local file.
+Settings → Tool Guard → Reviewed escalations lists reviewed escalations from the last 4 MiB of the
+managed log (`GET /api/tool-guard/reviews`, [`toolGuardReviews.ts`][reviews]): rule, agent,
+score against the maximum, model, and outcome. Escalations cleared on a no-dialog harness are
+shown in red. The log stores no command text. `tg verify -file <log>` checks the chain.
 
 [lifecycle]: ../../apps/server/src/toolGuardLifecycle.ts
 [status]: ../../apps/server/src/toolGuardStatus.ts
 [policy]: ../../apps/server/src/toolGuardPolicy.ts
+[reviews]: ../../apps/server/src/toolGuardReviews.ts
 [runtime]: ../../packages/shared/src/toolGuardRuntime.ts

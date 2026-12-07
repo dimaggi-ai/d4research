@@ -14,7 +14,7 @@ import * as DateTime from "effect/DateTime";
 
 // An Overview heartbeat turn shows only Nia's finished last reply, and nothing when that reply is
 // the silent marker: its prompt, its work and its earlier narration never reach the chat.
-export function withoutHeartbeatTrace(
+function withoutHeartbeatTrace(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
   const lastReply = new Map<string, TurnItemId | null>();
@@ -40,6 +40,22 @@ export function withoutHeartbeatTrace(
   );
 }
 
+// The chat renders Markdown links as new-tab anchors; the server accepts only http(s) URLs.
+function externalLink(link: D4AgentTranscriptEntry["links"][number]): string[] {
+  if (link.url === undefined || !/^https?:\/\//i.test(link.url)) return [];
+  const label =
+    link.label
+      .replace(/[[\]\\\r\n]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || link.url;
+  const destination = /[()<>\s]/.test(link.url) ? `<${link.url.replace(/[<>]/g, "")}>` : link.url;
+  return [`[${label}](${destination})`];
+}
+
+// Rows are rebuilt on every render and every state poll; a reused row keeps the timeline's
+// incremental entries, which key on row identity, from re-deriving and re-measuring the feed.
+const noticeRows = new Map<string, { signature: string; row: OrchestrationV2ProjectedTurnItem }>();
+
 export function appendNiaSystemNotices(
   allItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   transcript: ReadonlyArray<D4AgentTranscriptEntry>,
@@ -53,7 +69,7 @@ export function appendNiaSystemNotices(
     (entry) =>
       entry.role === "system" &&
       entry.context === context &&
-      /^(?:action-created|report|archived):/.test(entry.id),
+      /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
   );
   let result: OrchestrationV2ProjectedTurnItem[] | undefined;
   let nextPosition = items.reduce((next, row) => Math.max(next, row.position + 1), 0);
@@ -65,39 +81,25 @@ export function appendNiaSystemNotices(
     const at = DateTime.makeUnsafe(entry.createdAt);
     const links = entry.links.flatMap((link) =>
       link.threadId === null
-        ? []
+        ? externalLink(link)
         : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
     );
     const detail = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
     const summary = entry.text.split("\n")[0]?.trim() || entry.text;
     result ??= [...items];
-    const row: OrchestrationV2ProjectedTurnItem = {
-      position: nextPosition++,
-      visibility: "synthetic",
-      sourceThreadId: threadId,
-      sourceItemId: id,
-      item: {
-        id,
-        threadId,
-        runId: null,
-        nodeId: null,
-        providerThreadId: null,
-        providerTurnId: null,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal: nextOrdinal++,
-        status: "completed",
-        title: summary,
-        startedAt: at,
-        completedAt: at,
-        updatedAt: at,
-        type: "notification",
-        source: { kind: "system" },
-        outcome: "completed",
-        summary,
-        detail,
-      },
-    };
+    const position = nextPosition++;
+    const ordinal = nextOrdinal++;
+    const key = `${environmentId}\u0000${threadId}\u0000${entry.id}`;
+    const signature = `${position}\u0000${ordinal}\u0000${entry.createdAt}\u0000${detail}`;
+    const cached = noticeRows.get(key);
+    const row: OrchestrationV2ProjectedTurnItem =
+      cached?.signature === signature
+        ? cached.row
+        : noticeRow(id, threadId, at, summary, detail, position, ordinal);
+    if (cached?.signature !== signature) {
+      if (noticeRows.size >= 2_000) noticeRows.clear();
+      noticeRows.set(key, { signature, row });
+    }
     // Keep committed ordering authoritative; only place supplemental notices by time.
     const insertion = result.findIndex(
       (existing) =>
@@ -108,6 +110,44 @@ export function appendNiaSystemNotices(
     else result.splice(insertion, 0, row);
   }
   return result ?? items;
+}
+
+function noticeRow(
+  id: TurnItemId,
+  threadId: ThreadId,
+  at: DateTime.Utc,
+  summary: string,
+  detail: string,
+  position: number,
+  ordinal: number,
+): OrchestrationV2ProjectedTurnItem {
+  return {
+    position,
+    visibility: "synthetic",
+    sourceThreadId: threadId,
+    sourceItemId: id,
+    item: {
+      id,
+      threadId,
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal,
+      status: "completed",
+      title: summary,
+      startedAt: at,
+      completedAt: at,
+      updatedAt: at,
+      type: "notification",
+      source: { kind: "system" },
+      outcome: "completed",
+      summary,
+      detail,
+    },
+  };
 }
 
 // Older transcripts carry session bookkeeping posts; they are not messages for the user.
@@ -124,9 +164,11 @@ function earlierRow(
   threadId: ThreadId,
 ): OrchestrationV2ProjectedTurnItem {
   const links = entry.links.flatMap((link) =>
-    link.threadId === null || entry.text.includes(link.threadId)
-      ? []
-      : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
+    link.threadId === null
+      ? externalLink(link)
+      : entry.text.includes(link.threadId)
+        ? []
+        : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
   );
   const text = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
   const key = `${environmentId}\u0000${threadId}\u0000${entry.id}`;

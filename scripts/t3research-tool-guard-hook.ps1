@@ -1,7 +1,28 @@
 $ErrorActionPreference = "Stop"
 
-if ([string]::IsNullOrWhiteSpace($env:T3RESEARCH_TOOL_GUARD_MODE)) {
+# --antigravity: the caller is Antigravity, which reads a top-level {"decision","reason"}.
+# --escalate-as-deny: the caller runs an "ask" as allow (Codex, Grok in full access).
+$dialect = if ($args -contains "--antigravity") { "antigravity" } else { "claude" }
+$escalateAsDeny = $args -contains "--escalate-as-deny" -or $env:T3RESEARCH_TOOL_GUARD_ESCALATE -eq "deny"
+
+function Write-Decision([string]$permission, [string]$reason) {
+  if ($dialect -eq "antigravity") {
+    @{ decision = $permission; reason = $reason } | ConvertTo-Json -Compress
+  } elseif ($permission -eq "deny") {
+    @{
+      hookSpecificOutput = @{
+        hookEventName = "PreToolUse"
+        permissionDecision = "deny"
+        permissionDecisionReason = $reason
+      }
+    } | ConvertTo-Json -Compress -Depth 4
+  }
   exit 0
+}
+
+# A hook entry does nothing outside a session that an enabled d4research environment launched.
+if ([string]::IsNullOrWhiteSpace($env:T3RESEARCH_TOOL_GUARD_MODE)) {
+  Write-Decision "allow" "Tool Guard is not enabled for this session."
 }
 
 $scriptDirectory = $PSScriptRoot
@@ -23,8 +44,16 @@ $guardBinary = if ($env:T3RESEARCH_TOOL_GUARD_BIN) {
 } else {
   "tg.exe"
 }
+# A hook that prints nothing is an allow to Claude and Codex, so a Core that cannot run
+# has to deny instead.
+if ($null -eq (Get-Command $guardBinary -ErrorAction SilentlyContinue)) {
+  Write-Decision "deny" "Tool Guard Core was not found, so this call was denied. Install Core or disable Tool Guard in d4research Settings."
+}
 
-New-Item -ItemType Directory -Force -Path $dataDirectory | Out-Null
+# An error that ends this script prints nothing, which Claude and Codex read as allow.
+trap { Write-Decision "deny" "Tool Guard failed, so this call was denied." }
+
+New-Item -ItemType Directory -Force -Path $dataDirectory -ErrorAction SilentlyContinue | Out-Null
 $request = [Console]::In.ReadToEnd()
 # Grok runs this hook from ~/.claude/settings.json but sends camelCase toolName/toolInput,
 # while Core reads Claude's tool_name/tool_input. A payload that fails to parse goes to Core
@@ -49,15 +78,19 @@ if ($env:GROK_HOOK_EVENT) {
   } catch {}
 }
 # Protect what the guard runs from: its policy, the managed install, and the provider
-# hook configs that call this wrapper. Core's -protect-self would cover all of ~/.claude,
-# which also blocks Claude's own memory and plan files.
+# configs that call this wrapper or can switch it off. Core's -protect-self would cover all
+# of ~/.claude, which also blocks Claude's own memory and plan files.
 $protectArguments = @("-protect-path", $policyDirectory, "-protect-path", $integrationDirectory)
 if ([System.IO.Path]::IsPathRooted($guardBinary)) { $protectArguments += @("-protect-path", $guardBinary) }
-# OpenCode also loads plugins and config from every project, and Core matches ** across path
-# components. A pattern needs a drive root, so this covers the drive the agent works on.
+# Providers also load config, hooks, and plugins from every project, and Core matches ** across
+# path components. A pattern needs a drive root, so this covers the drive the agent works on.
 $driveRoot = [System.IO.Path]::GetPathRoot((Get-Location).ProviderPath)
 if ($driveRoot) {
-  foreach ($protected in @(".opencode", "opencode.json", "opencode.jsonc")) {
+  foreach ($protected in @(
+      ".opencode", "opencode.json", "opencode.jsonc", ".claude\settings.json",
+      ".claude\settings.local.json", ".codex\config.toml", ".codex\hooks.json",
+      ".grok\settings.json", ".grok\hooks", ".pi\extensions"
+    )) {
     $protectArguments += @("-protect-path", [System.IO.Path]::Combine($driveRoot, "**", $protected))
   }
 }
@@ -71,29 +104,39 @@ if ($userHome) {
   )
   foreach ($protected in @(
       ".claude\settings.json", ".claude\settings.local.json", ".claude\hooks",
-      ".codex\hooks.json", ".gemini\config\hooks.json", ".gemini\settings.json"
+      ".codex\hooks.json", ".codex\config.toml", ".gemini\config\hooks.json",
+      ".gemini\settings.json", ".grok\settings.json", ".grok\hooks"
     )) {
     $protectArguments += @("-protect-path", (Join-Path $userHome $protected))
   }
 }
-$decision = $request | & $guardBinary hook `
-  -policy-dir $policyDirectory `
-  -mode $guardMode `
-  -agent-id "d4research-local" `
-  -audit-log (Join-Path $dataDirectory "decisions.jsonl") `
-  @protectArguments `
-  -fail-closed-tools "bash,write,edit,notebookedit"
-$guardExit = $LASTEXITCODE
-# Codex accepts only "deny" from PreToolUse and runs an "ask" as allow, and T3 approves a
-# Grok "ask" in full access, so there a review rule has to block. For Codex an allow is
-# silence rather than a reported hook error.
-if ($args -contains "--escalate-as-deny" -or $env:T3RESEARCH_TOOL_GUARD_ESCALATE -eq "deny") {
-  $decision = ($decision -join "`n")
-  if ($decision.Contains('"permissionDecision":"allow"')) { exit $guardExit }
-  $decision = $decision.Replace('"permissionDecision":"ask"', '"permissionDecision":"deny"').Replace(
-    '"permissionDecisionReason":"',
-    '"permissionDecisionReason":"Tool Guard review required; ask the user to run it. '
-  )
+# Agy runs headless here and lets an "ask" through, Codex accepts only "deny" from
+# PreToolUse and runs an "ask" as allow, and T3 approves a Grok "ask" in full access, so
+# there a review rule has to block.
+if ($dialect -eq "antigravity" -or $escalateAsDeny) { $protectArguments += @("-escalate-as", "deny") }
+try {
+  $decision = $request | & $guardBinary hook `
+    -policy-dir $policyDirectory `
+    -mode $guardMode `
+    -agent-id "d4research-local" `
+    -dialect $dialect `
+    -audit-log (Join-Path $dataDirectory "decisions.jsonl") `
+    @protectArguments `
+    -fail-closed-tools "bash,write,edit,multiedit,notebookedit,apply_patch,run_command,write_to_file,replace_file_content,multi_replace_file_content"
+  $guardExit = $LASTEXITCODE
+} catch {
+  $guardExit = 1
 }
-$decision
-exit $guardExit
+$decision = ($decision -join "`n")
+# Core always exits 0 with a decision, so anything else means it did not run.
+if ($guardExit -ne 0 -or [string]::IsNullOrWhiteSpace($decision)) {
+  Write-Decision "deny" "Tool Guard Core failed, so this call was denied."
+}
+# For Codex an allow is silence rather than a reported hook error.
+if ($escalateAsDeny -and $decision.Contains('"permissionDecision":"allow"')) { exit 0 }
+# The agent reads this reason, so a blocked review rule tells it what to do next.
+$decision.Replace(
+  "Escalation returned as a denial (-escalate-as deny): ",
+  "Tool Guard review required; ask the user to run it. "
+)
+exit 0

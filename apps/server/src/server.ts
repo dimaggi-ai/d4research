@@ -73,6 +73,7 @@ import {
   missionControlSystemRouteLayer,
   toolGuardLifecycleRouteLayer,
   toolGuardStatusRouteLayer,
+  toolGuardReviewsRouteLayer,
   toolGuardPolicyReadRouteLayer,
   toolGuardPolicyWriteRouteLayer,
   skillsHttpApiLayer,
@@ -966,6 +967,7 @@ const layerMakeRoutes = Layer.mergeAll(
     missionControlSystemRouteLayer,
     toolGuardStatusRouteLayer,
     toolGuardLifecycleRouteLayer,
+    toolGuardReviewsRouteLayer,
     toolGuardPolicyReadRouteLayer,
     toolGuardPolicyWriteRouteLayer,
     skillsShareRouteLayer,
@@ -992,7 +994,11 @@ const layerMakeRoutes = Layer.mergeAll(
         ProjectionStoreV2.layer,
         McpSignInNotices.layer.pipe(
           Layer.provide(
-            Layer.mergeAll(ProjectionStoreV2.layer, RuntimeLayer.layerEventSink, IdAllocatorV2.layer),
+            Layer.mergeAll(
+              ProjectionStoreV2.layer,
+              RuntimeLayer.layerEventSink,
+              IdAllocatorV2.layer,
+            ),
           ),
         ),
       ),
@@ -1066,10 +1072,11 @@ const layerMakeServer = Layer.unwrap(
     const routesReady = yield* Deferred.make<void>();
     const layerLauncher = ServiceLauncherClient.layer;
 
-    yield* initializeToolGuardRuntime();
     // fixPath rewrites PATH, so pin the launcher the shell chose before it does.
     const invokedAs = (yield* resolveLauncherPath) ?? (yield* HostProcess.InvokedAs);
     yield* fixPath({ shellEnvironmentPrepared: config.shellEnvironmentPrepared });
+    // After fixPath, so a service started with a minimal PATH and HOME still finds Core.
+    yield* initializeToolGuardRuntime();
 
     // Reconcile before any provider runtime or route can start. Running this
     // as a sibling Layer races provider session creation: a CLI can snapshot

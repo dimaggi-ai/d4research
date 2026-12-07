@@ -171,7 +171,7 @@ export function niaTrackingNotices<
       (entry) =>
         entry.role === "system" &&
         entry.context === state.brainContext &&
-        /^(?:action-created|report|archived):/.test(entry.id),
+        /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
     )
     .reverse();
 }

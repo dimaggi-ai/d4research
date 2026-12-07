@@ -1,11 +1,34 @@
 #!/usr/bin/env bash
 # Marker used by the T3Research status endpoint: t3research-tool-guard-hook
-set -u
+set -u -o pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "$script_dir/.." && pwd)"
-if [ -z "${T3RESEARCH_TOOL_GUARD_MODE:-}" ]; then
+# --antigravity: the caller is Antigravity, which reads a top-level {"decision","reason"}.
+# --escalate-as-deny: the caller runs an "ask" as allow (Codex, Grok in full access).
+dialect="claude"
+escalate_as_deny=""
+case "${1:-}" in
+  --antigravity) dialect="antigravity" ;;
+  --escalate-as-deny) escalate_as_deny=1 ;;
+esac
+if [ "${T3RESEARCH_TOOL_GUARD_ESCALATE:-}" = "deny" ]; then
+  escalate_as_deny=1
+fi
+
+# Reasons are fixed strings, so the JSON needs no escaping.
+decide() {
+  if [ "$dialect" = "antigravity" ]; then
+    printf '{"decision":"%s","reason":"%s"}\n' "$1" "$2"
+  elif [ "$1" = "deny" ]; then
+    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$2"
+  fi
   exit 0
+}
+
+# A hook entry does nothing outside a session that an enabled d4research environment launched.
+if [ -z "${T3RESEARCH_TOOL_GUARD_MODE:-}" ]; then
+  decide allow "Tool Guard is not enabled for this session."
 fi
 guard_mode="${T3RESEARCH_TOOL_GUARD_MODE:-enforcement}"
 if [ -d "$script_dir/../profiles" ]; then
@@ -15,12 +38,11 @@ else
 fi
 data_dir="${T3RESEARCH_TOOL_GUARD_DATA_DIR:-$default_data_dir}"
 
-if [ -n "${T3RESEARCH_TOOL_GUARD_BIN:-}" ]; then
-  guard_bin="$T3RESEARCH_TOOL_GUARD_BIN"
-elif [ -x "$HOME/workspace/github/tool-guard-core/bin/tg" ]; then
-  guard_bin="$HOME/workspace/github/tool-guard-core/bin/tg"
-else
-  guard_bin="tg"
+guard_bin="${T3RESEARCH_TOOL_GUARD_BIN:-tg}"
+# A hook that prints nothing is an allow to Claude and Codex, so a Core that cannot run
+# has to deny instead.
+if ! command -v "$guard_bin" >/dev/null 2>&1; then
+  decide deny "Tool Guard Core was not found, so this call was denied. Install Core or disable Tool Guard in d4research Settings."
 fi
 
 case "$guard_mode" in
@@ -55,8 +77,8 @@ guard_input() {
   fi
 }
 # Protect what the guard runs from: its policy, the managed install, and the provider
-# hook configs that call this wrapper. Core's -protect-self would cover all of ~/.claude,
-# which also blocks Claude's own memory and plan files.
+# configs that call this wrapper or can switch it off. Core's -protect-self would cover all
+# of ~/.claude, which also blocks Claude's own memory and plan files.
 if [ -d "$script_dir/../profiles" ]; then
   guard_root="$(cd "$script_dir/.." && pwd)"
 else
@@ -64,34 +86,91 @@ else
 fi
 protect_args=(-protect-path "$policy_dir" -protect-path "$guard_root")
 case "$guard_bin" in /*) protect_args+=(-protect-path "$guard_bin") ;; esac
-# OpenCode also loads plugins and config from every project, and Core matches ** across path components.
-for protected in .opencode opencode.json opencode.jsonc; do
+# Providers also load config, hooks, and plugins from every project, and Core matches **
+# across path components.
+for protected in .opencode opencode.json opencode.jsonc .claude/settings.json \
+  .claude/settings.local.json .codex/config.toml .codex/hooks.json .grok/settings.json \
+  .grok/hooks .pi/extensions; do
   protect_args+=(-protect-path "/**/$protected")
 done
 if [ -n "${HOME:-}" ]; then
   # The OpenCode directories hold the managed OpenCode plugin and any plugin that would load beside it.
   protect_args+=(-protect-path "${XDG_CONFIG_HOME:-$HOME/.config}/opencode" -protect-path "$HOME/.opencode")
   for protected in .claude/settings.json .claude/settings.local.json .claude/hooks \
-    .codex/hooks.json .gemini/config/hooks.json .gemini/settings.json; do
+    .codex/hooks.json .codex/config.toml .gemini/config/hooks.json .gemini/settings.json \
+    .grok/settings.json .grok/hooks; do
     protect_args+=(-protect-path "$HOME/$protected")
   done
+fi
+# Where an escalation returns as a denial (Codex, Grok in full access, headless Antigravity)
+# there is no approval dialog, so an escalation the reviewer clears runs with no human prompt.
+# Those records carry a -no-dialog agent id, which the Tool Guard settings count separately.
+agent_id="t3research-local"
+if [ -n "$escalate_as_deny" ] || [ "$dialect" = "antigravity" ]; then
+  agent_id="t3research-local-no-dialog"
+fi
+# Decision-model review of escalations (Drex, through the local `decide` CLI). Core runs the
+# reviewer only for an escalated call and writes its score, model and prompt hash into that
+# call's audit record. A score at or below the maximum clears the escalation; any reviewer error
+# keeps it. Off with T3RESEARCH_TOOL_GUARD_MODEL=0. Skipped when the Core binary predates
+# -escalation-reviewer: an unknown flag would fail every call closed. The probe reads no stdin,
+# which holds the tool call. `type -P` skips the decide() function above and finds only the CLI.
+review_args=()
+reviewer="$script_dir/t3research-tool-guard-reviewer"
+decide_bin="$(type -P decide)"
+if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
+  [ -n "$decide_bin" ] &&
+  "$guard_bin" hook -h </dev/null 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
+  review_args=(-escalation-reviewer "$reviewer"
+    -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
+  # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
+  # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
+  export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
+  protect_args+=(-protect-path "$decide_bin")
+  decide_target="$(readlink -f "$decide_bin" 2>/dev/null)"
+  [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
+  IFS=: read -ra path_dirs <<<"${PATH:-}"
+  for dir in "${path_dirs[@]}"; do
+    case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
+  done
+  [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
 fi
 guard() {
   guard_input | "$guard_bin" hook \
     -policy-dir "$policy_dir" \
     -mode "$guard_mode" \
-    -agent-id "t3research-local" \
+    -agent-id "$agent_id" \
+    -dialect "$dialect" \
     -audit-log "$data_dir/decisions.jsonl" \
     "${protect_args[@]}" \
-    -fail-closed-tools bash,write,edit,notebookedit
+    ${review_args[@]+"${review_args[@]}"} \
+    -fail-closed-tools "$fail_closed_tools" \
+    "$@"
 }
-# Codex accepts only "deny" from PreToolUse and runs an "ask" as allow, and T3 approves a
-# Grok "ask" in full access, so there a review rule has to block. For Codex an allow is
-# silence rather than a reported hook error.
-if [ "${1:-}" = "--escalate-as-deny" ] || [ "${T3RESEARCH_TOOL_GUARD_ESCALATE:-}" = "deny" ]; then
-  guard | sed -e '/"permissionDecision":"allow"/d' \
-    -e 's/"permissionDecision":"ask"/"permissionDecision":"deny"/' \
-    -e 's/"permissionDecisionReason":"/"permissionDecisionReason":"Tool Guard review required; ask the user to run it. /'
-  exit 0
+# This list replaces Core's default fail-closed set, so it names Antigravity's native shell and
+# file tools as well as Claude's.
+fail_closed_tools="bash,write,edit,multiedit,notebookedit,apply_patch,run_command,write_to_file,replace_file_content,multi_replace_file_content"
+if [ "$dialect" = "antigravity" ]; then
+  # Agy runs headless here and lets an "ask" through, so a review rule has to block.
+  output="$(guard -escalate-as deny)"
+  status=$?
+elif [ -n "$escalate_as_deny" ]; then
+  # Codex accepts only "deny" from PreToolUse and runs an "ask" as allow, and T3 approves a
+  # Grok "ask" in full access, so there a review rule has to block.
+  output="$(guard -escalate-as deny)"
+  status=$?
+  # For Codex an allow is silence rather than a reported hook error.
+  case "$output" in
+    *'"permissionDecision":"allow"'*) [ "$status" -eq 0 ] && exit 0 ;;
+  esac
+else
+  output="$(guard)"
+  status=$?
 fi
-guard
+# Core always exits 0 with a decision, so anything else means it did not run.
+if [ "$status" -ne 0 ] || [ -z "$output" ]; then
+  decide deny "Tool Guard Core failed, so this call was denied."
+fi
+# The agent reads this reason, so a blocked review rule tells it what to do next.
+escalated="Escalation returned as a denial (-escalate-as deny): "
+printf '%s\n' "${output//"$escalated"/"Tool Guard review required; ask the user to run it. "}"

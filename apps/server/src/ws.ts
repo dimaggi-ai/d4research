@@ -931,6 +931,34 @@ const WorkspaceWsRpcGroup = RpcGroup.make(
     workspaceRpcTags.has(rpc._tag),
   ),
 );
+const MEMORY_RPC_TAGS = [
+  WS_METHODS.stormGateStatus,
+  WS_METHODS.stormGateListSources,
+  WS_METHODS.stormGateReadSource,
+  WS_METHODS.stormGateListRevisions,
+  WS_METHODS.stormGateSearch,
+  WS_METHODS.stormGateGetFact,
+  WS_METHODS.stormGateListProposals,
+  WS_METHODS.stormGateSaveSource,
+  WS_METHODS.stormGateResolvePageProposal,
+  WS_METHODS.stormGateAcceptMemoryProposal,
+  WS_METHODS.stormGateRejectMemoryProposal,
+  WS_METHODS.almanacStatus,
+  WS_METHODS.almanacBrowse,
+  WS_METHODS.almanacSearch,
+  WS_METHODS.almanacRecall,
+  WS_METHODS.almanacRead,
+  WS_METHODS.almanacRemember,
+  WS_METHODS.almanacUpdate,
+  WS_METHODS.almanacForget,
+] as const;
+const memoryRpcTags: ReadonlySet<string> = new Set(MEMORY_RPC_TAGS);
+type MemoryRequests = Extract<ServerRequests, { readonly _tag: (typeof MEMORY_RPC_TAGS)[number] }>;
+const MemoryWsRpcGroup = RpcGroup.make(
+  ...Array.from(ServerWsRpcGroup.requests.values()).filter((rpc): rpc is MemoryRequests =>
+    memoryRpcTags.has(rpc._tag),
+  ),
+);
 // One group for every RPC exceeds TypeScript's instantiation limit in `toLayer` (TS2589).
 const PULL_REQUEST_RPC_TAGS = [
   WS_METHODS.pullRequestsList,
@@ -984,6 +1012,7 @@ const SEPARATE_RPC_TAGS = [
   ...SOURCE_CONTROL_RPC_TAGS,
   ...STATUS_STREAM_RPC_TAGS,
   ...WORKSPACE_RPC_TAGS,
+  ...MEMORY_RPC_TAGS,
 ] as const;
 const MainWsRpcGroup = ServerWsRpcGroup.omit(...SEPARATE_RPC_TAGS);
 
@@ -2067,10 +2096,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     const providers = options.workspaceSnapshotsOnDemand
       ? withoutWorkspaceSnapshots(commandProviders, options.catalogsPerCwd, options.catalogDigests)
       : commandProviders;
-    const settings = ServerSettings.redactServerSettingsForClient(
-      currentSettings,
-      settingsClient,
-    );
+    const settings = ServerSettings.redactServerSettingsForClient(currentSettings, settingsClient);
     const discovery = yield* resolveOpenDiscoveryForConfig({
       editors: options.deferOpenDiscovery
         ? Effect.succeed([])
@@ -2587,9 +2613,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.workflowsAnswer]: (input) =>
       serverAuth.listClientSessions(currentSessionId).pipe(
         Effect.map((sessions) =>
-          EnvironmentAuth.clientSessionLabel(
-            sessions.find((session) => session.current)?.client,
-          ),
+          EnvironmentAuth.clientSessionLabel(sessions.find((session) => session.current)?.client),
         ),
         Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
         // The label names it to others; the session tells its own client the answer is its own.
@@ -3501,14 +3525,12 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     [WS_METHODS.workspaceTaskFolder]: (input) =>
       taskFolders.find(input.worktreePath).pipe(Effect.map((taskFolder) => ({ taskFolder }))),
     [WS_METHODS.workspaceAddTaskFolderRepository]: (input) => taskFolders.addRepository(input),
-    [WS_METHODS.workspaceLayoutCommands]: (input) =>
-      taskFolders.layoutCommands(input.projectId),
+    [WS_METHODS.workspaceLayoutCommands]: (input) => taskFolders.layoutCommands(input.projectId),
     // The one place an approval is recorded: a person's client session, behind the scope.
     [WS_METHODS.workspaceApproveLayoutCommands]: (input) =>
       Effect.forEach(
         input.approvals,
-        (approval) =>
-          layoutCommandApprovalWrites.set({ projectId: input.projectId, ...approval }),
+        (approval) => layoutCommandApprovalWrites.set({ projectId: input.projectId, ...approval }),
         { discard: true },
       ).pipe(Effect.andThen(taskFolders.layoutCommands(input.projectId))),
     [WS_METHODS.attachmentsCreateUploadUrl]: (input) => issueAttachmentUploadUrl(input),
@@ -3704,9 +3726,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
                 detail: cause.detail,
               }),
           ),
-          Effect.flatMap((removed) =>
-            removed ? Effect.void : gitWorkflow.removeWorktree(input),
-          ),
+          Effect.flatMap((removed) => (removed ? Effect.void : gitWorkflow.removeWorktree(input))),
           // No project-root refresh here: the client awaits vcs.refreshStatus right after, and a
           // second refresh would queue behind this one and reread an unchanged repository.
           // Subscribers of the removed checkout learn it is no longer a repository.
@@ -4087,9 +4107,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
           const initialConfig = {
             ...config,
             ...(editors?._tag === "Success" ? editors.value : {}),
-            ...(remoteResult?._tag === "Success"
-              ? { remoteOpenTargets: remoteResult.value }
-              : {}),
+            ...(remoteResult?._tag === "Success" ? { remoteOpenTargets: remoteResult.value } : {}),
           };
           const updates = withLateConfigDiscovery(
             initialConfig,
@@ -4194,6 +4212,7 @@ const makeWsHandlers = Effect.fn("ws.makeHandlers")(function* (
     SourceControlWsRpcGroup.toLayer(Struct.pick(handlers, SOURCE_CONTROL_RPC_TAGS)),
     StatusStreamWsRpcGroup.toLayer(Struct.pick(handlers, STATUS_STREAM_RPC_TAGS)),
     WorkspaceWsRpcGroup.toLayer(Struct.pick(handlers, WORKSPACE_RPC_TAGS)),
+    MemoryWsRpcGroup.toLayer(Struct.pick(handlers, MEMORY_RPC_TAGS)),
   );
 });
 

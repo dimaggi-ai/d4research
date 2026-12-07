@@ -50,6 +50,46 @@ it("retains only source-only notices in the viewed context and preserves thread 
   expect(item.source).toEqual({ kind: "system" });
   expect(item.detail).toContain("Research result");
   expect(item.detail).toContain("t3-thread:");
+  // Every render maps the feed again; an unchanged notice must stay the same row.
+  expect(
+    appendNiaSystemNotices([], [notice("report:global", 1)], environmentId, threadId, "Global")[0],
+  ).toBe(items[0]);
+});
+
+it("shows forgotten and announced lines with http(s) links only", () => {
+  const external = (url: string, label = "Notes") => ({
+    label,
+    threadId: null,
+    projectId: null,
+    url,
+  });
+  const items = appendNiaSystemNotices(
+    [],
+    [
+      notice("forgotten:research:run-1", 1),
+      {
+        ...notice("inbox:health:release", 2),
+        text: "Release\n\nShipped",
+        links: [
+          external("https://example.com/a"),
+          external("https://example.com/b (2)", "Bad [label]"),
+          external("javascript:alert(1)"),
+        ],
+      },
+    ],
+    environmentId,
+    threadId,
+    "Global",
+  );
+  expect(items.map(({ item }) => item.id)).toEqual([
+    "forgotten:research:run-1",
+    "inbox:health:release",
+  ]);
+  const item = items[1]!.item;
+  if (item.type !== "notification") throw new Error("Expected notification");
+  expect(item.detail).toBe(
+    "Release\n\nShipped\n\n[Notes](https://example.com/a)\n[Bad label](<https://example.com/b (2)>)",
+  );
 });
 
 it("deduplicates projected and repeated notices without reordering committed items", () => {

@@ -40,6 +40,8 @@ export function ThreadHeader(props: {
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
   readonly browser?: ThreadBrowserHeaderControl | null;
+  /** False for a thread with no workspace to act on, such as Nia's: no files, terminal, git, or browser. */
+  readonly workspaceTools?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -53,79 +55,85 @@ export function ThreadHeader(props: {
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
-  const items: AppBarMenuItem[] = [
-    ...(props.browser
-      ? [
-          {
-            id: "browser",
-            title: gt`Browser`,
-            icon: "globe",
-            subtitle:
-              props.browser.openTabs > 0
-                ? gt`${{ count: props.browser.openTabs }} open`
-                : gt`Opens the server browser`,
-            onPress: props.browser.onOpen,
-          },
-        ]
-      : []),
-    ...(props.hasThreadCwd
-      ? [
-          {
-            id: "files",
-            title: filesVisible ? gt`Close files` : gt`Open files`,
-            icon: "folder",
-            selected: filesVisible,
-            disabled: !props.gitControls.canOpenFiles,
-            onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
-          },
-        ]
-      : []),
-    ...(props.cwd && serverConfig?.availableEditors.includes("devin")
-      ? [
-          {
-            id: "open-in-devin",
-            title: gt`Open in ${{ editor: "Devin" }}`,
-            icon: "desktopcomputer",
-            subtitle: serverConfig.environment.label,
-            disabled: !canOperate,
-            onPress: async () => {
-              if (!props.cwd || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
-                return;
-              const result = await openInEditor({
-                environmentId,
-                input: { cwd: props.cwd, editor: "devin" },
-              });
-              if (AsyncResult.isFailure(result)) {
-                Dialog.alert(
-                  gt`Open in ${{ editor: "Devin" }}`,
-                  String(Cause.squash(result.cause)),
-                );
-              }
-            },
-          },
-        ]
-      : []),
-    ...(terminalMenu
-      ? [
-          {
-            id: "terminal-menu",
-            title: terminalMenu.title,
-            icon: "terminal",
-            items: terminalMenu.items,
-          },
-        ]
-      : []),
-    ...(gitMenu
-      ? [
-          {
-            id: "git-menu",
-            title: gitMenu.title,
-            icon: "point.topleft.down.curvedto.point.bottomright.up",
-            items: gitMenu.items,
-          },
-        ]
-      : []),
-  ];
+  const items: AppBarMenuItem[] =
+    props.workspaceTools === false
+      ? []
+      : [
+          ...(props.browser
+            ? [
+                {
+                  id: "browser",
+                  title: gt`Browser`,
+                  icon: "globe",
+                  subtitle:
+                    props.browser.openTabs > 0
+                      ? gt`${{ count: props.browser.openTabs }} open`
+                      : gt`Opens the server browser`,
+                  onPress: props.browser.onOpen,
+                },
+              ]
+            : []),
+          ...(props.hasThreadCwd
+            ? [
+                {
+                  id: "files",
+                  title: filesVisible ? gt`Close files` : gt`Open files`,
+                  icon: "folder",
+                  selected: filesVisible,
+                  disabled: !props.gitControls.canOpenFiles,
+                  onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
+                },
+              ]
+            : []),
+          ...(props.cwd && serverConfig?.availableEditors.includes("devin")
+            ? [
+                {
+                  id: "open-in-devin",
+                  title: gt`Open in ${{ editor: "Devin" }}`,
+                  icon: "desktopcomputer",
+                  subtitle: serverConfig.environment.label,
+                  disabled: !canOperate,
+                  onPress: async () => {
+                    if (
+                      !props.cwd ||
+                      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+                    )
+                      return;
+                    const result = await openInEditor({
+                      environmentId,
+                      input: { cwd: props.cwd, editor: "devin" },
+                    });
+                    if (AsyncResult.isFailure(result)) {
+                      Dialog.alert(
+                        gt`Open in ${{ editor: "Devin" }}`,
+                        String(Cause.squash(result.cause)),
+                      );
+                    }
+                  },
+                },
+              ]
+            : []),
+          ...(terminalMenu
+            ? [
+                {
+                  id: "terminal-menu",
+                  title: terminalMenu.title,
+                  icon: "terminal",
+                  items: terminalMenu.items,
+                },
+              ]
+            : []),
+          ...(gitMenu
+            ? [
+                {
+                  id: "git-menu",
+                  title: gitMenu.title,
+                  icon: "point.topleft.down.curvedto.point.bottomright.up",
+                  items: gitMenu.items,
+                },
+              ]
+            : []),
+        ];
   const menus: AppBarMenu[] = items.length
     ? [{ title: gt`Thread controls`, icon: "ellipsis", separateBackground: false, items }]
     : [];

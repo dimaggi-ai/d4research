@@ -51,7 +51,7 @@ import { isTimelineScrollTarget } from "./chat/timelineScrollTarget";
 import { ThreadFind, ThreadFindCanvas, type ThreadFindControls } from "./chat/ThreadFindProvider";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 
 import { queuedRunEditBlockedReason } from "@d4research/client-runtime/queued-run-edit";
@@ -173,7 +173,6 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   type RunId,
-  type RuntimeRequestId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProviderInteractionMode,
   ProviderDriverKind,
@@ -285,6 +284,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -362,8 +362,6 @@ import {
   DEFAULT_THREAD_TERMINAL_ID,
   MAX_TERMINALS_PER_GROUP,
   type ChatMessage,
-  type SessionPhase,
-  type Thread,
 } from "../types";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { buildThreadRouteParams } from "../threadRoutes";
@@ -1142,10 +1140,18 @@ export interface ChatViewComposerHandle {
   insertTextAtEnd: (text: string) => boolean;
 }
 
+export interface ChatViewTimelineHandle {
+  /** A custom composer is about to send: anchor the turn it starts, as a local send does. */
+  followNewTurn: () => void;
+}
+
 type ChatViewProps = {
   header?: ReactNode;
   composer?: ReactNode;
   composerHandle?: RefObject<ChatViewComposerHandle | null>;
+  timelineHandle?: RefObject<ChatViewTimelineHandle | null>;
+  /** The chat without workspace tools: no files, tasks, terminal, diff, or right panel. */
+  conversationOnly?: boolean;
   mapTimelineItems?: (
     items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
   ) => ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
@@ -1862,6 +1868,8 @@ function ChatViewContent(props: ChatViewProps) {
     header,
     composer,
     composerHandle,
+    timelineHandle,
+    conversationOnly = false,
     mapTimelineItems,
   } = props;
   const embedded = parentPanel !== undefined;
@@ -2648,6 +2656,8 @@ function ChatViewContent(props: ChatViewProps) {
     ? threadError
     : null;
   const [, setThreadErrorBannerDismissTick] = useState(0);
+  const threadErrorIsServerRuntimeError =
+    localServerError === null && visibleThreadError === serverRuntime?.lastError;
   const defaultRuntimeMode = resolveProjectSettings(settings, activeThread?.projectId ?? null)
     .settings.defaultRuntimeMode;
   const runtimeMode =
@@ -2786,7 +2796,7 @@ function ChatViewContent(props: ChatViewProps) {
     usePanelAnimationSettings();
 
   const activeTerminalDrawerPresence = usePanelPresence(
-    Boolean(activeThreadKey && terminalUiState.terminalOpen),
+    Boolean(activeThreadKey && terminalUiState.terminalOpen && !conversationOnly),
     true,
     panelAnimationsActive,
     activeThreadKey,
@@ -2799,7 +2809,7 @@ function ChatViewContent(props: ChatViewProps) {
   };
 
   const rightPanelPresence = usePanelPresence(
-    rightPanelOpen && activeThreadRef !== null,
+    rightPanelOpen && activeThreadRef !== null && !conversationOnly,
     rightPanelPresenceValue,
     panelAnimationsActive,
     activeThreadKey,
@@ -5589,6 +5599,10 @@ function ChatViewContent(props: ChatViewProps) {
     });
   };
   const scrollToEndStable = useStableCallback(scrollToEnd);
+  // Leaving free-scrolling lets the run observer anchor the dispatched user message.
+  useImperativeHandle(timelineHandle, () => ({ followNewTurn: () => scrollToEndStable() }), [
+    scrollToEndStable,
+  ]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Attaches timeline wheel, touch, pointer and keyboard listeners after the list DOM mounts.
   useEffect(() => {
     const composer = composerRef;
@@ -7226,6 +7240,7 @@ function ChatViewContent(props: ChatViewProps) {
         );
       },
       "terminal.toggle": () => {
+        if (conversationOnly) return false;
         if (!terminalUiState.terminalOpen && !canReadTerminal && !canOperateTerminal) return false;
         toggleTerminalVisibilityStable();
       },
@@ -7233,23 +7248,24 @@ function ChatViewContent(props: ChatViewProps) {
         if (!isServerThread || serverConfig?.threadFind !== true) return false;
         openThreadFindStable();
       },
-      "rightPanel.toggle": () => toggleRightPanelStable(),
+      "rightPanel.toggle": () => (conversationOnly ? false : toggleRightPanelStable()),
       "rightPanel.toggleMaximized": ({ event }) => {
+        if (conversationOnly) return false;
         if (!event.repeat) toggleRightPanelMaximizedStable();
       },
-      "threadPanel.toggle": () => toggleThreadPanelStable(),
+      "threadPanel.toggle": () => (conversationOnly ? false : toggleThreadPanelStable()),
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
         if (!event.repeat) closeRightPanelSurfaceStable(activeRightPanelSurface);
       },
       "terminal.split": ({ terminalFocusOwner }) => {
-        if (!canOperateTerminal) return false;
+        if (!canOperateTerminal || conversationOnly) return false;
         if (terminalFocusOwner === "right-panel") return void splitPanelTerminalStable();
         openTerminalIfClosed();
         splitTerminalStable();
       },
       "terminal.splitVertical": ({ terminalFocusOwner }) => {
-        if (!canOperateTerminal) return false;
+        if (!canOperateTerminal || conversationOnly) return false;
         if (terminalFocusOwner === "right-panel") return void splitPanelTerminalStable("vertical");
         openTerminalIfClosed();
         splitTerminalStable("vertical");
@@ -7264,12 +7280,12 @@ function ChatViewContent(props: ChatViewProps) {
           requestCloseTerminalStable(terminalUiState.activeTerminalId);
       },
       "terminal.new": ({ terminalFocusOwner }) => {
-        if (!canOperateTerminal) return false;
+        if (!canOperateTerminal || conversationOnly) return false;
         if (terminalFocusOwner === "right-panel") return void addTerminalSurfaceStable();
         openTerminalIfClosed();
         createNewTerminalStable();
       },
-      "diff.toggle": () => onToggleDiffStable(),
+      "diff.toggle": () => (conversationOnly ? false : onToggleDiffStable()),
       "modelPicker.toggle": ({ event }) => {
         if (!event.repeat) composerRef.current?.toggleModelPicker();
       },
@@ -7312,7 +7328,7 @@ function ChatViewContent(props: ChatViewProps) {
     },
     fallback: (command) => {
       const scriptId = projectScriptIdFromCommand(command);
-      if (!scriptId || !activeProject || !canOperateTerminal) return undefined;
+      if (!scriptId || !activeProject || !canOperateTerminal || conversationOnly) return undefined;
       const script = activeProjectScripts.find((entry) => entry.id === scriptId);
       return script ? () => void runProjectScriptStable(script) : undefined;
     },
@@ -7321,7 +7337,7 @@ function ChatViewContent(props: ChatViewProps) {
   // A focused desktop browser page forwards these chords as menu actions.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribes the mounted chat to native desktop right-panel menu actions.
   useEffect(() => {
-    if (embedded || backgroundThread) return;
+    if (embedded || backgroundThread || conversationOnly) return;
     return window.desktopBridge?.onMenuAction((action) => {
       if (action === "rightPanel.toggle") toggleRightPanelStable();
       else if (action === "rightPanel.toggleMaximized") toggleRightPanelMaximizedStable();
@@ -7330,6 +7346,7 @@ function ChatViewContent(props: ChatViewProps) {
   }, [
     embedded,
     backgroundThread,
+    conversationOnly,
     toggleRightPanelStable,
     toggleRightPanelMaximizedStable,
     closeActiveRightPanelSurfaceStable,
@@ -8159,7 +8176,6 @@ function ChatViewContent(props: ChatViewProps) {
         submission: {
           id: newMessageId(),
           command: trimmed,
-          // oxlint-disable-next-line react/purity -- runs in an event handler (oxc#27309)
           createdAt: new Date().toISOString(),
         },
         clearDraft: () => {
@@ -8403,7 +8419,6 @@ function ChatViewContent(props: ChatViewProps) {
       composerAttachmentsSnapshot.map((attachment) => attachment.id),
     );
     const messageIdForSend = newMessageId();
-    // oxlint-disable-next-line react/purity -- runs in an event handler (oxc#27309)
     const messageCreatedAt = new Date().toISOString();
     // A stale Claude session compacts before this message so the turn does not re-read the
     // old history. The message queues behind the /compact run, since steering into it is
@@ -9378,7 +9393,6 @@ function ChatViewContent(props: ChatViewProps) {
 
     const threadIdForSend = activeThread.id;
     const messageIdForSend = newMessageId();
-    // oxlint-disable-next-line react/purity -- runs in an event handler (oxc#27309)
     const messageCreatedAt = new Date().toISOString();
     const composedFollowUpText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
@@ -10490,8 +10504,10 @@ function ChatViewContent(props: ChatViewProps) {
                   className="pointer-events-none fixed top-[var(--workspace-fixed-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
                 />
               ) : null}
-              {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-              {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+              {!rightPanelControlsAtRoot && !rightPanelControlsInPanel && !conversationOnly
+                ? panelLayoutControls
+                : null}
+              {inlineRightPanelOwnsTitleBar && !conversationOnly ? threadPanelHeaderControl : null}
               {header != null ? (
                 <div
                   className={cn(
@@ -10565,16 +10581,15 @@ function ChatViewContent(props: ChatViewProps) {
                 onOpenProviderSetup={openProviderSetupStable}
               />
               <ThreadErrorBanner
-                error={timelineThreadError}
+                // The missing-workspace notice already explains this server error.
+                error={
+                  workspaceError && threadErrorIsServerRuntimeError ? null : timelineThreadError
+                }
                 errorCode={
-                  localServerError === null && visibleThreadError === serverRuntime?.lastError
-                    ? (serverRuntime?.lastErrorCode ?? null)
-                    : null
+                  threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorCode ?? null) : null
                 }
                 errorClass={
-                  localServerError === null && visibleThreadError === serverRuntime?.lastError
-                    ? (serverRuntime?.lastErrorClass ?? null)
-                    : null
+                  threadErrorIsServerRuntimeError ? (serverRuntime?.lastErrorClass ?? null) : null
                 }
                 onDismiss={() => {
                   setThreadError(activeThread.id, null);
@@ -10615,6 +10630,11 @@ function ChatViewContent(props: ChatViewProps) {
                     activeThreadShell?.hasPendingUserInput === true)
                 }
                 activeTurnStartedAt={paintOnlyDisplayedTimeline ? null : activeWorkStartedAt}
+                providerStartingLabel={
+                  !paintOnlyDisplayedTimeline && providerStartingRun?.providerStartingLabelMsg
+                    ? messages(providerStartingRun.providerStartingLabelMsg)
+                    : null
+                }
                 worktreeSetup={paintOnlyDisplayedTimeline ? null : worktreeSetup}
                 onCancelWorktreeSetup={onCancelWorktreeSetupStable}
                 {...(paintOnlyDisplayedTimeline
@@ -10650,6 +10670,7 @@ function ChatViewContent(props: ChatViewProps) {
                 timelineEntries={displayedTimeline.entries}
                 runs={paintOnlyDisplayedTimeline ? [] : (serverProjection?.runs ?? [])}
                 latestRun={paintOnlyDisplayedTimeline ? null : activeActivityRun}
+                usageLimitRunId={paintOnlyDisplayedTimeline ? null : usageLimitRunId}
                 runningRunId={paintOnlyDisplayedTimeline ? null : activeRunningTurnId}
                 turnDiffSummaries={
                   paintOnlyDisplayedTimeline ? EMPTY_HELD_TURN_DIFF_SUMMARIES : turnDiffSummaries
@@ -11181,8 +11202,8 @@ function ChatViewContent(props: ChatViewProps) {
                   <ThreadDetailsPanel
                     anchor={threadPanelPopoverAnchorRef}
                     handle={threadPanelPopoverHandle}
-                    projectId={activeThread.projectId}
-                    worktreePath={activeThread.worktreePath}
+                    projectId={detailsProjectId}
+                    worktreePath={detailsWorktreePath}
                     isServerThread={isServerThread}
                     forceNewWorktree={multipleModelSelections !== null}
                     environmentId={activeThread.environmentId}
@@ -11269,6 +11290,7 @@ function ChatViewContent(props: ChatViewProps) {
         </div>
 
         {!embedded &&
+          !conversationOnly &&
           mountedTerminalThreadRefs.map(
             ({ key: mountedThreadKey, threadRef: mountedThreadRef }) => (
               <PersistentThreadTerminalDrawer

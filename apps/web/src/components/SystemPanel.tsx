@@ -60,6 +60,7 @@ interface ToolGuardSnapshot {
   integration: "managed" | "disabled" | "external" | "available" | "unavailable";
   installed: boolean;
   enabled: boolean;
+  needsAttention?: boolean;
   policyProfilesAvailable: boolean;
   message: string;
 }
@@ -74,12 +75,16 @@ function ToolGuardMonitor({ snapshot }: { snapshot: ToolGuardSnapshot | null }) 
         <span
           className={cn(
             "rounded-full px-2 py-1 text-xs",
-            snapshot?.enabled
-              ? "bg-emerald-500/10 text-emerald-600"
-              : "bg-muted text-muted-foreground",
+            snapshot?.needsAttention
+              ? "bg-amber-500/10 text-amber-600"
+              : snapshot?.enabled
+                ? "bg-emerald-500/10 text-emerald-600"
+                : "bg-muted text-muted-foreground",
           )}
         >
-          {snapshot?.enabled ? "enforcing" : (snapshot?.integration ?? "checking")}
+          {snapshot?.enabled && !snapshot.needsAttention
+            ? "enforcing"
+            : (snapshot?.integration ?? "checking")}
         </span>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">

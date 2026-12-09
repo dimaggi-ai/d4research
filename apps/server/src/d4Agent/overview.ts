@@ -67,6 +67,16 @@ export const markOverviewDelivered = (item: OverviewItem, now: number): Overview
         },
       }),
 });
+/** Returns the items a heartbeat sent at `sentAt` to pending: its run ended without an answer. */
+export const reopenOverviewDelivery = (
+  items: ReadonlyArray<OverviewItem>,
+  sentAt: number | undefined,
+): ReadonlyArray<OverviewItem> =>
+  items.map((item) =>
+    item.deliveredAt === sentAt && item.deliveredRevision === item.revision
+      ? { ...item, deliveredRevision: null, deliveredAt: null }
+      : item,
+  );
 export const overviewIdentity = (item: Pick<OverviewItem, "context" | "source" | "key">) =>
   JSON.stringify([item.context, item.source, item.key]);
 export const overviewRevision = (item: OverviewInput) =>

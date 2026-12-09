@@ -6,6 +6,7 @@ import { sharedToolGuardEnvironment } from "@d4research/shared/toolGuardRuntime"
 
 import * as ServerConfig from "./config.ts";
 import {
+  allProviderHookTargets,
   findToolGuardBinary,
   externalToolGuardHookPaths,
   findExternalOpencodeGuardConfigs,
@@ -30,6 +31,8 @@ export interface ToolGuardStatus {
   readonly integration: ToolGuardIntegration;
   readonly installed: boolean;
   readonly enabled: boolean;
+  /** Enabled in the manifest, but some tool calls are not checked or all are denied. */
+  readonly needsAttention: boolean;
   readonly canInstall: boolean;
   readonly canManage: boolean;
   readonly canReplaceExternal: boolean;
@@ -115,15 +118,27 @@ export const readToolGuardStatus = Effect.fn("readToolGuardStatus")(function* ()
       : yield* Effect.forEach(yield* toolGuardCorePathCandidates(), isRunnableToolGuardCore).pipe(
           Effect.map((runnable) => runnable.some(Boolean)),
         );
-  const message =
-    integration === "managed"
-      ? runtime.T3RESEARCH_TOOL_GUARD_MODE === ""
+  // Enable writes the hook to every target, so one without it runs unguarded.
+  const hookTargets = home ? yield* allProviderHookTargets(home) : [];
+  const hookTargetContents = yield* Effect.forEach(hookTargets, (target) =>
+    fileSystem.readFileString(target.path).pipe(Effect.orElseSucceed(() => "")),
+  );
+  const unhookedConfigPaths = hookTargets
+    .filter((_, index) => !(hookTargetContents[index] ?? "").includes(TOOL_GUARD_MANAGED_MARKER))
+    .map((target) => target.path);
+  const problem =
+    integration !== "managed"
+      ? null
+      : runtime.T3RESEARCH_TOOL_GUARD_MODE === ""
         ? "d4research Tool Guard is enabled but could not start, so tool calls are not checked. Check the server log, then disable and enable Tool Guard."
         : !pinnedCoreRuns
           ? `d4research Tool Guard is enabled, but Tool Guard Core was not found, so guarded tool calls are denied. Install it from ${TOOL_GUARD_CORE_URL}/releases, then disable and enable Tool Guard.`
-          : managedHookDetected
-            ? "d4research Tool Guard is installed and enabled."
-            : "d4research Tool Guard is enabled, but its provider hooks need repair."
+          : unhookedConfigPaths.length > 0
+            ? `d4research Tool Guard is enabled, but its hook is missing from ${unhookedConfigPaths.join(", ")}, so tool calls there are not checked. Disable and enable Tool Guard to repair it.`
+            : null;
+  const message =
+    integration === "managed"
+      ? (problem ?? "d4research Tool Guard is installed and enabled.")
       : integration === "disabled"
         ? "d4research Tool Guard is installed but disabled; native provider permissions are active."
         : integration === "external"
@@ -137,6 +152,7 @@ export const readToolGuardStatus = Effect.fn("readToolGuardStatus")(function* ()
     integration,
     installed,
     enabled,
+    needsAttention: problem !== null,
     canInstall: managementSupported && integration === "available",
     canManage: managementSupported && installed,
     canReplaceExternal: managementSupported && integration === "external" && binaryPath !== null,

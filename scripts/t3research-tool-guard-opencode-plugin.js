@@ -61,6 +61,7 @@ function protectedPaths(cwd) {
       ".gemini/settings.json",
       ".grok/settings.json",
       ".grok/hooks",
+      ".pi/agent/extensions",
     ].map((relative) => NodePath.join(home, relative)),
   ];
 }

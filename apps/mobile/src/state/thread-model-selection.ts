@@ -47,14 +47,15 @@ export function selectThreadModel(
   const provider = appAtomRegistry
     .get(serverEnvironment.configValueAtom(ref.environmentId))
     ?.providers.find((candidate) => candidate.instanceId === modelSelection.instanceId);
+  const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   updateComposerDraftSettings(draftKey, {
     modelSelection,
     ...(provider?.showInteractionModeToggle === false
       ? { interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE }
       : {}),
+    ...(draftKey === threadKey && thread ? { modelSelectionBasis: thread.modelSelection } : {}),
   });
   if (draftKey !== threadKey) return;
-  const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   // Another instance replaces the live session, which may hold an open question; that pick
   // still waits for a sent message.
   if (

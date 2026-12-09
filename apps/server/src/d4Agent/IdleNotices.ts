@@ -50,10 +50,16 @@ interface ForgottenServices {
   readonly store: D4AgentStore["Service"];
   readonly threads: ThreadManagementService["Service"];
   readonly overviewThreads: Option.Option<OverviewThreads["Service"]>;
+  /**
+   * Thread id -> the idle run of a thread this check never reports (a subagent, an archived or
+   * settled thread). Kept by the caller for the process, so such a thread is read once per run
+   * instead of every minute.
+   */
+  readonly excluded: Map<string, string>;
 }
 export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads")(
   function* (services: ForgottenServices, now: number) {
-    const { store, threads, overviewThreads } = services;
+    const { store, threads, overviewThreads, excluded } = services;
     if (Option.isNone(overviewThreads)) return [];
     const idle = yield* overviewThreads.value.readIdle(FORGOTTEN_IDLE_MS);
     const state = yield* store.get;
@@ -74,8 +80,15 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
     );
     const createdAt = DateTime.formatIso(DateTime.makeUnsafe(now));
     const lines: Array<D4AgentTranscriptEntry> = [];
+    for (const [threadId, runId] of excluded)
+      if (idleRun.get(threadId) !== runId) excluded.delete(threadId);
     for (const run of idle) {
-      if (own.has(run.threadId) || reported[run.threadId]?.runId === run.runId) continue;
+      if (
+        own.has(run.threadId) ||
+        reported[run.threadId]?.runId === run.runId ||
+        excluded.get(run.threadId) === run.runId
+      )
+        continue;
       // One shell per new candidate keeps the minute check off the full snapshot.
       const thread = yield* threads.getThreadShell(run.threadId);
       if (
@@ -86,9 +99,12 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
         // Subagents, side chats, workflow steps and delegated children report to their parent.
         !isListedThreadLineage(thread.lineage) ||
         thread.delegatedFrom !== undefined ||
-        thread.settledAt !== null ||
-        (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > now)
-      )
+        thread.settledAt !== null
+      ) {
+        excluded.set(run.threadId, run.runId);
+        continue;
+      }
+      if (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > now)
         continue;
       const completedAt = Date.parse(run.completedAt);
       const quietSince = completedAt + FORGOTTEN_ACTIVITY_SLACK_MS;
@@ -136,6 +152,8 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
   ),
 );
 
+export const inboxNoticeId = (source: string, key: string) => `inbox:${source}:${key}`;
+
 // Announced inbox items are posted once as written, held only by quiet hours.
 interface AnnounceServices {
   readonly store: D4AgentStore["Service"];
@@ -150,12 +168,14 @@ export const announceInbox = Effect.fn("D4Agent.announceInbox")(
     const createdAt = DateTime.formatIso(DateTime.makeUnsafe(now));
     const present = new Set<string>();
     const lines: Array<D4AgentTranscriptEntry> = [];
+    const revisions: Record<string, string> = {};
     for (const snapshot of inbox.snapshots)
       for (const item of snapshot.items) {
         if (item.announce !== true) continue;
-        const id = `inbox:${snapshot.source}:${item.key}`;
+        const id = inboxNoticeId(snapshot.source, item.key);
         present.add(id);
         if (Object.hasOwn(previous, id) || lines.some((line) => line.id === id)) continue;
+        revisions[id] = Overview.overviewRevision(item);
         lines.push({
           id,
           role: "system",
@@ -179,6 +199,14 @@ export const announceInbox = Effect.fn("D4Agent.announceInbox")(
       announcedInboxKeys: {
         ...Object.fromEntries(kept),
         ...Object.fromEntries(lines.map((line) => [line.id, createdAt])),
+      },
+      announcedInboxRevisions: {
+        ...Object.fromEntries(
+          Object.entries(value.announcedInboxRevisions ?? {}).filter(([id]) =>
+            kept.some(([keptId]) => keptId === id),
+          ),
+        ),
+        ...revisions,
       },
       ...(lines.length === 0
         ? {}

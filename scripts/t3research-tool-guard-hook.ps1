@@ -105,10 +105,24 @@ if ($userHome) {
   foreach ($protected in @(
       ".claude\settings.json", ".claude\settings.local.json", ".claude\hooks",
       ".codex\hooks.json", ".codex\config.toml", ".gemini\config\hooks.json",
-      ".gemini\settings.json", ".grok\settings.json", ".grok\hooks"
+      ".gemini\settings.json", ".grok\settings.json", ".grok\hooks", ".pi\agent\extensions"
     )) {
     $protectArguments += @("-protect-path", (Join-Path $userHome $protected))
   }
+}
+# A provider instance with its own config home loads its hooks and extensions from there.
+if ($env:CLAUDE_CONFIG_DIR -and [System.IO.Path]::IsPathRooted($env:CLAUDE_CONFIG_DIR)) {
+  foreach ($protected in @("settings.json", "settings.local.json", "hooks")) {
+    $protectArguments += @("-protect-path", (Join-Path $env:CLAUDE_CONFIG_DIR $protected))
+  }
+}
+if ($env:CODEX_HOME -and [System.IO.Path]::IsPathRooted($env:CODEX_HOME)) {
+  foreach ($protected in @("hooks.json", "config.toml")) {
+    $protectArguments += @("-protect-path", (Join-Path $env:CODEX_HOME $protected))
+  }
+}
+if ($env:PI_CODING_AGENT_DIR -and [System.IO.Path]::IsPathRooted($env:PI_CODING_AGENT_DIR)) {
+  $protectArguments += @("-protect-path", (Join-Path $env:PI_CODING_AGENT_DIR "extensions"))
 }
 # Agy runs headless here and lets an "ask" through, Codex accepts only "deny" from
 # PreToolUse and runs an "ask" as allow, and T3 approves a Grok "ask" in full access, so
@@ -128,8 +142,10 @@ try {
   $guardExit = 1
 }
 $decision = ($decision -join "`n")
-# Core always exits 0 with a decision, so anything else means it did not run.
-if ($guardExit -ne 0 -or [string]::IsNullOrWhiteSpace($decision)) {
+# Core always exits 0 with a decision, so anything else means it did not run. Claude and Codex
+# read a reply with no decision as an allow.
+$decisionKey = if ($dialect -eq "antigravity") { '"decision"' } else { '"permissionDecision"' }
+if ($guardExit -ne 0 -or $decision -cnotmatch ($decisionKey + '\s*:\s*"[a-z]')) {
   Write-Decision "deny" "Tool Guard Core failed, so this call was denied."
 }
 # An allow is silence: Codex reports an explicit one as a hook error, and Claude and Grok would

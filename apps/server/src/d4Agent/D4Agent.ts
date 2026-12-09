@@ -37,6 +37,7 @@ import {
   type ChatAttachment,
   CommandId,
   D4_BRAIN_CONTEXTS,
+  D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   D4AgentError,
   D4BrainContext,
   type D4AgentSwitchContextInput,
@@ -759,6 +760,8 @@ export const layer = Layer.effect(
       if (!session) return;
       if ((state.pendingRetirements?.length ?? 0) + (state.retiringThreadId === null ? 0 : 1) >= 32)
         return yield* new D4AgentError({ reason: "busy" });
+      // A heartbeat run that already ended is judged while its thread is still a session.
+      if (state.overviewHeartbeat?.threadId === session.threadId) yield* captureDisplay();
       if (session.providerSessionId !== null) {
         if (Option.isNone(sessionManager)) return yield* new D4AgentError({ reason: "storage" });
         yield* sessionManager.value
@@ -779,8 +782,20 @@ export const layer = Layer.effect(
             : (value.rotation.targetThreadId ?? value.rotation.threadId)) === session.threadId
             ? value.rotation
             : null;
+        // Retirement stops a heartbeat run that is still open, so Nia never answers it: its
+        // items, already marked delivered, go back to pending for the next heartbeat.
+        const { overviewHeartbeat: awaited, ...rest } = value;
+        const unanswered = awaited?.threadId === session.threadId;
         return {
-          ...value,
+          ...(unanswered ? rest : value),
+          ...(unanswered && value.overviewItems !== undefined
+            ? {
+                overviewItems: Overview.reopenOverviewDelivery(
+                  value.overviewItems,
+                  value.overviewHeartbeatAt?.Global,
+                ),
+              }
+            : {}),
           pendingRetirements: [
             ...(value.pendingRetirements ?? []).filter(
               (entry) => entry.threadId !== session.threadId,
@@ -1307,8 +1322,8 @@ export const layer = Layer.effect(
         if (unavailable !== null) return yield* new D4AgentError({ reason: unavailable });
       }
       const identity = yield* ensure(context);
-      const steeredRequest =
-        !heartbeat && input.followUpBehavior === "steer" && input.taskModelSelection !== undefined
+      const steeredMessage =
+        !heartbeat && input.followUpBehavior === "steer"
           ? yield* threads.getThreadShell(identity.threadId).pipe(
               Effect.mapError(threadError),
               Effect.flatMap((shell) =>
@@ -1318,12 +1333,18 @@ export const layer = Layer.effect(
                       .getRunMessage(shell.id, shell.activeRunId)
                       .pipe(Effect.mapError(threadError)),
               ),
-              Effect.map((message) =>
-                message?.createdBy === "user"
-                  ? { messageId: String(message.id), text: message.text }
-                  : undefined,
-              ),
             )
+          : undefined;
+      // A steered message joins the active run, and a heartbeat run shows only its final reply:
+      // the user's message would vanish from the chat. It waits for its own turn instead.
+      const mode =
+        steeredMessage !== undefined &&
+        String(steeredMessage.id).startsWith(D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX)
+          ? "queue"
+          : (input.followUpBehavior ?? "queue");
+      const steeredRequest =
+        input.taskModelSelection !== undefined && steeredMessage?.createdBy === "user"
+          ? { messageId: String(steeredMessage.id), text: steeredMessage.text }
           : undefined;
       const modelSelection = yield* selected;
       const at = DateTime.formatIso(yield* DateTime.now);
@@ -1339,7 +1360,7 @@ export const layer = Layer.effect(
       if (
         !heartbeat &&
         !resumedAfterRotation &&
-        input.followUpBehavior !== "steer" &&
+        mode !== "steer" &&
         session !== undefined &&
         overBudget(session, sendConfig.contextWindowTokens, budget)
       ) {
@@ -1366,7 +1387,7 @@ export const layer = Layer.effect(
         text: input.text,
         attachments: input.attachments ?? [],
         modelSelection,
-        mode: input.followUpBehavior ?? "queue",
+        mode,
         createdBy: heartbeat ? "system" : "user",
         creationSource: "server",
       }).pipe(
@@ -3582,6 +3603,7 @@ export const layer = Layer.effect(
           return yield* overview({ includeClosed: true });
         }),
       );
+    let awaitingAnnouncement: ReadonlySet<string> = new Set();
     const collectOverview = Effect.fn("D4Agent.collectOverview")(function* (
       config: D4AgentSettings,
       health: ReadonlyArray<D4AgentSystemCheck>,
@@ -3592,13 +3614,16 @@ export const layer = Layer.effect(
         ? yield* overviewInbox.value.read(config.overviewSources)
         : { snapshots: [], diagnostics: [] };
       // Announced items are posted as chat lines; the heartbeat model must not repeat them.
-      const announced = new Set<string>();
+      const announced = new Map<string, string>();
       const snapshots: Overview.OverviewSnapshot[] = inbox.snapshots.map((snapshot) => ({
         source: snapshot.source,
         context: snapshot.context,
         items: snapshot.items.map(({ announce, links: _links, ...item }) => {
           if (announce === true)
-            announced.add(Overview.overviewIdentity({ ...snapshot, key: item.key }));
+            announced.set(
+              Overview.overviewIdentity({ ...snapshot, key: item.key }),
+              IdleNotices.inboxNoticeId(snapshot.source, item.key),
+            );
           return item;
         }),
       }));
@@ -3769,9 +3794,20 @@ export const layer = Layer.effect(
         items = [...Overview.ingestOverview(items, snapshot, now, initialized.has(id))];
         initialized.add(id);
       }
+      // An announced item counts as told only at the revision its chat line carried. One that has
+      // no line yet (quiet hours, or the next minute check) waits for it; a later revision of a
+      // posted one is not posted again, so it goes to the heartbeat.
+      const posted = (item: Overview.OverviewItem) => {
+        const id = announced.get(Overview.overviewIdentity(item));
+        return id !== undefined && state.announcedInboxRevisions?.[id] === item.revision;
+      };
+      awaitingAnnouncement = new Set(
+        [...announced]
+          .filter(([, id]) => !Object.hasOwn(state.announcedInboxKeys ?? {}, id))
+          .map(([identity]) => identity),
+      );
       items = items.map((item) =>
-        (announced.has(Overview.overviewIdentity(item)) || Overview.overviewRoutine(item)) &&
-        item.deliveredRevision !== item.revision
+        (posted(item) || Overview.overviewRoutine(item)) && item.deliveredRevision !== item.revision
           ? Overview.markOverviewDelivered(item, now)
           : item,
       );
@@ -3828,7 +3864,9 @@ export const layer = Layer.effect(
       // Global is the single overview chat. Work contexts get no separate post, so nothing is
       // announced twice; their items reach Global as metadata.
       const context = "Global";
-      const items = Overview.pendingOverview(initial.overviewItems ?? [], context, now);
+      const items = Overview.pendingOverview(initial.overviewItems ?? [], context, now).filter(
+        (item) => !awaitingAnnouncement.has(Overview.overviewIdentity(item)),
+      );
       if (items.length === 0) return;
       const existing = initial.sessions?.find((session) => session.context === context);
       const target = existing
@@ -3918,6 +3956,7 @@ export const layer = Layer.effect(
     >();
     let taskSequence: number | undefined;
     let idleNoticesAt: number | undefined;
+    const forgottenExcluded = new Map<string, string>();
     const tick = lock.withPermits(1)(
       Effect.gen(function* () {
         const config = yield* settings;
@@ -4214,7 +4253,7 @@ export const layer = Layer.effect(
           idleNoticesAt = noticeNow;
           yield* postNotices(
             yield* IdleNotices.reportForgottenThreads(
-              { store, threads, overviewThreads },
+              { store, threads, overviewThreads, excluded: forgottenExcluded },
               noticeNow,
             ),
           );

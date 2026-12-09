@@ -222,6 +222,7 @@ import {
   stickyComposerModelSelectionAtom,
   undoComposerDraftMerge,
   undoComposerDraftMergeState,
+  draftModelPickIsSettled,
 } from "./use-composer-drafts";
 import { retainComposerAttachmentFileForPreview } from "../lib/composerAttachmentPreviewRetention";
 
@@ -553,6 +554,33 @@ describe("mobile composer drafts", () => {
 
     const [record] = draft.context?.records ?? [];
     expect(draft.text).toContain(String(record?.contextId));
+  });
+
+  it("drops an unsent pick once another client changed the thread's model", () => {
+    const basis = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" };
+    const pick = { instanceId: ProviderInstanceId.make("codex-secondary"), model: "gpt-5.5" };
+    const draft = { ...getComposerDraftSnapshot("unused"), modelSelection: pick };
+
+    expect(draftModelPickIsSettled({ ...draft, modelSelectionBasis: basis }, basis)).toBe(false);
+    expect(
+      draftModelPickIsSettled(
+        { ...draft, modelSelectionBasis: basis },
+        { ...basis, options: [{ id: "fastMode", value: false }] },
+      ),
+    ).toBe(false);
+    expect(
+      draftModelPickIsSettled(
+        { ...draft, modelSelectionBasis: basis },
+        { instanceId: ProviderInstanceId.make("claudeAgent"), model: "opus" },
+      ),
+    ).toBe(true);
+    expect(
+      draftModelPickIsSettled(draft, {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "opus",
+      }),
+    ).toBe(false);
+    expect(draftModelPickIsSettled(draft, pick)).toBe(true);
   });
 
   it("drops chips and records for attachments a replace no longer keeps", () => {

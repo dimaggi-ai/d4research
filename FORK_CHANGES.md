@@ -1,5 +1,40 @@
 # Fork Changes
 
+## Project review fixes, second pass, December 9
+
+- The composer suggestion menu (skills, commands, files) has its filled surface again
+  (`ComposerBanner.Surface` in `ComposerCommandMenu.tsx`). A merge had replaced it with a bare
+  `div`, so the timeline showed through the rows.
+- Nia (`apps/server/src/d4Agent`):
+  - A steer sent while an Overview heartbeat run is active is queued as the user's own turn, so
+    the message is not hidden with the heartbeat run (`D4Agent.ts` `send`).
+  - An announced inbox item is marked delivered only at the revision its chat line carried
+    (`announcedInboxRevisions`). An item with no line yet is held out of the heartbeat; a changed
+    revision of a posted item goes to the heartbeat.
+  - Closing the session of an unanswered heartbeat returns its items to pending
+    (`reopenOverviewDelivery`).
+  - The forgotten-thread check remembers threads it never reports and reads each once per run.
+- Mobile drops an unsent model pick once another client changed the thread's model. A pick stores
+  the thread model it was made against (`modelSelectionBasis` in `use-composer-drafts.ts`;
+  `composerModelPick` in mobile-nitro).
+- Web "resolve conflicts" sends a model only when one was picked in the panel
+  (`GitChangesPanel.tsx`).
+- agy lists a `default` model, marked default, while the setting is the deferred sentinel
+  (`AgyProvider.ts`), so new threads no longer pin the first row of `agy models`.
+- APNs resends only on transport failure, 429, 5xx and `ExpiredProviderToken` (`Apns.ts`).
+- Tool Guard:
+  - The bash wrapper stops Core after 20 seconds (`timeout`, `gtimeout` or perl) and denies a
+    reply that carries no decision. `T3RESEARCH_TOOL_GUARD_TIMEOUT` changes the limit.
+  - Status reports `needsAttention` when the runtime did not start, Core is missing, or any hook
+    target lacks the managed hook. Settings and the System panel show amber, not green.
+  - `MultiEdit` is in the Claude hook matcher. An empty provider config file reads as `{}`.
+  - `~/.pi/agent/extensions` and a session's own `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and
+    `PI_CODING_AGENT_DIR` files are protected paths.
+  - The Replace confirmation says Uninstall restores the removed external entries.
+- Validation: a failing-first test for each fix except the conflicts panel and the mobile-nitro
+  port, which are typechecked only; `vp run check:changed`. The PowerShell wrapper changes are
+  untested (no `pwsh` on the build host).
+
 ## Project review fixes, December 9
 
 - A model change from any device clears the thread's stored composer pick

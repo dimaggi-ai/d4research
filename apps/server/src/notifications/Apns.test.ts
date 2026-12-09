@@ -6,7 +6,7 @@ import * as NodeHttp2 from "node:http2";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AuthSessionId, type ApnsRegistration } from "@d4research/contracts";
+import { AgentMonitorUpdate, AuthSessionId, type ApnsRegistration } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import * as TestClock from "effect/testing/TestClock";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
@@ -15,9 +15,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as AgentMonitor from "../orchestration-v2/AgentMonitorReactor.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Apns from "./Apns.ts";
 
@@ -29,6 +32,23 @@ const registration: ApnsRegistration = {
   environmentId: "environment-one",
 };
 const sessionId = AuthSessionId.make("apns-owner");
+const eligibleUpdate = Schema.decodeUnknownSync(AgentMonitorUpdate)({
+  threadId: "thread-one",
+  revision: 1,
+  report: {
+    schemaVersion: 1,
+    runId: null,
+    attemptId: null,
+    classification: "needs_user",
+    reason: "pending_request",
+    attentionRequired: true,
+    notificationEligible: true,
+    reportKey: "report-one",
+    observedAt: "2026-01-01T00:00:00Z",
+    runStatus: null,
+    pendingRequestId: null,
+  },
+});
 const keyId = "ABCDEFGHIJ";
 const teamId = "CR2PTQ345T";
 
@@ -261,6 +281,7 @@ it.live(
           ["cd".repeat(32), { status: 410, reason: "Unregistered" }],
           ["ef".repeat(32), { status: 400, reason: "BadDeviceToken" }],
           ["12".repeat(32), { status: 503, reason: "ServiceUnavailable" }],
+          ["56".repeat(32), { status: 403, reason: "InvalidProviderToken" }],
         ]);
         const received: string[] = [];
         const delayed = Promise.withResolvers<NodeHttp2.ServerHttp2Stream>();
@@ -288,15 +309,32 @@ it.live(
                   sessionId,
                   ["orchestration:read"],
                 );
-              assert.deepEqual(yield* apns.test, { sent: 1, failed: 3 });
-              assert.equal(received.length, 4);
+              assert.deepEqual(yield* apns.test, { sent: 1, failed: 4 });
+              assert.equal(received.length, 5);
               const remaining = yield* sql<{
                 device_token: string;
               }>`SELECT device_token FROM apns_registrations ORDER BY device_token`;
               assert.deepEqual(
                 remaining.map((row) => row.device_token),
-                ["12".repeat(32), "ab".repeat(32)],
+                ["12".repeat(32), "56".repeat(32), "ab".repeat(32)],
               );
+              // Only a transient rejection frees its claim for the next sweep to send again.
+              const released: string[] = [];
+              yield* apns.deliverAgent(eligibleUpdate).pipe(
+                Effect.provideService(
+                  AgentMonitor.AgentMonitorReactor,
+                  AgentMonitor.AgentMonitorReactor.of({
+                    sweep: Effect.void,
+                    snapshot: Effect.succeed([]),
+                    changes: Stream.empty,
+                    start: () => Effect.void,
+                    claimAttention: () => Effect.succeed({ claimed: true }),
+                    releaseAttention: ({ clientId }) =>
+                      Effect.sync(() => void released.push(clientId)),
+                  }),
+                ),
+              );
+              assert.deepEqual(released, ["12".repeat(32)]);
               delayOldToken = true;
               const sending = yield* apns.test.pipe(Effect.forkChild);
               const staleRequest = yield* Effect.promise(() => delayed.promise);
@@ -311,7 +349,7 @@ it.live(
               );
               staleRequest.respond({ ":status": 410 });
               staleRequest.end(JSON.stringify({ reason: "Unregistered" }));
-              assert.deepEqual(yield* Fiber.join(sending), { sent: 0, failed: 2 });
+              assert.deepEqual(yield* Fiber.join(sending), { sent: 0, failed: 3 });
               const refreshed = yield* sql<{
                 device_token: string;
               }>`SELECT device_token FROM apns_registrations WHERE device_id=${"ab".repeat(32)}`;

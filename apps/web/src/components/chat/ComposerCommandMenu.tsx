@@ -34,6 +34,7 @@ import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } fr
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+import { ComposerBanner } from "./ComposerBanner";
 
 export type ComposerCommandItem =
   | {
@@ -279,7 +280,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
         props.onHighlightedItemChange(itemId);
       }}
     >
-      <div
+      <ComposerBanner.Surface
         ref={listRef}
         className="flex min-h-0 w-full flex-col overflow-hidden pb-(--chat-composer-attachment-overlap) **:data-[slot=scroll-area-scrollbar]:data-[orientation=vertical]:my-4"
         data-composer-command-drawer="true"
@@ -369,7 +370,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             )}
           </div>
         )}
-      </div>
+      </ComposerBanner.Surface>
     </Command>
   );
 });

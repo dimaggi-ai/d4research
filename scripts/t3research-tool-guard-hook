@@ -63,6 +63,32 @@ fi
 policy_dir="${T3RESEARCH_TOOL_GUARD_POLICY_DIR:-$default_policy_dir}"
 
 mkdir -p "$data_dir" 2>/dev/null || true
+# Providers stop a hook after 30 seconds and then run the call, so a Core that stalls is
+# stopped first and the call denied. macOS has no timeout(1), so perl stands in for it there.
+# With none of them Core runs unbounded.
+limiter=""
+for candidate in timeout gtimeout perl; do
+  if command -v "$candidate" >/dev/null 2>&1; then
+    limiter="$candidate"
+    break
+  fi
+done
+core_seconds="${T3RESEARCH_TOOL_GUARD_TIMEOUT:-20}"
+case "$core_seconds" in '' | *[!0-9]*) core_seconds=20 ;; esac
+limited() {
+  local seconds="$1"
+  shift
+  case "$limiter" in
+    timeout | gtimeout) "$limiter" -s KILL "$seconds" "$@" ;;
+    perl)
+      perl -e 'my $seconds = shift; my $pid = fork; exit 127 unless defined $pid;
+        if (!$pid) { exec { $ARGV[0] } @ARGV; exit 127 }
+        $SIG{ALRM} = sub { kill "KILL", $pid; exit 124 }; alarm $seconds; waitpid $pid, 0;
+        exit(($? & 127) ? 128 + ($? & 127) : $? >> 8)' "$seconds" "$@"
+      ;;
+    *) "$@" ;;
+  esac
+}
 # Grok runs this hook from ~/.claude/settings.json but sends camelCase toolName/toolInput,
 # while Core reads Claude's tool_name/tool_input.
 guard_input() {
@@ -98,10 +124,24 @@ if [ -n "${HOME:-}" ]; then
   protect_args+=(-protect-path "${XDG_CONFIG_HOME:-$HOME/.config}/opencode" -protect-path "$HOME/.opencode")
   for protected in .claude/settings.json .claude/settings.local.json .claude/hooks \
     .codex/hooks.json .codex/config.toml .gemini/config/hooks.json .gemini/settings.json \
-    .grok/settings.json .grok/hooks; do
+    .grok/settings.json .grok/hooks .pi/agent/extensions; do
     protect_args+=(-protect-path "$HOME/$protected")
   done
 fi
+# A provider instance with its own config home loads its hooks and extensions from there.
+case "${CLAUDE_CONFIG_DIR:-}" in
+  /*)
+    for protected in settings.json settings.local.json hooks; do
+      protect_args+=(-protect-path "${CLAUDE_CONFIG_DIR%/}/$protected")
+    done
+    ;;
+esac
+case "${CODEX_HOME:-}" in
+  /*) protect_args+=(-protect-path "${CODEX_HOME%/}/hooks.json" -protect-path "${CODEX_HOME%/}/config.toml") ;;
+esac
+case "${PI_CODING_AGENT_DIR:-}" in
+  /*) protect_args+=(-protect-path "${PI_CODING_AGENT_DIR%/}/extensions") ;;
+esac
 # Where an escalation returns as a denial (Codex, Grok in full access, headless Antigravity)
 # there is no approval dialog, so an escalation the reviewer clears runs with no human prompt.
 # Those records carry a -no-dialog agent id, which the Tool Guard settings count separately.
@@ -120,7 +160,7 @@ reviewer="$script_dir/t3research-tool-guard-reviewer"
 decide_bin="$(type -P decide)"
 if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   [ -n "$decide_bin" ] &&
-  "$guard_bin" hook -h </dev/null 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
+  limited 5 "$guard_bin" hook -h </dev/null 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
   review_args=(-escalation-reviewer "$reviewer"
     -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
   # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
@@ -136,7 +176,7 @@ if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
 fi
 guard() {
-  guard_input | "$guard_bin" hook \
+  guard_input | limited "$core_seconds" "$guard_bin" hook \
     -policy-dir "$policy_dir" \
     -mode "$guard_mode" \
     -agent-id "$agent_id" \
@@ -168,8 +208,14 @@ fi
 case "$output" in
   *'"permissionDecision":"allow"'*) [ "$status" -eq 0 ] && exit 0 ;;
 esac
-# Core always exits 0 with a decision, so anything else means it did not run.
-if [ "$status" -ne 0 ] || [ -z "$output" ]; then
+# Core always exits 0 with a decision, so anything else means it did not run. Claude and Codex
+# read a reply with no decision as an allow.
+decision_key='"permissionDecision"'
+if [ "$dialect" = "antigravity" ]; then
+  decision_key='"decision"'
+fi
+decision_pattern="$decision_key"'[[:space:]]*:[[:space:]]*"[a-z]'
+if [ "$status" -ne 0 ] || ! [[ "$output" =~ $decision_pattern ]]; then
   decide deny "Tool Guard Core failed, so this call was denied."
 fi
 # The agent reads this reason, so a blocked review rule tells it what to do next.

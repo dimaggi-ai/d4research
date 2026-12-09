@@ -29,6 +29,7 @@ const PRESENTATION = {
   requiresNewThreadForModelChange: true,
 } as const;
 const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({ optionDescriptors: [] });
+const AGY_DEFERRED_MODEL = "default";
 // `agy models` can initialize connector state on a cold process. Keep the
 // Settings probe bounded, but give that first discovery enough time to finish.
 const PROBE_TIMEOUT_MS = 20_000;
@@ -94,9 +95,16 @@ function modelsFromDiscovered(
   discovered: ReadonlyArray<{ readonly slug: string; readonly name: string }>,
   settings: AgySettings,
 ): ReadonlyArray<ServerProviderModel> {
+  // `agy models` lists no row for the deferred default, so it is added first: clients select it
+  // and the adapter then passes no --model.
+  const defersToAccount = settings.defaultModel.trim().toLowerCase() === AGY_DEFERRED_MODEL;
+  const defaultSlug = defersToAccount ? AGY_DEFERRED_MODEL : settings.defaultModel;
   const seen = new Set<string>();
   const models: Array<ServerProviderModel> = [];
-  for (const { slug, name } of discovered) {
+  for (const { slug, name } of [
+    ...(defersToAccount ? [{ slug: AGY_DEFERRED_MODEL, name: "Account default" }] : []),
+    ...discovered,
+  ]) {
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);
     models.push({
@@ -104,7 +112,7 @@ function modelsFromDiscovered(
       name,
       isCustom: false,
       capabilities: EMPTY_CAPABILITIES,
-      ...(slug === settings.defaultModel ? { isDefault: true } : {}),
+      ...(slug === defaultSlug ? { isDefault: true } : {}),
     });
   }
   return providerModelsFromSettings(models, settings.customModels, EMPTY_CAPABILITIES);

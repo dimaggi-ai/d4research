@@ -80,6 +80,7 @@ import {
 import { shellEnvironment } from "../../state/shell.ts";
 import { resumeThreadRun, stopThread, useThreadRunControls } from "../../state/threadRun.ts";
 import {
+  composerModelPick,
   composerSettingsAtom,
   environmentProjects,
   environmentThreadDetails,
@@ -371,7 +372,10 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     if (missingWorkspace !== null) return;
     await resumeThreadRun(
       threadRef,
-      appAtomRegistry.get(composerSettingsAtom(threadRef)).modelSelection ?? null,
+      composerModelPick(
+        appAtomRegistry.get(composerSettingsAtom(threadRef)),
+        shell?.modelSelection,
+      ) ?? null,
     );
   };
 

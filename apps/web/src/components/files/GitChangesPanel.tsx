@@ -395,15 +395,12 @@ export default function GitChangesPanel({
       ),
     [modelInstanceEntries, unifiedSettings],
   );
+  // Shown in the picker. Only a model picked here is sent; otherwise the thread keeps its own.
   const effectiveConflictModelSelection =
     conflictModelSelection ??
     activeThread?.modelSelection ??
     serverConfig?.settings.textGenerationModelSelection ??
     null;
-
-  if (conflictModelSelection === null && effectiveConflictModelSelection !== null) {
-    setConflictModelSelection(effectiveConflictModelSelection);
-  }
   const { changes, unversioned } = useMemo(() => {
     const tracked: GitFileChange[] = [];
     const untracked: GitFileChange[] = [];
@@ -499,9 +496,9 @@ export default function GitChangesPanel({
       } catch {
         // Storage is optional.
       }
-      writeRememberedConflictModel(checked ? effectiveConflictModelSelection : null);
+      writeRememberedConflictModel(checked ? conflictModelSelection : null);
     },
-    [effectiveConflictModelSelection],
+    [conflictModelSelection],
   );
 
   const resolveConflictsWithAgent = useCallback(() => {
@@ -536,7 +533,7 @@ export default function GitChangesPanel({
             text: prompt,
             attachments: [],
           },
-          modelSelection: effectiveConflictModelSelection,
+          ...(conflictModelSelection ? { modelSelection: conflictModelSelection } : {}),
           runtimeMode: activeThread.runtimeMode ?? DEFAULT_RUNTIME_MODE,
           interactionMode: activeThread.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
         },
@@ -559,6 +556,7 @@ export default function GitChangesPanel({
     })();
   }, [
     activeThread,
+    conflictModelSelection,
     conflicts,
     effectiveConflictModelSelection,
     environmentId,

@@ -84,8 +84,26 @@ type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: Thr
 /** The composer's pending picks for a thread, as apps/mobile keeps them in its draft settings. */
 export type ComposerSettings = {
   readonly modelSelection?: ModelSelection;
+  /** The thread's model when `modelSelection` was picked. */
+  readonly modelSelectionBasis?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
 };
+
+/**
+ * The composer's model pick, unless the thread left the model the pick was made against: another
+ * client changed it, and the server's model wins over an unsent pick.
+ */
+export function composerModelPick(
+  settings: ComposerSettings,
+  threadSelection: ModelSelection | null | undefined,
+): ModelSelection | undefined {
+  const { modelSelection, modelSelectionBasis } = settings;
+  return modelSelectionBasis &&
+    threadSelection &&
+    !modelSelectionsEqual(modelSelectionBasis, threadSelection)
+    ? undefined
+    : modelSelection;
+}
 
 const composerSettingsFamily = Atom.family((_key: string) =>
   Atom.make<ComposerSettings>({}).pipe(Atom.keepAlive),
@@ -102,6 +120,15 @@ function updateComposerSettings(
   appAtomRegistry.set(atom, patch(appAtomRegistry.get(atom)));
 }
 
+function releaseComposerModelPick(ref: ThreadRef, pick: ModelSelection) {
+  updateComposerSettings(ref, (current) => {
+    // A newer pick is still waiting for its own reply.
+    if (current.modelSelection !== pick) return current;
+    const { modelSelection: _pick, modelSelectionBasis: _basis, ...rest } = current;
+    return rest;
+  });
+}
+
 /**
  * Sets the thread's model, as apps/mobile's selectThreadModel does: a pick on the thread's own
  * provider instance is saved on the thread at once; one on another instance replaces the live
@@ -109,8 +136,12 @@ function updateComposerSettings(
  */
 export function selectThreadModel(ref: ThreadRef, modelSelection: ModelSelection) {
   const pick = { ...modelSelection };
-  updateComposerSettings(ref, (current) => ({ ...current, modelSelection: pick }));
   const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
+  updateComposerSettings(ref, ({ modelSelectionBasis: _basis, ...current }) => ({
+    ...current,
+    modelSelection: pick,
+    ...(thread ? { modelSelectionBasis: thread.modelSelection } : {}),
+  }));
   if (thread?.modelSelection.instanceId !== pick.instanceId) return;
   void runAtomCommand(appAtomRegistry, threadEnvironment.setModelSelection, {
     environmentId: ref.environmentId,
@@ -118,9 +149,7 @@ export function selectThreadModel(ref: ThreadRef, modelSelection: ModelSelection
   }).then((result) => {
     // Released on the reply, so a later pick from another client shows.
     if (result._tag !== "Success") return;
-    updateComposerSettings(ref, ({ modelSelection: current, ...rest }) =>
-      current === pick ? rest : { ...rest, ...(current ? { modelSelection: current } : {}) },
-    );
+    releaseComposerModelPick(ref, pick);
   });
 }
 
@@ -160,7 +189,10 @@ export function sendMessage(
   const thread = appAtomRegistry.get(environmentThreadDetails.threadAtom(input));
   if (thread === null) return Promise.resolve(null);
   const settings = appAtomRegistry.get(composerSettingsAtom(input));
-  const pick = settings.modelSelection;
+  const pick = composerModelPick(
+    settings,
+    appAtomRegistry.get(environmentThreadShells.threadShellAtom(input))?.modelSelection,
+  );
   const modelSelection =
     pick && !modelSelectionsEqual(pick, thread.projection.thread.modelSelection) ? pick : undefined;
   const running = thread.projection.runs.some((run) => BUSY_THREAD_STATUSES.has(run.status));
@@ -224,9 +256,7 @@ export function sendMessage(
       : compaction.then((result) => (result._tag === "Success" ? send() : result))
   ).then((result) => {
     if (result._tag === "Success" && pick !== undefined) {
-      updateComposerSettings(input, ({ modelSelection: current, ...rest }) =>
-        current === pick ? rest : { ...rest, ...(current ? { modelSelection: current } : {}) },
-      );
+      releaseComposerModelPick(input, pick);
     }
     return result;
   });

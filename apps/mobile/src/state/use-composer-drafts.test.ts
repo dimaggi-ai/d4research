@@ -517,6 +517,32 @@ describe("mobile composer drafts", () => {
     expect(appAtomRegistry.get(composerDraftsAtom)[key]).toBeUndefined();
   });
 
+  it("drops an unsent pick once another client changed the thread's model", () => {
+    const environmentId = EnvironmentId.make("environment-1");
+    const threadId = ThreadId.make("thread-1");
+    const key = `${environmentId}:${threadId}`;
+    const h = modelReconciliationHarness(environmentId, threadId);
+    const pick = { instanceId: ProviderInstanceId.make("codex-secondary"), model: "gpt-5.5" };
+    setComposerDraftText(key, "unsent");
+    updateComposerDraftSettings(key, { modelSelection: pick, modelSelectionBasis: h.model() });
+    const before = getComposerDraftSnapshot(key);
+
+    h.update({ status: "running" });
+    h.update({
+      modelSelection: { ...h.model(), options: [{ id: "fastMode", value: false }] },
+    });
+    expect(getComposerDraftSnapshot(key)).toEqual(before);
+
+    h.update({
+      modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "opus" },
+    });
+    expect(getComposerDraftSnapshot(key)).toEqual({
+      ...before,
+      modelSelection: undefined,
+      modelSelectionBasis: undefined,
+    });
+  });
+
   it("drops chips and records for attachments a replace no longer keeps", () => {
     const key = "new-task:draft-1";
     const kept = {

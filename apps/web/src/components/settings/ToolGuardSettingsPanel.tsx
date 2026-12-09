@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useGT } from "gt-react";
 import {
   PencilIcon,
   PlusIcon,
@@ -344,6 +345,7 @@ function ReviewedEscalationsSection() {
 }
 
 export function ToolGuardSettingsPanel() {
+  const gt = useGT();
   const toolGuardStatus = useToolGuardStatus();
   const toolGuardPolicy = useToolGuardPolicy(true);
   const canEditPolicy = toolGuardStatus.installed && toolGuardPolicy.source === "managed";
@@ -404,18 +406,24 @@ export function ToolGuardSettingsPanel() {
           control={
             <div className="flex flex-wrap items-center justify-end gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <ShieldCheckIcon
-                  className={toolGuardStatus.enabled ? "size-4 text-emerald-500" : "size-4"}
-                />
+                {toolGuardStatus.needsAttention ? (
+                  <ShieldAlertIcon className="size-4 text-warning" />
+                ) : (
+                  <ShieldCheckIcon
+                    className={toolGuardStatus.enabled ? "size-4 text-emerald-500" : "size-4"}
+                  />
+                )}
                 {toolGuardStatus.integration === "external"
                   ? "Externally managed"
-                  : toolGuardStatus.integration === "managed"
-                    ? "Enabled"
-                    : toolGuardStatus.integration === "disabled"
-                      ? "Disabled"
-                      : toolGuardStatus.integration === "available"
-                        ? "Available"
-                        : "Unavailable"}
+                  : toolGuardStatus.needsAttention
+                    ? gt`Needs attention`
+                    : toolGuardStatus.integration === "managed"
+                      ? "Enabled"
+                      : toolGuardStatus.integration === "disabled"
+                        ? "Disabled"
+                        : toolGuardStatus.integration === "available"
+                          ? "Available"
+                          : "Unavailable"}
               </span>
               {toolGuardStatus.canInstall ? (
                 <Button
@@ -435,7 +443,7 @@ export function ToolGuardSettingsPanel() {
                   onClick={() => {
                     void (async () => {
                       const confirmed = await readLocalApi()?.dialogs.confirm(
-                        `Replace external Tool Guard hooks with the d4research-managed integration?\n\nOnly Tool Guard hook entries will be removed. Other provider hooks remain unchanged. Removed external Tool Guard entries are not restored by Uninstall.\n\nDetected in:\n${toolGuardStatus.externalHookConfigPaths.join("\n")}`,
+                        `${gt`Replace external Tool Guard hooks with the d4research-managed integration?`}\n\n${gt`Only Tool Guard hook entries will be removed. Other provider hooks remain unchanged. Uninstall puts the removed Tool Guard entries back.`}\n\n${gt`Detected in:`}\n${toolGuardStatus.externalHookConfigPaths.join("\n")}`,
                         { variant: "destructive" },
                       );
                       if (confirmed) {

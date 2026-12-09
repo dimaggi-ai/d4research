@@ -196,6 +196,18 @@ it.layer(NodeServices.layer)("Agy provider health", (it) => {
       );
       expect(snapshot.status).toBe("ready");
       expect(snapshot.models.map((model) => model.slug)).toContain("gemini-space-path");
+      // The deferred default is selectable and first, so no real slug gets pinned in its place.
+      expect(snapshot.models.map((model) => [model.slug, model.isDefault === true])).toEqual([
+        ["default", true],
+        ["gemini-space-path", false],
+      ]);
+      const pinned = yield* checkAgyProviderStatus(
+        decodeSettings({ binaryPath: binary, defaultModel: "gemini-space-path" }),
+        process.env,
+      );
+      expect(pinned.models.map((model) => [model.slug, model.isDefault === true])).toEqual([
+        ["gemini-space-path", true],
+      ]);
     }),
   );
 

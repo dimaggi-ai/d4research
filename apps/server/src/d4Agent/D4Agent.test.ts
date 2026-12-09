@@ -5158,6 +5158,26 @@ it.effect.each([
     }),
 );
 
+it.effect("closing the session of an unanswered heartbeat returns its items to pending", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    const heartbeats = () =>
+      Ref.get(f.systemMessages).pipe(
+        Effect.map((all) => all.filter((message) => message.title === "Overview").length),
+      );
+    yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
+    yield* f.service.tick;
+    assert.isDefined((yield* Ref.get(f.state)).overviewHeartbeat);
+    yield* f.service.closeSession({ context: "Global" });
+    const state = yield* Ref.get(f.state);
+    assert.isUndefined(state.overviewHeartbeat);
+    assert.isNull(state.overviewItems?.find((item) => item.key === "disk")?.deliveredRevision);
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    assert.equal(yield* heartbeats(), 2);
+  }),
+);
+
 it.effect("Overview waits for the model instead of posting the raw list", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
@@ -5304,6 +5324,31 @@ it.effect("a high-budget steer stays on the current session", () =>
     assert.equal(sent.threadId, identity.threadId);
     assert.equal(sent.mode, "steer");
     assert.isUndefined((yield* Ref.get(f.state)).rotation);
+  }),
+);
+
+it.effect("a steer during an Overview heartbeat run is queued as the user's own turn", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture();
+    const identity = yield* f.service.ensureThread();
+    const heartbeatMessageId = "d4-agent:overview-heartbeat:d4-overview:1";
+    yield* Ref.set(f.agentShell, {
+      ...target,
+      id: identity.threadId,
+      projectId: identity.projectId,
+      activeRunId: RunId.make("heartbeat-run"),
+    });
+    yield* Ref.update(f.projection, (projection) => ({
+      ...projection,
+      runs: [
+        { id: RunId.make("heartbeat-run"), userMessageId: heartbeatMessageId },
+      ] as unknown as typeof projection.runs,
+      messages: [
+        { id: heartbeatMessageId, text: "Overview heartbeat.", createdBy: "system" },
+      ] as unknown as typeof projection.messages,
+    }));
+    yield* f.send({ text: "Also check the disk", followUpBehavior: "steer" });
+    assert.equal((yield* Ref.get(f.sends)).at(-1)!.mode, "queue");
   }),
 );
 
@@ -6591,12 +6636,70 @@ it.effect("an announced inbox item waits for quiet hours to end", () =>
     yield* Ref.set(f.inboxSnapshots, [announceSnapshot()]);
     yield* f.service.tick;
     assert.isEmpty(yield* announcedLines(f));
+    const release = () =>
+      f.service.overview().pipe(Effect.map((all) => all.find((item) => item.key === "release")!));
+    // Not posted yet, so it must not count as told.
+    assert.isNull((yield* release()).deliveredRevision);
     yield* TestClock.setTime(Date.parse("2026-10-27T14:05:00Z"));
     yield* f.service.tick;
     assert.deepEqual(
       (yield* announcedLines(f)).map((line) => line.createdAt),
       ["2026-10-27T14:05:00.000Z"],
     );
+    const posted = yield* release();
+    assert.equal(posted.deliveredRevision, posted.revision);
+  }),
+);
+
+it.effect("an announced item waits for its line, and its changed content goes to Nia", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    const heartbeats = () =>
+      Ref.get(f.systemMessages).pipe(
+        Effect.map((all) => all.filter((message) => message.title === "Overview")),
+      );
+    yield* f.service.tick;
+    // The minute check has just run, so this critical item is not posted on the next tick.
+    yield* Ref.set(f.inboxSnapshots, [announceSnapshot({ severity: "critical" })]);
+    yield* f.service.tick;
+    assert.isEmpty(yield* announcedLines(f));
+    assert.isEmpty(yield* heartbeats());
+    yield* TestClock.adjust("1 minute");
+    yield* f.service.tick;
+    assert.lengthOf(yield* announcedLines(f), 1);
+    assert.isEmpty(yield* heartbeats());
+    yield* Ref.set(f.inboxSnapshots, [
+      announceSnapshot({ severity: "critical", body: "Rolled back" }),
+    ]);
+    yield* TestClock.adjust("1 minute");
+    yield* f.service.tick;
+    assert.lengthOf(yield* announcedLines(f), 1);
+    const sent = yield* heartbeats();
+    assert.lengthOf(sent, 1);
+    assert.include(sent[0]!.text, "Release 2.0 is out");
+  }),
+);
+
+it.effect("an idle thread excluded for good is read once, not every minute", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    yield* setIdleRun(f, "2026-10-26T12:30:00.000Z", "run-1", {
+      lineage: {
+        parentThreadId: ThreadId.make("parent"),
+        relationshipToParent: "subagent",
+        rootThreadId: ThreadId.make("parent"),
+      },
+    });
+    const shellReads = Effect.gen(function* () {
+      const before = (yield* Ref.get(f.reads)).shells;
+      yield* TestClock.adjust("1 minute");
+      yield* f.service.tick;
+      return (yield* Ref.get(f.reads)).shells - before;
+    });
+    yield* f.service.tick;
+    const withExcludedRun = yield* shellReads;
+    yield* Ref.set(f.idleThreadRuns, []);
+    assert.equal(withExcludedRun, yield* shellReads);
   }),
 );
 

@@ -97,7 +97,7 @@ export function addManagedHook(config: unknown, hookPath: string): JsonObject {
     ...existing,
     {
       matcher:
-        "Bash|Edit|Write|NotebookEdit|run_command|write_to_file|replace_file_content|multi_replace_file_content",
+        "Bash|Edit|MultiEdit|Write|NotebookEdit|run_command|write_to_file|replace_file_content|multi_replace_file_content",
       hooks: [
         {
           type: "command",
@@ -273,9 +273,9 @@ export function renderOpencodePlugin(template: string, integrationRoot: string) 
   return template.replaceAll("__INTEGRATION_ROOT__", () => JSON.stringify(integrationRoot));
 }
 
-const parseJsonObject = (content: string): JsonObject => {
-  return objectValue(JSON.parse(content));
-};
+// A config file that exists but is empty holds no settings; JSON.parse would reject it.
+const parseJsonObject = (content: string): JsonObject =>
+  content.trim() === "" ? {} : objectValue(JSON.parse(content));
 
 const readJson = Effect.fn("readToolGuardJson")(function* (filePath: string) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -366,7 +366,8 @@ const instanceHookTargets = Effect.fn("instanceHookTargets")(function* (home: st
   );
 });
 
-const allProviderHookTargets = Effect.fn("allProviderHookTargets")(function* (home: string) {
+/** Every config a managed hook is written to. Status checks the same list. */
+export const allProviderHookTargets = Effect.fn("allProviderHookTargets")(function* (home: string) {
   const path = yield* Path.Path;
   const targets = [...providerHookTargets(home, path), ...(yield* instanceHookTargets(home))];
   return targets.filter(

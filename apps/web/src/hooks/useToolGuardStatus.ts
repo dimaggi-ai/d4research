@@ -29,6 +29,7 @@ export interface ToolGuardStatusState {
   readonly integration: "managed" | "disabled" | "external" | "available" | "unavailable" | null;
   readonly installed: boolean;
   readonly enabled: boolean;
+  readonly needsAttention: boolean;
   readonly canInstall: boolean;
   readonly canManage: boolean;
   readonly canReplaceExternal: boolean;
@@ -44,6 +45,7 @@ const INITIAL_STATUS = {
   integration: null,
   installed: false,
   enabled: false,
+  needsAttention: false,
   canInstall: false,
   canManage: false,
   canReplaceExternal: false,
@@ -90,6 +92,7 @@ export function useToolGuardStatus(): ToolGuardStatusState {
           integration,
           installed: payload.installed === true,
           enabled: payload.enabled === true,
+          needsAttention: payload.needsAttention === true,
           canInstall: payload.canInstall === true,
           canManage: payload.canManage === true,
           canReplaceExternal: payload.canReplaceExternal === true,

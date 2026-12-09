@@ -116,6 +116,8 @@ export const StoredState = Schema.Struct({
   ),
   // `inbox:<source>:<key>` -> when that announced inbox item was posted.
   announcedInboxKeys: Schema.optionalKey(Schema.Record(Schema.String, IsoDateTime)),
+  // The same id -> the Overview revision that post carried; a later revision goes to the heartbeat.
+  announcedInboxRevisions: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   pendingRetirements: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

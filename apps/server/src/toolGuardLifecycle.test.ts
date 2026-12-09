@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -59,6 +60,15 @@ describe("Tool Guard hook configuration", () => {
 
     const removed = removeManagedHook(installed);
     expect(removed).toEqual(original);
+  });
+
+  it("runs the hook for every Claude file tool the wrapper fails closed for", () => {
+    const installed = addManagedHook({}, "/managed/hook") as {
+      hooks: { PreToolUse: Array<{ matcher: string }> };
+    };
+    expect(installed.hooks.PreToolUse[0]!.matcher.split("|")).toEqual(
+      expect.arrayContaining(["Bash", "Edit", "MultiEdit", "Write", "NotebookEdit"]),
+    );
   });
 
   it("builds native managed paths and hook commands for Windows", () => {
@@ -387,7 +397,25 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
       expect(yield* read("claude-work/settings.json")).toContain(TOOL_GUARD_MANAGED_MARKER);
       expect(yield* read("alt-home/.claude/settings.json")).toContain(TOOL_GUARD_MANAGED_MARKER);
       expect(yield* read("codex-work/hooks.json")).toContain("--escalate-as-deny");
+      expect(yield* readToolGuardStatus()).toMatchObject({
+        needsAttention: false,
+        message: "d4research Tool Guard is installed and enabled.",
+      });
+      // Every config must hold the hook: one that lost it runs unguarded while the others report.
+      const write = (relative: string, content: string) =>
+        Effect.promise(() => NodeFSP.writeFile(NodePath.join(home, relative), content));
+      for (const relative of [".codex/hooks.json", "codex-work/hooks.json"]) {
+        const installed = yield* read(relative);
+        yield* write(relative, "{}");
+        const status = yield* readToolGuardStatus();
+        expect(status.needsAttention).toBe(true);
+        expect(status.message).toContain(NodePath.join(home, relative));
+        yield* write(relative, installed);
+      }
+      setToolGuardRuntimeEnabled(false);
+      expect((yield* readToolGuardStatus()).needsAttention).toBe(true);
       expect((yield* manageToolGuard("disable")).ok).toBe(true);
+      expect((yield* readToolGuardStatus()).needsAttention).toBe(false);
       expect(yield* read("claude-work/settings.json")).not.toContain(TOOL_GUARD_MANAGED_MARKER);
       expect(yield* read("codex-work/hooks.json")).not.toContain(TOOL_GUARD_MANAGED_MARKER);
       expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
@@ -414,6 +442,33 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
           ServerConfig.layerTest(process.cwd(), { prefix: "tg-instances" }),
         ),
       ),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.Environment, { ...process.env }),
+    ),
+  );
+
+  it.effect("installs over provider config files that exist but are empty", () =>
+    Effect.gen(function* () {
+      const { home } = yield* stageLifecycle("d2-tool-guard-empty-");
+      const claudeSettings = NodePath.join(home, ".claude", "settings.json");
+      const codexHooks = NodePath.join(home, ".codex", "hooks.json");
+      yield* Effect.promise(async () => {
+        await NodeFSP.mkdir(NodePath.dirname(claudeSettings), { recursive: true });
+        await NodeFSP.writeFile(claudeSettings, "");
+        await NodeFSP.mkdir(NodePath.dirname(codexHooks), { recursive: true });
+        await NodeFSP.writeFile(codexHooks, " \n");
+      });
+      const installed = yield* manageToolGuard("install");
+      expect(installed).toMatchObject({ ok: true });
+      for (const config of [claudeSettings, codexHooks]) {
+        expect(yield* Effect.promise(() => NodeFSP.readFile(config, "utf8"))).toContain(
+          TOOL_GUARD_MANAGED_MARKER,
+        );
+      }
+      expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg-empty" })),
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Environment, { ...process.env }),
     ),
@@ -801,6 +856,7 @@ describe("managed OpenCode plugin", () => {
         process.env.XDG_CONFIG_HOME || NodePath.join(NodeOS.homedir(), ".config"),
         "opencode",
       ),
+      NodePath.join(NodeOS.homedir(), ".pi/agent/extensions"),
       ...[".opencode", "opencode.json", ".claude/settings.local.json", ".codex/config.toml"].map(
         (relative) => NodePath.join(NodePath.parse(allowed.pluginFile).root, "**", relative),
       ),
@@ -859,6 +915,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     readonly binary?: "stub" | "missing";
     readonly reply?: string;
     readonly exitCode?: number;
+    /** Core never answers. */
+    readonly stall?: boolean;
+    /** The only programs on PATH, to run the wrapper where some are not installed. */
+    readonly tools?: ReadonlyArray<string>;
+    readonly env?: NodeJS.ProcessEnv;
   }) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-wrapper-"));
     const argvLog = NodePath.join(root, "argv");
@@ -866,21 +927,34 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     const stub = NodePath.join(root, "tg");
     await NodeFSP.writeFile(
       stub,
-      `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\nprintf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\n${options.stall ? "exec sleep 20\n" : ""}printf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
       { mode: 0o755 },
     );
+    let path = process.env.PATH;
+    if (options.tools) {
+      path = NodePath.join(root, "bin");
+      await NodeFSP.mkdir(path);
+      for (const tool of options.tools) {
+        const found = (process.env.PATH ?? "")
+          .split(NodePath.delimiter)
+          .map((directory) => NodePath.join(directory, tool))
+          .find((candidate) => NodeFS.existsSync(candidate));
+        if (found) await NodeFSP.symlink(found, NodePath.join(path, tool));
+      }
+    }
     const environment: NodeJS.ProcessEnv = {
-      PATH: process.env.PATH,
+      PATH: path,
       HOME: NodePath.join(root, "home"),
       T3RESEARCH_TOOL_GUARD_BIN:
         options.binary === "missing" ? NodePath.join(root, "missing-tg") : stub,
       T3RESEARCH_TOOL_GUARD_DATA_DIR: NodePath.join(root, "audit"),
+      ...options.env,
     };
     if (options.mode !== undefined) environment.T3RESEARCH_TOOL_GUARD_MODE = options.mode;
     const result = NodeChildProcess.spawnSync(
       NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook"),
       [...(options.args ?? [])],
-      { input: options.input ?? LS, env: environment, encoding: "utf8" },
+      { input: options.input ?? LS, env: environment, encoding: "utf8", timeout: 10_000 },
     );
     const read = (file: string) => NodeFSP.readFile(file, "utf8").catch(() => null);
     return {
@@ -927,6 +1001,44 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     });
     expect(decisionOf(agy.stdout)).toMatchObject({ decision: "deny" });
   });
+
+  it("denies a Core reply that carries no decision, since Claude reads it as an allow", async () => {
+    for (const reply of ["{}", '{"continue":true}', "panic: runtime error"]) {
+      const result = await runWrapper({ mode: "enforcement", reply });
+      expect(result.stdout).toContain('"permissionDecision":"deny"');
+    }
+    const agy = await runWrapper({
+      mode: "enforcement",
+      script: "t3research-tool-guard-agy-hook",
+      input: AGY_WRITE,
+      reply: '{"hookSpecificOutput":{"permissionDecision":"ask"}}',
+    });
+    expect(decisionOf(agy.stdout)).toMatchObject({ decision: "deny" });
+    // A real verdict still reaches the provider unchanged.
+    const ask = JSON.stringify({
+      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask" },
+    });
+    expect((await runWrapper({ mode: "enforcement", reply: ask })).stdout).toBe(ask);
+  });
+
+  // Providers run the call when their own hook timeout stops the wrapper.
+  it.each([
+    ["timeout", undefined],
+    // macOS has no timeout(1).
+    ["perl", ["bash", "dirname", "mkdir", "cat", "sleep", "perl"]],
+  ] as const)(
+    "denies a stalled Core before the provider gives up on the hook (%s)",
+    async (_limiter, tools) => {
+      const result = await runWrapper({
+        mode: "enforcement",
+        stall: true,
+        env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: "1" },
+        ...(tools ? { tools } : {}),
+      });
+      expect(result.stdin).toBe(LS);
+      expect(result.stdout).toContain('"permissionDecision":"deny"');
+    },
+  );
 
   it("passes Antigravity's own payload to Core, so file tools are checked", async () => {
     const reply = JSON.stringify({ decision: "deny", reason: "protected" });
@@ -975,13 +1087,29 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
   });
 
   it("answers Codex with silence on allow and protects the configs that can switch it off", async () => {
-    const codex = await runWrapper({ mode: "enforcement", args: ["--escalate-as-deny"] });
+    const codex = await runWrapper({
+      mode: "enforcement",
+      args: ["--escalate-as-deny"],
+      // An instance with its own config home reads its hooks from there.
+      env: {
+        CLAUDE_CONFIG_DIR: "/instances/claude-work",
+        CODEX_HOME: "/instances/codex-work/",
+        PI_CODING_AGENT_DIR: "/instances/pi",
+      },
+    });
     expect([codex.status, codex.stdout]).toEqual([0, ""]);
     const argv = codex.argv ?? [];
     expect(argv.join(" ")).toContain("-escalate-as deny");
     for (const protectedPath of [
       NodePath.join(codex.home, ".codex/config.toml"),
       NodePath.join(codex.home, ".claude/settings.local.json"),
+      NodePath.join(codex.home, ".pi/agent/extensions"),
+      "/instances/claude-work/settings.json",
+      "/instances/claude-work/settings.local.json",
+      "/instances/claude-work/hooks",
+      "/instances/codex-work/hooks.json",
+      "/instances/codex-work/config.toml",
+      "/instances/pi/extensions",
       "/**/.claude/settings.local.json",
       "/**/.codex/config.toml",
       "/**/.pi/extensions",

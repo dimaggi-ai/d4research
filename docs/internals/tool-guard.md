@@ -12,7 +12,7 @@ and the managed lifecycle that installs them.
 
 Providers call the guard through their native pre-tool-use hook mechanisms. The lifecycle writes a
 `PreToolUse` hook entry (matcher:
-`Bash|Edit|Write|NotebookEdit|run_command|write_to_file|replace_file_content|multi_replace_file_content`)
+`Bash|Edit|MultiEdit|Write|NotebookEdit|run_command|write_to_file|replace_file_content|multi_replace_file_content`)
 into the provider hook configs enumerated by `externalToolGuardHookPaths` in
 [`toolGuardLifecycle.ts`][lifecycle]: `~/.claude/settings.json`, `~/.codex/hooks.json`, plus the
 Gemini/Agy configs (`~/.gemini/settings.json`, with hooks under `~/.gemini/config/hooks.json`). On
@@ -98,7 +98,11 @@ directories (`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), and in every projec
 directory, `opencode.json`, `opencode.jsonc`, `.claude/settings.json`,
 `.claude/settings.local.json`, `.codex/config.toml`, `.codex/hooks.json`, `.grok/settings.json`,
 `.grok/hooks`, and `.pi/extensions`, because a hook, plugin, tool, or config written there runs on
-the provider's next start outside any check. The whole `.opencode` directory is protected, so a
+the provider's next start outside any check. `~/.pi/agent/extensions` is protected for the same
+reason. A session whose provider instance runs from its own home (`CLAUDE_CONFIG_DIR`,
+`CODEX_HOME`, `PI_CODING_AGENT_DIR`) also protects the same files under that home. The wrapper
+reads those variables from its own session, so another instance's custom home is protected only
+when its directory is named `.claude` or `.codex`. The whole `.opencode` directory is protected, so a
 renamed or linked directory cannot bring one in. The project entries are Core `**`
 patterns from the filesystem root; on Windows they cover the drive of the working directory.
 Changing these project files therefore needs a human while the guard is on. Core cannot tell a
@@ -111,6 +115,13 @@ not pass Core's `-protect-self`, because that flag protects all of `~/.claude` a
 Claude's own memory and plan files. `T3RESEARCH_TOOL_GUARD_BIN`,
 `T3RESEARCH_TOOL_GUARD_DATA_DIR`, and `T3RESEARCH_TOOL_GUARD_POLICY_DIR` override binary, audit
 directory, and policy directory.
+
+A provider that gives up on a slow hook runs the tool, and Claude reads a reply with no
+`permissionDecision` as an allow. The bash wrapper therefore kills Core after 20 seconds
+(`T3RESEARCH_TOOL_GUARD_TIMEOUT`), which is below the 30 second hook timeout in the provider
+configs, and denies; it uses `timeout`, `gtimeout`, or a `perl` fallback, and runs Core unbounded
+when none exists. It also denies any non-empty Core reply that carries no decision. The
+PowerShell wrapper has the second check but no time limit.
 
 ### Escalation reviewer
 
@@ -205,8 +216,11 @@ executes. Profiles are copied only on install, because Settings saves policy edi
 failed refresh at start is logged and keeps the installed wrappers; the guard still starts.
 
 Providers run the Core path found at start or enable. Status reports when that file is gone (calls
-are denied until Core is back and the guard is disabled and enabled) and when the manifest says
-enabled but the runtime switch is off.
+are denied until Core is back and the guard is disabled and enabled), when the manifest says
+enabled but the runtime switch is off, and when a provider config (default or instance home) no
+longer holds the managed hook. Each of these sets `needsAttention`, and Settings then shows a
+warning instead of "Enabled". Status does not check Codex hook trust, the OpenCode plugin file, or
+an external OpenCode server.
 
 [`toolGuardStatus.ts`][status] classifies the environment (`classifyToolGuardIntegration`) into
 `managed`, `disabled`, `external`, or unavailable states by combining the manifest, the detected

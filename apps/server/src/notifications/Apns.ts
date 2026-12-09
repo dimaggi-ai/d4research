@@ -244,7 +244,13 @@ const make = Effect.fn("Apns.make")(function* (
         cause instanceof ApnsTransportError ? cause : new ApnsTransportError(cause, false),
     }).pipe(
       Effect.match({
-        onSuccess: (value) => ({ ...value, retryable: value.status !== 200 }),
+        // Other 4xx (bad credentials, topic or token) fail the same way on every resend. The
+        // transport drops its cached token on ExpiredProviderToken, so that one resend can succeed.
+        onSuccess: (value) => ({
+          ...value,
+          retryable:
+            value.status === 429 || value.status >= 500 || value.reason === "ExpiredProviderToken",
+        }),
         onFailure: (cause) => ({
           status: 0,
           reason:

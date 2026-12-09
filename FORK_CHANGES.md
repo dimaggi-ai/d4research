@@ -1,5 +1,16 @@
 # Fork Changes
 
+## Exploratory testing fixes, December 9
+
+- Settings → Dev pipelines no longer re-renders without end when no pipeline is saved. The sync
+  effect in `DevPipelinesSettingsPanel.tsx` keyed on the default pipeline array, which is new on
+  every render; the effect now skips pipelines whose content it already applied
+  (`DevPipelinesSettingsPanel.browser.test.tsx`).
+- The keep-awake inhibitor warns once per failure streak instead of on every retry
+  (`retryWarningOnce` in `apps/server/src/background/KeepAwake.ts`). A systemd user service has no
+  interactive session, so polkit refuses `systemd-inhibit` on every run and each run restarted the
+  backoff at five seconds. Later failures log at debug level until the inhibitor is held again.
+
 ## Project review fixes, second pass, December 9
 
 - The composer suggestion menu (skills, commands, files) has its filled surface again

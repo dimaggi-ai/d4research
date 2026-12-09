@@ -148,6 +148,32 @@ const retryWithBackoff =
       Effect.retry(backoff),
     );
 
+// Warns only for the first failure after `reset`. A host that refuses the inhibitor (a systemd
+// user service has no interactive session for polkit) fails every run, and each new run
+// restarts the backoff from five seconds.
+export const retryWarningOnce = (message: string) => {
+  let warned = false;
+  return {
+    reset: Effect.sync(() => {
+      warned = false;
+    }),
+    retry: <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      effect.pipe(
+        Effect.tapCause((cause) =>
+          Effect.suspend(() => {
+            const first = !warned;
+            warned = true;
+            return first
+              ? Effect.logWarning(message, { cause })
+              : Effect.logDebug(message, { cause });
+          }),
+        ),
+        // oxlint-disable-next-line t3code/no-unbounded-retry -- same supervisor as retryWithBackoff: the inhibitor must come back until the service's fiber is interrupted
+        Effect.retry(backoff),
+      ),
+  };
+};
+
 class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExited>()(
   "KeepAwakeInhibitorExited",
   { exitCode: Schema.Number, stderr: Schema.String },
@@ -302,6 +328,7 @@ export const layer = Layer.effectDiscard(
       }),
     );
 
+    const inhibitorStopped = retryWarningOnce("keep-awake sleep inhibitor stopped");
     const holdSubprocess = Effect.gen(function* () {
       const child = yield* spawner.spawn(
         ChildProcess.make(command.command, command.args, {
@@ -325,6 +352,7 @@ export const layer = Layer.effectDiscard(
         Stream.take(1),
         Stream.runForEach(() =>
           Ref.set(held, true).pipe(
+            Effect.andThen(inhibitorStopped.reset),
             Effect.andThen(
               Effect.logInfo("keep-awake holding sleep inhibitor", { pid: Number(child.pid) }),
             ),
@@ -345,10 +373,7 @@ export const layer = Layer.effectDiscard(
       }
       return yield* holdSubprocess;
     });
-    const hold = holdOnce.pipe(
-      retryWithBackoff("keep-awake sleep inhibitor stopped"),
-      Effect.ignore,
-    );
+    const hold = holdOnce.pipe(inhibitorStopped.retry, Effect.ignore);
 
     yield* forkParked(
       holdWhileWanted(

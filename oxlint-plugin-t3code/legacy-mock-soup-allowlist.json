@@ -396,6 +396,7 @@
   "apps/web/src/components/settings/AddUsageLimitSourceDialog.browser.test.tsx",
   "apps/web/src/components/settings/AuthorizedClientsSettings.browser.test.tsx",
   "apps/web/src/components/settings/CaptureShortcutConfig.browser.test.tsx",
+  "apps/web/src/components/settings/DevPipelinesSettingsPanel.browser.test.tsx",
   "apps/web/src/components/settings/DiagnosticsSettings.logic.test.ts",
   "apps/web/src/components/settings/EnvironmentRoutesList.browser.test.tsx",
   "apps/web/src/components/settings/EnvironmentsMap.browser.test.tsx",

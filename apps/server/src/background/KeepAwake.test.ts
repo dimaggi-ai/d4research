@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Logger from "effect/Logger";
 import * as Queue from "effect/Queue";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -228,3 +229,26 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
     }
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
+describe("KeepAwake.retryWarningOnce", () => {
+  it.effect("warns for the first failure only, and again after a reset", () =>
+    Effect.gen(function* () {
+      const warnings = yield* Queue.unbounded<string>();
+      const logger = Logger.make(({ logLevel, message }) => {
+        if (logLevel === "Warn") Queue.offerUnsafe(warnings, String(message));
+      });
+      const refused = KeepAwake.retryWarningOnce("inhibitor stopped");
+      yield* Effect.fail("refused").pipe(
+        refused.retry,
+        Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+        Effect.forkScoped,
+      );
+
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* Queue.size(warnings)).toBe(1);
+
+      yield* refused.reset;
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* Queue.size(warnings)).toBe(2);
+    }),
+  );
+});

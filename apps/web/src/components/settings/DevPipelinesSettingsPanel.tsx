@@ -48,6 +48,13 @@ export function replaceNamedPipelinePromptFiles(
   );
 }
 
+function samePipelines(
+  left: ReadonlyArray<ResearchScenario>,
+  right: ReadonlyArray<ResearchScenario>,
+): boolean {
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
+}
+
 export function DevPipelinesSettingsPanel() {
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
@@ -58,6 +65,10 @@ export function DevPipelinesSettingsPanel() {
     providerInstanceEntriesFor(serverProviders, settings, null),
   );
   const persistedPipelines = listDevScenarios(settings.dev, candidates);
+  const appliedRef = useRef({
+    pipelines: persistedPipelines,
+    active: settings.dev.activeScenario,
+  });
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const [pipelines, setPipelines] = useState(persistedPipelines);
   const pipelinesRef = useRef<ReadonlyArray<ResearchScenario>>(persistedPipelines);
@@ -70,12 +81,22 @@ export function DevPipelinesSettingsPanel() {
     // Do not replace a focused, unsaved prompt because an unrelated settings
     // patch arrived. The local canonical array is flushed on blur/switch.
     if (document.activeElement === promptRef.current) return;
+    // With nothing saved, `persistedPipelines` is a new default array on every render. Applying
+    // it again would set state on each render without end, so equal content is skipped.
+    const applied = appliedRef.current;
+    if (
+      applied.active === settings.dev.activeScenario &&
+      samePipelines(applied.pipelines, persistedPipelines)
+    ) {
+      return;
+    }
+    appliedRef.current = { pipelines: persistedPipelines, active: settings.dev.activeScenario };
     pipelinesRef.current = persistedPipelines;
     setPipelines(persistedPipelines);
     const nextActive = settings.dev.activeScenario || persistedPipelines[0]?.name || "default";
     selectedPipelineNameRef.current = nextActive;
     setSelectedPipelineName(nextActive);
-  }, [persistedPipelines, settings.dev.activeScenario]);
+  }, [appliedRef, pipelinesRef, persistedPipelines, settings.dev.activeScenario]);
   const pipeline =
     pipelines.find((candidate) => candidate.name === selectedPipelineName) ??
     (pipelines[0] as ResearchScenario);

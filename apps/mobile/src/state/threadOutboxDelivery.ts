@@ -995,6 +995,11 @@ export function createThreadOutboxDelivery(): {
       settings,
       currentConfig.providers,
     );
+    // A message without a pick runs on the server's thread model, never this device's copy of it.
+    const turnModelSelection =
+      queuedMessage.modelSelection === undefined
+        ? {}
+        : { modelSelection: sendSettings.modelSelection };
     if (queuedMessage.compactBeforeSend === true) {
       if (!hasAccess()) return;
       // Queued, since steering a running turn with a compaction is rejected.
@@ -1011,7 +1016,7 @@ export function createThreadOutboxDelivery(): {
             attachments: [],
             idleCompaction: "onReturn",
           },
-          modelSelection: sendSettings.modelSelection,
+          ...turnModelSelection,
           runtimeMode: sendSettings.runtimeMode,
           interactionMode: sendSettings.interactionMode,
           createdAt: queuedMessage.createdAt,
@@ -1052,7 +1057,7 @@ export function createThreadOutboxDelivery(): {
           ),
           attachments: prepared.attachments,
         },
-        modelSelection: sendSettings.modelSelection,
+        ...turnModelSelection,
         titleSeed: deriveThreadTitleSeed(
           { text: queuedMessage.text, attachments: queuedMessage.attachments },
           m,

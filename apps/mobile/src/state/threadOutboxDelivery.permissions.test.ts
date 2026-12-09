@@ -582,6 +582,25 @@ describe("compaction before a queued send", () => {
   });
 });
 
+describe("queued message model", () => {
+  it("leaves the thread on its server model when the message carries no pick", async () => {
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(message());
+    state.start.mockResolvedValue(AsyncResult.success({}));
+    await runDrain();
+    expect(state.start.mock.calls[0]?.[0].input).not.toHaveProperty("modelSelection");
+  });
+
+  it("sends the model the user picked", async () => {
+    setOperateGrant("secondary", true);
+    const pick = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" };
+    await state.manager.enqueue(message({ modelSelection: pick }));
+    state.start.mockResolvedValue(AsyncResult.success({}));
+    await runDrain();
+    expect(state.start.mock.calls[0]?.[0].input).toMatchObject({ modelSelection: pick });
+  });
+});
+
 describe("queued delivery timing", () => {
   /** Runs `change`, then resolves once the delivery it starts has settled. */
   async function deliveryAfter(change: () => void): Promise<void> {

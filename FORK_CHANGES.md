@@ -11,6 +11,11 @@
   and go no longer wake Nia every heartbeat.
 - The heartbeat prompt groups items by source label, so several `evolution-<context>` sources
   share one heading.
+- A turn on an existing thread sends `modelSelection` only when the user picked a model that
+  differs from the thread's server model (`pickedTurnModelSelection` in
+  `packages/shared/src/model.ts`; web `ChatView.tsx` send, compact and plan follow-up; mobile
+  composer and `threadOutboxDelivery.ts`). Before this, a client with a stale model copy switched
+  the thread back on its next message, which restarted the provider session and lost context.
 - An archived Nia session opened by route hides heartbeat prompts and silent replies on web and
   mobile (`withoutHeartbeatTrace` in `packages/client-runtime/src/d4-agent-timeline.ts`).
 - Mobile: `NativeStackScreenOptions` writes header options through the workspace slot writer

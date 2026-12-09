@@ -126,6 +126,20 @@ export function draftModelPickMatchesThread(pick: ModelSelection, thread: ModelS
   return modelSelectionsEqual(withoutFastModeOff(pick), withoutFastModeOff(thread));
 }
 
+/**
+ * The model a turn on an existing thread asks for: only a pick that differs from the thread model
+ * this client knows. Otherwise the server keeps the thread's current model, so a client whose copy
+ * is stale cannot switch the model back after another client changed it.
+ */
+export function pickedTurnModelSelection(
+  selected: ModelSelection,
+  knownThreadSelection: ModelSelection | null | undefined,
+): ModelSelection | undefined {
+  return knownThreadSelection != null && draftModelPickMatchesThread(selected, knownThreadSelection)
+    ? undefined
+    : selected;
+}
+
 /** Cursor ACP can default Fast to true; T3 requires a user selection. */
 export function withImplicitFastModeDefault(
   caps: ModelCapabilities,

@@ -253,6 +253,7 @@ import {
 import {
   createModelSelection,
   formatModelSlugName,
+  pickedTurnModelSelection,
   resolveSelectableModel,
 } from "@d4research/shared/model";
 import {
@@ -9129,7 +9130,11 @@ function ChatViewContent(props: ChatViewProps) {
         input: {
           threadId: threadIdForSend,
           message: { messageId: newMessageId(), role: "user", text: "/compact", attachments: [] },
-          modelSelection: ctxSelectedModelSelection,
+          ...pickedModelSelectionInput(
+            isLocalDraftThread
+              ? ctxSelectedModelSelection
+              : pickedTurnModelSelection(ctxSelectedModelSelection, activeThread.modelSelection),
+          ),
           runtimeMode,
           interactionMode: sendInteractionMode,
         },
@@ -9216,8 +9221,14 @@ function ChatViewContent(props: ChatViewProps) {
               return { context };
             })(),
           },
-          // Omitted for a delegation: the thread keeps the model it had.
-          ...(sendIsInlineDelegate ? {} : { modelSelection: ctxSelectedModelSelection }),
+          // Omitted for a delegation and for an unchanged pick: the thread keeps its server model.
+          ...pickedModelSelectionInput(
+            sendIsInlineDelegate
+              ? undefined
+              : bootstrap
+                ? ctxSelectedModelSelection
+                : pickedTurnModelSelection(ctxSelectedModelSelection, activeThread.modelSelection),
+          ),
           titleSeed: title,
           runtimeMode,
           interactionMode: sendInteractionMode,
@@ -9516,7 +9527,9 @@ function ChatViewContent(props: ChatViewProps) {
             ...(context ? { context } : {}),
             attachments: [],
           },
-          modelSelection: ctxSelectedModelSelection,
+          ...pickedModelSelectionInput(
+            pickedTurnModelSelection(ctxSelectedModelSelection, activeThread.modelSelection),
+          ),
           titleSeed: activeThread.title,
           runtimeMode,
           interactionMode: nextInteractionMode,
@@ -11761,4 +11774,8 @@ function SideChatPane(props: {
       )}
     </div>
   );
+}
+
+function pickedModelSelectionInput(modelSelection: ModelSelection | undefined) {
+  return modelSelection === undefined ? {} : { modelSelection };
 }

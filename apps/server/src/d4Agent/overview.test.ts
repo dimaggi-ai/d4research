@@ -292,6 +292,57 @@ describe("overview ingestion and delivery", () => {
     );
   });
 
+  it("a list item is news only when a member joins that was not there in the last day", () => {
+    const doctor = (failures: ReadonlyArray<string>, warnings: number) =>
+      snapshot([
+        input("doctor", {
+          severity: failures.length > 0 ? "attention" : "info",
+          title: `doctor: ${failures.length} failures, ${warnings} warnings`,
+          members: failures,
+        }),
+      ]);
+    const delivered = (items: ReadonlyArray<OverviewItem>) =>
+      items.map((item) => ({ ...item, deliveredRevision: item.revision, deliveredAt: now }));
+    const first = ingestOverview([], doctor(["ollama"], 2), now, true);
+    assert.lengthOf(pendingOverview(first, "Global", now), 1);
+    let items: ReadonlyArray<OverviewItem> = delivered(first);
+    for (const [index, next] of [
+      doctor(["ollama"], 3),
+      doctor([], 2),
+      doctor(["ollama"], 1),
+    ].entries()) {
+      items = ingestOverview(items, next, now + (index + 1) * 60_000, true);
+      assert.isEmpty(pendingOverview(items, "Global", now + (index + 1) * 60_000));
+    }
+    assert.equal(items[0]?.title, "doctor: 1 failures, 1 warnings");
+    const joined = ingestOverview(items, doctor(["ollama", "disk"], 1), now + day / 2, true);
+    assert.lengthOf(pendingOverview(joined, "Global", now + day / 2), 1);
+    const forgotten = ingestOverview(
+      delivered(ingestOverview(joined, doctor([], 0), now + day / 2 + 1000, true)),
+      doctor(["disk"], 0),
+      now + 2 * day,
+      true,
+    );
+    assert.lengthOf(pendingOverview(forgotten, "Global", now + 2 * day), 1);
+  });
+
+  it("groups sources that share a label under one heading", () => {
+    const items = [
+      ...ingestOverview([], snapshot([input("a")], { source: "evolution-Global" }), now, true),
+      ...ingestOverview([], snapshot([input("b")], { source: "threads" }), now, true),
+      ...ingestOverview(
+        [],
+        snapshot([input("c")], { source: "evolution-Dimaggi", context: "Dimaggi" }),
+        now,
+        true,
+      ),
+    ];
+    const headings = overviewText(items)
+      .split("\n")
+      .filter((line) => line.endsWith(":"));
+    assert.lengthOf(headings, 2);
+  });
+
   it("renders thread refs as link tokens that cannot be broken by their titles", () => {
     const [item] = initial([input("t", { title: "Fix [x]|y", ref: "thread:abc" })]);
     assert.equal(overviewText([item!]), "• [[thread:abc|Fix xy]]");

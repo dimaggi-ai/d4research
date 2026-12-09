@@ -547,6 +547,8 @@ export const D4AgentSystemCheck = Schema.Struct({
   status: Schema.Literals(["ok", "info", "attention", "unavailable", "disabled"]),
   reportKey: Schema.String,
   value: Schema.NullOr(Schema.Number),
+  // The failed entries behind a count, so a flapping count is not reported as news.
+  members: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type D4AgentSystemCheck = typeof D4AgentSystemCheck.Type;
 export const D4AgentSystemHealthState = Schema.Struct({

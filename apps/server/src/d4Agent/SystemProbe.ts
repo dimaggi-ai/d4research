@@ -146,6 +146,7 @@ export const layer = Layer.effect(
               .join("\n"),
           )}`,
           value: rows.length,
+          members: rows.map((row) => row.unit).sort(),
         })),
         Effect.catch(() =>
           Effect.succeed({
@@ -226,10 +227,10 @@ export const layer = Layer.effect(
         } satisfies D4AgentSystemCheck;
       const failures = rows.filter((row) => row.status === "FAIL").length;
       const warnings = rows.filter((row) => row.status === "WARN").length;
-      const failed = rows
-        .filter((row) => row.status === "FAIL" && row.name !== undefined)
-        .map((row) => row.name)
-        .slice(0, 3);
+      const failedNames = rows.flatMap((row) =>
+        row.status === "FAIL" && row.name !== undefined ? [row.name] : [],
+      );
+      const failed = failedNames.slice(0, 3);
       return {
         notificationEligible: false,
         id: "doctor",
@@ -237,6 +238,7 @@ export const layer = Layer.effect(
         title: `doctor: ${failures} failures, ${warnings} warnings${failed.length > 0 ? ` (${failed.join(", ")})` : ""}`,
         reportKey: `doctor:${failures}:${warnings}`,
         value: failures + warnings,
+        members: failedNames.toSorted(),
       } satisfies D4AgentSystemCheck;
     }).pipe(
       Effect.timeout("3 seconds"),

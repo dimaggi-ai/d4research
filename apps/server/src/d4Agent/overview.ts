@@ -25,6 +25,8 @@ export const OverviewItem = Schema.Struct({
   revisedAt: Schema.optionalKey(Schema.Number),
   deliveredRevision: Schema.NullOr(Schema.String),
   deliveredAt: Schema.NullOr(Schema.Number),
+  /** When each member of a list item (a failed check, a failed unit) was last in the list. */
+  memberSeenAt: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
   status: Schema.Literals(["open", "acknowledged", "snoozed"]),
   snoozedUntil: Schema.NullOr(Schema.Number),
   expiresAt: Schema.optionalKey(Schema.String),
@@ -34,7 +36,16 @@ export type OverviewItem = typeof OverviewItem.Type;
 export type OverviewInput = Pick<
   OverviewItem,
   "key" | "severity" | "title" | "body" | "recommendation" | "ref" | "expiresAt"
-> & { readonly observedAt?: number };
+> & {
+  readonly observedAt?: number;
+  /**
+   * The entries a list item counts, such as the failed checks of a health report. The item is
+   * news only when an entry joins that was not there in the last day: its title carries counts
+   * that move while flaky entries come and go.
+   */
+  readonly members?: ReadonlyArray<string>;
+};
+const MEMBER_MEMORY_MS = 24 * 60 * 60 * 1000;
 export type OverviewSnapshot = {
   readonly context: D4BrainContext;
   readonly source: string;
@@ -44,8 +55,16 @@ export const overviewIdentity = (item: Pick<OverviewItem, "context" | "source" |
   JSON.stringify([item.context, item.source, item.key]);
 export const overviewRevision = (item: OverviewInput) =>
   sha256Hex(
-    JSON.stringify([item.severity, item.title, item.body ?? null, item.recommendation ?? null]),
+    JSON.stringify(
+      item.members === undefined
+        ? [item.severity, item.title, item.body ?? null, item.recommendation ?? null]
+        : [item.severity, "members"],
+    ),
   );
+// Routine status lines stay in Overview and never start a heartbeat turn: a scheduled run that
+// succeeded, or a system check that is only informational.
+export const overviewRoutine = (item: Pick<OverviewItem, "source" | "severity">) =>
+  item.severity === "info" && (item.source === "scheduled" || item.source === "system");
 export const cleanOverviewText = (text: string, limit = 200) =>
   text
     .replace(/[\p{Cc}\p{Cf}]/gu, " ")
@@ -144,10 +163,28 @@ export function ingestOverview(
         )
         .map((item) => ({ ...item, resolvedAt: item.resolvedAt ?? now })),
       snapshot.items.map((raw) => {
-        const { observedAt, ...input } = raw;
+        const { observedAt, members, ...input } = raw;
         const existing = old.get(overviewIdentity({ ...snapshot, key: input.key }));
-        const revision = overviewRevision(input);
-        const changed = existing?.revision !== revision;
+        const revision = overviewRevision(raw);
+        const remembered = Object.entries(existing?.memberSeenAt ?? {}).filter(
+          ([, seenAt]) => now - seenAt < MEMBER_MEMORY_MS,
+        );
+        const joined =
+          members !== undefined &&
+          members.some((member) => !remembered.some(([name]) => name === member));
+        const memberSeenAt =
+          members === undefined
+            ? {}
+            : {
+                memberSeenAt: Object.fromEntries([
+                  ...remembered,
+                  ...members.map((member) => [member, now] as const),
+                ]),
+              };
+        // Known members leaving or returning keep the item as delivered as it was.
+        const settled =
+          members !== undefined && !joined && existing?.deliveredRevision === existing?.revision;
+        const changed = existing?.revision !== revision || (existing !== undefined && joined);
         const seen = existing === undefined ? renamedFrom(input.key, revision) : undefined;
         if (seen !== undefined)
           return {
@@ -166,13 +203,18 @@ export function ingestOverview(
           };
         return {
           ...input,
+          ...memberSeenAt,
           context: snapshot.context,
           source: snapshot.source,
           revision,
           firstSeenAt: existing?.firstSeenAt ?? now,
           lastSeenAt: now,
           revisedAt: changed ? (observedAt ?? now) : (existing.revisedAt ?? existing.firstSeenAt),
-          deliveredRevision: existing?.deliveredRevision ?? null,
+          deliveredRevision: joined
+            ? null
+            : settled && existing !== undefined
+              ? revision
+              : (existing?.deliveredRevision ?? null),
           deliveredAt: existing?.deliveredAt ?? null,
           status: changed ? ("open" as const) : existing.status,
           snoozedUntil: changed ? null : existing.snoozedUntil,
@@ -344,14 +386,15 @@ export const overviewText = (
   context: D4BrainContext = "Global",
 ) => {
   const shown = items.slice(0, OVERVIEW_POST_LIMIT);
-  const sources = [...new Set(shown.map((item) => item.source))];
+  // Several sources share one label (every evolution-<context> source), so group by label.
+  const labels = [...new Set(shown.map((item) => sourceLabel(item.source)))];
   const body =
-    sources.length < 2
+    labels.length < 2
       ? shown.map((item) => overviewLine(item, context))
-      : sources.flatMap((source) => [
-          `${sourceLabel(source)}:`,
+      : labels.flatMap((label) => [
+          `${label}:`,
           ...shown
-            .filter((item) => item.source === source)
+            .filter((item) => sourceLabel(item.source) === label)
             .map((item) => overviewLine(item, context)),
         ]);
   return [

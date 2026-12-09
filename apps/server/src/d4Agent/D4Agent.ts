@@ -3725,6 +3725,7 @@ export const layer = Layer.effect(
                 check.title ??
                   `${check.id}: ${check.status}${check.value === null ? "" : ` (${check.value})`}`,
               ),
+              ...(check.members === undefined ? {} : { members: check.members }),
             })),
           ...inbox.diagnostics,
         ],
@@ -3768,12 +3769,12 @@ export const layer = Layer.effect(
         items = [...Overview.ingestOverview(items, snapshot, now, initialized.has(id))];
         initialized.add(id);
       }
-      if (announced.size > 0)
-        items = items.map((item) =>
-          announced.has(Overview.overviewIdentity(item)) && item.deliveredRevision !== item.revision
-            ? { ...item, deliveredRevision: item.revision, deliveredAt: now }
-            : item,
-        );
+      items = items.map((item) =>
+        (announced.has(Overview.overviewIdentity(item)) || Overview.overviewRoutine(item)) &&
+        item.deliveredRevision !== item.revision
+          ? { ...item, deliveredRevision: item.revision, deliveredAt: now }
+          : item,
+      );
       yield* store.update((value) => ({
         ...value,
         overviewItems: items,

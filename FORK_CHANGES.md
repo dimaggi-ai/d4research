@@ -1,5 +1,24 @@
 # Fork Changes
 
+## Nia heartbeat noise and iPad header buttons, December 8
+
+- Nia's Overview heartbeat no longer starts a turn for routine lines: a scheduled run that
+  succeeded, or an informational system check. They stay in Overview
+  (`apps/server/src/d4Agent/overview.ts` `overviewRoutine`, `D4Agent.ts`).
+- The doctor and failed-unit health items carry their failed names as `members`
+  (`D4AgentSystemCheck.members`, `SystemProbe.ts`). Such an item is news only when a name joins
+  that was not in the list during the last 24 hours, so counts that move while flaky checks come
+  and go no longer wake Nia every heartbeat.
+- The heartbeat prompt groups items by source label, so several `evolution-<context>` sources
+  share one heading.
+- An archived Nia session opened by route hides heartbeat prompts and silent replies on web and
+  mobile (`withoutHeartbeatTrace` in `packages/client-runtime/src/d4-agent-timeline.ts`).
+- Mobile: `NativeStackScreenOptions` writes header options through the workspace slot writer
+  again (`apps/mobile/src/native/StackHeader.tsx`). After the December 5 merge it wrote to the
+  navigator, below a slot's cleared toolbar items, so the iPad detail pane lost its compose and
+  More buttons after the first thread switch. Needs a new native build.
+- Validation: focused server, client-runtime and mobile tests; `vp run check:changed`.
+
 ## External telemetry export code removed, December 3
 
 - The audit found no code that sends metrics, traces or logs off the machine. This change

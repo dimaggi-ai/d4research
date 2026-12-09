@@ -4,7 +4,8 @@
 
 - The composer suggestion menu (skills, commands, files) has its filled surface again
   (`ComposerBanner.Surface` in `ComposerCommandMenu.tsx`). A merge had replaced it with a bare
-  `div`, so the timeline showed through the rows.
+  `div`, so the timeline showed through the rows. The same merge left a second source badge on
+  every skill row; each row shows one again.
 - Nia (`apps/server/src/d4Agent`):
   - A steer sent while an Overview heartbeat run is active is queued as the user's own turn, so
     the message is not hidden with the heartbeat run (`D4Agent.ts` `send`).

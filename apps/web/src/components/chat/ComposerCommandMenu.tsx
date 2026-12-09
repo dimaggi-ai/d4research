@@ -516,9 +516,6 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           />
         ) : null}
       </span>
-      {skillSourceKind ? (
-        <SkillSourceBadge kind={skillSourceKind} showSkillSuffix={props.triggerKind === "skill"} />
-      ) : null}
     </CommandItem>
   );
 });

@@ -716,11 +716,23 @@ it.effect(
         runtimeMode: "approval-required",
       });
       yield* orchestrator.dispatch({
+        type: "thread.composer-model-selection.update",
+        commandId: CommandId.make("composer-pick-control"),
+        threadId,
+        modelSelection: { ...modelSelection, model: "gpt-5.5" },
+      });
+      assert.equal(
+        (yield* projections.getThreadShell(threadId))?.composerModelSelection?.model,
+        "gpt-5.5",
+      );
+      yield* orchestrator.dispatch({
         type: "thread.model-selection.set",
         commandId: CommandId.make("model-control"),
         threadId,
         modelSelection: { ...modelSelection, model: "gpt-6" },
       });
+      // Another device's model change supersedes a composer pick, so no client resurrects it.
+      assert.isNull((yield* projections.getThreadShell(threadId))?.composerModelSelection ?? null);
       const sessionId = ProviderSessionId.make("session:control-dispatch");
       yield* projections.apply({
         id: EventId.make("attach-control"),

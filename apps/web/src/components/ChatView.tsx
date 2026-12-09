@@ -6609,7 +6609,14 @@ function ChatViewContent(props: ChatViewProps) {
             input: {
               threadId,
               message: { messageId, role: "user", text, attachments: [] },
-              modelSelection: context.selectedModelSelection,
+              ...pickedModelSelectionInput(
+                isLocalDraftThread
+                  ? context.selectedModelSelection
+                  : pickedTurnModelSelection(
+                      context.selectedModelSelection,
+                      activeThread.modelSelection,
+                    ),
+              ),
               runtimeMode,
               interactionMode: context.interactionMode,
               createdAt,
@@ -7656,7 +7663,11 @@ function ChatViewContent(props: ChatViewProps) {
         interactionMode,
       });
       if (settingsResult._tag === "Failure") return settingsResult;
-      const modelSelection = composerRef.current?.getSendContext().selectedModelSelection;
+      const selected = composerRef.current?.getSendContext().selectedModelSelection;
+      const modelSelection =
+        selected === undefined
+          ? undefined
+          : pickedTurnModelSelection(selected, activeThread.modelSelection);
       const turnResult = await startThreadTurn({
         environmentId,
         input: {

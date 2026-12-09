@@ -602,9 +602,12 @@ describe("mobile task permissions", () => {
         text: "/goal clear",
         restoreToDraft: false,
         attachments: [],
-        modelSelection: state.thread.modelSelection,
         runtimeMode: state.thread.runtimeMode,
       }),
+    );
+    // A command must not pin the model this device last saw; the server keeps its own.
+    expect(state.enqueue).toHaveBeenCalledWith(
+      expect.not.objectContaining({ modelSelection: expect.anything() }),
     );
     expect(state.clearDraft).not.toHaveBeenCalled();
     expect(state.draft.text).toBe("Keep my draft");

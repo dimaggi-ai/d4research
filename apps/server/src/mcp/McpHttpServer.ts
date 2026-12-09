@@ -6,6 +6,10 @@ import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
 import { isAllowedAgentMcpRequest } from "../d4Agent/policy.ts";
 import { D4AgentToolkit } from "./toolkits/d4Agent/tools.ts";
 import * as D4AgentHandlers from "./toolkits/d4Agent/handlers.ts";
+import {
+  MemoryToolkit as ProjectMemoryToolkit,
+  MemoryHandlersLive as ProjectMemoryHandlersLive,
+} from "./toolkits/memory.ts";
 import { WorkspaceToolkit, WorkspaceHandlersLive } from "./toolkits/workspace.ts";
 import { PeersToolkit, PeersHandlersLive } from "./toolkits/peers.ts";
 import * as Cache from "effect/Cache";
@@ -1466,6 +1470,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
+  toolkitRegistration(ProjectMemoryToolkit, ProjectMemoryHandlersLive),
   toolkitRegistration(WorkspaceToolkit, WorkspaceHandlersLive),
   toolkitRegistration(PeersToolkit, PeersHandlersLive),
   layerPreviewToolkit,

@@ -159,14 +159,15 @@ elif [ -n "$escalate_as_deny" ]; then
   # Grok "ask" in full access, so there a review rule has to block.
   output="$(guard -escalate-as deny)"
   status=$?
-  # For Codex an allow is silence rather than a reported hook error.
-  case "$output" in
-    *'"permissionDecision":"allow"'*) [ "$status" -eq 0 ] && exit 0 ;;
-  esac
 else
   output="$(guard)"
   status=$?
 fi
+# An allow is silence: Codex reports an explicit one as a hook error, and Claude and Grok would
+# skip their own approval prompts.
+case "$output" in
+  *'"permissionDecision":"allow"'*) [ "$status" -eq 0 ] && exit 0 ;;
+esac
 # Core always exits 0 with a decision, so anything else means it did not run.
 if [ "$status" -ne 0 ] || [ -z "$output" ]; then
   decide deny "Tool Guard Core failed, so this call was denied."

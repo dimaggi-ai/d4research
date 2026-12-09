@@ -25,7 +25,9 @@ export const OverviewItem = Schema.Struct({
   revisedAt: Schema.optionalKey(Schema.Number),
   deliveredRevision: Schema.NullOr(Schema.String),
   deliveredAt: Schema.NullOr(Schema.Number),
-  /** When each member of a list item (a failed check, a failed unit) was last in the list. */
+  /** The members of a list item (failed checks, failed units) in its latest snapshot. */
+  members: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** When each member Nia was told about was last in the list. */
   memberSeenAt: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
   status: Schema.Literals(["open", "acknowledged", "snoozed"]),
   snoozedUntil: Schema.NullOr(Schema.Number),
@@ -51,6 +53,20 @@ export type OverviewSnapshot = {
   readonly source: string;
   readonly items: ReadonlyArray<OverviewInput>;
 };
+/** Marks the item's current revision as told to Nia, and with it each of its members. */
+export const markOverviewDelivered = (item: OverviewItem, now: number): OverviewItem => ({
+  ...item,
+  deliveredRevision: item.revision,
+  deliveredAt: now,
+  ...(item.members === undefined || item.members.length === 0
+    ? {}
+    : {
+        memberSeenAt: {
+          ...item.memberSeenAt,
+          ...Object.fromEntries(item.members.map((member) => [member, now] as const)),
+        },
+      }),
+});
 export const overviewIdentity = (item: Pick<OverviewItem, "context" | "source" | "key">) =>
   JSON.stringify([item.context, item.source, item.key]);
 export const overviewRevision = (item: OverviewInput) =>
@@ -169,21 +185,29 @@ export function ingestOverview(
         const remembered = Object.entries(existing?.memberSeenAt ?? {}).filter(
           ([, seenAt]) => now - seenAt < MEMBER_MEMORY_MS,
         );
+        const known = new Set(remembered.map(([name]) => name));
+        const listed = new Set(existing?.members ?? []);
+        // A member Nia was never told about stays news until a heartbeat delivers it, even when
+        // the list empties in between; only a member new since the last snapshot resets delivery.
         const joined =
           members !== undefined &&
-          members.some((member) => !remembered.some(([name]) => name === member));
+          members.some((member) => !known.has(member) && !listed.has(member));
+        const unheard = members !== undefined && members.some((member) => !known.has(member));
+        // A snapshot without members (a probe that timed out) keeps what Nia already heard.
         const memberSeenAt =
-          members === undefined
+          remembered.length === 0
             ? {}
             : {
                 memberSeenAt: Object.fromEntries([
                   ...remembered,
-                  ...members.map((member) => [member, now] as const),
+                  ...(members ?? [])
+                    .filter((member) => known.has(member))
+                    .map((member) => [member, now] as const),
                 ]),
               };
         // Known members leaving or returning keep the item as delivered as it was.
         const settled =
-          members !== undefined && !joined && existing?.deliveredRevision === existing?.revision;
+          members !== undefined && !unheard && existing?.deliveredRevision === existing?.revision;
         const changed = existing?.revision !== revision || (existing !== undefined && joined);
         const seen = existing === undefined ? renamedFrom(input.key, revision) : undefined;
         if (seen !== undefined)
@@ -203,6 +227,7 @@ export function ingestOverview(
           };
         return {
           ...input,
+          ...(members === undefined ? {} : { members }),
           ...memberSeenAt,
           context: snapshot.context,
           source: snapshot.source,
@@ -235,9 +260,7 @@ export function ingestOverview(
   );
   const silent = new Set(first.slice(5).map(overviewIdentity));
   return next.map((item) =>
-    silent.has(overviewIdentity(item))
-      ? { ...item, deliveredRevision: item.revision, deliveredAt: now }
-      : item,
+    silent.has(overviewIdentity(item)) ? markOverviewDelivered(item, now) : item,
   );
 }
 // Global is the single overview chat: it carries every context's items, while a work context

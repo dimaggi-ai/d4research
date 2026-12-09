@@ -5,6 +5,7 @@ import type {
   StartThreadTurnInput,
 } from "../operations/index.ts";
 import type { AtomCommandResult } from "./runtime.ts";
+import { pickedTurnModelSelection } from "@d4research/shared/model";
 import type {
   EnvironmentId,
   MessageId,
@@ -27,6 +28,7 @@ export async function resumeThread<E>(input: {
     readonly id: ThreadId;
     readonly runtimeMode: RuntimeMode;
     readonly interactionMode: ProviderInteractionMode;
+    readonly modelSelection: ModelSelection | null;
   };
   readonly resumableRunId: RunId | null;
   readonly queueHeld: boolean;
@@ -44,6 +46,11 @@ export async function resumeThread<E>(input: {
   const environmentId = thread.environmentId;
   // The server holds the queue behind a stopped or usage-limited run until that run is continued.
   if (input.resumableRunId !== null) {
+    // Only a pick travels, so a device with a stale copy cannot switch the thread's model back.
+    const picked =
+      input.modelSelection === null
+        ? undefined
+        : pickedTurnModelSelection(input.modelSelection, thread.modelSelection);
     // A turn on an existing thread runs with the thread's saved modes, not the turn's.
     if (runtimeMode !== thread.runtimeMode) {
       const saved = await input.setRuntimeMode({
@@ -65,7 +72,7 @@ export async function resumeThread<E>(input: {
         creationSource: "mobile",
         threadId: thread.id,
         manualContinuationOfRunId: input.resumableRunId,
-        ...(input.modelSelection ? { modelSelection: input.modelSelection } : {}),
+        ...(picked === undefined ? {} : { modelSelection: picked }),
         message: {
           messageId: input.messageId,
           role: "user",

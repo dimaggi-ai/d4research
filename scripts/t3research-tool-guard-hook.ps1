@@ -132,8 +132,9 @@ $decision = ($decision -join "`n")
 if ($guardExit -ne 0 -or [string]::IsNullOrWhiteSpace($decision)) {
   Write-Decision "deny" "Tool Guard Core failed, so this call was denied."
 }
-# For Codex an allow is silence rather than a reported hook error.
-if ($escalateAsDeny -and $decision.Contains('"permissionDecision":"allow"')) { exit 0 }
+# An allow is silence: Codex reports an explicit one as a hook error, and Claude and Grok would
+# skip their own approval prompts.
+if ($decision.Contains('"permissionDecision":"allow"')) { exit 0 }
 # The agent reads this reason, so a blocked review rule tells it what to do next.
 $decision.Replace(
   "Escalation returned as a denial (-escalate-as deny): ",

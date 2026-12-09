@@ -1,4 +1,10 @@
-import { EnvironmentId, MessageId, RunId, ThreadId } from "@d4research/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
@@ -22,6 +28,7 @@ function setup(options: { readonly startTurnFails?: boolean } = {}) {
       id: ThreadId.make("thread"),
       runtimeMode: "full-access",
       interactionMode: "default",
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" },
     },
     runtimeMode: "full-access",
     interactionMode: "default",
@@ -47,6 +54,26 @@ describe("resumeThread", () => {
       manualContinuationOfRunId: runId,
       dispatchMode: "start",
     });
+  });
+
+  it("leaves the model to the server unless this device picked another one", async () => {
+    const { calls, base } = setup();
+    await resumeThread({
+      ...base,
+      resumableRunId: runId,
+      queueHeld: false,
+      modelSelection: base.thread.modelSelection,
+    });
+    expect(calls[0]?.input).not.toHaveProperty("modelSelection");
+
+    const picked = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6" };
+    await resumeThread({
+      ...base,
+      resumableRunId: runId,
+      queueHeld: false,
+      modelSelection: picked,
+    });
+    expect(calls[1]?.input).toMatchObject({ modelSelection: picked });
   });
 
   it("does not resume the queue when the continuation fails", async () => {

@@ -15,9 +15,13 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
+
 import * as ServerConfig from "./config.ts";
+import { ServerSettingsService } from "./serverSettings.ts";
 import {
   addManagedHook,
   externalToolGuardHookEntries,
@@ -367,6 +371,49 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
     }).pipe(
       Effect.scoped,
       Effect.provide(ServerConfig.layerTest(process.cwd(), { prefix: "tg" })),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.Environment, { ...process.env }),
+    ),
+  );
+
+  it.effect("guards provider instances that run from their own config homes", () =>
+    Effect.gen(function* () {
+      const { home } = yield* stageLifecycle("d2-tool-guard-instances-");
+      const read = (relative: string) =>
+        Effect.promise(() =>
+          NodeFSP.readFile(NodePath.join(home, relative), "utf8").catch(() => ""),
+        );
+      expect((yield* manageToolGuard("install")).ok).toBe(true);
+      expect(yield* read("claude-work/settings.json")).toContain(TOOL_GUARD_MANAGED_MARKER);
+      expect(yield* read("alt-home/.claude/settings.json")).toContain(TOOL_GUARD_MANAGED_MARKER);
+      expect(yield* read("codex-work/hooks.json")).toContain("--escalate-as-deny");
+      expect((yield* manageToolGuard("disable")).ok).toBe(true);
+      expect(yield* read("claude-work/settings.json")).not.toContain(TOOL_GUARD_MANAGED_MARKER);
+      expect(yield* read("codex-work/hooks.json")).not.toContain(TOOL_GUARD_MANAGED_MARKER);
+      expect((yield* manageToolGuard("uninstall")).ok).toBe(true);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          ServerSettingsService.layerTest({
+            providerInstances: {
+              [ProviderInstanceId.make("claudeWork")]: {
+                driver: ProviderDriverKind.make("claudeAgent"),
+                config: { configDir: "~/claude-work" },
+              },
+              [ProviderInstanceId.make("claudeHome")]: {
+                driver: ProviderDriverKind.make("claudeAgent"),
+                config: { homePath: "~/alt-home" },
+              },
+              [ProviderInstanceId.make("codexWork")]: {
+                driver: ProviderDriverKind.make("codex"),
+                environment: [{ name: "CODEX_HOME", value: "~/codex-work", sensitive: false }],
+              },
+            },
+          }),
+          ServerConfig.layerTest(process.cwd(), { prefix: "tg-instances" }),
+        ),
+      ),
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Environment, { ...process.env }),
     ),
@@ -919,6 +966,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       decision: "deny",
       reason: "Tool Guard review required; ask the user to run it. needs review",
     });
+  });
+
+  it("answers Claude with silence on allow, so its own approval prompts still run", async () => {
+    const claude = await runWrapper({ mode: "enforcement" });
+    expect([claude.status, claude.stdout]).toEqual([0, ""]);
+    expect(claude.argv?.join(" ")).toContain("-dialect claude");
   });
 
   it("answers Codex with silence on allow and protects the configs that can switch it off", async () => {

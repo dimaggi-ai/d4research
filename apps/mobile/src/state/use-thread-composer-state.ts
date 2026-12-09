@@ -1055,7 +1055,7 @@ export function useThreadComposerState(input: {
       return null;
     }
     const thread = selectedThreadShell;
-    // Goal commands belong to the thread itself, not the model or modes picked in the draft.
+    // Goal commands belong to the thread itself: they carry no model, so the server keeps its own.
     const modelSelection = thread.modelSelection;
     const serverConfig = selectedEnvironmentRuntime?.serverConfig;
     if (
@@ -1080,7 +1080,6 @@ export function useThreadComposerState(input: {
       text,
       restoreToDraft: false,
       attachments: [],
-      modelSelection,
       runtimeMode: thread.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       createdAt: metadata.createdAt,

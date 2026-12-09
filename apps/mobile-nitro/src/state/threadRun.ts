@@ -100,6 +100,7 @@ export function resumeThreadRun(ref: ThreadRef, modelSelection: ModelSelection |
       id: ref.threadId,
       runtimeMode: projection.thread.runtimeMode,
       interactionMode: projection.thread.interactionMode,
+      modelSelection: projection.thread.modelSelection,
     },
     resumableRunId: deriveResumableRunId(projection, runtime),
     queueHeld: workflow?.isHeld === true,

@@ -9,7 +9,10 @@ import * as Semaphore from "effect/Semaphore";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { parse as parseJsonc } from "jsonc-parser";
 
+import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
+
 import * as ServerConfig from "./config.ts";
+import { ServerSettingsService } from "./serverSettings.ts";
 import { withCodexAppServerClient } from "./provider/CodexProvider.ts";
 import { setToolGuardRuntimeEnabled } from "@d4research/shared/toolGuardRuntime";
 
@@ -304,14 +307,75 @@ const writeJson = Effect.fn("writeToolGuardJson")(function* (filePath: string, v
   yield* fileSystem.rename(staged, target);
 });
 
-const providerHookPaths = (home: string, path: Pick<Path.Path, "join">) => [
-  path.join(home, ".claude", "settings.json"),
-  path.join(home, ".codex", "hooks.json"),
-  path.join(home, ".gemini", "config", "hooks.json"),
+interface ProviderHookTarget {
+  readonly path: string;
+  readonly kind: "claude" | "codex" | "antigravity";
+}
+
+const providerHookTargets = (
+  home: string,
+  path: Pick<Path.Path, "join">,
+): ReadonlyArray<ProviderHookTarget> => [
+  { path: path.join(home, ".claude", "settings.json"), kind: "claude" },
+  { path: path.join(home, ".codex", "hooks.json"), kind: "codex" },
+  { path: path.join(home, ".gemini", "config", "hooks.json"), kind: "antigravity" },
 ];
 
+const decodeInstanceHomes = Schema.decodeUnknownOption(
+  Schema.Struct({
+    homePath: Schema.optional(Schema.String),
+    configDir: Schema.optional(Schema.String),
+  }),
+);
+
+/** Claude and Codex instances with their own config home read hooks from there, not from HOME. */
+const instanceHookTargets = Effect.fn("instanceHookTargets")(function* (home: string) {
+  const path = yield* Path.Path;
+  const settingsService = yield* Effect.serviceOption(ServerSettingsService);
+  if (Option.isNone(settingsService)) return [];
+  const settings = yield* settingsService.value.getSettings.pipe(Effect.option);
+  if (Option.isNone(settings)) return [];
+  const resolve = (value: string) => path.resolve(expandHomePath(value, home));
+  return Object.values(settings.value.providerInstances).flatMap(
+    (instance): ReadonlyArray<ProviderHookTarget> => {
+      const config = Option.getOrElse(decodeInstanceHomes(instance.config ?? {}), () => ({
+        homePath: undefined,
+        configDir: undefined,
+      }));
+      const fromEnvironment = (name: string) => {
+        const value = instance.environment?.findLast((variable) => variable.name === name)?.value;
+        return typeof value === "string" ? value.trim() : "";
+      };
+      if (instance.driver === "claudeAgent") {
+        const configDir = config.configDir?.trim() || fromEnvironment("CLAUDE_CONFIG_DIR");
+        if (configDir)
+          return [{ path: path.join(resolve(configDir), "settings.json"), kind: "claude" }];
+        const homePath = config.homePath?.trim();
+        return homePath
+          ? [{ path: path.join(resolve(homePath), ".claude", "settings.json"), kind: "claude" }]
+          : [];
+      }
+      if (instance.driver === "codex") {
+        const codexHome = config.homePath?.trim() || fromEnvironment("CODEX_HOME");
+        return codexHome
+          ? [{ path: path.join(resolve(codexHome), "hooks.json"), kind: "codex" }]
+          : [];
+      }
+      return [];
+    },
+  );
+});
+
+const allProviderHookTargets = Effect.fn("allProviderHookTargets")(function* (home: string) {
+  const path = yield* Path.Path;
+  const targets = [...providerHookTargets(home, path), ...(yield* instanceHookTargets(home))];
+  return targets.filter(
+    (target, index) => targets.findIndex((other) => other.path === target.path) === index,
+  );
+});
+
 export const externalToolGuardHookPaths = (home: string, path: Pick<Path.Path, "join">) => [
-  ...providerHookPaths(home, path),
+  ...providerHookTargets(home, path).map((target) => target.path),
   path.join(home, ".gemini", "settings.json"),
 ];
 
@@ -529,22 +593,22 @@ const setManagedHooksEnabled = Effect.fn("setManagedHooksEnabled")(function* (
   agyHookPath: string,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = toolGuardHome(platform, environment);
   if (!home) return;
   yield* Effect.forEach(
-    providerHookPaths(home, path),
-    (configPath) =>
+    yield* allProviderHookTargets(home),
+    ({ path: configPath, kind }) =>
       Effect.gen(function* () {
         if (!enabled && !(yield* fileSystem.exists(configPath))) return;
         const current = yield* readJson(configPath);
-        const providerHookCommand = configPath.includes(`${path.sep}.gemini${path.sep}`)
-          ? managedToolGuardCommand(agyHookPath, platform)
-          : configPath.includes(`${path.sep}.codex${path.sep}`)
-            ? managedToolGuardCommand(hookPath, platform, CODEX_HOOK_ARGS)
-            : managedToolGuardCommand(hookPath, platform);
+        const providerHookCommand =
+          kind === "antigravity"
+            ? managedToolGuardCommand(agyHookPath, platform)
+            : kind === "codex"
+              ? managedToolGuardCommand(hookPath, platform, CODEX_HOOK_ARGS)
+              : managedToolGuardCommand(hookPath, platform);
         const next = enabled
           ? addManagedHook(current, providerHookCommand)
           : removeManagedHook(current);
@@ -650,17 +714,34 @@ const removeManagedOpencodePlugin = Effect.fn("removeManagedOpencodePlugin")(fun
  * owns the hash format. Returns a warning when Codex is set up but the hook stays untrusted.
  */
 const trustManagedCodexHook = Effect.fn("trustManagedCodexHook")(function* (hookPath: string) {
-  const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = toolGuardHome(platform, environment);
-  if (!home || !(yield* fileSystem.exists(path.join(home, ".codex", "config.toml")))) return null;
+  if (!home) return null;
+  const codexHomes = (yield* allProviderHookTargets(home))
+    .filter((target) => target.kind === "codex")
+    .map((target) => path.dirname(target.path));
+  const warnings = yield* Effect.forEach(codexHomes, (codexHome) =>
+    trustManagedCodexHookIn(hookPath, home, codexHome),
+  );
+  return warnings.find((warning) => warning !== null) ?? null;
+});
+
+const trustManagedCodexHookIn = Effect.fn("trustManagedCodexHookIn")(function* (
+  hookPath: string,
+  home: string,
+  codexHome: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  if (!(yield* fileSystem.exists(path.join(codexHome, "config.toml")))) return null;
   const command = managedToolGuardCommand(hookPath, platform, CODEX_HOOK_ARGS);
   return yield* Effect.gen(function* () {
     const { client } = yield* withCodexAppServerClient({
       binaryPath: "codex",
-      homePath: path.join(home, ".codex"),
+      homePath: codexHome,
       cwd: home,
     });
     const listed = yield* client.request("hooks/list", { cwds: [home] });

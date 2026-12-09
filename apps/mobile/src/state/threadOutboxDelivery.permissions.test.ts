@@ -7,7 +7,6 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@d4research/contracts";
-import { attachmentUploadError } from "@d4research/client-runtime/state/attachment-uploads";
 import * as Effect from "effect/Effect";
 import * as Cause from "effect/Cause";
 import { AsyncResult, type Atom } from "effect/reactivity";
@@ -465,6 +464,25 @@ describe("compaction before a queued send", () => {
       expect.objectContaining({ commandId: "command", dispatchMode: "queue" }),
     ]);
     expect(remaining()).toEqual([]);
+  });
+});
+
+describe("queued message model", () => {
+  it("leaves the thread on its server model when the message carries no pick", async () => {
+    setOperateGrant("secondary", true);
+    await state.manager.enqueue(message());
+    state.start.mockResolvedValue(AsyncResult.success({}));
+    await runDrain();
+    expect(state.start.mock.calls[0]?.[0].input).not.toHaveProperty("modelSelection");
+  });
+
+  it("sends the model the user picked", async () => {
+    setOperateGrant("secondary", true);
+    const pick = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" };
+    await state.manager.enqueue(message({ modelSelection: pick }));
+    state.start.mockResolvedValue(AsyncResult.success({}));
+    await runDrain();
+    expect(state.start.mock.calls[0]?.[0].input).toMatchObject({ modelSelection: pick });
   });
 });
 

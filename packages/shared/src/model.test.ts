@@ -16,8 +16,26 @@ import {
   normalizeModelSlug,
   readCustomModelEntries,
   pickModelSelection,
+  pickedTurnModelSelection,
   withImplicitFastModeDefault,
 } from "./model.ts";
+
+describe("pickedTurnModelSelection", () => {
+  const threadModel = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
+
+  it("sends nothing when the pick matches the thread's server model", () => {
+    expect(pickedTurnModelSelection({ ...threadModel }, threadModel)).toBeUndefined();
+  });
+
+  it("sends a pick that differs from the thread's server model", () => {
+    const pick = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" };
+    expect(pickedTurnModelSelection(pick, threadModel)).toBe(pick);
+  });
+
+  it("sends the selection when the thread model is unknown", () => {
+    expect(pickedTurnModelSelection(threadModel, null)).toBe(threadModel);
+  });
+});
 
 const codexCaps: ModelCapabilities = createModelCapabilities({
   optionDescriptors: [

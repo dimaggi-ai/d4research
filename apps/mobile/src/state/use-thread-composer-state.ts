@@ -1,4 +1,5 @@
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
+import { pickedTurnModelSelection } from "@d4research/shared/model";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Effect from "effect/Effect";
 import * as Dialog from "../components/ui/Dialog";
@@ -973,7 +974,10 @@ export function useThreadComposerState(input: {
       text,
       attachments,
       context: draft.context,
-      modelSelection,
+      // Only a pick travels; delivery otherwise leaves the thread on its server model.
+      ...(pickedTurnModelSelection(modelSelection, thread.modelSelection) === undefined
+        ? {}
+        : { modelSelection }),
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       ...(compactBeforeSend

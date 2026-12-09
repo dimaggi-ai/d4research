@@ -1,8 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/sql/SqlClient";
 
-// Almanac is the only memory store; project memory rows are dropped, not migrated.
-export default Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`DROP TABLE IF EXISTS project_memories`;
-});
+// Once dropped project_memories; the project-memory backend came back (migration 124), so a
+// database upgrading past this point now keeps its rows. Databases that ran the drop stay as-is.
+export default Effect.void;

@@ -201,6 +201,7 @@
   "apps/server/src/mcp/McpHttpServer.test.ts",
   "apps/server/src/mcp/McpToolAccess.test.ts",
   "apps/server/src/mcp/OrchestratorMcpService.test.ts",
+  "apps/server/src/mcp/toolkits/memory.test.ts",
   "apps/server/src/mcp/toolkits/pipelines/handlers.test.ts",
   "apps/server/src/mcp/toolkits/project/handlers.test.ts",
   "apps/server/src/mcp/toolkits/research/notes.test.ts",

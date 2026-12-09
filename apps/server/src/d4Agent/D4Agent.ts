@@ -3772,7 +3772,7 @@ export const layer = Layer.effect(
       items = items.map((item) =>
         (announced.has(Overview.overviewIdentity(item)) || Overview.overviewRoutine(item)) &&
         item.deliveredRevision !== item.revision
-          ? { ...item, deliveredRevision: item.revision, deliveredAt: now }
+          ? Overview.markOverviewDelivered(item, now)
           : item,
       );
       yield* store.update((value) => ({
@@ -3881,7 +3881,7 @@ export const layer = Layer.effect(
               Overview.overviewIdentity(selected) === Overview.overviewIdentity(item) &&
               selected.revision === item.revision,
           )
-            ? { ...item, deliveredRevision: item.revision, deliveredAt: now }
+            ? Overview.markOverviewDelivered(item, now)
             : item,
         ),
         overviewHeartbeatAt: { ...value.overviewHeartbeatAt, [context]: now },

@@ -1,5 +1,30 @@
 # Fork Changes
 
+## Project review fixes, December 9
+
+- A model change from any device clears the thread's stored composer pick
+  (`composerModelSelection: null` in `Orchestrator.ts` for `thread.model-selection.set`,
+  `provider.switch` and queued-run model changes). Web no longer restores a superseded pick and
+  switches the model back.
+- Mobile `/goal` commands, web standalone commands and Resume on web and mobile send a model
+  only when the user picked one that differs from the thread's server model
+  (`use-thread-composer-state.ts` `onSendCommand`, `ChatView.tsx`,
+  `packages/client-runtime/src/state/resumeThread.ts`).
+- Migration 121 (`106_DropProjectMemories.ts`) no longer drops `project_memories`, so a database
+  upgrading from migration 120 or earlier keeps its rows. Databases that already ran it are
+  unchanged.
+- The `project_memory_list`, `project_memory_read` and `project_memory_save` MCP tools are
+  registered again (`apps/server/src/mcp/toolkits/memory.ts`), so the project-memory instructions
+  agents receive name tools that exist. The tool list grows by 1,159 bytes.
+- Nia doctor items: a failure Nia was never told about stays news after the list empties in
+  between, and a probe that times out keeps `memberSeenAt` (`markOverviewDelivered` in
+  `overview.ts`).
+- Tool Guard: the hook answers an allow with silence for every dialect, so Claude and Grok keep
+  their own approval prompts (`scripts/t3research-tool-guard-hook{,.ps1}`). Install and enable
+  also write and trust hooks in each Claude and Codex instance's own config home (`configDir`,
+  `homePath`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`) (`toolGuardLifecycle.ts`).
+- Validation: a failing-first test for each fix; `vp run check:changed`.
+
 ## Nia heartbeat noise and iPad header buttons, December 8
 
 - Nia's Overview heartbeat no longer starts a turn for routine lines: a scheduled run that

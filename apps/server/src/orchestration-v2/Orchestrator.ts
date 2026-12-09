@@ -3619,6 +3619,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                     ...projection.thread,
                     providerInstanceId: queuedRun.providerInstanceId,
                     modelSelection: queuedRun.modelSelection,
+                    composerModelSelection: null,
                     providerRoute: queuedRun.providerRoute ?? null,
                     updatedAt: now,
                   },
@@ -6589,10 +6590,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return { ...thread, interactionMode: command.interactionMode, updatedAt: now };
         case "thread.model-selection.set":
         case "provider.switch":
+          // A model change from any device supersedes a composer pick another client stored.
           return {
             ...thread,
             providerInstanceId: command.modelSelection.instanceId,
             modelSelection: command.modelSelection,
+            composerModelSelection: null,
             updatedAt: now,
           };
       }
@@ -9879,6 +9882,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ...projection.thread,
           providerInstanceId: modelSelection.instanceId,
           modelSelection,
+          composerModelSelection: null,
           updatedAt: now,
         },
       });

@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts";
 import {
   ingestOverview,
+  markOverviewDelivered,
   matchesOverviewFilter,
   overviewDue,
   overviewHeartbeatId,
@@ -302,7 +303,7 @@ describe("overview ingestion and delivery", () => {
         }),
       ]);
     const delivered = (items: ReadonlyArray<OverviewItem>) =>
-      items.map((item) => ({ ...item, deliveredRevision: item.revision, deliveredAt: now }));
+      items.map((item) => markOverviewDelivered(item, now));
     const first = ingestOverview([], doctor(["ollama"], 2), now, true);
     assert.lengthOf(pendingOverview(first, "Global", now), 1);
     let items: ReadonlyArray<OverviewItem> = delivered(first);
@@ -324,6 +325,41 @@ describe("overview ingestion and delivery", () => {
       true,
     );
     assert.lengthOf(pendingOverview(forgotten, "Global", now + 2 * day), 1);
+  });
+
+  it("a failure that was never told stays news after the list empties in between", () => {
+    const doctor = (failures: ReadonlyArray<string>) =>
+      snapshot([
+        input("doctor", {
+          severity: failures.length > 0 ? "attention" : "info",
+          title: `doctor: ${failures.length} failures`,
+          members: failures,
+        }),
+      ]);
+    const routine = (items: ReadonlyArray<OverviewItem>) =>
+      items.map((item) => markOverviewDelivered(item, now));
+    const quiet = ingestOverview([], doctor(["gpu"]), now, true);
+    assert.lengthOf(pendingOverview(quiet, "Global", now), 1);
+    const cleared = routine(ingestOverview(quiet, doctor([]), now + 60_000, true));
+    const back = ingestOverview(cleared, doctor(["gpu"]), now + 120_000, true);
+    assert.lengthOf(pendingOverview(back, "Global", now + 120_000), 1);
+  });
+
+  it("a probe that times out keeps the members Nia was already told about", () => {
+    const units = (failed: ReadonlyArray<string> | undefined) =>
+      snapshot([
+        input("units", {
+          severity: failed === undefined || failed.length === 0 ? "info" : "attention",
+          title: failed === undefined ? "units unknown" : `${failed.length} failed units`,
+          ...(failed === undefined ? {} : { members: failed }),
+        }),
+      ]);
+    const told = (items: ReadonlyArray<OverviewItem>) =>
+      items.map((item) => markOverviewDelivered(item, now));
+    const failed = told(ingestOverview([], units(["x.service"]), now, true));
+    const unknown = told(ingestOverview(failed, units(undefined), now + 60_000, true));
+    const again = ingestOverview(unknown, units(["x.service"]), now + 120_000, true);
+    assert.isEmpty(pendingOverview(again, "Global", now + 120_000));
   });
 
   it("groups sources that share a label under one heading", () => {

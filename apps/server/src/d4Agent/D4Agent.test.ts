@@ -6235,6 +6235,37 @@ it.effect("a pending card nobody answered expires after 24 hours", () =>
   }),
 );
 
+it.effect("a scheduled run that succeeded stays in Overview without waking Nia", () =>
+  Effect.gen(function* () {
+    const f = yield* overviewFixture;
+    const heartbeats = () =>
+      Ref.get(f.systemMessages).pipe(
+        Effect.map((all) => all.filter((message) => message.title === "Overview")),
+      );
+    const run = (messageId: string, status: "succeeded" | "failed", completedAt: string) => ({
+      messageId: MessageId.make(messageId),
+      taskId: ScheduledTaskId.make("sweep"),
+      projectId: target.projectId,
+      title: "Sweep",
+      status,
+      completedAt,
+    });
+    yield* Ref.set(f.scheduledRuns, [run("m-1", "succeeded", "2026-10-26T12:00:00.000Z")]);
+    yield* f.service.tick;
+    yield* Ref.set(f.scheduledRuns, [run("m-2", "succeeded", "2026-10-26T13:00:00.000Z")]);
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    assert.isEmpty(yield* heartbeats());
+    assert.isTrue((yield* f.service.overview()).some((item) => item.title === "Sweep: succeeded"));
+    yield* Ref.set(f.scheduledRuns, [run("m-3", "failed", "2026-10-26T14:00:00.000Z")]);
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    const posts = yield* heartbeats();
+    assert.lengthOf(posts, 1);
+    assert.include(posts[0]!.text, "Sweep: failed");
+  }),
+);
+
 it.effect("each Overview change launches one hidden heartbeat turn and no chat post", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;

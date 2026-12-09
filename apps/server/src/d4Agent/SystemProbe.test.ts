@@ -200,6 +200,9 @@ it.effect("watchdog status.json failures are named in the title", () =>
       checks.find((entry) => entry.id === "doctor")?.title,
       "doctor: 1 failures, 1 warnings (content-qa.service)",
     );
+    assert.deepEqual(checks.find((entry) => entry.id === "doctor")?.members, [
+      "content-qa.service",
+    ]);
   }).pipe(Effect.provide(layer)),
 );
 it.effect("invalid and unreadable doctor snapshots remain unknown", () =>

@@ -6,7 +6,11 @@ import {
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
-import { appendNiaSystemNotices, prependNiaEarlierSessions } from "./d4-agent-timeline.ts";
+import {
+  appendNiaSystemNotices,
+  prependNiaEarlierSessions,
+  withoutHeartbeatTrace,
+} from "./d4-agent-timeline.ts";
 
 const environmentId = EnvironmentId.make("local");
 const threadId = ThreadId.make("nia");
@@ -166,6 +170,11 @@ it("shows only the finished last reply of an Overview heartbeat turn, unless it 
   expect(
     appendNiaSystemNotices(items, [], environmentId, threadId, "Global").map(({ item }) => item.id),
   ).toEqual(["alert:reply", "prompt:user", "user:reply"]);
+  expect(withoutHeartbeatTrace(items).map(({ item }) => item.id)).toEqual([
+    "alert:reply",
+    "prompt:user",
+    "user:reply",
+  ]);
 });
 
 it("puts earlier sessions ahead of the thread's own items without repeating them", () => {

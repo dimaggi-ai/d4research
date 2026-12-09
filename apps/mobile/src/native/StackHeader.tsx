@@ -190,6 +190,9 @@ export function NativeStackScreenOptions(props: {
   readonly name?: string;
 }) {
   const navigation = useNativeStackNavigation();
+  // Toolbars clear their items through this writer when they unmount. Options written anywhere
+  // else stay below a slot's cleared items for as long as the route key lives.
+  const setOptions = useScreenOptionsWriter();
   const tabActivity = use(NativeWorkspaceTabActivityContext);
   const tabActive = tabActivity ? tabActivity.active || tabActivity.headerOnly === true : true;
   const lastAppliedOptionsSignatureRef = useRef<string | undefined>(undefined);
@@ -210,7 +213,7 @@ export function NativeStackScreenOptions(props: {
       lastAppliedOptionsSignatureRef.current = undefined;
       return;
     }
-    if (!navigation || !normalizedOptions) {
+    if (!setOptions || !normalizedOptions) {
       return;
     }
     const appliedOptions = stabilizeOptionFunctions(
@@ -228,7 +231,7 @@ export function NativeStackScreenOptions(props: {
     // stabilized factories keep their identity, so one whose output changed needs a new wrapper
     // to reach the header.
     optionFunctionWrappersRef.current = new Map();
-    navigation.setOptions(
+    setOptions(
       stabilizeOptionFunctions(
         normalizedOptions,
         "options",
@@ -236,7 +239,7 @@ export function NativeStackScreenOptions(props: {
         optionFunctionWrappersRef.current,
       ) as unknown as NativeStackNavigationOptions,
     );
-  }, [navigation, props.optionsVersion, normalizedOptions, tabActive]);
+  }, [setOptions, props.optionsVersion, normalizedOptions, tabActive]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes the given listeners to navigator events for the screen's lifetime
   useEffect(() => {

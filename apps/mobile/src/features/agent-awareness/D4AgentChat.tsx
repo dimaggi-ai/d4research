@@ -1,5 +1,6 @@
 import {
   appendNiaSystemNotices,
+  withoutHeartbeatTrace,
   prependNiaEarlierSessions,
 } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
@@ -240,7 +241,7 @@ function NiaThreadRoute({
       : state.openSessions?.find((session) => session.threadId === shown)?.context;
   // The same rows as the web chat: earlier sessions above, transcript-only notices merged in.
   const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => {
-    if (context === undefined) return items;
+    if (context === undefined) return withoutHeartbeatTrace(items);
     const transcript = state.transcript ?? [];
     return appendNiaSystemNotices(
       earlierSessionsEnd === undefined

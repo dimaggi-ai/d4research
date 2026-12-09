@@ -1,6 +1,7 @@
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
 import {
   appendNiaSystemNotices,
+  withoutHeartbeatTrace,
   prependNiaEarlierSessions,
 } from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
@@ -192,7 +193,7 @@ export function D4AgentChat({
                     conversationOnly
                     mapTimelineItems={(items) =>
                       conversationContext === undefined
-                        ? items
+                        ? withoutHeartbeatTrace(items)
                         : appendNiaSystemNotices(
                             earlierSessionsEnd === undefined
                               ? items

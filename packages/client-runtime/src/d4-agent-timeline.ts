@@ -14,7 +14,7 @@ import * as DateTime from "effect/DateTime";
 
 // An Overview heartbeat turn shows only Nia's finished last reply, and nothing when that reply is
 // the silent marker: its prompt, its work and its earlier narration never reach the chat.
-function withoutHeartbeatTrace(
+export function withoutHeartbeatTrace(
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
   const lastReply = new Map<string, TurnItemId | null>();

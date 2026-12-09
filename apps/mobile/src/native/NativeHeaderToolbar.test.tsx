@@ -54,7 +54,14 @@ vi.mock("@react-navigation/native", async () => {
   };
 });
 
+import { NavigationRouteContext } from "@react-navigation/native";
+
 import { NativeHeaderToolbar } from "./NativeHeaderToolbar";
+import {
+  slotScreenOptions,
+  WorkspaceSlotOptionsContext,
+  type WorkspaceSlotOptions,
+} from "./v5-workspace-context";
 
 let root: Root | null = null;
 
@@ -165,4 +172,37 @@ it("isolates toolbar handlers and ignores retained actions after their toolbar u
   act(() => root!.render(null));
   second.onPress?.();
   expect(onPress).not.toHaveBeenCalled();
+});
+
+it("shows a toolbar mounted in a workspace slot after an earlier one for the same route unmounted", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  root = createRoot(document.createElement("div"));
+  const byRoute = new Map<string, object>();
+  const slot: WorkspaceSlotOptions = {
+    byRoute,
+    set: (routeKey, options) => byRoute.set(routeKey, { ...byRoute.get(routeKey), ...options }),
+  };
+  // The iPad detail column keeps one route key while its screens swap.
+  const screen = (label: string | null) => (
+    <WorkspaceSlotOptionsContext value={slot}>
+      <NavigationRouteContext value={{ key: "detail", name: "Thread" }}>
+        {label === null ? null : (
+          <NativeHeaderToolbar key={label} placement="left">
+            <NativeHeaderToolbar.Button label={label} onPress={() => undefined} />
+          </NativeHeaderToolbar>
+        )}
+      </NavigationRouteContext>
+    </WorkspaceSlotOptionsContext>
+  );
+  const shownLabels = () =>
+    slotScreenOptions<HeaderOptions>(slot, "detail", harness.appliedOptions)
+      .unstable_headerLeftItems?.()
+      .map((item) => (item.type === "button" ? item.label : item.type));
+
+  act(() => root!.render(screen("Opening thread")));
+  expect(shownLabels()).toEqual(["Opening thread"]);
+  act(() => root!.render(screen(null)));
+  act(() => root!.render(screen("New thread")));
+
+  expect(shownLabels()).toEqual(["New thread"]);
 });

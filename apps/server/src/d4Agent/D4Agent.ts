@@ -3804,7 +3804,9 @@ export const layer = Layer.effect(
           .map(([identity]) => identity),
       );
       items = items.map((item) =>
-        (posted(item) || Overview.overviewRoutine(item)) && item.deliveredRevision !== item.revision
+        (posted(item) ||
+          (Overview.overviewRoutine(item) && !announced.has(Overview.overviewIdentity(item)))) &&
+        item.deliveredRevision !== item.revision
           ? Overview.markOverviewDelivered(item, now)
           : item,
       );
@@ -3886,20 +3888,20 @@ export const layer = Layer.effect(
       const messageId = Overview.overviewMessageId(context, selectedItems, [
         String(initial.overviewHeartbeatAt?.[context] ?? 0),
       ]);
-      const list = Overview.overviewText(items, [], context);
-      // The list is not posted to the chat. It stays traceable in the server log and as the
-      // heartbeat message in the session thread; the user sees only the model's reply.
-      const sent = yield* send(
-        { text: Overview.overviewHeartbeatPrompt(list) },
-        true,
-        Overview.overviewHeartbeatId(messageId),
-        false,
-        false,
-        context,
-      ).pipe(
-        Effect.provideService(D4AgentAccess.DispatchOrigin, "internal-heartbeat"),
-        Effect.result,
-      );
+      const list = Overview.overviewText(selectedItems, [], context);
+      // Deterministic: the changed items are posted as one line list, without a model turn. The
+      // user asks Nia in the chat when they want analysis.
+      const postId = `d4-overview-post:${messageId.slice("d4-overview:".length)}`;
+      const sent = yield* threads
+        .dispatch({
+          type: "thread.system-message.record",
+          commandId: command(postId),
+          threadId: identity.threadId,
+          messageId: MessageId.make(postId),
+          title: "Overview",
+          text: `Needs you:\n${list}`,
+        })
+        .pipe(Effect.result);
       // Undelivered items stay pending, so the next tick retries with the same message id.
       if (sent._tag === "Failure")
         return yield* Effect.logWarning("Nia overview heartbeat will be retried").pipe(
@@ -3920,8 +3922,7 @@ export const layer = Layer.effect(
             : item,
         ),
         overviewHeartbeatAt: { ...value.overviewHeartbeatAt, [context]: now },
-        overviewHeartbeat: { threadId: identity.threadId, messageId, list },
-        // Judgements queued by an older build must not resume: the heartbeat above replaces them.
+        // Judgements queued by an older build must not resume: the post above replaces them.
         overviewJudgements: [],
       }));
     });

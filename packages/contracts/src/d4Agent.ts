@@ -593,7 +593,7 @@ export type D4AgentLink = typeof D4AgentLink.Type;
 /** Prompt message id prefix of Nia's hidden Overview heartbeat turns. */
 export const D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX = "d4-agent:overview-heartbeat:";
 /** Nia's whole reply when a heartbeat holds nothing for the user. The chat drops that reply. */
-export const D4_OVERVIEW_SILENT_REPLY = "NOTHING_TO_REPORT";
+const D4_OVERVIEW_SILENT_REPLY = "NOTHING_TO_REPORT";
 /**
  * The marker must be the whole reply; markdown or punctuation around it is ignored. A reply that
  * only mentions the marker is a real message and is shown.

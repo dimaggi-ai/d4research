@@ -4777,7 +4777,7 @@ it.effect(
           items: [
             {
               key: "private-mail",
-              severity: "attention",
+              severity: "critical",
               title: "Private medical invoice",
               body: "private body marker",
             },
@@ -4892,7 +4892,7 @@ it.effect("a first Overview snapshot emits only five items and persists the sile
         ...healthSnapshot(),
         items: Array.from({ length: 8 }, (_, index) => ({
           key: `disk-${index}`,
-          severity: "info" as const,
+          severity: "attention" as const,
           title: `Disk ${index}`,
         })),
       },
@@ -5114,9 +5114,13 @@ it.effect.each([
   ([status, replyText, posts]) =>
     Effect.gen(function* () {
       const f = yield* overviewFixture;
-      yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
-      yield* f.service.tick;
-      const awaited = (yield* Ref.get(f.state)).overviewHeartbeat!;
+      // A heartbeat turn an older build started before the upgrade still resolves.
+      const awaited = {
+        threadId: (yield* Ref.get(f.state)).threadId!,
+        messageId: "d4-overview:legacy",
+        list: "• Disk needs attention",
+      };
+      yield* Ref.update(f.state, (state) => ({ ...state, overviewHeartbeat: awaited }));
       const runId = "heartbeat-run";
       yield* Ref.update(f.projection, (value) => ({
         ...value,
@@ -5158,42 +5162,16 @@ it.effect.each([
     }),
 );
 
-it.effect("closing the session of an unanswered heartbeat returns its items to pending", () =>
+it.effect("Overview posts its list even when no model is available", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
-    const heartbeats = () =>
-      Ref.get(f.systemMessages).pipe(
-        Effect.map((all) => all.filter((message) => message.title === "Overview").length),
-      );
-    yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
-    yield* f.service.tick;
-    assert.isDefined((yield* Ref.get(f.state)).overviewHeartbeat);
-    yield* f.service.closeSession({ context: "Global" });
-    const state = yield* Ref.get(f.state);
-    assert.isUndefined(state.overviewHeartbeat);
-    assert.isNull(state.overviewItems?.find((item) => item.key === "disk")?.deliveredRevision);
-    yield* TestClock.adjust("15 minutes");
-    yield* f.service.tick;
-    assert.equal(yield* heartbeats(), 2);
-  }),
-);
-
-it.effect("Overview waits for the model instead of posting the raw list", () =>
-  Effect.gen(function* () {
-    const f = yield* overviewFixture;
-    const heartbeats = () =>
-      Ref.get(f.systemMessages).pipe(
-        Effect.map((all) => all.filter((message) => message.title === "Overview").length),
-      );
     yield* Ref.set(f.catalog, []);
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
     yield* f.service.tick;
-    assert.equal(yield* heartbeats(), 0);
-    const waiting = (yield* f.service.overview()).find((item) => item.key === "disk");
-    assert.isNull(waiting!.deliveredRevision);
-    yield* Ref.set(f.catalog, [provider]);
-    yield* f.service.tick;
-    assert.equal(yield* heartbeats(), 1);
+    assert.equal(
+      (yield* Ref.get(f.systemMessages)).filter((message) => message.title === "Overview").length,
+      1,
+    );
     assert.isEmpty(yield* Ref.get(f.sends));
   }),
 );
@@ -6311,27 +6289,46 @@ it.effect("a scheduled run that succeeded stays in Overview without waking Nia",
   }),
 );
 
-it.effect("each Overview change launches one hidden heartbeat turn and no chat post", () =>
+it.effect("each Overview change posts one list and starts no model turn", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
-    const heartbeats = () =>
+    const posts = () =>
       Ref.get(f.systemMessages).pipe(
         Effect.map((all) => all.filter((message) => message.title === "Overview")),
       );
     yield* Ref.set(f.inboxSnapshots, [healthSnapshot()]);
     yield* f.service.tick;
     yield* f.service.tick;
-    const first = yield* heartbeats();
+    const first = yield* posts();
     assert.lengthOf(first, 1);
-    assert.include(first[0]!.text, "reply with exactly NOTHING_TO_REPORT");
-    assert.include(first[0]!.text, "\n• Disk needs attention");
+    assert.equal(first[0]!.text, "Needs you:\n• Disk needs attention");
+    yield* Ref.set(f.inboxSnapshots, [healthSnapshot("Disk needs attention (97%)")]);
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    assert.lengthOf(yield* posts(), 2);
+    // A moving number is the same state and is not posted again.
+    yield* Ref.set(f.inboxSnapshots, [healthSnapshot("Disk needs attention (98%)")]);
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    assert.lengthOf(yield* posts(), 2);
     yield* Ref.set(f.inboxSnapshots, [
-      { ...healthSnapshot(), items: [{ key: "disk", severity: "critical", title: "Disk full" }] },
+      {
+        ...healthSnapshot(),
+        items: [{ key: "disk", severity: "critical", title: "Disk full (99%)" }],
+      },
     ]);
     yield* TestClock.adjust("15 minutes");
     yield* f.service.tick;
-    assert.lengthOf(yield* heartbeats(), 2);
-    assert.notInclude(yield* Ref.get(f.dispatches), "thread.system-message.record");
+    yield* Ref.set(f.inboxSnapshots, [
+      {
+        ...healthSnapshot(),
+        items: [{ key: "disk", severity: "critical", title: "Disk full (100%)" }],
+      },
+    ]);
+    yield* TestClock.adjust("15 minutes");
+    yield* f.service.tick;
+    assert.lengthOf(yield* posts(), 3);
+    assert.include(yield* Ref.get(f.dispatches), "thread.system-message.record");
     assert.isEmpty(yield* Ref.get(f.sends));
   }),
 );

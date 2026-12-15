@@ -259,9 +259,11 @@ describe("ScheduledTasksSettings", () => {
         <ConfirmDialogHost />
       </>,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
-    await userEvent.click(page.getByRole("menuitem", { name: "Delete", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete Review issues" }));
     await expect.element(page.getByRole("alertdialog")).toBeVisible();
+    expect(page.getByRole("alertdialog").element().textContent).toContain(
+      'Delete "Review issues"?',
+    );
     expect(state.remove).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
     expect(state.remove).not.toHaveBeenCalled();

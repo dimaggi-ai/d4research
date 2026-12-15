@@ -1066,6 +1066,18 @@ function ScheduledTaskRow({
               </MenuItem>
             </MenuPopup>
           </Menu>
+          {canOperate ? (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="text-muted-foreground hover:text-destructive"
+              disabled={busy}
+              aria-label={gt`Delete ${{ title: task.title }}`}
+              onClick={() => void act("delete")}
+            >
+              <Trash2Icon className="size-4" />
+            </Button>
+          ) : null}
           {deliveriesOpen ? (
             <WebhookDeliveriesDialog
               environmentId={environmentId}

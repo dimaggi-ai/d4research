@@ -734,6 +734,8 @@ export function HomeScreen(props: HomeScreenProps) {
       <View className={containerClassName}>
         <View style={{ paddingTop: NATIVE_LIQUID_GLASS_SUPPORTED ? insets.top : 0 }}>
           <D4AgentHomeHeader
+            sidebarVisible={sidebarSurface && props.visible}
+            selectedThreadKey={selectedThreadKey}
             environments={props.environments}
             selectedEnvironmentId={props.selectedEnvironmentId}
           />
@@ -789,6 +791,8 @@ export function HomeScreen(props: HomeScreenProps) {
     <>
       {listHeader}
       <D4AgentHomeHeader
+        sidebarVisible={sidebarSurface && props.visible}
+        selectedThreadKey={selectedThreadKey}
         environments={props.environments}
         selectedEnvironmentId={props.selectedEnvironmentId}
       >

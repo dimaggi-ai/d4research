@@ -10,6 +10,7 @@ import {
 } from "@d4research/contracts";
 import { D4AgentEntry } from "./D4Agent";
 
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
   navigate: vi.fn(),

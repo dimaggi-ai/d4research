@@ -53,8 +53,13 @@ function useRetainedWhilePaused<T extends { readonly data: unknown }>(
     : query;
 }
 
-export function useD4AgentState(environmentId: EnvironmentId | null, enabled = true) {
-  const focused = useIsFocused();
+export function useD4AgentState(
+  environmentId: EnvironmentId | null,
+  enabled = true,
+  sidebarVisible = false,
+) {
+  // A split-view sidebar stays visible when navigation focus moves to the chat.
+  const focused = useIsFocused() || sidebarVisible;
   const active = useAppActive();
   const visible = enabled && focused && active && environmentId !== null;
   const query = useEnvironmentQuery(

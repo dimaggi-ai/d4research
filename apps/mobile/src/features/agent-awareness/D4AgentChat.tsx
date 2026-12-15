@@ -21,6 +21,7 @@ import {
 import { useEnvironmentQuery } from "../../state/query";
 import {
   D4AgentError,
+  MessageId,
   resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type D4AgentSettings,
@@ -34,6 +35,14 @@ import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runti
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import { createContext, use, useCallback, useRef, useState, type ReactNode } from "react";
+import Animated from "react-native-reanimated";
+import { useGT } from "gt-react-native";
+import { ComposerModelControl } from "../../components/ComposerModelControl";
+import { useCompactComposerEditor } from "../../components/ComposerSurface";
+import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
+import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import { ComposerPopoverAnchor } from "../threads/ComposerPopoverAnchor";
+import { GlassSurface } from "../../components/ui/GlassSurface";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import {
@@ -49,14 +58,10 @@ import { latestNiaNotice } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
-import { ModelPickerSheet } from "../settings/PickerSheet";
+import { D4AgentPanel } from "./D4Agent";
+import { ModelPickerSheet, PickerSheet } from "../settings/PickerSheet";
 import { ComposerEditor, type ComposerEditorSelection } from "../../components/ComposerEditor";
-import {
-  ComposerActionButton,
-  ComposerInlineControl,
-  ComposerToolbarRow,
-  ComposerToolbarScroller,
-} from "../../components/ComposerToolbar";
+import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
 import {
   ComposerSurface,
   THREAD_COMPOSER_BOTTOM_GUTTER,
@@ -69,6 +74,7 @@ import {
   type ThreadScreenSlots,
 } from "../threads/threadScreenSlots";
 import {
+  ComposerDictationDraftContent,
   ComposerDictationCancelAction,
   ComposerDictationPrimaryAction,
   ComposerDictationStartAction,
@@ -206,6 +212,33 @@ export function D4AgentRoute({
   );
 }
 
+// The standard feed intentionally drops runless notifications. Present Nia's visible
+// notices as synthetic messages here only, keeping the original rows for Activity.
+const noticeMessages = new WeakMap<
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ProjectedTurnItem
+>();
+function niaMessage(row: OrchestrationV2ProjectedTurnItem): OrchestrationV2ProjectedTurnItem {
+  const { item } = row;
+  if (item.type !== "notification" || item.source.kind !== "system" || item.runId !== null)
+    return row;
+  const cached = noticeMessages.get(row);
+  if (cached) return cached;
+  const message: OrchestrationV2ProjectedTurnItem = {
+    ...row,
+    visibility: "synthetic",
+    item: {
+      ...item,
+      type: "assistant_message",
+      messageId: MessageId.make(item.id),
+      text: item.detail || item.summary,
+      streaming: false,
+    },
+  };
+  noticeMessages.set(row, message);
+  return message;
+}
+
 const NIA_SLOTS: ThreadScreenSlots = { title: "Nia", Composer: NiaComposerSlot };
 
 function NiaThreadRoute({
@@ -221,6 +254,8 @@ function NiaThreadRoute({
 }) {
   // A session that closed while the user was away is replaced by a new, empty thread. The chat
   // keeps showing the previous conversation until the new session has something of its own.
+  const gt = useGT();
+  const [activityOpen, setActivityOpen] = useState(false);
   const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
   const chats = state.chatThreadIds ?? [];
   const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
@@ -237,6 +272,30 @@ function NiaThreadRoute({
       : threadId;
   const detail = useEnvironmentThread(environmentId, shown);
   const thread = Option.getOrNull(detail.data)?.thread;
+  const pending = state.actionLog.some((record) => record.status === "pending");
+  const current = threadId === state.threadId;
+  const showActivity =
+    current &&
+    (pending ||
+      state.actionLog.length > 0 ||
+      !!state.reminders?.length ||
+      !!notice ||
+      !state.modelAvailable ||
+      projection?.visibleTurnItems.some(
+        ({ item }) => item.type === "notification" && item.source.kind === "system",
+      ));
+  const slots: ThreadScreenSlots = showActivity
+    ? {
+        ...NIA_SLOTS,
+        actions: [
+          {
+            icon: pending ? "bell.badge" : "clock",
+            accessibilityLabel: pending ? gt`Updates` : gt`Activity`,
+            onPress: () => setActivityOpen(true),
+          },
+        ],
+      }
+    : NIA_SLOTS;
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   useFocusEffect(
     useCallback(() => {
@@ -260,7 +319,7 @@ function NiaThreadRoute({
       : state.openSessions?.find((session) => session.threadId === shown)?.context;
   // The same rows as the web chat: earlier sessions above, transcript-only notices merged in.
   const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => {
-    if (context === undefined) return withoutHeartbeatTrace(items);
+    if (context === undefined) return withoutHeartbeatTrace(items).map(niaMessage);
     const transcript = state.transcript ?? [];
     return appendNiaSystemNotices(
       earlierSessionsEnd === undefined
@@ -277,14 +336,29 @@ function NiaThreadRoute({
       environmentId,
       shown,
       context,
-    );
+    ).map(niaMessage);
   };
   return (
     <ThreadSelectionParamsContext value={{ environmentId, threadId: shown }}>
       <ThreadFeedItemsMapContext value={mapFeedItems}>
-        <ThreadScreenSlotsContext value={NIA_SLOTS}>
+        <ThreadScreenSlotsContext value={slots}>
           <NiaComposerContext value={{ environmentId, state, refresh, onSessionSent }}>
             {children(shown)}
+            {activityOpen && current ? (
+              <PickerSheet
+                title={gt`Activity`}
+                visible
+                onClose={() => setActivityOpen(false)}
+                contentContainerClassName="pb-10"
+              >
+                <D4AgentPanel
+                  environmentId={environmentId}
+                  threadId={threadId}
+                  showHistory
+                  onNavigate={() => setActivityOpen(false)}
+                />
+              </PickerSheet>
+            ) : null}
           </NiaComposerContext>
         </ThreadScreenSlotsContext>
       </ThreadFeedItemsMapContext>
@@ -327,6 +401,14 @@ export function D4AgentComposer({
     setTextState(value);
   };
   const [selection, setSelection] = useState<ComposerEditorSelection>({ start: 0, end: 0 });
+  const gt = useGT();
+  const theme = useUniwindTheme();
+  const [focused, setFocused] = useState(false);
+  const compact = useCompactComposerEditor(
+    useComposerTextRole(),
+    text,
+    Platform.OS === "ios" && focused,
+  );
   const [picker, setPicker] = useState<"chat" | "task" | null>(null);
   const [saving, setSaving] = useState(false);
   const [origin, setOrigin] = useState<AgentDraftOrigin | null>(null);
@@ -385,11 +467,16 @@ export function D4AgentComposer({
   const showsDictation = voicePresentation.statusLabel !== null;
   const taskGroups = groupByProvider(buildModelOptions(config, taskSelection, undefined, null));
   // Text-only providers cannot enforce Nia's tool allowlist, so they are not offered for chat.
-  const chatGroups = groupByProvider(
-    buildModelOptions(config, chatSelection, undefined, null).filter((option) =>
-      supportsD4AgentDriver(option.providerDriver),
-    ),
+  const chatOptions = buildModelOptions(config, chatSelection, undefined, null).filter((option) =>
+    supportsD4AgentDriver(option.providerDriver),
   );
+  const chatGroups = groupByProvider(chatOptions);
+  const chatOption =
+    chatOptions.find(
+      (option) =>
+        option.selection.instanceId === chatSelection?.instanceId &&
+        option.selection.model === chatSelection?.model,
+    ) ?? null;
   const submit = async () => {
     if (sending || !enabled || !allowed || !text.trim() || moved || voiceInput.blocksSubmission)
       return;
@@ -444,105 +531,138 @@ export function D4AgentComposer({
       />
       <View className="w-full gap-2 self-center" style={{ maxWidth: contentMaxWidth }}>
         {agentMentionQuery(text) !== null && enabled && allowed ? (
-          <ScrollView
-            accessibilityLabel="Mention a thread, project, or pipeline"
-            className="max-h-48 rounded-2xl bg-card"
-          >
-            {mentions.map((mention) => (
-              <Pressable
-                key={`${mention.kind}:${mention.id}`}
-                accessibilityRole="button"
-                className="px-3 py-3"
-                onPress={() => {
-                  setText((current) => insertAgentMention(current, mention));
-                  bindDraft();
-                }}
+          <ComposerPopoverAnchor>
+            <GlassSurface
+              glassEffectStyle="clear"
+              tintColorClassName="accent-glass-surface"
+              style={{ borderRadius: 16, overflow: "hidden" }}
+            >
+              <ScrollView
+                keyboardShouldPersistTaps="always"
+                accessibilityLabel="Mention a thread, project, or pipeline"
+                className="max-h-[180px]"
               >
-                <Text className="text-primary-text">
-                  {mention.kind} · {mention.title}
-                </Text>
-              </Pressable>
-            ))}
-            {mentions.length === 0 ? (
-              <Text className="px-3 py-3 text-sm text-foreground-muted">
-                No matching references.
-              </Text>
-            ) : null}
-          </ScrollView>
+                {mentions.map((mention) => (
+                  <Pressable
+                    key={`${mention.kind}:${mention.id}`}
+                    accessibilityRole="button"
+                    className="flex-row items-center gap-2 px-3 py-3 active:bg-subtle"
+                    onPress={() => {
+                      setText((current) => insertAgentMention(current, mention));
+                      bindDraft();
+                    }}
+                  >
+                    <Text className="flex-1 text-foreground" numberOfLines={1}>
+                      {mention.title}
+                    </Text>
+                    <Text className="text-xs text-foreground-muted">{mention.kind}</Text>
+                  </Pressable>
+                ))}
+                {mentions.length === 0 ? (
+                  <Text className="px-3 py-3 text-sm text-foreground-muted">{gt`No results`}</Text>
+                ) : null}
+              </ScrollView>
+            </GlassSurface>
+          </ComposerPopoverAnchor>
         ) : null}
         <ComposerSurface animateLayout={false} style={{ ...surfaceShape, overflow: "hidden" }}>
-          <View className="min-h-16 px-3">
-            <ComposerEditor
-              placeholder="Message Nia"
-              multiline
-              // The native iOS editor has no intrinsic height; unsized it collapses to zero and cannot be tapped.
-              style={{ minHeight: 64 }}
-              value={text}
-              selection={selection}
-              onSelectionChange={setSelection}
-              editable={enabled && allowed && !sending}
-              readOnly={voiceInput.freezesEditor}
-              onFocus={() => onEditorFocusChange(true)}
-              onBlur={() => onEditorFocusChange(false)}
-              onChangeText={(value) => {
-                const bounded = value.slice(0, 16000);
-                setText(bounded);
-                if (bounded.trim()) bindDraft();
-              }}
-              onSubmit={() => void submit()}
-            />
+          <View onLayout={compact.onRowLayout}>
+            <ComposerDictationDraftContent
+              compact
+              hidden={showsDictation}
+              className="flex-row items-end"
+            >
+              <ScheduledTasksButton large={usesLargeControls} />
+              <Animated.View
+                className="min-w-0 flex-1"
+                onLayout={compact.onEditorLayout}
+                style={[
+                  compact.containerStyle,
+                  compact.isExpanded ? { flex: 0, width: 0 } : undefined,
+                ]}
+              />
+              <Animated.View style={compact.editorStyle}>
+                <ComposerEditor
+                  placeholder="Message Nia"
+                  multiline
+                  {...compact.editorProps}
+                  value={text}
+                  selection={selection}
+                  onSelectionChange={setSelection}
+                  editable={enabled && allowed && !sending}
+                  readOnly={voiceInput.freezesEditor}
+                  onFocus={() => {
+                    setFocused(true);
+                    onEditorFocusChange(true);
+                  }}
+                  onBlur={() => {
+                    setFocused(false);
+                    onEditorFocusChange(false);
+                  }}
+                  onChangeText={(value) => {
+                    const bounded = value.slice(0, 16000);
+                    setText(bounded);
+                    if (bounded.trim()) bindDraft();
+                  }}
+                  onSubmit={() => void submit()}
+                />
+              </Animated.View>
+              <View
+                className="min-w-0 shrink flex-row items-center"
+                style={compact.isExpanded ? { flex: 1, justifyContent: "flex-end" } : undefined}
+              >
+                <ComposerModelControl
+                  size={usesLargeControls ? "large" : "regular"}
+                  disabled={!canConfigure || saving || sending}
+                  iconOnly={!compact.isExpanded}
+                  modelOption={chatOption}
+                  selection={chatSelection}
+                  provider={
+                    config?.providers.find((p) => p.instanceId === chatSelection?.instanceId)
+                      ?.driver
+                  }
+                  prompt={text}
+                  surfaceColor={theme["--color-composer-panel"]}
+                  onPress={() => setPicker("chat")}
+                />
+                <ComposerInlineControl
+                  size={usesLargeControls ? "large" : "regular"}
+                  accessibilityLabel={`${gt({ context: "section heading for a scheduled task" })`Task`} · ${formatModelSelectionLabel(config?.providers, taskSelection)}`}
+                  disabled={!canConfigure || saving || sending}
+                  emphasized
+                  iconOnly={!compact.isExpanded}
+                  icon="brain"
+                  label={gt({ context: "section heading for a scheduled task" })`Task`}
+                  onPress={() => setPicker("task")}
+                />
+              </View>
+              {showsDictation ? null : (
+                <ComposerDictationStartAction
+                  size={usesLargeControls ? "large" : "regular"}
+                  state={voiceInput.state}
+                  isAvailable={voiceInput.isAvailable}
+                  disabled={!enabled || !allowed || sending}
+                  onStart={voiceInput.start}
+                  onCancel={voiceInput.cancel}
+                />
+              )}
+              <ComposerActionButton
+                size={usesLargeControls ? "large" : "regular"}
+                accessibilityLabel={sending ? "Sending" : gt`Send`}
+                disabled={
+                  !enabled ||
+                  !allowed ||
+                  sending ||
+                  !text.trim() ||
+                  moved !== null ||
+                  voiceInput.blocksSubmission
+                }
+                icon="arrow.up"
+                onPress={() => void submit()}
+                variant="primary"
+              />
+            </ComposerDictationDraftContent>
           </View>
-          <ComposerToolbarRow paddingBottom={4} paddingTop={2}>
-            <ScheduledTasksButton large={usesLargeControls} />
-            <ComposerToolbarScroller>
-              <ComposerInlineControl
-                size={usesLargeControls ? "large" : "regular"}
-                accessibilityLabel="Nia chat model"
-                disabled={!canConfigure || saving || sending}
-                icon="bubble.left"
-                label={`Chat · ${
-                  chatSelection
-                    ? formatModelSelectionLabel(config?.providers, chatSelection)
-                    : "Choose model"
-                }`}
-                onPress={() => setPicker("chat")}
-              />
-              <ComposerInlineControl
-                size={usesLargeControls ? "large" : "regular"}
-                accessibilityLabel="Nia task model"
-                disabled={!canConfigure || saving || sending}
-                emphasized
-                icon="brain"
-                label={`Tasks · ${formatModelSelectionLabel(config?.providers, taskSelection)}`}
-                onPress={() => setPicker("task")}
-              />
-            </ComposerToolbarScroller>
-            {showsDictation ? null : (
-              <ComposerDictationStartAction
-                size={usesLargeControls ? "large" : "regular"}
-                state={voiceInput.state}
-                isAvailable={voiceInput.isAvailable}
-                disabled={!enabled || !allowed || sending}
-                onStart={voiceInput.start}
-                onCancel={voiceInput.cancel}
-              />
-            )}
-            <ComposerActionButton
-              size={usesLargeControls ? "large" : "regular"}
-              accessibilityLabel={sending ? "Sending" : "Send"}
-              disabled={
-                !enabled ||
-                !allowed ||
-                sending ||
-                !text.trim() ||
-                moved !== null ||
-                voiceInput.blocksSubmission
-              }
-              icon="arrow.up"
-              onPress={() => void submit()}
-              variant="primary"
-            />
-          </ComposerToolbarRow>
           {showsDictation ? (
             <ComposerDictationToolbar showsDictation>
               <View className="h-11 flex-row items-center px-2">
@@ -595,7 +715,7 @@ export function D4AgentComposer({
         ) : null}
       </View>
       <ModelPickerSheet
-        title={picker === "chat" ? "Chat model" : "Task model (used for new threads and tasks)"}
+        title={picker === "chat" ? "Chat model" : "Task model"}
         visible={picker !== null}
         groups={picker === "chat" ? chatGroups : taskGroups}
         selected={picker === "chat" ? chatSelection : taskSelection}

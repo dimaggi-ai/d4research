@@ -11,7 +11,7 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
-import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
+import type { AppBarAction, AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -42,6 +42,7 @@ export function ThreadHeader(props: {
   readonly browser?: ThreadBrowserHeaderControl | null;
   /** False for a thread with no workspace to act on, such as Nia's: no files, terminal, git, or browser. */
   readonly workspaceTools?: boolean;
+  readonly actions?: ReadonlyArray<AppBarAction> | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -153,6 +154,7 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
+      actions={props.actions ?? []}
       menus={menus}
       hideBottomBorder
     />

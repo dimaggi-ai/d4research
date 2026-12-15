@@ -1,4 +1,4 @@
-import { VcsStatusResult } from "@d4research/contracts";
+import { DEFAULT_TERMINAL_ID, VcsStatusResult } from "@d4research/contracts";
 import { act } from "react";
 import * as Schema from "effect/Schema";
 import type { AppBarMenu } from "../../components/ui/AppBar.types";
@@ -114,6 +114,10 @@ function status(
 
 function Header(props: {
   readonly workspaceTools?: boolean;
+  readonly onOpenTerminal?: (terminalId?: string | null) => void;
+  readonly canOpenTerminal?: boolean;
+  readonly canOperateTerminal?: boolean;
+  readonly terminalId?: string;
   readonly gitStatus: VcsStatusResult | null;
   readonly title?: string;
 }) {
@@ -130,12 +134,23 @@ function Header(props: {
         gitOperationLabel: null,
         onPull: async () => {},
         onRunAction: async () => null,
-        canOpenTerminal: true,
-        canOperateTerminal: true,
+        canOpenTerminal: props.canOpenTerminal ?? true,
+        canOperateTerminal: props.canOperateTerminal ?? true,
         canOpenFiles: true,
         projectScripts,
-        terminalSessions: [],
-        onOpenTerminal: () => {},
+        terminalSessions: props.terminalId
+          ? [
+              {
+                terminalId: props.terminalId,
+                cwd: null,
+                status: "running",
+                hasRunningSubprocess: false,
+                displayLabel: "Terminal",
+                updatedAt: null,
+              },
+            ]
+          : [],
+        onOpenTerminal: props.onOpenTerminal ?? (() => {}),
         onOpenNewTerminal: () => {},
         onRunProjectScript: async () => {},
       }}
@@ -178,15 +193,42 @@ describe("ThreadHeader", () => {
   it.each([true, false])(
     "opens scheduled tasks from the menu with workspace tools %s",
     (workspaceTools) => {
-      render(<Header gitStatus={null} workspaceTools={workspaceTools} />);
+      const open = vi.fn();
+      render(<Header gitStatus={null} workspaceTools={workspaceTools} onOpenTerminal={open} />);
       const items = harness.renderedMenus.flatMap((menu) => menu.items);
       const tasks = items.find((item) => item.id === "scheduled-tasks");
       if (!tasks || !("onPress" in tasks)) throw new Error("Missing scheduled tasks action");
-      if (!workspaceTools) expect(items).toHaveLength(1);
+      if (!workspaceTools) {
+        expect(items.map((item) => item.id)).toEqual(["default-terminal", "scheduled-tasks"]);
+        const terminal = items[0];
+        if (!terminal || !("onPress" in terminal)) throw new Error("Missing terminal action");
+        terminal.onPress();
+        expect(open).toHaveBeenCalledWith(DEFAULT_TERMINAL_ID);
+      } else {
+        expect(items.some((item) => item.id === "terminal-menu")).toBe(true);
+      }
       tasks.onPress();
       expect(harness.navigatedRoutes.at(-1)).toBe("SettingsScheduledTasks");
     },
   );
+  it("lets read-only Nia users observe a live session when the default has exited", () => {
+    const actions = () =>
+      harness.renderedMenus.flatMap((menu) => menu.items.map((item) => item.id));
+    const props = { gitStatus: null, workspaceTools: false, canOperateTerminal: false };
+    const open = vi.fn();
+    render(<Header {...props} />);
+    expect(actions()).toEqual(["scheduled-tasks"]);
+    render(<Header {...props} terminalId="term-2" onOpenTerminal={open} />);
+    expect(actions()).toEqual(["default-terminal", "scheduled-tasks"]);
+    const terminal = harness.renderedMenus.flatMap((menu) => menu.items)[0];
+    if (!terminal || !("onPress" in terminal)) throw new Error("Missing terminal action");
+    terminal.onPress();
+    expect(open).toHaveBeenCalledWith();
+    render(<Header {...props} terminalId={DEFAULT_TERMINAL_ID} />);
+    expect(actions()).toEqual(["default-terminal", "scheduled-tasks"]);
+    render(<Header {...props} terminalId={DEFAULT_TERMINAL_ID} canOpenTerminal={false} />);
+    expect(actions()).toEqual(["scheduled-tasks"]);
+  });
   it("updates the menu status when Git status changes", () => {
     render(<Header gitStatus={status([])} />);
     expect(renderedGitStatusDescription()).toBe("Clean");

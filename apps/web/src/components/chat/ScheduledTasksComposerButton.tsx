@@ -1,15 +1,20 @@
 import { T, useGT } from "gt-react";
 import { CalendarClockIcon } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import { RightPanelSheet } from "../RightPanelSheet";
-import { ScheduledTasksSettings } from "../settings/ScheduledTasksSettings";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import type { SettingsScopeSearch } from "../settings/settingsScope";
 import { Button } from "../ui/button";
 import { SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
+
+const ScheduledTasksSettings = lazy(() =>
+  import("../settings/ScheduledTasksSettings").then((module) => ({
+    default: module.ScheduledTasksSettings,
+  })),
+);
 
 /** Every scheduled task of every connected environment, beside the chat. */
 function ScheduledTasksSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -33,7 +38,9 @@ function ScheduledTasksSheet({ open, onClose }: { open: boolean; onClose: () => 
       {open ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           <SettingsScopeProvider search={scope} onChange={setScope}>
-            <ScheduledTasksSettings />
+            <Suspense fallback={null}>
+              <ScheduledTasksSettings />
+            </Suspense>
           </SettingsScopeProvider>
         </div>
       ) : null}

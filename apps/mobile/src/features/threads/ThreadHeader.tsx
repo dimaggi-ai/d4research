@@ -1,7 +1,11 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, EnvironmentId } from "@d4research/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  DEFAULT_TERMINAL_ID,
+  EnvironmentId,
+} from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 
@@ -41,7 +45,7 @@ export function ThreadHeader(props: {
   readonly inspectorMode: ThreadInspectorMode | null;
   readonly onOpenFilesInspector: () => void;
   readonly browser?: ThreadBrowserHeaderControl | null;
-  /** False for a thread with no workspace to act on, such as Nia's: no files, terminal, git, or browser. */
+  /** Nia exposes only the default terminal and scheduled tasks. */
   readonly workspaceTools?: boolean;
   readonly actions?: ReadonlyArray<AppBarAction> | undefined;
 }) {
@@ -52,7 +56,8 @@ export function ThreadHeader(props: {
   const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const gitMenu = useThreadGitMenuDefinition(props.gitControls);
-  const terminalMenu = threadTerminalMenu(props.gitControls, m);
+  const terminalMenu =
+    props.workspaceTools === false ? null : threadTerminalMenu(props.gitControls, m);
   const environmentId = EnvironmentId.make(String(props.gitControls.environmentId));
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -137,6 +142,25 @@ export function ThreadHeader(props: {
               ]
             : []),
         ];
+  if (
+    props.workspaceTools === false &&
+    props.gitControls.canOpenTerminal &&
+    (props.gitControls.canOperateTerminal || props.gitControls.terminalSessions.length > 0)
+  ) {
+    items.push({
+      id: "default-terminal",
+      title: m(msg("Terminal")),
+      icon: "terminal",
+      onPress: () => {
+        if (props.gitControls.canOperateTerminal) {
+          props.gitControls.onOpenTerminal(DEFAULT_TERMINAL_ID);
+        } else {
+          // Resolve the live session on arrival in case the default has exited.
+          props.gitControls.onOpenTerminal();
+        }
+      },
+    });
+  }
   items.push({
     id: "scheduled-tasks",
     title: gt`Scheduled tasks`,

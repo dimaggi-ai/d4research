@@ -1,3 +1,4 @@
+import { RowPressable } from "../../components/ui/RowPressable";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
@@ -170,7 +171,7 @@ export function D4AgentEntry({
           (item.type === "notification" && item.source.kind === "system")) &&
         DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
     );
-  const badge = unread ? gt`Updates` : null;
+  const unreadLabel = unread ? gt`Updates` : null;
   const ensure = useAtomCommand(serverEnvironment.ensureD4AgentThread);
   const allowed = useAtomValue(serverEnvironment.ensureD4AgentThread.permissionAtom(environmentId));
   const linkTo = useLinkTo();
@@ -185,10 +186,12 @@ export function D4AgentEntry({
   const title = `Nia${label ? ` · ${label}` : ""}${phaseLabel}`;
   return (
     <View>
-      <Pressable
+      <RowPressable
+        interactionClassName="bg-thread-hover"
+        interactionOpacity={selected ? 0 : 1}
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        accessibilityLabel={badge ? `${title} · ${badge}` : title}
+        accessibilityLabel={unreadLabel ? `${title} · ${unreadLabel}` : title}
         disabled={
           !config ||
           opening ||
@@ -200,8 +203,7 @@ export function D4AgentEntry({
         }
         className={cn(
           "min-h-11 flex-row items-center gap-2 rounded-xl active:bg-subtle",
-          selected && !unread && "bg-thread-selected px-2",
-          unread && "bg-primary/10 px-2",
+          selected && "bg-thread-selected px-2",
           !connected && "opacity-60",
         )}
         onPress={async () => {
@@ -237,7 +239,7 @@ export function D4AgentEntry({
         <SymbolView
           name="bubble.left.and.bubble.right"
           size={18}
-          tintColorClassName={unread ? "accent-primary" : "accent-icon-muted"}
+          tintColorClassName="accent-icon-muted"
           type="monochrome"
         />
         <Text className={cn("font-t3-semibold text-foreground", compact ? "text-sm" : "text-base")}>
@@ -246,19 +248,14 @@ export function D4AgentEntry({
         <Text numberOfLines={1} className="min-w-0 flex-1 text-sm text-foreground-muted">
           {label ? ` · ${label}${phaseLabel}` : phaseLabel}
         </Text>
-        {badge ? (
-          <View className="flex-row items-center gap-1.5">
-            <View className="size-2 rounded-full bg-primary" />
-            <Text className="font-t3-semibold text-xs text-primary">{badge}</Text>
-          </View>
-        ) : null}
+        {unread ? <View className="size-2 rounded-full bg-blue-500" /> : null}
         <SymbolView
           name="chevron.right"
           size={12}
           tintColorClassName="accent-icon-muted"
           type="monochrome"
         />
-      </Pressable>
+      </RowPressable>
       {error ? (
         <View className="gap-2 py-2">
           <Text accessibilityRole="alert" className="text-sm text-foreground-muted">

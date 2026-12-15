@@ -495,7 +495,9 @@ vi.mock("react-native", () => ({
       onChange={(event) => onChangeText(event.target.value)}
     />
   ),
-  View: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  View: ({ children, className }: { children: React.ReactNode; className?: string }) => (
+    <div className={className}>{children}</div>
+  ),
   ScrollView: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   Modal: ({ children, visible }: { children: React.ReactNode; visible: boolean }) =>
     visible ? <div>{children}</div> : null,
@@ -506,12 +508,12 @@ vi.mock("react-native", () => ({
     onPress,
   }: {
     accessibilityLabel?: string;
-    children: React.ReactNode;
+    children: React.ReactNode | (() => React.ReactNode);
     disabled?: boolean;
     onPress?: () => void;
   }) => (
     <button aria-label={accessibilityLabel} disabled={disabled} onClick={onPress}>
-      {children}
+      {typeof children === "function" ? children() : children}
     </button>
   ),
 }));
@@ -532,6 +534,9 @@ vi.mock("@legendapp/list/reanimated", () => ({
 }));
 vi.mock("react-native-screens", () => ({ ScrollViewMarker: () => null }));
 vi.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({ default: () => null }));
+vi.mock("../../lib/useHoverGesture", () => ({
+  useHoverGesture: () => ({ hovered: false, hoverGesture: {} }),
+}));
 vi.mock("react-native-gesture-handler", () => ({
   GestureDetector: ({ children }: { children: React.ReactNode }) => children,
   useNativeGesture: () => ({}),
@@ -1113,10 +1118,13 @@ it("highlights a new reply until visited and keeps task controls out of the comp
   ]);
   const home = () => root.render(<D4AgentEntry environmentId={environmentId} />);
   await act(home);
-  expect(container.textContent).toContain("Updates");
+  expect(container.textContent).not.toContain("Updates");
+  expect(container.querySelector('button[aria-label$="Updates"]')).not.toBeNull();
+  expect(container.querySelector(".bg-blue-500")).not.toBeNull();
   mocks.lastVisitedAt = "2026-10-24T12:00:00.000Z";
   await act(home);
-  expect(container.textContent).not.toContain("Updates");
+  expect(container.querySelector('button[aria-label$="Updates"]')).toBeNull();
+  expect(container.querySelector(".bg-blue-500")).toBeNull();
   await act(() => renderComposer(mocks.state!));
   expect(container.querySelector('button[aria-label="Scheduled tasks"]')).toBeNull();
 });

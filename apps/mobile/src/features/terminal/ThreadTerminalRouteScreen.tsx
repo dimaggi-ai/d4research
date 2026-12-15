@@ -48,6 +48,8 @@ import { useEnvironmentPresentation } from "../../state/presentation";
 import { terminalEnvironment } from "../../state/terminal";
 import { environmentSession, readEnvironmentScope } from "../../state/session";
 import { useEnvironmentQuery } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
+import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { uuidv4 } from "../../lib/uuid";
@@ -328,6 +330,7 @@ function useTerminalAccess(environmentId: EnvironmentId | null) {
 
 export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps) {
   const connectionsReady = useConnectionsReady();
+  const goBack = useWorkspaceBackNavigation();
   const params = props.route.params;
   const selection = useThreadSelection();
   const { selectedThread } = selection;
@@ -361,18 +364,37 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
   const terminalId = explicitTerminalId ?? DEFAULT_TERMINAL_ID;
   const gt = useGT();
 
-  if (!selectedThread) {
+  if (!selectedThread || !selection.selectedThreadProject?.workspaceRoot) {
     if (!connectionsReady) {
       return <LoadingScreen message={gt`Opening terminal…`} />;
     }
 
     return (
-      <View className="flex-1 bg-screen">
-        <EmptyState
-          title={gt`Thread unavailable`}
-          detail={gt`This terminal route needs an active thread and workspace.`}
+      <>
+        <AppBar
+          title={gt({ context: "screen title" })`Terminal`}
+          onBack={goBack}
+          backInSplitView={{ accessibilityLabel: gt`Back to chat`, icon: "chevron.left" }}
         />
-      </View>
+        <ScreenContent>
+          {!selectedThread ? (
+            <EmptyState
+              title={gt`Thread unavailable`}
+              detail={gt`This terminal route needs an active thread and workspace.`}
+            />
+          ) : access.session.data && !access.canRead && !access.canOperate ? (
+            <EmptyState
+              title={gt`Terminal access unavailable`}
+              detail={gt`This connection does not have permission to view terminals.`}
+            />
+          ) : (
+            <EmptyState
+              title={gt`Terminal unavailable`}
+              detail={gt`This thread does not have a workspace root yet, so there is nowhere to open a shell.`}
+            />
+          )}
+        </ScreenContent>
+      </>
     );
   }
 
@@ -384,7 +406,7 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
       selection={selection}
       thread={selectedThread}
       terminalId={terminalId}
-      hasExplicitTerminalId={explicitTerminalId !== null}
+      workspaceRoot={selection.selectedThreadProject.workspaceRoot}
       access={access}
       knownSessions={knownSessions}
     />
@@ -416,7 +438,7 @@ function ThreadTerminal(props: {
   readonly selection: ThreadSelection;
   readonly thread: NonNullable<ThreadSelection["selectedThread"]>;
   readonly terminalId: string;
-  readonly hasExplicitTerminalId: boolean;
+  readonly workspaceRoot: string;
   readonly access: ReturnType<typeof useTerminalAccess>;
   readonly knownSessions: ReturnType<typeof useKnownTerminalSessions>;
 }) {
@@ -470,7 +492,7 @@ function ThreadTerminal(props: {
   const terminalKey = `${selectedThread.environmentId}:${selectedThread.id}:${terminalId}`;
   const activeKnownSession =
     knownSessions?.find((session) => session.target.terminalId === terminalId) ?? null;
-  const hasTerminalTarget = props.hasExplicitTerminalId || activeKnownSession !== null;
+  const hasTerminalTarget = activeKnownSession !== null;
   const [pendingLaunch] = useState<PendingTerminalLaunch | null>(() =>
     takePendingTerminalLaunch({
       environmentId: selectedThread.environmentId,
@@ -642,7 +664,16 @@ function ThreadTerminal(props: {
   );
 
   const terminalTheme = getMobileTerminalTheme(themeId, appearanceScheme);
-  const headerSubtitle = selectedThreadProject?.title ?? "";
+  const identity = useEnvironmentQuery(
+    serverEnvironment.d4AgentIdentity({ environmentId: selectedThread.environmentId, input: {} }),
+  );
+  const isNia =
+    identity.data !== null &&
+    (identity.data.threadId === selectedThread.id ||
+      identity.data.projectId === selectedThread.projectId);
+  // Nia sends plain text and cannot consume the thread composer's structured context records.
+  const canAttachOutput = !isNia && !identity.isPending && hasNativeTerminalSurface();
+  const headerSubtitle = isNia ? "Nia" : (selectedThreadProject?.title ?? "");
   const terminalToolbarActions = useMemo<ReadonlyArray<TerminalToolbarAction>>(() => {
     const modifierActions: ReadonlyArray<TerminalToolbarAction> =
       hostPlatform === "mac"
@@ -912,24 +943,13 @@ function ThreadTerminal(props: {
     }
   };
 
-  if (!selectedThreadProject?.workspaceRoot) {
-    return (
-      <View className="flex-1 bg-screen">
-        <EmptyState
-          title={gt`Terminal unavailable`}
-          detail={gt`This thread does not have a workspace root yet, so there is nowhere to open a shell.`}
-        />
-      </View>
-    );
-  }
-
   if (!environment.isReady && environment.presentation === null) {
     return <LoadingScreen message={gt`Opening terminal…`} />;
   }
 
   return (
     <>
-      {capturedOutput !== null ? (
+      {canAttachOutput && capturedOutput !== null ? (
         <TerminalContextSheet
           text={capturedOutput}
           environmentId={selectedThread.environmentId}
@@ -954,7 +974,7 @@ function ThreadTerminal(props: {
           status: terminal.status,
           hasRunningSubprocess: terminal.hasRunningSubprocess,
         }}
-        workspaceRoot={selectedThreadProject.workspaceRoot}
+        workspaceRoot={props.workspaceRoot}
         onBack={handleBack}
         onCloseTerminal={handleCloseTerminal}
         onDecreaseFontSize={handleDecreaseFontSize}
@@ -1080,7 +1100,7 @@ function ThreadTerminal(props: {
 
               {Platform.OS === "android" && !isKeyboardVisible ? (
                 <View className="min-h-14 flex-row items-center gap-2 bg-card-alt px-2">
-                  {hasNativeTerminalSurface() ? (
+                  {canAttachOutput ? (
                     <Button label={gt`Attach output`} tone="text" onPress={requestCapture} />
                   ) : null}
                   <View className="flex-1" />
@@ -1091,7 +1111,7 @@ function ThreadTerminal(props: {
                     onPress={handleShowKeyboard}
                   />
                 </View>
-              ) : Platform.OS !== "android" && !isKeyboardVisible && hasNativeTerminalSurface() ? (
+              ) : Platform.OS !== "android" && !isKeyboardVisible && canAttachOutput ? (
                 // Under the keyboard this row is unreachable, and the surface's keyboard inset
                 // already reserves that space, so keeping it would leave a gap above the toolbar.
                 <Pressable

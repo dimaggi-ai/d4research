@@ -16,6 +16,8 @@ import {
   actionHeading,
   approveLabel,
   launchTag,
+  niaTrackingNotices,
+  latestNiaNotice,
 } from "./d4AgentPresentation";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
@@ -33,7 +35,9 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { RequestActionButton } from "../threads/RequestActionButton";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { cn } from "../../lib/cn";
-import { useEnvironmentServerConfig, useProject } from "../../state/entities";
+import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
+import { useGT } from "gt-react-native";
+import { withoutHeartbeatTrace } from "@d4research/client-runtime/d4-agent-timeline";
 import { useEnvironmentConnectionState } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -125,6 +129,26 @@ export function D4AgentEntry({
   const connection = useEnvironmentConnectionState(environmentId);
   const connected = connection.data?.phase === "connected";
   const state = useD4AgentState(environmentId, config?.settings.d4Agent.enabled === true);
+  const gt = useGT();
+  const threadId = config?.settings.d4Agent.enabled ? state.data?.threadId : null;
+  const shell = useThreadShell(threadId ? { environmentId, threadId } : null);
+  const visited = Date.parse(shell?.lastVisitedAt ?? "") || 0;
+  // Only subscribe to a conversation when its summary could contain unread messages.
+  const detail = useEnvironmentThread(
+    environmentId,
+    shell && Date.parse(shell.updatedAt) > visited ? shell.id : null,
+  );
+  const rows = Option.getOrNull(detail.data)?.visibleTurnItems ?? [];
+  const notice = state.data && shell ? latestNiaNotice(state.data) : null;
+  const unread =
+    (notice !== null && Date.parse(notice) > visited) ||
+    withoutHeartbeatTrace(rows).some(
+      ({ item }) =>
+        ((item.type === "assistant_message" && !item.streaming && item.text.trim().length > 0) ||
+          (item.type === "notification" && item.source.kind === "system")) &&
+        DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
+    );
+  const badge = unread ? gt`Updates` : null;
   const ensure = useAtomCommand(serverEnvironment.ensureD4AgentThread);
   const allowed = useAtomValue(serverEnvironment.ensureD4AgentThread.permissionAtom(environmentId));
   const linkTo = useLinkTo();
@@ -141,7 +165,7 @@ export function D4AgentEntry({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={title}
+        accessibilityLabel={badge ? `${title} · ${badge}` : title}
         disabled={
           !config ||
           opening ||
@@ -152,7 +176,8 @@ export function D4AgentEntry({
             : !connected)
         }
         className={cn(
-          "rounded-xl border border-primary/30 bg-primary/10",
+          "flex-row flex-wrap items-center gap-2 rounded-xl border",
+          unread ? "border-primary bg-primary/20" : "border-primary/30 bg-primary/10",
           compact ? "px-3 py-1.5" : "px-4 py-3",
           !connected && "opacity-60",
         )}
@@ -189,6 +214,12 @@ export function D4AgentEntry({
         <Text className={cn("font-t3-semibold text-foreground", compact ? "text-sm" : "text-base")}>
           {title}
         </Text>
+        {badge ? (
+          <View className="flex-row items-center gap-1.5">
+            <View className="size-2 rounded-full bg-primary" />
+            <Text className="font-t3-semibold text-xs text-primary">{badge}</Text>
+          </View>
+        ) : null}
       </Pressable>
       {error ? (
         <View className="gap-2 py-2">

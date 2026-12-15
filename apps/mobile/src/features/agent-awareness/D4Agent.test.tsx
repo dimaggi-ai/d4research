@@ -70,6 +70,7 @@ const mocks = vi.hoisted(() => ({
   detail: null as D4AgentActionRecord | null,
   identityMissing: false,
   routeShellMissing: false,
+  lastVisitedAt: null as string | null,
   stateUnavailable: false,
   statePending: false,
   nativeRoute: vi.fn(),
@@ -103,7 +104,7 @@ vi.mock("../../state/environments", () => ({
 }));
 vi.mock("../../state/threads", () => ({
   environmentThreadShells: { threadShellAtom: () => "shell" },
-  threadEnvironment: { loadEarlierHistory: { kind: "load-earlier" } },
+  threadEnvironment: { visit: { kind: "visit" }, loadEarlierHistory: { kind: "load-earlier" } },
   useEnvironmentThread: (environmentId: EnvironmentId, threadId: ThreadId) => {
     mocks.threadTarget(environmentId, threadId);
     return {
@@ -261,7 +262,15 @@ vi.mock("../../state/entities", async () => {
       link: { environmentId: EnvironmentId | null; threadId: ThreadId },
       messageEnvironmentId: EnvironmentId,
     ) => ({ environmentId: link.environmentId ?? messageEnvironmentId, threadId: link.threadId }),
-    useThreadShell: () => (mocks.routeShellMissing ? null : { projectId: mocks.state?.projectId }),
+    useThreadShell: () =>
+      mocks.routeShellMissing
+        ? null
+        : {
+            projectId: mocks.state?.projectId,
+            id: mocks.state?.threadId,
+            updatedAt: "2026-10-24T12:00:00.000Z",
+            lastVisitedAt: mocks.lastVisitedAt,
+          },
     useProjects: () => mocks.projects,
     useProject: (ref: { projectId: string } | null) =>
       mocks.projects.find((project) => project.id === ref?.projectId) ?? null,
@@ -340,7 +349,7 @@ vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 
 vi.mock("@react-navigation/native", () => ({
   createNavigationContainerRef: () => ({ current: null }),
   useLinkTo: () => mocks.navigate,
-  useNavigation: () => ({}),
+  useNavigation: () => ({ navigate: mocks.navigate }),
   useFocusEffect: () => undefined,
 }));
 vi.mock("../../lib/runtime", async () => {
@@ -502,15 +511,17 @@ vi.mock("react-native", () => ({
   Modal: ({ children, visible }: { children: React.ReactNode; visible: boolean }) =>
     visible ? <div>{children}</div> : null,
   Pressable: ({
+    accessibilityLabel,
     children,
     disabled,
     onPress,
   }: {
+    accessibilityLabel?: string;
     children: React.ReactNode;
     disabled?: boolean;
     onPress?: () => void;
   }) => (
-    <button disabled={disabled} onClick={onPress}>
+    <button aria-label={accessibilityLabel} disabled={disabled} onClick={onPress}>
       {children}
     </button>
   ),
@@ -898,6 +909,7 @@ beforeEach(() => {
   mocks.detail = null;
   mocks.identityMissing = false;
   mocks.routeShellMissing = false;
+  mocks.lastVisitedAt = null;
   mocks.stateUnavailable = false;
   mocks.statePending = false;
   mocks.nativeRoute.mockClear();
@@ -1098,12 +1110,47 @@ it("keeps task status notices out of the chat and lists them in History for the 
   expect(container.textContent).not.toContain("Duplicate state reply");
 });
 
+it("highlights a new reply until visited and opens tasks from Nia", async () => {
+  mocks.projection = threadProjection(threadId, [
+    {
+      ...itemBase("reply"),
+      type: "assistant_message",
+      messageId: MessageId.make("reply"),
+      text: "Ready",
+      streaming: false,
+    },
+  ]);
+  const home = () => root.render(<D4AgentEntry environmentId={environmentId} />);
+  await act(home);
+  expect(container.textContent).toContain("Updates");
+  mocks.lastVisitedAt = "2026-10-24T12:00:00.000Z";
+  await act(home);
+  expect(container.textContent).not.toContain("Updates");
+  await act(() => renderComposer(mocks.state!));
+  await act(() =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Scheduled tasks"]')!.click(),
+  );
+  expect(mocks.navigate).toHaveBeenCalledWith("SettingsScheduledTasks");
+});
+
 it("keeps the previous Nia chat on screen while a new session thread is still empty", async () => {
   const previous = ThreadId.make("previous-nia");
   mocks.state = { ...mocks.state!, chatThreadIds: [previous, threadId] };
   mocks.projection = threadProjection(threadId, []);
   await act(() => renderNiaRoute(threadId));
   expect(shownThread()).toBe(previous);
+  mocks.projection = threadProjection(threadId, [
+    {
+      ...itemBase("d4-overview-post:1"),
+      type: "notification",
+      source: { kind: "system" },
+      outcome: "completed",
+      summary: "Overview",
+      detail: "Needs you",
+    },
+  ]);
+  await act(() => renderNiaRoute(threadId));
+  expect(shownThread()).toBe(threadId);
 });
 
 it("follows Nia's active session after context changes while retaining an explicit historical route", async () => {

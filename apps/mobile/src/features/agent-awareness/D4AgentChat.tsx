@@ -6,7 +6,10 @@ import {
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { useEnvironmentThread } from "../../state/threads";
+import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
+import { useFocusEffect } from "@react-navigation/native";
+import { isAppActive, subscribeAppActive } from "../../lib/appState";
+import { ScheduledTasksButton } from "../threads/ScheduledTasksButton";
 import {
   agentDraftMovedNotice,
   agentDraftOrigin,
@@ -30,7 +33,7 @@ import {
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { createContext, use, useRef, useState, type ReactNode } from "react";
+import { createContext, use, useCallback, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import {
@@ -42,6 +45,7 @@ import {
 import { serverEnvironment } from "../../state/server";
 import { ThreadSelectionParamsContext } from "../../state/use-thread-selection";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { latestNiaNotice } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
@@ -218,14 +222,30 @@ function NiaThreadRoute({
   const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
   const chats = state.chatThreadIds ?? [];
   const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
+  const shell = useThreadShell({ environmentId, threadId });
+  const notice = threadId === state.threadId ? latestNiaNotice(state) : null;
+  const unreadNotice =
+    notice && Date.parse(notice) > (Date.parse(shell?.lastVisitedAt ?? "") || 0) ? notice : null;
   const shown =
     previous !== undefined &&
     projection !== null &&
-    projection.visibleTurnItems.every(isNiaSystemRow)
+    projection.visibleTurnItems.length === 0 &&
+    (!notice || Date.parse(notice) < DateTime.toEpochMillis(projection.thread.createdAt))
       ? previous
       : threadId;
   const detail = useEnvironmentThread(environmentId, shown);
   const thread = Option.getOrNull(detail.data)?.thread;
+  const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
+  useFocusEffect(
+    useCallback(() => {
+      if (!thread || !unreadNotice || shown !== threadId) return;
+      const acknowledge = () => {
+        void visit({ environmentId, input: { threadId, visitedAt: unreadNotice } });
+      };
+      if (isAppActive()) acknowledge();
+      return subscribeAppActive(acknowledge);
+    }, [environmentId, threadId, shown, thread, unreadNotice, visit]),
+  );
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded. An
   // archived session opened by route is not the current context's, so it shows only itself.
   const earlierSessionsEnd =
@@ -464,6 +484,7 @@ export function D4AgentComposer({
             />
           </View>
           <ComposerToolbarRow paddingBottom={4} paddingTop={2}>
+            <ScheduledTasksButton large={usesLargeControls} />
             <ComposerToolbarScroller>
               <ComposerInlineControl
                 size={usesLargeControls ? "large" : "regular"}

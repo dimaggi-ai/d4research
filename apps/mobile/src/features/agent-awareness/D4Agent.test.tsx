@@ -115,7 +115,22 @@ vi.mock("../../state/threads", () => ({
   },
   olderSettledThreads: { shelfAtom: () => "older-settled" },
 }));
+vi.mock("../../components/ComposerSurface", () => ({
+  useCompactComposerEditor: () => ({ isExpanded: false, editorProps: {} }),
+}));
+vi.mock("../settings/appearance/useScaledTextRole", () => ({
+  useComposerTextRole: () => ({ lineHeight: 20 }),
+}));
+vi.mock("../../components/ui/GlassSurface", () => ({
+  GlassSurface: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("../../components/ComposerModelControl", () => ({
+  ComposerModelControl: ({ onPress }: { onPress: () => void }) => (
+    <button onClick={onPress}>Chat model</button>
+  ),
+}));
 vi.mock("react-native-reanimated", () => ({
+  default: { View: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
   useSharedValue: (value: unknown) => ({ value }),
   useDerivedValue: (fn: () => unknown) => ({ value: fn() }),
 }));
@@ -409,16 +424,18 @@ vi.mock("../../components/ComposerEditor", () => ({
 }));
 vi.mock("../../components/ComposerToolbar", () => ({
   ComposerInlineControl: ({
+    accessibilityLabel,
     disabled,
     label,
     onPress,
   }: {
     disabled?: boolean;
+    accessibilityLabel?: string;
     label: string;
     onPress?: () => void;
   }) => (
     <button disabled={disabled} onClick={onPress}>
-      {label}
+      {accessibilityLabel ?? label}
     </button>
   ),
   ComposerToolbarRow: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
@@ -1067,7 +1084,7 @@ it("shows the routed Nia session on the ordinary thread screen with Nia's compos
   expect(container.querySelector('textarea[aria-label="Message Nia"]')).not.toBeNull();
 });
 
-it("keeps task status notices out of the chat and lists them in History for the current context", async () => {
+it("shows current-context reports once in the chat and in History", async () => {
   mocks.state = {
     ...mocks.state!,
     transcript: [
@@ -1098,7 +1115,9 @@ it("keeps task status notices out of the chat and lists them in History for the 
     ],
   };
   await act(() => renderNiaRoute(threadId));
-  expect(container.textContent).not.toContain("Research report is ready");
+  expect(container.textContent?.match(/Research report is ready/g)).toHaveLength(1);
+  expect(container.textContent).not.toContain("Other context report");
+  expect(container.textContent).not.toContain("Duplicate state reply");
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
   await act(async () =>
     [...container.querySelectorAll("button")]
@@ -1365,7 +1384,7 @@ it("saves the picked task model on the server without changing Nia's chat model"
     [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
   await act(async () =>
     press(
-      `Tasks · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,
+      `Task · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,
     ).click(),
   );
   expect(document.body.textContent).toContain("Alternate worker");
@@ -1394,7 +1413,7 @@ it("always shows a concrete task model and dictates into the Nia draft", async (
   expect(container.textContent).not.toContain("No task model");
   expect(
     press(
-      `Tasks · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,
+      `Task · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,
     ),
   ).toBeDefined();
   await act(async () => press("Start dictation")!.click());
@@ -1927,7 +1946,7 @@ it("inserts a scoped stable mention and sends its id after the target is renamed
   expect(container.textContent).not.toContain("Hidden project");
   await act(() =>
     [...container.querySelectorAll("button")]
-      .find((button) => button.textContent === "thread · Original title")!
+      .find((button) => button.textContent?.includes("Original title"))!
       .click(),
   );
   expect(input.value).toBe("[[thread:stable-target]] ");

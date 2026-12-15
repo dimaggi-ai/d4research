@@ -150,6 +150,7 @@ import {
   resolveChatListAnchoredEndSpace,
 } from "@d4research/shared/chatList";
 import { imageMimeType } from "@d4research/shared/image";
+import { ThreadScreenSlotsContext } from "./threadScreenSlots";
 import { videoMimeType } from "@d4research/shared/video";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { textDirection } from "@d4research/shared/textDirection";
@@ -159,6 +160,7 @@ import { useDeviceType } from "../../native/native-layout-metrics";
 import { isDuoDevice } from "../../lib/device-type";
 import {
   memo,
+  use,
   useCallback,
   useContext,
   useEffect,
@@ -3617,6 +3619,7 @@ function PerfContentMark(props: { readonly probe: PerfProbe; readonly thread: st
 }
 
 export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
+  const slots = use(ThreadScreenSlotsContext);
   const gt = useGT();
   const locale = useLocale();
   const m = useMessages();
@@ -5551,8 +5554,12 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             style={[StyleSheet.absoluteFill, { left: contentLeftInset, right: contentRightInset }]}
           >
             <ThreadFeedPlaceholder
-              title={gt`No conversation yet`}
-              detail={gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`}
+              title={slots?.title ?? gt`No conversation yet`}
+              detail={
+                slots
+                  ? gt`Ask anything`
+                  : gt`Ask the agent to inspect the repo, run a command, or continue the active thread.`
+              }
               topInset={topContentInset}
               bottomInset={bottomContentInset}
               horizontalPadding={horizontalPadding}

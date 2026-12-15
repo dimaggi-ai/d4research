@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
 import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
@@ -36,6 +37,7 @@ import { RequestActionButton } from "../threads/RequestActionButton";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
+import { SymbolView } from "../../components/ui/AppSymbol";
 import { useGT } from "gt-react-native";
 import { withoutHeartbeatTrace } from "@d4research/client-runtime/d4-agent-timeline";
 import { useEnvironmentConnectionState } from "../../state/environments";
@@ -89,28 +91,41 @@ function waitForAgentThread(environmentId: EnvironmentId, threadId: ThreadId) {
 export function D4AgentHomeHeader({
   environments,
   selectedEnvironmentId,
+  selectedThreadKey,
+  sidebarVisible,
   children,
 }: {
-  environments: ReadonlyArray<{ environmentId: EnvironmentId; label: string }>;
+  environments: ReadonlyArray<{
+    environmentId: EnvironmentId;
+    label: string;
+    connectionState?: string;
+  }>;
   selectedEnvironmentId: EnvironmentId | null;
+  selectedThreadKey?: string | null;
+  sidebarVisible?: boolean;
   children?: ReactNode;
 }) {
-  const visible = environments.filter(
-    (environment) =>
-      selectedEnvironmentId === null || environment.environmentId === selectedEnvironmentId,
+  const visible = environments.filter((environment) =>
+    selectedEnvironmentId === null
+      ? environment.connectionState === undefined || environment.connectionState === "connected"
+      : environment.environmentId === selectedEnvironmentId,
   );
   return (
     <>
-      <View className={visible.length > 1 ? "flex-row flex-wrap gap-2 px-4 py-2" : "px-4 py-2"}>
-        {visible.map((environment) => (
-          <D4AgentEntry
-            key={environment.environmentId}
-            compact={visible.length > 1}
-            environmentId={environment.environmentId}
-            label={environments.length > 1 ? environment.label : undefined}
-          />
-        ))}
-      </View>
+      {visible.length > 0 ? (
+        <View className="px-5 pb-2">
+          {visible.map((environment) => (
+            <D4AgentEntry
+              key={environment.environmentId}
+              compact={visible.length > 1}
+              sidebarVisible={sidebarVisible === true}
+              selectedThreadKey={selectedThreadKey ?? null}
+              environmentId={environment.environmentId}
+              label={environments.length > 1 ? environment.label : undefined}
+            />
+          ))}
+        </View>
+      ) : null}
       {children}
     </>
   );
@@ -118,19 +133,28 @@ export function D4AgentHomeHeader({
 
 export function D4AgentEntry({
   compact = false,
+  selectedThreadKey,
+  sidebarVisible,
   environmentId,
   label,
 }: {
   compact?: boolean;
+  selectedThreadKey?: string | null;
+  sidebarVisible?: boolean;
   environmentId: EnvironmentId;
   label?: string;
 }) {
   const config = useEnvironmentServerConfig(environmentId);
   const connection = useEnvironmentConnectionState(environmentId);
   const connected = connection.data?.phase === "connected";
-  const state = useD4AgentState(environmentId, config?.settings.d4Agent.enabled === true);
+  const state = useD4AgentState(
+    environmentId,
+    config?.settings.d4Agent.enabled === true,
+    sidebarVisible,
+  );
   const gt = useGT();
   const threadId = config?.settings.d4Agent.enabled ? state.data?.threadId : null;
+  const selected = !!threadId && selectedThreadKey === scopedThreadKey(environmentId, threadId);
   const shell = useThreadShell(threadId ? { environmentId, threadId } : null);
   const visited = Date.parse(shell?.lastVisitedAt ?? "") || 0;
   // Only subscribe to a conversation when its summary could contain unread messages.
@@ -165,6 +189,7 @@ export function D4AgentEntry({
     <View>
       <Pressable
         accessibilityRole="button"
+        accessibilityState={{ selected }}
         accessibilityLabel={badge ? `${title} · ${badge}` : title}
         disabled={
           !config ||
@@ -176,9 +201,9 @@ export function D4AgentEntry({
             : !connected)
         }
         className={cn(
-          "flex-row flex-wrap items-center gap-2 rounded-xl border",
-          unread ? "border-primary bg-primary/20" : "border-primary/30 bg-primary/10",
-          compact ? "px-3 py-1.5" : "px-4 py-3",
+          "min-h-11 flex-row items-center gap-2 rounded-xl active:bg-subtle",
+          selected && !unread && "bg-thread-selected px-2",
+          unread && "bg-primary/10 px-2",
           !connected && "opacity-60",
         )}
         onPress={async () => {
@@ -211,8 +236,17 @@ export function D4AgentEntry({
             .finally(() => setOpening(false));
         }}
       >
+        <SymbolView
+          name="bubble.left.and.bubble.right"
+          size={18}
+          tintColorClassName={unread ? "accent-primary" : "accent-icon-muted"}
+          type="monochrome"
+        />
         <Text className={cn("font-t3-semibold text-foreground", compact ? "text-sm" : "text-base")}>
-          {title}
+          Nia
+        </Text>
+        <Text numberOfLines={1} className="min-w-0 flex-1 text-sm text-foreground-muted">
+          {label ? ` · ${label}${phaseLabel}` : phaseLabel}
         </Text>
         {badge ? (
           <View className="flex-row items-center gap-1.5">
@@ -220,6 +254,12 @@ export function D4AgentEntry({
             <Text className="font-t3-semibold text-xs text-primary">{badge}</Text>
           </View>
         ) : null}
+        <SymbolView
+          name="chevron.right"
+          size={12}
+          tintColorClassName="accent-icon-muted"
+          type="monochrome"
+        />
       </Pressable>
       {error ? (
         <View className="gap-2 py-2">
@@ -242,11 +282,13 @@ export function D4AgentPanel({
   environmentId,
   threadId,
   showHistory,
+  onNavigate,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   /** Set when the screen's app bar owns the History button; the panel then shows no button. */
   showHistory?: boolean;
+  onNavigate?: (() => void) | undefined;
 }) {
   const config = useEnvironmentServerConfig(environmentId);
   const identity = useEnvironmentQuery(
@@ -259,6 +301,7 @@ export function D4AgentPanel({
       environmentId={environmentId}
       threadId={threadId}
       showHistory={showHistory}
+      onNavigate={onNavigate}
     />
   ) : null;
 }
@@ -266,10 +309,12 @@ function D4AgentPanelContent({
   environmentId,
   threadId,
   showHistory: controlledHistory,
+  onNavigate,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   showHistory: boolean | undefined;
+  onNavigate?: (() => void) | undefined;
 }) {
   const query = useD4AgentState(environmentId);
   const resolve = useAtomCommand(serverEnvironment.resolveD4AgentAction);
@@ -287,8 +332,11 @@ function D4AgentPanelContent({
   const showHistory = controlledHistory ?? ownHistory;
   const [showReminders, setShowReminders] = useState(false);
   const liveThread = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
-  const { height: windowHeight } = useWindowDimensions();
-  const linkTo = useLinkTo();
+  const navigate = useLinkTo();
+  const linkTo = (path: string) => {
+    onNavigate?.();
+    navigate(path);
+  };
   const state = query.data;
   if (!state || state.threadId !== threadId) return null;
   const notices = niaTrackingNotices(state);
@@ -311,169 +359,160 @@ function D4AgentPanelContent({
     Boolean(query.error || decisionState?.error);
   if (!hasContent) return null;
   return (
-    <View
-      className="border-b border-border bg-card"
-      // A pending decision needs its reason and full request readable, so it may take most of a
-      // short window (iPad split view, the app on a Mac) instead of the 256pt status strip.
-      style={{
-        maxHeight: state.actionLog.some((record) => record.status === "pending")
-          ? Math.max(256, windowHeight * 0.6)
-          : 256,
-      }}
-    >
-      <ScrollView contentContainerClassName="gap-2 px-4 py-2">
-        {(state.reminders ?? []).length > 0 || historyButton ? (
-          <View className="flex-row flex-wrap items-center gap-2">
-            {(state.reminders ?? []).length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showReminders }}
-                className="self-start rounded-full border border-border px-3 py-2"
-                onPress={() => setShowReminders(!showReminders)}
-              >
-                <Text className="text-sm text-primary-text">
-                  Reminders · {state.reminders?.length}
-                </Text>
-              </Pressable>
-            ) : null}
-            {historyButton ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showHistory }}
-                className="self-start rounded-full border border-border px-3 py-2"
-                onPress={() => setShowHistory(!showHistory)}
-              >
-                <Text className="text-sm text-primary-text">History</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-        {showReminders
-          ? state.reminders?.map((reminder) => (
-              <Text key={reminder.id} className="text-sm text-foreground">
-                <Text className="text-foreground-muted">
-                  {new Date(reminder.at).toLocaleString()}
-                </Text>{" "}
-                {reminder.text}
+    <View className="gap-3 px-4 py-2">
+      {(state.reminders ?? []).length > 0 || historyButton ? (
+        <View className="flex-row flex-wrap items-center gap-2">
+          {(state.reminders ?? []).length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showReminders }}
+              className="self-start rounded-full border border-border px-3 py-2"
+              onPress={() => setShowReminders(!showReminders)}
+            >
+              <Text className="text-sm text-primary-text">
+                Reminders · {state.reminders?.length}
               </Text>
+            </Pressable>
+          ) : null}
+          {historyButton ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showHistory }}
+              className="self-start rounded-full border border-border px-3 py-2"
+              onPress={() => setShowHistory(!showHistory)}
+            >
+              <Text className="text-sm text-primary-text">History</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {showReminders
+        ? state.reminders?.map((reminder) => (
+            <Text key={reminder.id} className="text-sm text-foreground">
+              <Text className="text-foreground-muted">
+                {new Date(reminder.at).toLocaleString()}
+              </Text>{" "}
+              {reminder.text}
+            </Text>
+          ))
+        : null}
+      {!state.modelAvailable ? (
+        <Text className="text-sm text-foreground-muted">
+          {agentUnavailableMessage(state.unavailableReason)}
+        </Text>
+      ) : null}
+      {state.actionLog
+        .filter((record) => record.status === "pending")
+        .map((record) => (
+          <AgentActionRecord
+            onNavigate={onNavigate}
+            key={record.id}
+            environmentId={environmentId}
+            record={record}
+            allowed={allowed}
+            busy={busy}
+            onRefresh={query.refresh}
+            feedback={decisionState?.id === record.id ? decisionState : null}
+            onResolve={async (decision, options) => {
+              if (resolving.current) return;
+              resolving.current = true;
+              setBusy(true);
+              setDecisionState({
+                id: record.id,
+                message: decision === "approve" ? "Approving…" : "Denying…",
+                error: false,
+              });
+              // A rejected command reads as null; the React Compiler cannot compile try/finally.
+              const result = await resolve({
+                environmentId,
+                input: { actionId: record.id, decision, ...options },
+              }).catch(() => null);
+              setDecisionState(
+                result === null || result._tag === "Failure"
+                  ? {
+                      id: record.id,
+                      message: d4ActionFailureMessage(
+                        result === null ? null : squashAtomCommandFailure(result),
+                      ),
+                      error: true,
+                    }
+                  : null,
+              );
+              resolving.current = false;
+              setBusy(false);
+              query.refresh();
+            }}
+          />
+        ))}
+      {query.error ? <Text accessibilityRole="alert">{query.error}</Text> : null}
+      {decisionState?.error &&
+      !state.actionLog.some(
+        (record) => record.id === decisionState.id && record.status === "pending",
+      ) ? (
+        <Text accessibilityRole="alert" className={ALERT}>
+          {decisionState.message}
+        </Text>
+      ) : null}
+      {showHistory
+        ? state.actionLog
+            .filter((record) => record.status !== "pending")
+            .slice(0, 20)
+            .map((record) => (
+              <AgentActionRecord
+                onNavigate={onNavigate}
+                key={record.id}
+                environmentId={environmentId}
+                record={record}
+                allowed={allowed}
+                busy={busy}
+                onResolve={async () => undefined}
+              />
             ))
-          : null}
-        {showHistory
-          ? state.actionLog
-              .filter((record) => record.status !== "pending")
-              .slice(0, 20)
-              .map((record) => (
-                <AgentActionRecord
-                  key={record.id}
-                  environmentId={environmentId}
-                  record={record}
-                  allowed={allowed}
-                  busy={busy}
-                  onResolve={async () => undefined}
-                />
-              ))
-          : null}
-        {showHistory && notices.length > 0 ? (
-          <View className="gap-2">
-            <Text className={EYEBROW}>Task updates</Text>
-            {notices.slice(0, 20).map((notice) => (
-              <View key={notice.id} className={ROW_CARD}>
-                <Text className={LABEL}>{new Date(notice.createdAt).toLocaleString()}</Text>
-                <Text selectable className={BODY}>
-                  {notice.text}
-                </Text>
-                {notice.links.map((link) =>
-                  link.threadId === null ? null : (
-                    <Pressable
-                      key={link.threadId}
-                      accessibilityRole="link"
-                      className="self-start py-1"
-                      onPress={() =>
-                        linkTo(
-                          `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(link.threadId!)}`,
-                        )
-                      }
-                    >
-                      <Text className={LINK}>{link.label}</Text>
-                    </Pressable>
-                  ),
-                )}
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {showHistory && overviews.length > 0 ? (
-          <View className="gap-2">
-            <Text className={EYEBROW}>Overview</Text>
-            {overviews.slice(0, 10).map((item) => (
-              <View key={item.id} className={ROW_CARD}>
-                <Text className={LABEL}>
-                  {DateTime.toDate(item.startedAt ?? item.updatedAt).toLocaleString()}
-                </Text>
-                <Text selectable className={BODY}>
-                  {item.detail ?? item.summary}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-        {!state.modelAvailable ? (
-          <Text className="text-sm text-foreground-muted">
-            {agentUnavailableMessage(state.unavailableReason)}
-          </Text>
-        ) : null}
-        {state.actionLog
-          .filter((record) => record.status === "pending")
-          .map((record) => (
-            <AgentActionRecord
-              key={record.id}
-              environmentId={environmentId}
-              record={record}
-              allowed={allowed}
-              busy={busy}
-              onRefresh={query.refresh}
-              feedback={decisionState?.id === record.id ? decisionState : null}
-              onResolve={async (decision, options) => {
-                if (resolving.current) return;
-                resolving.current = true;
-                setBusy(true);
-                setDecisionState({
-                  id: record.id,
-                  message: decision === "approve" ? "Approving…" : "Denying…",
-                  error: false,
-                });
-                // A rejected command reads as null; the React Compiler cannot compile try/finally.
-                const result = await resolve({
-                  environmentId,
-                  input: { actionId: record.id, decision, ...options },
-                }).catch(() => null);
-                setDecisionState(
-                  result === null || result._tag === "Failure"
-                    ? {
-                        id: record.id,
-                        message: d4ActionFailureMessage(
-                          result === null ? null : squashAtomCommandFailure(result),
-                        ),
-                        error: true,
-                      }
-                    : null,
-                );
-                resolving.current = false;
-                setBusy(false);
-                query.refresh();
-              }}
-            />
+        : null}
+      {showHistory && notices.length > 0 ? (
+        <View className="gap-2">
+          <Text className={EYEBROW}>Task updates</Text>
+          {notices.slice(0, 20).map((notice) => (
+            <View key={notice.id} className={ROW_CARD}>
+              <Text className={LABEL}>{new Date(notice.createdAt).toLocaleString()}</Text>
+              <Text selectable className={BODY}>
+                {notice.text}
+              </Text>
+              {notice.links.map((link) =>
+                link.threadId === null ? null : (
+                  <Pressable
+                    key={link.threadId}
+                    accessibilityRole="link"
+                    className="self-start py-1"
+                    onPress={() =>
+                      linkTo(
+                        `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(link.threadId!)}`,
+                      )
+                    }
+                  >
+                    <Text className={LINK}>{link.label}</Text>
+                  </Pressable>
+                ),
+              )}
+            </View>
           ))}
-        {query.error ? <Text accessibilityRole="alert">{query.error}</Text> : null}
-        {decisionState?.error &&
-        !state.actionLog.some(
-          (record) => record.id === decisionState.id && record.status === "pending",
-        ) ? (
-          <Text accessibilityRole="alert" className={ALERT}>
-            {decisionState.message}
-          </Text>
-        ) : null}
-      </ScrollView>
+        </View>
+      ) : null}
+      {showHistory && overviews.length > 0 ? (
+        <View className="gap-2">
+          <Text className={EYEBROW}>Overview</Text>
+          {overviews.slice(0, 10).map((item) => (
+            <View key={item.id} className={ROW_CARD}>
+              <Text className={LABEL}>
+                {DateTime.toDate(item.startedAt ?? item.updatedAt).toLocaleString()}
+              </Text>
+              <Text selectable className={BODY}>
+                {item.detail ?? item.summary}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -486,12 +525,14 @@ function AgentActionRecord({
   onResolve,
   feedback,
   onRefresh,
+  onNavigate,
 }: {
   environmentId: EnvironmentId;
   record: D4AgentActionSummary;
   allowed: boolean;
   busy: boolean;
   onRefresh?: () => void;
+  onNavigate?: (() => void) | undefined;
   feedback?: { message: string; error: boolean } | null;
   onResolve: (
     decision: "approve" | "deny",
@@ -507,7 +548,11 @@ function AgentActionRecord({
   const [reviewing, setReviewing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editedText, setEditedText] = useState<string | null>(null);
-  const linkTo = useLinkTo();
+  const navigate = useLinkTo();
+  const linkTo = (path: string) => {
+    onNavigate?.();
+    navigate(path);
+  };
   const { height: windowHeight } = useWindowDimensions();
   const config = useEnvironmentServerConfig(environmentId);
   const tag = launchTag(record.type);

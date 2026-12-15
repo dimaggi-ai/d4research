@@ -1,3 +1,4 @@
+import type { AppBarAction } from "../../components/ui/AppBar.types";
 import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
 import { createContext, type ComponentType } from "react";
 
@@ -17,6 +18,7 @@ export interface ThreadComposerSlotProps {
  */
 export interface ThreadScreenSlots {
   readonly title: string;
+  readonly actions?: ReadonlyArray<AppBarAction>;
   readonly Composer: ComponentType<ThreadComposerSlotProps>;
 }
 

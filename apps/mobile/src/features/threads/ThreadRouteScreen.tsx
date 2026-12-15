@@ -1,5 +1,4 @@
 import { D4AgentRoute } from "../agent-awareness/D4AgentChat";
-import { D4AgentPanel } from "../agent-awareness/D4Agent";
 import { ThreadScreenSlotsContext } from "./threadScreenSlots";
 import * as Dialog from "../../components/ui/Dialog";
 import { type EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
@@ -1666,7 +1665,6 @@ function ThreadRouteContent(
         onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
         onOpenPullRequest={openPullRequest}
       />
-      <D4AgentPanel environmentId={selectedThread.environmentId} threadId={selectedThread.id} />
       <ThreadScreenBinding
         header={
           props.inspectorPresentation ? null : (
@@ -1674,7 +1672,8 @@ function ThreadRouteContent(
               {...(selectedThreadListed ? { thread: selectedThread } : {})}
               title={slots?.title ?? selectedThread.title}
               workspaceTools={slots === null}
-              project={selectedThreadProject}
+              actions={slots?.actions}
+              project={slots ? null : selectedThreadProject}
               statusLabel={threadStatusLabel}
               statusAccent={syncingMessages}
               environmentLabel={selectedEnvironmentConnection?.environmentLabel ?? null}

@@ -43,8 +43,8 @@ function HealthProbe() {
   useD4AgentSystemHealth("env" as never);
   return null;
 }
-function Probe() {
-  useD4AgentState("env" as never);
+function Probe({ sidebar = false }: { sidebar?: boolean }) {
+  useD4AgentState("env" as never, true, sidebar);
   return null;
 }
 beforeEach(() => {
@@ -72,8 +72,8 @@ it("stops the query and interval under another screen or while the app is inacti
   expect(mocks.selected).toBeNull();
   act(() => vi.advanceTimersByTime(45_000));
   expect(mocks.refresh).toHaveBeenCalledOnce();
-  mocks.focused = true;
-  act(() => root.render(<Probe />));
+  act(() => root.render(<Probe sidebar />));
+  expect(mocks.selected).toBe("agent-state");
   act(() => mocks.listener!("background"));
   expect(mocks.selected).toBeNull();
   act(() => vi.advanceTimersByTime(45_000));

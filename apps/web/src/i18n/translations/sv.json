@@ -22354,5 +22354,7 @@
   "a4ec87bb91f9f2f3": "Coalescing runs the latest payload once when the window that starts at the first delivery closes. Empty keys run normally.",
   "ea5924b2896866c1": "Wait",
   "5704af6e54bddf60": "Ingår i d4research. Ingen nedladdning behövs.",
-  "4cbeefb1f6d8a5ac": "Import theme"
+  "4cbeefb1f6d8a5ac": "Import theme",
+  "df1fb90eb9a77fbf": "Scheduled tasks",
+  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment."
 }

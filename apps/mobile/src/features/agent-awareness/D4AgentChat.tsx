@@ -9,7 +9,6 @@ import * as Option from "effect/Option";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
 import { useFocusEffect } from "@react-navigation/native";
 import { isAppActive, subscribeAppActive } from "../../lib/appState";
-import { ScheduledTasksButton } from "../threads/ScheduledTasksButton";
 import {
   agentDraftMovedNotice,
   agentDraftOrigin,
@@ -558,7 +557,6 @@ export function D4AgentComposer({
         <ComposerSurface animateLayout={false} style={{ ...surfaceShape, overflow: "hidden" }}>
           <View onLayout={compact.onRowLayout}>
             <View className="flex-row items-end">
-              <ScheduledTasksButton large={usesLargeControls} />
               <Animated.View
                 className="min-w-0 flex-1"
                 onLayout={compact.onEditorLayout}

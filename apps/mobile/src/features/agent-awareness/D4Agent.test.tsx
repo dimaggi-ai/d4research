@@ -1129,7 +1129,7 @@ it("shows current-context reports once in the chat and in History", async () => 
   expect(container.textContent).not.toContain("Duplicate state reply");
 });
 
-it("highlights a new reply until visited and opens tasks from Nia", async () => {
+it("highlights a new reply until visited and keeps task controls out of the composer", async () => {
   mocks.projection = threadProjection(threadId, [
     {
       ...itemBase("reply"),
@@ -1146,10 +1146,7 @@ it("highlights a new reply until visited and opens tasks from Nia", async () => 
   await act(home);
   expect(container.textContent).not.toContain("Updates");
   await act(() => renderComposer(mocks.state!));
-  await act(() =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Scheduled tasks"]')!.click(),
-  );
-  expect(mocks.navigate).toHaveBeenCalledWith("SettingsScheduledTasks");
+  expect(container.querySelector('button[aria-label="Scheduled tasks"]')).toBeNull();
 });
 
 it("keeps the previous Nia chat on screen while a new session thread is still empty", async () => {

@@ -232,26 +232,26 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
       attachBounds && attachBounds.x >= 0 && attachBounds.x + attachBounds.width <= width,
     );
     await page.screenshot({ path: NodePath.join(screenshotDir, `nia-composer-${width}.png`) });
-    NodeAssert.equal(await page.getByRole("button", { name: "Open routines" }).count(), 0);
-    const tasks = page.getByRole("button", { name: "Open Tasks", exact: true });
-    await tasks.click();
-    const brief = page.locator("#nia-routine-brief");
-    await brief.waitFor();
-    await brief.click({ trial: true });
-    const bounds = await brief.boundingBox();
-    NodeAssert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    NodeAssert.equal(await chat.getByRole("button", { name: "Scheduled tasks" }).count(), 0);
+    await chat
+      .locator("[data-chat-header]")
+      .getByRole("button", { name: "More", exact: true })
+      .click();
+    const scheduledTasks = page.getByRole("menuitem", { name: "Scheduled tasks", exact: true });
+    await scheduledTasks.waitFor();
+    await page.screenshot({ path: NodePath.join(screenshotDir, `nia-menu-${width}.png`) });
+    await scheduledTasks.click();
+    const tasks = page.getByRole("dialog").filter({ hasText: "Scheduled tasks" });
+    await tasks.getByRole("button", { name: "New task", exact: true }).waitFor();
+    await tasks.getByRole("button", { name: "Close", exact: true }).click();
+    await tasks.waitFor({ state: "hidden" });
+    await chat.getByRole("button", { name: "Open tasks", exact: true }).click();
+    const routines = page.getByRole("dialog").filter({ hasText: "Scheduled jobs" });
+    await routines.waitFor();
+    await page.waitForTimeout(250);
     await page.screenshot({ path: NodePath.join(screenshotDir, `nia-routines-${width}.png`) });
-    if (width === 1440) {
-      await brief.fill("Check releases every morning");
-      await chat.getByRole("button", { name: "Open Files", exact: true }).click();
-      await brief.waitFor({ state: "hidden" });
-      await tasks.click();
-      NodeAssert.equal(await brief.inputValue(), "Check releases every morning");
-      await brief.clear();
-    }
-    await page.getByRole("button", { name: "Toggle right panel", exact: true }).click();
-    await brief.waitFor({ state: "hidden" });
-    await tasks.waitFor();
+    await routines.getByRole("button", { name: "Close", exact: true }).click();
+    await routines.waitFor({ state: "hidden" });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   console.log(

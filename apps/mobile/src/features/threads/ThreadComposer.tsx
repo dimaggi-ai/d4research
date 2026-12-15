@@ -89,7 +89,6 @@ import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
-import { ScheduledTasksButton } from "./ScheduledTasksButton";
 import { ThreadContextPicker } from "./ThreadContextPicker";
 import {
   ComposerAttachmentStrip,
@@ -1052,7 +1051,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             }}
           >
             <View className="flex-row items-end">
-              <ScheduledTasksButton large={usesLargeControls} />
               <ComposerAttachmentButton
                 size={usesLargeControls ? "large" : "regular"}
                 disabled={isEditorLocked}

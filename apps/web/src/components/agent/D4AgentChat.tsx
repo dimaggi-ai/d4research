@@ -20,6 +20,7 @@ import {
   WorkspaceBreadcrumbItem,
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
+import { ChatActionsMenu } from "../chat/ChatActionsMenu";
 import { ChatWorkspaceHeader } from "../chat/ChatWorkspaceHeader";
 import { NiaRoutines, NiaTasksSheet } from "./NiaRoutines";
 import { useNiaRoutineDraft } from "./useNiaRoutineDraft";
@@ -156,9 +157,10 @@ export function D4AgentChat({
                 <WorkspaceBreadcrumbText>Nia</WorkspaceBreadcrumbText>
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
-            {!conversationThreadId ? (
-              <NiaTasksSheet environmentId={environmentId} state={state} draft={routineDraft} />
-            ) : null}
+            <NiaTasksSheet environmentId={environmentId} state={state} draft={routineDraft} />
+            <div className="ml-auto shrink-0">
+              <ChatActionsMenu />
+            </div>
           </div>
         );
         const composer = (

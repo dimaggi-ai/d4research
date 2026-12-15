@@ -9919,6 +9919,8 @@
   "330a3fdc74cd3dfc": "Update this environment's d4research server to browse pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
   "c2257bbcf90930f9": "Update this environment's d4research server to browse issues.",
+  "df1fb90eb9a77fbf": "Scheduled tasks",
+  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment.",
   "d11234c744676a1e": ["Show ", ["label"]],
   "993dcd04611f9571": "Save securely",
   "a5d211c810f56b07": "Decline",

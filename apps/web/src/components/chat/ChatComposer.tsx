@@ -188,6 +188,7 @@ import {
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
+import { ScheduledTasksComposerButton } from "./ScheduledTasksComposerButton";
 
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerFocusState } from "./useComposerFocusState";
@@ -8246,6 +8247,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 >
                   {showComposerAttachAction && !dictationTakesFooter ? (
                     <>
+                      <ScheduledTasksComposerButton />
                       <Tooltip>
                         <TooltipTrigger
                           render={

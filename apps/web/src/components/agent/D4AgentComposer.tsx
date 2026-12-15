@@ -75,6 +75,7 @@ import { Button } from "../ui/button";
 import { ComposerPromptEditor, type ComposerPromptEditorHandle } from "../ComposerPromptEditor";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { ComposerControl, ComposerControlIcon } from "../chat/ComposerControl";
+import { ScheduledTasksComposerButton } from "../chat/ScheduledTasksComposerButton";
 import { ComposerImageThumbnail } from "../chat/ComposerImageThumbnail";
 import { ComposerPrimaryActions } from "../chat/ComposerPrimaryActions";
 import { ComposerSurface } from "../chat/ComposerSurface";
@@ -701,6 +702,7 @@ export function D4AgentComposer({
                   }}
                 />
 
+                <ScheduledTasksComposerButton appearance="control" />
                 <ComposerControl
                   aria-label="Attach files"
                   disabled={disabled || preparing || !capability.supportsAttachmentUploads}

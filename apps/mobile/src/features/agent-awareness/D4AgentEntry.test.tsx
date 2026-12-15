@@ -46,6 +46,7 @@ vi.mock("../../state/environments", () => ({
   useEnvironmentConnectionState: () => ({ data: { phase: "connected" } }),
 }));
 vi.mock("../../state/threads", () => ({
+  useEnvironmentThread: () => ({ data: { _tag: "None" } }),
   environmentThreadShells: { threadShellAtom: () => "shell" },
 }));
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: {} }));
@@ -56,6 +57,7 @@ vi.mock("../../state/server", () => ({
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.resolve }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("../../state/entities", () => ({
+  useThreadShell: () => null,
   useProject: () => null,
   useEnvironmentServerConfig: () => ({
     settings: {

@@ -5,7 +5,6 @@ import type {
   D4AgentSystemCheck,
   D4AgentSettings,
   D4BrainContext,
-  OrchestrationV2ProjectedTurnItem,
   ProjectId,
 } from "@d4research/contracts";
 import { D4AgentError } from "@d4research/contracts";
@@ -152,14 +151,12 @@ export function agentOpenFailureMessage(failure: unknown): string {
   return "Could not open Nia. Try again.";
 }
 
-/** A projected row the system generated, not something the user or Nia said. */
-// The server posts these into Nia's thread on its own (Overview). The chat shows the
-// conversation only; History lists them.
-export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
-  return row.item.type === "notification" && row.item.source.kind === "system";
+/** Transcript notices appear in the feed without changing the thread's updatedAt. */
+export function latestNiaNotice(state: D4AgentState): string | null {
+  return niaTrackingNotices(state).at(0)?.createdAt ?? null;
 }
 
-/** Task status events Nia records outside the conversation. They belong to History, not the chat. */
+/** The same supplemental notices shown in chat and History. */
 export function niaTrackingNotices<
   Entry extends { id: string; role: string; context: string },
 >(state: {

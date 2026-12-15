@@ -1,4 +1,5 @@
 import {
+  isDelegatedAppThread,
   isListedThreadLineage,
   type D4AgentSettings,
   type D4AgentTranscriptEntry,
@@ -98,7 +99,7 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
         thread.projectId === state.projectId ||
         // Subagents, side chats, workflow steps and delegated children report to their parent.
         !isListedThreadLineage(thread.lineage) ||
-        thread.delegatedFrom !== undefined ||
+        isDelegatedAppThread(thread) ||
         thread.settledAt !== null
       ) {
         excluded.set(run.threadId, run.runId);

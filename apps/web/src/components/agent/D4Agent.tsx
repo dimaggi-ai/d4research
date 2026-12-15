@@ -2,7 +2,11 @@ import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-acti
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
-import { environmentThreadShells } from "../../state/threads";
+import * as Option from "effect/Option";
+import * as DateTime from "effect/DateTime";
+import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import { useThreadRouteRef } from "../../hooks/useThreadRouteTarget";
+import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useD4AgentState } from "./useD4AgentState";
 import {
@@ -94,10 +98,39 @@ export function D4AgentEntry({
   const ensure = useAtomCommand(serverEnvironment.ensureD4AgentThread);
   const allowed = useAtomValue(serverEnvironment.ensureD4AgentThread.permissionAtom(environmentId));
   const navigate = useNavigate();
+  const route = useThreadRouteRef();
+  const threadId = state.data?.threadId;
+  const selected =
+    !!threadId &&
+    route?.environmentId === environmentId &&
+    (route.threadId === threadId || state.data?.chatThreadIds?.includes(route.threadId) === true);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const agentShell = useThreadShell(
     state.data?.threadId ? { environmentId, threadId: state.data.threadId } : null,
+  );
+  const visited = Date.parse(agentShell?.lastVisitedAt ?? "") || 0;
+  const detail = useEnvironmentThread(
+    environmentId,
+    threadId && agentShell && Date.parse(agentShell.updatedAt) > visited ? threadId : null,
+  );
+  const unread = !!(
+    threadId &&
+    agentShell &&
+    state.data &&
+    !(route?.environmentId === environmentId && route.threadId === threadId) &&
+    appendNiaSystemNotices(
+      Option.getOrNull(detail.data)?.visibleTurnItems ?? [],
+      state.data.transcript ?? [],
+      environmentId,
+      threadId,
+      state.data.brainContext,
+    ).some(
+      ({ item }) =>
+        ((item.type === "assistant_message" && !item.streaming && item.text.trim().length > 0) ||
+          (item.type === "notification" && item.source.kind === "system")) &&
+        DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
+    )
   );
   // Environment settings are authoritative. Do not advertise Nia while that environment's
   // configuration is unavailable, because a disconnected machine may have Nia disabled.
@@ -119,6 +152,9 @@ export function D4AgentEntry({
     <SidebarMenuItem>
       <SidebarMenuButton
         tooltip="Nia"
+        isActive={selected}
+        aria-current={selected ? "page" : undefined}
+        className="any-hover:bg-sidebar-row-hover"
         disabled={
           !config ||
           opening ||
@@ -155,6 +191,13 @@ export function D4AgentEntry({
       >
         <NiaAvatar presence={presence} className="size-5" />
         <span>{`Nia${label ? ` · ${label}` : ""}`}</span>
+        {unread && (
+          <span
+            role="img"
+            aria-label="Unread messages"
+            className="ml-auto size-2 shrink-0 rounded-full bg-blue-500"
+          />
+        )}
       </SidebarMenuButton>
       {error ? (
         <p role="alert" className="px-2 text-xs text-destructive">

@@ -1,6 +1,6 @@
 import { T, useGT } from "gt-react";
-import { CalendarClockIcon, EllipsisIcon, ListTodoIcon } from "lucide-react";
-import { lazy, Suspense, useState } from "react";
+import { TerminalIcon, CalendarClockIcon, EllipsisIcon, ListTodoIcon } from "lucide-react";
+import { lazy, Suspense, useRef, useState, type RefObject } from "react";
 
 import { RightPanelSheet } from "../RightPanelSheet";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
@@ -16,10 +16,19 @@ const ScheduledTasksSettings = lazy(() =>
 );
 
 /** Every scheduled task of every connected environment, beside the chat. */
-function ScheduledTasksSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function ScheduledTasksSheet({
+  open,
+  onClose,
+  trigger,
+}: {
+  open: boolean;
+  onClose: () => void;
+  trigger: RefObject<HTMLButtonElement | null>;
+}) {
   const [scope, setScope] = useState<SettingsScopeSearch>({});
   return (
     <RightPanelSheet
+      finalFocus={trigger}
       animationDurationMs={180}
       open={open}
       onClose={onClose}
@@ -49,10 +58,13 @@ function ScheduledTasksSheet({ open, onClose }: { open: boolean; onClose: () => 
 
 export function ChatActionsMenu({
   threadTasks,
+  onToggleTerminal,
 }: {
+  onToggleTerminal?: (() => void) | undefined;
   threadTasks?: { label: string; onToggle: () => void } | undefined;
 }) {
   const gt = useGT();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -60,6 +72,7 @@ export function ChatActionsMenu({
         <MenuTrigger
           render={
             <Button
+              ref={trigger}
               className="shrink-0 [-webkit-app-region:no-drag]"
               variant="ghost"
               size="icon-sm"
@@ -70,6 +83,12 @@ export function ChatActionsMenu({
           <EllipsisIcon className="size-4" />
         </MenuTrigger>
         <MenuPopup align="end" width="content">
+          {onToggleTerminal && (
+            <MenuItem onClick={onToggleTerminal}>
+              <TerminalIcon />
+              {gt`Terminal`}
+            </MenuItem>
+          )}
           {threadTasks ? (
             <MenuItem onClick={threadTasks.onToggle}>
               <ListTodoIcon />
@@ -82,7 +101,7 @@ export function ChatActionsMenu({
           </MenuItem>
         </MenuPopup>
       </Menu>
-      <ScheduledTasksSheet open={open} onClose={() => setOpen(false)} />
+      <ScheduledTasksSheet trigger={trigger} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }

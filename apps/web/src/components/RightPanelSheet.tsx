@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import { type ReactNode } from "react";
+import { type ReactNode, type RefObject } from "react";
 
 import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 
@@ -9,6 +9,7 @@ export function RightPanelSheet(props: {
   open: boolean;
   onClose: () => void;
   showCloseButton?: boolean;
+  finalFocus?: RefObject<HTMLButtonElement | null>;
   /** Keeps the sheet clear of the workspace titlebar controls, which stay on top of docked sheets. */
   belowTitlebar?: boolean;
 }) {
@@ -25,6 +26,7 @@ export function RightPanelSheet(props: {
       }}
     >
       <SheetPopup
+        finalFocus={props.finalFocus}
         transitionDurationMs={props.animationDurationMs}
         side="right"
         showCloseButton={props.showCloseButton ?? false}

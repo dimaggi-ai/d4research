@@ -138,6 +138,8 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
   await agent.click();
   const chat = page.getByRole("region", { name: "Nia chat", exact: true });
   await chat.waitFor();
+  NodeAssert.equal(await agent.getAttribute("aria-current"), "page");
+  NodeAssert.equal(await agent.getAttribute("data-active"), "true");
   // The real agent-owned project has the same title as its dedicated entry. Count the entry itself:
   // once Nia has a thread, its row repeats the title as text, which is not a duplicate entry.
   NodeAssert.equal(await agent.count(), 1);
@@ -240,11 +242,25 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
     const scheduledTasks = page.getByRole("menuitem", { name: "Scheduled tasks", exact: true });
     await scheduledTasks.waitFor();
     await page.screenshot({ path: NodePath.join(screenshotDir, `nia-menu-${width}.png`) });
-    await scheduledTasks.click();
+    if (width === 1440) {
+      const terminal = page.getByRole("menuitem", { name: "Terminal", exact: true });
+      await terminal.click();
+      const drawer = chat.locator("[data-thread-terminal-drawer]");
+      await drawer.waitFor();
+      await chat.getByRole("button", { name: "More", exact: true }).click();
+      await terminal.click();
+      await drawer.waitFor({ state: "hidden" });
+      await chat.getByRole("button", { name: "More", exact: true }).click();
+      await scheduledTasks.focus();
+      await page.keyboard.press("Enter");
+    } else {
+      await scheduledTasks.click();
+    }
     const tasks = page.getByRole("dialog").filter({ hasText: "Scheduled tasks" });
     await tasks.getByRole("button", { name: "New task", exact: true }).waitFor();
     await tasks.getByRole("button", { name: "Close", exact: true }).click();
     await tasks.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "More");
     await chat.getByRole("button", { name: "Open routines", exact: true }).click();
     const routines = page.getByRole("dialog").filter({ hasText: "Scheduled jobs" });
     await routines.waitFor();

@@ -146,7 +146,7 @@ export function D4AgentChat({
       environmentId={environmentId}
       threadId={state.threadId}
       render={({ approvals, details }) => {
-        const header = (
+        const header = (onToggleTerminal?: () => void) => (
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <WorkspaceBreadcrumb ariaLabel="Active thread">
               <WorkspaceBreadcrumbItem current>
@@ -158,7 +158,7 @@ export function D4AgentChat({
             </WorkspaceBreadcrumb>
             <NiaRoutines environmentId={environmentId} state={state} />
             <div className="ml-auto shrink-0">
-              <ChatActionsMenu />
+              <ChatActionsMenu onToggleTerminal={onToggleTerminal} />
             </div>
           </div>
         );
@@ -218,7 +218,7 @@ export function D4AgentChat({
                   />
                 ) : (
                   <>
-                    <ChatWorkspaceHeader>{header}</ChatWorkspaceHeader>
+                    <ChatWorkspaceHeader>{header()}</ChatWorkspaceHeader>
                     <div className="mt-auto chat-composer-lane">{composerSlot}</div>
                   </>
                 )}

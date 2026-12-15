@@ -1147,11 +1147,11 @@ export interface ChatViewTimelineHandle {
 }
 
 type ChatViewProps = {
-  header?: ReactNode;
+  header?: ReactNode | ((onToggleTerminal?: () => void) => ReactNode);
   composer?: ReactNode;
   composerHandle?: RefObject<ChatViewComposerHandle | null>;
   timelineHandle?: RefObject<ChatViewTimelineHandle | null>;
-  /** The chat without workspace tools: no files, tasks, terminal, diff, or right panel. */
+  /** Hide workspace panels. A custom header may still expose the terminal drawer. */
   conversationOnly?: boolean;
   mapTimelineItems?: (
     items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
@@ -1236,7 +1236,7 @@ interface PersistentThreadTerminalDrawerProps {
   newShortcutLabel: string | undefined;
   closeShortcutLabel: string | undefined;
   keybindings: ResolvedKeybindingsConfig;
-  onAddTerminalContext: (selection: TerminalContextSelection) => void;
+  onAddTerminalContext: ((selection: TerminalContextSelection) => void) | undefined;
 }
 
 const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerminalDrawer({
@@ -1497,7 +1497,7 @@ const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerminalDra
     if (!visible) {
       return;
     }
-    onAddTerminalContext(selection);
+    onAddTerminalContext?.(selection);
   };
 
   if (!project || !terminalUiState.terminalOpen || !cwd) {
@@ -1538,7 +1538,7 @@ const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerminalDra
           onActiveTerminalChange={activateTerminal}
           onCloseTerminal={closeTerminal}
           onHeightChange={setTerminalHeight}
-          onAddTerminalContext={handleAddTerminalContext}
+          onAddTerminalContext={onAddTerminalContext ? handleAddTerminalContext : undefined}
           terminalLabelsById={terminalLabelsById}
           terminalLaunchLocationsById={terminalLaunchLocationsById}
         />
@@ -2797,7 +2797,7 @@ function ChatViewContent(props: ChatViewProps) {
     usePanelAnimationSettings();
 
   const activeTerminalDrawerPresence = usePanelPresence(
-    Boolean(activeThreadKey && terminalUiState.terminalOpen && !conversationOnly),
+    Boolean(activeThreadKey && terminalUiState.terminalOpen),
     true,
     panelAnimationsActive,
     activeThreadKey,
@@ -7248,7 +7248,7 @@ function ChatViewContent(props: ChatViewProps) {
         );
       },
       "terminal.toggle": () => {
-        if (conversationOnly) return false;
+        if (conversationOnly && !activeProject?.workspaceRoot) return false;
         if (!terminalUiState.terminalOpen && !canReadTerminal && !canOperateTerminal) return false;
         toggleTerminalVisibilityStable();
       },
@@ -10539,7 +10539,14 @@ function ChatViewContent(props: ChatViewProps) {
                     !conversationOnly && chatHeaderControlsInset(inlineRightPanelOwnsTitleBar),
                   )}
                 >
-                  {header}
+                  {typeof header === "function"
+                    ? header(
+                        activeProject?.workspaceRoot &&
+                          (canOperateTerminal || (canReadTerminal && runningTerminalIds.length > 0))
+                          ? toggleTerminalVisibilityStable
+                          : undefined,
+                      )
+                    : header}
                 </div>
               ) : (
                 <ChatHeader
@@ -11314,7 +11321,6 @@ function ChatViewContent(props: ChatViewProps) {
         </div>
 
         {!embedded &&
-          !conversationOnly &&
           mountedTerminalThreadRefs.map(
             ({ key: mountedThreadKey, threadRef: mountedThreadRef }) => (
               <PersistentThreadTerminalDrawer
@@ -11333,7 +11339,7 @@ function ChatViewContent(props: ChatViewProps) {
                 newShortcutLabel={newTerminalShortcutLabel ?? undefined}
                 closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
                 keybindings={keybindings}
-                onAddTerminalContext={addTerminalContextToDraft}
+                onAddTerminalContext={conversationOnly ? undefined : addTerminalContextToDraft}
               />
             ),
           )}

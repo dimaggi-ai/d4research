@@ -9,6 +9,7 @@ import { ThreadRouteView } from "../ThreadRouteView";
 import { D4AgentChat, D4AgentRoute } from "./D4AgentChat";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render, type Screen } from "../../../test/render";
+import * as Option from "effect/Option";
 import { D4AgentEntries, D4AgentEntry, D4AgentPanel } from "./D4Agent";
 import { D4AgentSessions } from "./D4AgentSessions";
 import * as Cause from "effect/Cause";
@@ -60,6 +61,8 @@ const mocks = vi.hoisted(() => ({
   identityMissing: false,
   identityPending: false,
   routeShellMissing: false,
+  route: {} as { environmentId?: string; threadId?: string },
+  visitedAt: null as string | null,
   shellCreatedAt: undefined as string | undefined,
   stateUnavailable: false,
   statePending: false,
@@ -127,7 +130,7 @@ vi.mock("../../state/threads", async (importOriginal) => ({
     interruptTurn: { kind: "interrupt" },
     respondToApproval: { kind: "respond-approval" },
   },
-  useEnvironmentThread: vi.fn(),
+  useEnvironmentThread: () => ({ data: Option.none() }),
 }));
 vi.mock("../../state/use-orchestration-command", () => ({
   useOrchestrationCommand: () => mocks.interrupt,
@@ -299,6 +302,7 @@ vi.mock("../../state/entities", async (importOriginal) => ({
           runtime: mocks.running ? { status: "running" } : null,
           hasPendingApprovals: mocks.pendingRequests !== null,
           createdAt: mocks.shellCreatedAt,
+          lastVisitedAt: mocks.visitedAt,
         },
   useProjects: () => mocks.projects,
   readProjects: () => mocks.projects,
@@ -340,8 +344,14 @@ vi.mock("../ui/sidebar", () => ({
   SidebarInset: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SidebarMenu: ({ children }: { children: React.ReactNode }) => <ul>{children}</ul>,
   SidebarMenuItem: ({ children }: { children: React.ReactNode }) => <li>{children}</li>,
-  SidebarMenuButton: ({ children, ...props }: React.ComponentProps<"button">) => (
-    <button {...props}>{children}</button>
+  SidebarMenuButton: ({
+    children,
+    isActive,
+    ...props
+  }: React.ComponentProps<"button"> & { isActive?: boolean }) => (
+    <button data-active={isActive} {...props}>
+      {children}
+    </button>
   ),
 }));
 vi.mock("../ChatView", () => ({
@@ -443,7 +453,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ),
   useNavigate: () => mocks.navigate,
   useLocation: () => ({ pathname: "/test-environment" }),
-  useParams: () => ({}),
+  useParams: ({ select }: { select: (params: typeof mocks.route) => unknown }) =>
+    select(mocks.route),
 }));
 function ProjectedChatView({
   environmentId,
@@ -456,7 +467,7 @@ function ProjectedChatView({
   const listRef = useRef<LegendListRef | null>(null);
   return (
     <>
-      {header}
+      {typeof header === "function" ? header() : header}
       <button
         aria-label="Insert timeline citation"
         onClick={() => {
@@ -567,6 +578,8 @@ async function setupNia() {
   mocks.identityMissing = false;
   mocks.identityPending = false;
   mocks.routeShellMissing = false;
+  mocks.route = {};
+  mocks.visitedAt = null;
   mocks.shellCreatedAt = undefined;
   mocks.stateUnavailable = false;
   mocks.statePending = false;
@@ -801,6 +814,37 @@ it("keeps action approval unavailable for a client without operate permission", 
   )!;
   await act(async () => approve.click());
   expect(mocks.resolve).not.toHaveBeenCalled();
+});
+
+it("scopes Nia selection to its environment and clears the unread dot on visit", async () => {
+  await using _nia = await setupNia();
+  mocks.state = {
+    ...mocks.state!,
+    transcript: [
+      {
+        id: "report:complete",
+        role: "system",
+        context: "Global",
+        text: "Ready",
+        createdAt: "2026-09-04T00:00:08.000Z",
+        links: [],
+      },
+    ],
+  };
+  const renderEntry = () =>
+    screen.rerender(<D4AgentEntry environmentId={environmentId} label={null} />);
+  mocks.route = { environmentId: "another", threadId };
+  await renderEntry();
+  expect(container.querySelector('[aria-current="page"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Unread messages"]')).not.toBeNull();
+  mocks.route = { environmentId, threadId };
+  await renderEntry();
+  expect(container.querySelector('[aria-current="page"][data-active="true"]')).not.toBeNull();
+  expect(container.querySelector('[aria-label="Unread messages"]')).toBeNull();
+  mocks.visitedAt = "2026-09-04T00:00:09.000Z";
+  mocks.route = {};
+  await renderEntry();
+  expect(container.querySelector('[aria-label="Unread messages"]')).toBeNull();
 });
 
 it("opens the existing agent thread for a client without operate permission", async () => {

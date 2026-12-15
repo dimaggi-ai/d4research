@@ -6336,7 +6336,31 @@ it.effect("each Overview change posts one list and starts no model turn", () =>
 it.effect("a cancelled run shows as interrupted work in the Overview, never as completed", () =>
   Effect.gen(function* () {
     const f = yield* overviewFixture;
+    const target = (yield* Ref.get(f.shells)).find((entry) => entry.id === targetId)!;
+    yield* Ref.update(f.shells, (all) => [
+      ...all,
+      // MCP-launched top-level threads carry delegatedFrom: null at runtime and still report.
+      {
+        ...target,
+        id: ThreadId.make("launched"),
+        title: "Launched",
+        delegatedFrom: null as never,
+      },
+      {
+        ...target,
+        id: ThreadId.make("subagent-child"),
+        title: "Subagent",
+        lineage: { ...target.lineage, relationshipToParent: "subagent" as const },
+      },
+    ]);
     yield* Ref.set(f.completedThreadRuns, [
+      ...["launched", "subagent-child"].map((id) => ({
+        threadId: ThreadId.make(id),
+        runId: `run-${id}`,
+        ordinal: 1,
+        status: "interrupted" as const,
+        completedAt: "2026-10-26T13:55:00.000Z",
+      })),
       {
         threadId: targetId,
         runId: "run-7",
@@ -6358,6 +6382,8 @@ it.effect("a cancelled run shows as interrupted work in the Overview, never as c
     )!.text;
     assert.include(text, "Private: run cancelled");
     assert.notInclude(text, "Completed: Private");
+    assert.include(text, "Launched: run interrupted");
+    assert.notInclude(text, "Subagent");
     const item = (yield* f.service.overview()).find(
       (entry) => entry.key === `interrupted:${targetId}`,
     );

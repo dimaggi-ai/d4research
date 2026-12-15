@@ -38,6 +38,8 @@ import {
   type ChatAttachment,
   CommandId,
   D4_BRAIN_CONTEXTS,
+  isDelegatedAppThread,
+  isListedThreadLineage,
   D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   D4AgentError,
   D4BrainContext,
@@ -3671,18 +3673,19 @@ export const layer = Layer.effect(
           if (
             own.has(thread.id) ||
             thread.projectId === state.projectId ||
-            thread.deletedAt !== null
+            thread.deletedAt !== null ||
+            thread.archivedAt !== null ||
+            thread.settledAt !== null ||
+            // Subagents, side chats, workflow steps and delegated children report to their parent.
+            !isListedThreadLineage(thread.lineage) ||
+            isDelegatedAppThread(thread)
           )
             continue;
           const context = config.projectContexts[thread.projectId] ?? "Global";
           const report = reports.get(thread.id);
           // readCompleted is newest first; older runs of the same thread add only noise.
           const latest = completedByThread.get(thread.id)?.[0];
-          if (
-            thread.archivedAt === null &&
-            report?.attentionRequired &&
-            report.classification !== "idle"
-          )
+          if (report?.attentionRequired && report.classification !== "idle")
             byContext.get(context)!.push({
               key: `attention:${thread.id}`,
               severity: "attention",

@@ -21,6 +21,7 @@ import {
   WorkspaceBreadcrumbItem,
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
+import { ChatActionsMenu } from "../chat/ChatActionsMenu";
 import { ChatWorkspaceHeader } from "../chat/ChatWorkspaceHeader";
 import { NiaRoutines } from "./NiaRoutines";
 import { D4AgentComposer } from "./D4AgentComposer";
@@ -156,6 +157,9 @@ export function D4AgentChat({
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
             <NiaRoutines environmentId={environmentId} state={state} />
+            <div className="ml-auto shrink-0">
+              <ChatActionsMenu />
+            </div>
           </div>
         );
         const composer = (

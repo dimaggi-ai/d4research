@@ -991,13 +991,18 @@ spec(
 );
 
 spec(
-  "thread details retain project actions and Tasks opens from its direct control",
+  "thread details retain project actions and Tasks opens from the More menu",
   async ({ page, webUrl, workspace }) => {
     await page.goto(webUrl, { waitUntil: "domcontentloaded" });
     await openProject(page, workspace);
     const header = page.locator("[data-chat-header]");
-    await header.getByRole("button", { name: "Toggle thread details panel", exact: true }).click();
     const details = page.locator("[data-thread-details-panel]");
+    // Wide layouts start with inline details open. Only toggle a closed panel.
+    const toggleDetails = header.getByRole("button", {
+      name: "Toggle thread details panel",
+      exact: true,
+    });
+    if (!(await details.isVisible())) await toggleDetails.click();
     await details.waitFor({ state: "visible", timeout: 20_000 });
     await details.getByRole("button", { name: "Add project script", exact: true }).waitFor({
       state: "visible",
@@ -1015,9 +1020,13 @@ spec(
       state: "visible",
       timeout: 20_000,
     });
-    await header.getByRole("button", { name: "Toggle thread details panel", exact: true }).click();
+    await toggleDetails.click();
     await details.waitFor({ state: "hidden", timeout: 20_000 });
-    await page.getByRole("button", { name: "Open Tasks", exact: true }).first().click();
+    await page
+      .locator("[data-panel-layout-controls]")
+      .getByRole("button", { name: "More", exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Open Tasks", exact: true }).click();
     await page.getByText("No active plan yet.", { exact: true }).waitFor({
       state: "visible",
       timeout: 20_000,

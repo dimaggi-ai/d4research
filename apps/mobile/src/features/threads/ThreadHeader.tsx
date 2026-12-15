@@ -1,3 +1,4 @@
+import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@d4research/contracts";
@@ -45,6 +46,7 @@ export function ThreadHeader(props: {
   readonly actions?: ReadonlyArray<AppBarAction> | undefined;
 }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const m = useMessages();
   const goBack = useWorkspaceBackNavigation();
   const { toggleAuxiliaryPane, startNewTask } = useAdaptiveWorkspaceLayout();
@@ -135,9 +137,15 @@ export function ThreadHeader(props: {
               ]
             : []),
         ];
-  const menus: AppBarMenu[] = items.length
-    ? [{ title: gt`Thread controls`, icon: "ellipsis", separateBackground: false, items }]
-    : [];
+  items.push({
+    id: "scheduled-tasks",
+    title: gt`Scheduled tasks`,
+    icon: "calendar.badge.clock",
+    onPress: () => navigation.navigate("SettingsScheduledTasks"),
+  });
+  const menus: AppBarMenu[] = [
+    { title: gt`Thread controls`, icon: "ellipsis", separateBackground: false, items },
+  ];
 
   return (
     <AppBar

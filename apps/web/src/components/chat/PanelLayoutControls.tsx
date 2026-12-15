@@ -1,6 +1,5 @@
 import {
   FilesIcon,
-  ListTodoIcon,
   PanelBottomIcon,
   PanelRightIcon,
   SquareMenuIcon,
@@ -14,6 +13,7 @@ import { cn } from "~/lib/utils";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
+import { ChatActionsMenu } from "./ChatActionsMenu";
 import { Button } from "../ui/button";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
@@ -126,24 +126,6 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           </Button>
         </SharedTooltipTrigger>
       ) : null}
-      {onToggleTasks ? (
-        <SharedTooltipTrigger
-          render={<span className="flex shrink-0" />}
-          label={tasksOpen ? `Close ${tasksLabel}` : `Open ${tasksLabel}`}
-          side="bottom"
-        >
-          <Toggle
-            className="shrink-0 [-webkit-app-region:no-drag]"
-            pressed={tasksOpen}
-            onPressedChange={onToggleTasks}
-            aria-label={tasksOpen ? `Close ${tasksLabel}` : `Open ${tasksLabel}`}
-            variant="ghost"
-            size="sm"
-          >
-            <ListTodoIcon className="size-3.5" />
-          </Toggle>
-        </SharedTooltipTrigger>
-      ) : null}
       {showThreadPanelControl ? threadPanelControl : null}
       {showTerminalControl ? (
         <SharedTooltipTrigger
@@ -207,6 +189,14 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
             <PanelRightIcon className="size-4" />
           </Toggle>
         </SharedTooltipTrigger>
+      ) : null}
+      {onToggleTasks ? (
+        <ChatActionsMenu
+          threadTasks={{
+            label: tasksOpen ? `Close ${tasksLabel}` : `Open ${tasksLabel}`,
+            onToggle: onToggleTasks,
+          }}
+        />
       ) : null}
     </div>
   );

@@ -1,5 +1,5 @@
 import { T, useGT } from "gt-react";
-import { CalendarClockIcon } from "lucide-react";
+import { CalendarClockIcon, EllipsisIcon, ListTodoIcon } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 
 import { RightPanelSheet } from "../RightPanelSheet";
@@ -7,8 +7,7 @@ import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import type { SettingsScopeSearch } from "../settings/settingsScope";
 import { Button } from "../ui/button";
 import { SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 
 const ScheduledTasksSettings = lazy(() =>
   import("../settings/ScheduledTasksSettings").then((module) => ({
@@ -48,41 +47,41 @@ function ScheduledTasksSheet({ open, onClose }: { open: boolean; onClose: () => 
   );
 }
 
-export function ScheduledTasksComposerButton({
-  appearance = "chat",
+export function ChatActionsMenu({
+  threadTasks,
 }: {
-  appearance?: "chat" | "control";
+  threadTasks?: { label: string; onToggle: () => void } | undefined;
 }) {
   const gt = useGT();
-  const label = gt`Scheduled tasks`;
   const [open, setOpen] = useState(false);
   return (
     <>
-      {appearance === "control" ? (
-        <ComposerControl aria-label={label} onClick={() => setOpen(true)}>
-          <ComposerControlIcon icon={CalendarClockIcon} />
-        </ComposerControl>
-      ) : (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => setOpen(true)}
-                aria-label={label}
-              />
-            }
-          >
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              className="shrink-0 [-webkit-app-region:no-drag]"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={gt`More`}
+            />
+          }
+        >
+          <EllipsisIcon className="size-4" />
+        </MenuTrigger>
+        <MenuPopup align="end" width="content">
+          {threadTasks ? (
+            <MenuItem onClick={threadTasks.onToggle}>
+              <ListTodoIcon />
+              {threadTasks.label}
+            </MenuItem>
+          ) : null}
+          <MenuItem onClick={() => setOpen(true)}>
             <CalendarClockIcon />
-          </TooltipTrigger>
-          <TooltipPopup>
-            <T>Scheduled tasks</T>
-          </TooltipPopup>
-        </Tooltip>
-      )}
+            {gt`Scheduled tasks`}
+          </MenuItem>
+        </MenuPopup>
+      </Menu>
       <ScheduledTasksSheet open={open} onClose={() => setOpen(false)} />
     </>
   );

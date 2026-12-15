@@ -232,6 +232,19 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
       attachBounds && attachBounds.x >= 0 && attachBounds.x + attachBounds.width <= width,
     );
     await page.screenshot({ path: NodePath.join(screenshotDir, `nia-composer-${width}.png`) });
+    NodeAssert.equal(await chat.getByRole("button", { name: "Scheduled tasks" }).count(), 0);
+    await chat
+      .locator("[data-chat-header]")
+      .getByRole("button", { name: "More", exact: true })
+      .click();
+    const scheduledTasks = page.getByRole("menuitem", { name: "Scheduled tasks", exact: true });
+    await scheduledTasks.waitFor();
+    await page.screenshot({ path: NodePath.join(screenshotDir, `nia-menu-${width}.png`) });
+    await scheduledTasks.click();
+    const tasks = page.getByRole("dialog").filter({ hasText: "Scheduled tasks" });
+    await tasks.getByRole("button", { name: "New task", exact: true }).waitFor();
+    await tasks.getByRole("button", { name: "Close", exact: true }).click();
+    await tasks.waitFor({ state: "hidden" });
     await chat.getByRole("button", { name: "Open routines", exact: true }).click();
     const routines = page.getByRole("dialog").filter({ hasText: "Scheduled jobs" });
     await routines.waitFor();

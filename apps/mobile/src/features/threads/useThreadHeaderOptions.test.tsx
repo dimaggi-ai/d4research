@@ -100,9 +100,14 @@ function status(
   });
 }
 
-function Header(props: { readonly gitStatus: VcsStatusResult | null; readonly title?: string }) {
+function Header(props: {
+  readonly workspaceTools?: boolean;
+  readonly gitStatus: VcsStatusResult | null;
+  readonly title?: string;
+}) {
   return (
     <ThreadHeader
+      workspaceTools={props.workspaceTools ?? true}
       title={props.title ?? "Thread"}
       subtitle=""
       gitControls={{
@@ -158,6 +163,18 @@ afterEach(() => {
 });
 
 describe("ThreadHeader", () => {
+  it.each([true, false])(
+    "opens scheduled tasks from the menu with workspace tools %s",
+    (workspaceTools) => {
+      render(<Header gitStatus={null} workspaceTools={workspaceTools} />);
+      const items = harness.renderedMenus.flatMap((menu) => menu.items);
+      const tasks = items.find((item) => item.id === "scheduled-tasks");
+      if (!tasks || !("onPress" in tasks)) throw new Error("Missing scheduled tasks action");
+      if (!workspaceTools) expect(items).toHaveLength(1);
+      tasks.onPress();
+      expect(harness.navigatedRoutes.at(-1)).toBe("SettingsScheduledTasks");
+    },
+  );
   it("updates the menu status when Git status changes", () => {
     render(<Header gitStatus={status([])} />);
     expect(renderedGitStatusDescription()).toBe("Clean");

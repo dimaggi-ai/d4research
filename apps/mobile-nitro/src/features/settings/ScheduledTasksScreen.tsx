@@ -194,6 +194,13 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
       outcome,
     );
   };
+  const confirmDelete = async (task: ScheduledTask) => {
+    const choice = await showAlert(m(msg("Delete task?")), task.title, [
+      { title: m(msg("Cancel")), style: "cancel" },
+      { title: m(msg("Delete")), style: "destructive" },
+    ]);
+    if (choice === 1) await act(task, "delete");
+  };
   const edit = (task: ScheduledTask) =>
     navigation.push("ScheduledTask", { environmentId, taskId: task.id });
 
@@ -253,16 +260,18 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
             ]}
             onSelect={(id) => {
               if (id === "edit") edit(task);
-              else if (id === "delete") {
-                void showAlert(m(msg("Delete task?")), task.title, [
-                  { title: m(msg("Cancel")), style: "cancel" },
-                  { title: m(msg("Delete")), style: "destructive" },
-                ]).then((choice) => {
-                  if (choice === 1) void act(task, "delete");
-                });
-              } else if (id === "toggle" || id === "run") void act(task, id);
+              else if (id === "delete") void confirmDelete(task);
+              else if (id === "toggle" || id === "run") void act(task, id);
             }}
           />
+          {canOperate ? (
+            <Pressable
+              layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+              onPress={() => void confirmDelete(task)}
+            >
+              <Icon name="trash" size={18} color={theme.danger} />
+            </Pressable>
+          ) : null}
         </View>
       ))}
       {canOperate ? (

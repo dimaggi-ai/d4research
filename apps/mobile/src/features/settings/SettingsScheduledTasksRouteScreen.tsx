@@ -1624,6 +1624,12 @@ function EnvironmentTasks({
       result,
     );
   };
+  const confirmDelete = (task: ScheduledTask) => {
+    Dialog.alert(gt`Delete task?`, task.title, [
+      { text: gt`Cancel`, style: "cancel" },
+      { text: gt`Delete`, style: "destructive", onPress: () => void act(task, "delete") },
+    ]);
+  };
 
   return (
     <SettingsSection
@@ -1722,14 +1728,7 @@ function EnvironmentTasks({
                     },
                   });
                 } else if (action === "delete") {
-                  Dialog.alert(gt`Delete task?`, task.title, [
-                    { text: gt`Cancel`, style: "cancel" },
-                    {
-                      text: gt`Delete`,
-                      style: "destructive",
-                      onPress: () => void act(task, "delete"),
-                    },
-                  ]);
+                  confirmDelete(task);
                 } else if (action === "toggle" || action === "run") {
                   void act(task, action);
                 }
@@ -1748,6 +1747,16 @@ function EnvironmentTasks({
                 />
               </Pressable>
             </Menu>
+            {canOperate ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Delete ${{ title: task.title }}`}
+                onPress={() => confirmDelete(task)}
+                className="h-11 w-11 items-center justify-center active:opacity-70"
+              >
+                <SymbolView name="trash" size={18} tintColorClassName="accent-danger-foreground" />
+              </Pressable>
+            ) : null}
           </View>
         ))
       )}

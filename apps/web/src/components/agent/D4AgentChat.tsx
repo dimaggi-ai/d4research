@@ -22,7 +22,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { ChatActionsMenu } from "../chat/ChatActionsMenu";
 import { ChatWorkspaceHeader } from "../chat/ChatWorkspaceHeader";
-import { NiaRoutines, NiaTasksSheet } from "./NiaRoutines";
+import { NiaTasksSheet } from "./NiaRoutines";
 import { useNiaRoutineDraft } from "./useNiaRoutineDraft";
 import { D4AgentComposer } from "./D4AgentComposer";
 
@@ -147,7 +147,7 @@ export function D4AgentChat({
       environmentId={environmentId}
       threadId={state.threadId}
       render={({ approvals, details }) => {
-        const header = (
+        const header = (onToggleTerminal?: () => void) => (
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <WorkspaceBreadcrumb ariaLabel="Active thread">
               <WorkspaceBreadcrumbItem current>
@@ -159,7 +159,7 @@ export function D4AgentChat({
             </WorkspaceBreadcrumb>
             <NiaTasksSheet environmentId={environmentId} state={state} draft={routineDraft} />
             <div className="ml-auto shrink-0">
-              <ChatActionsMenu />
+              <ChatActionsMenu onToggleTerminal={onToggleTerminal} />
             </div>
           </div>
         );
@@ -196,13 +196,6 @@ export function D4AgentChat({
                     composerHandle={composerHandle}
                     timelineHandle={timelineHandle}
                     conversationOnly
-                    tasksContent={
-                      <NiaRoutines
-                        draft={routineDraft}
-                        environmentId={environmentId}
-                        state={state}
-                      />
-                    }
                     mapTimelineItems={(items) => {
                       const conversation = niaConversationItems(items);
                       return earlierSessionsEnd === undefined || conversationContext === undefined
@@ -219,7 +212,7 @@ export function D4AgentChat({
                   />
                 ) : (
                   <>
-                    <ChatWorkspaceHeader>{header}</ChatWorkspaceHeader>
+                    <ChatWorkspaceHeader>{header()}</ChatWorkspaceHeader>
                     <div className="mt-auto chat-composer-lane">{composerSlot}</div>
                   </>
                 )}

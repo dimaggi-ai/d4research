@@ -542,6 +542,25 @@ it("typesets display formulas between paragraphs and keeps their TeX intact", as
 
 const USER_MESSAGE = { userMessage: true };
 
+it("typesets display formulas between paragraphs and keeps their TeX intact", async () => {
+  setup();
+  settingsOverrides.mathRenderingEnabled = true;
+  const gate = String.raw`G(x) = \mathrm{softmax}(x \cdot W_g) \in \mathbb{R}^n`;
+  const output = String.raw`\mathrm{MoE}(x) = \sum_{i \in \mathrm{topk}(G(x))} G(x)_i , E_i(x)`;
+  const text = ["The gating function", `$$${gate}$$`, "Top-k routing", `$$${output}$$`].join("\n");
+  await using screen = await renderText(text);
+  await vi.waitFor(
+    () => {
+      const formulas = screen.container.querySelectorAll(".chat-markdown-math-display svg");
+      expect(Array.from(formulas, (node) => node.getAttribute("aria-label"))).toEqual([
+        gate,
+        output,
+      ]);
+    },
+    { timeout: 5000 },
+  );
+});
+
 it("loads a host image through the page's own route when there is no environment", async () => {
   setup();
   const pixel =

@@ -65,7 +65,7 @@ export function NiaTasksSheet(props: NiaRoutinesProps) {
   );
 }
 
-export function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
+function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const providersByEnvironment = useEnvironmentProviders();
   const providers = providersByEnvironment.get(environmentId) ?? EMPTY_SERVER_PROVIDERS;

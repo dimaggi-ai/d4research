@@ -1,3 +1,4 @@
+import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import type {
   D4AgentAction,
   D4AgentActionSummary,
@@ -156,22 +157,6 @@ export function latestNiaNotice(state: D4AgentState): string | null {
   return niaTrackingNotices(state).at(0)?.createdAt ?? null;
 }
 
-/** The same supplemental notices shown in chat and History. */
-export function niaTrackingNotices<
-  Entry extends { id: string; role: string; context: string },
->(state: {
-  readonly brainContext: string;
-  readonly transcript?: ReadonlyArray<Entry> | undefined;
-}): ReadonlyArray<Entry> {
-  return [...(state.transcript ?? [])]
-    .filter(
-      (entry) =>
-        entry.role === "system" &&
-        entry.context === state.brainContext &&
-        /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
-    )
-    .reverse();
-}
 /** Route for a Nia file link: workspace files open relative to the workspace, others by absolute path. */
 export function niaFileLinkRoute(
   href: string,

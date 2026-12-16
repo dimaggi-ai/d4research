@@ -118,8 +118,8 @@ export function D4AgentChat({
     });
   }
   const composerHandle = useRef<ChatViewComposerHandle>(null);
-  const routineDraft = useNiaRoutineDraft(environmentId, state);
   const timelineHandle = useRef<ChatViewTimelineHandle>(null);
+  const routineDraft = useNiaRoutineDraft(environmentId, state);
   const conversationContext =
     conversationThreadId === state.threadId
       ? state.brainContext
@@ -157,7 +157,7 @@ export function D4AgentChat({
                 <WorkspaceBreadcrumbText>Nia</WorkspaceBreadcrumbText>
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
-            <NiaTasksSheet environmentId={environmentId} state={state} draft={routineDraft} />
+            <NiaTasksSheet draft={routineDraft} environmentId={environmentId} state={state} />
             <div className="ml-auto shrink-0">
               <ChatActionsMenu onToggleTerminal={onToggleTerminal} />
             </div>

@@ -256,18 +256,31 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
     } else {
       await scheduledTasks.click();
     }
-    const tasks = page.getByRole("dialog").filter({ hasText: "Scheduled tasks" });
-    await tasks.getByRole("button", { name: "New task", exact: true }).waitFor();
-    await tasks.getByRole("button", { name: "Close", exact: true }).click();
-    await tasks.waitFor({ state: "hidden" });
+    const dialog = page.getByRole("dialog").filter({ hasText: "Scheduled tasks" });
+    await dialog.getByRole("button", { name: "New task", exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "More");
-    await chat.getByRole("button", { name: "Open tasks", exact: true }).click();
-    const routines = page.getByRole("dialog").filter({ hasText: "Scheduled jobs" });
-    await routines.waitFor();
-    await page.waitForTimeout(250);
+    NodeAssert.equal(await page.getByRole("button", { name: "Open routines" }).count(), 0);
+    const tasks = page.getByRole("button", { name: "Open Tasks", exact: true });
+    await tasks.click();
+    const brief = page.locator("#nia-routine-brief");
+    await brief.waitFor();
+    await brief.click({ trial: true });
+    const bounds = await brief.boundingBox();
+    NodeAssert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
     await page.screenshot({ path: NodePath.join(screenshotDir, `nia-routines-${width}.png`) });
-    await routines.getByRole("button", { name: "Close", exact: true }).click();
-    await routines.waitFor({ state: "hidden" });
+    if (width === 1440) {
+      await brief.fill("Check releases every morning");
+      await page.keyboard.press("Escape");
+      await brief.waitFor({ state: "hidden" });
+      await tasks.click();
+      NodeAssert.equal(await brief.inputValue(), "Check releases every morning");
+      await brief.clear();
+    }
+    await page.keyboard.press("Escape");
+    await brief.waitFor({ state: "hidden" });
+    await tasks.waitFor();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   console.log(

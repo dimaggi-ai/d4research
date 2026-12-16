@@ -1,11 +1,14 @@
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
-import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import {
+  isNiaSystemRow,
+  niaConversationItems,
+  niaTrackingNotices,
+} from "@d4research/client-runtime/d4-agent-timeline";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
 import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
-import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import { useThreadRouteRef } from "../../hooks/useThreadRouteTarget";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -115,23 +118,26 @@ export function D4AgentEntry({
     environmentId,
     threadId && agentShell && Date.parse(agentShell.updatedAt) > visited ? threadId : null,
   );
+  const visibleRows = Option.getOrNull(detail.data)?.visibleTurnItems ?? [];
+  const latestNotice = niaTrackingNotices(state.data ?? { brainContext: "", transcript: [] }).at(0);
   const unread = !!(
     threadId &&
     agentShell &&
     state.data &&
     !(route?.environmentId === environmentId && route.threadId === threadId) &&
-    appendNiaSystemNotices(
-      Option.getOrNull(detail.data)?.visibleTurnItems ?? [],
-      state.data.transcript ?? [],
-      environmentId,
-      threadId,
-      state.data.brainContext,
-    ).some(
-      ({ item }) =>
-        ((item.type === "assistant_message" && !item.streaming && item.text.trim().length > 0) ||
-          (item.type === "notification" && item.source.kind === "system")) &&
-        DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
-    )
+    ((latestNotice !== undefined && Date.parse(latestNotice.createdAt) > visited) ||
+      visibleRows.some(
+        (row) =>
+          isNiaSystemRow(row) &&
+          DateTime.toEpochMillis(row.item.completedAt ?? row.item.updatedAt) > visited,
+      ) ||
+      niaConversationItems(visibleRows).some(
+        ({ item }) =>
+          item.type === "assistant_message" &&
+          !item.streaming &&
+          item.text.trim().length > 0 &&
+          DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
+      ))
   );
   // Environment settings are authoritative. Do not advertise Nia while that environment's
   // configuration is unavailable, because a disconnected machine may have Nia disabled.

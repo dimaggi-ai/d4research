@@ -2,7 +2,11 @@ import { useGT } from "gt-react-native";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
-import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import {
+  isNiaSystemRow,
+  niaConversationItems,
+  niaTrackingNotices,
+} from "@d4research/client-runtime/d4-agent-timeline";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -18,7 +22,6 @@ import {
   actionHeading,
   approveLabel,
   launchTag,
-  niaTrackingNotices,
   latestNiaNotice,
 } from "./d4AgentPresentation";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
@@ -39,8 +42,6 @@ import { formatModelSelectionLabel } from "@d4research/client-runtime/state/prov
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { useGT } from "gt-react-native";
-import { withoutHeartbeatTrace } from "@d4research/client-runtime/d4-agent-timeline";
 import { useEnvironmentConnectionState } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -167,10 +168,16 @@ export function D4AgentEntry({
   const notice = state.data && shell ? latestNiaNotice(state.data) : null;
   const unread =
     (notice !== null && Date.parse(notice) > visited) ||
-    withoutHeartbeatTrace(rows).some(
+    rows.some(
+      (row) =>
+        isNiaSystemRow(row) &&
+        DateTime.toEpochMillis(row.item.completedAt ?? row.item.updatedAt) > visited,
+    ) ||
+    niaConversationItems(rows).some(
       ({ item }) =>
-        ((item.type === "assistant_message" && !item.streaming && item.text.trim().length > 0) ||
-          (item.type === "notification" && item.source.kind === "system")) &&
+        item.type === "assistant_message" &&
+        !item.streaming &&
+        item.text.trim().length > 0 &&
         DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
     );
   const unreadLabel = unread ? gt`Updates` : null;

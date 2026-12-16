@@ -3,7 +3,7 @@ import { useGT } from "gt-react";
  * Search and thread actions sit above a full-width, labeled project picker.
  * The picker state lives with the sidebar's filtering logic.
  */
-import { FolderPlusIcon, PanelLeftOpenIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import { FolderPlusIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -21,8 +21,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
-  /** Present only while the project rail is hidden, and never on mobile. */
-  onShowProjectRail?: (() => void) | undefined;
   onNewProject: () => void;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
@@ -42,7 +40,6 @@ export interface SidebarThreadHeaderProps {
 export function SidebarThreadHeader({
   hasProjects,
   projectScope,
-  onShowProjectRail,
   onNewProject,
   onNewThread,
   newThreadDisabled,
@@ -112,11 +109,6 @@ export function SidebarThreadHeader({
           hover states, and a background well reads far louder on themed
           palettes than on the base light and dark ones. */}
         <div className="flex shrink-0 items-center">
-          {onShowProjectRail ? (
-            <SidebarHeaderIconButton label="Show project rail" onClick={onShowProjectRail}>
-              <PanelLeftOpenIcon />
-            </SidebarHeaderIconButton>
-          ) : null}
           {hasProjects ? (
             <SidebarHeaderIconButton label="New project" onClick={onNewProject}>
               <FolderPlusIcon />

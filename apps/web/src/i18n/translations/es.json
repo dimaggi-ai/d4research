@@ -6718,7 +6718,6 @@
   "cfa4521f8239a22f": "Compone matemáticas LaTeX, como $x^2$ o \\[x^2\\], en los mensajes y las vistas previas de Markdown. El cuadro de mensaje mantiene editable el código TeX.",
   "14a7693909929fde": "Restablecer el renderizado matemático al valor predeterminado",
   "eeca51fe648d9317": "Renderizar matemáticas",
-  "c12b85f99b9909fe": "Reset project group style to default",
   "cda243654f5bf0a7": "Restablecer las animaciones de paneles al valor predeterminado",
   "8e944f7583a727fd": "Desarchivar",
   "9e4e731164d1d283": "Desarchivar {title}",

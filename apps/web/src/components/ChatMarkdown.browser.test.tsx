@@ -207,6 +207,22 @@ function buttonsLabelled(container: HTMLElement, label: string) {
   );
 }
 
+it("typesets display formulas between paragraphs and keeps their TeX intact", async () => {
+  setup();
+  settingsOverrides.mathRenderingEnabled = true;
+  const gate = String.raw`G(x) = \mathrm{softmax}(x \cdot W_g) \in \mathbb{R}^n`;
+  const output = String.raw`\mathrm{MoE}(x) = \sum_{i \in \mathrm{topk}(G(x))} G(x)_i , E_i(x)`;
+  const text = ["The gating function", `$$${gate}$$`, "Top-k routing", `$$${output}$$`].join("\n");
+  await using screen = await renderText(text);
+  await vi.waitFor(
+    () => {
+      const formulas = screen.container.querySelectorAll(".katex-display annotation");
+      expect(Array.from(formulas, (node) => node.textContent)).toEqual([gate, output]);
+    },
+    { timeout: 5000 },
+  );
+});
+
 const SOURCE_NUMBER_PLUGINS = [remarkEnableOrderedListNumbers];
 
 it("keeps decimal markers in nested user lists while documents keep their counter styles", async () => {

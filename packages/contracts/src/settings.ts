@@ -250,7 +250,7 @@ const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = "board";
 
 export const ProjectRailGroupStyle = Schema.Literals(["edge", "well", "outline", "label", "solid"]);
 export type ProjectRailGroupStyle = typeof ProjectRailGroupStyle.Type;
-export const DEFAULT_PROJECT_RAIL_GROUP_STYLE: ProjectRailGroupStyle = "edge";
+const DEFAULT_PROJECT_RAIL_GROUP_STYLE: ProjectRailGroupStyle = "edge";
 
 export const EditorSyntaxTheme = Schema.Literals([
   "app",
@@ -708,9 +708,7 @@ export const ClientSettingsSchema = Schema.Struct({
   snapShotFlash: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   snapShotAnimations: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
-  // KaTeX out of the render path entirely.
-  mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 

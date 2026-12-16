@@ -6725,7 +6725,6 @@
   "cfa4521f8239a22f": "Typeset LaTeX math, such as $x^2$ or \\[x^2\\], in messages and Markdown previews. The composer keeps TeX source editable.",
   "14a7693909929fde": "Reset math rendering to default",
   "eeca51fe648d9317": "Render math",
-  "c12b85f99b9909fe": "Reset project group style to default",
   "cda243654f5bf0a7": "Reset panel animations to default",
   "8e944f7583a727fd": "Unarchive",
   "9e4e731164d1d283": "Unarchive {title}",

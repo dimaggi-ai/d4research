@@ -379,7 +379,7 @@ vi.mock("../ChatView.logic", async (importOriginal) => ({
 vi.mock("../chat/draftHeroTransition", () => ({
   waitForDraftHeroTransition: async () => undefined,
 }));
-vi.mock("./NiaRoutines", () => ({ NiaRoutines: () => null }));
+vi.mock("./NiaRoutines", () => ({ NiaRoutines: () => null, NiaTasksSheet: () => null }));
 vi.mock("../../composerDraftStore", async () => ({
   composerFileNeedsReattach: vi.fn(),
   DraftId: (await import("effect/Schema")).String.pipe(
@@ -1230,6 +1230,7 @@ it("renders html_render output and command work through the shared Nia route tim
   await using _nia = await setupNia();
   mocks.state = {
     ...mocks.state!,
+    reminders: [{ id: "r", context: "Global", at: "2026-09-04T00:00:08.000Z", text: "Review" }],
     transcript: [
       {
         id: "report:research",
@@ -1237,6 +1238,14 @@ it("renders html_render output and command work through the shared Nia route tim
         context: "Global",
         text: "Research completed",
         createdAt: "2026-09-04T00:00:08.000Z",
+        links: [{ label: "Research thread", threadId: ThreadId.make("research"), projectId: null }],
+      },
+      {
+        id: "archived:other",
+        role: "system",
+        context: "YB",
+        text: "Other context archive",
+        createdAt: "2026-09-04T00:00:09.000Z",
         links: [],
       },
     ],
@@ -1275,15 +1284,22 @@ it("renders html_render output and command work through the shared Nia route tim
   await act(() => work!.click());
   expect(container.textContent).toContain("Test failed");
   expect(niaEditor()).toBeDefined();
-  const report = [...container.querySelectorAll<HTMLElement>("button, [role=button], section")]
-    .filter(
-      (el) =>
-        el.textContent?.startsWith("Research") && el.textContent?.includes("Research completed"),
-    )
-    .at(-1);
-  expect(report).toBeDefined();
-  await act(() => report!.click());
-  expect(container.textContent).toContain("Research completed");
+  const history = [...container.querySelectorAll("summary")].find(
+    (item) => item.textContent === "History",
+  );
+  expect(history).toBeDefined();
+  const reminders = [...container.querySelectorAll("summary")].find((item) =>
+    item.textContent?.startsWith("Reminders"),
+  )!;
+  await act(async () => reminders.click());
+  expect(reminders.closest("details")!.open).toBe(true);
+  await act(async () => history!.click());
+  expect(reminders.closest("details")!.open).toBe(false);
+  const details = history!.closest("details")!;
+  expect(details.textContent).toContain("Research completed");
+  expect(details.textContent).not.toContain("Other context archive");
+  expect(details.querySelector("a")?.getAttribute("href")).toBe(`/${environmentId}/research`);
+  expect(container.textContent?.split("Research completed")).toHaveLength(2);
   expect(container.textContent).toContain("Nia");
 });
 

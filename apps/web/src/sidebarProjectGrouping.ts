@@ -100,7 +100,8 @@ export function resolveSidebarProjectScopeKey(input: {
   readonly settings?: ProjectGroupingSettings;
   readonly canClearMissingScope?: boolean;
 }): string | null {
-  if (input.key === null) return null;
+  // Saved rail groups have no target in the project picker.
+  if (input.key === null || input.key.startsWith("rail-group:")) return null;
   const group =
     input.groups.find((candidate) => candidate.projectKey === input.key) ??
     input.groups.find((candidate) =>

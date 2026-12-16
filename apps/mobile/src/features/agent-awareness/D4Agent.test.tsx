@@ -1377,6 +1377,23 @@ it.each(["research", "pipeline"] as const)(
           options: [{ id: "reasoningEffort", value: "high" }],
         },
       },
+      ...(type === "research"
+        ? {
+            launch: {
+              projectId: ProjectId.make("target-project"),
+              workspaceRoot: "/work/research",
+              workspace: "worktree" as const,
+              runtimeMode: "approval-required",
+              mode: "single" as const,
+              modelSelection: {
+                instanceId: ProviderInstanceId.make("codex-instance"),
+                model: "gpt-test",
+                options: [{ id: "reasoningEffort", value: "high" }],
+              },
+              prompt: "Resolved research instructions",
+            },
+          }
+        : {}),
       status: "pending",
       createdAt,
       resolvedAt: null,
@@ -1391,7 +1408,14 @@ it.each(["research", "pipeline"] as const)(
     expect(container.textContent).toContain("Pipeline · research:focused");
     expect(container.textContent).toContain("Model · codex-instance · gpt-test");
     expect(container.textContent).toContain("Task model option · reasoningEffort: high");
-    expect(container.textContent).toContain("Detailed approved research prompt");
+    if (type === "research") {
+      expect(container.textContent).toContain("Folder · /work/research (new worktree)");
+      expect(container.textContent).toContain("Runtime · approval-required");
+      expect(container.textContent).toContain("Resolved research instructions");
+      expect(container.textContent).not.toContain("Detailed approved research prompt");
+    } else {
+      expect(container.textContent).toContain("Detailed approved research prompt");
+    }
     expect(mocks.resolve).not.toHaveBeenCalled();
     await act(async () =>
       [...container.querySelectorAll("button")]

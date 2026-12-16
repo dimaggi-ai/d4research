@@ -1,6 +1,6 @@
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
 import {
-  appendNiaSystemNotices,
+  niaConversationItems,
   prependNiaEarlierSessions,
 } from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
@@ -21,7 +21,8 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { ChatWorkspaceHeader } from "../chat/ChatWorkspaceHeader";
-import { NiaRoutines } from "./NiaRoutines";
+import { NiaRoutines, NiaTasksSheet } from "./NiaRoutines";
+import { useNiaRoutineDraft } from "./useNiaRoutineDraft";
 import { D4AgentComposer } from "./D4AgentComposer";
 
 export function D4AgentRoute({
@@ -116,6 +117,7 @@ export function D4AgentChat({
     });
   }
   const composerHandle = useRef<ChatViewComposerHandle>(null);
+  const routineDraft = useNiaRoutineDraft(environmentId, state);
   const conversationContext =
     conversationThreadId === state.threadId
       ? state.brainContext
@@ -153,7 +155,9 @@ export function D4AgentChat({
                 <WorkspaceBreadcrumbText>Nia</WorkspaceBreadcrumbText>
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
-            <NiaRoutines environmentId={environmentId} state={state} />
+            {!conversationThreadId ? (
+              <NiaTasksSheet environmentId={environmentId} state={state} draft={routineDraft} />
+            ) : null}
           </div>
         );
         const composer = (
@@ -186,26 +190,26 @@ export function D4AgentChat({
                     header={header}
                     composer={composerSlot}
                     composerHandle={composerHandle}
-                    mapTimelineItems={(items) =>
-                      conversationContext === undefined
-                        ? items
-                        : appendNiaSystemNotices(
-                            earlierSessionsEnd === undefined
-                              ? items
-                              : prependNiaEarlierSessions(
-                                  items,
-                                  state.transcript ?? [],
-                                  environmentId,
-                                  conversationThreadId,
-                                  conversationContext,
-                                  earlierSessionsEnd,
-                                ),
+                    tasksContent={
+                      <NiaRoutines
+                        draft={routineDraft}
+                        environmentId={environmentId}
+                        state={state}
+                      />
+                    }
+                    mapTimelineItems={(items) => {
+                      const conversation = niaConversationItems(items);
+                      return earlierSessionsEnd === undefined || conversationContext === undefined
+                        ? conversation
+                        : prependNiaEarlierSessions(
+                            conversation,
                             state.transcript ?? [],
                             environmentId,
                             conversationThreadId,
                             conversationContext,
-                          )
-                    }
+                            earlierSessionsEnd,
+                          );
+                    }}
                   />
                 ) : (
                   <>

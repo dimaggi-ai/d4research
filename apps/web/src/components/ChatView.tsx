@@ -1097,6 +1097,7 @@ export interface ChatViewComposerHandle {
 
 type ChatViewProps = {
   header?: ReactNode;
+  tasksContent?: ReactNode;
   composer?: ReactNode;
   composerHandle?: RefObject<ChatViewComposerHandle | null>;
   mapTimelineItems?: (
@@ -1810,6 +1811,7 @@ function ChatViewContent(props: ChatViewProps) {
     forceExpandedMobileComposer = false,
     embedded: parentPanel,
     header,
+    tasksContent,
     composer,
     composerHandle,
     mapTimelineItems,
@@ -3611,7 +3613,8 @@ function ChatViewContent(props: ChatViewProps) {
       composerInteractionMode ?? activeThread?.interactionMode ?? DEFAULT_INTERACTION_MODE,
   });
   const sidebarProposedPlan = findLatestProposedPlan(serverProjection, null);
-  const planSidebarLabel = sidebarProposedPlan || interactionMode === "plan" ? "Plan" : "Tasks";
+  const planSidebarLabel =
+    !tasksContent && (sidebarProposedPlan || interactionMode === "plan") ? "Plan" : "Tasks";
   const showPlanFollowUpPrompt = shouldShowPlanFollowUpPrompt({
     pendingUserInputCount: pendingUserInputs.length,
     interactionMode,
@@ -10014,6 +10017,7 @@ function ChatViewContent(props: ChatViewProps) {
         activePlan={activePlan}
         activeProposedPlan={sidebarProposedPlan}
         label={planSidebarLabel}
+        tasksContent={tasksContent}
         environmentId={environmentId}
         threadRef={activeThreadRef}
         markdownCwd={gitCwd ?? undefined}
@@ -10188,7 +10192,7 @@ function ChatViewContent(props: ChatViewProps) {
                 />
               ) : null}
               {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-              {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+              {inlineRightPanelOwnsTitleBar && header == null ? threadPanelHeaderControl : null}
               {header != null ? (
                 <div
                   className={cn(

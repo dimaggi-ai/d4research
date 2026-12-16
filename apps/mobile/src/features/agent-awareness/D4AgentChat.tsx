@@ -1,6 +1,8 @@
 import {
   prependNiaEarlierSessions,
-  withoutHeartbeatTrace,
+  isNiaSystemRow,
+  niaConversationItems,
+  niaTrackingNotices,
 } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import { AuthOrchestrationOperateScope } from "@d4research/contracts";
@@ -71,7 +73,6 @@ import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { D4AgentPanel } from "./D4Agent";
-import { isNiaSystemRow, niaTrackingNotices } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
@@ -606,9 +607,7 @@ function NiaThreadFeed({
     label: "load earlier thread history",
     reportFailure: false,
   });
-  const items = withoutHeartbeatTrace(
-    (projection?.visibleTurnItems ?? []).filter((row) => !isNiaSystemRow(row)),
-  );
+  const items = niaConversationItems(projection?.visibleTurnItems ?? []);
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded.
   const earlierSessionsEnd =
     live && !detail.history.hasMoreHistory && thread
@@ -620,7 +619,7 @@ function NiaThreadFeed({
       ? items
       : prependNiaEarlierSessions(
           items,
-          (state.transcript ?? []).filter((entry) => entry.role !== "system"),
+          state.transcript ?? [],
           environmentId,
           threadId,
           state.brainContext,

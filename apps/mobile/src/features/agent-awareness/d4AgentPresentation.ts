@@ -5,7 +5,6 @@ import type {
   D4AgentSystemCheck,
   D4AgentSettings,
   D4BrainContext,
-  OrchestrationV2ProjectedTurnItem,
   ProjectId,
 } from "@d4research/contracts";
 import { D4AgentError } from "@d4research/contracts";
@@ -152,29 +151,6 @@ export function agentOpenFailureMessage(failure: unknown): string {
   return "Could not open Nia. Try again.";
 }
 
-/** A projected row the system generated, not something the user or Nia said. */
-// The server posts these into Nia's thread on its own (Overview). The chat shows the
-// conversation only; History lists them.
-export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
-  return row.item.type === "notification" && row.item.source.kind === "system";
-}
-
-/** Task status events Nia records outside the conversation. They belong to History, not the chat. */
-export function niaTrackingNotices<
-  Entry extends { id: string; role: string; context: string },
->(state: {
-  readonly brainContext: string;
-  readonly transcript?: ReadonlyArray<Entry> | undefined;
-}): ReadonlyArray<Entry> {
-  return [...(state.transcript ?? [])]
-    .filter(
-      (entry) =>
-        entry.role === "system" &&
-        entry.context === state.brainContext &&
-        /^(?:action-created|report|archived):/.test(entry.id),
-    )
-    .reverse();
-}
 /** Route for a Nia file link: workspace files open relative to the workspace, others by absolute path. */
 export function niaFileLinkRoute(
   href: string,

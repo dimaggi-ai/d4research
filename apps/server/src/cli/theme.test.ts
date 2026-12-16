@@ -15,6 +15,7 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import { vi } from "vite-plus/test";
 
+import { resolveHostCliCommand } from "./invocation.ts";
 import { cli } from "../binCli.ts";
 import { symlinksSupported } from "@d4research/shared/testing/symlinks";
 import * as HostProcess from "@d4research/shared/HostProcess";
@@ -54,6 +55,19 @@ const writeSettings = (baseDir: string, settings: Record<string, unknown>) => {
 };
 
 describe("t3 theme", () => {
+  it.effect("names the clear command for the same home when no theme is given", () =>
+    Effect.gen(function* () {
+      const baseDir = makeBaseDir();
+
+      const failure = yield* runCli(["theme", "set", "  ", "--base-dir", baseDir]).pipe(
+        Effect.flip,
+      );
+
+      const { command } = yield* resolveHostCliCommand("theme clear", ["--base-dir", baseDir]);
+      assert.include(String(failure), `run \`${command}\` to remove the theme`);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("preserves settings it does not recognise", () =>
     Effect.gen(function* () {
       const baseDir = makeBaseDir();

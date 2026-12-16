@@ -58,6 +58,7 @@ interface PlanSidebarProps {
   activePlan: ActivePlanState | null;
   activeProposedPlan: LatestProposedPlanState | null;
   label?: string;
+  tasksContent?: React.ReactNode;
   environmentId: EnvironmentId;
   threadRef?: ScopedThreadRef | undefined;
   markdownCwd: string | undefined;
@@ -70,6 +71,7 @@ const PlanSidebar = memo(function PlanSidebar({
   activePlan,
   activeProposedPlan,
   label = "Plan",
+  tasksContent,
   environmentId,
   threadRef,
   markdownCwd,
@@ -145,55 +147,54 @@ const PlanSidebar = memo(function PlanSidebar({
           : "h-full w-full",
       )}
     >
-      {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/60 px-3">
-        <div className="flex items-center gap-2">
-          <Badge
-            variant="info"
-            size="sm"
-            className="rounded-md px-1.5 py-0 font-semibold tracking-wide uppercase"
-          >
-            {label}
-          </Badge>
-          {activePlan ? (
-            <span className="text-[11px] text-muted-foreground/60 tabular-nums">
-              {formatTimestamp(activePlan.createdAt, timestampFormat)}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-1">
-          {planMarkdown ? (
-            <Menu>
-              <MenuTrigger
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    className="text-muted-foreground/50 hover:text-foreground/70"
-                    aria-label="Plan actions"
-                  />
-                }
-              >
-                <EllipsisIcon className="size-3.5" />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                <MenuItem onClick={handleCopyPlan}>
-                  {isCopied ? "Copied!" : "Copy to clipboard"}
-                </MenuItem>
-                <MenuItem onClick={handleDownload}>Download as markdown</MenuItem>
-                <MenuItem
-                  onClick={handleSaveToWorkspace}
-                  disabled={!workspaceRoot || isSavingToWorkspace}
+      {!tasksContent || activePlan || planMarkdown ? (
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/60 px-3">
+          <div className="flex items-center gap-2">
+            <Badge
+              variant="info"
+              size="sm"
+              className="rounded-md px-1.5 py-0 font-semibold tracking-wide uppercase"
+            >
+              {label}
+            </Badge>
+            {activePlan ? (
+              <span className="text-[11px] text-muted-foreground/60 tabular-nums">
+                {formatTimestamp(activePlan.createdAt, timestampFormat)}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-1">
+            {planMarkdown ? (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      className="text-muted-foreground/50 hover:text-foreground/70"
+                      aria-label="Plan actions"
+                    />
+                  }
                 >
-                  Save to workspace
-                </MenuItem>
-              </MenuPopup>
-            </Menu>
-          ) : null}
+                  <EllipsisIcon className="size-3.5" />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuItem onClick={handleCopyPlan}>
+                    {isCopied ? "Copied!" : "Copy to clipboard"}
+                  </MenuItem>
+                  <MenuItem onClick={handleDownload}>Download as markdown</MenuItem>
+                  <MenuItem
+                    onClick={handleSaveToWorkspace}
+                    disabled={!workspaceRoot || isSavingToWorkspace}
+                  >
+                    Save to workspace
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>
+            ) : null}
+          </div>
         </div>
-      </div>
-
-      {/* Content */}
+      ) : null}
       <ScrollArea className="min-h-0 flex-1">
         <div className="p-3 space-y-4">
           {/* Explanation */}
@@ -266,8 +267,8 @@ const PlanSidebar = memo(function PlanSidebar({
             </div>
           ) : null}
 
-          {/* Empty state */}
-          {!activePlan && !planMarkdown ? (
+          {tasksContent}
+          {!tasksContent && !activePlan && !planMarkdown ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <p className="text-[13px] text-muted-foreground/40">No active plan yet.</p>
               <p className="mt-1 text-[11px] text-muted-foreground/30">

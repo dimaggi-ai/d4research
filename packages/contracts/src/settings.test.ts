@@ -167,6 +167,14 @@ describe("storage cleanup settings", () => {
   });
 });
 
+describe("ClientSettings math rendering", () => {
+  it("renders formulas by default and preserves a saved opt-out", () => {
+    expect(decodeClientSettings({}).mathRenderingEnabled).toBe(true);
+    const disabled = decodeClientSettings({ mathRenderingEnabled: false });
+    expect(decodeClientSettings(encodeClientSettings(disabled)).mathRenderingEnabled).toBe(false);
+  });
+});
+
 describe("ClientSettings terminal close confirmation", () => {
   it("keeps confirmation enabled for settings without a saved preference", () => {
     expect(decodeClientSettings({}).confirmTerminalClose).toBe(true);

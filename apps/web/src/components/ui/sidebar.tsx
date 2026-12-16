@@ -402,10 +402,8 @@ function Sidebar({
           className={cn(
             "fixed inset-y-0 z-10 hidden h-dvh w-(--sidebar-width) md:flex",
             "[[data-panel-animations=true]_&]:transition-[left,right,width] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
-            // The fixed panel starts after whatever occupies the edge before it
-            // (the project rail), so an in-flow column beside it is not covered.
             side === "left"
-              ? "left-[var(--project-rail-width,0px)] group-data-[collapsible=offcanvas]:left-[calc(var(--project-rail-width,0px)-var(--sidebar-width))]"
+              ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
             variant === "floating" || variant === "inset"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"

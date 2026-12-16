@@ -1,10 +1,12 @@
 import { useGT } from "gt-react-native";
+import { Platform } from "react-native";
 import {
   BASE_FONT_SIZE_STEP,
   MAX_BASE_FONT_SIZE,
   MIN_BASE_FONT_SIZE,
 } from "../../../../lib/appearancePreferences";
 import { SettingsSection } from "../../components/SettingsSection";
+import { SettingsSwitchRow } from "../../components/SettingsSwitchRow";
 import { useAppearancePreferences } from "../AppearancePreferencesProvider";
 import {
   AppearancePreviewSeparator,
@@ -14,7 +16,8 @@ import { FontSizeSliderRow } from "../components/FontSizeSliderRow";
 
 export function TextAppearanceSection() {
   const gt = useGT();
-  const { isReady, appearance, setBaseFontSize } = useAppearancePreferences();
+  const { isReady, appearance, setBaseFontSize, mathRenderingEnabled, setMathRenderingEnabled } =
+    useAppearancePreferences();
 
   return (
     <SettingsSection title={gt("Text", { $context: "settings section for text size" })}>
@@ -31,6 +34,14 @@ export function TextAppearanceSection() {
         value={appearance.baseFontSize}
         valueLabel={gt("{size} pt", { size: appearance.baseFontSize })}
       />
+      {Platform.OS === "ios" ? (
+        <SettingsSwitchRow
+          disabled={!isReady}
+          label={gt("Render math")}
+          onValueChange={setMathRenderingEnabled}
+          value={mathRenderingEnabled}
+        />
+      ) : null}
     </SettingsSection>
   );
 }

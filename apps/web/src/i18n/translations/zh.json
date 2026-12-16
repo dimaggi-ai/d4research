@@ -6733,7 +6733,6 @@
   "cfa4521f8239a22f": "在消息和 Markdown 预览中排版 LaTeX 公式，如 $x^2$ 或 \\[x^2\\]。输入框中仍可编辑 TeX 源码。",
   "14a7693909929fde": "重置数学公式渲染为默认值",
   "eeca51fe648d9317": "渲染数学公式",
-  "c12b85f99b9909fe": "Reset project group style to default",
   "cda243654f5bf0a7": "重置面板动画为默认值",
   "8e944f7583a727fd": "取消归档",
   "9e4e731164d1d283": "取消归档 {title}",

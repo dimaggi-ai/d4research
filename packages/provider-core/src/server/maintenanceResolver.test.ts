@@ -1900,12 +1900,12 @@ it.layer(
     const windows = makeProviderMaintenanceCapabilities({
       provider: driver("packageTool"),
       packageName: null,
-      updateExecutable: "C:\\Program Files\\Tool\\tool.exe",
+      updateExecutable: "C:\\Program Files O‚Neil‛s\\Tool\\tool.exe",
       updateArgs: ["update"],
       updateLockKey: "tool",
       platform: "win32",
     });
-    expect(windows.update?.command).toBe("& 'C:\\Program Files\\Tool\\tool.exe' update");
+    expect(windows.update?.command).toBe("& 'C:\\Program Files O‚‚Neil‛‛s\\Tool\\tool.exe' update");
   });
 
   it.effect.skipIf(windowsHost)("carries the native updater's environment into the action", () =>

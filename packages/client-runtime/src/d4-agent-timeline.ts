@@ -1,6 +1,7 @@
 import {
   D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   type D4AgentTranscriptEntry,
+  type D4AgentState,
   isD4OverviewSilentReply,
   type D4BrainContext,
   type EnvironmentId,
@@ -12,11 +13,27 @@ import {
 import { formatThreadLink } from "@d4research/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 
+export function niaTrackingNotices(state: Pick<D4AgentState, "brainContext" | "transcript">) {
+  return (state.transcript ?? [])
+    .filter(
+      (entry) =>
+        entry.role === "system" &&
+        entry.context === state.brainContext &&
+        /^(?:action-created|report|archived):/.test(entry.id),
+    )
+    .reverse();
+}
+
+export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
+  return row.item.type === "notification" && row.item.source.kind === "system";
+}
+
 // An Overview heartbeat turn shows only Nia's finished last reply, and nothing when that reply is
 // the silent marker: its prompt, its work and its earlier narration never reach the chat.
-export function withoutHeartbeatTrace(
-  items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+export function niaConversationItems(
+  rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
+  const items = rows.some(isNiaSystemRow) ? rows.filter((row) => !isNiaSystemRow(row)) : rows;
   const lastReply = new Map<string, TurnItemId | null>();
   for (const { item } of items)
     if (
@@ -39,80 +56,6 @@ export function withoutHeartbeatTrace(
         !isD4OverviewSilentReply(item.text)),
   );
 }
-
-export function appendNiaSystemNotices(
-  allItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
-  transcript: ReadonlyArray<D4AgentTranscriptEntry>,
-  environmentId: EnvironmentId,
-  threadId: ThreadId,
-  context: D4BrainContext,
-): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
-  const items = withoutHeartbeatTrace(allItems);
-  const ids = new Set(items.flatMap((row) => [row.item.id, row.sourceItemId]));
-  const notices = transcript.filter(
-    (entry) =>
-      entry.role === "system" &&
-      entry.context === context &&
-      /^(?:action-created|report|archived):/.test(entry.id),
-  );
-  let result: OrchestrationV2ProjectedTurnItem[] | undefined;
-  let nextPosition = items.reduce((next, row) => Math.max(next, row.position + 1), 0);
-  let nextOrdinal = items.reduce((next, row) => Math.max(next, row.item.ordinal + 1), 0);
-  for (const entry of notices) {
-    const id = TurnItemId.make(entry.id);
-    if (ids.has(id)) continue;
-    ids.add(id);
-    const at = DateTime.makeUnsafe(entry.createdAt);
-    const links = entry.links.flatMap((link) =>
-      link.threadId === null
-        ? []
-        : [formatThreadLink({ environmentId, threadId: link.threadId }, link.label)],
-    );
-    const detail = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
-    const summary = entry.text.split("\n")[0]?.trim() || entry.text;
-    result ??= [...items];
-    const row: OrchestrationV2ProjectedTurnItem = {
-      position: nextPosition++,
-      visibility: "synthetic",
-      sourceThreadId: threadId,
-      sourceItemId: id,
-      item: {
-        id,
-        threadId,
-        runId: null,
-        nodeId: null,
-        providerThreadId: null,
-        providerTurnId: null,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal: nextOrdinal++,
-        status: "completed",
-        title: summary,
-        startedAt: at,
-        completedAt: at,
-        updatedAt: at,
-        type: "notification",
-        source: { kind: "system" },
-        outcome: "completed",
-        summary,
-        detail,
-      },
-    };
-    // Keep committed ordering authoritative; only place supplemental notices by time.
-    const insertion = result.findIndex(
-      (existing) =>
-        DateTime.toEpochMillis(existing.item.startedAt ?? existing.item.updatedAt) >
-        DateTime.toEpochMillis(at),
-    );
-    if (insertion === -1) result.push(row);
-    else result.splice(insertion, 0, row);
-  }
-  return result ?? items;
-}
-
-// Older transcripts carry session bookkeeping posts; they are not messages for the user.
-const SESSION_NOTICE =
-  /^(New session\.|Resumed \S+ session\.|Context changed to \S+\. New session\.|Session size limit reached\. New \S+ session\.)$/;
 
 // Nia's state is refetched on a timer. Reusing a row whose entry did not change keeps the feed
 // caches, which key on row identity, from rebuilding the whole history on every refetch.
@@ -150,7 +93,6 @@ function earlierRow(
     completedAt: at,
     updatedAt: at,
   };
-  const summary = entry.text.split("\n")[0]?.trim() || entry.text;
   const row: OrchestrationV2ProjectedTurnItem = {
     position: 0,
     visibility: "synthetic",
@@ -169,24 +111,14 @@ function earlierRow(
             text,
             attachments: entry.attachments ?? [],
           }
-        : entry.role === "assistant"
-          ? {
-              ...base,
-              title: null,
-              type: "assistant_message",
-              messageId: MessageId.make(entry.id),
-              text,
-              streaming: false,
-            }
-          : {
-              ...base,
-              title: summary,
-              type: "notification",
-              source: { kind: "system" },
-              outcome: "completed",
-              summary,
-              detail: text,
-            },
+        : {
+            ...base,
+            title: null,
+            type: "assistant_message",
+            messageId: MessageId.make(entry.id),
+            text,
+            streaming: false,
+          },
   };
   if (earlierRows.size >= 2_000) earlierRows.clear();
   earlierRows.set(key, { signature, row });
@@ -218,7 +150,7 @@ export function prependNiaEarlierSessions(
       entry.text.trim() !== "" &&
       Date.parse(entry.createdAt) < threadCreatedAtMs &&
       !own.has(entry.id) &&
-      !(entry.role === "system" && SESSION_NOTICE.test(entry.text)),
+      entry.role !== "system",
   );
   return earlier.length === 0
     ? items

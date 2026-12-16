@@ -6719,7 +6719,6 @@
   "cfa4521f8239a22f": "Composer les formules LaTeX, comme $x^2$ ou \\[x^2\\], dans les messages et les aperçus Markdown. La zone de saisie garde la source TeX modifiable.",
   "14a7693909929fde": "Réinitialiser le rendu des mathématiques à la valeur par défaut",
   "eeca51fe648d9317": "Afficher les formules",
-  "c12b85f99b9909fe": "Reset project group style to default",
   "cda243654f5bf0a7": "Réinitialiser les animations des panneaux à la valeur par défaut",
   "8e944f7583a727fd": "Désarchiver",
   "9e4e731164d1d283": "Désarchiver {title}",

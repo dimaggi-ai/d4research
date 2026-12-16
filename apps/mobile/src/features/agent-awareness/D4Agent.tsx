@@ -1,4 +1,6 @@
+import { useGT } from "gt-react-native";
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
+import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -14,7 +16,6 @@ import {
   actionHeading,
   approveLabel,
   launchTag,
-  niaTrackingNotices,
 } from "./d4AgentPresentation";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
@@ -479,6 +480,7 @@ function AgentActionRecord({
   const { height: windowHeight } = useWindowDimensions();
   const config = useEnvironmentServerConfig(environmentId);
   const tag = launchTag(record.type);
+  const gt = useGT();
   const project = useProject(
     tag === null ? null : scopeProjectRef(environmentId, ProjectId.make(record.targetId)),
   );
@@ -509,6 +511,7 @@ function AgentActionRecord({
   const heading = actionHeading(record, project?.title);
   const fullText = detail.data ? actionFullText(detail.data.action) : null;
   const createdThreadId = record.threadId;
+  const launch = detail.data?.launch;
   const finalText = editedText ?? sendAction?.text ?? "";
   const launchAction =
     detail.data &&
@@ -551,9 +554,13 @@ function AgentActionRecord({
             <Text className={LABEL}>Pipeline · {launchAction.pipelineId}</Text>
           ) : null}
           <Text className={LABEL}>
-            Model · {formatModelSelectionLabel(config?.providers, launchAction.modelSelection)}
+            Model ·{" "}
+            {formatModelSelectionLabel(
+              config?.providers,
+              launch?.modelSelection ?? launchAction.modelSelection,
+            )}
           </Text>
-          {launchAction.modelSelection.options?.map((option) => (
+          {(launch?.modelSelection ?? launchAction.modelSelection).options?.map((option) => (
             <Text key={option.id} className={LABEL}>
               Task model option · {option.id}: {String(option.value)}
             </Text>
@@ -561,9 +568,32 @@ function AgentActionRecord({
           {"schedule" in launchAction ? (
             <Text className={LABEL}>Schedule · {actionScheduleLabel(launchAction.schedule)}</Text>
           ) : null}
-          <Text className={LABEL}>Final prompt</Text>
+          {launch ? (
+            <>
+              <Text selectable className={LABEL}>
+                {launch.workspace === "worktree"
+                  ? gt("Folder · {folder} (new worktree)", {
+                      folder: launch.workspaceRoot || gt("Project root"),
+                    })
+                  : gt("Folder · {folder}", { folder: launch.workspaceRoot || gt("Project root") })}
+              </Text>
+              <Text className={LABEL}>
+                {gt("Runtime · {runtime}", { runtime: launch.runtimeMode })}
+              </Text>
+              <Text className={LABEL}>
+                {launch.mode === "loop" ? gt("Loop") : gt("Single task")}
+              </Text>
+            </>
+          ) : null}
+          <Text className={LABEL}>
+            {launch
+              ? gt("Exact prompt")
+              : launchAction.type === "start"
+                ? gt("Prompt")
+                : gt("Request")}
+          </Text>
           <Text selectable className={BODY}>
-            {launchAction.text}
+            {launch?.prompt ?? launchAction.text}
           </Text>
         </View>
       ) : null}

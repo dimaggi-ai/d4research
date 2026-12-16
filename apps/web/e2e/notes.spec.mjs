@@ -43,6 +43,19 @@ export async function notesFlows({ page, context, app, screenshotDir }) {
     window.WebSocket = class extends Native {
       constructor(...args) {
         super(...args);
+        // A fixture request can start halfway through a split startup snapshot.
+        // Assemble frames from the first message on each socket.
+        let pending = "";
+        this.addEventListener("message", ({ data }) => {
+          if (typeof data !== "string") return;
+          if (data.startsWith("\u001e")) {
+            pending += data.slice(1);
+            return;
+          }
+          const frame = pending + data;
+          pending = "";
+          this.dispatchEvent(new CustomEvent("notes-frame", { detail: frame }));
+        });
         this.addEventListener("open", () => {
           window.__notesSocket = this;
         });
@@ -59,28 +72,21 @@ export async function notesFlows({ page, context, app, screenshotDir }) {
     const request = async (tag, payload) => {
       const id = nextId++;
       return new Promise((resolve, reject) => {
-        let pending = "";
         const receive = (event) => {
-          // The server splits large RPC frames when the client negotiates frameParts.
-          if (event.data.startsWith("\u001e")) {
-            pending += event.data.slice(1);
-            return;
-          }
-          const packet = JSON.parse(pending + event.data);
-          pending = "";
+          const packet = JSON.parse(event.detail);
           if (packet._tag !== "Exit" || Number(packet.requestId) !== id) return;
           deadline.removeEventListener("abort", onTimeout);
-          socket.removeEventListener("message", receive);
+          socket.removeEventListener("notes-frame", receive);
           if (packet.exit._tag === "Success") resolve();
           else reject(new Error(JSON.stringify(packet.exit)));
         };
         const deadline = AbortSignal.timeout(10_000);
         const onTimeout = () => {
-          socket.removeEventListener("message", receive);
+          socket.removeEventListener("notes-frame", receive);
           reject(new Error("Notes fixture RPC timeout"));
         };
         deadline.addEventListener("abort", onTimeout, { once: true });
-        socket.addEventListener("message", receive);
+        socket.addEventListener("notes-frame", receive);
         socket.send(JSON.stringify({ _tag: "Request", id, tag, headers: [], payload }));
       });
     };

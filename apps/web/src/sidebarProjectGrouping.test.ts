@@ -59,5 +59,6 @@ describe("resolveSidebarProjectScopeKey", () => {
       }),
     ).toBeNull();
     expect(resolveSidebarProjectScopeKey({ groups, key: "removed", settings })).toBe("removed");
+    expect(resolveSidebarProjectScopeKey({ groups, key: "rail-group:old", settings })).toBeNull();
   });
 });

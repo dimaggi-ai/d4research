@@ -2,7 +2,6 @@ import {
   resolveSidebarStageBackdropVariant,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
-import { ProjectRailGroupStylePicker } from "./ProjectRailGroupStylePicker";
 import { ChatCustomWidthControl } from "./ChatCustomWidthControl";
 import { cn } from "../../lib/utils";
 import type { CSSProperties } from "react";
@@ -11,7 +10,6 @@ import { msg, useGT, useMessages } from "gt-react";
 import {
   type ComposerActionStyle,
   DEFAULT_COMPOSER_ACTION_STYLE,
-  DEFAULT_PROJECT_RAIL_GROUP_STYLE,
   DEFAULT_COMPOSER_ORB_SEND_COLOR,
   DEFAULT_COMPOSER_ORB_STOP_COLOR,
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
@@ -662,28 +660,6 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
-      </SettingsSection>
-
-      <SettingsSection id="appearance-project-rail" title="Project rail">
-        <SettingsRow
-          {...searchableSetting("project-rail-group-style")}
-          description="How groups look in the project rail, in both the short and the named view."
-          resetAction={
-            settings.projectRailGroupStyle !== DEFAULT_PROJECT_RAIL_GROUP_STYLE ? (
-              <SettingResetButton
-                ariaLabel={gt("Reset project group style to default")}
-                onClick={() =>
-                  updateSettings({ projectRailGroupStyle: DEFAULT_PROJECT_RAIL_GROUP_STYLE })
-                }
-              />
-            ) : null
-          }
-        >
-          <ProjectRailGroupStylePicker
-            value={settings.projectRailGroupStyle}
-            onChange={(projectRailGroupStyle) => updateSettings({ projectRailGroupStyle })}
-          />
-        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection id="motion" title="Motion">

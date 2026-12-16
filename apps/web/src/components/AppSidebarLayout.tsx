@@ -45,14 +45,6 @@ import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import ThreadSidebar from "./Sidebar";
 
-import { ProjectRail } from "./sidebar/ProjectRail";
-import { useProjects } from "../state/entities";
-import {
-  resolveProjectRailWidth,
-  useProjectRailDragWidth,
-  useProjectRailLayout,
-  useProjectRailVisible,
-} from "./sidebar/projectRailVisibility";
 import { SidebarBrandWidthProbe } from "./sidebar/SidebarChrome";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
@@ -405,7 +397,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
     <div
       ref={appShellCommandsRef}
       className={cn(
-        "pointer-events-none fixed left-[calc(var(--workspace-controls-left)+var(--project-rail-width,0px))] top-[var(--workspace-fixed-controls-top)] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
+        "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-fixed-controls-top)] z-50 ml-px flex h-[var(--workspace-topbar-height)] items-center",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -455,11 +447,6 @@ export function AppSidebarLayout({
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
   const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
-  const [projectRailVisible] = useProjectRailVisible();
-  // The rail renders nothing without projects, so it must not reserve its width.
-  const hasProjects = useProjects().length > 0;
-  const [projectRailLayout] = useProjectRailLayout();
-  const projectRailDragWidth = useProjectRailDragWidth((state) => state.width);
   const isMobile = useIsMobile();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Synchronize CSS viewport variables with the mobile browser viewport.
   useEffect(() => {
@@ -492,29 +479,21 @@ export function AppSidebarLayout({
   ) as CSSProperties;
   const sidebarProviderStyle = {
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
-    "--project-rail-width":
-      projectRailVisible && hasProjects && !isMobile
-        ? `${resolveProjectRailWidth(projectRailLayout, projectRailDragWidth)}px`
-        : "0px",
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...windowControlsInsetStyle,
-    ...(isMacosDesktop && !isWindowFullscreen ? { "--project-rail-top-inset": "2.5rem" } : {}),
   } as CSSProperties;
 
   return (
     <PanelAnimationSuppressionProvider value={panelAnimationsSuppressed}>
       <SidebarProvider
         className="h-full! min-h-0!"
-        data-panel-animations={
-          routePanelAnimationsActive && projectRailDragWidth === null ? "true" : "false"
-        }
+        data-panel-animations={routePanelAnimationsActive ? "true" : "false"}
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
         {showSidebar ? (
           <>
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
-            <ProjectRail />
             <Sidebar
               side="left"
               collapsible="offcanvas"

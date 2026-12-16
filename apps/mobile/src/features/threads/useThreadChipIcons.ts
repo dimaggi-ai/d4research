@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import {
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
-} from "@t3tools/client-runtime/state/home-project-scopes";
-import type { ComposerContextRecord, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import type { FaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
-import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+} from "@d4research/client-runtime/state/home-project-scopes";
+import type { ComposerContextRecord, EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import type { FaviconColorScheme } from "@d4research/shared/projectFaviconColorScheme";
+import { parseThreadLinkHref } from "@d4research/shared/threadLinks";
 import * as Equal from "effect/Equal";
 import { AsyncResult, Atom } from "effect/reactivity";
 

@@ -12,7 +12,7 @@ import {
   type ProjectId,
   type ProjectReadFileResult as ProjectReadFileResultType,
   type ScopedProjectRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { expect } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";

@@ -41,7 +41,7 @@ export interface SqliteClientConfig {
 
 // SqlClient masks transaction acquisition, so readOnly carries the caller's interruption policy.
 const ReadOnly = Context.Reference<typeof Effect.interruptible | undefined>(
-  "@t3tools/shared/nodeSqliteClient/ReadOnly",
+  "@d4research/shared/nodeSqliteClient/ReadOnly",
   { defaultValue: () => undefined },
 );
 
@@ -103,7 +103,7 @@ const TransactionAcquire = Context.Reference<
       restore: typeof Effect.interruptible | undefined;
     }
   | undefined
->("@t3tools/shared/nodeSqliteClient/TransactionAcquire", { defaultValue: () => undefined });
+>("@d4research/shared/nodeSqliteClient/TransactionAcquire", { defaultValue: () => undefined });
 
 export class UnsupportedNodeSqliteVersionError extends Schema.TaggedError<UnsupportedNodeSqliteVersionError>()(
   "UnsupportedNodeSqliteVersionError",
@@ -343,7 +343,7 @@ parentPort.on("message", (request) => {
 `;
 
 const workerClients = new WeakSet<Client.SqlClient>();
-const AtomicWrite = Context.Reference<boolean>("@t3tools/shared/nodeSqliteClient/AtomicWrite", {
+const AtomicWrite = Context.Reference<boolean>("@d4research/shared/nodeSqliteClient/AtomicWrite", {
   defaultValue: () => false,
 });
 

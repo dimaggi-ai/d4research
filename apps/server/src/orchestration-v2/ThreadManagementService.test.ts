@@ -14,9 +14,9 @@ import {
   ProviderTurnId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+} from "@d4research/contracts";
+import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import { AgentScope } from "@d4research/shared/AgentScope";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -236,7 +236,7 @@ it.effect.each([
         Effect.fail(
           new WorktreeRecreateError({
             worktreePath: "/worktrees/gone",
-            branch: "t3/gone",
+            branch: "d4research/gone",
             cause: new Error("branch_checked_out_in_worktree"),
           }),
         ),
@@ -257,7 +257,7 @@ it.effect.each([
       modelSelection,
       runtimeMode: "full-access",
       interactionMode: "default",
-      branch: "t3/gone",
+      branch: "d4research/gone",
       worktreePath: "/worktrees/gone",
       createdBy: "user",
       creationSource: "web",

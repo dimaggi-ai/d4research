@@ -1,4 +1,4 @@
-import { isIndefiniteSnooze, snoozeWakeLabel } from "@t3tools/client-runtime/state/thread-settled";
+import { isIndefiniteSnooze, snoozeWakeLabel } from "@d4research/client-runtime/state/thread-settled";
 import { useGT, useMessages } from "gt-react";
 import { AlarmClockIcon, CheckCircle2Icon } from "lucide-react";
 import type { ReactNode } from "react";

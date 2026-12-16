@@ -3,7 +3,7 @@ import {
   type HostPressure,
   HostPressureKind,
   hostPressureWarningKinds,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 

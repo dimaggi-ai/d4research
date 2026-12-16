@@ -228,7 +228,7 @@ describe("scoreThreadSearch", () => {
       rankTitles("t3 connect", [
         thread("Diagnose Connect provisioning failures", {
           ...busy,
-          branch: "t3/diagnose-connect",
+          branch: "d4research/diagnose-connect",
           projectTitle: "t3code",
         }),
         thread("T3 Connect Tunnel Lifecycle Review", { projectTitle: "t3code" }),
@@ -244,7 +244,7 @@ describe("scoreThreadSearch", () => {
 
   it("matches pull request numbers, branches, and projects with every token somewhere", () => {
     const subject = thread("Trim model lists", {
-      branch: "t3/trim-mcp-models",
+      branch: "d4research/trim-mcp-models",
       projectTitle: "t3code",
       pullRequests: [{ number: 22889, title: "Smaller MCP payloads" }],
     });
@@ -372,7 +372,7 @@ describe("scoreThreadSearch beyond Latin text and titles", () => {
     // A query folded elsewhere may hold stray spaces.
     expect(scoreThreadSearch('" lag"', thread("Fix sidebar lag"), NOW)).not.toBeNull();
     const subject = thread("Trim model lists", {
-      branch: "t3/cleanup-payloads",
+      branch: "d4research/cleanup-payloads",
       pullRequests: [{ number: 22889, title: "Smaller MCP payloads" }],
     });
     expect(
@@ -384,7 +384,7 @@ describe("scoreThreadSearch beyond Latin text and titles", () => {
     });
     expect(scoreThreadSearch(foldSearchQuery('"payloads mcp"'), subject, NOW)).toBeNull();
     // A branch or pull request pasted in quotes still finds its thread.
-    for (const query of ['"t3/cleanup-payloads"', '"#22889"', '"pr 22889"']) {
+    for (const query of ['"d4research/cleanup-payloads"', '"#22889"', '"pr 22889"']) {
       expect(scoreThreadSearch(foldSearchQuery(query), subject, NOW), query).not.toBeNull();
     }
     expect(scoreSearchTerms(foldSearchQuery('"pull requests"'), ["Open pull requests"])).not.toBe(

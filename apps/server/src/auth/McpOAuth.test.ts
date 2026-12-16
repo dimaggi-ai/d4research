@@ -5,7 +5,7 @@ import {
   type AuthCreatePairingCredentialInput,
   EnvironmentHttpApi,
   MCP_PEER_LINK_SOFTWARE_ID,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

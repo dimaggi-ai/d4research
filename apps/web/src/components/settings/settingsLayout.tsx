@@ -1,11 +1,11 @@
 import { SettingsGroup } from "./SettingsGroup";
 import { textDirection } from "../../textDirection";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
 import { InfoIcon, Undo2Icon } from "lucide-react";
-import { isManagedSettingPath, type ServerSettings } from "@t3tools/contracts";
+import { isManagedSettingPath, type ServerSettings } from "@d4research/contracts";
 import { useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {

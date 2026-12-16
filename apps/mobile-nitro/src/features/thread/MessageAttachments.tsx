@@ -1,8 +1,8 @@
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import type { ChatAttachment, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import { imageMimeType } from "@t3tools/shared/image";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { videoMimeType } from "@t3tools/shared/video";
+import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
+import type { ChatAttachment, EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import { imageMimeType } from "@d4research/shared/image";
+import { voiceMessageDuration } from "@d4research/shared/speech";
+import { videoMimeType } from "@d4research/shared/video";
 import { msg } from "gt-i18n";
 import { useEffect, useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

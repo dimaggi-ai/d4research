@@ -1,5 +1,5 @@
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { DevicePlatform, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
+import type { DevicePlatform, ScopedThreadRef, ThreadId } from "@d4research/contracts";
 import { create } from "zustand";
 
 export interface PreviewMiniPlayerPosition {

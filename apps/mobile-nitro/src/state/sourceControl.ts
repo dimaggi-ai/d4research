@@ -1,5 +1,5 @@
-import { createIssueTrackerEnvironmentAtoms } from "@t3tools/client-runtime/state/issue-trackers";
-import { createSourceControlEnvironmentAtoms } from "@t3tools/client-runtime/state/source-control";
+import { createIssueTrackerEnvironmentAtoms } from "@d4research/client-runtime/state/issue-trackers";
+import { createSourceControlEnvironmentAtoms } from "@d4research/client-runtime/state/source-control";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 

@@ -1,31 +1,31 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { formatMessageTimestamp } from "@t3tools/shared/messageTimestamp";
-import { commandNotificationLabel } from "@t3tools/shared/toolActivity";
-import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
+} from "@d4research/client-runtime/state/runtime";
+import { voiceMessageDuration } from "@d4research/shared/speech";
+import { formatMessageTimestamp } from "@d4research/shared/messageTimestamp";
+import { commandNotificationLabel } from "@d4research/shared/toolActivity";
+import { notificationChildThreadId } from "@d4research/client-runtime/state/thread-execution";
 import {
   type SubagentThreadTarget,
   subagentThreadTarget,
-} from "@t3tools/client-runtime/state/thread-subagents";
+} from "@d4research/client-runtime/state/thread-subagents";
 import {
   resolveUserMessageFileCards,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
   withoutVoiceReferences,
-} from "@t3tools/client-runtime/user-message";
+} from "@d4research/client-runtime/user-message";
 import {
   isJsonToolText,
   threadReadTarget,
   toolCallLines,
   turnItemDetailRevision,
   turnItemOutputText,
-} from "@t3tools/client-runtime/work-log/item-detail";
+} from "@d4research/client-runtime/work-log/item-detail";
 import {
   formatItemFullDetail,
   formatLiveThoughtPreview,
@@ -35,16 +35,16 @@ import {
   type ThreadFeedEntry,
   type WorkRowCopyRequest,
   workEntryRowLabel,
-} from "@t3tools/client-runtime/work-log/thread-feed";
+} from "@d4research/client-runtime/work-log/thread-feed";
 import {
   getQuestionAnswerHistory,
   userInputRequestQuestions,
-} from "@t3tools/client-runtime/work-log/user-input";
+} from "@d4research/client-runtime/work-log/user-input";
 import {
   resolveWorkEntryToolPresentation,
   type ToolGroupSummaryKind,
   toolGroupAction,
-} from "@t3tools/client-runtime/work-log/presentation";
+} from "@d4research/client-runtime/work-log/presentation";
 import {
   type AssistantCitation,
   type ChatAttachment,
@@ -57,19 +57,19 @@ import {
   type RunId,
   type ScopedThreadRef,
   type ThreadGuestMessage,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   assistantCitationLabel,
   assistantCitationsToPlainText,
   collectAssistantCitations,
-} from "@t3tools/shared/assistantCitations";
+} from "@d4research/shared/assistantCitations";
 import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
-import { hostedThreadLink } from "@t3tools/shared/threadLinks";
+} from "@d4research/shared/composerContextReferences";
+import { formatDuration } from "@d4research/shared/orchestrationTimingCopy";
+import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@d4research/shared/proposedPlanText";
+import { hostedThreadLink } from "@d4research/shared/threadLinks";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-i18n";
 import { createContext, memo, useContext, useEffect, useRef, useState } from "react";

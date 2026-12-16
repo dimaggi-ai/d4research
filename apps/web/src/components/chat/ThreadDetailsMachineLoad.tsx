@@ -4,7 +4,7 @@ import {
   type HostPressureLevel,
   type HostResourcesSnapshot,
   worstHostPressureLevel,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useGT, plural, part } from "gt-react";
 import { use, useState, useSyncExternalStore } from "react";

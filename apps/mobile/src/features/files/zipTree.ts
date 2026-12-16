@@ -1,4 +1,4 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@d4research/shared/path";
 import { mSource, msg, plural, part as gtPart } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

@@ -8,16 +8,16 @@ import type {
   HostPressureLevel,
   HostPressureSevereSince,
   HostResourcesSnapshot,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   CALM_HOST_PRESSURE,
   HOST_PRESSURE_KINDS,
   hostPressureRanking,
   ThreadId,
-} from "@t3tools/contracts";
-import * as AgentScope from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+} from "@d4research/contracts";
+import * as AgentScope from "@d4research/shared/AgentScope";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { windowsPowerShellPath } from "@d4research/shared/windowsSystem";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -48,7 +48,7 @@ export class HostResources extends Context.Service<
     /** The latest pressure, sampling once when nobody listens. */
     readonly readPressure: Effect.Effect<HostPressure>;
   }
->()("t3/resourceTelemetry/HostResources") {}
+>()("d4research/resourceTelemetry/HostResources") {}
 
 interface HostCpuSample {
   readonly times: {
@@ -74,7 +74,7 @@ export const HostSystemProbes = Context.Reference<{
   readonly freemem: () => number;
   readonly loadavg: () => ReadonlyArray<number>;
   readonly availableParallelism: () => number;
-}>("t3/resourceTelemetry/HostResources/HostSystemProbes", {
+}>("d4research/resourceTelemetry/HostResources/HostSystemProbes", {
   defaultValue: () => ({
     statfs: (path) => NodeFSP.statfs(path),
     realpath: (path) => NodeFSP.realpath(path),

@@ -1,5 +1,5 @@
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
-import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
+import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@d4research/contracts";
+import { normalizeThreadSearchQuery } from "@d4research/shared/String";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import {

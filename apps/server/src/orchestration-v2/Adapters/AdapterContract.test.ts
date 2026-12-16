@@ -3,16 +3,16 @@ import {
   CodexSettings,
   ProviderDriverKind,
   ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   AcpProviderCapabilities,
   makeAcpAdapter,
   type AcpAdapterFlavor,
-} from "@t3tools/provider-acp/server/adapter";
-import { AcpScript, makeAcpContractDriver } from "@t3tools/provider-acp/testing";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as AdapterContract from "@t3tools/provider-testing/adapterContract";
-import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
+} from "@d4research/provider-acp/server/adapter";
+import { AcpScript, makeAcpContractDriver } from "@d4research/provider-acp/testing";
+import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
+import * as AdapterContract from "@d4research/provider-testing/adapterContract";
+import { resolveSelfInvocation } from "@d4research/shared/nodeRuntime";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -8,8 +8,8 @@ import {
   HomeWidgetId,
   type HomeWidgetListResult,
   type ThreadId,
-} from "@t3tools/contracts";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+} from "@d4research/contracts";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -42,7 +42,7 @@ export class HomeWidgetService extends Context.Service<
       input: HomeWidgetApplyEditsInput,
     ) => Effect.Effect<HomeWidgetApplyEditsResult, HomeWidgetError>;
   }
->()("t3/homeWidgets/HomeWidgetService") {}
+>()("d4research/homeWidgets/HomeWidgetService") {}
 
 const Row = Schema.Struct({
   id: HomeWidgetId,

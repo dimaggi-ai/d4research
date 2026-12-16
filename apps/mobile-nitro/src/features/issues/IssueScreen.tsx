@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
-import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
+import { createIssueCommentPager } from "@d4research/client-runtime/state/issues";
+import { executeAtomQuery, runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import type {
   IssueActor,
   IssueComment,
@@ -10,7 +10,7 @@ import type {
   IssueEventReference,
   IssueReaction,
   IssueState,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg, plural, part } from "gt-i18n";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";

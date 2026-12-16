@@ -1,4 +1,4 @@
-import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import { threadSearchMatchKey } from "@d4research/client-runtime/state/thread-search";
 import {
   areAllVisibleThreadsSelected,
   beginThreadSelectionDelete,
@@ -12,11 +12,11 @@ import {
   threadSelectionKey,
   toggleSelectAllThreads,
   toggleThreadSelection,
-} from "@t3tools/client-runtime/state/thread-selection";
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+} from "@d4research/client-runtime/state/thread-selection";
+import { presentThreadShell } from "@d4research/client-runtime/state/models";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
+import { planPinnedReorder } from "@d4research/client-runtime/state/thread-sort";
 import {
   createPendingThreadOrder,
   createThreadMovePlanner,
@@ -25,7 +25,7 @@ import {
   reconcilePendingThreadOrder,
   type PendingThreadOrder,
 } from "./threadOrder";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import {
   CommandId,
   EnvironmentId,
@@ -35,7 +35,7 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import type { MenuAction } from "@react-native-menu/menu";
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";

@@ -6,8 +6,8 @@ import {
   type ProviderInstanceId,
   type ResolvedMcpServer,
   type ThreadId,
-} from "@t3tools/contracts";
-import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
+} from "@d4research/contracts";
+import type { McpProviderSessionTools } from "@d4research/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -98,7 +98,7 @@ export class McpGateway extends Context.Service<
     /** Threads whose current route offers this server, routed through T3 or not yet. */
     readonly threadsOffering: (name: string) => Effect.Effect<ReadonlyArray<ThreadId>>;
   }
->()("t3/mcp/McpGateway") {}
+>()("d4research/mcp/McpGateway") {}
 
 const asUpstream = (server: ResolvedMcpServer): McpGatewayUpstream | undefined =>
   server.transport.type === "http" && parseCredentialDestination(server.transport.url) !== undefined

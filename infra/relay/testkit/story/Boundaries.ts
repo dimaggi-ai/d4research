@@ -2,15 +2,15 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type * as Cloudflare from "@alchemy.run/cloudflare";
-import type { RelayT3ChatLink } from "@t3tools/contracts/relay";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import type { RelayT3ChatLink } from "@d4research/contracts/relay";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import {
   RELAY_HEALTH_REQUEST_TYP,
   RELAY_HEALTH_RESPONSE_TYP,
   RELAY_MINT_REQUEST_TYP,
   RELAY_MINT_RESPONSE_TYP,
   verifyRelayJwt,
-} from "@t3tools/shared/relayJwt";
+} from "@d4research/shared/relayJwt";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -879,7 +879,7 @@ export const makeRelayTestContext = Effect.fn("RelayStory.makeContext")(function
       teamId: "TESTTEAM12",
       keyId: "TESTKEY123",
       privateKey: Redacted.make(keys.apnsPrivateKey),
-      bundleId: "com.t3tools.t3code.dev",
+      bundleId: "ai.dimaggi.d4research.dev",
       environment: "sandbox",
     },
     fcmServiceAccount: Redacted.make(keys.fcmServiceAccountJson),

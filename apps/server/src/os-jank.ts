@@ -1,4 +1,4 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
   extractEnvironmentValues,
@@ -13,7 +13,7 @@ import {
   setWindowsPath,
   WindowsPathRegistry,
   WindowsShellEnvironment,
-} from "@t3tools/shared/shell";
+} from "@d4research/shared/shell";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -56,7 +56,7 @@ const SLOW_LOGIN_SHELL_TIMEOUT_MS = 20_000;
 type PosixShellProbeExecFile = NonNullable<Parameters<typeof readEnvironmentFromLoginShell>[2]>;
 
 export const PosixShellProbeExecFile = Context.Reference<PosixShellProbeExecFile>(
-  "t3/os-jank/PosixShellProbeExecFile",
+  "d4research/os-jank/PosixShellProbeExecFile",
   {
     defaultValue: () => NodeChildProcess.execFileSync,
   },

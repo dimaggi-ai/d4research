@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { ThreadId, type OrchestrationV2ServerCommand } from "@t3tools/contracts";
-import * as Quiescence from "@t3tools/shared/Quiescence";
+import { ThreadId, type OrchestrationV2ServerCommand } from "@d4research/contracts";
+import * as Quiescence from "@d4research/shared/Quiescence";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -79,12 +79,12 @@ it.effect(
         const sink = yield* EventSink.EventSinkV2;
         const seeded = [
           makeThread(ThreadId.make("generated"), now, {
-            branch: "t3/unify-converter-branches",
+            branch: "d4research/unify-converter-branches",
             worktreePath: "/worktree",
             updatedAt: DateTime.add(now, { minutes: 1 }),
           }),
           makeThread(ThreadId.make("shared"), now, {
-            branch: "t3/bfc349ae",
+            branch: "d4research/bfc349ae",
             worktreePath: "/link/worktree",
           }),
           makeThread(ThreadId.make("current"), now, {
@@ -100,7 +100,7 @@ it.effect(
             worktreePath: "/other",
           }),
           makeThread(ThreadId.make("archived"), now, {
-            branch: "t3/bfc349ae",
+            branch: "d4research/bfc349ae",
             worktreePath: "/worktree",
             archivedAt: now,
           }),
@@ -112,7 +112,7 @@ it.effect(
         yield* Layer.build(
           WorktreeBranchSync.layerWith({
             currentBranch: () => Effect.succeed("union"),
-            branchChanges: Stream.fromIterable([null, "t3/bfc349ae", "union"]).pipe(
+            branchChanges: Stream.fromIterable([null, "d4research/bfc349ae", "union"]).pipe(
               Stream.map((refName) => ({ cwd: "/worktree", refName })),
               Stream.ensuring(Deferred.succeed(reconciled, undefined)),
             ),
@@ -132,9 +132,9 @@ it.effect(
             ];
           }),
           [
-            ["shared", "union", "t3/bfc349ae", "/link/worktree"],
-            ["generated", "union", "t3/unify-converter-branches", "/worktree"],
-            ["archived", "union", "t3/bfc349ae", "/worktree"],
+            ["shared", "union", "d4research/bfc349ae", "/link/worktree"],
+            ["generated", "union", "d4research/unify-converter-branches", "/worktree"],
+            ["archived", "union", "d4research/bfc349ae", "/worktree"],
           ],
         );
       }).pipe(Effect.provide(layer));

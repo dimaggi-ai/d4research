@@ -16,7 +16,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -930,8 +930,8 @@ it.live("a worktree thread is held to its own task folder's repositories", () =>
       const taskRoot = path.join(root, "task");
       const taskApp = path.join(taskRoot, "app");
       const taskLib = path.join(taskRoot, "lib");
-      yield* git(laptopRepo, ["worktree", "add", "--quiet", "-b", "t3/task", taskApp]);
-      yield* git(laptopLib, ["worktree", "add", "--quiet", "-b", "t3/task", taskLib]);
+      yield* git(laptopRepo, ["worktree", "add", "--quiet", "-b", "d4research/task", taskApp]);
+      yield* git(laptopLib, ["worktree", "add", "--quiet", "-b", "d4research/task", taskLib]);
       const taskFolder: TaskFolder = {
         root: taskRoot,
         projectId: ProjectId.make("project:laptop"),

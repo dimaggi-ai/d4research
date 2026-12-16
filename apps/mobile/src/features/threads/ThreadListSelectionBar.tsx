@@ -1,6 +1,6 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
+import type { SnoozePreset } from "@d4research/client-runtime/state/thread-settled";
 import {
   areAllVisibleThreadsSelected,
   beginThreadSelectionDelete,
@@ -14,9 +14,9 @@ import {
   toggleThreadSelection,
   type BulkThreadActionsPlan,
   type ThreadSelectionState,
-} from "@t3tools/client-runtime/state/thread-selection";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+} from "@d4research/client-runtime/state/thread-selection";
+import type { EnvironmentId } from "@d4research/contracts";
+import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 import * as Haptics from "expo-haptics";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";

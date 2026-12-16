@@ -2,7 +2,7 @@
 
 A trial port of the mobile client to [Nitro UI](https://github.com/margelo/nitro-ui) `0.6.1`, Margelo's
 Hermes renderer with UIKit/AndroidX hosts. React Native is not involved. The app reuses
-`@t3tools/client-runtime` unchanged. Only the host layers in `src/platform`, `src/connection` and
+`@d4research/client-runtime` unchanged. Only the host layers in `src/platform`, `src/connection` and
 `src/cloud` are Nitro-specific.
 
 Scope: pair by link or sign in to T3 Connect; a cross-environment thread list; a thread view with

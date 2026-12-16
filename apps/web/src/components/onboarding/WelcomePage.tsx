@@ -8,14 +8,14 @@ import type {
   ScopedProjectRef,
   ServerConfig,
   ServerProvider,
-} from "@t3tools/contracts";
-import { vendorCliInstallCommand } from "@t3tools/shared/vendorCliInstall";
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@d4research/contracts";
+import { vendorCliInstallCommand } from "@d4research/shared/vendorCliInstall";
+import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
+import { resolveProviderInstanceDisplayName as agentName } from "@d4research/client-runtime/state/provider-instance-display";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import {
   AgentSessionSource,
   AuthProvidersManageScope,
@@ -28,7 +28,7 @@ import {
   ProviderDriverKind,
   ThreadId,
   withProviderUsageAccess,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import {

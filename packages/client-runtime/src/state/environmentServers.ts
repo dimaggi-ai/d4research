@@ -10,8 +10,8 @@ import {
   type ServerSelfUpdateOutcome,
   type ServerProviderWorkspaceSnapshot,
   WS_METHODS,
-} from "@t3tools/contracts";
-import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
+} from "@d4research/contracts";
+import { KEYBINDINGS_DEFAULTS_DIGEST } from "@d4research/shared/keybindings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -619,7 +619,7 @@ export class EnvironmentServers extends Context.Service<
       reply: ProviderRefreshReply,
     ) => Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/state/environmentServers") {}
+>()("@d4research/client-runtime/state/environmentServers") {}
 
 // Matches the idle TTL the config and welcome atoms had.
 const IDLE_TIME_TO_LIVE = "5 minutes";

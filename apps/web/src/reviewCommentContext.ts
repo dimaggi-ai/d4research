@@ -1,19 +1,19 @@
 import type { FileDiffMetadata, SelectedLineRange, SelectionSide } from "@pierre/diffs";
-import { PullRequestContextMetadata, type PullRequestReviewPosition } from "@t3tools/contracts";
+import { PullRequestContextMetadata, type PullRequestReviewPosition } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
-import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
+import { quoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import {
   type DiffExcerptLine,
   diffChangeMarker,
   findDiffExcerpt,
   formatDiffExcerpt,
-} from "@t3tools/shared/diffExcerpt";
+} from "@d4research/shared/diffExcerpt";
 import {
   FILE_COMMENT_SECTION_TITLE,
   inferReviewCommentFenceLanguage,
   isFileReviewSectionId,
   resolveReviewCommentSectionTitle,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@d4research/shared/reviewCommentFormat";
 
 import { isLineInFileDiff } from "./components/pullRequest/pullRequestDiff.logic";
 

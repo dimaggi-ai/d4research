@@ -1,14 +1,14 @@
 import {
   applyCommandOutputFrame,
   EMPTY_COMMAND_OUTPUT,
-} from "@t3tools/client-runtime/state/command-output";
+} from "@d4research/client-runtime/state/command-output";
 import {
   GUEST_COMMAND_OUTPUT_ROUTE,
   GUEST_ITEM_ROUTE,
   GUEST_SHARE_PARAM,
   OrchestrationV2CommandOutputFrame,
   OrchestrationV2GetTurnItemResult,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -18,7 +18,7 @@ import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
-import { MarkedText, translatableMessage } from "@t3tools/client-runtime/errors";
+import { MarkedText, translatableMessage } from "@d4research/client-runtime/errors";
 
 import type { TurnItemSource } from "../chat/timelineRowContext";
 

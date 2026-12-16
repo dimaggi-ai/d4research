@@ -1,5 +1,5 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@d4research/shared/path";
 import { ArrowDownUpIcon, LanguagesIcon, SearchIcon } from "lucide-react";
 import { T, useGT, useLocale } from "gt-react";
 import { useState } from "react";

@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@d4research/contracts";
 
 // OpenCode has no turn object; correlate by initiating user message and settle on session idle.
 export const OpenCodeProviderCapabilities = {

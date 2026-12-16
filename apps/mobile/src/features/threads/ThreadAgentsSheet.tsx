@@ -1,6 +1,6 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import {
   deriveThreadSubagentsOverview,
   hasAnyThreadSubagents,
@@ -8,8 +8,8 @@ import {
   type SubagentThreadTarget,
   type ThreadSubagentOverviewRow,
   type ThreadTurnSubagents,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import type { SubagentWorkflowGroup } from "@t3tools/client-runtime/state/subagentRuntime";
+} from "@d4research/client-runtime/state/thread-subagents";
+import type { SubagentWorkflowGroup } from "@d4research/client-runtime/state/subagentRuntime";
 import {
   isOrchestrationV2WorkActive,
   type EnvironmentId,
@@ -19,9 +19,9 @@ import {
   type OrchestrationV2ThreadShell,
   type ProjectId,
   type ThreadId,
-} from "@t3tools/contracts";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestrationTimingCopy";
+} from "@d4research/contracts";
+import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
+import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";

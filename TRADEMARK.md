@@ -31,7 +31,7 @@ The only official T3 Code websites and distributions are:
 - Websites: [t3.codes](https://t3.codes) and [app.t3.codes](https://app.t3.codes)
 - Source repository and releases: [github.com/pingdotgg/t3code](https://github.com/pingdotgg/t3code)
 - CLI package: [`t3` on npm](https://www.npmjs.com/package/t3)
-- Mobile apps: [iOS App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) and [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code)
+- Mobile apps: [iOS App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) and [Google Play](https://play.google.com/store/apps/details?id=ai.dimaggi.d4research)
 
 ## Contact
 

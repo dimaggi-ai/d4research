@@ -1,30 +1,30 @@
 import { useAtomValue } from "@effect/atom-react";
 import { textDirection } from "~/textDirection";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import {
   sideThreadComposer,
   sideThreadKindOf,
   type SideThreadOpenIntent,
-} from "@t3tools/client-runtime/side-thread";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+} from "@d4research/client-runtime/side-thread";
+import { threadKey } from "@d4research/client-runtime/state/entities";
 import {
   formatSubagentDisplayTitle,
   resolveSubagentMetadata,
   subagentCardDetail,
   subagentDetailPreview,
   summarizeSubagentStatuses,
-} from "@t3tools/client-runtime/state/subagent-display";
+} from "@d4research/client-runtime/state/subagent-display";
 import {
   isTerminalSubagentStatus,
   promptTitle,
   workflowMemberModelSelection,
   type RuntimeSubagent,
-} from "@t3tools/client-runtime/state/subagentRuntime";
+} from "@d4research/client-runtime/state/subagentRuntime";
 import {
   deriveThreadSubagentsOverview,
   type ThreadSubagentOverviewRow,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
+} from "@d4research/client-runtime/state/thread-subagents";
+import { subagentRequest, threadFamilyRead } from "@d4research/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
   type OrchestrationV2Subagent,
@@ -32,8 +32,8 @@ import {
   type ScopedThreadRef,
   type ServerProvider,
   type ThreadId,
-} from "@t3tools/contracts";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
+} from "@d4research/contracts";
+import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";

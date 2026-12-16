@@ -3,18 +3,18 @@ import {
   makeQueuedRunEditStore,
   makeQueuedRunsAtom,
   resolveQueuedEditExit,
-} from "@t3tools/client-runtime/queued-run-edit";
-import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/queued-run-edit";
+import { resumeThread } from "@d4research/client-runtime/state/resume-thread";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
+import { threadRuntimeIsActive } from "@d4research/client-runtime/state/shell";
 import {
   canResumeThread,
   deriveResumableRunId,
   deriveThreadRuntime,
   deriveThreadStructureRuntime,
   threadRuntimeHasInterruptibleRun,
-} from "@t3tools/client-runtime/state/thread-execution";
-import { runStopRequested } from "@t3tools/client-runtime/state/thread-workflows";
+} from "@d4research/client-runtime/state/thread-execution";
+import { runStopRequested } from "@d4research/client-runtime/state/thread-workflows";
 import {
   type ChatAttachment,
   type ComposerContextRecord,
@@ -25,9 +25,9 @@ import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type RunId,
   type ThreadId,
-} from "@t3tools/contracts";
-import { restoreAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
-import { trimMessageText } from "@t3tools/shared/model";
+} from "@d4research/contracts";
+import { restoreAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
+import { trimMessageText } from "@d4research/shared/model";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 

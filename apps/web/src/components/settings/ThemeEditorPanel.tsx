@@ -1,5 +1,5 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { foldSearchText } from "@t3tools/shared/path";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { foldSearchText } from "@d4research/shared/path";
 import {
   MousePointer2Icon,
   PaintbrushIcon,

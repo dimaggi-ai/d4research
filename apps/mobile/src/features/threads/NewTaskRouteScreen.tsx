@@ -1,5 +1,5 @@
 import { isDraftThreadRoute } from "./thread-route-state";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
@@ -16,13 +16,13 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   groupIconFallbacks,
   pickableProjectGroups,
-} from "@t3tools/client-runtime/state/project-grouping";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+} from "@d4research/client-runtime/state/project-grouping";
+import { isScratchProject } from "@d4research/client-runtime/state/projects";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

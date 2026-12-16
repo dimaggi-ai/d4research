@@ -145,7 +145,7 @@ class T3NativeControlsModule : Module() {
   }
 }
 
-private const val EXTRA_LAUNCH_INTENT_CONSUMED = "com.t3tools.t3code.LAUNCH_INTENT_CONSUMED"
+private const val EXTRA_LAUNCH_INTENT_CONSUMED = "ai.dimaggi.d4research.LAUNCH_INTENT_CONSUMED"
 
 internal fun isConsumableLaunchIntent(
   action: String?,

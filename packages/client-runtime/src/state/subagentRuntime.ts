@@ -9,9 +9,9 @@ import type {
   OrchestrationV2TurnItem,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
-import { isOrchestrationV2WorkActive, isProviderNativeSubagentThread } from "@t3tools/contracts";
-import { graphemeCutIndex } from "@t3tools/shared/String";
+} from "@d4research/contracts";
+import { isOrchestrationV2WorkActive, isProviderNativeSubagentThread } from "@d4research/contracts";
+import { graphemeCutIndex } from "@d4research/shared/String";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 

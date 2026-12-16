@@ -1,6 +1,6 @@
-import type { RunId, ScopedThreadRef, ThreadLinkedPullRequest } from "@t3tools/contracts";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
+import type { RunId, ScopedThreadRef, ThreadLinkedPullRequest } from "@d4research/contracts";
+import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
+import { sideThreadComposer, sideThreadKindOf } from "@d4research/client-runtime/side-thread";
 import { useEffect, useRef } from "react";
 import { useDiffPanelStore } from "../diffPanelStore";
 import {

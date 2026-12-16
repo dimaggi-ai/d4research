@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createEnvironmentShellSummaryAtom } from "@t3tools/client-runtime/state/shell";
+import { createEnvironmentShellSummaryAtom } from "@d4research/client-runtime/state/shell";
 import { Atom } from "effect/reactivity";
 
 import { environmentShell } from "./shell";

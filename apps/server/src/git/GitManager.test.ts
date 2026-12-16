@@ -3,7 +3,7 @@ import {
   type PullRequestDetail,
   type PullRequestSummary,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 // oxlint-disable effecttsgo/node-builtin-import -- builds real git repositories on disk with synchronous writes and git child processes
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -34,7 +34,7 @@ import type {
   GitPreparePullRequestThreadInput,
   ModelSelection,
   ServerProvider,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -50,13 +50,13 @@ import {
   TextGenerationError,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import {
   fromRunner,
   decodeJsonReply,
-} from "@t3tools/provider-core/server/textGenerationOperations";
+} from "@d4research/provider-core/server/textGenerationOperations";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
@@ -70,8 +70,8 @@ import {
 import type {
   SourceControlProvider,
   SourceControlRefSelector,
-} from "@t3tools/source-control-core/server/SourceControlProvider";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+} from "@d4research/source-control-core/server/SourceControlProvider";
+import * as SourceControlRateLimit from "@d4research/source-control-core/server/SourceControlRateLimit";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -233,7 +233,7 @@ function runGit(
 class GitFixtureTemplates extends Context.Service<
   GitFixtureTemplates,
   { readonly repo: string; readonly bareRemote: string }
->()("t3/git/GitManager.test/GitFixtureTemplates") {}
+>()("d4research/git/GitManager.test/GitFixtureTemplates") {}
 
 const layerGitFixtureTemplates = Layer.effect(
   GitFixtureTemplates,
@@ -4768,7 +4768,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           title: "Private fix",
           url,
           baseRefName: "main",
-          headRefName: "t3/fix",
+          headRefName: "d4research/fix",
           state: "open",
         },
       });
@@ -4809,11 +4809,11 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           "remote.pingdotgg.fetch",
           "+refs/heads/*:refs/remotes/pingdotgg/*",
         ]);
-        yield* runGit(repoDir, ["checkout", "-b", "t3/private-fix"]);
+        yield* runGit(repoDir, ["checkout", "-b", "d4research/private-fix"]);
         NodeFS.writeFileSync(NodePath.join(repoDir, "private.txt"), "private\n");
         yield* runGit(repoDir, ["add", "private.txt"]);
         yield* runGit(repoDir, ["commit", "-m", "Private fix"]);
-        yield* runGit(repoDir, ["push", "-u", "pingdotgg", "t3/private-fix"]);
+        yield* runGit(repoDir, ["push", "-u", "pingdotgg", "d4research/private-fix"]);
         const url = "https://source.tanstack.com/@pingdotgg/t3code/pull/42";
         const source = createFakeSourceControlProvider({
           kind: "tanstack-source",
@@ -4823,7 +4823,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               title: "Private fix",
               url,
               baseRefName: "main",
-              headRefName: "t3/private-fix",
+              headRefName: "d4research/private-fix",
               state: "open",
               isCrossRepository: true,
               headRepositoryNameWithOwner: "pingdotgg/t3code.private",

@@ -11,15 +11,15 @@ import {
   type UsageLimitSourceSnapshot,
   WsSubscribeServerConfigRpc,
   WS_METHODS,
-} from "@t3tools/contracts";
-import { KEYBINDINGS_DEFAULTS_DIGEST } from "@t3tools/shared/keybindings";
+} from "@d4research/contracts";
+import { KEYBINDINGS_DEFAULTS_DIGEST } from "@d4research/shared/keybindings";
 import {
   DEFAULT_SOCKET_ACK_WINDOW,
   joinSocketFrameParts,
   SOCKET_ACK_WINDOW_QUERY_PARAM,
   SOCKET_BYTE_WINDOWED_STREAMS,
   SOCKET_FRAME_PARTS_QUERY_PARAM,
-} from "@t3tools/shared/socketFrameParts";
+} from "@d4research/shared/socketFrameParts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -284,7 +284,7 @@ export type ServerConfigSubscriptionDefaults = Omit<
 
 /** Config subscription options the connection's sessions were opened with. */
 export const ServerConfigSubscription = Context.Reference<ServerConfigSubscriptionDefaults>(
-  "@t3tools/client-runtime/rpc/session/ServerConfigSubscription",
+  "@d4research/client-runtime/rpc/session/ServerConfigSubscription",
   { defaultValue: () => ({}) },
 );
 
@@ -295,7 +295,7 @@ export class RpcSessionFactory extends Context.Service<
       connection: PreparedConnection,
     ) => Effect.Effect<RpcSession, ConnectionAttemptError, Scope.Scope>;
   }
->()("@t3tools/client-runtime/rpc/session/RpcSessionFactory") {}
+>()("@d4research/client-runtime/rpc/session/RpcSessionFactory") {}
 
 type InitialConfigError = Effect.Error<
   ReturnType<WsRpcProtocolClient[typeof WS_METHODS.serverGetConfig]>

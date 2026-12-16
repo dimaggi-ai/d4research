@@ -3,7 +3,7 @@ import { type M, msg } from "gt-react-native";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/state/shell";
 
 import type {
   AgentActivityPhase,

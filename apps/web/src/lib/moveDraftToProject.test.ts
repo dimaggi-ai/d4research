@@ -2,10 +2,10 @@ import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
-import { createModelSelection } from "@t3tools/shared/model";
+} from "@d4research/client-runtime/environment";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
+import { EnvironmentId, ProjectId, ProviderInstanceId } from "@d4research/contracts";
+import { createModelSelection } from "@d4research/shared/model";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { draftFanoutSelectionsAtom } from "../components/chat/chatViewSend";

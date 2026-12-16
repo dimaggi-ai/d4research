@@ -6,12 +6,12 @@ import {
   type OrchestrationV2TurnItem,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,
-} from "@t3tools/shared/threadSearch";
-import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
+} from "@d4research/shared/threadSearch";
+import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@d4research/shared/toolOutput";
 import * as Cache from "effect/Cache";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -19,8 +19,8 @@ import * as Option from "effect/Option";
 import * as RcRef from "effect/RcRef";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { JAVASCRIPT_TRIM_WHITESPACE } from "./deferredCommandMessage.ts";
@@ -105,10 +105,10 @@ function textKey(
   });
 }
 
-type ThreadFindTextModule = typeof import("@t3tools/shared/threadFindText");
+type ThreadFindTextModule = typeof import("@d4research/shared/threadFindText");
 
 // The Markdown pipeline is a large import graph that most boots never search.
-const loadThreadFindText = Effect.promise(() => import("@t3tools/shared/threadFindText"));
+const loadThreadFindText = Effect.promise(() => import("@d4research/shared/threadFindText"));
 
 function parseText(
   threadFindText: ThreadFindTextModule,

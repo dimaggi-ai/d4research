@@ -7,7 +7,7 @@ export default defineConfig({
       build: {
         command:
           "node scripts/stage-install-scripts.mjs && astro build && node scripts/copy-docs.mjs",
-        dependsOn: ["@t3tools/docs#build"],
+        dependsOn: ["@d4research/docs#build"],
         // Vite+ passes a cached task only the env it lists. stats.ts reads both.
         cache: { env: ["T3CODE_GITHUB_STARS"], untrackedEnv: ["GITHUB_TOKEN"] },
       },

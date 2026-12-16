@@ -5,34 +5,34 @@ import type {
   OrchestrationV2MessageMediaSizes,
   OrchestrationV2ProjectedTurnItem,
   ScopedThreadRef,
-} from "@t3tools/contracts";
-import { markdownImageSizeKey } from "@t3tools/shared/markdownLinks";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
-import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/contracts";
+import { markdownImageSizeKey } from "@d4research/shared/markdownLinks";
+import { offersLinkedEnvironments } from "@d4research/client-runtime/link-request";
+import { resolveLinkedThreadOpen } from "@d4research/client-runtime/linked-thread";
+import { formatFilePathForClipboard } from "@d4research/client-runtime/media-actions";
+import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import {
   agentDelegateWorktrees,
   agentWorkingDirectories,
   findAgentReplyFile,
   WORKSPACE_BASENAME_LOOKUP_LIMIT,
   workspaceLinkLookupQuery,
-} from "@t3tools/client-runtime/workspace-basename-lookup";
-import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
-import { resolveMarkdownLinkPath, resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
-import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
+} from "@d4research/client-runtime/workspace-basename-lookup";
+import { renderCodexInlineDirectivesAsMarkdown } from "@d4research/shared/codexMarkdownDirectives";
+import { resolveMarkdownLinkPath, resolvePathLinkTarget } from "@d4research/shared/fileLinks";
+import { hostPreviewMimeTypeFromExtension } from "@d4research/shared/filePreview";
 import {
   fileBasename,
   isAbsolutePath,
   resolveWorkspaceFilePath,
   workspaceRelativeFilePath,
-} from "@t3tools/shared/path";
+} from "@d4research/shared/path";
 import {
   hostedThreadLink,
   parseThreadLinkHref,
   type ThreadLink,
   threadLinkCandidates,
-} from "@t3tools/shared/threadLinks";
+} from "@d4research/shared/threadLinks";
 import { msg } from "gt-i18n";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";

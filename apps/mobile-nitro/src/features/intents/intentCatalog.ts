@@ -1,6 +1,6 @@
-import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-list";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { resolveThreadListRowStatus } from "@d4research/client-runtime/state/thread-list";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/models";
+import type { EnvironmentId } from "@d4research/contracts";
 
 /** Matches ios/T3Intents/T3IntentCatalog.swift. */
 export interface IntentCatalog {

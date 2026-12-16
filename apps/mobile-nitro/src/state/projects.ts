@@ -1,7 +1,7 @@
-import { buildProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { createProjectEnvironmentAtoms } from "@t3tools/client-runtime/state/projects";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { buildProjectGroups } from "@d4research/client-runtime/state/project-grouping";
+import { createProjectEnvironmentAtoms } from "@d4research/client-runtime/state/projects";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@d4research/contracts";
 import {
   RelayAccessTokenType,
   RelayDpopTokenExchangeGrantType,
@@ -9,7 +9,7 @@ import {
   RelayMobileClientId,
   RelayMobileRegistrationScope,
   type RelayPublicClientId,
-} from "@t3tools/contracts/relay";
+} from "@d4research/contracts/relay";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

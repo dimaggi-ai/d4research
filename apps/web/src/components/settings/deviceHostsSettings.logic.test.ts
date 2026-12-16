@@ -1,4 +1,4 @@
-import type { EnvironmentId, SshDeviceHostConfig } from "@t3tools/contracts";
+import type { EnvironmentId, SshDeviceHostConfig } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   deviceHostRemoved,

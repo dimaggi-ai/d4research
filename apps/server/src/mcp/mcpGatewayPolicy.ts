@@ -1,4 +1,4 @@
-import type { ServerSettings, ThreadToolOverrides, ProjectId } from "@t3tools/contracts";
+import type { ServerSettings, ThreadToolOverrides, ProjectId } from "@d4research/contracts";
 
 import type { McpGatewayUpstream } from "./McpGateway.ts";
 import { REFERENCE } from "./mcpEnvironmentReferences.ts";

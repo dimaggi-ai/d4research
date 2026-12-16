@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import { parse, type ParseError } from "jsonc-parser";
 import { getMessages, msg } from "gt-react";
 
-import { translatableError, type Marked } from "@t3tools/client-runtime/errors";
+import { translatableError, type Marked } from "@d4research/client-runtime/errors";
 import type { ThemeDefinition } from "./themePalette";
 import {
   isVsCodeThemeFile,

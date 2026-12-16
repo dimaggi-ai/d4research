@@ -2,7 +2,8 @@ import { act, render as renderComponent, type Screen } from "../../../test/rende
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, type D4AgentState } from "@d4research/contracts";
-import { NiaRoutines } from "./NiaRoutines";
+import { NiaTasksSheet } from "./NiaRoutines";
+import { useNiaRoutineDraft } from "./useNiaRoutineDraft";
 
 const mocks = vi.hoisted(() => ({
   allowed: true,
@@ -96,6 +97,23 @@ vi.mock("../ui/button", () => ({
     size?: string;
   }) => (render ? cloneElement(render, {}, children) : <button {...props}>{children}</button>),
 }));
+vi.mock("../RightPanelSheet", () => ({
+  RightPanelSheet: ({
+    children,
+    open,
+    onClose,
+  }: {
+    children: ReactNode;
+    open: boolean;
+    onClose: () => void;
+  }) =>
+    open ? (
+      <div>
+        <button onClick={onClose}>Close tasks</button>
+        {children}
+      </div>
+    ) : null,
+}));
 vi.mock("../ui/sheet", () => ({
   Sheet: ({ children, open }: { children: ReactNode; open: boolean }) =>
     open ? <div>{children}</div> : null,
@@ -115,7 +133,7 @@ vi.mock("../settings/settingsLayout", () => ({
     hideTitle?: boolean;
   }) => (
     <section>
-      {hideTitle ? null : <h2>{title}</h2>}
+      <h2 className={hideTitle ? "sr-only" : undefined}>{title}</h2>
       {children}
     </section>
   ),
@@ -179,15 +197,16 @@ async function setupFixture() {
   };
 }
 
+function Session({ inputState }: { inputState: D4AgentState }) {
+  const environmentId = EnvironmentId.make("env:synthetic");
+  const draft = useNiaRoutineDraft(environmentId, inputState);
+  return <NiaTasksSheet environmentId={environmentId} state={inputState} draft={draft} />;
+}
+
 async function open(inputState = state) {
-  await act(
-    async () =>
-      await root.rerender(
-        <NiaRoutines environmentId={EnvironmentId.make("env:synthetic")} state={inputState} />,
-      ),
-  );
+  await act(async () => await root.rerender(<Session inputState={inputState} />));
   await act(async () =>
-    (host.querySelector('[aria-label="Open routines"]') as HTMLButtonElement).click(),
+    (host.querySelector('[aria-label="Open Tasks"]') as HTMLButtonElement).click(),
   );
 }
 function button(text: string) {
@@ -204,6 +223,23 @@ it("lists status, next run and latest execution link; disables the exact selecte
     environmentId: "env:synthetic",
     input: { id: "job:synthetic", enabled: false },
   });
+});
+it("keeps pending toggles and failures across panel changes until a successful retry", async () => {
+  await using _fixture = await setupFixture();
+  const request = Promise.withResolvers<{ _tag: string }>();
+  mocks.toggle.mockReturnValueOnce(request.promise);
+  await open();
+  await act(async () => button("Disable").click());
+  await act(async () => button("Close tasks").click());
+  await open();
+  expect(button("Saving…")?.disabled).toBe(true);
+  await act(async () => button("Close tasks").click());
+  await act(async () => request.resolve({ _tag: "Failure" }));
+  await open();
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Could not update");
+  await act(async () => button("Disable").click());
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(mocks.toggle).toHaveBeenCalledTimes(2);
 });
 it("keeps read-only access visible while disabling mutations", async () => {
   await using _fixture = await setupFixture();
@@ -238,6 +274,9 @@ it("preserves the brief after failure and retries in the bound session", async (
   await act(async () => button("Prepare job").click());
   expect(input.value).toBe("Check example releases every morning");
   expect(host.textContent).toContain("Your brief is preserved.");
+  await act(async () => button("Close tasks").click());
+  await open();
+  expect(host.querySelector("textarea")!.value).toBe("Check example releases every morning");
   await act(async () => button("Prepare job").click());
   expect(mocks.send).toHaveBeenCalledTimes(2);
   expect(mocks.send.mock.calls[1]![0]).toMatchObject({
@@ -249,7 +288,7 @@ it("preserves the brief after failure and retries in the bound session", async (
       taskModelSelection: mocks.explicitWorker,
     },
   });
-  expect(input.value).toBe("");
+  expect(host.querySelector("textarea")!.value).toBe("");
 });
 
 it("does not send duplicate preparation requests while one is in flight", async () => {
@@ -276,7 +315,25 @@ it("does not send duplicate preparation requests while one is in flight", async 
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   expect(mocks.send).toHaveBeenCalledTimes(1);
+  await act(async () => button("Close tasks").click());
+  await open();
+  expect(host.querySelector("textarea")!.readOnly).toBe(true);
+  expect(button("Sending…").disabled).toBe(true);
+  await act(async () => button("Close tasks").click());
+  await open({ ...state, brainContext: "YB" });
+  const other = host.querySelector("textarea")!;
+  expect(other.value).toBe("");
+  expect(other.readOnly).toBe(false);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      other,
+      "Separate job",
+    );
+    other.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await act(async () => finish({ _tag: "Success" }));
+  expect(other.value).toBe("Separate job");
+  expect(host.textContent).not.toContain("Request sent.");
 });
 
 it("shows host inventory as dated read-only snapshots", async () => {

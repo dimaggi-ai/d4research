@@ -165,6 +165,14 @@ describe("storage cleanup settings", () => {
   });
 });
 
+describe("ClientSettings math rendering", () => {
+  it("renders formulas by default and preserves a saved opt-out", () => {
+    expect(decodeClientSettings({}).mathRenderingEnabled).toBe(true);
+    const disabled = decodeClientSettings({ mathRenderingEnabled: false });
+    expect(decodeClientSettings(encodeClientSettings(disabled)).mathRenderingEnabled).toBe(false);
+  });
+});
+
 describe("ServerSettings secret providers", () => {
   it("stores a provider environment secret reference in a layout older builds still decode", () => {
     const providerInstances = (secret: unknown) => ({

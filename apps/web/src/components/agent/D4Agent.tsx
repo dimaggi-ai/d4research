@@ -1,4 +1,5 @@
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
+import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
@@ -35,7 +36,7 @@ import {
   type ThreadId,
 } from "@d4research/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { useEnvironment, useEnvironments } from "../../state/environments";
 import { useProject, useThreadShell } from "../../state/entities";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
@@ -255,6 +256,7 @@ function D4AgentPanelContent({
   );
   const [busy, setBusy] = useState<string | null>(null);
   const resolving = useRef(false);
+  const disclosureGroup = useId();
   const [decisionState, setDecisionState] = useState<{
     id: string;
     message: string;
@@ -264,14 +266,15 @@ function D4AgentPanelContent({
   if (!available || !state || state.threadId !== threadId)
     return render ? render({ approvals: null, details: null }) : null;
   const pendingActions = state.actionLog.filter((record) => record.status === "pending").length;
+  const updates = niaTrackingNotices(state).slice(0, 20);
   const details = (
-    <div className="flex flex-wrap items-center gap-3 py-2 text-xs">
+    <div className="relative flex min-w-0 flex-wrap items-center gap-3 py-2 text-xs">
       {(state.reminders ?? []).length > 0 ? (
-        <details className="relative">
+        <details name={disclosureGroup}>
           <summary className="cursor-pointer rounded-full border border-border/60 bg-background px-2.5 py-1 text-muted-foreground shadow-sm hover:border-border hover:text-foreground">
             Reminders · {state.reminders?.length}
           </summary>
-          <ul className="absolute bottom-full z-30 mb-1 max-h-[40dvh] w-[min(24rem,90vw)] space-y-1 overflow-y-auto rounded-md border bg-popover p-2 shadow-md">
+          <ul className="absolute bottom-full left-0 z-30 mb-1 max-h-[40dvh] w-full max-w-sm space-y-1 overflow-y-auto rounded-md border bg-popover p-2 shadow-md [overflow-wrap:anywhere]">
             {state.reminders?.map((reminder) => (
               <li key={reminder.id}>
                 <span className="text-muted-foreground">
@@ -283,12 +286,32 @@ function D4AgentPanelContent({
           </ul>
         </details>
       ) : null}
-      {state.actionLog.some((record) => record.status !== "pending") ? (
-        <details className="relative">
+      {updates.length > 0 || state.actionLog.some((record) => record.status !== "pending") ? (
+        <details name={disclosureGroup}>
           <summary className="cursor-pointer rounded-full border border-border/60 bg-background px-2.5 py-1 text-muted-foreground shadow-sm hover:border-border hover:text-foreground">
             History
           </summary>
-          <div className="absolute bottom-full z-30 mb-1 max-h-[40dvh] w-[min(32rem,90vw)] overflow-y-auto rounded-md border bg-popover px-3 py-1 shadow-md divide-y divide-border/60">
+          <div className="absolute bottom-full left-0 z-30 mb-1 max-h-[40dvh] w-full max-w-lg overflow-y-auto rounded-md border bg-popover px-3 py-1 shadow-md divide-y divide-border/60">
+            {updates.map((update) => (
+              <div key={update.id} className="space-y-1 py-2 [overflow-wrap:anywhere]">
+                <time dateTime={update.createdAt} className="text-muted-foreground">
+                  {new Date(update.createdAt).toLocaleString()}
+                </time>
+                <p className="whitespace-pre-wrap">{update.text}</p>
+                {update.links.map((link) =>
+                  link.threadId === null ? null : (
+                    <Link
+                      key={link.threadId}
+                      className="block underline"
+                      to="/$environmentId/$threadId"
+                      params={{ environmentId, threadId: link.threadId }}
+                    >
+                      {link.label}
+                    </Link>
+                  ),
+                )}
+              </div>
+            ))}
             {state.actionLog
               .filter((record) => record.status !== "pending")
               .slice(0, 20)

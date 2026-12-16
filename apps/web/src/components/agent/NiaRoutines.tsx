@@ -5,13 +5,14 @@ import {
   resolveD4AgentTaskModelSelection,
   type D4AgentState,
   type EnvironmentId,
-  type ModelSelection,
   type ScheduledTask,
 } from "@d4research/contracts";
 import { createModelSelection } from "@d4research/shared/model";
 import { Link } from "@tanstack/react-router";
-import { CalendarClockIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { ListTodoIcon } from "lucide-react";
+import { useState } from "react";
+import { useStore } from "zustand";
+import type { useNiaRoutineDraft } from "./useNiaRoutineDraft";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { useEnvironment, useEnvironmentProviders } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
@@ -28,19 +29,19 @@ import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { d4AgentTaskFailureMessage } from "./d4AgentTaskFeedback";
 import { routineScheduleLabel, routineInContext } from "./niaRoutines.logic";
 
-export function NiaRoutines({
-  environmentId,
-  state,
-}: {
+type NiaRoutinesProps = {
   environmentId: EnvironmentId;
   state: D4AgentState;
-}) {
+  draft: ReturnType<typeof useNiaRoutineDraft>;
+};
+
+export function NiaTasksSheet(props: NiaRoutinesProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <div>
-        <Button variant="ghost" size="sm" aria-label="Open routines" onClick={() => setOpen(true)}>
-          <CalendarClockIcon className="size-4" /> Routines
+        <Button variant="ghost" size="sm" aria-label="Open Tasks" onClick={() => setOpen(true)}>
+          <ListTodoIcon className="size-4" /> Tasks
         </Button>
       </div>
       <RightPanelSheet
@@ -51,33 +52,25 @@ export function NiaRoutines({
         belowTitlebar
       >
         <SheetHeader>
-          <SheetTitle>Routines</SheetTitle>
+          <SheetTitle>Tasks</SheetTitle>
           <SheetDescription>Scheduled jobs and preparation progress.</SheetDescription>
         </SheetHeader>
         {open ? (
-          <NiaRoutinesContent
-            key={`${environmentId}:${state.brainContext}`}
-            environmentId={environmentId}
-            state={state}
-          />
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <NiaRoutines {...props} />
+          </div>
         ) : null}
       </RightPanelSheet>
     </>
   );
 }
 
-function NiaRoutinesContent({
-  environmentId,
-  state,
-}: {
-  environmentId: EnvironmentId;
-  state: D4AgentState;
-}) {
+function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const providersByEnvironment = useEnvironmentProviders();
   const providers = providersByEnvironment.get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
   const settings = useMergedSettings(config?.settings ?? DEFAULT_SERVER_SETTINGS)!;
-  const [taskModelOverride, setTaskModelOverride] = useState<ModelSelection | null>(null);
+  const { brief, taskModelOverride, busy, error, sent } = useStore(draft);
   // The worker defaults to the task model, never to Nia's or the app's picker default.
   const taskModel = taskModelOverride ?? resolveD4AgentTaskModelSelection(settings.d4Agent);
   const taskPickerModel = taskModel;
@@ -95,11 +88,6 @@ function NiaRoutinesContent({
   );
   const canSend = useAtomValue(serverEnvironment.sendD4AgentMessage.permissionAtom(environmentId));
   const send = useAtomCommand(serverEnvironment.sendD4AgentMessage);
-  const [brief, setBrief] = useState("");
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
   const visible = tasks.data?.tasks.filter((task) =>
     routineInContext(
       task.projectId,
@@ -108,17 +96,20 @@ function NiaRoutinesContent({
     ),
   );
   return (
-    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <form
         onSubmit={async (event) => {
           event.preventDefault();
-          if (lock.current || !brief.trim() || !canSend || !connected || state.threadId === null)
+          if (
+            draft.getState().busy ||
+            !brief.trim() ||
+            !canSend ||
+            !connected ||
+            state.threadId === null
+          )
             return;
-          lock.current = true;
-          setBusy(true);
-          setError(null);
-          setSent(false);
-          await (async () => {
+          draft.setState({ busy: true, error: null, sent: false });
+          try {
             const result = await send({
               environmentId,
               input: {
@@ -130,30 +121,25 @@ function NiaRoutinesContent({
               },
             });
             if (result._tag === "Failure")
-              setError(
-                d4AgentTaskFailureMessage({
+              draft.setState({
+                error: d4AgentTaskFailureMessage({
                   failure: squashAtomCommandFailure(result),
                   preserved: "Your brief is preserved.",
                   providers,
                   selection: taskModel,
                 }),
-              );
+              });
             else {
-              setBrief("");
-              setTaskModelOverride(null);
-              setSent(true);
+              draft.setState({ brief: "", taskModelOverride: null, sent: true });
             }
-          })()
-            .catch(() => {
-              setError("Could not send this message. Your brief is preserved.");
-            })
-            .finally(() => {
-              lock.current = false;
-              setBusy(false);
-            });
+          } catch {
+            draft.setState({ error: "Could not send this message. Your brief is preserved." });
+          } finally {
+            draft.setState({ busy: false });
+          }
         }}
       >
-        <SettingsSection title="New job">
+        <SettingsSection title="Scheduled jobs">
           <SettingsRow
             title="Worker"
             control={
@@ -167,7 +153,10 @@ function NiaRoutinesContent({
                 triggerAriaLabel="Routine worker model"
                 disabled={busy}
                 onInstanceModelChange={(instanceId, model) =>
-                  setTaskModelOverride(createModelSelection(instanceId, model))
+                  draft.setState({
+                    taskModelOverride: createModelSelection(instanceId, model),
+                    sent: false,
+                  })
                 }
               />
             }
@@ -179,7 +168,8 @@ function NiaRoutinesContent({
             <textarea
               id="nia-routine-brief"
               value={brief}
-              onChange={(event) => setBrief(event.target.value)}
+              readOnly={busy}
+              onChange={(event) => draft.setState({ brief: event.target.value, sent: false })}
               maxLength={12000}
               className="min-h-24 w-full rounded-md border border-input bg-background p-2 text-sm"
               placeholder="What should run, and when?"
@@ -257,6 +247,7 @@ function NiaRoutinesContent({
           visible.map((task) => (
             <RoutineRow
               key={task.id}
+              draft={draft}
               task={task}
               environmentId={environmentId}
               connected={connected}
@@ -264,7 +255,7 @@ function NiaRoutinesContent({
           ))
         )}
       </SettingsSection>
-      <SettingsSection title="Host routines">
+      <SettingsSection title="Host routines" hideTitle>
         <SettingsRow
           title="Host routines"
           description="Read-only snapshots from local configuration. System timers and cron jobs are managed by the host."
@@ -312,11 +303,13 @@ function NiaRoutinesContent({
 }
 
 function RoutineRow({
+  draft,
   task,
   environmentId,
   connected,
 }: {
   task: ScheduledTask;
+  draft: NiaRoutinesProps["draft"];
   environmentId: EnvironmentId;
   connected: boolean;
 }) {
@@ -324,9 +317,16 @@ function RoutineRow({
     serverEnvironment.setScheduledTaskEnabled.permissionAtom(environmentId),
   );
   const toggle = useAtomCommand(serverEnvironment.setScheduledTaskEnabled);
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
-  const [error, setError] = useState(false);
+  const status = useStore(draft, (state) => state.toggles.get(task.id));
+  const busy = status === "saving";
+  function setStatus(next: "saving" | "failed" | null) {
+    draft.setState(({ toggles }) => {
+      const updated = new Map(toggles);
+      if (next) updated.set(task.id, next);
+      else updated.delete(task.id);
+      return { toggles: updated };
+    });
+  }
   return (
     <SettingsRow
       title={task.title}
@@ -343,24 +343,18 @@ function RoutineRow({
           variant="outline"
           disabled={!allowed || !connected || busy}
           onClick={async () => {
-            if (lock.current || !allowed || !connected) return;
-            lock.current = true;
-            setBusy(true);
-            setError(false);
-            await (async () => {
+            if (!allowed || !connected || draft.getState().toggles.get(task.id) === "saving")
+              return;
+            setStatus("saving");
+            try {
               const result = await toggle({
                 environmentId,
                 input: { id: task.id, enabled: !task.enabled },
               });
-              if (result._tag === "Failure") setError(true);
-            })()
-              .catch(() => {
-                setError(true);
-              })
-              .finally(() => {
-                lock.current = false;
-                setBusy(false);
-              });
+              setStatus(result._tag === "Failure" ? "failed" : null);
+            } catch {
+              setStatus("failed");
+            }
           }}
         >
           {busy ? "Saving…" : task.enabled ? "Disable" : "Enable"}
@@ -381,7 +375,7 @@ function RoutineRow({
         ) : null}
       </div>
       {!allowed ? <p className="text-xs text-muted-foreground">Read-only access</p> : null}
-      {error ? (
+      {status === "failed" ? (
         <p role="alert" className="text-destructive">
           Could not update this job.
         </p>

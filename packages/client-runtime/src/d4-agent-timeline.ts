@@ -1,6 +1,7 @@
 import {
   D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   type D4AgentTranscriptEntry,
+  type D4AgentState,
   isD4OverviewSilentReply,
   type D4BrainContext,
   type EnvironmentId,
@@ -11,6 +12,17 @@ import {
 } from "@d4research/contracts";
 import { formatThreadLink } from "@d4research/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
+
+export function niaTrackingNotices(state: Pick<D4AgentState, "brainContext" | "transcript">) {
+  return (state.transcript ?? [])
+    .filter(
+      (entry) =>
+        entry.role === "system" &&
+        entry.context === state.brainContext &&
+        /^(?:action-created|report|archived):/.test(entry.id),
+    )
+    .reverse();
+}
 
 // An Overview heartbeat turn shows only Nia's finished last reply, and nothing when that reply is
 // the silent marker: its prompt, its work and its earlier narration never reach the chat.

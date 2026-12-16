@@ -1,6 +1,7 @@
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
 import {
   appendNiaSystemNotices,
+  niaTrackingNotices,
   withoutHeartbeatTrace,
   prependNiaEarlierSessions,
 } from "@d4research/client-runtime/d4-agent-timeline";
@@ -23,7 +24,8 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { ChatActionsMenu } from "../chat/ChatActionsMenu";
 import { ChatWorkspaceHeader } from "../chat/ChatWorkspaceHeader";
-import { NiaRoutines } from "./NiaRoutines";
+import { NiaTasksSheet } from "./NiaRoutines";
+import { useNiaRoutineDraft } from "./useNiaRoutineDraft";
 import { D4AgentComposer } from "./D4AgentComposer";
 
 export function D4AgentRoute({
@@ -119,6 +121,13 @@ export function D4AgentChat({
   }
   const composerHandle = useRef<ChatViewComposerHandle>(null);
   const timelineHandle = useRef<ChatViewTimelineHandle>(null);
+  const routineDraft = useNiaRoutineDraft(environmentId, state);
+  const trackingIds = new Set(
+    niaTrackingNotices(state)
+      .slice(0, 20)
+      .map((entry) => entry.id),
+  );
+  const chatTranscript = (state.transcript ?? []).filter((entry) => !trackingIds.has(entry.id));
   const conversationContext =
     conversationThreadId === state.threadId
       ? state.brainContext
@@ -156,7 +165,7 @@ export function D4AgentChat({
                 <WorkspaceBreadcrumbText>Nia</WorkspaceBreadcrumbText>
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
-            <NiaRoutines environmentId={environmentId} state={state} />
+            <NiaTasksSheet draft={routineDraft} environmentId={environmentId} state={state} />
             <div className="ml-auto shrink-0">
               <ChatActionsMenu onToggleTerminal={onToggleTerminal} />
             </div>
@@ -195,26 +204,27 @@ export function D4AgentChat({
                     composerHandle={composerHandle}
                     timelineHandle={timelineHandle}
                     conversationOnly
-                    mapTimelineItems={(items) =>
-                      conversationContext === undefined
+                    mapTimelineItems={(rows) => {
+                      const items = rows.filter((row) => !trackingIds.has(row.item.id));
+                      return conversationContext === undefined
                         ? withoutHeartbeatTrace(items)
                         : appendNiaSystemNotices(
                             earlierSessionsEnd === undefined
                               ? items
                               : prependNiaEarlierSessions(
                                   items,
-                                  state.transcript ?? [],
+                                  chatTranscript,
                                   environmentId,
                                   conversationThreadId,
                                   conversationContext,
                                   earlierSessionsEnd,
                                 ),
-                            state.transcript ?? [],
+                            chatTranscript,
                             environmentId,
                             conversationThreadId,
                             conversationContext,
-                          )
-                    }
+                          );
+                    }}
                   />
                 ) : (
                   <>

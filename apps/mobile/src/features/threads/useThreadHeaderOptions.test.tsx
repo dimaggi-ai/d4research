@@ -33,7 +33,27 @@ vi.mock("../workspace/useAndroidWorkspaceNavigation", () => ({
 }));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => () => {} }));
 
-vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
+vi.mock("../../state/session", () => ({
+  readEnvironmentScope: () => true,
+  useEnvironmentScope: () => true,
+  useEnvironmentScopeDenied: () => false,
+}));
+// The title menu and PR links reach the connection runtime, which loads Expo native modules.
+vi.mock("../../state/server", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { serverEnvironment: { configValueAtom: () => Atom.make(null) } };
+});
+vi.mock("../../state/shell", () => ({ shellEnvironment: { openInEditor: {} } }));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => () => {} }));
+vi.mock("../../state/entities", () => ({ useThreadShell: () => null }));
+vi.mock("../../state/pull-request-observations", () => ({
+  useReconciledThreadPullRequests: () => [],
+}));
+vi.mock("../../state/use-remote-environment-registry", () => ({
+  useRemoteEnvironmentRuntime: () => null,
+}));
+vi.mock("../home/useThreadListActions", () => ({ useThreadListActions: () => ({}) }));
+vi.mock("./CustomSnoozeSheet", () => ({ CustomSnoozeSheet: () => null }));
 vi.mock("../../components/ui/AppBar", () => ({
   AppBar: (props: import("../../components/ui/AppBar.types").AppBarProps) => {
     harness.renderedMenus = props.menus ?? [];
@@ -115,6 +135,7 @@ function Header(props: { readonly gitStatus: VcsStatusResult | null; readonly ti
         onRunProjectScript: async () => {},
       }}
       hasThreadCwd
+      cwd="/repo"
       inspectorMode={null}
       onOpenFilesInspector={() => {}}
     />

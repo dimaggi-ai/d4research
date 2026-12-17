@@ -1,5 +1,5 @@
 import { isLocalEditorFileUrl } from "@d4research/contracts";
-import { resolveMarkdownFileLink } from "@d4research/shared/markdownLinks";
+import { parseMarkdownFileLink, resolveMarkdownFileLink } from "@d4research/shared/markdownLinks";
 import { formatWorkspaceRelativePath } from "./filePathDisplay";
 import {
   isTerminalLinkActivation,
@@ -156,7 +156,19 @@ export function rewriteMarkdownFileUriHref(href: string | undefined): string | n
   const normalizedHref = normalizeMarkdownLinkDestination(href);
   const target = parseFileUrlHref(normalizedHref, { decodePath: false });
   if (!target) return null;
-  return `${target.path}${target.hash}`;
+  const rewritten = `${target.path}${target.hash}`;
+  // Only the scheme marks some host paths, like `/nix/store/x/bin/tool`, as files.
+  return parseMarkdownFileLink(rewritten) || !parseMarkdownFileLink(normalizedHref)
+    ? rewritten
+    : normalizedHref;
+}
+
+export function normalizeMarkdownLinkHrefKey(href: string): string {
+  const normalizedHref = normalizeMarkdownLinkDestination(href);
+  const rewrittenHref = rewriteMarkdownFileUriHref(normalizedHref) ?? normalizedHref;
+  return WINDOWS_DRIVE_PATH_PATTERN.test(rewrittenHref)
+    ? rewrittenHref.replaceAll("\\", "/")
+    : rewrittenHref;
 }
 
 function looksLikePosixFilesystemPath(path: string): boolean {
@@ -395,10 +407,42 @@ export function isLocalEditorFileHref(href: string): boolean {
   }
 }
 
+// Every message resolves its links and code spans more than once while rendering.
+const MAX_MEMOIZED = 4_000;
+const inlineCodeMetas = new Map<string, MarkdownFileLinkMeta | null>();
+const linkMetas = new Map<string, MarkdownFileLinkMeta | null>();
+
+function memoized(
+  cache: Map<string, MarkdownFileLinkMeta | null>,
+  key: string,
+  resolve: () => MarkdownFileLinkMeta | null,
+): MarkdownFileLinkMeta | null {
+  const cached = cache.get(key);
+  if (cached !== undefined) return cached;
+  if (cache.size >= MAX_MEMOIZED) cache.clear();
+  const meta = resolve();
+  cache.set(key, meta);
+  return meta;
+}
+
 export function resolveInlineCodeFileLinkMeta(
   codeText: string,
   cwd?: string,
   workspaceRoot: string | undefined = cwd,
+  homeDirectory?: string,
+): MarkdownFileLinkMeta | null {
+  return memoized(
+    inlineCodeMetas,
+    `${cwd ?? ""}\u0000${workspaceRoot ?? ""}\u0000${homeDirectory ?? ""}\u0000${codeText}`,
+    () => resolveInlineCodeFileLinkMetaUncached(codeText, cwd, workspaceRoot, homeDirectory),
+  );
+}
+
+function resolveInlineCodeFileLinkMetaUncached(
+  codeText: string,
+  cwd: string | undefined,
+  workspaceRoot: string | undefined,
+  homeDirectory: string | undefined,
 ): MarkdownFileLinkMeta | null {
   const trimmed = codeText.trim();
   if (trimmed.length === 0 || INLINE_CODE_DISQUALIFIER_PATTERN.test(trimmed)) return null;
@@ -442,7 +486,12 @@ export function resolveInlineCodeFileLinkMeta(
     pathIsWithin(directories.baseDir, directories.workspaceRoot)
       ? directories.workspaceRoot
       : directories.baseDir;
-  const resolved = resolveMarkdownFileLinkMeta(candidate, directories.workspaceRoot, inlineBase);
+  const resolved = resolveMarkdownFileLinkMeta(
+    candidate,
+    directories.workspaceRoot,
+    inlineBase,
+    homeDirectory,
+  );
   if (resolved) return resolved;
 
   // `Makefile:12` — conventional extensionless names fail the generic
@@ -587,9 +636,24 @@ export function resolveMarkdownFileLinkMeta(
   href: string | undefined,
   cwd?: string,
   alternateDirectory: string | undefined = cwd,
+  homeDirectory?: string,
+): MarkdownFileLinkMeta | null {
+  if (href === undefined) return null;
+  return memoized(
+    linkMetas,
+    `${cwd ?? ""}\u0000${alternateDirectory ?? ""}\u0000${homeDirectory ?? ""}\u0000${href}`,
+    () => resolveMarkdownFileLinkMetaUncached(href, cwd, alternateDirectory, homeDirectory),
+  );
+}
+
+function resolveMarkdownFileLinkMetaUncached(
+  href: string,
+  cwd: string | undefined,
+  alternateDirectory: string | undefined,
+  homeDirectory: string | undefined,
 ): MarkdownFileLinkMeta | null {
   const { baseDir, workspaceRoot } = resolveMarkdownLinkDirectories(cwd, alternateDirectory);
-  const resolved = resolveMarkdownFileLink(href, workspaceRoot, baseDir);
+  const resolved = resolveMarkdownFileLink(href, workspaceRoot, baseDir, homeDirectory);
   const targetPath = resolved?.targetPath ?? resolveMarkdownFileLinkTarget(href, cwd, baseDir);
   if (!targetPath) return null;
   const meta = buildFileLinkMetaFromTarget(targetPath, workspaceRoot);

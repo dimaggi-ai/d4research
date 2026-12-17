@@ -14,7 +14,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ThreadFeedActivity } from "./threadActivity";
+import type { ThreadFeedActivity } from "../../../../packages/client-runtime/src/work-log/threadFeed";
 import { buildThreadActivityInspector } from "./threadActivityInspector";
 
 const threadId = ThreadId.make("thread-1");

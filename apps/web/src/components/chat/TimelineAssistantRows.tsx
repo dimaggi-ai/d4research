@@ -1,18 +1,38 @@
-import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/markdownPipeline";
+import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/assistantInsights";
 import { MessageId, type TurnItemId } from "@d4research/contracts";
 import { T, useGT } from "gt-react";
 import { use } from "react";
 import type { ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { ReplyIcon } from "lucide-react";
+import { LayoutGridIcon, ReplyIcon } from "lucide-react";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { readResponseSubagents } from "../../state/entities";
 import { AssistantCitationSource } from "./AssistantCitationSource";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
+
+/** A phone Home Screen widget an agent saved; only the mobile app can place it. */
+export function HomeWidgetTimelineRow() {
+  return (
+    <div className="mx-1 flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-sm">
+      <LayoutGridIcon className="size-4 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <p className="font-medium">
+          <T>Home Screen widget</T>
+        </p>
+        <p className="text-muted-foreground text-xs">
+          <T>
+            Home Screen widgets aren't supported on this platform. The next version of the
+            d4research phone app can add this widget.
+          </T>
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /** Text an agent sent with `send_to_user`, shown as its own words. */
 export function SentMessageTimelineRow({
@@ -35,6 +55,7 @@ export function SentMessageTimelineRow({
       >
         <ChatMarkdown
           text={row.text}
+          previewMarkdownFences
           cwd={ctx.markdownCwd}
           threadRef={ctx.threadRef ?? undefined}
           lineBreaks={shouldPreserveAssistantLineBreaks(row.text)}
@@ -83,23 +104,19 @@ export function AssistantReplyButton({
   };
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost-muted"
-            onClick={reply}
-            aria-label={gt("Reply to this response")}
-          />
-        }
-      >
-        <ReplyIcon className="size-3" />
-      </TooltipTrigger>
-      <TooltipPopup side="top">
-        <T>Reply to this response</T>
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      render={
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost-muted"
+          onClick={reply}
+          aria-label={gt`Reply to this response`}
+        />
+      }
+      label={<T>Reply to this response</T>}
+    >
+      <ReplyIcon className="size-3" />
+    </SharedTooltipTrigger>
   );
 }

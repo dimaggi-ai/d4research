@@ -60,24 +60,23 @@ const websocketTicket = (ticket: string) =>
     expiresAt: "2026-06-06T01:00:00.000Z",
   });
 
-const makeHarness = Effect.fn("TestRemoteAuthorization.makeHarness")(function* (input: {
-  readonly responses: ReadonlyArray<RecordedResponse>;
-}) {
-  const fetch = recordedFetch(input.responses);
-  return {
-    fetch,
-    layer: RemoteEnvironmentAuthorization.layer.pipe(
-      Layer.provideMerge(
-        Layer.mergeAll(
-          remoteHttpClientLayer(fetch.fetchFn),
-          Layer.succeed(ClientCapabilities.ClientPresentation, {
-            metadata: { label: "Test Client", deviceType: "desktop", surface: "web" },
-          }),
+const makeHarness = (input: { readonly responses: ReadonlyArray<RecordedResponse> }) =>
+  Effect.sync(() => {
+    const fetch = recordedFetch(input.responses);
+    return {
+      fetch,
+      layer: RemoteEnvironmentAuthorization.layer.pipe(
+        Layer.provideMerge(
+          Layer.mergeAll(
+            remoteHttpClientLayer(fetch.fetchFn),
+            Layer.succeed(ClientCapabilities.ClientPresentation, {
+              metadata: { label: "Test Client", deviceType: "desktop", surface: "web" },
+            }),
+          ),
         ),
       ),
-    ),
-  };
-});
+    };
+  });
 const prepareDirectBearer = Effect.fn("TestRemoteAuthorization.prepareDirectBearer")(function* (
   harness: Effect.Success<ReturnType<typeof makeHarness>>,
   times: number,
@@ -372,7 +371,7 @@ describe("RemoteEnvironmentAuthorization", () => {
         expect.objectContaining({
           _tag: "ConnectionBlockedError",
           reason: "configuration",
-          detail: `Connected environment ${reassignedEnvironmentId} does not match ${ENVIRONMENT_ID}.`,
+          detail: `This address now runs a different d4research install (${reassignedEnvironmentId}, not ${ENVIRONMENT_ID}). Remove this connection and add it again.`,
         }),
       );
       expect(

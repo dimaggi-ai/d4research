@@ -103,13 +103,13 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
     },
     [],
   );
-  const { themeAppearance, themeId } = useAppearancePreferences();
+  const { themeAppearance, themeId, monoFontFamily } = useAppearancePreferences();
   const theme = props.theme ?? getMobileTerminalTheme(themeId, themeAppearance);
   const statusLabel = props.readOnly
-    ? gt("Viewing terminal output.")
+    ? gt`Viewing terminal output.`
     : props.isRunning
-      ? gt("Native terminal unavailable. Using text fallback.")
-      : gt("Open terminal to start a shell.");
+      ? gt`Native terminal unavailable. Using text fallback.`
+      : gt`Open terminal to start a shell.`;
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -158,7 +158,7 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
             selectable
             style={{
               color: theme.foreground,
-              fontFamily: "Menlo",
+              fontFamily: monoFontFamily,
               fontSize,
               lineHeight: Math.round(fontSize * 1.35),
             }}
@@ -179,14 +179,14 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface({
           autoCorrect={false}
           blurOnSubmit={false}
           editable={props.isRunning && !props.readOnly}
-          placeholder={gt("type and press return")}
+          placeholder={gt`type and press return`}
           placeholderTextColor={theme.mutedForeground}
           returnKeyType="send"
           className="text-sm"
           style={{
             color: theme.foreground,
             flex: 1,
-            fontFamily: "Menlo",
+            fontFamily: monoFontFamily,
             padding: 0,
           }}
           onSubmitEditing={(event) => {
@@ -235,6 +235,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
   const fontSize = props.fontSize ?? MOBILE_TYPOGRAPHY.label.fontSize;
   const appearanceScheme = useColorScheme() === "light" ? "light" : "dark";
   const theme = props.theme ?? getPierreTerminalTheme(appearanceScheme);
+  const { monoFontFamily } = useAppearancePreferences();
   const { onInput, onResize } = props;
   const [NativeTerminalSurfaceView] = useState(resolveNativeTerminalSurfaceView);
   const hasNativeSurface = Boolean(NativeTerminalSurfaceView);
@@ -322,6 +323,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
           terminalKey={props.terminalKey}
           initialBuffer={streaming ? "" : props.buffer}
           fontSize={fontSize}
+          fontFamily={monoFontFamily}
           sharedGrid={sharedGrid}
           style={{ flex: 1 }}
           themeConfig={buildGhosttyThemeConfig(theme)}

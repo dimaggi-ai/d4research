@@ -2747,6 +2747,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
                 await toggle.click();
               await expectState(toggle, "checked", state.checked);
             }
+            // oxlint-disable-next-line no-unsafe-finally -- a failed restore must replace the original error
             throw new Error(
               "Bulk mutation did not identify its persisted provider; original UI visibility restored",
             );

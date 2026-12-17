@@ -1,4 +1,5 @@
 import * as QuickActions from "expo-quick-actions";
+import { getMessages } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { useLinkTo, type NavigationState } from "@react-navigation/native";
@@ -132,8 +133,10 @@ function useRecentThreadShortcutSync(state: NavigationState): void {
         () => undefined,
       );
     }
-    void QuickActions.setItems(buildShortcutActions(recents)).catch((error) => {
-      console.warn("[app-shortcuts] failed to update launcher shortcuts", error);
-    });
+    void getMessages()
+      .then((m) => QuickActions.setItems(buildShortcutActions(recents, m)))
+      .catch((error) => {
+        console.warn("[app-shortcuts] failed to update launcher shortcuts", error);
+      });
   }, [recents]);
 }

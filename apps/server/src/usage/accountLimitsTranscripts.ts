@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 // Codex persists rate-limit snapshots with token_count events; Claude has no disk equivalent.
 // Read only file tails because transcripts can be large. Direct node:fs access is
 // deliberate for bulk raw-file reads on this request path, as in usageTranscriptReader.

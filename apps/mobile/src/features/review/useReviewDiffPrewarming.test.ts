@@ -1,4 +1,5 @@
 import { afterEach, assert, it, vi } from "vite-plus/test";
+import { mSource } from "gt-react-native";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { getCachedNativeReviewDiffData } from "./nativeReviewDiffAdapter";
@@ -35,12 +36,17 @@ function prepareSelection(
   assert.ok(section);
   const input = { threadKey, sectionId: section.id, diff: section.diff, locale: "en" };
   const parsed = getCachedReviewParsedDiff(input);
-  const native = getCachedNativeReviewDiffData({ parsedDiff: parsed });
+  const native = getCachedNativeReviewDiffData({ parsedDiff: parsed, locale: "en" });
   for (const pending of getReviewDiffPrewarmSections({ threadKey, sections, selectedSectionId })) {
-    prewarmReviewDiffSection({ threadKey: input.threadKey, section: pending, locale: "en" });
+    prewarmReviewDiffSection({
+      threadKey: input.threadKey,
+      section: pending,
+      locale: "en",
+      resolve: mSource,
+    });
   }
   assert.strictEqual(getCachedReviewParsedDiff(input), parsed);
-  assert.strictEqual(getCachedNativeReviewDiffData({ parsedDiff: parsed }), native);
+  assert.strictEqual(getCachedNativeReviewDiffData({ parsedDiff: parsed, locale: "en" }), native);
   return { parsed, native };
 }
 
@@ -95,7 +101,7 @@ it("reserves a larger retained source when the selected input loses whitespace",
     locale: "en",
     diff: reviewDiff.padEnd(MAX_CACHED_REVIEW_SOURCE_CHARACTERS, " "),
   });
-  const native = getCachedNativeReviewDiffData({ parsedDiff: parsed });
+  const native = getCachedNativeReviewDiffData({ parsedDiff: parsed, locale: "en" });
 
   const selected = prepareSelection([makeSection(0), makeSection(1)], "turn:0");
 
@@ -110,7 +116,7 @@ it("reserves a larger retained source when a neighboring input loses whitespace"
     locale: "en",
     diff: reviewDiff.padEnd(MAX_CACHED_REVIEW_SOURCE_CHARACTERS - reviewDiff.length, " "),
   });
-  const native = getCachedNativeReviewDiffData({ parsedDiff: parsed });
+  const native = getCachedNativeReviewDiffData({ parsedDiff: parsed, locale: "en" });
 
   prepareSelection([makeSection(0), makeSection(1), makeSection(2)], "turn:0");
 
@@ -123,7 +129,7 @@ it("reserves a larger retained source when a neighboring input loses whitespace"
     }),
     parsed,
   );
-  assert.strictEqual(getCachedNativeReviewDiffData({ parsedDiff: parsed }), native);
+  assert.strictEqual(getCachedNativeReviewDiffData({ parsedDiff: parsed, locale: "en" }), native);
 });
 
 it.each([null, "turn:missing"])(
@@ -154,6 +160,7 @@ it("does not parse an oversized direct prewarm that the cache cannot retain", ()
   prewarmReviewDiffSection({
     threadKey,
     locale: "en",
+    resolve: mSource,
     section: makeSection(0, "x".repeat(MAX_CACHED_REVIEW_SOURCE_CHARACTERS + 1)),
   });
 

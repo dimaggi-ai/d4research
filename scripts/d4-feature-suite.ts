@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off, globalConsole:off
+// oxlint-disable effecttsgo/node-builtin-import -- a plain Node script run outside Effect
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

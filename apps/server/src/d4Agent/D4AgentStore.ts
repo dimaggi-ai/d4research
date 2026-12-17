@@ -1,4 +1,3 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import { OverviewItem } from "./overview.ts";
 import {
   ChatAttachment,

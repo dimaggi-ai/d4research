@@ -1,7 +1,7 @@
 import type { D4AgentTranscriptEntry, EnvironmentId } from "@d4research/contracts";
 import { niaThreadReferenceMarkdown } from "@d4research/client-runtime/d4-agent-references";
 import { preparedEnvironmentFetchAuthorization } from "@d4research/client-runtime/state/skills";
-import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/markdownPipeline";
+import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/assistantInsights";
 import { Link } from "@tanstack/react-router";
 import {
   ExternalLinkIcon,

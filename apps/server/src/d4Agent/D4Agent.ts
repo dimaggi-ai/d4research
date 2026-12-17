@@ -1,5 +1,4 @@
 import * as HostProcess from "@d4research/shared/HostProcess";
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import * as NiaRequestRecovery from "./NiaRequestRecovery.ts";
 import { providerDecisionContext } from "./providerContext.ts";
 import * as OverviewThreads from "./OverviewThreads.ts";
@@ -3046,6 +3045,7 @@ export const layer = Layer.effect(
           )
             return yield* new D4AgentError({ reason: "read-only" });
           yield* validateAction(action).pipe(
+            // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
             Effect.mapError(() => new D4AgentError({ reason: "action-unavailable" })),
           );
           yield* validateTarget(action);
@@ -3472,9 +3472,12 @@ export const layer = Layer.effect(
       const { state, config } = yield* bound();
       const listed = Option.isNone(scheduledTasks)
         ? []
-        : (yield* scheduledTasks.value
-            .list()
-            .pipe(Effect.mapError(() => new D4AgentError({ reason: "action-unavailable" })))).tasks;
+        : (yield* (
+            scheduledTasks.value
+              .list()
+              // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
+              .pipe(Effect.mapError(() => new D4AgentError({ reason: "action-unavailable" })))
+          )).tasks;
       return {
         hostRoutines: yield* hostRoutines(state.brainContext),
         scheduler: {
@@ -4399,6 +4402,7 @@ export const layer = Layer.effect(
         lock.withPermits(1)(
           Effect.gen(function* () {
             const context = yield* decodeBrainContext(input.context).pipe(
+              // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
               Effect.mapError(() => new D4AgentError({ reason: "context" })),
             );
             yield* selected;

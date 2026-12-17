@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off, preferSchemaOverJson:off, anyUnknownInErrorContext:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/any-unknown-in-error-context -- carried over from the fork's Effect language-service suppression
 // Scripted subprocesses exercise argv, stdin, framing and exit handling because
 // Agy owns its one-shot CLI lifecycle rather than delegating it to an SDK or ACP.
 import * as NodeFSP from "node:fs/promises";
@@ -427,13 +427,13 @@ it.layer(NodeServices.layer)("AgyAdapter behaviour", (it) => {
     Effect.gen(function* () {
       const mock = yield* writeMock(emitScript([resultLine("SUCCESS", "ok")]));
       const { adapter, threadId } = yield* startAdapter(mock.file, mock.dir);
-      // @effect-diagnostics-next-line anyUnknownInErrorContext:off - deliberately tests unsupported heterogeneous calls.
+      // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- deliberately tests unsupported heterogeneous calls.
       for (const call of [
         adapter.respondToRequest(threadId),
         adapter.respondToUserInput(threadId),
         adapter.rollbackThread(threadId),
       ] as ReadonlyArray<Effect.Effect<unknown, unknown, never>>) {
-        // @effect-diagnostics-next-line anyUnknownInErrorContext:off - failure shape is the subject under test.
+        // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- failure shape is the subject under test.
         assert.isTrue(Exit.isFailure(yield* Effect.exit(call)));
       }
     }).pipe(Effect.scoped),

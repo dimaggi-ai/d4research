@@ -13,7 +13,7 @@ import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@d4research/contr
 import { Atom } from "effect/reactivity";
 import { useMemo, useState } from "react";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
-import { useThreadProjection, useThreadShells } from "../../state/entities";
+import { useQuietThreadShells, useThreadProjection } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -54,7 +54,7 @@ function ConnectedCommunication({
   target: ScopedThreadRef;
   onClose: () => void;
 }) {
-  const shells = useThreadShells();
+  const shells = useQuietThreadShells();
   // Native child views use their parent conversation so sibling names and task IDs resolve.
   let root = target;
   const seen = new Set<string>();

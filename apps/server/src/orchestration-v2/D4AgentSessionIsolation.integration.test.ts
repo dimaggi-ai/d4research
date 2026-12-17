@@ -2,6 +2,7 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { expect } from "vite-plus/test";
 import { it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
@@ -41,7 +42,7 @@ import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMoc
 import * as Settings from "../serverSettings.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as AgentMonitor from "./AgentMonitorReactor.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
@@ -50,7 +51,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 
 const driver = ProviderDriverKind.make("codex");
 const instanceId = ProviderInstanceId.make("codex");
@@ -79,18 +80,18 @@ const monitorUpdate = (threadId: ThreadId): AgentMonitorUpdate => ({
 });
 
 const makeRecordingAdapter = (
-  opened: Array<ProviderAdapter.ProviderAdapterV2OpenSessionInput>,
-  started: Array<ProviderAdapter.ProviderAdapterV2TurnInput>,
+  opened: Array<ProviderAdapter.ProviderAdapterOpenSessionInput>,
+  started: Array<ProviderAdapter.ProviderAdapterTurnInput>,
   resumed: Array<OrchestrationV2ProviderThread>,
-): ProviderAdapter.ProviderAdapterV2["Service"] => ({
+): ProviderAdapter.ProviderAdapter["Service"] => ({
   instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: (input) =>
     Effect.gen(function* () {
       opened.push(input);
-      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
       const now = yield* DateTime.now;
       return {
         instanceId,
@@ -103,7 +104,7 @@ const makeRecordingAdapter = (
           status: "ready",
           cwd: input.runtimePolicy.cwd ?? "/unused-fallback",
           model: input.modelSelection.model,
-          capabilities: CodexProviderCapabilitiesV2,
+          capabilities: CodexProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -254,8 +255,8 @@ it.live.each([
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-session-isolation-" });
-        const opened: Array<ProviderAdapter.ProviderAdapterV2OpenSessionInput> = [];
-        const started: Array<ProviderAdapter.ProviderAdapterV2TurnInput> = [];
+        const opened: Array<ProviderAdapter.ProviderAdapterOpenSessionInput> = [];
+        const started: Array<ProviderAdapter.ProviderAdapterTurnInput> = [];
         const resumed: Array<OrchestrationV2ProviderThread> = [];
         const updates = yield* Ref.make([
           monitorUpdate(ybDigestThread),
@@ -297,7 +298,7 @@ it.live.each([
           ]),
           Layer.mock(AgentMonitor.AgentMonitorReactor)({ snapshot: Ref.get(updates) }),
           Layer.mock(SystemProbe.SystemProbe)({ check: () => Effect.succeed([]) }),
-        ).pipe(Layer.provideMerge(NodeServices.layer));
+        ).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
         const store = AgentStore.layer.pipe(Layer.provide(common));
         const context = AgentContext.layer.pipe(Layer.provide(Layer.merge(common, store)));
         const projects = RuntimeLayer.layerProjectService.pipe(
@@ -376,7 +377,7 @@ it.live.each([
                 Stream.filter(
                   (stored) =>
                     stored.event.type === "run.updated" &&
-                    ["waiting", "failed"].includes(stored.event.payload.status),
+                    ["waiting", "completed", "failed"].includes(stored.event.payload.status),
                 ),
                 Stream.take(1),
                 Stream.runDrain,
@@ -467,7 +468,7 @@ it.live.each([
               Stream.filter(
                 (stored) =>
                   stored.event.type === "run.updated" &&
-                  ["waiting", "failed"].includes(stored.event.payload.status),
+                  ["waiting", "completed", "failed"].includes(stored.event.payload.status),
               ),
               Stream.take(1),
               Stream.runDrain,
@@ -798,6 +799,6 @@ it.live.each([
           });
         }).pipe(Effect.provide(Layer.mergeAll(agent, runtime, store, threads, settings)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   { timeout: 60000 },
 );

@@ -1,15 +1,42 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  fileRoutePathSegments,
   isBrowserPreviewFile,
   isImagePreviewFile,
   isSvgImagePreviewFile,
   isAudioPreviewFile,
   isMarkdownPreviewFile,
   needsWorkspaceFileContents,
+  resolveFileLinkPath,
+  resolveMarkdownFileLinkPath,
   resolveWorkspaceRelativeFilePath,
   fileHeaderSubtitle,
 } from "./filePath";
+
+describe("resolveFileLinkPath", () => {
+  it.each([
+    ["/home/maria/project", "~/.agents/AGENTS.md", "/home/maria/.agents/AGENTS.md"],
+    ["C:\\Users\\maria\\project", "~\\.agents\\AGENTS.md", "C:\\Users\\maria\\.agents\\AGENTS.md"],
+  ])("expands a home link from %s", (cwd, path, expected) => {
+    expect(resolveFileLinkPath(cwd, path)).toBe(expected);
+    expect(fileRoutePathSegments(expected).join("/")).toBe(expected);
+  });
+});
+
+describe("resolveMarkdownFileLinkPath", () => {
+  it("collapses ../ in a link relative to the markdown file's folder", () => {
+    expect(resolveMarkdownFileLinkPath("/repo", "/repo/docs/internals", "../operations/a.md")).toBe(
+      "/repo/docs/operations/a.md",
+    );
+  });
+
+  it("keeps an absolute link's ../ for the filesystem to resolve", () => {
+    expect(
+      resolveMarkdownFileLinkPath("/repo", "/repo/docs", "/tmp/artifacts/link/../only.txt"),
+    ).toBe("/tmp/artifacts/link/../only.txt");
+  });
+});
 
 describe("resolveWorkspaceRelativeFilePath", () => {
   it("keeps normalized workspace-relative paths", () => {

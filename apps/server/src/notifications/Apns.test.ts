@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Tests generate signing keys and serve APNs responses over local HTTP/2 sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests generate signing keys and serve APNs responses over local HTTP/2 sockets.
 import * as NodeCrypto from "node:crypto";
 // eslint-disable-next-line t3code/namespace-node-imports -- Node's EventEmitter export assignment hides once on namespace imports in the server typecheck.
 import { once } from "node:events";

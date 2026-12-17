@@ -4,16 +4,14 @@ import {
   fileAttachmentTooLargeMessage,
 } from "@d4research/client-runtime/state/attachments";
 import {
-  isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@d4research/contracts";
+import { imageMimeType } from "@d4research/shared/image";
 import * as Schema from "effect/Schema";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
-import { msg } from "gt-react-native";
-
-import { m } from "../../i18n/messages";
+import { type M, mSource, getMessages, msg, plural, part } from "gt-react-native";
 
 import { DraftComposerAttachmentSchema } from "../../lib/composer-image-schema";
 import { fitComposerImage } from "../../lib/composerImageFit";
@@ -100,6 +98,34 @@ export function isShareFileUriUnderOwnedRoots(
   });
 }
 
+/**
+ * On Android only the native resolver's `expo-sharing/<uuid>` copies are this app's to delete; other
+ * shared URIs are not copies.
+ */
+export function isOwnedShareFileUri(
+  uri: string,
+  owned: {
+    readonly platform: string;
+    readonly cacheUri: string;
+    readonly otherRootUris: ReadonlyArray<string>;
+  },
+): boolean {
+  if (owned.platform !== "android") {
+    return isShareFileUriUnderOwnedRoots(uri, [owned.cacheUri, ...owned.otherRootUris]);
+  }
+  // The resolver reports its copy by canonical path, where `/data/user/0` is `/data/data`.
+  const canonical = (fileUri: string) =>
+    normalizedFileUriPath(fileUri)?.replace(/^\/data\/user\/0\//, "/data/data/");
+  const path = canonical(uri);
+  const cachePath = canonical(owned.cacheUri)?.replace(/\/*$/, "/");
+  return (
+    path !== undefined &&
+    cachePath !== undefined &&
+    path.startsWith(cachePath) &&
+    /^expo-sharing\/[\da-f-]{36}\/[^/]+$/i.test(path.slice(cachePath.length))
+  );
+}
+
 export interface IncomingShareFileReader {
   readonly readBase64: (uri: string) => Promise<string>;
   readonly removeOwnedFile: (uri: string) => Promise<void> | void;
@@ -107,10 +133,13 @@ export interface IncomingShareFileReader {
   readonly readSize?: (uri: string) => Promise<number | null>;
 }
 
-export function selectIncomingShareAttachments(input: {
-  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
-  readonly maxFileAttachmentBytes: number | null;
-}): {
+export function selectIncomingShareAttachments(
+  input: {
+    readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+    readonly maxFileAttachmentBytes: number | null;
+  },
+  m: M = mSource,
+): {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly warnings: ReadonlyArray<string>;
 } {
@@ -125,9 +154,7 @@ export function selectIncomingShareAttachments(input: {
     if (input.maxFileAttachmentBytes === null) {
       warnings.push(
         m(
-          msg("''{name}'' was skipped because this server does not support files.", {
-            name: attachment.name,
-          }),
+          msg`'${{ name: attachment.name }}' was skipped because this server does not support files.`,
         ),
       );
       continue;
@@ -143,17 +170,20 @@ export function selectIncomingShareAttachments(input: {
   return { attachments, warnings };
 }
 
-export function selectIncomingShareAttachmentsForServer(input: {
-  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
-  readonly serverConfig: {
-    readonly environment: {
-      readonly capabilities: {
-        readonly attachmentUploads?: boolean;
-        readonly fileAttachments?: { readonly maxUploadBytes: number };
+export function selectIncomingShareAttachmentsForServer(
+  input: {
+    readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+    readonly serverConfig: {
+      readonly environment: {
+        readonly capabilities: {
+          readonly attachmentUploads?: boolean;
+          readonly fileAttachments?: { readonly maxUploadBytes: number };
+        };
       };
-    };
-  } | null;
-}):
+    } | null;
+  },
+  m: M = mSource,
+):
   | { readonly status: "pending" }
   | {
       readonly status: "ready";
@@ -171,10 +201,13 @@ export function selectIncomingShareAttachmentsForServer(input: {
       : null;
   return {
     status: "ready",
-    ...selectIncomingShareAttachments({
-      attachments: input.attachments,
-      maxFileAttachmentBytes,
-    }),
+    ...selectIncomingShareAttachments(
+      {
+        attachments: input.attachments,
+        maxFileAttachmentBytes,
+      },
+      m,
+    ),
   };
 }
 
@@ -234,11 +267,16 @@ async function releaseOwnedFiles(
   }
 }
 
+function nonBlankName(name: string | null | undefined): string | undefined {
+  return name?.trim() ? name : undefined;
+}
+
 function fallbackName(uri: string, index: number, mimeType: string): string {
   try {
     const pathName = new URL(uri).pathname.split("/").findLast((segment) => segment.length > 0);
-    if (pathName) {
-      return decodeURIComponent(pathName);
+    const name = pathName && nonBlankName(decodeURIComponent(pathName));
+    if (name) {
+      return name;
     }
   } catch {}
   const family = mimeType.split("/")[0]?.toLowerCase();
@@ -254,7 +292,9 @@ export async function buildIncomingShareDraft(input: {
   readonly fileReader: IncomingShareFileReader;
   readonly id: string;
   readonly createdAt: string;
+  readonly resizeImages?: boolean;
 }): Promise<IncomingShareDraft> {
+  const m = await getMessages();
   const attachments: DraftComposerAttachment[] = [];
   const warnings: string[] = [];
   const consumedResolvedPayloadIndexes = new Set<number>();
@@ -281,15 +321,20 @@ export async function buildIncomingShareDraft(input: {
         warnings.push(
           payload.shareType === "image"
             ? m(
-                msg(
-                  "{count, plural, other {Only the first {count} shared images were attached.}}",
+                msg`${plural(
                   { count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS },
-                ),
+                  {
+                    other: part`Only the first ${{ count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} shared images were attached.`,
+                  },
+                )}`,
               )
             : m(
-                msg("{count, plural, other {Only the first {count} shared files were attached.}}", {
-                  count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-                }),
+                msg`${plural(
+                  { count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS },
+                  {
+                    other: part`Only the first ${{ count: PROVIDER_SEND_TURN_MAX_ATTACHMENTS }} shared files were attached.`,
+                  },
+                )}`,
               ),
         );
         warnedAttachmentLimit = true;
@@ -303,15 +348,11 @@ export async function buildIncomingShareDraft(input: {
       payload.mimeType ??
       (payload.shareType === "image" ? "image/png" : "application/octet-stream")
     ).toLowerCase();
+    const name =
+      nonBlankName(resolved?.originalName) ??
+      nonBlankName(payload.originalName) ??
+      fallbackName(uri, index, mimeType);
     if (payload.shareType !== "image") {
-      // The patched native module never emits a blank display name, but keep
-      // the guard: an empty name would fail the attachment name contract.
-      const originalName = "originalName" in payload ? payload.originalName : undefined;
-      const sharedFileName =
-        typeof originalName === "string" && originalName.trim().length > 0
-          ? originalName
-          : undefined;
-      const name = resolved?.originalName ?? sharedFileName ?? fallbackName(uri, index, mimeType);
       if (!uri) {
         warnings.push(m(msg("One shared file could not be read.")));
         continue;
@@ -328,14 +369,14 @@ export async function buildIncomingShareDraft(input: {
           sizeBytes = (await input.fileReader.readSize?.(persistedFileUri)) ?? null;
         }
         if (sizeBytes === null) {
-          warnings.push(m(msg("The size of ''{name}'' could not be determined.", { name })));
+          warnings.push(m(msg`The size of '${{ name }}' could not be determined.`));
           if (persistedFileUri) {
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
           }
           continue;
         }
         if (sizeBytes <= 0) {
-          warnings.push(m(msg("''{name}'' is empty or could not be read.", { name })));
+          warnings.push(m(msg`'${{ name }}' is empty or could not be read.`));
           if (persistedFileUri) {
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
           }
@@ -358,7 +399,7 @@ export async function buildIncomingShareDraft(input: {
             sizeBytes = storedSize;
           }
           if (sizeBytes <= 0) {
-            warnings.push(m(msg("''{name}'' is empty or could not be read.", { name })));
+            warnings.push(m(msg`'${{ name }}' is empty or could not be read.`));
             await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
             continue;
           }
@@ -383,7 +424,7 @@ export async function buildIncomingShareDraft(input: {
         warnings.push(
           error instanceof Error
             ? (errorDisplayMessage(error, m) ?? error.message)
-            : m(msg("Could not read ''{name}''.", { name })),
+            : m(msg`Could not read '${{ name }}'.`),
         );
         if (persistedFileUri !== undefined) {
           await releaseOwnedFiles(input.fileReader, [persistedFileUri]);
@@ -401,14 +442,9 @@ export async function buildIncomingShareDraft(input: {
       await releaseOwnedFiles(input.fileReader, [uri, payload.value]);
       continue;
     }
-    if (!isProviderSendTurnSupportedImageMimeType(mimeType)) {
-      warnings.push(
-        m(
-          msg("''{name}'' is not a supported image type.", {
-            name: resolved?.originalName ?? fallbackName(uri, index, mimeType),
-          }),
-        ),
-      );
+    const supportedImageMimeType = imageMimeType({ name, mimeType });
+    if (supportedImageMimeType === null) {
+      warnings.push(m(msg`'${{ name }}' is not a supported image type.`));
       await releaseOwnedFiles(input.fileReader, [uri, payload.value]);
       continue;
     }
@@ -417,58 +453,77 @@ export async function buildIncomingShareDraft(input: {
       resolved?.contentSize !== undefined &&
       resolved.contentSize > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES
     ) {
-      warnings.push(
-        m(
-          msg("''{name}'' exceeds the 10 MB attachment limit.", {
-            name: resolved.originalName ?? fallbackName(uri, index, mimeType),
-          }),
-        ),
-      );
+      warnings.push(m(msg`'${{ name }}' exceeds the 10 MB attachment limit.`));
       await releaseOwnedFiles(input.fileReader, [uri, payload.value]);
       continue;
     }
 
+    let persistedImageUri: string | undefined;
+    let retainedImageUri: string | undefined;
     try {
       const sharedBase64 = await input.fileReader.readBase64(uri);
       // Rendered from the bytes already read, since the provider's file may not be readable
       // by the native image loader.
       const fitted = await fitComposerImage({
-        uri: `data:${mimeType};base64,${sharedBase64}`,
-        mimeType,
+        uri: `data:${supportedImageMimeType};base64,${sharedBase64}`,
+        mimeType: supportedImageMimeType,
         base64: sharedBase64,
+        resize: input.resizeImages,
       });
       const base64 = fitted?.base64 ?? sharedBase64;
-      const sizeBytes = fitted
-        ? estimateBase64ByteSize(base64)
-        : (resolved?.contentSize ?? estimateBase64ByteSize(base64));
-      if (sizeBytes <= 0 || sizeBytes > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
-        warnings.push(
-          m(
-            msg("''{name}'' exceeds the 10 MB attachment limit.", {
-              name: resolved?.originalName ?? fallbackName(uri, index, mimeType),
-            }),
-          ),
-        );
+      const decodedSize = estimateBase64ByteSize(base64);
+      if (decodedSize <= 0) {
+        warnings.push(m(msg`'${{ name }}' is empty or could not be read.`));
         continue;
       }
-      const dataUrl = `data:${mimeType};base64,${base64}`;
+      if (decodedSize > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
+        warnings.push(m(msg`'${{ name }}' exceeds the 10 MB attachment limit.`));
+        continue;
+      }
+      if (input.fileReader.persistFile) {
+        persistedImageUri = await input.fileReader.persistFile(fitted?.uri ?? uri, name);
+        const sizeBytes = (await input.fileReader.readSize?.(persistedImageUri)) ?? null;
+        if (sizeBytes === null || sizeBytes <= 0) {
+          warnings.push(m(msg`'${{ name }}' is empty or could not be read.`));
+          continue;
+        }
+        if (sizeBytes > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
+          warnings.push(fileAttachmentTooLargeMessage(name, PROVIDER_SEND_TURN_MAX_IMAGE_BYTES, m));
+          continue;
+        }
+        attachments.push({
+          id: `${input.id}-image-${index}`,
+          type: "image",
+          name,
+          mimeType: supportedImageMimeType,
+          sizeBytes,
+          fileUri: persistedImageUri,
+          previewUri: persistedImageUri,
+        });
+        retainedImageUri = persistedImageUri;
+        continue;
+      }
+      const dataUrl = `data:${supportedImageMimeType};base64,${base64}`;
       attachments.push({
         id: `${input.id}-image-${index}`,
         type: "image",
-        name: resolved?.originalName ?? fallbackName(uri, index, mimeType),
-        mimeType,
-        sizeBytes,
+        name,
+        mimeType: supportedImageMimeType,
+        sizeBytes: decodedSize,
         dataUrl,
         // The share provider's file is temporary. A data-backed preview keeps
         // the composer valid after its source file and App Group entry are gone.
         previewUri: dataUrl,
       });
     } catch {
-      warnings.push(
-        m(msg("Could not read ''{name}''.", { name: fallbackName(uri, index, mimeType) })),
-      );
+      warnings.push(m(msg`Could not read '${{ name }}'.`));
     } finally {
-      await releaseOwnedFiles(input.fileReader, [uri, payload.value]);
+      await releaseOwnedFiles(
+        input.fileReader,
+        [uri, payload.value, persistedImageUri].filter(
+          (candidate) => candidate !== retainedImageUri,
+        ),
+      );
     }
   }
 

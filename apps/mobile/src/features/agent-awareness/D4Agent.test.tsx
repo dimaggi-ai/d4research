@@ -1,6 +1,7 @@
 import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@d4research/client-runtime/state/threads";
+import { IDLE_THREAD_SELECTION } from "@d4research/client-runtime/state/thread-selection";
 import type { ThreadFeedProps } from "../threads/ThreadFeed";
 import { environmentProjects } from "../../state/projects";
 import { AtomRegistry } from "effect/reactivity";
@@ -145,7 +146,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   useAtomValue: (value: string) =>
     value === "preferences"
       ? { _tag: "Success", value: { toolCallVisibility: "showAll" } }
-      : value === "older-settled"
+      : value === "older-settled" || value === "row-permissions"
         ? new Map()
         : value === "list-environments"
           ? {
@@ -153,6 +154,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
               machineByEnvironmentId: new Map(),
               settlementEnvironmentIds: new Set(),
               snoozeEnvironmentIds: new Set(),
+              snoozePresetsByEnvironmentId: new Map(),
               pinningEnvironmentIds: new Set(),
               autoSettleOptOutEnvironmentIds: new Set(),
               pinReorderEnvironmentIds: new Set(),
@@ -181,6 +183,9 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
             : mocks.allowed,
 }));
 vi.mock("../../state/presentation", () => ({ threadListEnvironmentsAtom: "list-environments" }));
+vi.mock("../../state/thread-row-permissions-atom", () => ({
+  threadRowPermissionsAtom: "row-permissions",
+}));
 vi.mock("../../state/server", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   mocks.identityAtom = Atom.make(
@@ -282,6 +287,49 @@ vi.mock("./useD4AgentState", () => ({
     error: null,
   }),
 }));
+// Home and thread routes now reach native-only dependencies: the Expo runtime (needs Metro's
+// __DEV__), Uniwind's web build, and packages that require Flow-typed React Native directly.
+vi.mock("../threads/CustomSnoozeSheet", () => ({ CustomSnoozeSheet: () => null }));
+vi.mock("expo-haptics", () => ({
+  ImpactFeedbackStyle: { Light: "light" },
+  impactAsync: async () => {},
+  selectionAsync: async () => {},
+}));
+vi.mock("expo-glass-effect", () => ({
+  GlassView: () => null,
+  isLiquidGlassAvailable: () => false,
+}));
+vi.mock("expo-blur", () => ({ BlurView: () => null }));
+vi.mock("uniwind", () => ({ withUniwind: <T,>(component: T) => component }));
+vi.mock("../threads/ThreadListSelectionBar", () => ({
+  useThreadListSelection: () => ({
+    selectionMode: false,
+    selectedThreadKeys: new Set<string>(),
+    startSelection: () => {},
+    toggleSelection: () => {},
+    cancelSelection: () => {},
+    selectionBar: null,
+  }),
+}));
+vi.mock("@react-navigation/elements", async () => {
+  const { createContext } = await import("react");
+  return { HeaderHeightContext: createContext<number | undefined>(undefined) };
+});
+vi.mock("expo-linking", () => ({ createURL: (path: string) => `t3code://${path}` }));
+vi.mock("react-native-svg", () => ({
+  Svg: () => null,
+  Path: () => null,
+  G: () => null,
+  Defs: () => null,
+  LinearGradient: () => null,
+  Stop: () => null,
+}));
+vi.mock("../home/ThreadUndoNotice", () => ({ ThreadUndoNotice: () => null }));
+vi.mock("../threads/ThreadAgentsSheet", () => ({
+  ThreadAgentsSheet: () => null,
+  useThreadHasSubagents: () => false,
+}));
+vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("@react-navigation/native-stack", () => ({ useHeaderHeight: () => 0 }));
 vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 }));
 vi.mock("@react-navigation/native", () => ({
@@ -295,6 +343,7 @@ vi.mock("../../lib/runtime", async () => {
   return { layer: Layer.empty, runtime: {} };
 });
 vi.mock("expo-secure-store", () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 0,
   deleteItemAsync: vi.fn(),
   getItemAsync: vi.fn(),
   setItemAsync: vi.fn(),
@@ -389,7 +438,7 @@ vi.mock("../voice-input/useVoiceInputController", () => ({
   }),
 }));
 vi.mock("../voice-input/ComposerDictationControl", () => ({
-  ComposerDictationStartAction: ({
+  ComposerDictationButton: ({
     isAvailable,
     disabled,
     onStart,
@@ -403,10 +452,8 @@ vi.mock("../voice-input/ComposerDictationControl", () => ({
         Start dictation
       </button>
     ) : null,
-  ComposerDictationToolbar: () => null,
-  ComposerDictationCancelAction: () => null,
-  ComposerDictationStatus: () => null,
-  ComposerDictationPrimaryAction: () => null,
+  ComposerDictationLevelPill: () => null,
+  ComposerDictationError: () => null,
 }));
 vi.mock("../threads/ThreadComposer", () => ({
   COMPOSER_COLLAPSED_CHROME: 0,
@@ -486,9 +533,13 @@ vi.mock("react-native-gesture-handler", () => ({
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
-vi.mock("../../native/v5-workspace-context", async () => ({
-  NativePrimaryColumnContext: (await import("react")).createContext(null),
-}));
+vi.mock("../../native/v5-workspace-context", async () => {
+  const { createContext } = await import("react");
+  return {
+    NativePrimaryColumnContext: createContext(null),
+    NativeWorkspaceTabActivityContext: createContext(null),
+  };
+});
 
 vi.mock("../../native/native-layout-metrics", () => ({
   useNativeColumnLayoutMetrics: () => null,
@@ -508,13 +559,13 @@ vi.mock("../../state/queries", () => ({
 vi.mock("../keyboard/threadKeyboardShortcuts", () => ({ useThreadJumpShortcuts: () => undefined }));
 vi.mock("../../state/thread-order", () => ({ usePendingThreadOrder: () => null }));
 vi.mock("../../state/use-thread-outbox", () => ({ useQueuedThreadKeys: () => new Set() }));
-vi.mock("../threads/thread-list-v2-items", () => ({
-  ThreadListV2PendingRow: () => null,
-  ThreadListV2Row: () => null,
-  ThreadListV2SettledShelfHeader: () => null,
-  ThreadListV2ShowMoreRow: () => null,
-  ThreadListV2SnoozedShelfHeader: () => null,
-  ThreadListV2WorkingShelfHeader: () => null,
+vi.mock("../threads/thread-list-items", () => ({
+  ThreadListPendingRow: () => null,
+  ThreadListRow: () => null,
+  ThreadListSettledShelfHeader: () => null,
+  ThreadListShowMoreRow: () => null,
+  ThreadListSnoozedShelfHeader: () => null,
+  ThreadListWorkingShelfHeader: () => null,
 }));
 vi.mock("../threads/threadListAnimations", () => ({
   THREAD_SIDEBAR_ROW_LAYOUT: undefined,
@@ -526,8 +577,8 @@ vi.mock("../threads/thread-provider-instance", () => ({
 vi.mock("../threads/use-open-thread-pull-requests", () => ({
   useOpenThreadPullRequests: () => () => undefined,
 }));
-vi.mock("../threads/use-thread-list-v2-shelf-preferences", () => ({
-  useThreadListV2ShelfPreferences: () => ({
+vi.mock("../threads/use-thread-list-shelf-preferences", () => ({
+  useThreadListShelfPreferences: () => ({
     loaded: true,
     settledShelfExpanded: false,
     snoozedShelfExpanded: false,
@@ -539,9 +590,13 @@ vi.mock("../home/thread-swipe-actions", () => ({
   SwipeableScrollGateProvider: ({ children }: { children: React.ReactNode }) => children,
   useSwipeableScrollGate: () => ({ swipeEnabled: false, scrollGateHandlers: {} }),
 }));
-vi.mock("../home/FabScrollContext", () => ({ useFabScroll: () => null }));
+vi.mock("../home/FabScrollContext", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../home/FabScrollContext")>()),
+  useFabScroll: () => null,
+}));
 vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({
-  useWorkspaceTabs: () => ({ getScrollOffset: () => 0, state: { tabs: { threads: {} } } }),
+  useWorkspaceTabControls: () => ({ getScrollOffset: () => 0 }),
+  useWorkspaceTabsSelector: () => ({}),
 }));
 vi.mock("../layout/workspace/ListFilterMenu", () => ({
   ListFilterMenu: ({ label, actions }: { label: string; actions: Array<{ title: string }> }) => (
@@ -640,6 +695,7 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
   useRemoteConnections: vi.fn(),
   useRemoteConnectionStatus: vi.fn(),
   useRemoteEnvironmentRuntime: vi.fn(),
+  useSavedEnvironmentLabels: () => new Map(),
 }));
 vi.mock("../../state/use-terminal-session", () => ({ useKnownTerminalSessions: vi.fn() }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: vi.fn() }));
@@ -683,6 +739,7 @@ vi.mock("../threads/threadContentPresentation", () => ({
 }));
 vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
   useAppearancePreferences: vi.fn(() => ({ appearance: { baseFontSize: 14 } })),
+  useAndroidFloatingTabs: () => false,
 }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   useAdaptiveWorkspaceLayout: vi.fn(),
@@ -1588,8 +1645,9 @@ it("pins the agent above filters in the actual mobile HomeScreen", async () => {
       hasPendingShellSnapshot: false,
       shellSnapshotError: null,
     },
-    savedConnectionsById: {},
-    environments: [{ environmentId, label: "Local", connectionState: "connected" }],
+    environments: [
+      { environmentId, label: "Local", icon: "laptopcomputer", connectionState: "connected" },
+    ],
     searchQuery: "",
     selectedEnvironmentId: null,
     selectedProjectKey: null,
@@ -1618,6 +1676,21 @@ it("pins the agent above filters in the actual mobile HomeScreen", async () => {
     onDeletePendingTask: noop,
     onNewThreadOnBranch: noop,
     onNewThreadInProject: noop,
+    selection: IDLE_THREAD_SELECTION,
+    onSelectionChange: noop,
+    bulkActions: {
+      settleThreads: async () => 0,
+      unsettleThreads: async () => 0,
+      snoozeThreads: async () => 0,
+      unsnoozeThreads: async () => 0,
+      pinThreads: async () => 0,
+      unpinThreads: async () => 0,
+      regenerateThreadTitles: async () => 0,
+      markThreadsUnread: async () => 0,
+      archiveThreads: async () => 0,
+      confirmDeleteThreads: noop,
+    },
+    onOpenThread: noop,
   } satisfies React.ComponentProps<typeof HomeScreen>;
   await act(() => root.render(<HomeScreen {...props} />));
   const buttons = [...container.querySelectorAll("button")];

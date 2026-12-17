@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeOS from "node:os";
 import {
   MUSE_REASONING_EFFORTS,

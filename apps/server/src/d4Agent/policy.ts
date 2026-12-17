@@ -1,5 +1,5 @@
 import { D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
-import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
+import { exhaustedUsageWindow, windowLimitsModel } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import {
   canStartProviderTurn,
@@ -15,7 +15,6 @@ import {
   type ServerProvider,
 } from "@d4research/contracts";
 import type { ThreadLaunchWorkspaceStrategy } from "../orchestration-v2/ThreadLaunchService.ts";
-import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 
 export function modelAvailability(
   settings: D4AgentSettings,

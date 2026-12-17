@@ -37,7 +37,8 @@ import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 const reference = { projectId: ProjectId.make("project"), repository: "owner/repo", number: 7 };
 const environmentId = EnvironmentId.make("environment");
 
-type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"];
+// Pairs the detail with the stamp of the read it came from, as the panel passes them.
+type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"] & { observedAt: number };
 
 const openDetail: Detail = {
   url: "https://github.com/owner/repo/pull/7",
@@ -75,6 +76,7 @@ function setup() {
       reference={reference}
       pullRequestKey="owner/repo/7"
       detail={detail}
+      observedAt={detail.observedAt}
       terminology={sourceControlClients.get("github").changeRequest}
       threadRef={null}
       linkThreadRef={null}

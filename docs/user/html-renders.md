@@ -1,10 +1,12 @@
-# Visual replies
+# Visual replies and MCP apps
 
-Agents can answer with a page instead of only text: a chart, table, diagram, image collage, or mockup. Ask for one ("show this as a chart", "make a collage of these screenshots") and the agent builds a self-contained HTML page, which appears in the thread above its written reply. It works with every provider, on web, desktop, and mobile.
+Agents can render self-contained HTML visuals (charts, diagrams, tables, image collages, mockups) and interactive MCP Apps inline in a thread on web, desktop, and mobile.
+
+## Visual replies (HTML renders)
 
 Pages use your current theme, including custom themes, and follow light and dark mode as you switch. Scripts run inside the page, but it is sandboxed away from d4research and your session. Links you click in a page open in your browser. Use the expand button to open a page full screen. On web and desktop, use the zoom controls to see more detail.
 
-Agents can place local images in a page by file path. d4research embeds them when the page is published, so the page keeps working after the original files move or are deleted. Deleting the thread deletes its pages.
+Agents can place local images in a page by file path. d4research embeds them when the page is published, so the page keeps working after the original files move or are deleted. Only threads with Full access can reference a local image by path; other threads embed it as a `data:` URI. Deleting the thread deletes its pages.
 
 Before publishing, agents check their work with screenshots from a small headless browser that d4research keeps for itself; it never uses a browser you installed. The first preview on a machine downloads it once into d4research's data folder, so that preview can take a minute. Browser tabs on a remote environment use the same browser, so whichever comes first downloads it. Some Linux hosts need [setup](remote-access.md#browser-host-setup) before it can start. Pages can still be published when the preview browser is unavailable.
 

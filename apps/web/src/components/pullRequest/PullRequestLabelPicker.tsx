@@ -8,8 +8,6 @@ import { CheckIcon, TagIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
-import { m } from "~/i18n/messages";
-
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
@@ -17,6 +15,7 @@ import {
   emptySelection,
   isSelected,
   changeBatches,
+  matchingPullRequestLabels,
   selectionChanges,
   toggleSelection,
 } from "@d4research/client-runtime/pull-request-selection";
@@ -25,15 +24,6 @@ import { toastManager } from "../ui/toast";
 import { PullRequestCandidatePicker } from "./PullRequestCandidatePicker";
 import { readableFailure } from "./pullRequestDetail.logic";
 import { pullRequestLabelColor } from "./pullRequestList.logic";
-
-function matches(candidate: PullRequestLabelCandidate, query: string): boolean {
-  if (query.length === 0) return true;
-  const needle = query.toLowerCase();
-  return (
-    candidate.name.toLowerCase().includes(needle) ||
-    (candidate.description ?? "").toLowerCase().includes(needle)
-  );
-}
 
 export function PullRequestLabelPicker({
   environmentId,
@@ -44,6 +34,7 @@ export function PullRequestLabelPicker({
   reference: PullRequestRef;
   allowed: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,9 +48,7 @@ export function PullRequestLabelPicker({
     reportFailure: false,
   });
 
-  const candidates = (candidatesQuery.data?.candidates ?? []).filter((entry) =>
-    matches(entry, query),
-  );
+  const candidates = matchingPullRequestLabels(candidatesQuery.data?.candidates ?? [], query);
 
   const send = async (labels: ReadonlyArray<PullRequestLabelCandidate>, applied: boolean) => {
     for (const batch of changeBatches(labels)) await sendBatch(batch, applied);
@@ -74,8 +63,8 @@ export function PullRequestLabelPicker({
     toastManager.add({
       type: "error",
       title: applied
-        ? m(msg("Could not put {names} on", { names: names.join(", ") }))
-        : m(msg("Could not take {names} off", { names: names.join(", ") })),
+        ? m(msg`Could not put ${{ names: names.join(", ") }} on`)
+        : m(msg`Could not take ${{ names: names.join(", ") }} off`),
       description: readableFailure(
         squashAtomCommandFailure(result),
         m(msg("The host refused it. Check that you have triage access on this repository.")),
@@ -99,24 +88,22 @@ export function PullRequestLabelPicker({
   return (
     <PullRequestCandidatePicker
       icon={<TagIcon className="size-3.5" />}
-      label={gt("Change labels")}
+      label={gt`Change labels`}
       allowed={allowed}
-      disabledReason={gt("Changing labels needs triage access on this repository")}
+      disabledReason={gt`Changing labels needs triage access on this repository`}
       open={open}
       onOpenChange={onOpenChange}
       query={query}
       onQueryChange={setQuery}
-      searchLabel={gt("Search labels")}
+      searchLabel={gt`Search labels`}
       isPending={candidatesQuery.isPending && candidatesQuery.data === null}
       error={candidatesQuery.data === null ? candidatesQuery.error : null}
       candidates={candidates}
-      emptyLabel={gt("This repository has no labels.")}
-      noMatchLabel={gt("No label matches that.")}
-      errorLabel={gt("The labels could not be read.")}
+      emptyLabel={gt`This repository has no labels.`}
+      noMatchLabel={gt`No label matches that.`}
+      errorLabel={gt`The labels could not be read.`}
       truncated={candidatesQuery.data?.truncated === true}
-      truncatedLabel={gt(
-        "This repository has more labels than are listed here. Apply the rest on the host.",
-      )}
+      truncatedLabel={gt`This repository has more labels than are listed here. Apply the rest on the host.`}
       candidateKey={(candidate) => candidate.name}
       onSelect={(candidate) =>
         setDraft((current) =>
@@ -141,7 +128,7 @@ export function PullRequestLabelPicker({
             </span>
             {isSelected(draft, candidate.name, candidate.isApplied) ? (
               <CheckIcon
-                aria-label={gt("Applied", { $context: "label is applied" })}
+                aria-label={gt({ context: "label is applied" })`Applied`}
                 className="size-3.5 shrink-0"
               />
             ) : null}

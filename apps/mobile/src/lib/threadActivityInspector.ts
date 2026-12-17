@@ -5,7 +5,7 @@ import type { ThreadId } from "@d4research/contracts";
 import { formatDuration } from "@d4research/shared/orchestrationTiming";
 import * as DateTime from "effect/DateTime";
 
-import type { ThreadFeedActivity } from "./threadActivity";
+import type { ThreadFeedActivity } from "../../../../packages/client-runtime/src/work-log/threadFeed";
 
 export interface ThreadActivityInspectorField {
   readonly label: string;

@@ -6,7 +6,7 @@ import {
 } from "@d4research/contracts";
 import { buildTraitsTriggerDisplay } from "@d4research/client-runtime/model-traits";
 import { buildUnavailableModelOptionDescriptors } from "./TraitsPicker";
-import { m } from "../../i18n/messages";
+import { mSource } from "gt-react";
 
 function selectDescriptor(
   id: string,
@@ -67,18 +67,18 @@ describe("buildTraitsTriggerDisplay", () => {
   it("omits fast mode from the label entirely when it is off", () => {
     expect(display([EFFORT, fastModeDescriptor(false), CONTEXT_WINDOW])).toMatchObject({
       label: "High · 1M",
-      speedLabel: null,
+      speedIcon: null,
     });
   });
 
   it("pairs fast mode with reasoning before the context window", () => {
     expect(display([EFFORT, fastModeDescriptor(true), CONTEXT_WINDOW])).toMatchObject({
       label: "High Fast · 1M",
-      speedLabel: "Fast",
+      speedIcon: "fast",
     });
     expect(display([EFFORT, CONTEXT_WINDOW, fastModeDescriptor(true)])).toMatchObject({
       label: "High Fast · 1M",
-      speedLabel: "Fast",
+      speedIcon: "fast",
     });
   });
 
@@ -94,18 +94,18 @@ describe("buildTraitsTriggerDisplay", () => {
 
     expect(display([EFFORT, serviceTier])).toMatchObject({
       label: "High",
-      speedLabel: null,
+      speedIcon: null,
     });
     expect(display([EFFORT, { ...serviceTier, currentValue: "priority" }])).toMatchObject({
       label: "High Fast",
-      speedLabel: "Fast",
+      speedIcon: "fast",
     });
   });
 
   it("keeps speed separate when there is no reasoning descriptor", () => {
     expect(display([CONTEXT_WINDOW, fastModeDescriptor(true)])).toMatchObject({
       label: "1M · Fast",
-      speedLabel: "Fast",
+      speedIcon: "fast",
     });
   });
 
@@ -121,25 +121,25 @@ describe("buildTraitsTriggerDisplay", () => {
           primarySelectDescriptorId: EFFORT.id,
           ultrathinkPromptControlled: false,
         }),
-      ).toMatchObject({ label: `${label} Fast`, speedLabel: "Fast" });
+      ).toMatchObject({ label: `${label} Fast`, speedIcon: "fast" });
     },
   );
 
   it("treats Codex standard and fast service tiers as fast mode states", () => {
     expect(display([EFFORT, serviceTierDescriptor("default")])).toMatchObject({
       label: "High",
-      speedLabel: null,
+      speedIcon: null,
     });
     expect(display([EFFORT, serviceTierDescriptor("priority")])).toMatchObject({
       label: "High Fast",
-      speedLabel: "Fast",
+      speedIcon: "fast",
     });
   });
 
   it("keeps Codex Ultrafast distinct from Fast", () => {
     expect(display([EFFORT, serviceTierDescriptor("ultrafast")])).toMatchObject({
       label: "High Ultrafast",
-      speedLabel: "Ultrafast",
+      speedIcon: "ultrafast",
     });
   });
 
@@ -150,13 +150,13 @@ describe("buildTraitsTriggerDisplay", () => {
         EFFORT,
         { ...descriptor, options: descriptor.options.filter(({ id }) => id !== "priority") },
       ]),
-    ).toMatchObject({ label: "High Ultrafast", speedLabel: "Ultrafast" });
+    ).toMatchObject({ label: "High Ultrafast", speedIcon: "ultrafast" });
   });
 
   it("keeps other Codex service tiers in the label", () => {
     expect(display([EFFORT, serviceTierDescriptor("flex")])).toMatchObject({
       label: "High · Flex",
-      speedLabel: null,
+      speedIcon: null,
     });
   });
 
@@ -168,26 +168,26 @@ describe("buildTraitsTriggerDisplay", () => {
     };
     expect(display([EFFORT, nonSpeedDescriptor])).toMatchObject({
       label: "High · Standard",
-      speedLabel: null,
+      speedIcon: null,
     });
-    expect(display([nonSpeedDescriptor])).toMatchObject({ label: "Standard", speedLabel: null });
+    expect(display([nonSpeedDescriptor])).toMatchObject({ label: "Standard", speedIcon: null });
   });
 
   it("keeps the Codex service tier readable when it is the only trait", () => {
     expect(display([serviceTierDescriptor("default")])).toMatchObject({
       label: "Standard",
-      speedLabel: null,
+      speedIcon: null,
     });
     expect(display([serviceTierDescriptor("priority")])).toMatchObject({
       label: "Fast",
-      speedLabel: "Fast",
+      speedIcon: "fast",
     });
   });
 
   it("keeps Ultrafast readable when it is the only trait", () => {
     expect(display([serviceTierDescriptor("ultrafast")])).toMatchObject({
       label: "Ultrafast",
-      speedLabel: "Ultrafast",
+      speedIcon: "ultrafast",
     });
   });
   it("keeps non-fastMode booleans as text labels", () => {
@@ -199,25 +199,25 @@ describe("buildTraitsTriggerDisplay", () => {
     };
     expect(display([EFFORT, thinking])).toMatchObject({
       label: "High · Thinking On",
-      speedLabel: null,
+      speedIcon: null,
     });
   });
 
   it("falls back to a text label when fast mode is the only trait", () => {
     expect(display([fastModeDescriptor(true)])).toMatchObject({
       label: "Fast",
-      speedLabel: "Fast",
+      speedIcon: "fast",
     });
     expect(display([fastModeDescriptor(false)])).toMatchObject({
       label: "Normal",
-      speedLabel: null,
+      speedIcon: null,
     });
   });
 
   it("does not add Fast to a model without a speed option", () => {
     expect(display([EFFORT, CONTEXT_WINDOW])).toMatchObject({
       label: "High · 1M",
-      speedLabel: null,
+      speedIcon: null,
     });
   });
 
@@ -231,7 +231,7 @@ describe("buildTraitsTriggerDisplay", () => {
         { id: "high", label: "High" },
       ],
     };
-    expect(display([unresolved])).toMatchObject({ label: "", speedLabel: null });
+    expect(display([unresolved])).toMatchObject({ label: "", speedIcon: null });
   });
 
   it("still renders prompt-controlled ultrathink with Fast", () => {
@@ -241,7 +241,7 @@ describe("buildTraitsTriggerDisplay", () => {
         primarySelectDescriptorId: "reasoningEffort",
         ultrathinkPromptControlled: true,
       }),
-    ).toMatchObject({ label: "Ultrathink Fast", speedLabel: "Fast" });
+    ).toMatchObject({ label: "Ultrathink Fast", speedIcon: "fast" });
   });
 });
 
@@ -254,7 +254,7 @@ describe("buildUnavailableModelOptionDescriptors", () => {
           { id: "agent", value: "build" },
           { id: "fastMode", value: true },
         ],
-        m,
+        mSource,
       ),
     ).toMatchObject([
       {

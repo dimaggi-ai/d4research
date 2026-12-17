@@ -14,10 +14,11 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Socket from "effect/socket/Socket";
 
+import { resolveDirectBearerWebSocketConnection } from "../authorization/remote.ts";
 import type { ConnectionCatalogEntry } from "./catalog.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import { PrimaryConnectionTarget } from "./model.ts";
-import { describeOutdatedHost, updateOutdatedHost } from "./outdatedHostUpdate.ts";
+import { updateOutdatedHost } from "./outdatedHostUpdate.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import * as ConnectionResolver from "./resolver.ts";
 
@@ -48,47 +49,6 @@ const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeDescriptor = Schema.encodeSync(Schema.fromJsonString(ExecutionEnvironmentDescriptor));
 
-describe("describeOutdatedHost", () => {
-  it.effect("discovers a disabled outdated host without opening a normal session", () =>
-    Effect.gen(function* () {
-      const expected = descriptor(undefined, "0.0.45");
-      const result = yield* describeOutdatedHost(TARGET.environmentId).pipe(
-        Effect.provideService(
-          EnvironmentRegistry.EnvironmentRegistry,
-          EnvironmentRegistry.EnvironmentRegistry.of({
-            entries: yield* SubscriptionRef.make<
-              ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
-            >(
-              new Map([
-                [TARGET.environmentId, { target: TARGET, profile: Option.none(), enabled: false }],
-              ]),
-            ),
-          } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]),
-        ),
-        Effect.provideService(
-          ConnectionResolver.ConnectionResolver,
-          ConnectionResolver.ConnectionResolver.of({
-            prepare: () => Effect.die(new Error("normal sessions reject this protocol")),
-            prepareForUpdate: (entry) =>
-              Effect.succeed({
-                descriptor: expected,
-                prepared: {
-                  environmentId: entry.target.environmentId,
-                  label: entry.target.label,
-                  httpBaseUrl: TARGET.httpBaseUrl,
-                  socketUrl: "wss://build.example.test/ws",
-                  httpAuthorization: null,
-                  target: TARGET,
-                },
-              }),
-          }),
-        ),
-      );
-      expect(result).toEqual(expected);
-    }),
-  );
-});
-
 type Listener = (event: { readonly type: string; readonly data?: unknown }) => void;
 
 class OutdatedHostSocket {
@@ -100,10 +60,14 @@ class OutdatedHostSocket {
   readonly url: string;
   private readonly onUpdate: () => void;
 
-  constructor(url: string, onUpdate: () => void) {
+  constructor(url: string, onUpdate: () => void, authorized = true) {
     this.url = url;
     this.onUpdate = onUpdate;
     queueMicrotask(() => {
+      if (!authorized) {
+        this.emit({ type: "error" });
+        return;
+      }
       this.readyState = OutdatedHostSocket.OPEN;
       this.emit({ type: "open" });
     });
@@ -165,13 +129,18 @@ class OutdatedHostSocket {
 }
 
 describe("updateOutdatedHost", () => {
-  it.effect("updates a protocol-1 host over a bare socket, then switches it back on", () =>
+  it.effect("updates a protocol-1 host over a bearer-authenticated socket", () =>
     Effect.gen(function* () {
       const blocked = orchestrationProtocolCompatibilityError(descriptor(undefined, "0.0.45"));
       expect(blocked).toMatchObject({ serverUpdateRequired: true });
 
       const sockets: Array<OutdatedHostSocket> = [];
       let served: ExecutionEnvironmentDescriptor = descriptor(undefined, "0.0.45");
+      const socketConnection = yield* resolveDirectBearerWebSocketConnection({
+        wsBaseUrl: TARGET.wsBaseUrl,
+        bearerToken: "paired-token",
+        connectionMethod: "direct",
+      });
       const entries = yield* SubscriptionRef.make<
         ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>
       >(
@@ -181,7 +150,7 @@ describe("updateOutdatedHost", () => {
             {
               target: TARGET,
               profile: Option.none(),
-              enabled: false,
+              enabled: true,
               unsupportedReason: blocked?.message ?? "",
               serverUpdateRequired: true,
             },
@@ -206,7 +175,7 @@ describe("updateOutdatedHost", () => {
                 environmentId: TARGET.environmentId,
                 label: TARGET.label,
                 httpBaseUrl: TARGET.httpBaseUrl,
-                socketUrl: "wss://build.example.test/ws?wsTicket=ticket",
+                ...socketConnection,
                 httpAuthorization: null,
                 target: TARGET,
               },
@@ -229,22 +198,33 @@ describe("updateOutdatedHost", () => {
             Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registry),
             Layer.succeed(ConnectionResolver.ConnectionResolver, resolver),
             Layer.succeed(HttpClient.HttpClient, httpClient),
-            Layer.succeed(Socket.WebSocketConstructor, (url) => {
-              const socket = new OutdatedHostSocket(url, () => {
-                served = descriptor(ORCHESTRATION_PROTOCOL_VERSION, "0.0.46");
-              });
+            Layer.succeed(Socket.WebSocketConstructor, (url, options) => {
+              const authorized =
+                typeof options === "object" &&
+                !Array.isArray(options) &&
+                options.headers?.authorization === "Bearer paired-token";
+              const socket = new OutdatedHostSocket(
+                url,
+                () => {
+                  served = descriptor(ORCHESTRATION_PROTOCOL_VERSION, "0.0.46");
+                },
+                authorized,
+              );
               sockets.push(socket);
               return socket as unknown as globalThis.WebSocket;
             }),
           ),
         ),
+        Effect.result,
       );
 
+      expect(served.serverVersion).toBe("0.0.46");
+      if (result._tag === "Failure") return yield* result.failure;
       expect(sockets[0]?.url).not.toContain("orchestrationProtocol");
       expect(sockets[0]?.requests.map((request) => request.tag)).toEqual([
         WS_METHODS.serverUpdateServer,
       ]);
-      expect(result.targetVersion).toBe("0.0.46");
+      expect(result.success.targetVersion).toBe("0.0.46");
       expect(calls).toEqual(["compatibility:clear", "enabled:true"]);
     }),
   );

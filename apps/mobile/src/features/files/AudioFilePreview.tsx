@@ -43,7 +43,7 @@ export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
       <View className="flex-row items-center gap-4">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Back 15 seconds")}
+          accessibilityLabel={gt`Back 15 seconds`}
           disabled={!status.isLoaded}
           onPress={() => seek(Math.max(0, status.currentTime - 15))}
           className="p-4"
@@ -70,15 +70,15 @@ export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
         >
           <Text className="text-foreground">
             {playbackRequested || status.playing
-              ? gt("Pause")
+              ? gt`Pause`
               : !status.isLoaded
-                ? gt("Loading…")
-                : gt("Play")}
+                ? gt`Loading…`
+                : gt`Play`}
           </Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Forward 15 seconds")}
+          accessibilityLabel={gt`Forward 15 seconds`}
           disabled={!status.isLoaded}
           onPress={() => seek(Math.min(status.duration, status.currentTime + 15))}
           className="p-4"
@@ -92,7 +92,7 @@ export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
             <T>This audio could not be played. Try again or save it to open in another app.</T>
           </Text>
           <Pressable accessibilityRole="button" onPress={props.onRetry} className="p-3">
-            <Text className="text-foreground">{gt("Try again")}</Text>
+            <Text className="text-foreground">{gt`Try again`}</Text>
           </Pressable>
         </View>
       ) : null}

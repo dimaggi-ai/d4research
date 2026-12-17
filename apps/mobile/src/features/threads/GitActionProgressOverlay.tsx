@@ -56,7 +56,7 @@ export function GitActionProgressOverlay(props: {
       pointerEvents="box-none"
     >
       <Toast
-        message={progress.label ?? gt("Source control")}
+        message={progress.label ?? gt`Source control`}
         description={progress.description ?? undefined}
         tone={
           progress.phase === "error"
@@ -66,7 +66,7 @@ export function GitActionProgressOverlay(props: {
               : "default"
         }
         busy={progress.phase === "running"}
-        action={progress.prUrl ? { label: gt("Open PR"), onPress: handlePress } : undefined}
+        action={progress.prUrl ? { label: gt`Open PR`, onPress: handlePress } : undefined}
         onDismiss={progress.phase === "running" ? undefined : onDismiss}
       />
     </Animated.View>

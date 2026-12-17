@@ -3,7 +3,7 @@ import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { useEffect, useRef, useState } from "react";
-import { Platform, StatusBar } from "react-native";
+import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -38,16 +38,20 @@ import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
-import { environmentThreadShells, threadEnvironment } from "./state/threads";
+import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import {
   AppearancePreferencesProvider,
   useAppearancePreferences,
 } from "./features/settings/appearance/AppearancePreferencesProvider";
+import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
 import { RootStack } from "./Stack";
 import { appAtomRegistry } from "./state/atom-registry";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
-import { shouldHandleAppLink, restoreDraftLinkState } from "./lib/appLinking";
+import { consumeInitialAppURL, restoreDraftLinkState, shouldHandleAppLink } from "./lib/appLinking";
+import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
+import { markLaunchSplashHidden } from "./lib/launch-splash";
+import { perfProbe } from "./features/development/perf-probe-hooks";
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { useUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
@@ -65,6 +69,7 @@ import {
 import {
   hydrateWorkspaceSelections,
   launchWorkspaceURL,
+  markWorkspaceThreadReopened,
   recordWorkspaceSelections,
   settingsLinkPage,
 } from "./features/layout/workspace/workspace-selection-store";
@@ -83,8 +88,6 @@ if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
   prepareNativeShowcaseCapture();
 }
 
-void SplashScreen.preventAutoHideAsync().catch(() => {});
-
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
@@ -95,15 +98,25 @@ const appLinking = {
   ],
   config: { initialRouteName: "Home" },
   filter: shouldHandleAppLink,
-  getInitialURL: async () => (await Linking.getInitialURL()) ?? (await launchWorkspaceURL()),
+  getInitialURL: async () =>
+    (await consumeInitialAppURL({
+      getInitialURL: () => Linking.getInitialURL(),
+      clearInitialURL: () => Linking.clearInitialURL(),
+      consumeNativeLaunchIntent: () => consumeAndroidLaunchIntent("url"),
+      cloudConfigured: false,
+      isAndroid: Platform.OS === "android",
+    })) ?? (await launchWorkspaceURL()),
   getActionFromState: (
     state: Parameters<typeof getActionFromState>[0],
     options: Parameters<typeof getActionFromState>[1],
   ): ReturnType<typeof getActionFromState> => {
     const current = rootNavigationRef.isReady() ? rootNavigationRef.getRootState() : undefined;
+    const selection = workspaceDetailLinkAction(state);
+    // A link to a chat is a choice of that chat, also when the app had reopened that same chat.
+    if (selection?.payload.detail.name === "Thread") markWorkspaceThreadReopened(undefined);
     return (
       // Our router handles the selection; React Navigation's type only lists its own actions.
-      (workspaceDetailLinkAction(state) as ReturnType<typeof getActionFromState>) ??
+      (selection as ReturnType<typeof getActionFromState>) ??
       pairingFormLinkAction(state, current) ??
       settingsLinkAction(state, current) ??
       getActionFromState(state, options)
@@ -130,6 +143,18 @@ function handleNavigationStateChange(state: NavigationState | undefined) {
   pruneNewTaskFlowStates(state);
   pruneNewTaskBranchCheckouts(state);
   pruneIncomingShareImports(state);
+}
+
+/** Counts returns from the background, not Control Center or the app switcher. */
+function installForegroundReturns(): () => void {
+  let backgrounded = AppState.currentState === "background";
+  const subscription = AppState.addEventListener("change", (state) => {
+    if (state === "background") backgrounded = true;
+    if (state !== "active" || !backgrounded) return;
+    backgrounded = false;
+    appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
+  });
+  return () => subscription.remove();
 }
 
 const SPLASH_WAIT_MS = 1_500;
@@ -161,6 +186,7 @@ function SplashScreenCoordinator() {
     hidden.current = true;
     settleLaunchSplashHomeRows();
     void SplashScreen.hide();
+    markLaunchSplashHidden();
   }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
 
   return null;
@@ -172,6 +198,7 @@ export default function App() {
   useEffect(() => {
     void hydrateWorkspaceSelections();
     const cleanup = [
+      installForegroundReturns(),
       subscribeComposerDraftModelReconciliation({
         registry: appAtomRegistry,
         threadShellAtom: environmentThreadShells.threadShellAtom,
@@ -183,6 +210,7 @@ export default function App() {
       installThreadOutboxDelivery(),
       installComposerAttachmentUploads(),
       installAppearanceRuntime(),
+      installAgentThreadRowLayout(),
     ];
     return () => cleanup.forEach((dispose) => dispose());
   }, []);
@@ -215,7 +243,12 @@ function AppContent() {
       <SplashScreenCoordinator />
       <SubscriptionUsageCoordinator />
       <PermissionUpdateNotice />
-      <GestureHandlerRootView className="flex-1">
+      <GestureHandlerRootView
+        className="flex-1"
+        onTouchStartCapture={perfProbe?.touchStart}
+        onTouchEndCapture={perfProbe?.touchEnd}
+        onTouchCancelCapture={perfProbe?.touchEnd}
+      >
         <KeyboardProvider statusBarTranslucent>
           <SafeAreaProvider>
             <StatusBar barStyle={themeAppearance === "dark" ? "light-content" : "dark-content"} />

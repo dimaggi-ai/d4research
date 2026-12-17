@@ -55,7 +55,7 @@ import {
   resolveAppModelSelectionState,
 } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
-import { useProjects, useThreadShell, useThreadShells } from "../../state/entities";
+import { useProjects, useThreadShell, useVisibleThreadShells } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -124,7 +124,7 @@ export function D4AgentComposer({
   );
   const providersByEnvironment = useEnvironmentProviders();
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const [text, setText] = useState("");
   const [cursor, setCursor] = useState(0);
   const editorRef = useRef<ComposerPromptEditorHandle>(null);
@@ -199,6 +199,7 @@ export function D4AgentComposer({
   const attachmentBlock = fileAttachmentCapabilityBlockReason({
     ...capability,
     files: attachments.filter((attachment) => attachment.type === "file"),
+    environmentId,
   });
   const mentions = agentMentionOptions({
     environmentId,

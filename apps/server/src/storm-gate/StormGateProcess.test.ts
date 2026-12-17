@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Tests execute synthetic native children and verify filesystem modes, symlinks, and exit cleanup.
-// @effect-diagnostics effectTryWithoutCatch:off -- Tests assert on flipped failures.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests execute synthetic native children and verify filesystem modes, symlinks, and exit cleanup.
+// oxlint-disable effecttsgo/effect-try-without-catch -- Tests assert on flipped failures.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -76,6 +76,7 @@ http.createServer((req,res) => {
         }),
       ),
     updateProviderInstance: () => Effect.die("unused"),
+    updateProjectMcpServer: () => Effect.die("unused"),
     streamChanges: Stream.empty,
     subscribeChanges: changes
       ? PubSub.subscribe(changes).pipe(Effect.map(Stream.fromSubscription))
@@ -362,7 +363,7 @@ describe("StormGateProcess", () => {
             service.withConnection((connection) =>
               Effect.tryPromise({
                 try: async (signal) => {
-                  // @effect-diagnostics-next-line globalFetchInEffect:off -- Exercise blocked native HTTP callback I/O with cancellation.
+                  // oxlint-disable-next-line effecttsgo/global-fetch-in-effect -- Exercise blocked native HTTP callback I/O with cancellation.
                   const response = await fetch(`${connection.baseUrl}/blocked`, {
                     signal,
                     headers: {
@@ -590,7 +591,7 @@ process.on('SIGTERM', () => setTimeout(() => {
         .spyOn(globalThis, "setTimeout")
         .mockImplementation((callback, milliseconds, ...args) => {
           if (milliseconds === 40_000) graceWaits.push(milliseconds);
-          // @effect-diagnostics-next-line globalTimers:off -- Accelerate only the native captured-child shutdown deadline.
+          // oxlint-disable-next-line effecttsgo/global-timers -- Accelerate only the native captured-child shutdown deadline.
           return nativeTimeout(callback, milliseconds === 40_000 ? 1 : milliseconds, ...args);
         });
       try {

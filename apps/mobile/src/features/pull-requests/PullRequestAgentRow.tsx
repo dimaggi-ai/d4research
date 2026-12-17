@@ -1,7 +1,7 @@
 import type { PullRequestDetail } from "@d4research/contracts";
 import { Menu } from "../../components/ui/Menu";
 import { PullRequestCardRow } from "./PullRequestControls";
-import type { PullRequestAgentTask } from "./pullRequestAgentTasks";
+import type { PullRequestAgentTask } from "@d4research/client-runtime/pull-request-agent-tasks";
 import { usePullRequestAgentActions } from "./usePullRequestAgentActions";
 import type { PullRequestParams } from "./usePullRequestDiff";
 

@@ -20,6 +20,10 @@ const authorizationMocks = vi.hoisted(() => ({
   phase: "connected" as "connected" | "offline",
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("~/state/session", () => ({
   environmentSession: { sessionStateAtom: () => authorizationMocks.sessionAtom },
 }));
@@ -255,6 +259,44 @@ describe("project query refresh", () => {
     }
   });
 
+  it("drops cached contents once a refreshed read finds the file gone", () => {
+    const read = Atom.make<AsyncResult.AsyncResult<ProjectReadFileResult, ProjectReadFileError>>(
+      AsyncResult.success(file("cached contents")),
+    ).pipe(Atom.keepAlive);
+    projectMocks.readFile.mockReturnValue(read);
+    projectMocks.optimisticFile.mockReturnValue(Atom.make(null));
+    const registry = AtomRegistry.make();
+    atomHooks.registry = registry;
+    try {
+      expect(useProjectFileQuery(environmentId, "/repo", "src/preview.ts").data).not.toBeNull();
+
+      // An agent renamed the file; the next read after its turn fails to resolve the path.
+      const previous = registry.get(read);
+      registry.set(
+        read,
+        AsyncResult.fail(
+          new ProjectReadFileError({
+            cwd: "/repo",
+            relativePath: "src/preview.ts",
+            failure: "operation_failed",
+            operation: "realpath-target",
+            operationPath: "/repo/src/preview.ts",
+          }),
+          { previousSuccess: AsyncResult.isSuccess(previous) ? Option.some(previous) : undefined },
+        ),
+      );
+
+      const query = useProjectFileQuery(environmentId, "/repo", "src/preview.ts");
+      expect(query.error).not.toBeNull();
+      // Keeping the old contents leaves the editor live, and its autosave recreates the file.
+      expect(query.data).toBeNull();
+      expect(query.isFile).toBe(false);
+    } finally {
+      registry.dispose();
+      atomHooks.registry = null;
+    }
+  });
+
   it("keeps t3.json and the file tree loading until the file grant arrives", () => {
     authorizationMocks.sessionAtom = Atom.make(AsyncResult.initial());
     const registry = AtomRegistry.make();
@@ -293,6 +335,7 @@ describe("project query refresh", () => {
         status: "valid",
         file: config,
         scripts: config.scripts,
+        refresh: expect.any(Function),
       });
       expect(useProjectEntriesQuery(environmentId, "/repo")).toMatchObject({
         data: projectEntries(["t3.json"]),
@@ -336,6 +379,7 @@ describe("project query refresh", () => {
           status: "valid",
           file: config,
           scripts: config.scripts,
+          refresh: expect.any(Function),
         });
       } finally {
         registry.dispose();

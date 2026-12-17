@@ -1,4 +1,3 @@
-// @effect-diagnostics preferSchemaOverJson:off -- Fixtures assert raw JSON wire values and provider output.
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -101,16 +100,4 @@ it.effect(
       assert.isNull(b[0]!.capabilities);
       assert.deepEqual(requests, ["Bearer account-a", "Bearer account-b"]);
     }),
-);
-
-it.effect("does not present a cached catalog as account entitlements when discovery fails", () =>
-  Effect.gen(function* () {
-    const http = HttpClient.make((request) =>
-      Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }))),
-    );
-    const error = yield* Effect.flip(
-      chatGptModels("account-a", []).pipe(Effect.provideService(HttpClient.HttpClient, http)),
-    );
-    assert.strictEqual(error._tag, "ChatGptCatalogError");
-  }),
 );

@@ -15,6 +15,12 @@ cost, split by token type and by speed. These estimates are not your subscriptio
 split, such as a provider-reported cost for a model without public rates, shows as **Other**.
 Select a model under **Breakdown** to see its trend, cache hit rate, and cost per million tokens.
 
+d4research reads an agent's local history only for agents you have turned on and allowed. The
+first time you open Usage, it asks which agents to include; change your answer per agent in
+**Settings → Providers → Usage access** on web and desktop. Grok Build, OpenCode Go, and
+Antigravity limits, Claude reset credits, and matching Claude limits to your account read the
+agent's sign-in, so they also wait for this permission.
+
 Ask an agent to check usage or remaining account limits. Claude, Codex and other agents connected
 to d4research can read the same data through `t3_usage_read` and `t3_usage_limits_read`, without relying
 on their provider's native usage tools. Limits stay separate for each configured account and hub;
@@ -182,9 +188,13 @@ current model's limits without leaving the conversation. The result opens above 
 closes when you dismiss it or send your next message. It uses the same snapshot as **Usage → Limits**, so it does not run the agent or refresh
 anything. The command is offered only for providers that appear under **Usage → Limits**.
 
-Open **Usage → Limits** to see how much remains in each provider limit window and when it
-resets. Some windows, such as a weekly Opus limit, count only one model. For thread context
-usage on web and desktop, enable **Settings → Labs → Legacy → Context window indicator (legacy)**.
+To keep them in view on web and desktop, turn on **Usage limits** in **Settings → Appearance → Thread details**, or right-click the thread details card.
+The bottom of the thread details card then shows how much is left in each limit window of the
+current provider account. Some windows, such as a weekly Opus limit, count only one model. Hover a
+row to see when it resets and your pace. Turn on **Context window** to also show the thread's
+context use against the model's limit. Drag the grip at an item's left edge to move it on the card.
+The legacy context window indicator remains available under
+**Settings → Labs → Legacy → Context window indicator (legacy)**.
 
 OpenCode Go reports its session, weekly, and monthly allowance when OpenCode runs locally in
 the environment. d4research cannot report limits for external OpenCode servers because their credentials
@@ -200,6 +210,10 @@ Cursor endpoint, use an explicit `CURSOR_AUTH_TOKEN` for limits.
 Grok reports the remaining subscription allowance and reset time for its current billing period
 after signing in with `grok login`. Explicit `XAI_API_KEY` connections and custom authentication
 or endpoint configurations do not report subscription limits.
+
+Antigravity Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through
+`agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched
+across environments, so it can appear once per environment.
 
 Muse Code reports its session and weekly limits and its tier when a Muse turn runs. Readings are not kept across a server restart; Limits shows no Muse reading until the first Muse turn. The reading does not update
 between Muse turns, and a window disappears once its reset time passes.
@@ -227,6 +241,36 @@ the provider separately to send agent requests through the hub. A thread uses th
 reset times only when its provider's endpoint has the same address as the hub, for example
 `http://127.0.0.1:8317` for both. Remove the hub from the same settings section when you no longer
 need it.
+
+## Connect an HTTP quota source
+
+Open **Settings → Providers → Usage providers → Add HTTP source** and enter a GET endpoint, with
+an optional bearer token, that returns:
+
+```json
+{
+  "version": 1,
+  "accounts": [
+    {
+      "id": "primary",
+      "label": "My coding plan",
+      "providerInstanceId": "work-codex",
+      "windows": [
+        {
+          "id": "monthly",
+          "kind": "monthly",
+          "label": "Monthly budget",
+          "usedPercent": 35,
+          "resetsAt": "2026-12-01T00:00:00Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+`kind` is `session`, `weekly`, `monthly`, or `other`. Setting `providerInstanceId` binds the quota
+windows to that instance's thread details card.
 
 ## Subscription usage widget
 

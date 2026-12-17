@@ -22,6 +22,10 @@ export function useConnectionController() {
     environmentCatalog.setEnabled,
     "environment toggle",
   );
+  const setEnvironmentPinnedMutation = useAtomCommand(
+    environmentCatalog.setPinned,
+    "environment pin",
+  );
 
   const connectedEnvironments = useMemo<ReadonlyArray<WorkspaceEnvironment>>(
     () =>
@@ -57,14 +61,15 @@ export function useConnectionController() {
     },
     [setEnvironmentEnabledMutation],
   );
+  const setEnvironmentPinned = useCallback(
+    (environmentId: EnvironmentId, pinned: boolean) =>
+      setEnvironmentPinnedMutation({ environmentId, pinned }),
+    [setEnvironmentPinnedMutation],
+  );
   const updateEnvironment = useCallback(
-    (
-      environmentId: EnvironmentId,
-      updates: { readonly label: string; readonly displayUrl: string },
-    ) =>
+    (environmentId: EnvironmentId, updates: { readonly displayUrl: string }) =>
       updateBearer({
         environmentId,
-        label: updates.label,
         httpBaseUrl: updates.displayUrl,
       }),
     [updateBearer],
@@ -75,6 +80,7 @@ export function useConnectionController() {
     connectPairingUrl,
     removeEnvironment,
     setEnvironmentEnabled,
+    setEnvironmentPinned,
     updateEnvironment,
   };
 }

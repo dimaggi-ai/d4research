@@ -2,7 +2,7 @@ import {
   type OrchestrationV2UserInputQuestion,
   TrimmedNonEmptyString,
 } from "@d4research/contracts";
-import type { AcpAdapterV2Flavor } from "@d4research/provider-acp/server/adapter";
+import type { AcpAdapterFlavor } from "@d4research/provider-acp/server/adapter";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
@@ -58,7 +58,7 @@ const findChoice = (options: ReadonlyArray<Option>, value: string) =>
 // Multi-select forms stay with the generic mapping: it keeps the companion as its own
 // question, and clients cannot yet send selected choices and custom text as one answer.
 export const extractOpenCodeElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
+  AcpAdapterFlavor["extractElicitationForm"]
 > = (request) => {
   if (request.mode !== "form" || !isForm(request.requestedSchema)) return undefined;
   const { properties } = request.requestedSchema;
@@ -108,6 +108,7 @@ export const extractOpenCodeElicitationForm: NonNullable<
       const content: Record<string, string> = {};
       for (const question of questions) {
         const answer = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+        if (answer === undefined) continue;
         if (!Predicate.isString(answer)) return { action: "cancel" };
         const companionId = `${question.id}${companionSuffix}`;
         const exact = findChoice(question.options, answer);

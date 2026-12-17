@@ -1,7 +1,6 @@
-import type { PromptLinkRepository } from "@d4research/shared/promptLinks";
 import { msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const PROMPT_LINK_PARAM_KEYS = ["prompt", "repo", "pr", "provider", "model"] as const;
 
@@ -30,7 +29,7 @@ export function promptLinkNotice(
     readonly modelUnavailable?: boolean;
     readonly pullRequestUnavailable?: number | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string {
   return [
     input.hiddenCharacters > 0
@@ -45,10 +44,7 @@ export function promptLinkNotice(
       : null,
     input.pullRequestUnavailable != null
       ? resolve(
-          msg(
-            "Pull request #{number} could not be loaded, so this task starts from your default branch.",
-            { number: input.pullRequestUnavailable },
-          ),
+          msg`Pull request #${{ number: input.pullRequestUnavailable }} could not be loaded, so this task starts from your default branch.`,
         )
       : null,
   ]
@@ -56,7 +52,12 @@ export function promptLinkNotice(
     .join("\n\n");
 }
 
-export function linkedThreadDraftAction(currentText: string, prompt: string) {
+export function linkedThreadDraftAction(
+  currentText: string,
+  prompt: string,
+  hasAttachments: boolean,
+) {
+  if (hasAttachments) return "ask" as const;
   if (currentText.trim().length === 0) return "fill" as const;
   return currentText === prompt ? ("keep" as const) : ("ask" as const);
 }
@@ -86,5 +87,16 @@ export function latestThreadEnvironmentIds<Id extends string>(
   );
 }
 
-export const promptLinkRepositoryName = (repository: PromptLinkRepository) =>
-  `${repository.owner}/${repository.name}`;
+/**
+ * Advances a parsed link at each navigation state; `resolve` is the link to apply. The first
+ * state after the parse must hold the link's screen. A link that never lands there, or whose
+ * screen is left before its target is ready, is dropped so it cannot apply on a later visit.
+ */
+export function stepPendingPromptLink<Link>(
+  link: Link,
+  input: { readonly screenOnStack: boolean; readonly ready: boolean },
+): { readonly pending: Link | null; readonly resolve: Link | null } {
+  if (!input.screenOnStack) return { pending: null, resolve: null };
+  if (input.ready) return { pending: null, resolve: link };
+  return { pending: link, resolve: null };
+}

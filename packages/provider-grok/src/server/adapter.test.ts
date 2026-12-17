@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeFS from "node:fs";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -42,9 +42,8 @@ const layerTest = Layer.mergeAll(
   NodeServices.layer,
   IdAllocator.layer,
   McpProviderSessions.layer,
-  SecureRandom.layerWebCrypto,
   TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
-);
+).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto));
 
 const DEFAULT_GROK_SETTINGS = Schema.decodeSync(GrokSettings)({});
 const instanceId = ProviderInstanceId.make("grok");
@@ -127,7 +126,7 @@ const writesPerSelection = (
         }),
     });
     const threadId = ThreadId.make("grok-effort-thread");
-    const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+    const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
       runtimeMode: "full-access",
       interactionMode: "default",
       cwd: directory,

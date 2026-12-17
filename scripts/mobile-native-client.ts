@@ -24,7 +24,6 @@ const NativeClientRecord = Schema.Struct({ fingerprint: Schema.String, binary: S
 const encodeRecord = Schema.encodeEffect(Schema.fromJsonString(NativeClientRecord));
 const decodeRecord = Schema.decodeUnknownEffect(Schema.fromJsonString(NativeClientRecord));
 const encodeOutput = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
-const isNotLink = Schema.is(Schema.Struct({ code: Schema.Literal("EINVAL") }));
 const decodeSimulators = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({
@@ -41,7 +40,7 @@ export type NativeClientRecord = typeof NativeClientRecord.Type;
 export type NativeClientStatus = "compatible" | "missing" | "unknown" | "stale";
 export class NativeClientError extends Schema.TaggedError<NativeClientError>()(
   "NativeClientError",
-  { message: Schema.String },
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 export function clientStatus(
@@ -100,25 +99,19 @@ export const hashBundle = Effect.fn("hashBundle")(function* (root: string) {
   const visit = Effect.fn("mobile-native-client.visit")(function* (
     relative: string,
   ): Effect.fn.Return<void, FileSystemError, FileSystem.FileSystem | Digest.Digest> {
-    const names = (yield* fs.readDirectory(path.join(root, relative))).sort((a, b) =>
-      a.localeCompare(b, "en"),
+    const children = (yield* fs.readDirectoryEntries(path.join(root, relative))).toSorted((a, b) =>
+      a.name.localeCompare(b.name, "en"),
     );
-    for (const name of names) {
+    for (const { name, type } of children) {
       const key = path.join(relative, name);
       const absolute = path.join(root, key);
-      // FileSystem.stat follows links; readLink distinguishes them without following a cycle.
-      const link = yield* fs.readLink(absolute).pipe(
-        Effect.catchIf(
-          (error) => isNotLink(error.reason.cause),
-          () => Effect.succeed(null),
-        ),
-      );
-      if (link !== null) {
+      const kind = type === "Unknown" ? (yield* fs.lstat(absolute)).type : type;
+      if (kind === "SymbolicLink") {
+        const link = yield* fs.readLink(absolute);
         entries.push(`link:${key}:${link}`);
         continue;
       }
-      const info = yield* fs.stat(absolute);
-      if (info.type === "Directory") {
+      if (kind === "Directory") {
         entries.push(`directory:${key}`);
         yield* visit(key);
       } else {
@@ -135,12 +128,24 @@ export const hashBundle = Effect.fn("hashBundle")(function* (root: string) {
 });
 type FileSystemError = import("effect/PlatformError").PlatformError;
 
-const bundleId = "ai.dimaggi.d4research.dev";
+const clientApp = {
+  directory: "apps/mobile",
+  packageName: "@d4research/mobile",
+  bundleId: { ios: "ai.dimaggi.d4research.dev", android: "ai.dimaggi.d4research.dev" },
+  artifactNames: { ios: "d4researchDev.app", android: "app-debug.apk" },
+  install: "vp run mobile:install",
+  next: "start Metro with vp run dev:client",
+} as const;
+
 const roots = Effect.gen(function* () {
   const path = yield* Path.Path;
   const repo = yield* path.fromFileUrl(new URL("../", import.meta.url));
-  return { repo, mobile: path.join(repo, "apps/mobile") };
+  return { repo, app: path.join(repo, clientApp.directory) };
 });
+const telemetryTask = (platform: NativePlatform, abi: string | null) =>
+  `native-client:${abi ? `android-${abi}` : platform}`;
+const clientKey = (platform: NativePlatform, abi: string | null, hash: string) =>
+  `${platform}/development${abi ? `-${abi}` : ""}/${hash}`;
 const collect = <E>(stream: Stream.Stream<Uint8Array, E>) =>
   stream.pipe(
     Stream.decodeText(),
@@ -209,7 +214,7 @@ const command = Effect.fn("nativeClient.command")(function* (
   const child = yield* spawner.spawn(
     ChildProcess.make(spawn.command, spawn.args, {
       shell: spawn.shell,
-      cwd: cwd ?? (yield* roots).mobile,
+      cwd: cwd ?? (yield* roots).app,
       env: {
         ...environment,
         ...(sdk ? { ANDROID_HOME: sdk } : {}),
@@ -280,13 +285,12 @@ const resolveDevice = Effect.fn("nativeClient.resolveDevice")(function* (
   platform: NativePlatform,
   requested: string | undefined,
 ) {
+  const hint = clientApp.install;
   const choose = (candidates: ReadonlyArray<{ id: string; label: string }>, problem: string) =>
     new NativeClientError({
       message: [
         problem,
-        ...candidates.map(
-          ({ id, label }) => `  vp run mobile:install ${platform} ${id}   # ${label}`,
-        ),
+        ...candidates.map(({ id, label }) => `  ${hint} ${platform} ${id}   # ${label}`),
       ].join("\n"),
     });
   if (platform === "ios") {
@@ -372,6 +376,7 @@ export const installedBinary = Effect.fn("installedBinary")(function* (
   device: string,
   run: typeof command = command,
 ) {
+  const bundleId = clientApp.bundleId[platform];
   if (platform === "ios") {
     const apps = yield* run("xcrun", ["simctl", "listapps", device]);
     if (!apps.includes(`"${bundleId}"`)) return null;
@@ -433,7 +438,6 @@ export const prebuildAndroid = Effect.fn("nativeClient.prebuildAndroid")(functio
   );
 });
 
-const artifactNames = { ios: "d4researchDev.app", android: "app-debug.apk" } as const;
 // R2 requires equal-sized parts and Workers cap request bodies at 100 MB.
 const partSize = 64 * 1024 * 1024;
 const RemoteCredentials = Schema.fromJsonString(
@@ -545,6 +549,7 @@ const download = Effect.fn("nativeClient.download")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const client = yield* HttpClient.HttpClient;
+  const { artifactNames } = clientApp;
   const response = yield* client.execute(
     authorized(remote, HttpClientRequest.get(`${remote.url}/${key}`)),
   );
@@ -590,6 +595,7 @@ const upload = Effect.fn("nativeClient.upload")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+  const { artifactNames } = clientApp;
   const created = yield* client
     .execute(
       authorized(remote, HttpClientRequest.post(`${remote.url}/${key}/uploads`)).pipe(
@@ -674,10 +680,11 @@ const buildIosOnEas = Effect.fn("nativeClient.buildIosOnEas")(function* (staging
   // Fail before any work when neither builder is available.
   yield* command("npx", ["-y", easCli, "whoami"]).pipe(
     Effect.mapError(
-      () =>
+      (cause) =>
         new NativeClientError({
           message:
             "iOS builds need Xcode on macOS, or an EAS login (`npx eas-cli login`, or EXPO_TOKEN) to build in the cloud.",
+          cause,
         }),
     ),
   );
@@ -703,19 +710,26 @@ const buildIosOnEas = Effect.fn("nativeClient.buildIosOnEas")(function* (staging
   yield* fs.remove(archive);
   const app = (yield* fs.readDirectory(staging)).find((name) => name.endsWith(".app"));
   if (!app) return yield* new NativeClientError({ message: "The EAS build archive has no .app." });
-  if (app !== artifactNames.ios)
-    yield* fs.rename(path.join(staging, app), path.join(staging, artifactNames.ios));
+  const { ios } = clientApp.artifactNames;
+  if (app !== ios) yield* fs.rename(path.join(staging, app), path.join(staging, ios));
 });
 
-const build = Effect.fn("nativeClient.build")(function* (
+const simulatorBuild = [
+  "-configuration",
+  "Debug",
+  "-destination",
+  "generic/platform=iOS Simulator",
+];
+
+const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
   platform: NativePlatform,
   abi: string | null,
-  target: string,
-  expected: string,
+  staging: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const { repo, mobile } = yield* roots;
+  const { repo, app } = yield* roots;
+  const { artifactNames } = clientApp;
   const tracked = yield* command("git", ["ls-files", `apps/mobile/${platform}`], false, repo);
   // apps/mobile/ios is tracked for Xcode Cloud. A development build replaces it with a clean
   // prebuild, so it must start clean to be restored exactly.
@@ -742,58 +756,65 @@ const build = Effect.fn("nativeClient.build")(function* (
     ["exec", "expo", "prebuild", "--clean", "--platform", platform, "--no-install"],
     true,
   ).pipe(Effect.asVoid);
-  const onEas = platform === "ios" && !(yield* hasXcode);
-  if (platform === "android") yield* prebuildAndroid(mobile, prebuild);
-  else if (!onEas) yield* prebuild.pipe(Effect.onError(() => Effect.ignore(restoreTracked)));
+  if (platform === "ios" && !(yield* hasXcode)) return yield* buildIosOnEas(staging);
+  if (platform === "android") {
+    yield* prebuildAndroid(app, prebuild);
+    const android = path.join(app, "android");
+    yield* command(
+      path.join(android, (yield* HostProcess.Platform) === "win32" ? "gradlew.bat" : "gradlew"),
+      ["app:assembleDebug", `-PreactNativeArchitectures=${abi}`],
+      true,
+      android,
+    );
+    return yield* fs.copyFile(
+      path.join(android, "app/build/outputs/apk/debug", artifactNames.android),
+      path.join(staging, artifactNames.android),
+    );
+  }
+  // The prebuild replaces the tracked apps/mobile/ios; put it back whether or not the build succeeds.
+  yield* Effect.gen(function* () {
+    yield* prebuild;
+    const output = yield* fs.makeTempDirectoryScoped({ prefix: "t3-native-client-" });
+    yield* command("pod", ["install"], true, path.join(app, "ios"));
+    // One device-independent arm64 simulator build installs on every iPhone and iPad simulator.
+    yield* command(
+      "xcrun",
+      [
+        "xcodebuild",
+        "-workspace",
+        path.join(app, "ios/d4researchDev.xcworkspace"),
+        "-scheme",
+        "d4researchDev",
+        ...simulatorBuild,
+        "-derivedDataPath",
+        output,
+        "ARCHS=arm64",
+        "ONLY_ACTIVE_ARCH=NO",
+        "build",
+      ],
+      true,
+    );
+    yield* command("ditto", [
+      path.join(output, "Build/Products/Debug-iphonesimulator", artifactNames.ios),
+      path.join(staging, artifactNames.ios),
+    ]);
+  }).pipe(Effect.scoped, Effect.ensuring(Effect.ignore(restoreTracked)));
+});
+
+const build = Effect.fn("nativeClient.build")(function* (
+  platform: NativePlatform,
+  abi: string | null,
+  target: string,
+  expected: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const staging = yield* fs.makeTempDirectory({
     directory: path.dirname(target),
     prefix: ".build-",
   });
   yield* Effect.gen(function* () {
-    if (onEas) {
-      yield* buildIosOnEas(staging);
-    } else if (platform === "ios") {
-      const output = yield* fs.makeTempDirectoryScoped({ prefix: "t3-native-client-" });
-      yield* command("pod", ["install"], true, path.join(mobile, "ios"));
-      // One device-independent arm64 simulator build installs on every iPhone and iPad simulator.
-      yield* command(
-        "xcrun",
-        [
-          "xcodebuild",
-          "-workspace",
-          path.join(mobile, "ios/d4researchDev.xcworkspace"),
-          "-scheme",
-          "d4researchDev",
-          "-configuration",
-          "Debug",
-          "-destination",
-          "generic/platform=iOS Simulator",
-          "-derivedDataPath",
-          output,
-          "ARCHS=arm64",
-          "ONLY_ACTIVE_ARCH=NO",
-          "build",
-        ],
-        true,
-      );
-      yield* command("ditto", [
-        path.join(output, "Build/Products/Debug-iphonesimulator", artifactNames.ios),
-        path.join(staging, artifactNames.ios),
-      ]);
-    } else {
-      const android = path.join(mobile, "android");
-      yield* command(
-        path.join(android, (yield* HostProcess.Platform) === "win32" ? "gradlew.bat" : "gradlew"),
-        ["app:assembleDebug", `-PreactNativeArchitectures=${abi}`],
-        true,
-        android,
-      );
-      yield* fs.copyFile(
-        path.join(android, "app/build/outputs/apk/debug", artifactNames.android),
-        path.join(staging, artifactNames.android),
-      );
-    }
-    yield* restoreTracked;
+    yield* buildExpo(platform, abi, staging);
     // Native edits during the build would publish this binary under a fingerprint it doesn't match.
     if ((yield* fingerprint(platform)) !== expected)
       return yield* new NativeClientError({
@@ -802,7 +823,6 @@ const build = Effect.fn("nativeClient.build")(function* (
     yield* publish(staging, target);
   }).pipe(
     Effect.scoped,
-    Effect.ensuring(Effect.ignore(restoreTracked)),
     Effect.ensuring(fs.remove(staging, { recursive: true, force: true }).pipe(Effect.ignore)),
   );
 });
@@ -839,6 +859,32 @@ const prune = Effect.fn("nativeClient.prune")(
   },
   (effect) => Effect.ignore(effect),
 );
+
+/** Per-user marker (any content) that keeps native builds off this machine, whatever the environment says. */
+const remoteOnlyMarker = ".config/t3-task-cache/remote-only";
+
+export type NativeBuildMode = "default" | "local" | "remote";
+
+/**
+ * `remote` never builds on this machine: a cache miss goes to Blacksmith or fails. The marker
+ * wins over `T3_NATIVE_CLIENT_BUILD=local`, so an agent cannot opt a constrained host back in.
+ */
+export const nativeBuildMode = Effect.fn("nativeClient.buildMode")(function* (home: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const marker = yield* fs
+    .exists(path.join(home, remoteOnlyMarker))
+    .pipe(Effect.orElseSucceed(() => null));
+  if (marker !== false)
+    return {
+      mode: "remote" as const,
+      reason: marker ? `~/${remoteOnlyMarker} exists` : `could not check ~/${remoteOnlyMarker}`,
+    };
+  const requested = (yield* HostProcess.Environment).T3_NATIVE_CLIENT_BUILD;
+  if (requested === "local" || requested === "remote")
+    return { mode: requested, reason: `T3_NATIVE_CLIENT_BUILD=${requested}` };
+  return { mode: "default" as const, reason: "" };
+});
 
 const buildWorkflow = "mobile-dev-client.yml";
 const WorkflowRun = Schema.Struct({
@@ -878,9 +924,9 @@ const remoteBuildJoinMs = 30 * 60_000;
 
 /**
  * Build the client for HEAD in the `mobile-dev-client.yml` workflow (Blacksmith runners with warm
- * Gradle and ccache state) and download it from the shared cache. False means "build here
- * instead": no `gh`, no permission to dispatch, HEAD not on GitHub, native edits that HEAD does
- * not have (the workflow rejects a fingerprint it does not compute), or a failed run.
+ * Gradle and ccache state) and download it from the shared cache. False means no client: no `gh`,
+ * no permission to dispatch, HEAD not on GitHub, native edits that HEAD does not have (the
+ * workflow rejects a fingerprint it does not compute), or a failed run.
  */
 const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
   function* (
@@ -890,12 +936,15 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
     fingerprint: string,
     key: string,
     directory: string,
+    mode: NativeBuildMode,
   ) {
     const environment = yield* HostProcess.Environment;
     // The workflow itself runs this script: it must build, never dispatch.
-    if (environment.GITHUB_ACTIONS === "true" || environment.T3_NATIVE_CLIENT_BUILD === "local")
+    if (environment.GITHUB_ACTIONS === "true" || mode === "local") return false;
+    if (!(yield* isCommandAvailable("gh"))) {
+      yield* Console.error("gh is not installed, so Blacksmith cannot build this client.");
       return false;
-    if (!(yield* isCommandAvailable("gh"))) return false;
+    }
     const repository = environment.T3_NATIVE_CLIENT_REPOSITORY ?? "pingdotgg/t3code";
     const { repo } = yield* roots;
     const sha = yield* command("git", ["rev-parse", "HEAD"], false, repo);
@@ -909,7 +958,9 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
       Effect.orElseSucceed(() => false),
     );
     if (!pushed) {
-      yield* Console.error(`HEAD ${sha.slice(0, 10)} is not on GitHub yet; building here.`);
+      yield* Console.error(
+        `HEAD ${sha.slice(0, 10)} is not on GitHub yet, so Blacksmith cannot build it.`,
+      );
       return false;
     }
     const title = buildRunTitle(platform, abi, fingerprint);
@@ -966,7 +1017,10 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
         Effect.as(true),
         Effect.orElseSucceed(() => false),
       );
-      if (!dispatched) return false;
+      if (!dispatched) {
+        yield* Console.error(`gh could not start ${buildWorkflow} on ${repository}.`);
+        return false;
+      }
     }
     yield* Console.error(
       `${joined ? "A Blacksmith build of" : "Building"} ${key} ${joined ? "is already running" : "on Blacksmith"}; waiting for it in the shared cache...`,
@@ -982,19 +1036,23 @@ const buildOnBlacksmith = Effect.fn("nativeClient.buildOnBlacksmith")(
       if (now === "failed" || (now === "succeeded" && !(yield* fetched))) {
         yield* Console.error(
           now === "failed"
-            ? "The Blacksmith build failed (or HEAD lacks this checkout's native edits); building here."
-            : "The Blacksmith run finished without sharing this client; building here.",
+            ? "The Blacksmith build failed (or HEAD lacks this checkout's native edits)."
+            : "The Blacksmith run finished without sharing this client.",
         );
         return false;
       }
     }
-    yield* Console.error("The Blacksmith build did not finish in time; building here.");
+    yield* Console.error("The Blacksmith build did not finish in time.");
     return false;
   },
   Effect.orElseSucceed(() => false),
 );
 
-/** Local artifact, then the shared cache, then a Blacksmith build when this user can start one, then a build here that is shared back when credentials allow. */
+/**
+ * Local artifact, then the shared cache, then a Blacksmith build when this user can start one,
+ * then a build here that is shared back when credentials allow. Remote-only machines stop before
+ * the build here.
+ */
 export const resolveArtifact = Effect.fn("nativeClient.resolveArtifact")(function* (
   home: string,
   platform: NativePlatform,
@@ -1003,9 +1061,9 @@ export const resolveArtifact = Effect.fn("nativeClient.resolveArtifact")(functio
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const key = `${platform}/${abi ? `development-${abi}` : "development"}/${fingerprint}`;
+  const key = clientKey(platform, abi, fingerprint);
   const directory = path.join(home, ".cache/t3code/native-clients/artifacts", key);
-  const artifact = { directory, file: path.join(directory, artifactNames[platform]) };
+  const artifact = { directory, file: path.join(directory, clientApp.artifactNames[platform]) };
   if (yield* fs.exists(artifact.file)) {
     yield* Console.error(`Using cached client ${key}.`);
     // Pruning keeps the most recently used, so a client another checkout is installing stays.
@@ -1028,10 +1086,31 @@ export const resolveArtifact = Effect.fn("nativeClient.resolveArtifact")(functio
       return { ...artifact, source: "remote" as const, buildMs: yield* readBuildMs(directory) };
     }
   }
-  if (remote && (yield* buildOnBlacksmith(remote, platform, abi, fingerprint, key, directory))) {
+  const { mode, reason } = yield* nativeBuildMode(home);
+  if (
+    remote &&
+    (yield* buildOnBlacksmith(remote, platform, abi, fingerprint, key, directory, mode))
+  ) {
     yield* prune(path.dirname(directory), fingerprint);
     return { ...artifact, source: "remote" as const, buildMs: yield* readBuildMs(directory) };
   }
+  if (mode === "remote")
+    return yield* new NativeClientError({
+      message: [
+        `No native client for ${key}, and this machine never builds one (${reason}).`,
+        remote
+          ? "The shared cache missed and Blacksmith did not build it (see above). Next:"
+          : "There is no shared-cache login, so it cannot fetch or request one. Next:",
+        ...(remote
+          ? []
+          : [
+              "  - Log in with bash infra/task-cache/install.sh, and do not set T3_NATIVE_CLIENT_CACHE=off",
+            ]),
+        "  - Push HEAD, including its native changes, to GitHub and run this again",
+        `  - Check that gh is logged in and may run ${buildWorkflow} on GitHub`,
+        `  - Or build it on a machine that may: ${clientApp.install} ${platform} --prepare${abi ? ` --abi ${abi}` : ""}`,
+      ].join("\n"),
+    });
   const log = yield* BuildLog;
   yield* Console.error(
     `No cached client for ${key}. Building it here once for every machine (5-15 min)${log ? `. Log: ${log}` : ""}`,
@@ -1075,6 +1154,7 @@ const install = Effect.fn("nativeClient.install")(function* (
     yield* command("xcrun", ["simctl", "install", device, file], true);
     return;
   }
+  const bundleId = clientApp.bundleId.android;
   yield* command("adb", ["-s", device, "install", "-r", "-d", file]).pipe(
     Effect.catchTags({
       NativeClientError: (error) =>
@@ -1126,7 +1206,14 @@ const reportTelemetry = Effect.fn("nativeClient.reportTelemetry")(
           arch: yield* HostProcess.Architecture,
           ci: environment.CI === "true" || environment.CI === "1",
           runId: environment.GITHUB_RUN_ID ?? "",
-          tasks: [{ package: "@d4research/mobile", task, source, savedMs: Math.round(savedMs) }],
+          tasks: [
+            {
+              package: clientApp.packageName,
+              task,
+              source,
+              savedMs: Math.round(savedMs),
+            },
+          ],
         }),
       ),
     );
@@ -1136,8 +1223,8 @@ const reportTelemetry = Effect.fn("nativeClient.reportTelemetry")(
 
 /**
  * Install into an agent-device session the caller already opened (a device pool, a cloud
- * provider, or a local device). A cache miss builds here, as for a local device: the device
- * only runs the client.
+ * provider, or a local device). A cache miss resolves like a local device (Blacksmith, then a
+ * build here unless remote-only): the device only runs the client.
  */
 const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function* (
   home: string,
@@ -1164,9 +1251,10 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
     ? ["AGENT_DEVICE_DAEMON_BASE_URL", "AGENT_DEVICE_DAEMON_AUTH_TOKEN", "AGENT_DEVICE_CONFIG"]
     : [];
   const deviceAbi = platform === "android" ? abi : null;
-  const task = deviceAbi ? `native-client:android-${deviceAbi}` : `native-client:${platform}`;
   const current = yield* fingerprint(platform);
-  const key = `${platform}/${deviceAbi ? `development-${deviceAbi}` : "development"}/${current}`;
+  const task = telemetryTask(platform, deviceAbi);
+  const bundleId = clientApp.bundleId[platform];
+  const key = clientKey(platform, deviceAbi, current);
   const source = yield* sharedSource(home, key);
   // The session's host downloads the client itself; uploading a 166 MB APK through a
   // gateway from here takes minutes and can outlast the remote install timeout.
@@ -1187,24 +1275,23 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
       )
     : Effect.succeed(false);
   const fetched = yield* downloadOnDevice;
-  const artifact = fetched
-    ? { source: "remote" as const, buildMs: 0 }
-    : yield* Effect.gen(function* () {
-        const local = yield* resolveArtifact(home, platform, deviceAbi, current).pipe(
-          Effect.tapError(() => reportTelemetry(home, task, "failed", 0)),
-        );
-        // A build just shared the client, so the device can fetch it now too.
-        if (local.source === "build" && (yield* downloadOnDevice)) return local;
-        yield* Console.error(`Installing into agent-device session ${session}...`);
-        yield* command(
-          node,
-          [agentDevice, "install", bundleId, local.file, ...target],
-          true,
-          workspace,
-          agentDeviceEnvironment,
-        );
-        return local;
-      });
+  const installLocal = Effect.gen(function* () {
+    const local = yield* resolveArtifact(home, platform, deviceAbi, current).pipe(
+      Effect.tapError(() => reportTelemetry(home, task, "failed", 0)),
+    );
+    // A build just shared the client, so the device can fetch it now too.
+    if (local.source === "build" && (yield* downloadOnDevice)) return local;
+    yield* Console.error(`Installing into agent-device session ${session}...`);
+    yield* command(
+      node,
+      [agentDevice, "install", bundleId, local.file, ...target],
+      true,
+      workspace,
+      agentDeviceEnvironment,
+    );
+    return local;
+  });
+  const artifact = fetched ? { source: "remote" as const, buildMs: 0 } : yield* installLocal;
   if (metro) {
     const url = encodeURIComponent(metro);
     yield* command(
@@ -1360,7 +1447,7 @@ const main = Command.make(
         return yield* new NativeClientError({ message: `Unsupported Android ABI ${value}.` });
       return value;
     });
-    let task = `native-client:${platform}`;
+    let task = telemetryTask(platform, null);
     let savedMs = 0;
     const operations = {
       fingerprint: fingerprint(platform),
@@ -1375,7 +1462,7 @@ const main = Command.make(
       ),
       install: Effect.fn(function* (fingerprint: string) {
         const deviceAbi = yield* abi;
-        if (deviceAbi) task = `native-client:android-${deviceAbi}`;
+        task = telemetryTask(platform, deviceAbi);
         const artifact = yield* resolveArtifact(home, platform, deviceAbi, fingerprint);
         savedMs = artifact.buildMs;
         yield* Console.error(`Installing on ${target.label}...`);
@@ -1401,8 +1488,8 @@ const main = Command.make(
           device,
           next:
             status === "compatible"
-              ? "Start Metro with vp run dev:client"
-              : `vp run mobile:install ${platform} ${device}`,
+              ? `Next: ${clientApp.next}`
+              : `${clientApp.install} ${platform} ${device}`,
         }),
       );
       process.exitCode = status === "compatible" ? 0 : 2;
@@ -1427,8 +1514,8 @@ const main = Command.make(
     const seconds = Math.round(((yield* Clock.currentTimeMillis) - started) / 1000);
     yield* Console.error(
       result.installed
-        ? `Installed on ${target.label} in ${seconds}s (${result.source}). Next: start Metro with vp run dev:client.`
-        : `${target.label} already has the client for this checkout. Next: start Metro with vp run dev:client.`,
+        ? `Installed on ${target.label} in ${seconds}s (${result.source}). Next: ${clientApp.next}.`
+        : `${target.label} already has the client for this checkout. Next: ${clientApp.next}.`,
     );
     yield* Console.log(yield* encodeOutput({ ...result, device, seconds }));
   }),

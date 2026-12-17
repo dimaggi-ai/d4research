@@ -1,9 +1,11 @@
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import { FitSheet } from "../../../components/ui/FitSheet";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useCallback, useMemo, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Platform, Pressable, View } from "react-native";
 import { formatDiffCount } from "@d4research/client-runtime/diff-count";
 
 import { SymbolView } from "../../../components/ui/AppSymbol";
@@ -28,6 +30,19 @@ type GitCommitSheetProps = StaticScreenProps<
   } & GitRepositoryRouteParams
 >;
 
+// The sheet unmounts on submit, but a reopened sheet needs to observe the action settling.
+const retainedCommitDraftAtom = Atom.make<
+  ReadonlyMap<
+    string,
+    {
+      readonly refName: string | null;
+      readonly excluded: ReadonlySet<string>;
+      readonly commitMessage: string;
+      readonly createdBranch: string | null | undefined;
+    }
+  >
+>(new Map()).pipe(Atom.keepAlive);
+
 export function GitCommitSheet(props: GitCommitSheetProps) {
   const repository = gitRepositoryTargetFromRoute(props.route.params);
   const gt = useGT();
@@ -39,7 +54,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
   const gitActions = useSelectedThreadGitActions(repository);
   const { canWriteSourceControl, canCreateFeatureBranch } = gitActions;
 
-  const gitStatus = useEnvironmentQuery(
+  const slimGitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
       ? vcsEnvironment.status({
           environmentId: selectedThread.environmentId,
@@ -47,58 +62,149 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         })
       : null,
   );
+  const gitStatus = useEnvironmentQuery(
+    selectedThread !== null && selectedThreadCwd !== null
+      ? vcsEnvironment.status({
+          environmentId: selectedThread.environmentId,
+          input: { cwd: selectedThreadCwd, omitWorkingTreeFiles: false },
+        })
+      : null,
+  );
 
-  const busy = gitState.gitOperationLabel !== null;
-  const isDefaultRef = gitStatus.data?.isDefaultRef ?? false;
-  const allFiles = gitStatus.data?.workingTree?.files ?? [];
+  // Retained full-file status can lag behind slim status across the idle TTL after a branch change.
+  const hasStaleBranchFullStatus =
+    gitStatus.data !== null &&
+    slimGitStatus.data !== null &&
+    gitStatus.data.refName !== slimGitStatus.data.refName;
+  const commitStatus = hasStaleBranchFullStatus
+    ? slimGitStatus.data
+    : (gitStatus.data ?? slimGitStatus.data);
+  const hasFullFiles = commitStatus !== null && commitStatus.workingTree.filesOmitted !== true;
+  const isAwaitingBranchFiles = hasStaleBranchFullStatus && !hasFullFiles;
+  const rawFilesError = gitStatus.error ?? (!hasFullFiles ? slimGitStatus.error : null) ?? null;
+  const isFilesLoading =
+    (Boolean(gitStatus.isPending) && (!hasFullFiles || rawFilesError !== null)) ||
+    (commitStatus !== null && !hasFullFiles && rawFilesError === null);
+  const filesError = isFilesLoading ? null : rawFilesError;
+  const hasCurrentFiles = hasFullFiles && rawFilesError === null;
+  const isDefaultRef = commitStatus?.isDefaultRef ?? false;
+  const allFiles = hasCurrentFiles ? commitStatus.workingTree.files : [];
 
-  const [dialogCommitMessage, setDialogCommitMessage] = useState("");
-  const [excludedFiles, setExcludedFiles] = useState<ReadonlySet<string>>(new Set());
+  const selectionKey =
+    selectedThread !== null && selectedThreadCwd !== null
+      ? `${selectedThread.environmentId}\u0000${selectedThreadCwd}`
+      : null;
+  const retained = useAtomValue(retainedCommitDraftAtom, (entries) =>
+    selectionKey === null ? undefined : entries.get(selectionKey),
+  );
+  const setRetainedCommitDraft = useAtomSet(retainedCommitDraftAtom);
+  const [dialogCommitMessage, setDialogCommitMessage] = useState(retained?.commitMessage ?? "");
+  const [excludedFiles, setExcludedFiles] = useState<ReadonlySet<string>>(
+    retained?.excluded ?? new Set(),
+  );
+  const [previousRetained, setPreviousRetained] = useState(retained);
+  if (previousRetained !== retained) {
+    setPreviousRetained(retained);
+    if (retained === undefined) {
+      if (previousRetained?.excluded === excludedFiles) {
+        setExcludedFiles(new Set());
+      }
+      if (previousRetained?.commitMessage === dialogCommitMessage) {
+        setDialogCommitMessage("");
+      }
+    }
+  }
+  const [selectionBranch, setSelectionBranch] = useState(
+    retained !== undefined ? retained.refName : (commitStatus?.refName ?? null),
+  );
+  const [consumedTransfer, setConsumedTransfer] = useState<typeof retained>();
+  const createdBranch =
+    retained !== consumedTransfer && retained?.refName === selectionBranch
+      ? retained.createdBranch
+      : undefined;
+  const busy = gitState.gitOperationLabel !== null || createdBranch === null;
+  if (
+    !isAwaitingBranchFiles &&
+    commitStatus &&
+    selectionBranch !== commitStatus.refName &&
+    createdBranch !== null
+  ) {
+    setSelectionBranch(commitStatus.refName);
+    setConsumedTransfer(retained);
+    if (createdBranch !== commitStatus.refName) {
+      setExcludedFiles(new Set());
+    }
+  }
   const [isEditingFiles, setIsEditingFiles] = useState(false);
 
-  const selectedFiles = useMemo(
-    () => allFiles.filter((file) => !excludedFiles.has(file.path)),
-    [allFiles, excludedFiles],
-  );
-  const allSelected = excludedFiles.size === 0;
+  const selectedFiles = allFiles.filter((file) => !excludedFiles.has(file.path));
+  const allSelected = selectedFiles.length === allFiles.length;
   const noneSelected = selectedFiles.length === 0;
   const selectedInsertions = selectedFiles.reduce((sum, file) => sum + file.insertions, 0);
   const selectedDeletions = selectedFiles.reduce((sum, file) => sum + file.deletions, 0);
   const selectedFilePreview = selectedFiles.slice(0, 3);
 
-  const runCommitAction = useCallback(
-    async (featureBranch: boolean) => {
-      if (!canWriteSourceControl || (featureBranch && !canCreateFeatureBranch)) return;
-      const commitMessage = dialogCommitMessage.trim();
-      navigation.goBack();
-      await gitActions.onRunSelectedThreadGitAction({
-        action: "commit",
-        featureBranch,
-        ...(commitMessage ? { commitMessage } : {}),
-        ...(!allSelected ? { filePaths: selectedFiles.map((file) => file.path) } : {}),
+  const runCommitAction = async (featureBranch: boolean) => {
+    if (
+      !canWriteSourceControl ||
+      (featureBranch && !canCreateFeatureBranch) ||
+      !hasCurrentFiles ||
+      noneSelected ||
+      busy
+    )
+      return;
+    const commitMessage = dialogCommitMessage.trim();
+    const submitted = {
+      refName: selectionBranch,
+      excluded: excludedFiles,
+      commitMessage: dialogCommitMessage,
+      createdBranch: featureBranch ? null : createdBranch,
+    };
+    if (selectionKey !== null) {
+      setRetainedCommitDraft((entries) => new Map(entries).set(selectionKey, submitted));
+    }
+    navigation.goBack();
+    let checkedOutBranch: string | undefined;
+    const result = await gitActions.onRunSelectedThreadGitAction({
+      action: "commit",
+      featureBranch,
+      ...(commitMessage ? { commitMessage } : {}),
+      ...(commitStatus?.refName ? { expectedBranch: commitStatus.refName } : {}),
+      ...(excludedFiles.size > 0 ? { filePaths: selectedFiles.map((file) => file.path) } : {}),
+      onProgress: (event) => {
+        if (event.kind === "action_failed") checkedOutBranch = event.createdBranch;
+      },
+    });
+    if (selectionKey !== null) {
+      setRetainedCommitDraft((entries) => {
+        if (entries.get(selectionKey) !== submitted) return entries;
+        const next = new Map(entries);
+        if (result?.commit.status === "created") {
+          next.delete(selectionKey);
+        } else {
+          next.set(selectionKey, {
+            ...submitted,
+            createdBranch: checkedOutBranch ?? createdBranch,
+          });
+        }
+        return next;
       });
-    },
-    [
-      allSelected,
-      canWriteSourceControl,
-      canCreateFeatureBranch,
-      dialogCommitMessage,
-      gitActions,
-      navigation,
-      selectedFiles,
-    ],
-  );
+    }
+  };
 
   return (
     <FitSheet
       header={
         <SheetHeader
-          title={gt("Commit changes")}
-          subtitle={[repository?.name, gitStatus.data?.refName ?? gt("(detached HEAD)")]
+          title={gt`Commit changes`}
+          subtitle={[
+            repository?.name,
+            commitStatus !== null ? (commitStatus.refName ?? gt`(detached HEAD)`) : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
           onCancel={() => navigation.goBack()}
-          accessibilityLabel={gt("Cancel commit")}
+          accessibilityLabel={gt`Cancel commit`}
         />
       }
       keyboardShouldPersistTaps="handled"
@@ -110,7 +216,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         <View className="android:gap-1 ios:flex-row ios:items-center ios:justify-between ios:gap-3">
           <Text className="text-foreground-muted text-sm font-medium">Branch</Text>
           <Text className="text-foreground text-base android:font-t3-medium ios:font-t3-bold">
-            {gitStatus.data?.refName ?? "(detached HEAD)"}
+            {commitStatus?.refName ?? "(detached HEAD)"}
           </Text>
         </View>
         {isDefaultRef ? (
@@ -126,10 +232,12 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
             <Text className="text-foreground text-base android:font-t3-medium ios:font-t3-bold">
               Files
             </Text>
-            <Text className="text-foreground-muted text-xs leading-normal">
-              {selectedFiles.length} selected · +{formatDiffCount(selectedInsertions)} / -
-              {formatDiffCount(selectedDeletions)}
-            </Text>
+            {hasCurrentFiles ? (
+              <Text className="text-foreground-muted text-xs leading-normal">
+                {selectedFiles.length} selected · +{formatDiffCount(selectedInsertions)} / -
+                {formatDiffCount(selectedDeletions)}
+              </Text>
+            ) : null}
           </View>
           <View className="flex-row items-center gap-2">
             {allFiles.length > 0 && isEditingFiles ? (
@@ -137,7 +245,9 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
                 className="rounded-full px-3 android:min-h-12 android:justify-center android:active:bg-subtle ios:bg-subtle ios:py-2"
                 onPress={() =>
                   setExcludedFiles(
-                    allSelected ? new Set(allFiles.map((file) => file.path)) : new Set(),
+                    allSelected
+                      ? new Set([...excludedFiles, ...allFiles.map((file) => file.path)])
+                      : new Set(),
                   )
                 }
               >
@@ -157,7 +267,29 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
           </View>
         </View>
 
-        {allFiles.length === 0 ? (
+        {isFilesLoading ? (
+          <View className="items-center py-4">
+            <ActivityIndicator />
+          </View>
+        ) : filesError !== null ? (
+          <View className="gap-3 py-3">
+            <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
+              {filesError}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              className="self-start rounded-full px-3 android:min-h-12 android:justify-center android:active:bg-subtle ios:bg-subtle ios:py-2"
+              onPress={() => {
+                gitStatus.refresh();
+                if (slimGitStatus.error !== null) slimGitStatus.refresh();
+              }}
+            >
+              <Text className="android:text-primary-text android:text-sm android:font-t3-medium ios:text-foreground ios:text-2xs ios:font-t3-bold ios:uppercase">
+                {gt`Try again`}
+              </Text>
+            </Pressable>
+          </View>
+        ) : !hasCurrentFiles || allFiles.length === 0 ? (
           <Text className="text-foreground-secondary text-sm leading-normal">
             No changed files are available to commit.
           </Text>
@@ -266,10 +398,10 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         </Text>
         <TextInput
           multiline
-          accessibilityLabel={gt("Commit message")}
+          accessibilityLabel={gt`Commit message`}
           value={dialogCommitMessage}
           onChangeText={setDialogCommitMessage}
-          placeholder={gt("Leave empty to auto-generate")}
+          placeholder={gt`Leave empty to auto-generate`}
           textAlignVertical="top"
           className="min-h-[128px] px-4 py-3.5 android:rounded-xl android:bg-sheet-solid ios:rounded-[20px]"
         />
@@ -279,7 +411,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         <View className="ios:flex-1">
           <SheetActionButton
             icon="arrow.branch"
-            label={gt("Commit on new branch")}
+            label={gt`Commit on new branch`}
             disabled={!canWriteSourceControl || !canCreateFeatureBranch || noneSelected || busy}
             onPress={() => void runCommitAction(true)}
           />
@@ -287,7 +419,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         <View className="ios:flex-1">
           <SheetActionButton
             icon="checkmark.circle"
-            label={gt("Commit")}
+            label={gt`Commit`}
             tone="primary"
             disabled={!canWriteSourceControl || noneSelected || busy}
             onPress={() => void runCommitAction(false)}

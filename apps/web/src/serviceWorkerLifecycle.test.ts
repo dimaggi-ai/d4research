@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Executes the shipped worker in an isolated browser-global fixture.
+// oxlint-disable effecttsgo/node-builtin-import -- Executes the shipped worker in an isolated browser-global fixture.
 import * as NodeFS from "node:fs";
 import * as NodeVM from "node:vm";
 import { describe, expect, it, vi } from "vite-plus/test";

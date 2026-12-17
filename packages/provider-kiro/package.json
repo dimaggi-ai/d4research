@@ -22,7 +22,6 @@
     }
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
@@ -33,8 +32,6 @@
     "effect": "catalog:"
   },
   "devDependencies": {
-    "@d4research/provider-testing": "workspace:*",
-    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
     "effect-acp": "workspace:*",

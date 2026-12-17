@@ -155,6 +155,8 @@ A few settings need care:
   or pin single fields with [`providers.instances`](#providers). d4research refuses a lock on one
   field inside an instance. A whole-instance lock covers only that instance; to cover every
   instance of a provider, use `providers.instances`.
+- A locked object also locks the fields you leave out, at their defaults. This includes fields a
+  later version adds.
 
 ## Limits
 
@@ -171,6 +173,7 @@ A few settings need care:
     "webhookTasks": false,
     "browserCookieImport": false,
     "previewTunnel": false,
+    "worktreeLayoutCommands": false,
     "telemetry": false,
     "providers": {
       "allowedDrivers": ["claudeAgent", "codex"],
@@ -254,6 +257,13 @@ so restart d4research after that.
   Browser tabs stream from it instead, and port forwarding and **Open on this device** are
   unavailable. This wins over the user's
   [Preview tunnel setting](./remote-access.md#browser-on-a-remote-environment).
+- `worktreeLayoutCommands: false`: `t3.json` `worktreeLayout` `create` and `remove` commands do
+  not run.
+- `linkedEnvironments: false`: turns off [linked environments](./remote-access.md), including
+  existing links. d4research stops reading, waiting on, or interrupting threads through them and
+  stops checking whether linked machines are reachable. Users can still unlink and revoke access.
+  Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and
+  mean the same.
 - `telemetry: false`: disables telemetry where supported. d4research does not include
   the upstream hosted relay or its product usage reporting. A policy cannot enable them.
 

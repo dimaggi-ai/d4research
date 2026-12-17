@@ -1,4 +1,4 @@
-import type { PreviewAnnotationPayload } from "@d4research/contracts";
+import { type PreviewAnnotationPayload } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";
@@ -49,7 +49,7 @@ const annotation = {
 } satisfies PreviewAnnotationPayload;
 
 function retention(): RetainedAttachmentContextPayloads {
-  return { files: new Map(), previewAnnotations: new Map() };
+  return { files: new Map(), previewAnnotations: new Map(), restoredQueuedImageIds: new Set() };
 }
 
 describe("reconcileAttachmentContextReferences", () => {

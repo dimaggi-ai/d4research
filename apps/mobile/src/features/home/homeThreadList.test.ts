@@ -5,13 +5,9 @@ import type {
 import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  buildHomeProjectScopes,
-  findHomeProjectScope,
-  sortHomeProjectScopes,
-} from "./homeThreadList";
+import { buildHomeProjectScopes, sortHomeProjectScopes } from "./homeThreadList";
 import { makeThreadShellFixture } from "../../test-fixtures";
-import { buildThreadListV2Items } from "../threads/threadListV2";
+import { buildThreadListItems } from "../threads/threadList";
 
 function makeProject(
   input: Partial<EnvironmentProject> & Pick<EnvironmentProject, "environmentId" | "id" | "title">,
@@ -88,7 +84,7 @@ describe("home project scopes", () => {
     });
     expect(scopes).toHaveLength(2);
     const scratchScope = scopes.find((scope) => scope.representative.isScratch)!;
-    const filtered = buildThreadListV2Items({
+    const filtered = buildThreadListItems({
       threads,
       environmentId: null,
       projectRefs: scratchScope.projectRefs,
@@ -112,7 +108,7 @@ describe("home project scopes", () => {
       { environmentId: remoteEnvironmentId, projectId: projects[1]!.id },
     ]);
     expect(
-      buildThreadListV2Items({
+      buildThreadListItems({
         threads,
         environmentId: remoteEnvironmentId,
         projectRefs: remoteScratch.projectRefs,
@@ -359,34 +355,5 @@ describe("home project scopes", () => {
         projectGroupingMode: "repository",
       }),
     ).toHaveLength(2);
-  });
-
-  it("prefers an exact scope key over a project ID that collides with it", () => {
-    const environmentId = EnvironmentId.make("environment-local");
-    const collidingProject = makeProject({
-      environmentId,
-      id: ProjectId.make("/workspaces/target"),
-      title: "Colliding",
-      workspaceRoot: "/workspaces/colliding",
-    });
-    const targetProject = makeProject({
-      environmentId,
-      id: ProjectId.make("project-target"),
-      title: "Target",
-      workspaceRoot: "/workspaces/target",
-    });
-    const scopes = buildHomeProjectScopes({
-      projects: [collidingProject, targetProject],
-      environmentId: null,
-      projectGroupingMode: "separate",
-    });
-    const targetScope = scopes.find((scope) => scope.title === "Target");
-    expect(scopes.map((scope) => scope.title)).toEqual(["Colliding", "Target"]);
-    expect(targetScope?.key).toBe("environment-local:/workspaces/target");
-
-    expect(findHomeProjectScope(scopes, "environment-local:/workspaces/target")).toBe(targetScope);
-    expect(findHomeProjectScope(scopes, "environment-local:project-target")).toBe(targetScope);
-    expect(findHomeProjectScope(scopes, "environment-local:missing")).toBeNull();
-    expect(findHomeProjectScope(scopes, null)).toBeNull();
   });
 });

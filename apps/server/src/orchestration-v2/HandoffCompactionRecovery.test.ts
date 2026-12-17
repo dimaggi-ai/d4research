@@ -28,7 +28,7 @@ const input = {
     contextUsage: { usedTokens: 120000, maxTokens: 128000 },
   },
   message: { text: "Original request", attachments: [] },
-} as unknown as ProviderAdapter.ProviderAdapterV2TurnInput;
+} as unknown as ProviderAdapter.ProviderAdapterTurnInput;
 const turnId = ProviderTurnId.make("turn:compaction");
 
 const harness = Effect.fnUntraced(function* (options: {
@@ -41,9 +41,9 @@ const harness = Effect.fnUntraced(function* (options: {
   hold?: boolean;
   unsupported?: boolean;
 }) {
-  const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterEvent>();
   const started = yield* Deferred.make<void>();
-  const observed = yield* Deferred.make<ProviderAdapter.ProviderAdapterV2Event>();
+  const observed = yield* Deferred.make<ProviderAdapter.ProviderAdapterEvent>();
   let calls = 0;
   let interruptions = 0;
   const queue = yield* PubSub.subscribe(events);
@@ -52,7 +52,7 @@ const harness = Effect.fnUntraced(function* (options: {
     ...(options.unsupported
       ? {}
       : {
-          compactThread: (maintenance: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+          compactThread: (maintenance: ProviderAdapter.ProviderAdapterTurnInput) =>
             Effect.gen(function* () {
               calls++;
               assert.equal(maintenance.message.text, "/compact");
@@ -82,7 +82,7 @@ const harness = Effect.fnUntraced(function* (options: {
                         ...input.providerThread,
                         contextUsage: { usedTokens: options.staleThreadUsage, maxTokens: 128_000 },
                       },
-                    } as ProviderAdapter.ProviderAdapterV2Event);
+                    } as ProviderAdapter.ProviderAdapterEvent);
               if (options.threadUsageFirst) yield* publishThreadUsage;
               const publishUsage =
                 options.usage === undefined

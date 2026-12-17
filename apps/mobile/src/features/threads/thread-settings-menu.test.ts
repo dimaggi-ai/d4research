@@ -12,6 +12,7 @@ function modelOption(
   const providerKey = overrides.providerKey ?? "codex";
   return {
     key: `${providerKey}:${model}`,
+    slug: model,
     label: model,
     subtitle: providerKey,
     providerKey,

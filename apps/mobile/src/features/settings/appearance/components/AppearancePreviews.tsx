@@ -1,12 +1,5 @@
 import { T } from "gt-react-native";
-import {
-  Platform,
-  ScrollView,
-  type StyleProp,
-  type TextStyle,
-  View,
-  useColorScheme,
-} from "react-native";
+import { ScrollView, type StyleProp, type TextStyle, View, useColorScheme } from "react-native";
 
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
@@ -14,12 +7,7 @@ import {
   resolveMobileCodeSurface,
 } from "../../../../lib/appearancePreferences";
 import { getPierreTerminalTheme } from "../../../terminal/terminalTheme";
-
-const CODE_FONT_FAMILY = Platform.select({
-  ios: "ui-monospace",
-  android: "monospace",
-  default: "monospace",
-});
+import { useAppearancePreferences } from "../AppearancePreferencesProvider";
 
 export function AppearancePreviewSeparator() {
   return <View className="h-px bg-separator" />;
@@ -49,9 +37,10 @@ export function TextAppearancePreview(props: { readonly fontSize: number }) {
 export function TerminalAppearancePreview(props: { readonly fontSize: number }) {
   const scheme = useColorScheme() === "light" ? "light" : "dark";
   const theme = getPierreTerminalTheme(scheme);
+  const { monoFontFamily } = useAppearancePreferences();
   const lineHeight = Math.round(props.fontSize * 1.6);
   const lineStyle = {
-    fontFamily: "Menlo",
+    fontFamily: monoFontFamily,
     fontSize: props.fontSize,
     lineHeight,
   } as const;
@@ -140,13 +129,14 @@ export function CodeAppearancePreview(props: {
   readonly wordBreak: boolean;
 }) {
   const surface = resolveMobileCodeSurface(props.fontSize);
+  const { monoFontFamily } = useAppearancePreferences();
 
   const lineNumber = (line: CodePreviewLine, index: number) => (
     <Text
       className="text-right text-icon-subtle"
       key={line.id}
       style={{
-        fontFamily: CODE_FONT_FAMILY,
+        fontFamily: monoFontFamily,
         fontSize: surface.lineNumberFontSize,
         lineHeight: surface.rowHeight,
         width: 22,
@@ -162,7 +152,7 @@ export function CodeAppearancePreview(props: {
       key={line.id}
       numberOfLines={wrap ? undefined : 1}
       style={{
-        fontFamily: CODE_FONT_FAMILY,
+        fontFamily: monoFontFamily,
         fontSize: surface.fontSize,
         lineHeight: surface.rowHeight,
       }}
@@ -172,7 +162,7 @@ export function CodeAppearancePreview(props: {
           key={token.text}
           className={token.keyword ? "text-md-link" : undefined}
           style={{
-            fontFamily: CODE_FONT_FAMILY,
+            fontFamily: monoFontFamily,
             fontSize: surface.fontSize,
             lineHeight: surface.rowHeight,
           }}

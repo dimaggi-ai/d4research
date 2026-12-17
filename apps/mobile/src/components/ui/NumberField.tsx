@@ -75,12 +75,12 @@ export function NumberField(props: NumberFieldProps) {
             </Picker>
             <HStack spacing={24}>
               <Button
-                label={gt("Cancel")}
+                label={gt`Cancel`}
                 onPress={() => setOpen(false)}
                 modifiers={[foregroundStyle(colors["--color-primary-text"])]}
               />
               <Button
-                label={gt("Done")}
+                label={gt`Done`}
                 onPress={() => {
                   setOpen(false);
                   if (!props.disabled && draft !== props.value) props.onValueChange(draft);

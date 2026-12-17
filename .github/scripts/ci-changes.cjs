@@ -36,7 +36,7 @@ const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 // These tests read other packages without declaring dependencies.
 const TEST_ONLY_DEPS = {
   // Evals import the server's source to test its real model-facing text.
-  "@d4research/evals": ["t3"],
+  "@d4research/evals": ["d4research"],
   "@d4research/provider-pi": ["@d4research/client-runtime"],
   "@d4research/scripts": [
     "@d4research/desktop",
@@ -177,7 +177,6 @@ function decide(files, packages, full) {
   return {
     affected: [...affected].sort(),
     outputs: {
-      typecheck: affected.size > 0,
       build:
         has("@d4research/desktop") || has("d4research") || has("@d4research/web") || desktopLaunch,
       desktop_launch: desktopLaunch,

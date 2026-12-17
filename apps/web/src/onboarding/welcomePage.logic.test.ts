@@ -43,22 +43,51 @@ describe("groupWelcomeAgents", () => {
     const groups = groupWelcomeAgents(
       [
         provider("Zeta", { auth: { status: "unauthenticated" }, status: "error" }),
-        provider("Codex"),
+        provider("Kiro"),
         provider("Pi", { enabled: false, status: "disabled" }),
         provider("Grok", { installed: false, status: "error", auth: { status: "unknown" } }),
         provider("Claude"),
         provider("Cursor", { installed: false, status: "warning", auth: { status: "unknown" } }),
+        // Dev servers always have this one ready; it must not count as a set-up agent.
+        { ...provider("Replay"), instanceId: ProviderInstanceId.make("devReplay") },
       ],
       undefined,
       nameOf,
       allowAll,
     );
 
-    expect(names(groups.found)).toEqual(["Claude", "Codex", "Zeta"]);
+    expect(names(groups.found)).toEqual(["Claude", "Kiro", "Zeta"]);
     // Cursor is still being checked; it stays listed instead of disappearing.
-    expect(names(groups.available)).toEqual(["Cursor", "Grok", "Pi"]);
+    expect(names(groups.available)).toEqual(["Cursor", "Grok", "Pi", "Replay"]);
     expect(groups.checking).toBe(true);
     expect(groups.readyCount).toBe(2);
+  });
+
+  it("puts Claude Code, Codex, and Antigravity first in that order, whatever their state", () => {
+    const named = (name: string, driver: string, overrides: Partial<ServerProvider> = {}) =>
+      provider(name, { driver: ProviderDriverKind.make(driver), ...overrides });
+    const groups = groupWelcomeAgents(
+      [
+        named("Antigravity", "antigravity", { enabled: false, status: "disabled" }),
+        // A second Codex account is listed like any other agent; the default instance leads.
+        named("Codex_Work", "codex"),
+        named("Codex", "codex", {
+          instanceId: ProviderInstanceId.make("codex"),
+          installed: false,
+          status: "error",
+          auth: { status: "unknown" },
+        }),
+        named("Claude", "claudeAgent", { instanceId: ProviderInstanceId.make("claudeAgent") }),
+        provider("Pi"),
+      ],
+      undefined,
+      nameOf,
+      allowAll,
+    );
+
+    expect(names(groups.firstClass)).toEqual(["Claude", "Codex", "Antigravity"]);
+    expect(names(groups.found)).toEqual(["Codex_Work", "Pi"]);
+    expect(groups.readyCount).toBe(3);
   });
 
   it("uses this computer's settings and keeps agents that failed to load with the found ones", () => {
@@ -107,7 +136,9 @@ describe("groupWelcomeAgents", () => {
       allowAll,
     );
 
-    expect(names(groups.found)).toEqual(["Broken", "Codex", "Registry"]);
+    // Fork divergence: Codex heads the page as a first-class agent instead of joining the found ones.
+    expect(names(groups.firstClass)).toEqual(["Codex"]);
+    expect(names(groups.found)).toEqual(["Broken", "Registry"]);
     expect(names(groups.available)).toEqual(["Pi"]);
     expect(groups.readyCount).toBe(0);
     expect(groups.checking).toBe(false);
@@ -115,13 +146,13 @@ describe("groupWelcomeAgents", () => {
 
   it("leaves out agents the computer's policy does not allow, ready or not", () => {
     const groups = groupWelcomeAgents(
-      [provider("Codex"), provider("Blocked")],
+      [provider("Kiro"), provider("Blocked")],
       undefined,
       nameOf,
       (entry) => entry.driver !== "blocked",
     );
 
-    expect(names(groups.found)).toEqual(["Codex"]);
+    expect(names(groups.found)).toEqual(["Kiro"]);
     expect(groups.readyCount).toBe(1);
   });
 
@@ -129,6 +160,7 @@ describe("groupWelcomeAgents", () => {
     expect(groupWelcomeAgents(undefined, undefined, nameOf, allowAll)).toEqual({
       checking: true,
       readyCount: 0,
+      firstClass: [],
       found: [],
       available: [],
     });

@@ -1,11 +1,13 @@
 import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@d4research/contracts";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
+import { composerMathRanges } from "@d4research/shared/composerInlineTokens";
 import { describe, expect, it } from "vite-plus/test";
 import {
   selectionTouchesMentionBoundary,
   splitPromptIntoComposerSegments,
 } from "./composer-editor-mentions";
 import { formatTerminalContextReference } from "./lib/terminalContext";
+import { markdownMathRanges } from "./markdown/wordsHast";
 
 const terminalReference = formatTerminalContextReference({
   id: "ctx-1",
@@ -200,6 +202,22 @@ describe("splitPromptIntoComposerSegments", () => {
       { type: "text", text: " please" },
     ]);
   });
+
+  it.each([
+    ["Paid $20 for [a.md](a.md) ($$x$$) ok", ["$$x$$"], ["mention"]],
+    ["Use $review on [a.md](a.md) and **$$x$$** now", ["$$x$$"], ["skill", "mention"]],
+    ["Use $review on [a.md](a.md) and ($x$) now", ["$x$"], ["skill", "mention"]],
+    ["$2 + ($$是$$x$$ and [a.md](a.md) ok", ["$2 + ($", "$是$", "$x$"], ["mention"]],
+  ])("keeps wrapped math after an amount or skill: %s", (text, formulas, chips) => {
+    expect(composerMathRanges(text, markdownMathRanges).map(({ source }) => source)).toEqual(
+      formulas,
+    );
+    expect(
+      splitPromptIntoComposerSegments(text)
+        .map((segment) => segment.type)
+        .filter((type) => type !== "text"),
+    ).toEqual(chips);
+  });
 });
 
 describe("selectionTouchesMentionBoundary", () => {
@@ -228,7 +246,6 @@ describe("selectionTouchesMentionBoundary", () => {
     ).toBe(false);
   });
 
-  // regression: #2625 mentions with spaces are quoted; selection checks must span the quotes
   it("returns true when selection includes whitespace after a quoted mention", () => {
     expect(
       selectionTouchesMentionBoundary(

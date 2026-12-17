@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { CheckpointRef, MessageId, RunId, ThreadId } from "@d4research/contracts";
 import type { ThreadCheckpointSummary } from "@d4research/client-runtime/state/thread-checkpoints";
-import type { ThreadFeedEntry } from "../../lib/threadActivity";
+import type { ThreadFeedEntry } from "../../../../../packages/client-runtime/src/work-log/threadFeed";
 import { deriveTurnDiffCards } from "./turn-diff-summary";
 
 const runId = RunId.make("run-1");

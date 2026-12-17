@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalConsole:off
+// oxlint-disable effecttsgo/global-fetch -- the QA probe checks a local Ollama endpoint before any Effect runtime exists
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 

@@ -9,8 +9,9 @@ import {
 } from "@d4research/contracts";
 import { getProviderClient } from "@d4research/client-runtime/provider-clients";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
+import { mSource } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
 
@@ -33,7 +34,7 @@ interface SecretProviderUse {
 export function secretProviderUses(
   settings: SecretUseSettings,
   providerId: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<SecretProviderUse> {
   const uses = (
     definition: SettingsFormDefinition,

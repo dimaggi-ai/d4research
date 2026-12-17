@@ -122,6 +122,7 @@ export function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
             });
             if (result._tag === "Failure")
               draft.setState({
+                busy: false,
                 error: d4AgentTaskFailureMessage({
                   failure: squashAtomCommandFailure(result),
                   preserved: "Your brief is preserved.",
@@ -130,12 +131,14 @@ export function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
                 }),
               });
             else {
-              draft.setState({ brief: "", taskModelOverride: null, sent: true });
+              draft.setState({ busy: false, brief: "", taskModelOverride: null, sent: true });
             }
           } catch {
-            draft.setState({ error: "Could not send this message. Your brief is preserved." });
-          } finally {
-            draft.setState({ busy: false });
+            // No `finally`: React Compiler skips components whose handlers use one.
+            draft.setState({
+              busy: false,
+              error: "Could not send this message. Your brief is preserved.",
+            });
           }
         }}
       >

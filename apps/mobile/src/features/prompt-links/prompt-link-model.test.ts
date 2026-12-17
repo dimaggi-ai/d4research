@@ -1,4 +1,5 @@
-import { parseNewThreadLink } from "@d4research/shared/promptLinks";
+import { parseNewThreadLink } from "@d4research/client-runtime/prompt-links";
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -7,6 +8,7 @@ import {
   promptLinkNotice,
   promptLinkScratchEnvironmentId,
   promptLinkSearchFromParams,
+  stepPendingPromptLink,
 } from "./prompt-link-model";
 
 describe("promptLinkSearchFromParams", () => {
@@ -23,7 +25,11 @@ describe("promptLinkSearchFromParams", () => {
       value: {
         kind: "new",
         prompt: { text: "Fix the bug & add tests = done?", hiddenCharacters: 0 },
-        repository: { owner: "pingdotgg", name: "t3code" },
+        repository: {
+          host: "github.com",
+          path: "pingdotgg/t3code",
+          url: "https://github.com/pingdotgg/t3code",
+        },
         provider: "codex",
         model: null,
       },
@@ -36,12 +42,27 @@ describe("promptLinkSearchFromParams", () => {
   });
 });
 
+describe("stepPendingPromptLink", () => {
+  const waiting = "repo=t3tools%2Ft3code";
+
+  it("holds a link on its screen until its target is ready, then resolves it once", () => {
+    expect(stepPendingPromptLink(waiting, { screenOnStack: true, ready: false })).toEqual({
+      pending: waiting,
+      resolve: null,
+    });
+    expect(stepPendingPromptLink(waiting, { screenOnStack: true, ready: true })).toEqual({
+      pending: null,
+      resolve: waiting,
+    });
+  });
+});
+
 describe("promptLinkNotice", () => {
   it("replaces the plain notice with the hidden character warning", () => {
-    expect(promptLinkNotice({ hiddenCharacters: 0 })).toBe(
+    expect(promptLinkNotice({ hiddenCharacters: 0 }, mSource)).toBe(
       "This prompt came from a link. Read it before you send.",
     );
-    expect(promptLinkNotice({ hiddenCharacters: 2, modelUnavailable: true })).toBe(
+    expect(promptLinkNotice({ hiddenCharacters: 2, modelUnavailable: true }, mSource)).toBe(
       "This prompt had hidden characters, it may be malicious. They were removed. Read it before you send.\n\nThe requested model is not available, so your default is used.",
     );
   });
@@ -49,9 +70,16 @@ describe("promptLinkNotice", () => {
 
 describe("linkedThreadDraftAction", () => {
   it("fills an empty composer and asks before replacing typed text", () => {
-    expect(linkedThreadDraftAction("  \n", "Do it")).toBe("fill");
-    expect(linkedThreadDraftAction("Do it", "Do it")).toBe("keep");
-    expect(linkedThreadDraftAction("My notes", "Do it")).toBe("ask");
+    expect(linkedThreadDraftAction("  \n", "Do it", false)).toBe("fill");
+    expect(linkedThreadDraftAction("Do it", "Do it", false)).toBe("keep");
+    expect(linkedThreadDraftAction("My notes", "Do it", false)).toBe("ask");
+  });
+
+  it("asks before replacing a draft that holds attachments, even with no or matching text", () => {
+    expect(linkedThreadDraftAction("   ", "Hello", false)).toBe("fill");
+    expect(linkedThreadDraftAction("Hello", "Hello", false)).toBe("keep");
+    expect(linkedThreadDraftAction("", "Hello", true)).toBe("ask");
+    expect(linkedThreadDraftAction("Hello", "Hello", true)).toBe("ask");
   });
 });
 

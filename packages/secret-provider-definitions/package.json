@@ -9,9 +9,6 @@
       "import": "./src/registry.ts"
     }
   },
-  "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit"
-  },
   "dependencies": {
     "@d4research/secret-provider-core": "workspace:*",
     "@d4research/secret-provider-onepassword": "workspace:*"

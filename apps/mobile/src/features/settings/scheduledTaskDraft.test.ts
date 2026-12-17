@@ -6,9 +6,11 @@ import {
   ProviderInstanceId,
   ProjectId,
   ScheduledTaskId,
+  ThreadId,
   type ScheduledTask,
 } from "@d4research/contracts";
 import {
+  changeDraftProject,
   createDraft,
   editDraft,
   scheduledTaskDefaultModel,
@@ -37,7 +39,6 @@ describe("scheduleDraftForTask", () => {
       type: "webhook",
       signature: null,
       maxDeliveryAgeMinutes: null,
-      dedupe: {},
     });
   });
 
@@ -54,6 +55,43 @@ describe("scheduleDraftForTask", () => {
     });
   });
 
+  it("sends dedupe settings only when the form changes them", () => {
+    const dedupe = {
+      replayKey: "{{headers.delivery-id}}",
+      coalesceKey: "{{body.id}}",
+      coalesceWindowSeconds: 120,
+    };
+    const draft = scheduleDraftForTask({ schedule: { type: "webhook", signature: null, dedupe } });
+    expect(scheduleFromDraft(draft)).toStrictEqual({
+      type: "webhook",
+      signature: null,
+      maxDeliveryAgeMinutes: null,
+    });
+    expect(scheduleFromDraft({ ...draft, replayKey: "{{body.delivery_id}}" })).toMatchObject({
+      dedupe: { ...dedupe, replayKey: "{{body.delivery_id}}" },
+    });
+    expect(
+      scheduleFromDraft({ ...draft, replayKey: "", coalesceKey: "", coalesceWindowSeconds: "" }),
+    ).toStrictEqual({ type: "webhook", signature: null, maxDeliveryAgeMinutes: null, dedupe: {} });
+  });
+
+  it("round-trips webhook filters and refuses an invalid one", () => {
+    const filters = [
+      { path: "headers.x-github-event", op: "equals", value: "pull_request" },
+      { path: "body.label.name", op: "in", value: ["needs review", "agent:fix"] },
+    ] as const;
+    const draft = scheduleDraftForTask({ schedule: { type: "webhook", signature: null, filters } });
+    // Untouched rows are left out, so the server keeps whatever is stored now.
+    expect(scheduleFromDraft(draft)).not.toHaveProperty("filters");
+    expect(scheduleFromDraft({ ...draft, filters: [] })).toMatchObject({ filters: [] });
+    expect(scheduleFromDraft({ ...draft, filters: draft.filters.slice(1) })).toMatchObject({
+      filters: filters.slice(1),
+    });
+    expect(
+      scheduleFromDraft({ ...draft, filters: [{ id: "f1", path: "", op: "exists", value: "" }] }),
+    ).toBeNull();
+  });
+
   it("keeps a webhook signature on save without sending a secret", () => {
     const signature = {
       header: "x-hub-signature-256",
@@ -63,7 +101,7 @@ describe("scheduleDraftForTask", () => {
     const saved = scheduleFromDraft(
       scheduleDraftForTask({ schedule: { type: "webhook", signature } }),
     );
-    expect(saved).toEqual({ type: "webhook", signature, maxDeliveryAgeMinutes: null, dedupe: {} });
+    expect(saved).toEqual({ type: "webhook", signature, maxDeliveryAgeMinutes: null });
     expect(saved?.type === "webhook" && saved.signature && "secret" in saved.signature).toBe(false);
   });
 });
@@ -228,6 +266,7 @@ const legacyTask: ScheduledTask = {
   schedule: { type: "interval", everyMs: 60_000 },
   projectId: ProjectId.make("project"),
   threadId: null,
+  sendMode: "queue",
   workspaceStrategy: { type: "worktree", baseRef: "release" },
   modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
   runtimeMode: "full-access",
@@ -365,6 +404,7 @@ describe("scheduled task worktree base", () => {
     schedule: { type: "interval", everyMs: 60_000 },
     projectId: ProjectId.make("project"),
     threadId: null,
+    sendMode: "queue",
     workspaceStrategy: { type: "root" },
     modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
     runtimeMode: "full-access",
@@ -380,12 +420,35 @@ describe("scheduled task worktree base", () => {
     runCount: 0,
   } satisfies ScheduledTask;
 
-  it("leaves the base automatic for new tasks and tasks without a worktree", () => {
-    expect(createDraft(ProjectId.make("project"), null).baseRef).toBe("");
-    expect(editDraft(rootTask).baseRef).toBe("");
-    expect(
-      editDraft({ ...rootTask, workspaceStrategy: { type: "worktree", baseRef: "release" } })
-        .baseRef,
-    ).toBe("release");
+  it("clears the old project's base branch and checkout when the project changes", () => {
+    const other = ProjectId.make("other");
+    const worktree = editDraft({
+      ...rootTask,
+      workspaceStrategy: { type: "worktree", baseRef: "release", startFromOrigin: false },
+    });
+    expect(changeDraftProject(worktree, rootTask.projectId)).toBe(worktree);
+    expect(changeDraftProject(worktree, other)).toMatchObject({
+      projectId: other,
+      workspace: "worktree",
+      baseRef: "",
+      startFromOrigin: false,
+    });
+    const checkout = editDraft({
+      ...rootTask,
+      workspaceStrategy: { type: "existing_worktree", worktreePath: "/work/project-a" },
+    });
+    const movedCheckout = changeDraftProject(checkout, other);
+    expect(movedCheckout).toMatchObject({ workspace: "existing_worktree", checkoutPath: "" });
+    expect(changeDraftProject(movedCheckout, rootTask.projectId).checkoutPath).toBe(
+      "/work/project-a",
+    );
+    const bound = editDraft({
+      ...rootTask,
+      threadId: ThreadId.make("thread-bound"),
+      threadMode: "continue",
+    });
+    const moved = changeDraftProject(bound, other);
+    expect(moved.threadId).toBeNull();
+    expect(changeDraftProject(moved, rootTask.projectId).threadId).toBe("thread-bound");
   });
 });

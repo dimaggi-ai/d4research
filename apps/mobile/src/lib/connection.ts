@@ -1,8 +1,6 @@
 import { EnvironmentId } from "@d4research/contracts";
 import { type EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 
-export { authClientMetadata } from "./authClientMetadata";
-
 export interface SavedRemoteConnection {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;

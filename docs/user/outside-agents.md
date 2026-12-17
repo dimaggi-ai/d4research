@@ -53,11 +53,11 @@ policy. Approving without a code starts at **Read only**:
 
 ## What outside agents can call
 
-Some tools only work for an agent running inside a T3 thread, because they act
+Some tools only work for an agent running inside a d4research thread, because they act
 as that thread: subagents, secret requests, rendered HTML, the browser preview,
 devices, and worktree handoff. They still appear in an outside agent's tool
 list, but calling one returns an error saying it needs an agent running inside
-T3 Code.
+d4research.
 
 - To hand off work, start a thread with `t3_thread_launch`, then follow it with
   `t3_thread_wait` or `t3_thread_read`, instead of `create_threads` or
@@ -66,6 +66,11 @@ T3 Code.
   `projectId` or `threadId`.
 - To list threads across projects, call `t3_thread_list` with
   `allProjects: true`, or use `t3_thread_search`.
+- Bots can follow turn, approval, PR watch, and workflow events through MCP
+  Events (`io.modelcontextprotocol/events`): poll, stream, or subscribe with
+  HTTPS webhooks (leases up to 1 hour; the latest 1,000 milestones are buffered
+  in memory). For local webhook testing, set
+  `T3CODE_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
 
 ## Claude Code
 
@@ -114,6 +119,7 @@ without a sign-in:
 id=$(d4research thread start . "Find why the tests are slow")
 d4research thread send "$id" "Now fix it" --wait
 d4research thread show "$id"
+d4research thread configure "$id" --provider codex --model gpt-5.5
 d4research thread list
 ```
 
@@ -133,6 +139,13 @@ options.
 `--wait` prints the agent's reply. It exits 1 when the run fails or stops, and
 2 when the agent waits for an answer you give in the app. Add `--json` for a
 result that always includes the thread id.
+
+`d4research thread configure` prints a thread's provider and model. With
+`--provider` and `--model` (and `--option`), it saves them right away, as the
+`t3_thread_configure` tool does. A running turn keeps its model, and the next
+turn uses the new one. A running turn blocks a provider change.
+`d4research thread list` shows a thread that asked a question as `needs input`,
+and `d4research thread send` answers that question instead of queuing a new turn.
 
 ## Remove an agent
 

@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - apps/mobile/**
+      - native/libghostty-vt/**
       - packages/client-runtime/**
       - packages/contracts/**
       - packages/shared/**
@@ -155,7 +156,7 @@ jobs:
           # No daemon: nothing should hold the sticky disk open when it is committed.
           printf 'org.gradle.caching=true\norg.gradle.daemon=false\n' > "$GRADLE_USER_HOME/gradle.properties"
           sudo sed -i 's|http://|https://|g' /etc/apt/blacksmith-ubuntu-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources
-          sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+          sudo apt-get update -qq && sudo apt-get install -y -qq ccache ninja-build
           ccache --zero-stats
 
       - name: Setup dependencies

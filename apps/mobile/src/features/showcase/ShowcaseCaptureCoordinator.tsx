@@ -1,3 +1,4 @@
+import { getMessages } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Keyboard, View } from "react-native";
 import {
@@ -285,9 +286,10 @@ function EnabledShowcaseCaptureCoordinator(props: { readonly pathname: string })
     let lastOutcome: string | null = null;
     void retryShowcaseOperation(
       async () => {
+        const m = await getMessages();
         const now = Date.now();
         const { threads: latestThreads, projects: latestProjects } = entitiesRef.current;
-        const activity = buildShowcaseAgentActivity(latestThreads, latestProjects, now);
+        const activity = buildShowcaseAgentActivity(latestThreads, latestProjects, now, m);
         const outcome =
           activity === null
             ? "fixture threads not loaded"

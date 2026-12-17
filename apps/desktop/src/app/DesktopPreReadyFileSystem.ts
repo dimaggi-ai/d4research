@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Pre-ready filesystem setup must complete synchronously before asynchronous startup layers run.
+// oxlint-disable effecttsgo/node-builtin-import -- Pre-ready filesystem setup must complete synchronously before asynchronous startup layers run.
 import * as NodeFS from "node:fs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

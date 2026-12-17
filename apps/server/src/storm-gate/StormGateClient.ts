@@ -49,9 +49,12 @@ const make = Effect.gen(function* () {
               );
               if (body !== undefined)
                 request = request.pipe(HttpClientRequest.bodyJsonUnsafe(body));
-              const response = yield* HttpClient.withScope(client)
-                .execute(request)
-                .pipe(Effect.mapError(() => new StormGateError({ code: "unavailable" })));
+              const response = yield* (
+                HttpClient.withScope(client)
+                  .execute(request)
+                  // oxlint-disable-next-line t3code/require-error-cause -- StormGateError is a contracts wire error with no cause field; its code names the failure
+                  .pipe(Effect.mapError(() => new StormGateError({ code: "unavailable" })))
+              );
               if (response.status < 200 || response.status >= 300) {
                 const code =
                   response.status === 404
@@ -88,6 +91,7 @@ const make = Effect.gen(function* () {
                 ),
               );
               const value = yield* decodeJson(text + decoder.decode()).pipe(
+                // oxlint-disable-next-line t3code/require-error-cause -- StormGateError is a contracts wire error with no cause field; its code names the failure
                 Effect.mapError(() => new StormGateError({ code: "malformed" })),
               );
               return { namespace: connection.namespace, value };

@@ -1,17 +1,31 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { matchesSlashSkillQuery } from "./composerSlashSkillSearch";
+import { scoreSlashSkillQuery } from "./composerSlashSkillSearch";
 
-const browserSkill = {
-  name: "browser",
-  path: "/skills/browser/SKILL.md",
-  enabled: true,
-  shortDescription: "Open and control the in-app browser",
-};
+describe("scoreSlashSkillQuery", () => {
+  it("matches decomposed and composed text alike", () => {
+    const skill = {
+      name: "hangul-review",
+      path: "/tmp/hangul-review/SKILL.md",
+      enabled: true,
+      displayName: "한글 리뷰".normalize("NFD"),
+      description: "Café notes",
+    };
 
-describe("matchesSlashSkillQuery", () => {
+    expect(scoreSlashSkillQuery(skill, "skill:한글")).not.toBeNull();
+    expect(scoreSlashSkillQuery(skill, "café".normalize("NFD"))).not.toBeNull();
+  });
+});
+
+describe("scoreSlashSkillQuery rendered prefix", () => {
   it("matches the rendered skill prefix", () => {
-    expect(matchesSlashSkillQuery(browserSkill, "skill")).toBe(true);
-    expect(matchesSlashSkillQuery(browserSkill, "skill:brow")).toBe(true);
+    const browserSkill = {
+      name: "browser",
+      path: "/skills/browser/SKILL.md",
+      enabled: true,
+      shortDescription: "Open and control the in-app browser",
+    };
+    expect(scoreSlashSkillQuery(browserSkill, "skill")).not.toBeNull();
+    expect(scoreSlashSkillQuery(browserSkill, "skill:brow")).not.toBeNull();
   });
 });

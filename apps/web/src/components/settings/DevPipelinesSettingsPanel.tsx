@@ -33,7 +33,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 const ADD_PIPELINE_VALUE = "__add_pipeline__";
 
@@ -49,6 +49,7 @@ export function replaceNamedPipelinePromptFiles(
 }
 
 export function DevPipelinesSettingsPanel() {
+  const searchableSetting = useSearchableSetting();
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
   const fileInputRef = useRef<HTMLInputElement>(null);

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off, preferSchemaOverJson:off, anyUnknownInErrorContext:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/any-unknown-in-error-context -- carried over from the fork's Effect language-service suppression
 // Scripted subprocesses stress Agy's stream decoding and process lifecycle.
 // Subprocess teardown cases use the live clock.
 import * as NodeFS from "node:fs";
@@ -594,9 +594,9 @@ it.layer(NodeServices.layer)("AgyAdapter stress", (it) => {
 
       const [resA, resB] = yield* Effect.all(
         [
-          // @effect-diagnostics-next-line anyUnknownInErrorContext:off - concurrent failure behavior is under test.
+          // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- concurrent failure behavior is under test.
           adapterSend(a.adapter, a.threadId),
-          // @effect-diagnostics-next-line anyUnknownInErrorContext:off - concurrent failure behavior is under test.
+          // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- concurrent failure behavior is under test.
           adapterSend(bAdapter, bThread),
         ],
         { concurrency: 2 },
@@ -623,7 +623,7 @@ const adapterSend = (
   },
   threadId: ThreadId,
 ) =>
-  // @effect-diagnostics-next-line anyUnknownInErrorContext:off - test helper preserves arbitrary adapter failures.
+  // oxlint-disable-next-line effecttsgo/any-unknown-in-error-context -- test helper preserves arbitrary adapter failures.
   adapter.sendTurn({ threadId, input: "go", attachments: [] });
 
 const HANGING_MOCK = [

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { AlmanacMemory, AlmanacPassage, EnvironmentId } from "@d4research/contracts";
+import { useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { almanac } from "../../state/almanac";
 import { useDebouncedValue } from "../../state/queries";
@@ -196,6 +197,7 @@ function AlmanacList({
 }
 
 function RememberForm({ environmentId }: { environmentId: EnvironmentId }) {
+  const m = useMessages();
   const remember = useAtomCommand(almanac.almanacRememberCommand);
   const canWrite = useAtomValue(almanac.almanacRememberCommand.permissionAtom(environmentId));
   const [text, setText] = useState("");
@@ -207,7 +209,7 @@ function RememberForm({ environmentId }: { environmentId: EnvironmentId }) {
     const result = await remember({ environmentId, input: { text: text.trim() } });
     setBusy(false);
     if (result._tag === "Success") setText("");
-    else setError(formatEnvironmentQueryError(result.cause));
+    else setError(formatEnvironmentQueryError(result.cause, m));
   };
   return (
     <div className="space-y-2 border-t px-3 pt-3">
@@ -333,6 +335,7 @@ function MemoryReader({
   memory: AlmanacMemory;
   onForgotten: () => void;
 }) {
+  const m = useMessages();
   const update = useAtomCommand(almanac.almanacUpdateCommand);
   const forget = useAtomCommand(almanac.almanacForgetCommand);
   const canUpdate = useAtomValue(almanac.almanacUpdateCommand.permissionAtom(environmentId));
@@ -355,7 +358,7 @@ function MemoryReader({
     if (result._tag === "Success") {
       setText(draft.trim());
       setDraft(null);
-    } else setError(formatEnvironmentQueryError(result.cause));
+    } else setError(formatEnvironmentQueryError(result.cause, m));
   };
   const remove = async () => {
     setBusy(true);
@@ -363,7 +366,7 @@ function MemoryReader({
     const result = await forget({ environmentId, input: { memoryId: memory.id } });
     setBusy(false);
     if (result._tag === "Success") onForgotten();
-    else setError(formatEnvironmentQueryError(result.cause));
+    else setError(formatEnvironmentQueryError(result.cause, m));
   };
   return (
     <article className="space-y-3">

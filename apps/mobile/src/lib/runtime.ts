@@ -7,8 +7,8 @@ import { layerRemoteHttpClient } from "@d4research/client-runtime/rpc";
 import * as NativeWebSocket from "../native/nativeWebSocket";
 import { cryptoLayer } from "../connection/crypto";
 import * as Persistence from "../persistence/layer";
-import { whenProtectedDataAvailable } from "./protectedData";
 import { disposeOnFoundationReplace, type FoundationHotModule } from "./foundation-fast-refresh";
+import { isProtectedDataAvailableSync, whenProtectedDataAvailable } from "./protectedData";
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
@@ -25,7 +25,17 @@ const layerRuntime = Layer.mergeAll(
   cryptoLayer,
   layerHttpClient,
   Persistence.layer,
-).pipe(Layer.provide(Layer.effectDiscard(Effect.promise(whenProtectedDataAvailable))));
+).pipe(
+  // These layers read the keychain and the database while they build, and a
+  // failed build is kept for the life of the process.
+  Layer.provide(
+    Layer.effectDiscard(
+      Effect.suspend(() =>
+        isProtectedDataAvailableSync() ? Effect.void : Effect.promise(whenProtectedDataAvailable),
+      ),
+    ),
+  ),
+);
 
 export const runtime: ManagedRuntime.ManagedRuntime<
   Layer.Success<RuntimeLayerSource>,

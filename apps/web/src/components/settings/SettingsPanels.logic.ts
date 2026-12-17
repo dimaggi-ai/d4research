@@ -21,9 +21,9 @@ import {
 } from "@d4research/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export function isProjectGroupingEnabled(mode: SidebarProjectGroupingMode): boolean {
   return mode !== "separate";
@@ -99,11 +99,12 @@ type TypographySettings = Pick<
   | "fontSizeChatMessage"
   | "fontSizeCode"
   | "fontSizeTerminal"
+  | "fontSmoothing"
 >;
 
 export function getChangedTypographySettingLabels(
   settings: TypographySettings,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string[] {
   return [
     ...(settings.fontFamilySans !== DEFAULT_UNIFIED_SETTINGS.fontFamilySans ||
@@ -124,6 +125,9 @@ export function getChangedTypographySettingLabels(
     ...(settings.fontFamilyTerminal !== DEFAULT_UNIFIED_SETTINGS.fontFamilyTerminal ||
     settings.fontSizeTerminal !== DEFAULT_UNIFIED_SETTINGS.fontSizeTerminal
       ? [resolve(msg("Terminal font"))]
+      : []),
+    ...(settings.fontSmoothing !== DEFAULT_UNIFIED_SETTINGS.fontSmoothing
+      ? [resolve(msg("Font smoothing"))]
       : []),
   ];
 }
@@ -157,7 +161,7 @@ function isSamePreviewViewport(
 
 export function getChangedBrowserSettingLabels(
   settings: BrowserDefaultSettings,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string[] {
   return [
     ...(isSamePreviewViewport(

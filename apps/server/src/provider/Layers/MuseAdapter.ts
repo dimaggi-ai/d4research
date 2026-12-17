@@ -1,5 +1,4 @@
 import * as SecureRandom from "effect/crypto/SecureRandom";
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import {
   ProviderItemId,
   ApprovalRequestId,

@@ -3,7 +3,7 @@ import { useGT } from "gt-react";
 
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export function ProjectEnvironmentBadge(props: {
   readonly group: Pick<SidebarProjectSnapshot, "memberProjects">;
@@ -17,8 +17,8 @@ export function ProjectEnvironmentBadge(props: {
       environmentLabel:
         member.environmentLabel ??
         (member.environmentId === props.primaryEnvironmentId
-          ? gt("This machine")
-          : gt("Remote", { $context: "machine location" })),
+          ? gt`This machine`
+          : gt({ context: "machine location" })`Remote`),
     }))
     .sort((a, b) => a.environmentLabel.localeCompare(b.environmentLabel));
   const first =
@@ -28,25 +28,23 @@ export function ProjectEnvironmentBadge(props: {
     .map((member) => member.environmentLabel)
     .filter((label, index, all) => all.indexOf(label) === index)
     .join(", ");
-  const description = gt("On {labels}", { labels });
+  const description = gt`On ${{ labels }}`;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            role="img"
-            aria-label={description}
-            className="inline-flex shrink-0 items-center text-muted-foreground"
-          />
-        }
-      >
-        <EnvironmentMachineIcon
-          aria-hidden
-          kind={props.machineByEnvironmentId.get(first.environmentId) ?? "server"}
-          className="size-3.5"
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={description}
+          className="inline-flex shrink-0 items-center text-muted-foreground"
         />
-      </TooltipTrigger>
-      <TooltipPopup side="top">{description}</TooltipPopup>
-    </Tooltip>
+      }
+      label={description}
+    >
+      <EnvironmentMachineIcon
+        aria-hidden
+        kind={props.machineByEnvironmentId.get(first.environmentId) ?? "server"}
+        className="size-3.5"
+      />
+    </SharedTooltipTrigger>
   );
 }

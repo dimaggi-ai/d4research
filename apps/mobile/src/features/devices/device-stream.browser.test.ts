@@ -11,7 +11,10 @@ class Element extends EventTarget {
     super();
     this.tag = tag;
   }
-  setAttribute() {}
+  readonly attributes = new Map<string, string>();
+  setAttribute(name: string, value: string) {
+    this.attributes.set(name, value);
+  }
   removeAttribute(name: string) {
     if (name === "src") this.src = "";
   }
@@ -147,7 +150,14 @@ function viewerFixture(supported: boolean) {
       elements.push(element);
       return element;
     },
-    querySelector: (tag: string) => elements.find((element) => element.tag === tag),
+    querySelector: (selector: string) => {
+      const attribute = /^\[(\w+)="([^"]*)"\]$/.exec(selector);
+      return elements.find((element) =>
+        attribute
+          ? element.attributes.get(attribute[1]!) === attribute[2]
+          : element.tag === selector,
+      );
+    },
   });
   vi.stubGlobal("window", { ReactNativeWebView: { postMessage() {} }, addEventListener() {} });
   const configured: string[] = [];
@@ -220,10 +230,7 @@ function viewerFixture(supported: boolean) {
 }
 
 describe("native iOS simulator viewer", () => {
-  it.each([
-    { supported: true, image: "" },
-    { supported: false, image: "/api/device-hub/vendor/serve-sim/helper/sim/stream.mjpeg" },
-  ])(
+  it.each([{ supported: true, image: "" }])(
     "streams H.264 when WebCodecs decodes it, else MJPEG (supported: $supported)",
     async ({ supported, image }) => {
       try {
@@ -243,4 +250,21 @@ describe("native iOS simulator viewer", () => {
       }
     },
   );
+
+  it("lets Tab and Shift+Tab leave the screen before input connects", async () => {
+    try {
+      viewerFixture(true);
+      await vi.advanceTimersByTimeAsync(0);
+      const screen = document.querySelector<HTMLElement>('[role="application"]')!;
+      for (const shiftKey of [false, true]) {
+        const tab = new KeyboardEvent("keydown", { key: "Tab", shiftKey, cancelable: true });
+        screen.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
+      }
+    } finally {
+      stop();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
 });

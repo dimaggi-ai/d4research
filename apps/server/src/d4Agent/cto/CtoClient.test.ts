@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Real HTTP fixtures exercise redirects, streamed byte limits, and transport cancellation.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Real HTTP fixtures exercise redirects, streamed byte limits, and transport cancellation.
 import * as NodeHttp from "node:http";
 import { afterEach, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

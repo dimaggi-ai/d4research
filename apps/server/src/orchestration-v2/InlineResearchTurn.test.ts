@@ -16,6 +16,7 @@ import {
   OrchestrationV2DomainEvent,
   type ServerProvider,
 } from "@d4research/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { DateTime, Deferred, Effect, Fiber, Layer, Schema, Stream } from "effect";
 import { InlineDelegationRunner } from "../mcp/toolkits/research/inlineDelegation.ts";
 import { OrchestrationEventStore } from "../persistence/OrchestrationEventStore.ts";
@@ -142,7 +143,7 @@ it.effect("leaves ordinary turns untouched", () =>
             Layer.mock(EventSinkV2)({}),
             Layer.mock(InlineDelegationRunner)({}),
             Layer.mock(OrchestrationEventStore)({}),
-            IdAllocator.layer,
+            IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
           ),
         ),
       ),
@@ -174,7 +175,7 @@ it.effect.each([
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          IdAllocator.layer,
+          IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
           Layer.mock(InlineDelegationRunner)({
             run: (request) => {
               calls++;
@@ -237,7 +238,7 @@ it.effect("cancels adviser scope on interruption and persists a terminal tool re
       const stopped = yield* Deferred.make<void>();
       const events: OrchestrationV2DomainEvent[] = [];
       const layer = Layer.mergeAll(
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
         Layer.mock(InlineDelegationRunner)({
           run: () =>
             Deferred.succeed(started, undefined).pipe(

@@ -1,9 +1,9 @@
-// @effect-diagnostics nodeBuiltinImport:off -- APNs requires Node's HTTP/2 client and ES256 signing at this boundary.
-// @effect-diagnostics globalTimers:off -- The Promise HTTP/2 adapter owns its cancellation deadline outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- APNs requires Node's HTTP/2 client and ES256 signing at this boundary.
+// oxlint-disable effecttsgo/global-timers -- The Promise HTTP/2 adapter owns its cancellation deadline outside the Effect runtime.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 
-// @effect-diagnostics-next-line extendsNativeError:off -- The Promise HTTP/2 boundary preserves native abort and timeout names for callers.
+// oxlint-disable-next-line effecttsgo/extends-native-error -- The Promise HTTP/2 boundary preserves native abort and timeout names for callers.
 export class ApnsTransportError extends Error {
   readonly retryable: boolean;
   constructor(cause: unknown, retryable: boolean) {

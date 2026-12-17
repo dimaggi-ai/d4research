@@ -13,8 +13,8 @@ import {
   readThreadShell,
   useAllEnvironmentShellsBootstrapped,
   useAllEnvironmentProjectSnapshotsReady,
+  useQuietThreadShells,
   useServerConfigs,
-  useThreadShells,
 } from "../state/entities";
 import type { useThreadActions } from "./useThreadActions";
 import { toastManager } from "../components/ui/toast";
@@ -22,7 +22,7 @@ import { toastManager } from "../components/ui/toast";
 export function useSidebarOrderMigration(
   reorderActiveThread: ReturnType<typeof useThreadActions>["reorderActiveThread"],
 ) {
-  const threads = useThreadShells();
+  const threads = useQuietThreadShells();
   const configs = useServerConfigs();
   const ready = useAllEnvironmentShellsBootstrapped();
   const liveSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();

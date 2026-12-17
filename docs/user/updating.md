@@ -57,7 +57,7 @@ directory and pair with the running server.
 
 ## If the desktop app does not start
 
-If the desktop app's server keeps failing at startup, T3 Code shows a "T3 Code
+If the desktop app's server keeps failing at startup, d4research shows a "d4research
 could not start" window instead of the app. If a newer version is available,
 choose **Update** to install it. If not, the window links to the last version
 that started on your computer. Download and install it to go back. Use **Copy
@@ -67,7 +67,7 @@ details** to include the error in a bug report.
 
 Release metadata checks and npm-installed provider checks use the server's own npm, including its configured registry, authentication, and proxy settings. d4research metadata lookups use the d4research package, not upstream T3 Code. Providers installed with Homebrew or pnpm check through those
 tools.
-Configure npm on the server's machine. If that registry cannot be reached, the update shows as unavailable. T3 Code does not try the public registry instead.
+Configure npm on the server's machine. If that registry cannot be reached, the update shows as unavailable. d4research does not try the public registry instead.
 Machines without npm check the public npm registry directly. These are metadata checks;
 the d4research CLI updater installs fork release archives.
 
@@ -80,6 +80,8 @@ when any of its enabled, outdated instances offers only a manual update command,
 or when its instances use different update commands, such as two instances that
 run different CLI installs. Update those by hand, or point every instance of the
 provider at the same CLI.
+
+Turn on **Automatically update provider CLIs** in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later. This requires provider update checks.
 
 ## Remote Clients
 

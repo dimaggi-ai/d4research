@@ -1,11 +1,11 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
 import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Synthetic fixture setup and canonical Python parity run synchronously without an application runtime.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";

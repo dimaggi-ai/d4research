@@ -7,7 +7,7 @@ import * as Headers from "effect/http/Headers";
 import * as Rpc from "effect/rpc/Rpc";
 import { RequestId } from "effect/rpc/RpcMessage";
 
-import { RpcInstrumentation, rpcInstrumentationLayer } from "./RpcInstrumentation.ts";
+import { RpcInstrumentation, makeRpcInstrumentationLayer } from "./RpcInstrumentation.ts";
 
 it.effect("starts each RPC in its own trace, linked to the connection span", () =>
   Effect.gen(function* () {
@@ -38,5 +38,7 @@ it.effect("starts each RPC in its own trace, linked to the connection span", () 
       rpcSpan!.links.map((link) => link.span.spanId),
       [connection.spanId],
     );
-  }).pipe(Effect.provide(rpcInstrumentationLayer)),
+  }).pipe(
+    Effect.provide(makeRpcInstrumentationLayer({ userAgent: undefined, surface: undefined })),
+  ),
 );

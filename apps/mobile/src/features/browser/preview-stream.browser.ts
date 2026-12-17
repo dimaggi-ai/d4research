@@ -34,8 +34,7 @@ const MULTI_CLICK_SLOP_PX = 4;
 const WHEEL_LINE_PX = 16;
 const SCROLL_REPORT_PX = 24;
 const MAX_PIXEL_RATIO = 2;
-// A tap this close to an answered probe, this soon, reuses its answer. On a slow
-// link the answer lands after touch end, too late for iOS to raise the keyboard.
+// Reuse nearby probe answers so a repeat tap opens the keyboard without waiting on the server.
 const PROBE_REUSE_PX = 24;
 const PROBE_REUSE_MS = 10_000;
 // Kept in the hidden textarea so a soft keyboard's backspace has something to
@@ -178,6 +177,7 @@ export function start(configuration: PreviewStreamConfiguration) {
         onClipboard: (text) => post({ type: "clipboard", text }),
         onDownload: (download) => post({ type: "download", ...download }),
         onFileChooser: (chooser) => post({ type: "fileChooser", chooser }),
+        onSelectMenu: (menu) => post({ type: "selectMenu", menu }),
         onViewport: (page) => {
           if (viewport?.width === page.width && viewport.height === page.height) return;
           viewport = page;
@@ -200,14 +200,15 @@ export function start(configuration: PreviewStreamConfiguration) {
           probe = null;
           if (current.end === "panned") return;
           if (current.end === "acted" && current.editable === result.editable) return;
-          // Late or corrected answer: Android still raises the keyboard; iOS waits
-          // for the next tap, which can reuse this answer.
           if (result.editable) input.focus({ preventScroll: true });
           else input.blur();
         },
         onControl: (nextControl) => {
           const previous = control;
           control = nextControl;
+          // An HTTP challenge can pause the page before it draws the first frame.
+          if (nextControl.dialog?.type === "auth" && !streaming && !stopped)
+            reportStatus("streaming");
           post({ type: "control", ...nextControl });
           if (nextControl.controller === "you") agentCursor.style.opacity = "0";
           if (nextControl.controller !== "you") clearInput();
@@ -228,6 +229,7 @@ export function start(configuration: PreviewStreamConfiguration) {
         onUnauthorized: () => post({ type: "unauthorized" }),
         onGone: () => post({ type: "gone" }),
         onHostSetup: (setup) => post({ type: "hostSetup", ...setup }),
+        onUnavailable: (reason) => post({ type: "status", status: "error", detail: reason }),
       },
     );
     client = next;
@@ -247,7 +249,8 @@ export function start(configuration: PreviewStreamConfiguration) {
     const height = Math.round((interactive ? next.height : side) * ratio);
     if (cap && cap.width >= width && cap.height >= height) return;
     cap = { width: Math.max(width, cap?.width ?? 0), height: Math.max(height, cap?.height ?? 0) };
-    connect();
+    // Reconnecting makes this a new viewer and drops the control it holds; older servers need it.
+    if (!client?.setFrameCap(cap.width, cap.height)) connect();
   };
   const observer = new ResizeObserver(() => {
     if (resizeTimer !== null) clearTimeout(resizeTimer);
@@ -493,7 +496,6 @@ export function start(configuration: PreviewStreamConfiguration) {
     }
     const point = pagePoint(event.clientX, event.clientY, false);
     if (!point) return;
-    // Focusing inside the tap's user activation is what lets iOS raise the keyboard.
     if (answered?.editable === true) input.focus({ preventScroll: true });
     else if (answered?.editable === false) input.blur();
     if (answered) answered.end = answered.editable === null ? "late" : "acted";
@@ -582,8 +584,12 @@ export function start(configuration: PreviewStreamConfiguration) {
     if (text) send({ type: "text", text });
     resetInput();
   };
+  const onBlur = () => {
+    probe = null;
+  };
 
   if (interactive) {
+    window.addEventListener("blur", onBlur);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerEnd);
@@ -691,6 +697,7 @@ export function start(configuration: PreviewStreamConfiguration) {
     stop: () => {
       stopped = true;
       observer.disconnect();
+      window.removeEventListener("blur", onBlur);
       visualViewport?.removeEventListener("resize", followVisualViewport);
       visualViewport?.removeEventListener("scroll", followVisualViewport);
       if (resizeTimer !== null) clearTimeout(resizeTimer);
@@ -704,6 +711,7 @@ export function start(configuration: PreviewStreamConfiguration) {
       if (video) video.srcObject = null;
     },
     command: (message) => {
+      probe = null;
       send(message);
     },
     togglePictureInPicture,

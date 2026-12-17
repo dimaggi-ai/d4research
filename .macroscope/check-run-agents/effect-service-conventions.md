@@ -27,7 +27,7 @@ showToolCalls: true
 
 # Effect service review
 
-Review changed TypeScript and directly affected call sites for the conventions below. They apply when a pull request creates, moves, refactors, or consumes an Effect service, or adds server behavior. Authors read the same rules in `docs/internals/effect-services.md`; keep the two in step. Review only the changed behavior and affected call sites; older unrelated code is not a finding. Do not demand repository-wide cleanup.
+Review changed TypeScript and directly affected call sites for the conventions below. They apply when a pull request creates, moves, refactors, or consumes an Effect service, or adds server behavior. Authors read the same rules in `docs/internals/02_effect-services.md`; keep the two in step. Review only the changed behavior and affected call sites; older unrelated code is not a finding. Do not demand repository-wide cleanup.
 
 ## Imports and module namespaces
 

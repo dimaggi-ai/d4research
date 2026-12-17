@@ -1,5 +1,5 @@
 import * as SecureRandom from "effect/crypto/SecureRandom";
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { Effect, FileSystem, Queue, Schema, Stream } from "effect";

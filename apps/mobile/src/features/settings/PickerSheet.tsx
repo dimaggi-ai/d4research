@@ -53,7 +53,7 @@ export function ModelPickerSheet(props: {
       {props.groups.map((group) => (
         <View key={group.providerKey} className="gap-2">
           <Text className="px-5 text-sm text-foreground-muted">{group.providerLabel}</Text>
-          {group.models.map((option, index) => (
+          {group.models.map((option) => (
             <ModelRow
               key={option.key}
               option={option}
@@ -65,8 +65,6 @@ export function ModelPickerSheet(props: {
               isFavorite={false}
               favoritesLoaded={false}
               onToggleFavorite={() => {}}
-              isFirst={index === 0}
-              isLast={index === group.models.length - 1}
             />
           ))}
         </View>

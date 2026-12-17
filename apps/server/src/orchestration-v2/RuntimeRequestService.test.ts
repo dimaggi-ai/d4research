@@ -22,7 +22,7 @@ it.effect.each(["expired", "resolved"] as const)(
     const providerSessionId = ProviderSessionId.make("provider-session-runtime-request-expired");
     const requestId = RuntimeRequestId.make("request-expired");
     const respondToRuntimeRequest = vi.fn(
-      (_input: ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput) => Effect.void,
+      (_input: ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput) => Effect.void,
     );
     const getSession = vi.fn(() =>
       Effect.succeedSome({

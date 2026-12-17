@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ProjectEntriesChangedEvent, ProjectFileChangedEvent } from "@d4research/contracts";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { msg } from "gt-react";
+import { useMessages, msg } from "gt-react";
 import {
   type EnvironmentId,
   type ProjectFileLocation,
@@ -18,13 +18,13 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { useCallback, useEffect, useRef } from "react";
 import { filePreviewKind } from "@d4research/shared/filePreview";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
-import { revisionedQuery } from "~/state/revisionedQuery";
+import { revisionedQuery } from "@d4research/client-runtime/state/revisionedQuery";
 
 const EMPTY_PROJECT_FILE_PATH = "";
 const FILE_REVISION_CHECK_INTERVAL_MS = 10_000;
@@ -162,8 +162,9 @@ export function confirmProjectFileQueryData(
     saved: true,
     confirmingQuery: queryAtom,
   });
-  releaseUnsavedFile(atom);
+  // Refresh first: it restarts the idle read's TTL, so the read never outlives this overlay.
   appAtomRegistry.refresh(queryAtom);
+  releaseUnsavedFile(atom);
   return true;
 }
 
@@ -205,8 +206,10 @@ export function useProjectEntriesQuery(
   directoryPath = "",
   active = true,
   revision?: string | null,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ): ProjectQueryState<ProjectListEntriesResult> {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const fileAccess = useFilesystemReadAccess(environmentId, resolve);
   const { canReadFiles } = fileAccess;
   const atom = canReadFiles
@@ -307,8 +310,10 @@ export function useProjectFilePickerQuery(
   query: string,
   limit: number,
   options?: { readonly imageOnly?: boolean },
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ) {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   const search = useProjectPathSearch(
     {
       environmentId,
@@ -323,7 +328,8 @@ export function useProjectFilePickerQuery(
   );
 
   return {
-    entries: search.isPending ? [] : search.entries,
+    // Kept entries answer the earlier query, so pickers must not open one while this is pending.
+    entries: search.entries,
     error: search.error,
     isPending: search.isPending,
     matchedQuery: search.searchedQuery,
@@ -338,8 +344,10 @@ export function useProjectFileQuery(
   watch = false,
   preserveOptimistic = false,
   active = true,
-  resolve: MessageResolver = m,
+  providedResolve?: MessageResolver,
 ): ProjectFileQueryState {
+  const currentMessages = useMessages();
+  const resolve = providedResolve ?? currentMessages;
   // Read media-like paths too; a failed read is how folders with those names are detected.
   const fileAccess = useFilesystemReadAccess(environmentId, resolve);
   const { canReadFiles } = fileAccess;
@@ -480,13 +488,12 @@ export function useProjectFileQuery(
         ? null
         : canReadFiles
           ? isMissing && !optimisticFile
-            ? resolve(msg("''{path}'' does not exist.", { path: relativePath }))
+            ? resolve(msg`'${{ path: relativePath }}' does not exist.`)
             : errorMessage(cause, resolve)
           : (fileAccess.error ?? resolve(msg("This connection cannot read host files."))),
     isPending: isQueryEnabled && (fileAccess.isPending || result.waiting),
     readError,
     isNotFile,
-    // A folder error overrides cached contents retained across failed refreshes.
     isFile: !isNotFile && (data !== null || readError?.failure === "binary_file"),
     refresh,
   };

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - The readable paths are relative to the real home directory.
 import * as NodeOS from "node:os";
 
 import { assert, describe, it } from "@effect/vitest";

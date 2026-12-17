@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 // Resolve every peer file request inside an environment project or thread worktree
 // so relayed requests cannot reach the rest of the disk.
 import * as NodeCrypto from "node:crypto";

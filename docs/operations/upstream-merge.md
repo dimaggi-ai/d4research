@@ -20,8 +20,15 @@ bash release-ops/merge-upstream.sh merge     # real merge; stops on conflicts
 # … resolve conflicts (rules below) …
 bash release-ops/merge-upstream.sh rename    # re-neutralize old names in resolved files
 bash release-ops/merge-upstream.sh check     # hard gate: no upstream identifiers
-vp i && vp test run <touched areas>          # then targeted lint/typecheck
+vp i && vp run check                         # upstream's type-aware lint gate
 ```
+
+`vp run check` runs `effect-tsgo vp check`, which is oxlint with type-aware rules. Effect's
+diagnostics now run as `effecttsgo/*` rules, configured in `EFFECT_RULES` in `vite.config.ts`. To
+suppress one, write `// oxlint-disable-next-line effecttsgo/<rule> -- <reason>`. Comments that
+start with `@effect-diagnostics` no longer have any effect. For a focused pass, run
+`node_modules/.bin/effect-tsgo vp lint <files>`. Legacy `Layer.mock` and `vi.mock` tests are
+exempted through `oxlint-plugin-t3code/legacy-mock-soup-allowlist.json`.
 
 `prepare` transforms only the files upstream modified since the merge-base.
 Do not "improve" it to transform everything: that converts clean ours-wins
@@ -43,9 +50,14 @@ map in `release-ops/merge-upstream.sh` before merging.
   telemetry}/`, `apps/server/src/cloud/` except the service-launcher files the
   fork keeps (`bootService`, `pinnedRuntime`, `selfUpdate`, `serviceLauncherClient`,
   `servicePreflight`, `serviceProtocol`), `apps/web/src/cloud/`,
-  `apps/web/src/components/{clerk,cloud}/`, `apps/mobile/src/features/{cloud,observability}/`, Clerk/vercel/web-preview workflow
-  files. Reconsider only if upstream's change reveals functionality we
-  actually depend on.
+  `apps/web/src/components/{clerk,cloud}/`, `apps/mobile/src/features/{cloud,observability}/`,
+  `apps/mobile-nitro/`, `apps/docs/`, hosted read-aloud (`apps/server/src/speech/
+  {CloudSpeech,OpenRouterSignIn}.ts` and the web and mobile key and sign-in
+  settings), and the Clerk, vercel and web-preview workflow files. Reconsider one
+  only if upstream's change reveals functionality we actually depend on.
+- **Migrations**: keep the fork's migration IDs and append upstream's new
+  migrations after the fork's highest ID, in upstream order. Never renumber a
+  migration that has already shipped in a fork release.
 - **Clusters the fork keeps** (they are live and wired; never `git rm` them
   wholesale): `apps/server/src/{pullRequest,sourceControl}/` and
   `apps/mobile/src/features/agent-awareness/` (local notifications). Merge

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Tests use Node's glob matcher to verify electron-builder exclusions.
+// oxlint-disable effecttsgo/node-builtin-import -- Tests use Node's glob matcher to verify electron-builder exclusions.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 
@@ -8,6 +8,7 @@ import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
+import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Effect from "effect/Effect";
@@ -34,6 +35,7 @@ import {
   UnsupportedDesktopBuildArchitectureError,
   MacPasskeySigningConfigurationResolutionError,
   packWindowsServerAsar,
+  pruneOnnxBindings,
   preflightWindowsDesktopBuild,
   renderMacPasskeyEntitlements,
   resolveMacFileExclusions,
@@ -41,11 +43,13 @@ import {
   resolveMacPasskeySigningConfiguration,
   resolveMergedStageDependencies,
   resolveBuildOptions,
+  StagePackageMutationOutsideStageError,
   stageWslRuntimeArchive,
   ancestorNodeModulesPaths,
   copyDirectoryPreservingSymlinks,
   LinuxBrowserSecretHostError,
   LinuxPackagedAppMissingError,
+  LINUX_REQUIRED_RESOURCE_EXECUTABLES,
   MacPackagedAppMissingError,
   stageBrowserSecret,
   validateLinuxPackagedPayload,
@@ -120,6 +124,7 @@ function mockProcess(exitCode: number, stdout = "") {
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+    exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(exitCode) }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -241,6 +246,42 @@ const makePackagedAppFixture = Effect.fn("test.makePackagedAppFixture")(function
   return { stageDistDir } as const;
 });
 
+const elfHeader = (machine: number) => {
+  const header = new Uint8Array(64);
+  header.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1]);
+  header[16] = 3;
+  header[18] = machine & 0xff;
+  header[19] = machine >> 8;
+  return header;
+};
+const ELF_MACHINE_AARCH64 = 0xb7;
+const ELF_MACHINE_X64 = 0x3e;
+
+const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture")(
+  function* (input: { readonly nativeElfMachine: number }) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-linux-payload-test-" });
+    const sourceDir = path.join(tempDir, "app-source");
+    const serverEntryPath = path.join(sourceDir, "apps/server/dist/bin.mjs");
+    yield* fs.makeDirectory(path.dirname(serverEntryPath), { recursive: true });
+    yield* fs.writeFileString(serverEntryPath, "console.log('server');\n");
+    const nativePath = path.join(sourceDir, "node_modules/native/addon.node");
+    yield* fs.makeDirectory(path.dirname(nativePath), { recursive: true });
+    yield* fs.writeFile(nativePath, elfHeader(input.nativeElfMachine));
+
+    // x64 is electron-builder's default Linux arch, staged as plain linux-unpacked.
+    const stageDistDir = path.join(tempDir, "dist");
+    const resourcesDir = path.join(stageDistDir, "linux-unpacked/resources");
+    yield* fs.makeDirectory(resourcesDir, { recursive: true });
+    const asarPath = path.join(resourcesDir, "app.asar");
+    yield* Effect.promise(() =>
+      createPackageWithOptions(sourceDir, asarPath, { unpack: "*.node" }),
+    );
+    return { stageDistDir } as const;
+  },
+);
+
 it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("rejects overlapping builds from another process until restoration finishes", () =>
     Effect.gen(function* () {
@@ -338,9 +379,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
             ChildProcessSpawner.ChildProcessSpawner,
             ChildProcessSpawner.make(() =>
               Effect.acquireRelease(
-                Effect.succeed({ ...mockProcess(0), exitCode: Effect.never }).pipe(
-                  Effect.tap(() => Deferred.succeed(started, undefined)),
-                ),
+                Effect.succeed({
+                  ...mockProcess(0),
+                  exitCode: Effect.never,
+                  exitStatus: Effect.never,
+                }).pipe(Effect.tap(() => Deferred.succeed(started, undefined))),
                 () =>
                   Effect.gen(function* () {
                     const lockExists = yield* fs.exists(path.join(root, ".desktop-build.lock"));
@@ -574,6 +617,34 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }),
   );
 
+  it.effect("packages every platform with Node inspector flags off and run-as-Node left on", () =>
+    Effect.gen(function* () {
+      const fuses = (platform: "mac" | "linux" | "win", target: string, signed: boolean) =>
+        createBuildConfig(platform, target, "0.0.33", signed, false, undefined, undefined).pipe(
+          Effect.map((config) => config.electronFuses),
+        );
+
+      // The desktop app starts its server and the `t3` shim by running its own binary as Node.
+      assert.deepEqual(yield* fuses("linux", "AppImage", false), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: false,
+      });
+      assert.deepEqual(yield* fuses("win", "nsis", false), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: false,
+      });
+      // Nothing signs an unsigned macOS build after the flip, so the flip re-signs it ad hoc.
+      assert.deepEqual(yield* fuses("mac", "dmg", false), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: true,
+      });
+      assert.deepEqual(yield* fuses("mac", "dmg", true), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: false,
+      });
+    }),
+  );
+
   it.effect("names updatable AppImages without a version and apart per channel", () =>
     Effect.gen(function* () {
       const appImageName = (version: string) =>
@@ -684,7 +755,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         "node-pty": "1.1.0",
         "@crowecawcaw/xa11y": "0.13.0",
         "@ff-labs/fff-bin-linux-x64-gnu": "0.9.4",
-        "@ff-labs/fff-bin-linux-x64-musl": "0.9.4",
       },
     );
   });
@@ -1513,17 +1583,42 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("rejects a Linux x64 app whose unpacked native is an aarch64 ELF", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fixture = yield* makeLinuxPackagedAppFixture({
+          nativeElfMachine: ELF_MACHINE_AARCH64,
+        });
+        const exit = yield* validateLinuxPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+        }).pipe(Effect.exit);
+
+        assert.isTrue(Exit.isFailure(exit), "validation accepted an aarch64 native in the x64 app");
+        if (Exit.isFailure(exit)) {
+          assert.include(Cause.pretty(exit.cause), "node_modules/native/addon.node");
+        }
+      }),
+    ),
+  );
+
   it.effect("rejects a Linux app whose packaged server bundle cannot resolve", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
         const fixture = yield* makePackagedAppFixture({
-          resourcesPath: "linux-arm64-unpacked/resources",
+          resourcesPath: "linux-unpacked/resources",
           serverEntrySource: 'import "t3code-deliberately-missing-package";\n',
         });
+        // The bundle self-check runs only after the helper binaries pass the architecture check.
+        for (const helper of LINUX_REQUIRED_RESOURCE_EXECUTABLES) {
+          const helperPath = path.join(fixture.stageDistDir, "linux-unpacked/resources", helper);
+          yield* fs.makeDirectory(path.dirname(helperPath), { recursive: true });
+          yield* fs.writeFile(helperPath, elfHeader(ELF_MACHINE_X64));
+        }
         const error = yield* validateLinuxPackagedPayload({
           stageDistDir: fixture.stageDistDir,
-        }).pipe(Effect.flip);
+        }).pipe(Effect.flip, Effect.provideService(HostProcess.Architecture, "x64"));
         assert.instanceOf(error, BundleNotSelfContainedError);
         assert.include(error.output, "t3code-deliberately-missing-package");
 
@@ -1799,6 +1894,111 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.equal(resolved.verbose, false);
       assert.equal(resolved.mockUpdates, false);
     }),
+  );
+
+  it.effect("refuses to prune onnxruntime-node bindings that resolve outside the stage", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-gvs-guard-" });
+        const externalStore = path.join(root, "global-virtual-store/onnxruntime-node");
+        const stageDir = path.join(root, "stage");
+
+        yield* fs.makeDirectory(path.join(externalStore, "bin/napi-v6/linux/x64"), {
+          recursive: true,
+        });
+        yield* fs.makeDirectory(path.join(externalStore, "bin/napi-v6/darwin/arm64"), {
+          recursive: true,
+        });
+        yield* fs.writeFileString(
+          path.join(externalStore, "bin/napi-v6/darwin/arm64/onnxruntime_binding.node"),
+          "darwin-binary",
+        );
+        yield* fs.makeDirectory(path.join(stageDir, "node_modules"), { recursive: true });
+
+        if (symlinksSupported) {
+          yield* fs.symlink(externalStore, path.join(stageDir, "node_modules/onnxruntime-node"));
+
+          const exit = yield* Effect.exit(pruneOnnxBindings(stageDir, "linux", "x64"));
+          assert.isTrue(Exit.isFailure(exit));
+          if (Exit.isFailure(exit)) {
+            const err = Cause.squash(exit.cause);
+            assert.instanceOf(err, StagePackageMutationOutsideStageError);
+          }
+          assert.isTrue(
+            yield* fs.exists(
+              path.join(externalStore, "bin/napi-v6/darwin/arm64/onnxruntime_binding.node"),
+            ),
+          );
+
+          yield* fs.remove(path.join(stageDir, "node_modules/onnxruntime-node"));
+        }
+
+        const localStore = path.join(
+          stageDir,
+          "node_modules/.pnpm/onnxruntime-node@1.0.0/node_modules/onnxruntime-node",
+        );
+        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/linux/x64"), {
+          recursive: true,
+        });
+        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/linux/arm64"), {
+          recursive: true,
+        });
+        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/darwin/arm64"), {
+          recursive: true,
+        });
+        if (symlinksSupported) {
+          yield* fs.symlink(localStore, path.join(stageDir, "node_modules/onnxruntime-node"));
+        } else {
+          yield* fs.copy(localStore, path.join(stageDir, "node_modules/onnxruntime-node"));
+        }
+
+        yield* pruneOnnxBindings(stageDir, "linux", "x64");
+        assert.isTrue(
+          yield* fs.exists(
+            path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/linux/x64"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(
+            path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/linux/arm64"),
+          ),
+        );
+        assert.isFalse(
+          yield* fs.exists(path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/darwin")),
+        );
+      }),
+    ),
+  );
+
+  it.effect("keeps only the ONNX dylib the macOS binding loads", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const stageDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-onnx-dylib-" });
+        const machineDir = path.join(
+          stageDir,
+          "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64",
+        );
+        yield* fs.makeDirectory(machineDir, { recursive: true });
+        for (const file of [
+          "onnxruntime_binding.node",
+          "libonnxruntime.1.dylib",
+          "libonnxruntime.1.31.1.dylib",
+        ]) {
+          yield* fs.writeFileString(path.join(machineDir, file), file);
+        }
+
+        yield* pruneOnnxBindings(stageDir, "mac", "arm64");
+
+        assert.deepStrictEqual((yield* fs.readDirectory(machineDir)).toSorted(), [
+          "libonnxruntime.1.dylib",
+          "onnxruntime_binding.node",
+        ]);
+      }),
+    ),
   );
 });
 

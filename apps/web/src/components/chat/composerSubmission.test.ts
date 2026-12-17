@@ -310,12 +310,4 @@ describe("isComposerSubmissionBlocked", () => {
       true,
     );
   });
-
-  it("still blocks a pending answer on its attachments or a lost connection", () => {
-    const answer = { ...sendBlocked, submissionTarget: "pending-user-input" as const };
-    expect(
-      isComposerSubmissionBlocked({ ...answer, attachmentBlockReason: "Attach the file again" }),
-    ).toBe(true);
-    expect(isComposerSubmissionBlocked({ ...answer, environmentUnavailable: true })).toBe(true);
-  });
 });

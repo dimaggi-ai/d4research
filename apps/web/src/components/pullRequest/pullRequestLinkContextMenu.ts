@@ -1,14 +1,14 @@
-import type { ContextMenuItem } from "@d4research/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts";
 import {
   sourceControlClients,
   type SourceControlDefinition,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
 } from "@d4research/client-runtime/source-control-clients";
 
-import { msg } from "gt-react";
+import { type M, mSource, getMessages, msg } from "gt-react";
 
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
 
 import { toastManager } from "../ui/toast";
@@ -17,11 +17,11 @@ export type PullRequestLinkContextMenuAction = "copy-link" | "open-external";
 
 export const openOnHostLabel = (
   host: SourceControlDefinition,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string =>
   host === UNKNOWN_SOURCE_CONTROL_CLIENT
     ? resolve(msg("Open on host"))
-    : resolve(msg("Open on {host}", { host: host.label }));
+    : resolve(msg`Open on ${{ host: host.label }}`);
 
 /** The host's own name, for a control that has room for a word but not a sentence. */
 export const hostDisplayName = (provider: string): string => {
@@ -32,6 +32,7 @@ export const hostDisplayName = (provider: string): string => {
 /** Copy first: it is the reason to right-click a number rather than click it. */
 function pullRequestLinkContextMenuItems(
   openLabel: string,
+  m: M,
 ): readonly ContextMenuItem<PullRequestLinkContextMenuAction>[] {
   return [
     { id: "copy-link", label: m(msg("Copy link")), icon: "copy" },
@@ -43,16 +44,23 @@ export async function showPullRequestLinkContextMenu({
   url,
   openLabel,
   position,
+  source,
 }: {
   readonly url: string;
   readonly openLabel: string;
   readonly position: { readonly x: number; readonly y: number };
+  readonly source: ContextMenuSource;
 }): Promise<void> {
+  const m = await getMessages();
   const api = readLocalApi();
   if (!api) return;
   let action: PullRequestLinkContextMenuAction | null = null;
   try {
-    action = await api.contextMenu.show(pullRequestLinkContextMenuItems(openLabel), position);
+    action = await api.contextMenu.show(
+      pullRequestLinkContextMenuItems(openLabel, m),
+      position,
+      source,
+    );
   } catch {
     return;
   }

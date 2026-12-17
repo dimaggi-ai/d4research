@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
 import type { NavigationState } from "@react-navigation/native";
+import { mSource } from "gt-react-native";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { RecentThreadShortcut } from "../../persistence/imperative";
 import {
@@ -59,22 +60,23 @@ describe("withRecentThreadShortcut", () => {
 
 describe("buildShortcutActions", () => {
   it("leads with the static new-task action", () => {
-    const actions = buildShortcutActions([thread("a")]);
+    const actions = buildShortcutActions([thread("a")], mSource);
     expect(actions[0]?.id).toBe(NEW_TASK_SHORTCUT_ID);
     expect(actions[0]?.params?.href).toBe("/new");
     expect(actions).toHaveLength(2);
   });
 
   it("deep-links threads with encoded route params", () => {
-    const actions = buildShortcutActions([
-      { environmentId: "env 1", threadId: "thread/2", title: "Spaced out" },
-    ]);
+    const actions = buildShortcutActions(
+      [{ environmentId: "env 1", threadId: "thread/2", title: "Spaced out" }],
+      mSource,
+    );
     expect(actions[1]?.params?.href).toBe("/threads/env%201/thread%2F2");
     expect(actions[1]?.title).toBe("Spaced out");
   });
 
   it("falls back to a generic label for missing titles", () => {
-    const actions = buildShortcutActions([thread("a", "  ")]);
+    const actions = buildShortcutActions([thread("a", "  ")], mSource);
     expect(actions[1]?.title).toBe("Thread");
   });
 });
@@ -148,8 +150,8 @@ describe("activeThreadRef", () => {
 
 describe("launcher shortcut ids", () => {
   it("cannot collide across different env/thread pairs", () => {
-    const a = buildShortcutActions([{ environmentId: "a-b", threadId: "c", title: "x" }]);
-    const b = buildShortcutActions([{ environmentId: "a", threadId: "b-c", title: "x" }]);
+    const a = buildShortcutActions([{ environmentId: "a-b", threadId: "c", title: "x" }], mSource);
+    const b = buildShortcutActions([{ environmentId: "a", threadId: "b-c", title: "x" }], mSource);
     expect(a[1]?.id).not.toBe(b[1]?.id);
   });
 });

@@ -8,7 +8,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { constrainAuxiliaryPaneWidth, type WorkspacePaneLayout } from "../../lib/layout";
+import type { WorkspacePaneLayout } from "../../lib/layout";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { InspectorPanes } from "./inspector-host";
@@ -88,14 +88,9 @@ export function WorkspaceInspectorPane(props: {
   }, [inspectorWidth]);
   const resizeBy = useCallback(
     (delta: number) => {
-      setAuxiliaryPaneWidth(
-        constrainAuxiliaryPaneWidth({
-          preferredWidth: resizeStartWidth.current + delta,
-          availableWidth: panes.contentPaneWidth,
-        }),
-      );
+      setAuxiliaryPaneWidth(resizeStartWidth.current + delta);
     },
-    [panes.contentPaneWidth, setAuxiliaryPaneWidth],
+    [setAuxiliaryPaneWidth],
   );
   const endResize = useCallback(() => {
     setResizing(false);
@@ -105,7 +100,7 @@ export function WorkspaceInspectorPane(props: {
     <>
       {inspectorVisible ? (
         <WorkspacePaneDivider
-          accessibilityLabel={gt("Resize detail pane")}
+          accessibilityLabel={gt`Resize detail pane`}
           currentWidth={inspectorWidth ?? 0}
           resizeDirection={-1}
           onResizeStart={beginResize}

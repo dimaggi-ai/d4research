@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { EffortDisplay } from "@d4research/contracts/settings";
+import { type M, mSource } from "gt-react";
 import type { ComposerControlSize } from "./ComposerControl";
 import { TraitsPicker, TraitsMenuContent, shouldRenderTraitsControls } from "./TraitsPicker";
 import {
@@ -16,7 +17,7 @@ import {
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
   isClaudeUltrathinkPrompt,
-  normalizeModelSlug,
+  resolveSelectableModel,
   withImplicitFastModeDefault,
 } from "@d4research/shared/model";
 
@@ -73,9 +74,7 @@ export function getComposerProviderState(input: ComposerProviderStateInput): Com
     planModeEnabled = input.includePlanAgent ?? false,
   } = input;
   if (keepsUnavailableModelOptions(provider, model)) {
-    const normalizedModel = normalizeModelSlug(model, provider);
-    const modelIsInCatalog = models.some((candidate) => candidate.slug === normalizedModel);
-    if (!modelIsInCatalog) {
+    if (resolveSelectableModel(provider, model, models) === null) {
       const preservedOptions = modelOptions?.filter(
         (option) => planModeEnabled || option.id !== "agent" || option.value !== "plan",
       );
@@ -123,19 +122,22 @@ export function getComposerProviderState(input: ComposerProviderStateInput): Com
 }
 
 /** The caret stays on the same character when stepping strips a typed Ultrathink prefix. */
-export function getComposerReasoningStep(input: {
-  provider: ProviderDriverKind;
-  instanceId: ProviderInstanceId;
-  model: string;
-  models: ReadonlyArray<ServerProviderModel>;
-  modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined;
-  reportedModelSelection?: ModelSelection | null | undefined;
-  prompt: string;
-  cursor: number;
-  planModeEnabled?: boolean;
-  includePlanAgent?: boolean;
-  direction: 1 | -1;
-}): {
+export function getComposerReasoningStep(
+  input: {
+    provider: ProviderDriverKind;
+    instanceId: ProviderInstanceId;
+    model: string;
+    models: ReadonlyArray<ServerProviderModel>;
+    modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined;
+    reportedModelSelection?: ModelSelection | null | undefined;
+    prompt: string;
+    cursor: number;
+    planModeEnabled?: boolean;
+    includePlanAgent?: boolean;
+    direction: 1 | -1;
+  },
+  m: M = mSource,
+): {
   prompt: string;
   cursor: number;
   modelOptions: ReadonlyArray<ProviderOptionSelection>;
@@ -148,17 +150,20 @@ export function getComposerReasoningStep(input: {
     input.modelOptions,
     input.includePlanAgent ?? input.planModeEnabled ?? false,
   );
-  const step = getReasoningTraitStep({
-    provider: input.provider,
-    instanceId: input.instanceId,
-    model: input.model,
-    models: input.models,
-    modelOptions: selections,
-    reportedModelSelection: input.reportedModelSelection,
-    prompt,
-    includePlanAgent: input.includePlanAgent ?? input.planModeEnabled ?? false,
-    direction: input.direction,
-  });
+  const step = getReasoningTraitStep(
+    {
+      provider: input.provider,
+      instanceId: input.instanceId,
+      model: input.model,
+      models: input.models,
+      modelOptions: selections,
+      reportedModelSelection: input.reportedModelSelection,
+      prompt,
+      includePlanAgent: input.includePlanAgent ?? input.planModeEnabled ?? false,
+      direction: input.direction,
+    },
+    m,
+  );
   if (!step) return null;
   return {
     prompt: step.prompt,

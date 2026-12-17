@@ -1,4 +1,3 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import {
   NodeId,
   RunId,
@@ -15,7 +14,7 @@ import * as Stream from "effect/Stream";
 /** Maintenance must not bind or finish the pending user attempt. Its terminal is consumed here. */
 export const makeHandoffCompactionRecovery = <
   Session extends Pick<
-    ProviderAdapter.ProviderAdapterV2SessionRuntime,
+    ProviderAdapter.ProviderAdapterSessionRuntime,
     "events" | "subscribeEvents" | "compactThread" | "interruptTurn"
   >,
 >(
@@ -23,7 +22,7 @@ export const makeHandoffCompactionRecovery = <
 ) => {
   let state:
     | {
-        input: ProviderAdapter.ProviderAdapterV2TurnInput;
+        input: ProviderAdapter.ProviderAdapterTurnInput;
         done: Deferred.Deferred<
           ThreadTokenUsageSnapshot,
           ContextHandoffBudgetError | ProviderAdapter.ProviderAdapterTurnStartError
@@ -36,7 +35,7 @@ export const makeHandoffCompactionRecovery = <
   const maintenanceTurns = new Set<ProviderTurnId>();
   let attempted = false;
   // Every provider event passes this filter; compaction owns the operation span.
-  const filter = Effect.fnUntraced(function* (event: ProviderAdapter.ProviderAdapterV2Event) {
+  const filter = Effect.fnUntraced(function* (event: ProviderAdapter.ProviderAdapterEvent) {
     if (
       !state &&
       event.type === "provider_turn.updated" &&
@@ -123,23 +122,25 @@ export const makeHandoffCompactionRecovery = <
     }
   });
   const wrap = (events: typeof session.events) => events.pipe(Stream.filterEffect(filter));
+  const subscribeEvents = session.subscribeEvents;
   return {
     session: {
       ...session,
       events: wrap(session.events),
-      ...(session.subscribeEvents === undefined
+      ...(subscribeEvents === undefined
         ? {}
         : {
-            subscribeEvents: session.subscribeEvents.pipe(
-              Effect.map((subscription) => ({
-                ...subscription,
-                events: wrap(subscription.events),
-              })),
-            ),
+            subscribeEvents: (accept?: (event: ProviderAdapter.ProviderAdapterEvent) => boolean) =>
+              subscribeEvents(accept).pipe(
+                Effect.map((subscription) => ({
+                  ...subscription,
+                  events: wrap(subscription.events),
+                })),
+              ),
           }),
     },
     compact: Effect.fn("HandoffCompactionRecovery.compact")(
-      (input: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+      (input: ProviderAdapter.ProviderAdapterTurnInput) =>
         Effect.gen(function* () {
           if (attempted || !session.compactThread) return yield* new ContextHandoffBudgetError();
           attempted = true;

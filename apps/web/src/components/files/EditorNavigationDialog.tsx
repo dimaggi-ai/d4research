@@ -507,8 +507,6 @@ export function EditorNavigationDialog(props: EditorNavigationDialogProps) {
     }
   };
 
-  let previousSection: SearchResultItem["section"] | null = null;
-
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogPopup
@@ -563,8 +561,7 @@ export function EditorNavigationDialog(props: EditorNavigationDialogProps) {
             </div>
           ) : (
             results.map((item, index) => {
-              const showSection = item.section !== previousSection;
-              previousSection = item.section;
+              const showSection = item.section !== results[index - 1]?.section;
               return (
                 <div key={item.id}>
                   {showSection ? (

@@ -42,9 +42,11 @@ import {
   terminalContextReference,
 } from "../lib/composerContextRecords";
 import {
+  CheckpointId,
   CheckpointScopeId,
   CommandId,
   EnvironmentId,
+  NodeId,
   MessageId,
   ProjectId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -117,7 +119,13 @@ import {
   threadKeysShareEnvironment,
   timelineHasEphemeralPreviewUrls,
   waitForRevertedMessage,
+  resolveProactiveSubagentsOfferRevision,
+  hasThreadStartCheckpoint,
 } from "./ChatView.logic";
+import {
+  deriveProactiveSubagentsKey,
+  reconcileProjectedSubagent,
+} from "./chat/threadSubagentsPanel.logic";
 
 const environmentId = EnvironmentId.make("environment-local");
 const projectId = ProjectId.make("project-1");
@@ -2182,6 +2190,15 @@ describe("worktree setup visibility", () => {
     endedAt: now,
     stages: [stage("checkout", "done"), stage("setup-script", "done"), stage("agent", "done")],
   };
+  const startedRun = {
+    userMessageId: MessageId.make("user-1"),
+    status: "running" as const,
+    requestedAt: DateTime.makeUnsafe(now),
+    startedAt: DateTime.makeUnsafe(now),
+  };
+  const firstMessage = { id: "user-1", createdAt: now };
+  // Sent after every fixture snapshot settled, so it supersedes them.
+  const followUp = { id: "user-2", createdAt: "2026-03-29T00:01:00.000Z" };
 
   it("keeps setup presentation continuous until the provider handoff", () => {
     const progress = (
@@ -2244,15 +2261,15 @@ describe("worktree setup visibility", () => {
       resolveVisibleWorktreeSetup({
         live: null,
         recorded: snapshot,
-        runs: turnStarted ? [{ startedAt: DateTime.makeUnsafe(base.startedAt) }] : [],
-        followUpSent: false,
+        runs: turnStarted ? [startedRun] : [],
+        userMessages: [firstMessage],
       });
     expect(
       resolveVisibleWorktreeSetup({
         live: base,
         recorded: null,
         runs: [],
-        followUpSent: false,
+        userMessages: [],
       }),
     ).toEqual(base);
     expect(visible(settledDone, false)).toEqual(settledDone);
@@ -2269,8 +2286,8 @@ describe("worktree setup visibility", () => {
       resolveVisibleWorktreeSetup({
         live: null,
         recorded: snapshot,
-        runs: [{ startedAt: DateTime.makeUnsafe(base.startedAt) }],
-        followUpSent,
+        runs: [startedRun],
+        userMessages: followUpSent ? [firstMessage, followUp] : [firstMessage],
       });
     expect(visible(scriptFailed)).toEqual(scriptFailed);
     const failed = { ...settledDone, phase: "failed" as const, error: "git exploded" };
@@ -2291,7 +2308,7 @@ describe("worktree setup visibility", () => {
 
   it("prefers whichever snapshot is newer by sequence", () => {
     const pick = (live: WorktreeSetupSnapshot | null, recorded: WorktreeSetupSnapshot | null) =>
-      resolveVisibleWorktreeSetup({ live, recorded, runs: [], followUpSent: false });
+      resolveVisibleWorktreeSetup({ live, recorded, runs: [], userMessages: [] });
     expect(pick({ ...base, sequence: 3 }, { ...settledDone, sequence: 7 })).toEqual({
       ...settledDone,
       sequence: 7,
@@ -2887,6 +2904,11 @@ describe("deriveAvailableRevertTurnCounts", () => {
         },
       ],
       runs: [run(1), run(2), run(3)],
+      checkpoints: [1, 2, 3].map((ordinal) => ({
+        runId: run(ordinal).id,
+        appRunOrdinal: ordinal,
+        status: "ready",
+      })),
       attempts: [1, 2, 3].map((ordinal) => ({ id: `attempt-${ordinal}`, providerTurnId: null })),
       // Run 2's latest turn moved to another provider thread, so its checkpoint cannot restore
       // this conversation.
@@ -2903,7 +2925,7 @@ describe("deriveAvailableRevertTurnCounts", () => {
     const available = deriveAvailableRevertTurnCounts(
       projection({ providerSessionId: ProviderSessionId.make("session") }),
     );
-    expect([...available].toSorted()).toEqual([0, 1, 3]);
+    expect([...available.values()].toSorted()).toEqual([0, 1, 3]);
   });
 
   it("offers nothing without a provider session to rewind", () => {
@@ -2944,7 +2966,7 @@ describe("deriveThreadPendingBackgroundTasks", () => {
             ],
           }),
         ),
-      ).toEqual([{ taskId: "shell-1", description: "sleep 600", kind: "command" }]);
+      ).toEqual([{ taskId: "shell-1", runId: "run-1", description: "sleep 600", kind: "command" }]);
     },
   );
 
@@ -3127,5 +3149,209 @@ describe("resolveThreadErrorBanner", () => {
     },
   ])("$name", ({ input, expected }) => {
     expect(resolveThreadErrorBanner(input)).toEqual(expected);
+  });
+});
+
+describe("hasThreadStartCheckpoint", () => {
+  function projection(forkTargetThreadId: ThreadId | null) {
+    const base = makeThreadProjectionFixture();
+    const marker = (targetThreadId: ThreadId) => ({
+      visibility: "synthetic",
+      sourceThreadId: ThreadId.make("parent"),
+      sourceItemId: TurnItemId.make(`turn-item:fork:${targetThreadId}`),
+      item: { type: "fork", targetThreadId },
+    });
+    return {
+      ...base,
+      checkpoints: [
+        {
+          id: CheckpointId.make("start"),
+          scopeId: CheckpointScopeId.make("root"),
+          runId: null,
+          ordinalWithinScope: 0,
+          appRunOrdinal: null,
+          status: "ready",
+        },
+      ],
+      visibleTurnItems: forkTargetThreadId === null ? [] : [marker(forkTargetThreadId)],
+    } as unknown as ReturnType<typeof makeThreadProjectionFixture>;
+  }
+
+  it("treats the first local run as the thread start once this thread's fork marker is loaded", () => {
+    const threadId = makeThreadProjectionFixture().thread.id;
+    expect(hasThreadStartCheckpoint(projection(null), false)).toBe(true);
+    expect(hasThreadStartCheckpoint(projection(threadId), true)).toBe(true);
+    // Without our marker, or with only a parent's inherited marker, older local runs may be paged out.
+    expect(hasThreadStartCheckpoint(projection(null), true)).toBe(false);
+    expect(hasThreadStartCheckpoint(projection(ThreadId.make("parent")), true)).toBe(false);
+    expect(hasThreadStartCheckpoint({ ...projection(threadId), checkpoints: [] }, true)).toBe(
+      false,
+    );
+  });
+});
+
+describe("resolveProactiveSubagentsOfferRevision", () => {
+  it("refreshes revision only when a new active subagent spawns while closed", () => {
+    const base = {
+      panelIsOpen: false,
+      observedUserActionRevision: 1,
+      currentUserActionRevision: 2,
+    };
+    expect(
+      resolveProactiveSubagentsOfferRevision({
+        ...base,
+        previousSubagentsKey: undefined,
+        nextSubagentsKey: "a1",
+        activeSubagentsKey: "a1",
+      }),
+    ).toBe(1);
+    expect(
+      resolveProactiveSubagentsOfferRevision({
+        ...base,
+        previousSubagentsKey: "a1,a2",
+        nextSubagentsKey: "a1,a2,thread:g1",
+        activeSubagentsKey: "a1",
+      }),
+    ).toBe(1);
+    expect(
+      resolveProactiveSubagentsOfferRevision({
+        ...base,
+        panelIsOpen: true,
+        previousSubagentsKey: "a1",
+        nextSubagentsKey: "a1,a2",
+        activeSubagentsKey: "a1,a2",
+      }),
+    ).toBe(1);
+    expect(
+      resolveProactiveSubagentsOfferRevision({
+        ...base,
+        previousSubagentsKey: "a1",
+        nextSubagentsKey: "a1,a2",
+        activeSubagentsKey: "a1,a2",
+      }),
+    ).toBe(2);
+  });
+});
+
+describe("deriveProactiveSubagentsKey", () => {
+  it("excludes workflow member threads and idle descendants while tracking active nested children", () => {
+    const workflowId = NodeId.make("wf-1");
+    const memberId = ThreadId.make("member-1");
+    expect(
+      deriveProactiveSubagentsKey({
+        subagents: [
+          {
+            id: workflowId,
+            childThreadId: null,
+            status: "running",
+            workflow: {
+              name: "Review",
+              phases: [],
+              agents: [{ index: 0, label: "Auditor", state: "running", childThreadId: memberId }],
+            },
+          },
+        ],
+        childSubagentShells: [
+          { id: memberId, status: "running", activityRunStatus: "running" },
+          { id: ThreadId.make("grandchild-idle"), status: "completed", activityRunStatus: null },
+        ],
+      }),
+    ).toEqual({ key: "wf-1", activeKey: "wf-1" });
+    expect(
+      deriveProactiveSubagentsKey({
+        subagents: [
+          { id: workflowId, childThreadId: null, status: "running", workflow: undefined },
+        ],
+        childSubagentShells: [
+          {
+            id: ThreadId.make("grandchild-active"),
+            status: "running",
+            activityRunStatus: "running",
+          },
+        ],
+      }),
+    ).toEqual({ key: "thread:grandchild-active,wf-1", activeKey: "thread:grandchild-active,wf-1" });
+  });
+
+  it("groups follow-ups with their child's spawn record so they do not look like new subagents", () => {
+    const childThreadId = ThreadId.make("child-1");
+    const remoteChild = {
+      environmentId: EnvironmentId.make("env-remote"),
+      threadId: ThreadId.make("remote-thread"),
+      label: "Remote",
+    };
+    const spawned = deriveProactiveSubagentsKey({
+      subagents: [
+        { id: NodeId.make("task-1"), childThreadId, status: "completed", workflow: undefined },
+        {
+          id: NodeId.make("remote-1"),
+          childThreadId: null,
+          remoteChild,
+          status: "completed",
+          workflow: undefined,
+        },
+      ],
+      childSubagentShells: [],
+    });
+    const followedUp = deriveProactiveSubagentsKey({
+      subagents: [
+        { id: NodeId.make("task-1"), childThreadId, status: "completed", workflow: undefined },
+        { id: NodeId.make("task-2"), childThreadId, status: "running", workflow: undefined },
+        {
+          id: NodeId.make("remote-1"),
+          childThreadId: null,
+          remoteChild,
+          status: "completed",
+          workflow: undefined,
+        },
+        {
+          id: NodeId.make("remote-2"),
+          childThreadId: null,
+          remoteChild,
+          status: "completed",
+          workflow: undefined,
+        },
+      ],
+      childSubagentShells: [],
+    });
+    expect(spawned.key).toBe("remote-1|remote:env-remote:remote-thread,task-1|thread:child-1");
+    expect(followedUp).toEqual({
+      key: "remote-1|remote-2|remote:env-remote:remote-thread,task-1|task-2|thread:child-1",
+      activeKey: "task-1|task-2|thread:child-1",
+    });
+  });
+});
+
+describe("reconcileProjectedSubagent", () => {
+  const settledAgent = {
+    id: "agent-1",
+    title: "Metrics Reviewer",
+    model: "gemini-4-neon",
+    status: "completed" as const,
+    progress: null,
+    result: "All metrics verified",
+    error: null,
+    startedAt: "2026-03-29T00:00:01.000Z",
+    completedAt: "2026-03-29T00:00:10.000Z",
+    updatedAt: "2026-03-29T00:00:10.000Z",
+  };
+  it("keeps same-run results and reconciles queued follow-up runs", () => {
+    expect(
+      reconcileProjectedSubagent(settledAgent, {
+        status: "completed",
+        latestRunRequestedAt: DateTime.makeUnsafe("2026-03-29T00:00:00.000Z"),
+        latestRunStartedAt: DateTime.makeUnsafe("2026-03-29T00:00:01.000Z"),
+        latestRunCompletedAt: DateTime.makeUnsafe("2026-03-29T00:00:10.500Z"),
+      }),
+    ).toBe(settledAgent);
+    const reconciled = reconcileProjectedSubagent(settledAgent, {
+      status: "completed",
+      latestRunRequestedAt: DateTime.makeUnsafe("2026-03-29T00:00:09.000Z"),
+      latestRunStartedAt: DateTime.makeUnsafe("2026-03-29T00:00:12.000Z"),
+      latestRunCompletedAt: DateTime.makeUnsafe("2026-03-29T00:00:20.000Z"),
+    });
+    expect(reconciled?.startedAt).toBe("2026-03-29T00:00:12.000Z");
+    expect(reconciled?.completedAt).toBe("2026-03-29T00:00:20.000Z");
+    expect(reconciled?.result).toBeNull();
   });
 });

@@ -231,7 +231,7 @@ describe("command permissions", () => {
   );
 
   it.effect.each([WS_METHODS.serverCheckSecretSource])(
-    "requires the destination settings grant for %s",
+    "requires the destination settings and provider grants for %s",
     (method) =>
       Effect.gen(function* () {
         const registry = yield* setup;
@@ -244,6 +244,15 @@ describe("command permissions", () => {
             ...grant(false),
             scopes: [AuthSettingsWriteScope],
             permissions: [AuthSettingsWriteScope],
+          }),
+        );
+        expect(registry.get(check.permissionAtom(env))).toBe(false);
+        registry.set(
+          sessions(env),
+          AsyncResult.success({
+            ...grant(false),
+            scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
+            permissions: [AuthSettingsWriteScope, AuthProvidersManageScope],
           }),
         );
         expect(registry.get(check.permissionAtom(env))).toBe(true);

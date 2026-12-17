@@ -42,12 +42,14 @@ export const layer = Layer.unwrap(
               durationMs: stats.durationMs,
             }),
         });
+        const sampleRoutineSpans = ServerConfig.sampleRoutineSpans(config);
         const tracer = yield* makeLocalFileTracer({
           filePath: config.serverTracePath,
           maxBytes: config.traceMaxBytes,
           maxFiles: config.traceMaxFiles,
           batchWindowMs: config.traceBatchWindowMs,
           sink,
+          sampleRoutineSpans,
         });
 
         const heapAttribution = yield* HeapAttribution.make(tracer);
@@ -55,7 +57,7 @@ export const layer = Layer.unwrap(
 
         return Layer.mergeAll(
           Layer.succeed(Tracer.Tracer, heapAttribution.tracer),
-          BrowserTraceCollector.layer(sink),
+          BrowserTraceCollector.layer(sink, { sampleRoutineSpans }),
         );
       }),
     );

@@ -1,7 +1,11 @@
 import {
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
+  PUSH_HOOKS_APPROVAL_LABEL,
+  PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@d4research/client-runtime/state/thread-requests";
+import type { RuntimeRequestId, ProviderApprovalDecision } from "@d4research/contracts";
+import { msg, T, useMessages, type Msg } from "gt-react";
 import {
   ShieldIcon,
   TerminalIcon,
@@ -11,20 +15,21 @@ import {
   HammerIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { RuntimeRequestId, ProviderApprovalDecision } from "@d4research/contracts";
-import { memo } from "react";
-import { msg, T, useMessages } from "gt-react";
+import { memo, use } from "react";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
+import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
+import { TimelineRowCtx } from "./timelineRowContext";
 import { WorkLogRow } from "./WorkLog";
 
 const APPROVAL_PRESENTATION = {
   command: {
     icon: TerminalIcon,
     label: msg("Command approval"),
-    detailLabel: msg("Command", { $context: "noun, shell command awaiting approval" }),
+    detailLabel: msg({ context: "noun, shell command awaiting approval" })`Command`,
   },
   "file-change": {
     icon: SquarePenIcon,
@@ -48,9 +53,10 @@ const APPROVAL_PRESENTATION = {
   },
 } satisfies Record<
   PendingApproval["requestKind"],
-  { icon: LucideIcon; label: string; detailLabel: string }
+  { icon: LucideIcon; label: string; detailLabel: string | Msg }
 >;
 
+/** A pending approval as one card: what is asked, the request itself, then the answers. */
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
   approval,
   shownInComposer = false,
@@ -66,22 +72,26 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
     | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)
     | undefined;
 }) {
+  const { activeThreadEnvironmentId } = use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
-  const Icon = presentation.icon;
+  // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
+  const { pushHooks } = approval;
+  const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : presentation.label;
   const canRespond = approval.responseCapability === "live";
   if (shownInComposer && canRespond) {
     // The composer drawer shows the full request, reason and decision buttons; repeating them
     // here put the same long command on screen twice.
+    const Icon = presentation.icon;
     return (
       <WorkLogRow
         role="group"
-        aria-label={presentation.label}
+        aria-label={m(label)}
         data-v2-item-type="approval_request"
         icon={<Icon className="block size-4 shrink-0 stroke-2 text-icon-muted" />}
         label={
           <span className="block min-w-0 truncate text-foreground">
-            {approval.summary ?? approval.detail?.split("\n", 1)[0] ?? presentation.label}
+            {approval.summary ?? approval.detail?.split("\n", 1)[0] ?? m(label)}
           </span>
         }
       >
@@ -93,63 +103,26 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
     );
   }
   return (
-    <WorkLogRow
+    <div
       role="group"
-      aria-label={m(presentation.label)}
+      aria-label={m(label)}
       data-v2-item-type="approval_request"
-      wrapLabel
-      icon={<Icon className="block size-4 shrink-0 stroke-2 text-icon-muted" />}
-      label={
-        <code
-          aria-label={m(presentation.detailLabel)}
-          className="block max-h-40 min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-foreground select-text! wrap-anywhere [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-          data-approval-detail="complete"
-          tabIndex={0}
-        >
-          {approval.detail || m(presentation.label)}
-        </code>
-      }
+      className="my-1.5 flex min-w-0 flex-col gap-2.5 rounded-xl border border-border/60 bg-card p-3 text-xs"
     >
-      <div className="ms-7.5 flex min-w-0 flex-col gap-1 pb-1 text-xs">
-        {approval.appName ? (
-          <span className="text-muted-foreground wrap-anywhere">{approval.appName}</span>
-        ) : null}
-        {approval.summary ? (
-          <span className="text-foreground select-text wrap-anywhere">{approval.summary}</span>
-        ) : null}
-        {approval.reason ? (
-          <span className="text-muted-foreground select-text wrap-anywhere">{approval.reason}</span>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {canRespond ? (
-            <>
-              <span className="inline-flex items-center gap-1 text-warning">
-                <ShieldIcon aria-hidden className="size-3 shrink-0" />
-                <T>Waiting for approval</T>
-              </span>
-              {onRespondToApproval ? (
-                <>
-                  <span aria-hidden className="text-muted-foreground">
-                    ·
-                  </span>
-                  <ComposerPendingApprovalActions
-                    presentation="inline"
-                    requestId={approval.requestId}
-                    disabled={!canOperateThread}
-                    isResponding={respondingRequestIds.includes(approval.requestId)}
-                    canRespond={canRespond}
-                    options={approval.options}
-                    onRespondToApproval={onRespondToApproval}
-                  />
-                </>
-              ) : null}
-            </>
-          ) : (
-            <span className="text-warning">
-              <T>Provider process is gone. Interrupt or restart the run to respond.</T>
+      <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <ShieldIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="min-w-0 text-sm font-medium text-foreground wrap-anywhere">
+              {m(label)}
             </span>
-          )}
-          {approval.fullAccessOverride ? (
+            {approval.appName ? (
+              <span className="min-w-0 truncate text-muted-foreground">{approval.appName}</span>
+            ) : null}
+          </div>
+        </div>
+        {approval.fullAccessOverride ? (
+          <span className="ms-auto">
             <Popover>
               <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
                 {m(FULL_ACCESS_OVERRIDE_QUESTION)}
@@ -163,9 +136,52 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
                 {fullAccessOverrideExplanation(approval.fullAccessOverride, m)}
               </PopoverPopup>
             </Popover>
-          ) : null}
-        </div>
+          </span>
+        ) : null}
       </div>
-    </WorkLogRow>
+      <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-2.5 py-2">
+        {pushHooks ? (
+          <>
+            <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
+              {m(PUSH_HOOKS_APPROVAL_QUESTION)}
+            </span>
+            <PushHooksApprovalDetails pushHooks={pushHooks} />
+          </>
+        ) : (
+          <ApprovalText
+            text={approval.detail || m(presentation.label)}
+            label={m(presentation.detailLabel)}
+            {...(approval.requestKind === "command"
+              ? {}
+              : { className: "font-sans text-muted-foreground" })}
+          />
+        )}
+      </div>
+      {approval.summary ? (
+        <p className="text-foreground select-text wrap-anywhere">{approval.summary}</p>
+      ) : null}
+      {approval.reason ? (
+        <p className="text-muted-foreground select-text wrap-anywhere">{approval.reason}</p>
+      ) : null}
+      {canRespond ? (
+        onRespondToApproval ? (
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            <ComposerPendingApprovalActions
+              environmentId={activeThreadEnvironmentId}
+              requestId={approval.requestId}
+              disabled={!canOperateThread}
+              isResponding={respondingRequestIds.includes(approval.requestId)}
+              canRespond={canRespond}
+              options={approval.options}
+              onRespondToApproval={onRespondToApproval}
+            />
+          </div>
+        ) : null
+      ) : (
+        <p className="text-warning-foreground">
+          <T>Provider process is gone. Interrupt or restart the run to respond.</T>
+        </p>
+      )}
+    </div>
   );
 });

@@ -1,5 +1,6 @@
 import {
   EMPTY_SHELL_STATE,
+  ShellSyncError,
   type EnvironmentShellSummary,
 } from "@d4research/client-runtime/state/shell";
 import {
@@ -28,6 +29,7 @@ function environment(
     label: "Julius's MacBook Pro",
     displayUrl: "https://environment.example.test",
     relayManaged: false,
+    pinned: false,
     entry: {
       target: new BearerConnectionTarget({
         environmentId: ENVIRONMENT_ID,
@@ -82,6 +84,7 @@ describe("mobile workspace projection", () => {
       networkStatus: "offline",
       environments,
       shellSummary: EMPTY_SHELL_SUMMARY,
+      hasSyncingConnectedEnvironment: false,
     });
 
     expect(state.connectionState).toBe("offline");
@@ -99,6 +102,7 @@ describe("mobile workspace projection", () => {
       networkStatus: "online",
       environments,
       shellSummary: EMPTY_SHELL_SUMMARY,
+      hasSyncingConnectedEnvironment: false,
     });
 
     expect(state.connectingEnvironments).toHaveLength(1);
@@ -112,7 +116,10 @@ describe("mobile workspace projection", () => {
     expect(isEnvironmentShellPending({ ...EMPTY_SHELL_STATE, status: "synchronizing" })).toBe(true);
     expect(isEnvironmentShellPending({ ...EMPTY_SHELL_STATE, status: "cached" })).toBe(false);
     expect(
-      isEnvironmentShellPending({ ...EMPTY_SHELL_STATE, error: Option.some("Cache failed.") }),
+      isEnvironmentShellPending({
+        ...EMPTY_SHELL_STATE,
+        error: Option.some(new ShellSyncError({ cause: "Cache failed." })),
+      }),
     ).toBe(false);
   });
 
@@ -123,6 +130,7 @@ describe("mobile workspace projection", () => {
       networkStatus: "online",
       environments,
       shellSummary: CACHED_SHELL_SUMMARY,
+      hasSyncingConnectedEnvironment: false,
     });
 
     expect(state.hasLoadedShellSnapshot).toBe(true);

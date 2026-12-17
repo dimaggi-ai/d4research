@@ -11,11 +11,11 @@ import {
 import {
   codexThreadRuntimeParams,
   buildCodexTurnStartParams,
-} from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+} from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import {
   claudeMcpQueryOverrides,
   makeClaudeQueryOptions,
-} from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import {
   D4_AGENT_PREFIX,
   D4_AGENT_TOOLS,
@@ -41,6 +41,8 @@ const policy = {
 it.effect("Codex agent disables inherited MCP endpoints and exposes only bounded agent tools", () =>
   Effect.gen(function* () {
     const params = codexThreadRuntimeParams({
+      backgroundCompaction: false,
+      lateBackgroundCompaction: false,
       threadId: null,
       mcpSession: session,
       runtimePolicy: policy,
@@ -128,6 +130,8 @@ it("Claude agent cannot inherit native tools, external MCP, or bypass launch fla
 
 it("a normal Codex thread does not inherit a restricted session's deny list", () => {
   const params = codexThreadRuntimeParams({
+    backgroundCompaction: false,
+    lateBackgroundCompaction: false,
     threadId: null,
     mcpSession: session,
     disabledMcpServers: ["ordinary-server"],
@@ -147,6 +151,8 @@ it("normal provider adapters append Nia's short home-chat instructions", () => {
     additionalInstructions: NIA_USER_INSTRUCTIONS,
   };
   const codex = codexThreadRuntimeParams({
+    backgroundCompaction: false,
+    lateBackgroundCompaction: false,
     threadId: null,
     mcpSession: session,
     runtimePolicy,
@@ -199,6 +205,8 @@ const userServers: ReadonlyArray<D4AgentMcpServer> = [
 
 it("user MCP servers load into Nia's Codex session and survive the inherited deny list", () => {
   const params = codexThreadRuntimeParams({
+    backgroundCompaction: false,
+    lateBackgroundCompaction: false,
     threadId: null,
     mcpSession: session,
     runtimePolicy: { ...policy, d4AgentMcpServers: userServers },
@@ -246,6 +254,8 @@ it("user MCP servers never reach a normal thread", () => {
     cwd: "/n",
   };
   const codex = codexThreadRuntimeParams({
+    backgroundCompaction: false,
+    lateBackgroundCompaction: false,
     threadId: null,
     mcpSession: session,
     runtimePolicy: { ...normal, d4AgentMcpServers: userServers },

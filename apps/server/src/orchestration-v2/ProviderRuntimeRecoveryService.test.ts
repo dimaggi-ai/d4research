@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it, vi } from "@effect/vitest";
 import {
   MessageId,
@@ -25,6 +26,8 @@ import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderRuntimeRecovery from "./ProviderRuntimeRecoveryService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+
+const layerIdAllocator = IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom));
 
 it.effect("expires orphaned runtime requests before command readiness", () => {
   const threadId = ThreadId.make("thread_recovery_requests");
@@ -60,7 +63,7 @@ it.effect("expires orphaned runtime requests before command readiness", () => {
           getRuntimeRecoveryProjection: () => Effect.succeed(projection),
         }),
         Layer.mock(EventSink.EventSinkV2)({ commitCommand: committed }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),
@@ -112,7 +115,7 @@ it.effect("preserves async questions across startup and shutdown", () => {
           getRuntimeRecoveryProjection: () => Effect.succeed(projection),
         }),
         Layer.mock(EventSink.EventSinkV2)({ commitCommand }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),
@@ -196,7 +199,7 @@ it.effect.each([
               return { committed: true, cancelledEffectCount: 0 } as never;
             }),
         }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectOutbox.EffectOutboxV2)({
           reconcileAfterProcessLoss: Effect.succeed({ requeued: 0, cancelled: 0 }),
           cancelUnsettled: () => Effect.succeed([]),
@@ -251,7 +254,7 @@ it.effect("uses the same reconciliation path to cancel runtime requests during s
             return Effect.succeed({ committed: true, cancelledEffectCount: 1 } as never);
           },
         }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),
@@ -337,7 +340,7 @@ it.effect(
               } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
             runRecoveryOnce: Effect.succeed(false),
           }),
@@ -479,7 +482,7 @@ it.effect(
               return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
             runRecoveryOnce: Effect.succeed(false),
           }),
@@ -545,7 +548,7 @@ it.effect("cancels a stale waiting run when no checkpoint capture can finish it"
             return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
           },
         }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),
@@ -640,7 +643,7 @@ it.effect("recovery closes a secret card but leaves a link card and an unread st
             return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
           },
         }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),
@@ -674,7 +677,6 @@ it.effect.each([
   "preparing",
   "starting",
   "starting-other-request",
-  "starting-own-request",
   "starting-scheduled",
   "starting-steered",
   "running",
@@ -692,7 +694,6 @@ it.effect.each([
   const resent = scenario === "starting-scheduled" || scenario === "running-delegated";
   const terminalized =
     status === "preparing" ||
-    scenario === "starting-own-request" ||
     scenario === "starting-steered" ||
     scenario === "running-delegated-capped" ||
     scenario === "running-delegated-snoozed" ||
@@ -736,8 +737,7 @@ it.effect.each([
       ? [
           {
             id: RuntimeRequestId.make("pending-recovery-request"),
-            nodeId:
-              scenario === "starting-own-request" ? rootNodeId : NodeId.make("other-run-request"),
+            nodeId: NodeId.make("other-run-request"),
             kind: "user_input",
             status: "pending",
             responseCapability: { type: "message" },
@@ -871,7 +871,7 @@ it.effect.each([
             return Effect.succeed([]);
           },
         }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),
@@ -915,7 +915,7 @@ it.effect.each([
       );
       assert.equal(
         nodeEvent?.type === "node.updated" ? nodeEvent.payload.status : null,
-        scenario === "starting-own-request" ? null : "cancelled",
+        "cancelled",
       );
     } else {
       if (!resent) {
@@ -1040,7 +1040,7 @@ it.effect(
               return Effect.succeed({ committed: true, cancelledEffectCount: 2 } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
             runRecoveryOnce: Effect.succeed(false),
           }),
@@ -1173,7 +1173,7 @@ it.effect("cancels workflow members and child roots without run ids after restar
             return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
           },
         }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),
@@ -1338,7 +1338,7 @@ it.effect(
               return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
             runRecoveryOnce: Effect.succeed(false),
           }),
@@ -1495,7 +1495,7 @@ it.effect(
               return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
             runRecoveryOnce: Effect.succeed(false),
           }),
@@ -1625,7 +1625,7 @@ it.effect(
               return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
             runRecoveryOnce: Effect.succeed(false),
           }),
@@ -1785,7 +1785,7 @@ it.effect("leaves delegated tasks to their own child threads after process loss"
             return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
           },
         }),
-        IdAllocator.layer,
+        layerIdAllocator,
         Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
           runRecoveryOnce: Effect.succeed(false),
         }),

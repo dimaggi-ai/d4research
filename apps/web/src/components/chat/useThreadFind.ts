@@ -2,6 +2,7 @@ import type { InlineSkill } from "@d4research/shared/inlineSkills";
 import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2SearchThreadResult,
+  ProviderInstanceId,
   ScopedThreadRef,
 } from "@d4research/contracts";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
@@ -13,6 +14,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { useDebouncedValue } from "~/state/queries";
 import type { ThemeAppearance } from "~/themePalette";
 import {
+  buildThreadFindInput,
   type ThreadFindPositionReader,
   type ThreadFindStart,
   stepThreadFindIndex,
@@ -46,6 +48,8 @@ export function useThreadFind({
   isOpen: requestedOpen,
   onOpenChange,
   progressive = false,
+  serverSkills = false,
+  providerInstanceId = null,
   skills = EMPTY_SKILLS,
   content,
 }: {
@@ -54,6 +58,8 @@ export function useThreadFind({
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   progressive?: boolean;
+  serverSkills?: boolean;
+  providerInstanceId?: ProviderInstanceId | null;
   skills?: readonly InlineSkill[];
   content: Pick<OrchestrationV2ThreadProjection, "visibleTurnItems" | "runs"> | undefined;
 }) {
@@ -61,7 +67,11 @@ export function useThreadFind({
   const [positionReader] = useState<RefObject<ThreadFindPositionReader | null>>(() => ({
     current: null,
   }));
+  const skillsKey = serverSkills
+    ? skills.map(({ name, displayName }) => `${name}\0${displayName ?? ""}`).join("\n")
+    : "";
   const lastContentRef = useRef(content);
+  const lastSkillsKeyRef = useRef(skillsKey);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshAfterSearchRef = useRef(false);
   const threadKey = thread ? scopedThreadKey(thread) : null;
@@ -113,14 +123,22 @@ export function useThreadFind({
     state.localSelection && state.localSelection.theme !== theme
       ? state.navigationId
       : state.requestId;
+  // A theme switch after local stepping restarts the search from the stepped match.
+  const stepped = state.localSelection;
+  const restart =
+    stepped && stepped.theme !== theme && stepped.navigationId > state.requestId
+      ? { entryId: stepped.match.entryId, occurrence: stepped.match.occurrence }
+      : null;
 
   const remote = useServerResults(
     isOpen ? thread : null,
     state.query,
-    state.offset,
+    restart ? 0 : state.offset,
     requestId,
-    state.start,
+    restart ?? state.start,
     skills,
+    serverSkills,
+    providerInstanceId,
     progressive,
     theme,
   );
@@ -170,7 +188,7 @@ export function useThreadFind({
     setTimeline(timeline);
   }
   const match = timeline.fields.activeFindMatch;
-  const step = (delta: number) => {
+  const step = (delta: 1 | -1) => {
     if (count === 0 || counting) return;
     setState((previous) => {
       const local = rebaseLocalSelection(
@@ -275,14 +293,17 @@ export function useThreadFind({
   }, [remote.isPending, remote.error]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Coalesces streamed-content search refreshes through a single timer.
   useEffect(() => {
-    if (lastContentRef.current === content) return;
+    const contentChanged = lastContentRef.current !== content;
+    const skillsChanged = serverSkills && lastSkillsKeyRef.current !== skillsKey;
+    if (!contentChanged && !skillsChanged) return;
     lastContentRef.current = content;
+    lastSkillsKeyRef.current = skillsKey;
     if (!isOpen || !state.query.trim() || refreshTimerRef.current !== null) return;
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
       refreshLiveResultsRef.current();
     }, 300);
-  }, [content, isOpen, state.query]);
+  }, [content, serverSkills, skillsKey, isOpen, state.query]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancels the pending search-refresh timer when the query or mounted thread changes.
   useEffect(() => {
     if (!isOpen || threadKey === null || !state.query.trim()) return;
@@ -321,8 +342,7 @@ export function useThreadFind({
           requestId: previous.navigationId + 1,
         }));
       },
-      onNext: () => step(1),
-      onPrevious: () => step(-1),
+      onStep: step,
       onClose: close,
     },
     timelineProps: timeline.props,
@@ -372,10 +392,14 @@ function useServerResults(
   navigationId: number,
   start: ThreadFindStart | undefined,
   skills: readonly InlineSkill[],
+  serverSkills: boolean,
+  providerInstanceId: ProviderInstanceId | null,
   progressive: boolean,
   theme: ThemeAppearance,
 ) {
-  const skillLabels = skills.map(({ name, displayName }) => ({ name, displayName }));
+  const skillLabels = serverSkills
+    ? null
+    : skills.map(({ name, displayName }) => ({ name, displayName }));
   const normalizedQuery = query.trim();
   const debouncedQuery = useDebouncedValue(normalizedQuery, 100);
   const environmentId = thread?.environmentId;
@@ -384,14 +408,16 @@ function useServerResults(
     environmentId && threadId && debouncedQuery && normalizedQuery === debouncedQuery
       ? {
           environmentId,
-          input: {
+          input: buildThreadFindInput({
             threadId,
             query: debouncedQuery,
             theme,
-            ...(start ? { start } : {}),
-            ...(offset !== 0 ? { offset } : {}),
-            skills: skillLabels,
-          },
+            start,
+            offset,
+            skills: skillLabels ?? EMPTY_SKILLS,
+            serverSkills,
+            providerInstanceId,
+          }),
         }
       : null;
   const targetKey = target ? JSON.stringify([progressive, target]) : null;
@@ -408,7 +434,13 @@ function useServerResults(
   }
   const result = useEnvironmentQuery(atom);
   const key = thread
-    ? JSON.stringify([thread.environmentId, thread.threadId, normalizedQuery, skillLabels, theme])
+    ? JSON.stringify([
+        thread.environmentId,
+        thread.threadId,
+        normalizedQuery,
+        serverSkills ? providerInstanceId : skillLabels,
+        theme,
+      ])
     : null;
   const [previous, setPrevious] = useState({
     key,

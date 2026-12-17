@@ -1,8 +1,7 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import { sha256Hex } from "@d4research/shared/hash";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- execFile supplies a hard child-process timeout and bounded output without invoking a shell.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- execFile supplies a hard child-process timeout and bounded output without invoking a shell.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect FileSystem does not expose filesystem capacity (statfs).
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect FileSystem does not expose filesystem capacity (statfs).
 import * as NodeFSP from "node:fs/promises";
 import type { D4AgentSystemCheck } from "@d4research/contracts";
 import * as Clock from "effect/Clock";

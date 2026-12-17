@@ -16,9 +16,13 @@ import * as HostProcess from "@d4research/shared/HostProcess";
 
 export const GROK_COST_USD_TICKS_PER_DOLLAR = 10_000_000_000;
 
-function grokCostTicksToUsd(ticks: unknown): number | null {
-  if (typeof ticks !== "number" || !Number.isFinite(ticks) || ticks < 0) return null;
-  return ticks / GROK_COST_USD_TICKS_PER_DOLLAR;
+// One check decides whether a cost was reported, so a turn's split cannot count a model both ways.
+function validCostTicks(ticks: unknown): number | null {
+  return typeof ticks === "number" && Number.isFinite(ticks) && ticks >= 0 ? ticks : null;
+}
+
+function grokCostTicksToUsd(ticks: number | null): number | null {
+  return ticks === null ? null : ticks / GROK_COST_USD_TICKS_PER_DOLLAR;
 }
 
 interface GrokUsageTotals {
@@ -27,6 +31,7 @@ interface GrokUsageTotals {
   readonly cachedReadTokens: number;
   readonly cacheCreationTokens: number;
   readonly reasoningTokens: number;
+  readonly modelCalls: number;
   readonly costUsdTicks: number | null;
 }
 
@@ -39,10 +44,8 @@ function readGrokUsageTotals(value: unknown): GrokUsageTotals | null {
     cachedReadTokens: tokenCount(record["cachedReadTokens"]),
     cacheCreationTokens: tokenCount(record["cacheCreationTokens"]),
     reasoningTokens: tokenCount(record["reasoningTokens"]),
-    costUsdTicks:
-      typeof record["costUsdTicks"] === "number" && Number.isFinite(record["costUsdTicks"])
-        ? record["costUsdTicks"]
-        : null,
+    modelCalls: tokenCount(record["modelCalls"]),
+    costUsdTicks: validCostTicks(record["costUsdTicks"]),
   };
 }
 
@@ -136,6 +139,7 @@ function parseGrokRecord(parsed: unknown): readonly UsageRecord[] {
         totals: grokTotalsToUsage(topLevel),
         reportedCostUsd: grokCostTicksToUsd(topLevel.costUsdTicks),
         speed: "standard",
+        ...(topLevel.modelCalls > 1 ? { modelCalls: topLevel.modelCalls } : {}),
         // No prompt id means we cannot tell two same-second updates apart.
         dedupeKey: promptId === null ? null : `${sessionId}:${promptId}:${timestampMs}:grok`,
       },
@@ -166,6 +170,12 @@ function parseGrokRecord(parsed: unknown): readonly UsageRecord[] {
     if (reportedCostUsd === null && remainingCostUsd !== null && untickedTokenDenominator > 0) {
       reportedCostUsd = remainingCostUsd * (totalTokens(totals) / untickedTokenDenominator);
     }
+    const calls =
+      entry.totals.modelCalls > 0
+        ? entry.totals.modelCalls
+        : modelEntries.length === 1
+          ? topLevel.modelCalls
+          : 1;
 
     results.push({
       provider: "grok",
@@ -175,6 +185,7 @@ function parseGrokRecord(parsed: unknown): readonly UsageRecord[] {
       totals,
       reportedCostUsd,
       speed: "standard",
+      ...(calls > 1 ? { modelCalls: calls } : {}),
       dedupeKey:
         promptId === null ? null : `${sessionId}:${promptId}:${timestampMs}:${entry.model}`,
     });

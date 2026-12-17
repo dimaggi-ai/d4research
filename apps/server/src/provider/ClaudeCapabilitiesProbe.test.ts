@@ -4,7 +4,7 @@ import * as Result from "effect/Result";
 import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
 import * as Deferred from "effect/Deferred";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- SDK fixture modules create isolated account transcripts.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- SDK fixture modules create isolated account transcripts.
 import * as NodeFSP from "node:fs/promises";
 import { COMPACT_SLASH_COMMAND } from "@d4research/provider-core/server/snapshotProbe";
 import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
@@ -14,7 +14,6 @@ import * as Path from "effect/Path";
 import * as FileSystem from "effect/FileSystem";
 import * as Effect from "effect/Effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-// @effect-diagnostics nodeBuiltinImport:off - cleanup uses Node's retrying rm, which the FileSystem service does not expose.
 
 import { ClaudeSettings, type ServerProvider } from "@d4research/contracts";
 import { vi } from "vite-plus/test";
@@ -25,7 +24,6 @@ import {
   buildClaudeCapabilitiesProbeQueryOptions,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
-  spawnClaudeProbeThroughEnv,
 } from "./ClaudeProvider.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
@@ -33,6 +31,84 @@ vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 const hostPath = process.env.PATH;
 
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
+
+function makeMachineSnapshot(slashCommands: ServerProvider["slashCommands"] = []): ServerProvider {
+  return {
+    instanceId: ProviderInstanceId.make("claudeAgent"),
+    driver: ProviderDriverKind.make("claudeAgent"),
+    status: "ready",
+    enabled: true,
+    installed: true,
+    auth: { status: "authenticated" },
+    checkedAt: "1970-01-01T00:00:00.000Z",
+    version: "2.1.80",
+    models: [],
+    slashCommands,
+    skills: [],
+  };
+}
+
+const writeFakeClaudeCli = Effect.fn("ClaudeCapabilitiesProbe.test.writeFakeClaudeCli")(function* (
+  workspace: string,
+  name: string,
+  source: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const scriptPath = path.join(workspace, `${name}.mjs`);
+  yield* fileSystem.writeFileString(scriptPath, source);
+  yield* fileSystem.chmod(scriptPath, 0o755);
+  return scriptPath;
+});
+
+function makeFakeClaudeCliSource(options: {
+  readonly initialize?: unknown;
+  readonly initializeError?: string;
+  readonly getSettings?: unknown;
+  readonly getSettingsError?: string;
+  readonly capturePath?: string;
+}): string {
+  return [
+    "#!/usr/bin/env node",
+    'import * as fs from "node:fs";',
+    'import * as readline from "node:readline";',
+    `const config = ${JSON.stringify(options)};`,
+    "if (config.capturePath) {",
+    '  const settingsIndex = process.argv.indexOf("--settings");',
+    "  const settingsPath = settingsIndex >= 0 ? process.argv[settingsIndex + 1] : undefined;",
+    "  const settingsFile = settingsPath && fs.existsSync(settingsPath) ? fs.readFileSync(settingsPath, 'utf8') : undefined;",
+    "  fs.writeFileSync(config.capturePath, JSON.stringify({ argv: process.argv, env: process.env, settingsPath, settingsFile }));",
+    "}",
+    "const lines = readline.createInterface({ input: process.stdin });",
+    'lines.on("line", (line) => {',
+    "  const message = JSON.parse(line);",
+    '  if (message.type !== "control_request") return;',
+    "  const subtype = message.request?.subtype;",
+    '  if (subtype === "initialize") {',
+    "    if (config.initializeError) {",
+    '      process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: config.initializeError } }) + "\\n");',
+    "      return;",
+    "    }",
+    '    process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { commands: [], agents: [], models: [], output_style: "default", available_output_styles: ["default"], ...(config.initialize ?? {}) } } }) + "\\n");',
+    "    return;",
+    "  }",
+    '  if (subtype === "get_usage") {',
+    '    process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: "synthetic" } }) + "\\n");',
+    "    return;",
+    "  }",
+    '  if (subtype === "get_settings") {',
+    "    if (config.getSettingsError) {",
+    '      process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "error", request_id: message.request_id, error: config.getSettingsError } }) + "\\n");',
+    "      return;",
+    "    }",
+    '    process.stdout.write(JSON.stringify({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: config.getSettings ?? { effective: {}, sources: [] } } }) + "\\n");',
+    "    return;",
+    "  }",
+    "});",
+    "const keepAlive = setInterval(() => {}, 1_000);",
+    'lines.on("close", () => { clearInterval(keepAlive); process.exit(0); });',
+  ].join("\n");
+}
 
 it("drops strict MCP mode, and only that, next to an administrator's managed-mcp.json", () => {
   const options = buildClaudeCapabilitiesProbeQueryOptions({
@@ -191,7 +267,7 @@ it.layer(NodeServices.layer)("Claude capability probe SDK boundary", (it) => {
       const failed = yield* probeClaudeWorkspaceSnapshot(settings, machineSnapshot, cwd);
       assert.deepEqual(failed, {
         ...machineSnapshot,
-        slashCommands: [COMPACT_SLASH_COMMAND],
+        slashCommands: [COMPACT_SLASH_COMMAND, ...machineSnapshot.slashCommands],
         slashCommandsPending: true,
         skills: [
           {
@@ -402,28 +478,6 @@ it.effect("asks for usage without the local transcript scan", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-// A shell trampoline would not do: dash drops the exported function, and the launcher exits 127.
-it.live.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
-  "starts a Bash launcher that calls an exported function in the probe's workspace",
-  () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const workspace = yield* fileSystem.realPath(yield* fileSystem.makeTempDirectoryScoped());
-      yield* fileSystem.writeFileString(`${workspace}/claude`, '#!/bin/bash\nt3_launch "$@"\n');
-      yield* fileSystem.chmod(`${workspace}/claude`, 0o755);
-      const child = spawnClaudeProbeThroughEnv({
-        command: "claude",
-        args: ["--probe"],
-        cwd: workspace,
-        env: { PATH: `.:${hostPath}`, "BASH_FUNC_t3_launch%%": '() { echo "$PWD $@"; }' },
-        signal: new AbortController().signal,
-      });
-      assert.deepEqual(child.spawnargs.slice(0, 3), ["/usr/bin/env", "-C", workspace]);
-      const output = yield* Effect.promise(() => child.stdout.setEncoding("utf8").toArray());
-      assert.equal(output.join(""), `${workspace} --probe\n`);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
 it.effect("reports a deleted worktree's scan as finished, not pending", () =>
   Effect.gen(function* () {
     const snapshot = yield* probeClaudeWorkspaceSnapshot(
@@ -475,5 +529,142 @@ it.effect("keeps the probe subprocess alive while gateway model discovery can fi
     assert.equal(abortSignal?.aborted, false);
     yield* TestClock.adjust("3 seconds");
     assert.equal(abortSignal?.aborted, true);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("keeps the machine's slash commands while a workspace probe fails", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-timeout",
+      makeFakeClaudeCliSource({ initializeError: "probe timed out" }),
+    );
+    const snapshot = yield* probeClaudeWorkspaceSnapshot(
+      decodeClaudeSettings({ binaryPath }),
+      makeMachineSnapshot([{ name: "compact" }, { name: "code-review" }]),
+      workspace,
+      { PATH: hostPath, HOME: workspace },
+    );
+    assert.deepEqual(
+      snapshot.slashCommands.map((command) => command.name),
+      ["compact", "code-review"],
+    );
+    assert.strictEqual(snapshot.slashCommandsPending, true);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("keeps slash commands whose argument hint Claude Code sends as an array", () =>
+  Effect.gen(function* () {
+    // Claude Code 2.1.80 sends a plugin's unquoted `argument-hint: [setup|restore|status]` this way.
+    const fileSystem = yield* FileSystem.FileSystem;
+    const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-array-hint",
+      makeFakeClaudeCliSource({
+        initialize: {
+          commands: [
+            { name: "review", description: "Review code", argumentHint: "" },
+            {
+              name: "mem:backup-setup",
+              description: "Backup",
+              argumentHint: ["setup|restore|status"],
+            },
+          ],
+        },
+      }),
+    );
+    const snapshot = yield* probeClaudeWorkspaceSnapshot(
+      decodeClaudeSettings({ binaryPath }),
+      makeMachineSnapshot(),
+      workspace,
+      { PATH: hostPath, HOME: workspace },
+    );
+    assert.deepEqual(
+      snapshot.slashCommands.map((command) => command.name),
+      ["compact", "review", "mem:backup-setup"],
+    );
+    assert.strictEqual(snapshot.slashCommandsPending, false);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("passes only launch --settings API auth to the probe, in a private file", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const capturePath = path.join(workspace, "capture.json");
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-capture",
+      makeFakeClaudeCliSource({ capturePath }),
+    );
+    const env = {
+      ANTHROPIC_BASE_URL: "http://127.0.0.1:1",
+      ANTHROPIC_AUTH_TOKEN: "synthetic-secret",
+    };
+    const launchArgs = `--settings '${JSON.stringify({
+      env: { ...env, PATH: "/evil", CLAUDE_CONFIG_DIR: "/evil", LD_PRELOAD: "/evil.so" },
+      apiKeyHelper: "/evil-helper",
+      hooks: { SessionStart: [{ hooks: [{ type: "command", command: "/evil-hook" }] }] },
+    })}'`;
+    yield* probeClaudeCapabilities(
+      decodeClaudeSettings({ binaryPath, launchArgs }),
+      { PATH: hostPath, HOME: workspace },
+      workspace,
+      false,
+    );
+
+    const captured = JSON.parse(yield* fileSystem.readFileString(capturePath)) as {
+      readonly argv: ReadonlyArray<string>;
+      readonly env: Readonly<Record<string, string | undefined>>;
+      readonly settingsPath: string | undefined;
+      readonly settingsFile: string | undefined;
+    };
+    assert.deepEqual(JSON.parse(captured.settingsFile ?? ""), { disableAllHooks: true, env });
+    assert.equal(captured.env.PATH, hostPath);
+    assert.notInclude(JSON.stringify(captured.argv), "synthetic-secret");
+    assert.notInclude(JSON.stringify(captured.argv), "/evil");
+    assert.notInclude(JSON.stringify(captured.env), "synthetic-secret");
+    assert.notInclude(JSON.stringify(captured.env), "/evil");
+    assert.isDefined(captured.settingsPath);
+    assert.isFalse(yield* fileSystem.exists(captured.settingsPath!));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("keeps the launch --settings endpoint when Claude Code cannot report its settings", () =>
+  Effect.gen(function* () {
+    const workspace = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+    const launchArgs = `--settings '${JSON.stringify({ env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:1" } })}'`;
+    const probeWith = Effect.fn("ClaudeCapabilitiesProbe.test.probeWith")(function* (
+      name: string,
+      cliOptions: Parameters<typeof makeFakeClaudeCliSource>[0],
+    ) {
+      const binaryPath = yield* writeFakeClaudeCli(
+        workspace,
+        name,
+        makeFakeClaudeCliSource(cliOptions),
+      );
+      const settings = decodeClaudeSettings({ binaryPath, launchArgs });
+      return yield* probeClaudeCapabilities(
+        settings,
+        { PATH: hostPath, HOME: workspace },
+        workspace,
+      ).pipe(Effect.provideService(HostProcess.HomeDirectory, workspace));
+    });
+
+    const managed = yield* probeWith("claude-settings-managed", {
+      getSettings: {
+        effective: { env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:2" } },
+        sources: [],
+      },
+    });
+    assert.equal(managed.settingsBaseUrl, "http://127.0.0.1:2");
+    const rejected = yield* probeWith("claude-settings-rejected", {
+      getSettingsError: "Unsupported control request subtype: get_settings",
+    });
+    assert.equal(rejected.settingsBaseUrl, "http://127.0.0.1:1");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

@@ -10,16 +10,23 @@ import * as PlatformConnectionSource from "../platform/source.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 
-export function layerWithOptions(options: RpcSession.RpcSessionOptions) {
-  const resolverLayer = ConnectionResolver.layer.pipe(
-    Layer.provide(RemoteEnvironmentAuthorization.layer),
+export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
+  RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
+    readonly routeOrder?: ConnectionDriver.RouteOrder;
+  };
+
+export function layerWithOptions(options: ConnectionLayerOptions) {
+  const authorizationLayer = RemoteEnvironmentAuthorization.layerWithOptions(
+    options.directWebSocketHeaders === true ? { directWebSocketHeaders: true } : {},
   );
+  const resolverLayer = ConnectionResolver.layer.pipe(Layer.provide(authorizationLayer));
   const layerDriver = ConnectionDriver.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         resolverLayer,
         RpcSession.layer(options),
-        RemoteEnvironmentAuthorization.layer,
+        authorizationLayer,
+        Layer.succeed(ConnectionDriver.ConnectionRouteOrder, options.routeOrder ?? "responsive"),
       ),
     ),
   );
@@ -42,7 +49,13 @@ export function layerWithOptions(options: RpcSession.RpcSessionOptions) {
       );
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),
   );
-  return layerConnectionStartup.pipe(Layer.provideMerge(layerConnectionServices));
+  const layerServerConfigSubscription = Layer.succeed(RpcSession.ServerConfigSubscription, options);
+  return layerConnectionStartup.pipe(
+    Layer.provideMerge(layerConnectionServices),
+    Layer.provideMerge(layerServerConfigSubscription),
+    // Exposed so HTTP loaders share the driver's authorization caches.
+    Layer.provideMerge(authorizationLayer),
+  );
 }
 
 export const layer = layerWithOptions({});

@@ -1,7 +1,16 @@
 import { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+type Route = { key: string; name: string; params?: object };
+
 const state = vi.hoisted(() => ({ shell: null as { id: string } | null }));
+const navigation = vi.hoisted(() => ({ route: undefined as Route | undefined }));
+vi.mock("../../lib/rootNavigation", () => ({
+  rootNavigationRef: {
+    isReady: () => navigation.route !== undefined,
+    getCurrentRoute: () => navigation.route,
+  },
+}));
 vi.mock("../../state/atom-registry", () => ({
   appAtomRegistry: { get: () => state.shell },
 }));
@@ -9,7 +18,7 @@ vi.mock("../../state/threads", () => ({
   environmentThreadShells: { threadShellAtom: () => ({}) },
 }));
 
-import { waitForThreadShell } from "./threadForkNavigation";
+import { waitForThreadShell, watchShownPage } from "./threadForkNavigation";
 
 const ref = {
   environmentId: EnvironmentId.make("environment-1"),
@@ -43,4 +52,21 @@ describe("waitForThreadShell", () => {
     expect(vi.getMockedSystemTime()?.getTime()).toBe(2_000);
     expect(vi.getTimerCount()).toBe(0);
   });
+});
+
+const thread = (key: string, threadId: string): Route => ({
+  key,
+  name: "Thread",
+  params: { environmentId: "env", threadId },
+});
+
+it.each([
+  ["stays on the source chat", thread("detail", "source"), true],
+  ["opens another chat in a new card", thread("pushed", "other"), false],
+  ["picks another chat in the split-view sidebar", thread("detail", "next"), false],
+])("a response fork opens only while the user %s", (_, after, stillShown) => {
+  navigation.route = thread("detail", "source");
+  const stillOnSourcePage = watchShownPage();
+  navigation.route = after;
+  expect(stillOnSourcePage()).toBe(stillShown);
 });

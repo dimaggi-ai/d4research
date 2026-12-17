@@ -21,7 +21,7 @@ import { buildServerProvider } from "@d4research/provider-core/server/snapshotPr
 import { withInstanceIdentity } from "@d4research/provider-core/server/instanceIdentity";
 import type { ProviderTextGeneration } from "@d4research/provider-core/server/textGeneration";
 import { DeepSeekSettings, isLoopbackEndpoint } from "../settings.ts";
-import { DeepSeekAdapterV2Driver } from "./adapter.ts";
+import { DeepSeekAdapterV2Driver, defaultDeepSeekSettings } from "./adapter.ts";
 import { probeDeepSeek } from "./health.ts";
 
 const DRIVER = ProviderDriverKind.make("deepseek");
@@ -54,7 +54,7 @@ export const DeepSeekDriver: ProviderDriver<DeepSeekSettings, DeepSeekDriverEnv>
     hasDefaultInstance: false,
   },
   configSchema: DeepSeekSettings,
-  defaultConfig: DeepSeekAdapterV2Driver.defaultConfig,
+  defaultConfig: defaultDeepSeekSettings,
   create: Effect.fn("DeepSeekDriver.create")(function* (input) {
     const client = yield* HttpClient.HttpClient;
     const continuationIdentity = defaultProviderContinuationIdentity({

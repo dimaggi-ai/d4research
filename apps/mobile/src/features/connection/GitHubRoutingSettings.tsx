@@ -1,4 +1,5 @@
-import { msg, useGT, useMessages } from "gt-react-native";
+import { msg, useGT, useMessages, type Msg } from "gt-react-native";
+import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -18,12 +19,12 @@ import { SettingsSection } from "../settings/components/SettingsSection";
 
 const options: ReadonlyArray<{
   value: PullRequestRoutingPermission;
-  label: string;
+  label: string | Msg;
   description: string;
 }> = [
   {
     value: "off",
-    label: msg("Off", { $context: "pull request routing permission" }),
+    label: msg({ context: "pull request routing permission" })`Off`,
     description: msg("Keep source control requests on this environment."),
   },
   {
@@ -52,7 +53,7 @@ export function GitHubRoutingSettings() {
 
   return (
     <View className="mt-5 gap-3">
-      <SettingsSection title={gt("Pull request routing")}>
+      <SettingsSection title={gt`Pull request routing`}>
         {[...catalog.entries.values()].map((entry) => {
           const environmentId = entry.target.environmentId;
           const selected = pullRequestRoutingPermissionFor(entry, permissions);
@@ -62,9 +63,7 @@ export function GitHubRoutingSettings() {
             <View key={environmentId}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt("{environment} pull request routing", {
-                  environment: entry.target.label,
-                })}
+                accessibilityLabel={gt`${{ environment: entry.target.label }} pull request routing`}
                 accessibilityState={{ expanded: expanded === environmentId }}
                 className="flex-row items-center gap-3 p-4"
                 onPress={() => setExpanded(expanded === environmentId ? null : environmentId)}
@@ -88,39 +87,24 @@ export function GitHubRoutingSettings() {
               </Pressable>
               {expanded === environmentId
                 ? options.map((option) => (
-                    <Pressable
+                    <ListChoiceRow
                       key={option.value}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selected === option.value, disabled }}
+                      label={m(option.label)}
+                      description={m(option.description)}
+                      selected={selected === option.value}
                       disabled={disabled}
-                      className="flex-row items-center gap-4 p-4 disabled:opacity-50"
                       onPress={() => {
                         setSaving(true);
                         void update({ environmentId, permission: option.value }).then((result) => {
                           setSaving(false);
                           if (result._tag === "Failure")
                             Dialog.alert(
-                              gt("Could not save pull request routing permission"),
-                              gt("Try again before leaving this screen."),
+                              gt`Could not save pull request routing permission`,
+                              gt`Try again before leaving this screen.`,
                             );
                         });
                       }}
-                    >
-                      <View className="min-w-0 flex-1 gap-1">
-                        <Text className="text-base text-foreground">{m(option.label)}</Text>
-                        <Text className="text-sm leading-normal text-foreground-muted">
-                          {m(option.description)}
-                        </Text>
-                      </View>
-                      {selected === option.value ? (
-                        <SymbolView
-                          name="checkmark"
-                          size={18}
-                          tintColorClassName="accent-icon"
-                          weight="semibold"
-                        />
-                      ) : null}
-                    </Pressable>
+                    />
                   ))
                 : null}
             </View>
@@ -128,9 +112,7 @@ export function GitHubRoutingSettings() {
         })}
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">
-        {gt(
-          "Choose environments you trust to share PR data and use each other's source control access. Enable both environments. This applies only to this client.",
-        )}
+        {gt`Choose environments you trust to share PR data and use each other's source control access. Enable both environments. This applies only to this client.`}
       </Text>
     </View>
   );

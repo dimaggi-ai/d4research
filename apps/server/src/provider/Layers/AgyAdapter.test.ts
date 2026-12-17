@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off, preferSchemaOverJson:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

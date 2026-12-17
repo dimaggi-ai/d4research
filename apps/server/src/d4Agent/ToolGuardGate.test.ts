@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A real HTTP fixture stands in for tg-proxy.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A real HTTP fixture stands in for tg-proxy.
 import * as NodeHttp from "node:http";
 import { afterEach, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

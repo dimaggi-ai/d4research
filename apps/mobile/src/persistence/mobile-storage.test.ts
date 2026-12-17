@@ -1,54 +1,69 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { vi } from "vite-plus/test";
+import { beforeEach, vi } from "vite-plus/test";
 
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
-vi.mock("expo-secure-store", () => ({
-  deleteItemAsync: vi.fn(),
-  getItemAsync: vi.fn(),
-  setItemAsync: vi.fn(),
-}));
-vi.mock("expo-crypto", () => ({ randomUUID: () => "unexpected-native-id" }));
-vi.mock("../lib/uuid", () => {
-  let sequence = 0;
-  return { uuidv4: () => `installation-${++sequence}` };
+const { values, getItemAsync, setItemAsync, uuidv4 } = vi.hoisted(() => {
+  const values = new Map<string, string>();
+  return {
+    values,
+    getItemAsync: vi.fn(async (key: string) => {
+      const value = values.get(key) ?? null;
+      await Promise.resolve();
+      return value;
+    }),
+    setItemAsync: vi.fn(async (key: string, value: string) => {
+      values.set(key, value);
+    }),
+    uuidv4: vi.fn(),
+  };
 });
 
-import * as MobileStorage from "./mobile-storage";
-import * as MobileSecureStorage from "./mobile-secure-storage";
+vi.mock("expo-secure-store", () => ({ getItemAsync, setItemAsync }));
+vi.mock("expo-crypto", () => ({ randomUUID: uuidv4 }));
 
-describe("mobile installation identity", () => {
-  it.effect("shares the persisted identity across concurrent first-install callers", () =>
+import "../lib/uuid";
+
+import * as MobileSecureStorage from "./mobile-secure-storage";
+import * as MobileStorage from "./mobile-storage";
+
+const deviceIdKey = "t3code.agent-awareness.device-id";
+const makeStorage = MobileStorage.make().pipe(Effect.provide(MobileSecureStorage.layer));
+
+beforeEach(() => {
+  values.clear();
+  getItemAsync.mockClear();
+  setItemAsync.mockClear();
+  uuidv4.mockReset();
+  let generated = 0;
+  uuidv4.mockImplementation(() => `generated-device-${++generated}`);
+});
+
+describe("mobile device identity", () => {
+  it.effect("concurrent first-use callers share one persisted device identity", () =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => import("../lib/uuid"));
-      const values = new Map<string, string>();
-      let writes = 0;
-      const secureStorage = MobileSecureStorage.MobileSecureStorage.of({
-        getItem: (key) => Effect.promise(async () => values.get(key) ?? null),
-        setItem: (key, value) =>
-          Effect.sync(() => {
-            writes += 1;
-            values.set(key, value);
-          }),
-        removeItem: (key) =>
-          Effect.sync(() => {
-            values.delete(key);
-          }),
-      });
-      const storage = yield* MobileStorage.make().pipe(
-        Effect.provideService(MobileSecureStorage.MobileSecureStorage, secureStorage),
-      );
-      const identities = yield* Effect.all(
-        [
-          storage.loadOrCreateAgentAwarenessDeviceId,
-          storage.loadOrCreateAgentAwarenessDeviceId,
-          storage.loadOrCreateAgentAwarenessDeviceId,
-        ],
+      const storage = yield* makeStorage;
+      const deviceIds = yield* Effect.all(
+        [storage.loadOrCreateAgentAwarenessDeviceId, storage.loadOrCreateAgentAwarenessDeviceId],
         { concurrency: "unbounded" },
       );
-      expect(new Set(identities).size).toBe(1);
-      expect(writes).toBe(1);
-      expect(yield* storage.loadAgentAwarenessDeviceId).toBe(identities[0]);
+
+      expect(deviceIds).toEqual(["generated-device-1", "generated-device-1"]);
+      expect(yield* storage.loadAgentAwarenessDeviceId).toBe(deviceIds[0]);
+      expect(values.get(deviceIdKey)).toBe(deviceIds[0]);
+      expect(uuidv4).toHaveBeenCalledTimes(1);
+      expect(setItemAsync).toHaveBeenCalledTimes(1);
+    }),
+  );
+
+  // regression: #18837 serialize initial device identity creation
+  it.effect("reuses an existing device identity without generating or writing", () =>
+    Effect.gen(function* () {
+      values.set(deviceIdKey, "existing-device");
+      const storage = yield* makeStorage;
+
+      expect(yield* storage.loadOrCreateAgentAwarenessDeviceId).toBe("existing-device");
+      expect(uuidv4).not.toHaveBeenCalled();
+      expect(setItemAsync).not.toHaveBeenCalled();
     }),
   );
 });

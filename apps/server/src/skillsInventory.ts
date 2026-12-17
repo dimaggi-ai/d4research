@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 // Discover native and shared skills roots, deduplicating symlink aliases by realpath.
 // Sharing stays inside known roots and never overwrites an existing target.
 import * as NodeOS from "node:os";

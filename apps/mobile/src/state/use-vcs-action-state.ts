@@ -41,37 +41,45 @@ export interface GitActionResultNotification {
 
 const RESULT_DISMISS_MS = 5_000;
 
-const gitActionResultAtom = Atom.make<GitActionResultNotification | null>(null).pipe(
+interface PendingGitActionResult {
+  readonly notification: GitActionResultNotification;
+  readonly timer: ReturnType<typeof setTimeout>;
+}
+
+const gitActionResultsAtom = Atom.make<ReadonlyMap<string, PendingGitActionResult>>(new Map()).pipe(
   Atom.keepAlive,
-  Atom.withLabel("mobile:git-action-result"),
+  Atom.withLabel("mobile:git-action-results"),
 );
-let dismissTimer: ReturnType<typeof setTimeout> | null = null;
 
-function broadcast(result: GitActionResultNotification | null): void {
-  appAtomRegistry.set(gitActionResultAtom, result);
+function gitActionResultKey({ environmentId, threadId }: ScopedThreadRef): string {
+  return JSON.stringify([environmentId, threadId]);
 }
 
-export function showGitActionResult(result: GitActionResultNotification): void {
-  if (dismissTimer) clearTimeout(dismissTimer);
-  broadcast(result);
-  dismissTimer = setTimeout(() => {
-    dismissTimer = null;
-    broadcast(null);
-  }, RESULT_DISMISS_MS);
+export function showGitActionResult({
+  threadRef,
+  ...notification
+}: GitActionResultNotification & { readonly threadRef: ScopedThreadRef }): void {
+  const key = gitActionResultKey(threadRef);
+  const results = new Map(appAtomRegistry.get(gitActionResultsAtom));
+  const previous = results.get(key);
+  if (previous !== undefined) clearTimeout(previous.timer);
+  results.set(key, {
+    notification,
+    timer: setTimeout(() => dismissGitActionResult(threadRef), RESULT_DISMISS_MS),
+  });
+  appAtomRegistry.set(gitActionResultsAtom, results);
 }
 
-export function dismissGitActionResult(): void {
-  if (dismissTimer) clearTimeout(dismissTimer);
-  dismissTimer = null;
-  broadcast(null);
-}
-
-export function useGitActionResultNotification(): {
-  readonly result: GitActionResultNotification | null;
-  readonly dismiss: () => void;
-} {
-  const result = useAtomValue(gitActionResultAtom);
-  return { result, dismiss: dismissGitActionResult };
+export function dismissGitActionResult(threadRef: ScopedThreadRef | null): void {
+  if (threadRef === null) return;
+  const key = gitActionResultKey(threadRef);
+  const results = appAtomRegistry.get(gitActionResultsAtom);
+  const entry = results.get(key);
+  if (entry === undefined) return;
+  clearTimeout(entry.timer);
+  const next = new Map(results);
+  next.delete(key);
+  appAtomRegistry.set(gitActionResultsAtom, next);
 }
 
 export type GitActionProgressPhase = "idle" | "running" | "success" | "error";
@@ -93,10 +101,10 @@ function formatElapsedSeconds(ms: number | null, resolve: MessageResolver): stri
   if (ms === null) return null;
   const elapsed = Math.max(0, Math.floor((Date.now() - ms) / 1000));
   if (elapsed < 2) return null;
-  return resolve(msg("Running for {elapsed}s", { elapsed: String(elapsed) }));
+  return resolve(msg`Running for ${{ elapsed: String(elapsed) }}s`);
 }
 
-/** Progress in the thread's own folder, or in the repository the thread last acted on. */
+/** Checkout progress and the selected thread's own Git result. */
 export function useGitActionProgress(
   target: VcsActionTarget,
   threadRef: ScopedThreadRef | null,
@@ -115,7 +123,10 @@ export function useGitActionProgress(
     cwd: repositoryCwd,
   });
   const actionState = repositoryState.isRunning ? repositoryState : threadFolderState;
-  const { result } = useGitActionResultNotification();
+  const resultKey = threadRef === null ? null : gitActionResultKey(threadRef);
+  const result = useAtomValue(gitActionResultsAtom, (results) =>
+    resultKey === null ? undefined : results.get(resultKey)?.notification,
+  );
   const resolve = useMessages();
 
   const [, forceUpdate] = useState(0);

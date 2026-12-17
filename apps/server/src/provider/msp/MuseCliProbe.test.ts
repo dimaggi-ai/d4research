@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 /** Opt-in authenticated CLI probe: T3_MUSE_MSP_PROBE=1 vp test run MuseCliProbe.
  * Scratch workspaces keep real CLI session logs outside the repository. */
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -89,12 +89,9 @@ describe.runIf(process.env.T3_MUSE_MSP_PROBE === "1")("Muse CLI probe", () => {
             input: "Reply with exactly the word PONG and nothing else.",
           });
           assert.equal(sent.turnId[14], "7");
-          const completed = yield* Effect.gen(function* () {
-            while (true) {
-              const event = yield* Queue.take(queue);
-              if (event.type === "turn.completed") return event;
-            }
-          });
+          let event = yield* Queue.take(queue);
+          while (event.type !== "turn.completed") event = yield* Queue.take(queue);
+          const completed = event;
           assert.equal(
             completed.payload.state,
             "completed",

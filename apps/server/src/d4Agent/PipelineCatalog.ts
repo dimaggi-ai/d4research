@@ -14,7 +14,7 @@ export type PipelineDefinition = ResearchScenario & {
 };
 export class PipelineCatalogError extends Schema.TaggedError<PipelineCatalogError>()(
   "PipelineCatalogError",
-  { reason: Schema.Literals(["settings", "missing"]) },
+  { reason: Schema.Literals(["settings", "missing"]), cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 export class PipelineCatalog extends Context.Service<
@@ -34,7 +34,7 @@ const make = Effect.gen(function* () {
   const service = yield* ServerSettingsService;
   const list = Effect.fn("PipelineCatalog.list")(function* (kind?: PipelineKind) {
     const settings = yield* service.getSettings.pipe(
-      Effect.mapError(() => new PipelineCatalogError({ reason: "settings" })),
+      Effect.mapError((cause) => new PipelineCatalogError({ reason: "settings", cause })),
     );
     const kinds: ReadonlyArray<PipelineKind> = kind ? [kind] : ["dev", "research"];
     return kinds.flatMap((entry) =>

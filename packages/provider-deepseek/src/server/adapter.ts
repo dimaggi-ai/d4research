@@ -45,30 +45,29 @@ export type DeepSeekAdapterV2DriverEnv =
 const unsupported = (detail: string) =>
   Effect.fail(new Adapter.ProviderAdapterProtocolError({ driver: DRIVER, detail }));
 
+export const defaultDeepSeekSettings = (): DeepSeekSettings => ({
+  enabled: false,
+  endpoint: DEFAULT_DEEPSEEK_ENDPOINT,
+  model: DEFAULT_DEEPSEEK_MODEL,
+  contextWindowTokens: 32768,
+  requestTimeoutMs: 120000,
+  smartRouting: false,
+  taskMode: "text",
+  fallbackInstanceId: "",
+  fallbackModel: "",
+});
+
 export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
   DeepSeekSettings,
   DeepSeekAdapterV2DriverEnv
 > = {
-  driverKind: DRIVER,
-  configSchema: DeepSeekSettings,
-  defaultConfig: () => ({
-    enabled: false,
-    endpoint: DEFAULT_DEEPSEEK_ENDPOINT,
-    model: DEFAULT_DEEPSEEK_MODEL,
-    contextWindowTokens: 32768,
-    requestTimeoutMs: 120000,
-    smartRouting: false,
-    taskMode: "text",
-    fallbackInstanceId: "",
-    fallbackModel: "",
-  }),
   create: Effect.fn("DeepSeekAdapter.create")(function* ({ instanceId, enabled, config }) {
     const client = yield* HttpClient.HttpClient;
     const journal = yield* makeNiaJournal((yield* ProviderHost.ProviderHost).paths.stateDir);
     const mcpSessions = Option.getOrUndefined(
       yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions),
     );
-    return Adapter.ProviderAdapterV2.of({
+    return Adapter.ProviderAdapter.of({
       instanceId,
       driver: DRIVER,
       getCapabilities: Effect.fn("DeepSeekAdapter.getCapabilities")(function () {
@@ -90,7 +89,7 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
           : undefined;
         const scope = yield* Effect.scope;
         const queue = yield* Effect.acquireRelease(
-          Queue.unbounded<Adapter.ProviderAdapterV2Event>(),
+          Queue.unbounded<Adapter.ProviderAdapterEvent>(),
           Queue.shutdown,
         );
         const niaHistory = new Map<ProviderThreadId, ReadonlyArray<NiaMessage>>();
@@ -100,9 +99,8 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
         const contexts = new Map<ProviderThreadId, string>();
         const active = new Map<TurnId, Fiber.Fiber<void>>();
         const threads = new Map<ProviderThreadId, OrchestrationV2ProviderThread>();
-        const turns = new Map<ProviderThreadId, OrchestrationV2ProviderTurn[]>();
         const messages = new Map<ProviderThreadId, OrchestrationV2ConversationMessage[]>();
-        const emit = (event: Adapter.ProviderAdapterV2Event) =>
+        const emit = (event: Adapter.ProviderAdapterEvent) =>
           Queue.offer(queue, event).pipe(Effect.asVoid);
         const now = yield* DateTime.now;
         const providerSession = {
@@ -180,7 +178,6 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
               niaHistory.delete(thread.id);
               derivedNiaHistory.delete(thread.id);
               contexts.delete(thread.id);
-              turns.delete(thread.id);
               messages.delete(thread.id);
             }
             threads.set(thread.id, thread);
@@ -245,12 +242,13 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
               // Only a missing journal reads as absent; anything else must not be overwritten.
               const journaled = yield* journal.read(input.providerThread.id).pipe(
                 Effect.mapError(
-                  () =>
+                  (cause) =>
                     new Adapter.ProviderAdapterTurnStartError({
                       driver: DRIVER,
                       threadId: input.threadId,
                       providerThreadId: input.providerThread.id,
                       runId: input.runId,
+                      cause,
                     }),
                 ),
               );
@@ -330,12 +328,13 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
             if (isNia) {
               yield* persistNiaHistory().pipe(
                 Effect.mapError(
-                  () =>
+                  (cause) =>
                     new Adapter.ProviderAdapterTurnStartError({
                       driver: DRIVER,
                       threadId: input.threadId,
                       providerThreadId: input.providerThread.id,
                       runId: input.runId,
+                      cause,
                     }),
                 ),
               );
@@ -471,10 +470,6 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
               }
               if (isNia) yield* persistNiaHistory().pipe(Effect.ignore);
               turn = { ...turn, status, completedAt };
-              turns.set(input.providerThread.id, [
-                ...(turns.get(input.providerThread.id) ?? []),
-                turn,
-              ]);
               yield* emit({
                 type: "provider_turn.updated",
                 driver: DRIVER,
@@ -654,13 +649,12 @@ export const DeepSeekAdapterV2Driver: ProviderAdapterDriver<
           readThreadSnapshot: ({ providerThread }) =>
             Effect.succeed({
               providerThread: threads.get(providerThread.id) ?? providerThread,
-              providerTurns: turns.get(providerThread.id) ?? [],
               messages: messages.get(providerThread.id) ?? [],
               runtimeRequests: [],
             }),
           rollbackThread: () => unsupported("Local DeepSeek does not support rollback"),
           forkThread: () => unsupported("Local DeepSeek does not support thread forks"),
-        } satisfies Adapter.ProviderAdapterV2SessionRuntime;
+        } satisfies Adapter.ProviderAdapterSessionRuntime;
       }),
     });
   }),

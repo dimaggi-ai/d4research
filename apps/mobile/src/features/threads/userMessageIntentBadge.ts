@@ -1,7 +1,7 @@
 import type { OrchestrationV2UserMessageInputIntent } from "@d4research/contracts";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export interface UserMessageIntentBadgePresentation {
   readonly label: string;
@@ -13,7 +13,7 @@ export interface UserMessageIntentBadgePresentation {
 export function resolveUserMessageIntentBadge(
   intent: OrchestrationV2UserMessageInputIntent | undefined,
   unread = false,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): UserMessageIntentBadgePresentation | null {
   if (unread && (intent === "steer" || intent === "promoted_queued_to_steer")) {
     return {
@@ -41,7 +41,7 @@ export function resolveUserMessageIntentBadge(
       };
     case "steer":
       return {
-        label: resolve(msg("Steer", { $context: "badge, message sent into the running turn" })),
+        label: resolve(msg({ context: "badge, message sent into the running turn" })`Steer`),
         accessibilityLabel: resolve(msg("Steered the active turn")),
         explanation: resolve(
           msg("This message was intended to steer the agent while its turn was still running."),

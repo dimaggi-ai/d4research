@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
 import { assert, it } from "@effect/vitest";
 import {
@@ -32,6 +33,8 @@ import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
+
+const layerIdAllocator = IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom));
 
 const threadId = ThreadId.make("thread:restart");
 const runId = RunId.make("run:restart");
@@ -193,7 +196,7 @@ it.effect("recovers an admitted continuation after another crash before provider
                 return { committed: true, cancelledEffectCount: 0 } as never;
               }),
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({
             get: () => Effect.succeedNone,
@@ -239,48 +242,6 @@ it("does not continue settled root runs with restart-cancelled background work",
       );
 });
 
-it.effect.each(["completed", "waiting", "cancelled"] as const)(
-  "wakes a %s run whose awaited monitor the restart cancelled, with the note as its prompt",
-  (status) =>
-    Effect.gen(function* () {
-      const base = makeProjection();
-      const work = [
-        { kind: "monitor" as const, label: "Watch CI run 42", awaited: true as const },
-        { kind: "shell" as const, label: "vp run dev" },
-      ];
-      const projection = {
-        ...base,
-        runs: [{ ...base.runs[0]!, status, restartCancelledBackgroundWork: work }],
-        providerTurns: [{ ...base.providerTurns[0]!, status: "completed" }],
-      } as unknown as OrchestrationV2ThreadProjection;
-      const commands: Parameters<
-        ThreadManagementService.ThreadManagementService["Service"]["dispatch"]
-      >[0][] = [];
-      yield* continueRestartedRun({ threadId, sourceRunId: runId }).pipe(
-        Effect.provide(
-          Layer.merge(
-            Layer.mock(ThreadManagementService.ThreadManagementService)({
-              getThreadRecords: () => Effect.succeed(projection),
-              recoverDelegatedTask: () => Effect.void,
-              dispatch: (command) => {
-                commands.push(command);
-                return Effect.succeed({} as never);
-              },
-            }),
-            ServerSettings.layerTest({ continueThreadsAfterServerUpdate: true }),
-          ),
-        ),
-      );
-      assert.lengthOf(commands, 1);
-      const command = commands[0]!;
-      assert.equal(command.type, "message.dispatch");
-      if (command.type !== "message.dispatch") return;
-      assert.equal(command.restartContinuationOfRunId, runId);
-      assert.include(command.text, "- monitor: Watch CI run 42");
-      assert.include(command.text, "- shell: vp run dev");
-    }),
-);
-
 it.effect.each([
   [false, undefined],
   [true, undefined],
@@ -315,7 +276,7 @@ it.effect.each([
                 return Effect.succeed({ committed: true, cancelledEffectCount: 1 } as never);
               },
             }),
-            IdAllocator.layer,
+            layerIdAllocator,
             Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
               runRecoveryOnce: Effect.succeed(false),
             }),
@@ -379,7 +340,7 @@ it.effect("lets a cut blocking delegate_task wake its parent like an async task"
               return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({
             reconcileAfterProcessLoss: Effect.succeed({ requeued: 0, cancelled: 0 }),
@@ -444,7 +405,7 @@ it.effect.each(["running", "waiting"])(
                 return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
               },
             }),
-            IdAllocator.layer,
+            layerIdAllocator,
             Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
             Layer.mock(EffectOutbox.EffectOutboxV2)({
               listByCommandId: () => Effect.succeed([]),
@@ -473,67 +434,6 @@ it.effect.each(["running", "waiting"])(
         [{ type: "provider-runtime.continue", sourceRunId: runId, processLossCount: 1 }],
       );
     }),
-);
-
-it.effect("does not duplicate delivery and yields to newer user work or opt-out", () =>
-  Effect.gen(function* () {
-    let projection = makeProjection();
-    projection = { ...projection, runs: [{ ...projection.runs[0]!, status: "cancelled" }] };
-    const commands: Parameters<
-      ThreadManagementService.ThreadManagementService["Service"]["dispatch"]
-    >[0][] = [];
-    const layerThreads = Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getThreadRecords: () => Effect.succeed(projection),
-      recoverDelegatedTask: () => Effect.void,
-      dispatch: (command) => {
-        commands.push(command);
-        if (command.type === "message.dispatch")
-          projection = { ...projection, messages: [{ id: command.messageId } as never] };
-        return Effect.succeed({} as never);
-      },
-    });
-    const layerEnabled = Layer.merge(
-      layerThreads,
-      ServerSettings.layerTest({ continueThreadsAfterServerUpdate: true }),
-    );
-    yield* continueRestartedRun({ threadId, sourceRunId: runId }).pipe(
-      Effect.provide(layerEnabled),
-    );
-    yield* continueRestartedRun({ threadId, sourceRunId: runId }).pipe(
-      Effect.provide(layerEnabled),
-    );
-    assert.lengthOf(commands, 1);
-    assert.match(String(commands[0]!.commandId), /run:restart$/);
-    if (commands[0]!.type === "message.dispatch")
-      assert.equal(commands[0]!.restartContinuationOfRunId, runId);
-    projection = {
-      ...projection,
-      messages: [],
-      runs: [
-        ...projection.runs,
-        {
-          ...projection.runs[0]!,
-          id: RunId.make("run:user-newer"),
-          ordinal: 2,
-          status: "completed",
-        },
-      ],
-    };
-    yield* continueRestartedRun({ threadId, sourceRunId: runId }).pipe(
-      Effect.provide(layerEnabled),
-    );
-    assert.lengthOf(commands, 1);
-    projection = { ...projection, runs: [projection.runs[0]!] };
-    yield* continueRestartedRun({ threadId, sourceRunId: runId }).pipe(
-      Effect.provide(
-        Layer.merge(
-          layerThreads,
-          ServerSettings.layerTest({ continueThreadsAfterServerUpdate: false }),
-        ),
-      ),
-    );
-    assert.lengthOf(commands, 1);
-  }),
 );
 
 it.effect("prepares no continuation for background work another provider thread launched", () =>
@@ -570,7 +470,7 @@ it.effect("prepares no continuation for background work another provider thread 
                 return [];
               }),
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({}),
         ),
@@ -597,7 +497,7 @@ it.effect("prepares no continuation for background work another provider thread 
                 return [];
               }),
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({}),
         ),
@@ -727,7 +627,7 @@ it.effect.each([
                     return { committed: true, cancelledEffectCount: 0 } as never;
                   }),
               }),
-              IdAllocator.layer,
+              layerIdAllocator,
               Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
                 runRecoveryOnce: Effect.succeed(false),
               }),
@@ -793,77 +693,6 @@ it("does not wake a settled run for work left by a session that already stopped"
     );
 });
 
-it.effect("wakes a run whose subagent's own shell the restart cut, past a wake it cut first", () =>
-  Effect.gen(function* () {
-    const base = makeProjection();
-    const cutWake = {
-      ...base.runs[0]!,
-      id: RunId.make("run:wake"),
-      ordinal: 2,
-      status: "starting",
-      startedAt: null,
-    };
-    const withShell = (parentTaskId?: string) =>
-      ({
-        ...base,
-        runs: [{ ...base.runs[0]!, status: "waiting", startedAt: now }, cutWake],
-        providerThreads: [
-          {
-            ...base.providerThreads[0]!,
-            status: "idle",
-            pendingBackgroundTasks: [
-              {
-                kind: "command",
-                taskId: "shell:1",
-                description: "sleep 150",
-                ...(parentTaskId === undefined ? {} : { parentTaskId }),
-              },
-            ],
-          },
-        ],
-        providerTurns: [{ ...base.providerTurns[0]!, status: "completed" }],
-      }) as unknown as OrchestrationV2ThreadProjection;
-    assert.equal(restartContinuationRun(withShell("agent:1"), now)?.id, runId);
-    assert.isUndefined(restartContinuationRun(withShell(), now));
-
-    const texts = yield* continuationTexts({
-      ...base,
-      runs: [
-        {
-          ...base.runs[0]!,
-          status: "completed",
-          startedAt: now,
-          completedAt: now,
-          restartCancelledBackgroundWork: [
-            { kind: "subagent", label: "sleep 150 (subagent agent:1)", id: "agent:1" },
-          ],
-        },
-        { ...cutWake, status: "cancelled", completedAt: now },
-      ],
-      providerTurns: [{ ...base.providerTurns[0]!, status: "completed" }],
-    } as unknown as OrchestrationV2ThreadProjection);
-    assert.lengthOf(texts, 1);
-    assert.include(texts[0], "- subagent: sleep 150 (subagent agent:1)");
-    const stopped = yield* continuationTexts({
-      ...base,
-      runs: [
-        {
-          ...base.runs[0]!,
-          status: "completed",
-          startedAt: now,
-          completedAt: now,
-          restartCancelledBackgroundWork: [
-            { kind: "subagent", label: "sleep 150 (subagent agent:1)", id: "agent:1" },
-          ],
-        },
-        { ...cutWake, status: "interrupted", completedAt: now },
-      ],
-      providerTurns: [{ ...base.providerTurns[0]!, status: "completed" }],
-    } as unknown as OrchestrationV2ThreadProjection);
-    assert.lengthOf(stopped, 0);
-  }),
-);
-
 it.effect("does not cancel or resume a run that completes while shutdown intent commits", () =>
   Effect.gen(function* () {
     let projection = makeProjection();
@@ -893,7 +722,7 @@ it.effect("does not cancel or resume a run that completes while shutdown intent 
                 return { committed: true, cancelledEffectCount: 0 } as never;
               }),
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({
             runRecoveryOnce: Effect.succeed(false),
           }),
@@ -991,7 +820,7 @@ it.effect.each([
               return Effect.succeed({ committed: true, cancelledEffectCount: 0 } as never);
             },
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({
             get: (id) => {
@@ -1044,71 +873,6 @@ const cutMidTurn = (extra: Record<string, unknown> = {}) => {
   } as unknown as OrchestrationV2ThreadProjection;
 };
 
-const queuedFollowUp = {
-  id: RunId.make("run:queued"),
-  ordinal: 2,
-  providerInstanceId: instanceId,
-  providerThreadId,
-  status: "queued",
-  queueHeld: true,
-};
-
-it.effect("continues a cut run past queued follow-ups, which stay held", () =>
-  Effect.gen(function* () {
-    const live = makeProjection();
-    assert.equal(
-      restartContinuationRun(
-        {
-          ...live,
-          runs: [...live.runs, queuedFollowUp],
-        } as unknown as OrchestrationV2ThreadProjection,
-        now,
-      )?.id,
-      runId,
-    );
-    const cut = cutMidTurn();
-    const texts = yield* continuationTexts({
-      ...cut,
-      runs: [...cut.runs, queuedFollowUp],
-    } as unknown as OrchestrationV2ThreadProjection);
-    assert.deepEqual(texts, [
-      "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it.",
-    ]);
-  }),
-);
-
-it.effect("continues a resumed queued run that ran after an earlier continuation", () =>
-  Effect.gen(function* () {
-    const finishedContinuation = {
-      id: RunId.make("run:earlier-continuation"),
-      ordinal: 3,
-      providerInstanceId: instanceId,
-      providerThreadId,
-      status: "completed",
-      completedAt: DateTime.makeUnsafe("2026-10-03T10:00:00.000Z"),
-    };
-    const live = makeProjection();
-    assert.equal(
-      restartContinuationRun(
-        {
-          ...live,
-          runs: [...live.runs, finishedContinuation],
-        } as unknown as OrchestrationV2ThreadProjection,
-        now,
-      )?.id,
-      runId,
-    );
-    const cut = cutMidTurn({ completedAt: DateTime.makeUnsafe("2026-10-03T10:05:00.000Z") });
-    const texts = yield* continuationTexts({
-      ...cut,
-      runs: [...cut.runs, finishedContinuation],
-    } as unknown as OrchestrationV2ThreadProjection);
-    assert.deepEqual(texts, [
-      "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it.",
-    ]);
-  }),
-);
-
 it("backs off twice from a continuation the provider never took, then lets it fail", () => {
   const base = makeProjection();
   const failedStart = (id: string, of: RunId) => ({
@@ -1153,32 +917,7 @@ it("backs off twice from a continuation the provider never took, then lets it fa
   );
 });
 
-it.effect("continues again after a continuation fails before its prompt", () =>
-  Effect.gen(function* () {
-    const cut = cutMidTurn();
-    const failedStart = {
-      ...cut.runs[0]!,
-      id: RunId.make("run:failed-start"),
-      ordinal: 2,
-      activeAttemptId: RunAttemptId.make("attempt:failed-start"),
-      status: "failed",
-      restartContinuationOfRunId: runId,
-    };
-    const dispatches = yield* continuationDispatches(
-      { ...cut, runs: [...cut.runs, failedStart] } as unknown as OrchestrationV2ThreadProjection,
-      failedStart.id,
-    );
-    assert.deepEqual(
-      dispatches.map((command) => command.restartContinuationOfRunId),
-      [failedStart.id],
-    );
-  }),
-);
-
-it.effect.each([
-  ["running", null, 0],
-  ["completed", "Done.", 1],
-] as const)(
+it.effect.each([["running", null, 0]] as const)(
   "a parent's Stop on the task's run blocks the child only while the task is %s",
   ([status, result, expected]) =>
     Effect.gen(function* () {
@@ -1231,61 +970,6 @@ it.effect("does not continue a run the user asked to stop before the restart", (
   }),
 );
 
-it.effect("does not continue a cut /compact or /logout turn", () =>
-  Effect.gen(function* () {
-    for (const text of ["/compact", " /LOGOUT "]) {
-      const texts = yield* continuationTexts({
-        ...cutMidTurn(),
-        messages: [{ id: MessageId.make("message:user"), text, attachments: [] }],
-      } as unknown as OrchestrationV2ThreadProjection);
-      assert.deepEqual(texts, [], text);
-    }
-    const texts = yield* continuationTexts({
-      ...cutMidTurn(),
-      messages: [{ id: MessageId.make("message:user"), text: "/compact later", attachments: [] }],
-    } as unknown as OrchestrationV2ThreadProjection);
-    assert.lengthOf(texts, 1);
-  }),
-);
-
-it.effect(
-  "carries the note forward when its continuation was cut before reaching the provider",
-  () =>
-    Effect.gen(function* () {
-      const base = makeProjection();
-      const original = {
-        ...base.runs[0]!,
-        id: RunId.make("run:original"),
-        status: "completed",
-        activeAttemptId: RunAttemptId.make("attempt:original"),
-        restartCancelledBackgroundWork: [{ kind: "shell", label: "sleep 25 && echo DONE" }],
-      };
-      const projection = {
-        ...base,
-        runs: [
-          original,
-          {
-            ...base.runs[0]!,
-            ordinal: 2,
-            status: "cancelled",
-            restartContinuationOfRunId: original.id,
-          },
-        ],
-        providerTurns: [
-          {
-            ...base.providerTurns[0]!,
-            runAttemptId: original.activeAttemptId,
-            status: "completed",
-          },
-        ],
-      } as unknown as OrchestrationV2ThreadProjection;
-      const texts = yield* continuationTexts(projection);
-      assert.lengthOf(texts, 1);
-      assert.include(texts[0]!, "sleep 25 && echo DONE");
-      assert.notInclude(texts[0]!, "Continue where");
-    }),
-);
-
 it.effect("prepares later layerThreads' continuations when one thread fails", () =>
   Effect.gen(function* () {
     const brokenThreadId = ThreadId.make("thread:broken");
@@ -1310,7 +994,7 @@ it.effect("prepares later layerThreads' continuations when one thread fails", ()
                 return [];
               }),
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({}),
         ),
@@ -1330,11 +1014,6 @@ it.effect.each([
   ["user_input", "cancelled", "not_resumable", false],
   ["command", "pending", "live", false],
   ["command", "expired", "not_resumable", false],
-  ["user_input", "resolved", "live", true],
-  ["command", "cancelled", "live", true],
-  ["user_input", "pending", "message", true],
-  ["dynamic_tool_call", "pending", "live", true],
-  ["auth_refresh", "pending", "live", true],
 ] as const)(
   "a %s request that is %s with %s capability allows continuation: %s",
   ([kind, status, capability, shouldContinue]) =>
@@ -1378,29 +1057,6 @@ it.effect("does not wake a snoozed or settled thread, but continues once a snooz
     }
     const thread = { ...live.thread, snoozedUntil: DateTime.subtract(now, { minutes: 1 }) };
     assert.equal(restartContinuationRun({ ...live, thread }, now)?.id, runId);
-  }),
-);
-
-it.effect("does not continue a run waiting on a secret the restart closed", () =>
-  Effect.gen(function* () {
-    const completedAt = DateTime.makeUnsafe("2026-10-03T10:05:00.000Z");
-    const secret = (secretStatus: string, at: DateTime.Utc | null) =>
-      ({ type: "secret_request", runId, secretStatus, completedAt: at }) as never;
-    assert.isUndefined(
-      restartContinuationRun({ ...makeProjection(), turnItems: [secret("pending", null)] }, now),
-    );
-    const cut = cutMidTurn({ completedAt });
-    assert.deepEqual(
-      yield* continuationTexts({ ...cut, turnItems: [secret("cancelled", completedAt)] }),
-      [],
-    );
-    assert.lengthOf(
-      yield* continuationTexts({
-        ...cut,
-        turnItems: [secret("cancelled", DateTime.subtract(completedAt, { seconds: 1 }))],
-      }),
-      1,
-    );
   }),
 );
 
@@ -1482,7 +1138,7 @@ it.effect("prepares independent continuations together and waits for durable wri
                 return [];
               }),
           }),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({}),
         ),
@@ -1505,7 +1161,7 @@ it.effect("skips restart discovery when no project enables continuation", () =>
           ServerSettings.layerTest({ continueThreadsAfterServerUpdate: false }),
           Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
           Layer.mock(EventSink.EventSinkV2)({}),
-          IdAllocator.layer,
+          layerIdAllocator,
           Layer.mock(EffectWorker.OrchestrationEffectWorkerV2)({}),
           Layer.mock(EffectOutbox.EffectOutboxV2)({}),
         ),

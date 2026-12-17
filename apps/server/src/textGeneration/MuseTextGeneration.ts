@@ -1,6 +1,6 @@
 import { TranscriptionPostProcessingOutput } from "@d4research/provider-core/server/textGenerationOperations";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodePath from "node:path";
 import { Deferred, Effect, FileSystem, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";

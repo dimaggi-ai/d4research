@@ -17,6 +17,7 @@ vi.mock("expo", () => ({
 }));
 vi.mock("react-native", () => ({ View: "div" }));
 vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: () => null }));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({ AppActivityIndicator: () => null }));
 
 describe("resolveNativeReviewDiffView", () => {
   beforeEach(() => {

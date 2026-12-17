@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeFS from "node:fs";
 import * as NodeReadline from "node:readline";
+import { withoutSessionContext } from "../testkit/sessionContext.ts";
 
 interface ReplayEntry {
   readonly type: "emit_inbound" | "expect_outbound" | "runtime_exit";
@@ -73,7 +74,9 @@ function resumedCursor(): number {
 let cursor = resumedCursor();
 let stopped = false;
 let nextAgentRequestId = 1;
-const pendingClientRequestIds = new Map<string, string | number>();
+// Several requests of one method can be open at once (a prompt steer is a second
+// session/prompt while the first runs), so responses pair first-in-first-out per method.
+const pendingClientRequestIds = new Map<string, Array<string | number>>();
 const pendingAgentRequestMethods = new Map<string, string>();
 
 // The test reads status while this agent may still be running; rename makes each
@@ -108,18 +111,19 @@ function stableStringify(value: unknown): string {
 }
 
 function expandExpectedString(value: string): string {
-  return value.replaceAll("<workspace>", replayWorkspace);
+  return value.replaceAll("<workspace>", () => replayWorkspace);
 }
 
 function matchesExpected(expected: unknown, actual: unknown): boolean {
   if (expected === "<any>") return true;
   if (typeof expected === "string" && typeof actual === "string") {
+    const text = withoutSessionContext(actual);
     const expanded = expandExpectedString(expected);
-    if (!expanded.includes("<any>")) return expanded === actual;
+    if (!expanded.includes("<any>")) return expanded === text;
     const parts = expanded.split("<any>");
     let offset = 0;
     for (const part of parts) {
-      const index = actual.indexOf(part, offset);
+      const index = text.indexOf(part, offset);
       if (index === -1) return false;
       offset = index + part.length;
     }
@@ -167,7 +171,10 @@ function send(message: JsonRpcMessage): void {
 }
 
 function pendingClientRequestId(method: string): string | number | undefined {
-  return pendingClientRequestIds.get(method);
+  const ids = pendingClientRequestIds.get(method);
+  const id = ids?.shift();
+  if (ids !== undefined && ids.length === 0) pendingClientRequestIds.delete(method);
+  return id;
 }
 
 function logicalIncoming(message: JsonRpcMessage): LogicalFrame | undefined {
@@ -228,7 +235,6 @@ function inboundMessage(recorded: LogicalFrame): JsonRpcMessage | undefined {
         stopWithFailure(`No pending client request for ${frame.method}`, frame);
         return undefined;
       }
-      pendingClientRequestIds.delete(frame.method);
       return {
         jsonrpc: "2.0",
         id,
@@ -275,6 +281,21 @@ function flushInbound(): void {
   messages.forEach(send);
 }
 
+// Recordings made before the adapter sent a separate runtime instructions part lack it.
+function withoutUnrecordedRuntimeInstructions(
+  expected: unknown,
+  actual: LogicalFrame,
+): LogicalFrame {
+  const expectedPrompt = (expected as { params?: { prompt?: unknown } }).params?.prompt;
+  const params = actual.params as { prompt?: unknown } | undefined;
+  if (!Array.isArray(expectedPrompt) || !Array.isArray(params?.prompt)) return actual;
+  if (params.prompt.length !== expectedPrompt.length + 1) return actual;
+  const last = params.prompt.at(-1) as { type?: unknown; text?: unknown };
+  if (last.type !== "text" || typeof last.text !== "string") return actual;
+  if (!last.text.startsWith("<runtime_info>")) return actual;
+  return { ...actual, params: { ...params, prompt: params.prompt.slice(0, -1) } };
+}
+
 function handleMessage(message: JsonRpcMessage): void {
   if (stopped) return;
   const actual = logicalIncoming(message);
@@ -283,7 +304,10 @@ function handleMessage(message: JsonRpcMessage): void {
     return;
   }
   const entry = transcript.entries[cursor];
-  if (entry?.type !== "expect_outbound" || !matchesExpected(entry.frame, actual)) {
+  if (
+    entry?.type !== "expect_outbound" ||
+    !matchesExpected(entry.frame, withoutUnrecordedRuntimeInstructions(entry.frame, actual))
+  ) {
     stopWithFailure("Unexpected outbound ACP frame", actual);
     if (actual.kind === "request" && message.id !== undefined && message.id !== null) {
       send({
@@ -295,7 +319,9 @@ function handleMessage(message: JsonRpcMessage): void {
     return;
   }
   if (actual.kind === "request" && message.id !== undefined && message.id !== null) {
-    pendingClientRequestIds.set(actual.method, message.id);
+    const pending = pendingClientRequestIds.get(actual.method) ?? [];
+    pending.push(message.id);
+    pendingClientRequestIds.set(actual.method, pending);
   } else if (actual.kind === "response" && message.id !== undefined && message.id !== null) {
     pendingAgentRequestMethods.delete(String(message.id));
   }

@@ -1,4 +1,5 @@
 import { splitThreadSearchText } from "@d4research/shared/threadSearch";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@d4research/shared/textDirection";
 import type { EnvironmentThreadSearchMatch } from "@d4research/client-runtime/state/thread-search";
 import { useGT } from "gt-react-native";
 
@@ -40,9 +41,10 @@ export function ThreadSearchMatchExcerpt(props: {
         )}
       >
         {isUser
-          ? gt("You:", { $context: "label before a search snippet the user wrote" })
-          : gt("Agent:", { $context: "label before a search snippet the agent wrote" })}{" "}
+          ? gt({ context: "label before a search snippet the user wrote" })`You:`
+          : gt({ context: "label before a search snippet the agent wrote" })`Agent:`}{" "}
       </Text>
+      {textDirectionIsolate(props.match.snippet)}
       {parts.map((part) => (
         <Text
           className={cn(
@@ -63,6 +65,7 @@ export function ThreadSearchMatchExcerpt(props: {
           {part.text}
         </Text>
       ))}
+      {POP_DIRECTIONAL_ISOLATE}
     </Text>
   );
 }

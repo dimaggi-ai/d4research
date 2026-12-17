@@ -10,6 +10,17 @@ Common reasons:
 - run Claude through a router such as Claude Code Router
 - use external providers exposed through a Claude-compatible workflow
 
+## Set up Claude Code
+
+Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in
+**Settings > Providers**. d4research installs Claude Code with Anthropic's installer if it is
+missing, then starts Claude Code's own sign-in.
+
+- Sign-in happens at claude.ai in your browser. d4research never asks for your Claude password.
+- **Another device**: claude.ai shows a code after you sign in. Paste it into d4research.
+- **Sign-in method**: Choose **Claude subscription** or **Anthropic Console**.
+- You can still run `claude auth login` yourself. See [provider setup](./install.md#providers).
+
 ## I Only Use One Claude Account
 
 Use the default provider.
@@ -37,7 +48,7 @@ When you set this field, d4research points Claude Code at that directory with th
 `CLAUDE_CONFIG_DIR` environment variable. It does not change `HOME`, so your system keychain and
 the rest of your environment stay as they are.
 
-## Reduce Context Usage
+## Compact long conversations
 
 In Settings, open your Claude provider and set **Auto-compact after** to a token count between
 `100000` and `1000000`. For example, `300000` compacts the conversation into a summary once it
@@ -52,7 +63,7 @@ Claude Code's verbose mode can stay enabled when you use Claude for text generat
 thread titles, branch names, commit messages, and pull request descriptions. On a remote connection,
 d4research uses the Claude configuration on the connected server.
 
-On web and desktop, when you return to an older Claude thread with a large context, T3 Code
+On web and desktop, when you return to an older Claude thread with a large context, d4research
 offers to compact the conversation before you continue. You can also select **Compact context**
 from the context meter. On every client, you can enter `/compact` in the message composer, and
 Claude can show its own resume prompt when you continue an old session.
@@ -70,16 +81,25 @@ from it summarizes first. The cache lasts about an hour on a Claude
 subscription and 5 minutes with an API key, Bedrock, or Vertex. See [commands and skills](./composer.md#commands-and-skills) for using
 composer commands.
 
-In **Settings → Providers → Advanced**, **Compact idle threads** controls when this happens:
+**Compact idle threads** in **Settings → Providers → Advanced** controls this for threads
+over 200,000 tokens. Each Claude provider's settings can override it:
 
 - **When you return** shows the **Compact** chip described above.
 - **Before the cache expires (beta)** tries to compact an idle thread shortly before its
   prompt cache expires, while the history is still cached.
-  The compaction appears in the thread as a `/compact` turn sent by T3 Code.
+  The compaction appears in the thread as a `/compact` turn sent by d4research.
   If the window is missed, such as when you enable this mode after the cache has
   expired or the server restarts before compaction runs, it falls back to
   **When you return**. Switch the chip to **Keep** to keep the full history for that message.
-- With **Never**, T3 Code skips idle compaction and Claude's resume prompt. **Auto-compact after** still applies, and you can still compact by hand.
+- With **Never**, d4research skips idle compaction and Claude's resume prompt. **Auto-compact after** still applies, and you can still compact by hand.
+- A scheduled task that continues the same thread sends `/compact` right after its run when its
+  next run comes after the cache expires. **Never** turns this off.
+
+**Background compaction** in **Settings > Labs** lets d4research prepare a summary on a copy of
+the conversation. Each summary
+[counts toward Claude usage](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled),
+even if you never use it. Set `"precomputeCompactionEnabled": false` in Claude's settings to skip
+background summaries while keeping automatic and manual compaction.
 
 ## Where Claude Skills Are Loaded
 
@@ -98,12 +118,28 @@ Claude starts the others through its Skill tool, which refuses skills marked
 
 ## Steering
 
+If Claude hasn't read your message and a shell command or subagent has been running for three
+seconds, d4research asks Claude to move that work to the background. Claude can then read your
+message while the work continues. Other tools may need to finish first.
+
 A steer waits until Claude finishes the tool calls it is running, then Claude reads it
 in the same turn. The message shows as unread until then. If Claude drops it before
 reading it, the message is sent as the next turn, after any messages queued before it.
 If Claude exits or the server restarts first, the message waits in the queue in that
 same place until you resume it. If you press Stop, d4research shows a notice with the text
 of any steer Claude had not read.
+
+## Usage limits
+
+If your Claude subscription runs out of usage mid-turn, the thread shows which
+limit was reached and the remaining wait when Claude provides a reset time.
+Claude Code holds the turn until that window reopens, so it can keep showing as
+working. Wait for the reset, or stop the turn and continue later.
+
+## Auto mode
+
+Auto mode uses Claude Code's native auto mode. It is unavailable when `disableAutoMode` is set in
+Claude's managed, user, or project settings. See [permission modes](./permission-modes.md).
 
 ## I Want Work And Personal Claude Accounts
 
@@ -289,16 +325,25 @@ so d4research doesn't ask about them. Signing in needs permission to manage prov
 
 ## Claude in Chrome
 
-Claude threads can use the Claude in Chrome extension, which works in your own
-Chrome with its sign-ins. d4research sessions load it only when asked: add `--chrome`
-to **Launch arguments** in the Claude instance's settings in **Settings > Providers**.
-It applies to sessions that start after you save. Set up the extension as you would
-for Claude Code first; see Claude Code's [Chrome guide](https://code.claude.com/docs/en/chrome).
+When the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) is installed in a
+common Chrome, Edge, Brave, or other Chromium browser profile on the machine that runs Claude, new
+Claude sessions start with Claude in Chrome on. Ask Claude to use your browser when a task needs
+your signed-in sites. Claude still uses d4research's own browser for normal preview work.
 
-The instance must be signed in with `/login` on a direct Anthropic plan. Instances
-that use an API key or a `claude setup-token` token don't get it, even with
-`--chrome`, and neither do third-party providers such as Amazon Bedrock. Claude Code
-doesn't support it in WSL.
+- You need a direct Anthropic `/login` plan. The extension must be on and signed in to the same
+  Claude account. Claude Code keeps Chrome off for API keys, `setup-token`, Bedrock/Vertex, WSL,
+  and organizations that block it. The first connection can ask you to restart your browser.
+- d4research looks for the extension only on the machine that runs Claude. Claude Code picks the
+  browser it connects to.
+- If d4research does not find your browser profile, add `--chrome` to **Launch arguments**.
+- To turn it off, add `--no-chrome` to **Launch arguments**. You can also set
+  `CLAUDE_CODE_ENABLE_CFC=0` in the instance's **Environment → Variables** or in your user or
+  managed Claude settings. Or turn off **Enabled by default** in Claude Code's `/chrome` menu.
+- Turning off **Settings → Browser → Agent browser access** only stops d4research from turning it
+  on automatically. Your explicit Claude in Chrome settings still apply. Project settings cannot
+  turn it on.
+- Claude acts on sites under your normal Claude permissions. Your permission mode and rules decide
+  when it asks first.
 
 ## I Want Different Claude Settings, Not A Different Account
 

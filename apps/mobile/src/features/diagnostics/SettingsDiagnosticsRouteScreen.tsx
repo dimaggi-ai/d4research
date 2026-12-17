@@ -73,7 +73,7 @@ export function SettingsDiagnosticsRouteScreen() {
   };
 
   return (
-    <SettingsScreen title={gt("Diagnostics")}>
+    <SettingsScreen title={gt`Diagnostics`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -81,7 +81,7 @@ export function SettingsDiagnosticsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
-        <SettingsSection title={gt("Startup crashes")}>
+        <SettingsSection title={gt`Startup crashes`}>
           {state.status === "loading" ? (
             <View className="items-center gap-3 px-6 py-8">
               <AppActivityIndicator />
@@ -92,14 +92,14 @@ export function SettingsDiagnosticsRouteScreen() {
           ) : state.status === "unavailable" ? (
             <EmptyState
               icon="exclamationmark.triangle"
-              title={gt("Crash log unavailable")}
-              detail={gt("Startup crash records are unavailable in this build.")}
+              title={gt`Crash log unavailable`}
+              detail={gt`Startup crash records are unavailable in this build.`}
             />
           ) : records.length === 0 ? (
             <EmptyState
               icon="checkmark.circle"
-              title={gt("No startup crashes")}
-              detail={gt("No startup crashes recorded in the last 7 days.")}
+              title={gt`No startup crashes`}
+              detail={gt`No startup crashes recorded in the last 7 days.`}
             />
           ) : (
             records.map((record, index) => (
@@ -109,10 +109,10 @@ export function SettingsDiagnosticsRouteScreen() {
         </SettingsSection>
 
         <View className="gap-3">
-          <SettingsSection title={gt("Actions")}>
+          <SettingsSection title={gt`Actions`}>
             <SettingsActionRow
               icon={copied ? "checkmark" : "doc.on.doc"}
-              label={copied ? gt("Copied") : gt("Copy crash report")}
+              label={copied ? gt`Copied` : gt`Copy crash report`}
               disabled={state.status !== "ready"}
               onPress={() => void copyReport()}
             />

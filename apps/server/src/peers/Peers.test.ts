@@ -1,5 +1,5 @@
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
-// @effect-diagnostics nodeBuiltinImport:off - modes, symlinks and random bytes need node:fs.
+// oxlint-disable effecttsgo/node-builtin-import -- modes, symlinks and random bytes need node:fs.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -67,9 +67,9 @@ const makeFolders = Effect.acquireRelease(
       there: NodePath.join(root, "there"),
       outside: NodePath.join(root, "outside"),
     };
-    await Promise.all(
-      [folders.here, folders.there, folders.outside].map((folder) => NodeFSP.mkdir(folder)),
-    );
+    for (const folder of [folders.here, folders.there, folders.outside]) {
+      await NodeFSP.mkdir(folder);
+    }
     projectFolders = [folders.here, folders.there];
     return folders;
   }),

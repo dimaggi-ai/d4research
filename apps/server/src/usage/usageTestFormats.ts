@@ -1,7 +1,7 @@
 import type { UsageProviderKind } from "@d4research/contracts";
 import type { TranscriptUsageFormat } from "@d4research/provider-core/server/usage";
 import { piUsageFormat } from "@d4research/provider-pi/server/usage";
-import { grokUsageFormat } from "@d4research/provider-grok/server/usage";
+import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 import { museUsageFormat } from "@d4research/provider-muse/server/usage";
 
 import { claudeUsageFormat } from "../provider/Drivers/claudeUsage.ts";

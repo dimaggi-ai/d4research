@@ -13,15 +13,19 @@ import { PendingUserInputCard } from "../threads/PendingUserInputCard";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { useSharedValue, useDerivedValue } from "react-native-reanimated";
 import * as DateTime from "effect/DateTime";
+import { mSource } from "gt-react-native";
 import * as Option from "effect/Option";
-import { deriveThreadCheckpointSummaries } from "@d4research/client-runtime/state/thread-checkpoints";
+import { threadErrorText } from "@d4research/client-runtime/state/threads";
 import {
   deriveThreadActivityRun,
   deriveThreadRuntime,
   deriveRunlessWorkStartedAt,
 } from "@d4research/client-runtime/state/thread-execution";
 import { resolveThreadWorkingStartedAt } from "@d4research/client-runtime/state/models";
-import { buildThreadFeed, createThreadFeedCache } from "../../lib/threadActivity";
+import {
+  buildThreadFeed,
+  createThreadFeedCache,
+} from "../../../../../packages/client-runtime/src/work-log/threadFeed";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { AsyncResult } from "effect/reactivity";
@@ -87,11 +91,9 @@ import {
 } from "../../components/ComposerToolbar";
 import { ComposerSurface, useComposerSurfaceShape } from "../threads/ThreadComposer";
 import {
-  ComposerDictationCancelAction,
-  ComposerDictationPrimaryAction,
-  ComposerDictationStartAction,
-  ComposerDictationStatus,
-  ComposerDictationToolbar,
+  ComposerDictationButton,
+  ComposerDictationError,
+  ComposerDictationLevelPill,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -289,11 +291,11 @@ export function D4AgentChat({
     },
     onChangeSelection: setSelection,
   });
-  const voicePresentation = resolveVoiceComposerPresentation(
-    voiceInput.state,
-    voiceInput.elapsedSeconds,
-  );
-  const showsDictation = voicePresentation.statusLabel !== null;
+  const voicePresentation = resolveVoiceComposerPresentation(voiceInput.state);
+  const showsDictationLevel =
+    voiceInput.state.phase === "recording" ||
+    voiceInput.state.phase === "transcribing" ||
+    voiceInput.state.phase === "post-processing";
   const taskGroups = groupByProvider(buildModelOptions(config, taskSelection, undefined, null));
   // Text-only providers cannot enforce Nia's tool allowlist, so they are not offered for chat.
   const chatGroups = groupByProvider(
@@ -454,16 +456,16 @@ export function D4AgentChat({
                 onPress={() => setPicker("task")}
               />
             </ComposerToolbarScroller>
-            {showsDictation ? null : (
-              <ComposerDictationStartAction
-                size={usesLargeControls ? "large" : "regular"}
-                state={voiceInput.state}
-                isAvailable={voiceInput.isAvailable}
-                disabled={!enabled || !allowed || sending}
-                onStart={voiceInput.start}
-                onCancel={voiceInput.cancel}
-              />
-            )}
+            <ComposerDictationButton
+              size={usesLargeControls ? "large" : "regular"}
+              state={voiceInput.state}
+              statusLabel={voicePresentation.statusLabel}
+              isAvailable={voiceInput.isAvailable}
+              disabled={!enabled || !allowed || sending}
+              onStart={voiceInput.start}
+              onStop={voiceInput.stop}
+              onCancel={voiceInput.cancel}
+            />
             <ComposerActionButton
               size={usesLargeControls ? "large" : "regular"}
               accessibilityLabel={sending ? "Sending" : "Send"}
@@ -480,32 +482,15 @@ export function D4AgentChat({
               variant="primary"
             />
           </ComposerToolbarRow>
-          {showsDictation ? (
-            <ComposerDictationToolbar showsDictation>
-              <View className="h-11 flex-row items-center px-2">
-                <ComposerDictationCancelAction
-                  size={usesLargeControls ? "large" : "regular"}
-                  presentation={voicePresentation}
-                  onCancel={voiceInput.cancel}
-                />
-                <ComposerDictationStatus
-                  audioLevels={voiceInput.audioLevels}
-                  elapsedSeconds={voiceInput.elapsedSeconds}
-                  phase={voiceInput.state.phase}
-                  presentation={voicePresentation}
-                />
-                <ComposerDictationPrimaryAction
-                  size={usesLargeControls ? "large" : "regular"}
-                  state={voiceInput.state}
-                  presentation={voicePresentation}
-                  isAvailable={voiceInput.isAvailable}
-                  disabled={!enabled || !allowed || sending}
-                  onStart={voiceInput.start}
-                  onConfirm={voiceInput.stop}
-                  onCancel={voiceInput.cancel}
-                />
-              </View>
-            </ComposerDictationToolbar>
+          {showsDictationLevel ? (
+            <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
+          ) : null}
+          {voiceInput.state.phase === "error" ? (
+            <ComposerDictationError
+              error={voiceInput.state.error}
+              code={voiceInput.state.errorCode}
+              onDismiss={voiceInput.cancel}
+            />
           ) : null}
         </ComposerSurface>
         {moved ? (
@@ -628,7 +613,6 @@ function NiaThreadFeed({
     {
       attempts: projection?.attempts,
       nodes: projection?.nodes,
-      checkpointSummaries: projection ? deriveThreadCheckpointSummaries(projection) : [],
       cache,
     },
   );
@@ -661,7 +645,10 @@ function NiaThreadFeed({
         onEditPendingMessage={null}
         contentPresentation={projectThreadContentPresentation({
           hasDetail: projection !== null,
-          detailError: Option.getOrNull(detail.error),
+          detailError: Option.match(detail.error, {
+            onNone: () => null,
+            onSome: (error) => threadErrorText(error, mSource),
+          }),
           detailDeleted: detail.status === "deleted",
           connectionState: connection?.connectionState ?? "available",
         })}
@@ -676,11 +663,20 @@ function NiaThreadFeed({
         contentInsetEndAdjustment={contentInsetEndAdjustment}
         keyboardOffset={0}
         historyControls={
-          detail.history.hasMoreHistory || detail.history.error !== null
+          detail.history.hasMoreHistory ||
+          detail.history.error !== null ||
+          (detail.history.gaps ?? []).length > 0
             ? {
                 hasMoreHistory: detail.history.hasMoreHistory,
                 loading: detail.history.loading,
-                error: detail.history.error,
+                error:
+                  detail.history.error === null
+                    ? null
+                    : threadErrorText(detail.history.error, mSource),
+                gaps: detail.history.gaps ?? [],
+                hasDeferredTurnWork: false,
+                onLoadGap: (gapSeamItemId: string) =>
+                  loadEarlierHistory({ environmentId, input: { threadId, gapSeamItemId } }),
                 onLoadEarlier: () => {
                   void loadEarlierHistory({ environmentId, input: { threadId } });
                 },
@@ -721,6 +717,7 @@ function NiaThreadRequests({
     <View className="gap-3 px-4">
       {requests.activePendingApproval ? (
         <PendingApprovalCard
+          environmentId={environmentId}
           canOperateThread={canOperateThread}
           approval={requests.activePendingApproval}
           respondingApprovalId={requests.respondingApprovalId}

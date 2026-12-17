@@ -162,6 +162,7 @@ export const layer = Layer.effect(
               projectId: string;
             }>`SELECT thread_id AS threadId, project_id AS projectId FROM orchestration_v2_projection_threads
               WHERE thread_id IN ${sql.value.in(updates.map((update) => update.threadId))}`.pipe(
+              // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
               Effect.mapError(() => new D4AgentError({ reason: "context" })),
             );
             const visible = new Set(
@@ -188,7 +189,10 @@ export const layer = Layer.effect(
             SELECT json_extract(payload_json, '$.text') AS text FROM orchestration_v2_projection_messages
             WHERE thread_id = ${threadId} AND role = 'system' AND message_id LIKE 'd4-cto:%'
             ORDER BY created_at DESC LIMIT 3
-          `.pipe(Effect.mapError(() => new D4AgentError({ reason: "storage" })))
+          `.pipe(
+                  // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
+                  Effect.mapError(() => new D4AgentError({ reason: "storage" })),
+                )
               : [];
           const current = yield* store.get;
           if (

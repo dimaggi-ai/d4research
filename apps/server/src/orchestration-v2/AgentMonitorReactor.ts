@@ -1,4 +1,3 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import {
   AgentMonitorError,
   AgentMonitorReport,
@@ -273,7 +272,10 @@ export const make = Effect.gen(function* () {
       ),
     );
     return reports.filter((update) => update.report !== null);
-  }).pipe(Effect.mapError(() => new AgentMonitorError({})));
+  }).pipe(
+    Effect.tapError((cause) => Effect.logWarning("Agent monitor storage failed", cause)),
+    Effect.mapError(() => new AgentMonitorError({})),
+  );
 
   const rootFor = (row: Metadata, byId: Map<string, Metadata>): string | null => {
     const seen = new Set<string>();
@@ -595,6 +597,7 @@ export const make = Effect.gen(function* () {
     lastClock = now;
   }).pipe(
     sweepLock.withPermits(1),
+    Effect.tapError((cause) => Effect.logWarning("Agent monitor storage failed", cause)),
     Effect.mapError(() => new AgentMonitorError({})),
   );
 
@@ -644,7 +647,10 @@ export const make = Effect.gen(function* () {
           return { claimed: inserted.length === 1 };
         }),
       );
-    }).pipe(Effect.mapError(() => new AgentMonitorError({}))),
+    }).pipe(
+      Effect.tapError((cause) => Effect.logWarning("Agent monitor storage failed", cause)),
+      Effect.mapError(() => new AgentMonitorError({})),
+    ),
   );
   const releaseAttention = Effect.fn("AgentMonitorReactor.releaseAttention")(
     (input: {
@@ -654,6 +660,7 @@ export const make = Effect.gen(function* () {
     }) =>
       sql`DELETE FROM agent_monitor_device_claims WHERE thread_id=${input.threadId} AND report_key=${input.reportKey} AND client_id=${input.clientId}`.pipe(
         Effect.asVoid,
+        Effect.tapError((cause) => Effect.logWarning("Agent monitor storage failed", cause)),
         Effect.mapError(() => new AgentMonitorError({})),
       ),
   );

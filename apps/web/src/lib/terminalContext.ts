@@ -1,8 +1,10 @@
 import type { ThreadId } from "@d4research/contracts";
+import { msg } from "gt-react";
 import {
   formatComposerContextReference,
   toKindScopedComposerContextId,
 } from "@d4research/shared/composerContextReferences";
+import type { MessageResolver } from "~/i18n/messages";
 import { extractTrailingElementContexts, type ParsedElementContextEntry } from "./elementContext";
 
 export interface TerminalContextSelection {
@@ -86,6 +88,31 @@ export function formatTerminalContextLabel(selection: {
   lineEnd: number;
 }): string {
   return `${selection.terminalLabel} ${formatTerminalContextRange(selection)}`;
+}
+
+export function terminalContextDisplayLabel(
+  {
+    terminalLabel,
+    lineStart,
+    lineEnd,
+  }: Pick<TerminalContextSelection, "terminalLabel" | "lineStart" | "lineEnd">,
+  resolve: MessageResolver,
+): string {
+  return lineStart === lineEnd
+    ? resolve(msg`${{ terminalLabel }} line ${{ lineStart }}`)
+    : resolve(msg`${{ terminalLabel }} lines ${{ lineStart }}-${{ lineEnd }}`);
+}
+
+export function terminalContextDisplayLabels(
+  contexts: ReadonlyArray<TerminalContextReferenceSource>,
+  resolve: MessageResolver,
+): ReadonlyMap<string, string> {
+  return new Map(
+    contexts.map((context) => [
+      toKindScopedComposerContextId("terminal", context.id),
+      terminalContextDisplayLabel(context, resolve),
+    ]),
+  );
 }
 
 export function migrateLegacyTerminalContextPlaceholders(

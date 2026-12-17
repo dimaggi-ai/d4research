@@ -1,11 +1,17 @@
 import {
+  applyServerProviderCheckStamps,
+  applyUsageLimitSourceCheckStamps,
   EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
+  serverProviderCheckStamps,
   UsageLimitSourceId,
+  usageLimitSourceCheckStamps,
   type ServerProvider,
+  type UsageLimitSourceSnapshot,
 } from "@d4research/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { mSource } from "gt-react-native";
 import {
   buildSubscriptionUsageSnapshot,
   createWidgetRefresher,
@@ -109,9 +115,9 @@ describe("subscription widget snapshots", () => {
       totalWindows: 1,
       windows: [{ remaining: 60 }],
     });
-    expect(subscriptionUsageTimeline(snapshot, now + 15 * 60_000)[0]?.props.providers).toEqual([
-      expect.objectContaining({ name, totalWindows: 0, windows: [] }),
-    ]);
+    expect(
+      subscriptionUsageTimeline(snapshot, now + 15 * 60_000, mSource)[0]?.props.providers,
+    ).toEqual([expect.objectContaining({ name, totalWindows: 0, windows: [] })]);
   });
   it("keeps an enabled provider visible before its first usage read", () => {
     const snapshot = buildSubscriptionUsageSnapshot(
@@ -274,10 +280,10 @@ describe("subscription widget snapshots", () => {
   });
   it("schedules a reset boundary without inventing a zero quota", () => {
     const snapshot = buildSubscriptionUsageSnapshot(presentations(), deepLink);
-    const timeline = subscriptionUsageTimeline(snapshot, now);
+    const timeline = subscriptionUsageTimeline(snapshot, now, mSource);
     expect(timeline.map((entry) => entry.date.getTime())).toEqual([now, now + 10 * 60_000]);
     expect(timeline[1]?.props.providers[0]?.windows).toEqual([]);
-    expect(subscriptionUsageTimeline(snapshot, now + 60 * 60_000)).toHaveLength(1);
+    expect(subscriptionUsageTimeline(snapshot, now + 60 * 60_000, mSource)).toHaveLength(1);
   });
   it("expires providers independently without inventing a refill", () => {
     const snapshot = buildSubscriptionUsageSnapshot(
@@ -291,7 +297,7 @@ describe("subscription widget snapshots", () => {
       ]),
       deepLink,
     );
-    const timeline = subscriptionUsageTimeline(snapshot, now);
+    const timeline = subscriptionUsageTimeline(snapshot, now, mSource);
     expect(timeline.map((entry) => entry.date.getTime())).toEqual([
       now,
       now + 10 * 60_000,
@@ -310,7 +316,7 @@ describe("subscription widget snapshots", () => {
     );
     expect(snapshot.checkedAt).toBe(0);
     expect(snapshot.providers[0]).toMatchObject({ expiresAt: 0, windows: [] });
-    expect(subscriptionUsageTimeline(snapshot, now)).toHaveLength(1);
+    expect(subscriptionUsageTimeline(snapshot, now, mSource)).toHaveLength(1);
     expect(JSON.stringify(snapshot)).not.toContain("null");
   });
   it("uses the freshest copy of an account across environments before pooling", () => {
@@ -331,6 +337,102 @@ describe("subscription widget snapshots", () => {
     const snapshot = buildSubscriptionUsageSnapshot(input, deepLink);
     expect(snapshot.providers[0]?.detail).toBe("Subscription remaining");
     expect(snapshot.providers[0]?.windows[0]?.remaining).toBe(20);
+  });
+
+  it("extends widget expiry after unchanged polls via check-stamp deltas without resending catalogs", () => {
+    const farReset = "2026-09-05T18:00:00.000Z";
+    const models = Array.from({ length: 20 }, (_, index) => ({
+      slug: `model-${index}`,
+      name: `Model ${index}`,
+      isCustom: false,
+      capabilities: null,
+    }));
+    const initialProvider = provider({
+      models,
+      usageLimits: { checkedAt, windows: [{ ...window, resetsAt: farReset }] },
+    });
+    const initialHub: UsageLimitSourceSnapshot = {
+      id: UsageLimitSourceId.make("hub"),
+      kind: "cliproxy",
+      label: "Team Hub",
+      checkedAt,
+      accounts: [
+        {
+          id: "claude-acc",
+          driver: ProviderDriverKind.make("claudeAgent"),
+          email: "claude@example.com",
+          models: ["claude-sonnet"],
+          usageLimits: { checkedAt, windows: [{ ...window, resetsAt: farReset }] },
+        },
+      ],
+    };
+
+    const makePresentations = (
+      providers: ReadonlyArray<ServerProvider>,
+      usageLimitSources: ReadonlyArray<UsageLimitSourceSnapshot>,
+    ) =>
+      new Map([
+        [
+          EnvironmentId.make("env"),
+          {
+            entry: { target: { label: "Remote" } },
+            serverConfig: { providers, usageLimitSources },
+          },
+        ],
+      ]);
+
+    const before = buildSubscriptionUsageSnapshot(
+      makePresentations([initialProvider], [initialHub]),
+      deepLink,
+    );
+    expect(before.checkedAt).toBe(now);
+    expect(before.providers.map((entry) => entry.expiresAt)).toEqual([
+      now + 15 * 60_000,
+      now + 15 * 60_000,
+    ]);
+
+    const tenMinutesLater = "2026-09-05T12:10:00.000Z";
+    const tenMinutesLaterMs = Date.parse(tenMinutesLater);
+    const providerStamps = serverProviderCheckStamps(
+      [initialProvider],
+      [
+        {
+          ...initialProvider,
+          checkedAt: tenMinutesLater,
+          usageLimits: { ...initialProvider.usageLimits!, checkedAt: tenMinutesLater },
+        },
+      ],
+    );
+    const sourceStamps = usageLimitSourceCheckStamps(
+      [initialHub],
+      [
+        {
+          ...initialHub,
+          checkedAt: tenMinutesLater,
+          accounts: [
+            {
+              ...initialHub.accounts[0]!,
+              usageLimits: { ...initialHub.accounts[0]!.usageLimits, checkedAt: tenMinutesLater },
+            },
+          ],
+        },
+      ],
+    );
+
+    const updatedProviders = applyServerProviderCheckStamps([initialProvider], providerStamps);
+    const updatedSources = applyUsageLimitSourceCheckStamps([initialHub], sourceStamps);
+    expect(updatedProviders[0]?.models).toBe(models);
+    expect(updatedSources[0]?.accounts[0]?.models).toBe(initialHub.accounts[0]?.models);
+
+    const after = buildSubscriptionUsageSnapshot(
+      makePresentations(updatedProviders, updatedSources),
+      deepLink,
+    );
+    expect(after.checkedAt).toBe(tenMinutesLaterMs);
+    expect(after.providers.map((entry) => entry.expiresAt)).toEqual([
+      tenMinutesLaterMs + 15 * 60_000,
+      tenMinutesLaterMs + 15 * 60_000,
+    ]);
   });
 });
 

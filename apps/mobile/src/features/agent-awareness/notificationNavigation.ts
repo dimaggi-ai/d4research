@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
 import { useLinkTo } from "@react-navigation/native";
 
+import { whenRootNavigationReady } from "../../lib/rootNavigation";
+import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
 import { setAndroidThreadOnScreen } from "./androidNotifications";
 import { foregroundNotificationBehavior } from "./foregroundNotificationBehavior";
 import { routeAgentNotificationResponseOnce, threadDeepLinkOnScreen } from "./notificationPayload";
@@ -30,24 +32,44 @@ export function useAgentNotificationNavigation(pathname: string): void {
   }, []);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Route native notification responses and remove the listener when the navigator unmounts.
-  useEffect(() => {
-    const handleResponse = (response: Notifications.NotificationResponse): void => {
-      routeAgentNotificationResponseOnce({
-        handledResponseIds: handledResponseIds.current,
-        response,
-        navigate: linkTo,
+  useEffect(
+    () => installAgentNotificationResponseRouting(linkTo, handledResponseIds.current),
+    [linkTo],
+  );
+}
+
+/**
+ * Routes notification taps, including the cold-start tap, through `navigate`
+ * and then consumes the Android launch intent once root navigation is ready.
+ */
+export function installAgentNotificationResponseRouting(
+  navigate: (href: string) => void,
+  handledResponseIds: Set<string> = new Set(),
+): () => void {
+  let disposed = false;
+  const handleResponse = (response: Notifications.NotificationResponse): void => {
+    routeAgentNotificationResponseOnce({ handledResponseIds, response, navigate });
+  };
+
+  const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
+  void consumeLastAgentNotificationResponse({
+    getLastResponse: () => Notifications.getLastNotificationResponseAsync(),
+    clearLastResponse: async () => {
+      await Notifications.clearLastNotificationResponseAsync();
+      if (disposed) return;
+      // Wait for root navigation readiness so Android's ReactContext has an attached currentActivity.
+      whenRootNavigationReady(() => {
+        if (disposed) return;
+        void consumeAndroidLaunchIntent("notification").catch((error: unknown) => {
+          console.warn("[notifications] failed to consume launch notification intent", error);
+        });
       });
-    };
+    },
+    handleResponse,
+  });
 
-    const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
-    void consumeLastAgentNotificationResponse({
-      getLastResponse: () => Notifications.getLastNotificationResponseAsync(),
-      clearLastResponse: () => Notifications.clearLastNotificationResponseAsync(),
-      handleResponse,
-    });
-
-    return () => {
-      subscription.remove();
-    };
-  }, [linkTo]);
+  return () => {
+    disposed = true;
+    subscription.remove();
+  };
 }

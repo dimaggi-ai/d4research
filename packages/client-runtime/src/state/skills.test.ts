@@ -147,12 +147,9 @@ describe("fetchEnvironmentSkillsInventory", () => {
       "https://remote.example.test/api/memory/handoff",
     ];
     return Effect.gen(function* () {
-      const authorizations = [];
-      for (const url of urls) {
-        authorizations.push(
-          yield* preparedEnvironmentFetchAuthorization(dpopPrepared, "POST", url),
-        );
-      }
+      const authorizations = yield* Effect.forEach(urls, (url) =>
+        preparedEnvironmentFetchAuthorization(dpopPrepared, "POST", url),
+      );
       expect(authorizations).toEqual([
         {
           headers: { authorization: "DPoP relay-token", dpop: "signed-proof-1" },

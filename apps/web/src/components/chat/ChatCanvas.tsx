@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
-import { ChatCanvasContext } from "./ChatCanvasContext";
+import { ChatCanvasContext, ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout, type ChatCanvasPreview } from "./chatCanvasLayout";
 import type { PreviewMiniPlayerObstacles } from "../preview/previewMiniPlayerLayout";
 import { observeResize } from "../../lib/observeResize";
@@ -24,14 +24,16 @@ function panelWidthTransitions(element: HTMLElement) {
 function measureTransitionWidths(element: HTMLElement, transitions: CSSTransition[]) {
   if (transitions.length === 0) return null;
   const times = transitions.map((animation) => animation.currentTime);
-  // Opposite panel transitions can reach their widest points at different times.
-  for (const animation of transitions) {
-    const end = Number(animation.effect?.getComputedTiming().endTime ?? 0);
+  const endTimes = transitions.map((animation) =>
+    Number(animation.effect?.getComputedTiming().endTime ?? 0),
+  );
+  // Opposite panel transitions can reach their narrowest points at different times.
+  transitions.forEach((animation, index) => {
     animation.currentTime = 0;
     const startWidth = element.clientWidth;
-    animation.currentTime = end;
+    animation.currentTime = endTimes[index] ?? 0;
     if (startWidth < element.clientWidth) animation.currentTime = 0;
-  }
+  });
   const narrowestWidth = element.clientWidth;
   transitions.forEach((animation, index) => {
     animation.currentTime = times[index] ?? null;
@@ -50,6 +52,7 @@ export function ChatCanvas({
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const widthProbeRef = useRef<HTMLDivElement | null>(null);
+  const htmlPreviewWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
   const [preview, setPreview] = useState<ChatCanvasPreview | null>(null);
   const [detailsCard, setDetailsCard] = useState<PreviewMiniPlayerObstacles["detailsCard"]>(null);
@@ -68,6 +71,7 @@ export function ChatCanvas({
     height: 0,
     padding: 48,
     maxChatWidth: 768,
+    maxHtmlPreviewWidth: 768,
     minChatWidth: 640,
     composerHeight: 0,
     timelineGutter: 0,
@@ -79,7 +83,6 @@ export function ChatCanvas({
     setPreview((current) =>
       current?.key === next.key &&
       current.width === next.width &&
-      current.lastInteraction === next.lastInteraction &&
       current.position?.x === next.position?.x &&
       current.position?.y === next.position?.y &&
       current.source.width === next.source.width &&
@@ -94,7 +97,8 @@ export function ChatCanvas({
   useLayoutEffect(() => {
     const element = elementRef.current;
     const probe = widthProbeRef.current;
-    if (!element || !probe) return;
+    const htmlPreviewProbe = htmlPreviewWidthProbeRef.current;
+    if (!element || !probe || !htmlPreviewProbe) return;
     const findBar =
       detailsCardTopInset > 0 ? element.querySelector<HTMLElement>("[data-thread-find-bar]") : null;
     let disposed = false;
@@ -137,6 +141,7 @@ export function ChatCanvas({
         height: element.clientHeight,
         padding: Number.parseFloat(styles.paddingLeft),
         maxChatWidth: Number.parseFloat(styles.width),
+        maxHtmlPreviewWidth: Number.parseFloat(getComputedStyle(htmlPreviewProbe).width),
         minChatWidth: Number.parseFloat(styles.minWidth),
         composerHeight: composerOverlayElement?.getBoundingClientRect().height ?? 0,
         timelineGutter: timelineElement
@@ -152,7 +157,7 @@ export function ChatCanvas({
       );
     };
     measure();
-    const observed: Element[] = [element, probe];
+    const observed: Element[] = [element, probe, htmlPreviewProbe];
     if (findBar) observed.push(findBar);
     if (composerOverlayElement) observed.push(composerOverlayElement);
     if (timelineElement) observed.push(timelineElement);
@@ -189,6 +194,20 @@ export function ChatCanvas({
     detailsCardTopInset: findBar?.bottom ?? 0,
   };
   const { layout } = context;
+  const frame = layout.overlapsChat ? layout.frame : null;
+  // A floating preview over the lower half of the chat covers the timeline's last rows.
+  const previewEndInset =
+    !frame || frame.y + frame.height / 2 < container.height / 2
+      ? null
+      : Math.ceil(container.height - frame.y);
+  const timelineContext = { previewEndInset, registerTimeline };
+  const htmlPreviewLane =
+    layout.htmlPreview.width > layout.chat.width
+      ? {
+          "--html-preview-lane-offset": `${layout.htmlPreview.left - layout.chat.left}px`,
+          "--html-preview-lane-width": `${layout.htmlPreview.width}px`,
+        }
+      : null;
   return (
     <ChatCanvasContext value={context}>
       <div
@@ -202,6 +221,7 @@ export function ChatCanvas({
             "--chat-timeline-gutter": `${measurements.timelineGutter}px`,
             "--chat-lane-inset-start": `${layout.chat.insetStart}px`,
             "--chat-lane-inset-end": `${layout.chat.insetEnd}px`,
+            ...htmlPreviewLane,
           } as CSSProperties
         }
       >
@@ -210,7 +230,12 @@ export function ChatCanvas({
           aria-hidden
           className="pointer-events-none invisible absolute h-0 w-(--chat-content-max-width) min-w-[40rem] box-content ps-3 sm:ps-12"
         />
-        {children}
+        <div
+          ref={htmlPreviewWidthProbeRef}
+          aria-hidden
+          className="pointer-events-none invisible absolute h-0 w-(--html-preview-max-width)"
+        />
+        <ChatCanvasTimelineContext value={timelineContext}>{children}</ChatCanvasTimelineContext>
       </div>
     </ChatCanvasContext>
   );

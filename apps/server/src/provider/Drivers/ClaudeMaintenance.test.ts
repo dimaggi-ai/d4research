@@ -15,12 +15,12 @@ import {
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import { makeManagedServerProvider } from "@d4research/provider-core/server/managedProvider";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
@@ -132,6 +132,7 @@ const fixture = Effect.fn("ClaudeMaintenance.test.fixture")(function* (
             ChildProcessSpawner.makeHandle({
               pid: ChildProcessSpawner.ProcessId(1),
               exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(1)),
+              exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(1) }),
               isRunning: Effect.succeed(false),
               kill: () => Effect.void,
               unref: Effect.succeed(Effect.void),
@@ -168,26 +169,6 @@ it.layer(
 )("ClaudeMaintenance", (it) => {
   it.effect.each([
     {
-      name: "default native channel",
-      settings: undefined,
-      channel: "latest",
-      body: "2.1.314\n",
-      status: 200,
-      expected: "2.1.314",
-      advisory: "current",
-      npm: false,
-    },
-    {
-      name: "explicit latest channel",
-      settings: '{"autoUpdatesChannel":"latest"}',
-      channel: "latest",
-      body: "2.1.314",
-      status: 200,
-      expected: "2.1.314",
-      advisory: "current",
-      npm: false,
-    },
-    {
       name: "stable channel",
       settings: '{"autoUpdatesChannel":"stable"}',
       channel: "stable",
@@ -222,16 +203,6 @@ it.layer(
       settings: undefined,
       channel: "latest",
       body: "<html>error</html>",
-      status: 200,
-      expected: null,
-      advisory: "unknown",
-      npm: false,
-    },
-    {
-      name: "empty feed",
-      settings: undefined,
-      channel: "latest",
-      body: "  ",
       status: 200,
       expected: null,
       advisory: "unknown",

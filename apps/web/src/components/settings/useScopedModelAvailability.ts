@@ -1,4 +1,5 @@
 import {
+  isProviderCheckoutInvestigationCapable,
   type ProviderInstanceId,
   textGeneratorForSelection,
   type UnifiedSettings,
@@ -22,6 +23,7 @@ export function useScopedModelDisabledReason(
   settings: UnifiedSettings,
   entries: readonly ProviderInstanceEntry[],
   textGeneration = false,
+  requireCheckoutInvestigation = false,
 ) {
   const gt = useGT();
   const { targets } = useSettingsScope();
@@ -35,13 +37,8 @@ export function useScopedModelDisabledReason(
         (entry) => entry.environmentId === candidate.environmentId,
       );
       const unavailable = environment
-        ? gt(
-            "This model is unavailable on {environment}. Select that environment to choose its model separately.",
-            { environment: environment.label },
-          )
-        : gt(
-            "This model is unavailable on a selected environment. Select that environment to choose its model separately.",
-          );
+        ? gt`This model is unavailable on ${{ environment: environment.label }}. Select that environment to choose its model separately.`
+        : gt`This model is unavailable on a selected environment. Select that environment to choose its model separately.`;
       const generator = textGeneratorForSelection(candidate.settings, instanceId);
       if (shownGenerator !== undefined || generator !== undefined) {
         // Only the shown environment's model list is loaded; elsewhere it must reach the same API.
@@ -56,8 +53,11 @@ export function useScopedModelDisabledReason(
       }
       const providers = providersByEnvironment.get(candidate.environmentId);
       if (!environment?.serverConfig || !providers) continue;
+      const eligibleProviders = requireCheckoutInvestigation
+        ? providers.filter(isProviderCheckoutInvestigationCapable)
+        : providers;
       const entry = applyProviderInstanceSettings(
-        deriveProviderInstanceEntries(providers),
+        deriveProviderInstanceEntries(eligibleProviders),
         candidate.settings,
         candidate.projectId,
       ).find((option) => option.instanceId === instanceId);
@@ -68,7 +68,7 @@ export function useScopedModelDisabledReason(
         // The candidate's own settings plus this client's globals, never another
         // environment's merged settings: instance ids repeat across environments.
         mergeEnvironmentSettings(candidate.settings, getClientSettings()),
-        providers,
+        eligibleProviders,
       ).get(instanceId);
       if (
         !entry?.enabled ||

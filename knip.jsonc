@@ -13,11 +13,16 @@
         ".coderabbit.config.ts",
         ".github/scripts/thread-transfer-report.cjs",
         ".github/scripts/pr-limits.cjs",
+        ".github/scripts/test-delta.cjs",
       ],
       "vite": { "entry": [".github/**/*.test.cjs"] },
       "vitest": { "entry": [".github/**/*.test.cjs"] },
       // Vitest loads its coverage provider by name when run with --coverage.
       "ignoreDependencies": ["@vitest/coverage-v8"],
+    },
+    "evals": {
+      // The grader loads these answers by path, as the server loads a definitions file.
+      "entry": ["workflow-authoring/fixtures/*.ts"],
     },
     "scripts": {
       // Knip loads its preprocessor through a CLI option; native verification and
@@ -32,6 +37,7 @@
         "fixtures/*/*.js",
         "knip-schemas.ts",
         "linux-after-pack.ts",
+        "mobile-behavior/fake-fx.ts",
         "mobile-behavior/run.ts",
         "mobile-native-client.ts",
         // e2e loads its config and the scenarios by path, and starts the app script.
@@ -45,14 +51,10 @@
         "verify-windows-desktop-artifact.ts",
         // Manual research-product QA and fixture recorders, run by hand.
         "qa-*.{ts,mjs}",
-        "record-claude-fixture.ts",
         "evaluate-agent-monitor.ts",
       ],
-      "ignoreDependencies": ["esbuild"],
       // The `t3` npm package's files: copied into the package, never imported.
-      // knip-schemas.test.ts writes a throwaway project to .knip-test-*, which a
-      // knip run beside it in check:changed must not report.
-      "ignore": ["npm-launcher/**", ".knip-test-*/**"],
+      "ignore": ["npm-launcher/**"],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.
@@ -62,6 +64,7 @@
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
         "scripts/probe-claude-fork-local-rollback-replay.ts",
+        "scripts/record-claude-fixture.ts",
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
@@ -79,13 +82,18 @@
         "@d4research/web",
         "@napi-rs/keyring",
         "ffi-rs",
+        "koffi",
+        "speech-rule-engine",
         "transcribe-cpp",
+        // Required by name inside the cleanup tagger's inline worker.
+        "onnxruntime-node",
       ],
     },
     "apps/desktop": {
       // Electron loads these bundles by filename rather than importing them.
       "entry": [
         "gnome-extension/extension.js!",
+        "src/backend/DesktopBackendRecoveryWorker.ts!",
         "src/electron/WindowsForegroundFocusWorker.ts!",
         "src/snapShot/GlobalShiftShortcutWorker.ts!",
         "src/snapShot/RegionSnapShotWorker.ts!",
@@ -108,6 +116,7 @@
       "entry": [
         // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
         // fixtures run under node.
+        "src/epubPreviewMain.tsx!",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
         // Manual Playwright explorations, run by hand rather than by a test runner.
@@ -120,6 +129,19 @@
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
+      // Upstream chat-surface modules the fork's ChatView and ChatComposer do not wire in yet.
+      // Kept unmodified so later upstream merges apply cleanly; port or delete them together.
+      "ignore": [
+        "src/components/chat/ComposerAddProviderDialog.tsx",
+        "src/components/chat/ComposerHeldSendBanner.tsx",
+        "src/components/chat/FeedbackRequestCard.tsx",
+        "src/components/chat/HandoffRequestCard.tsx",
+        "src/components/chat/ProviderStartingIcon.tsx",
+        "src/components/files/loadFileAncestors.ts",
+        "src/lib/draftThreadGroup.ts",
+        "src/state/runtimeModeLimits.ts",
+        "src/state/threadOpens.ts",
+      ],
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
@@ -155,6 +177,11 @@
     "packages/*": {
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
+    },
+    "packages/shared": {
+      "includeEntryExports": true,
+      // The HTML render generator bundles these entries by path.
+      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
     },
     "packages/effect-acp": {
       "includeEntryExports": true,

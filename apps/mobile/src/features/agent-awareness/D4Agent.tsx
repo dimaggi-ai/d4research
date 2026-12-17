@@ -572,25 +572,15 @@ function AgentActionRecord({
             <>
               <Text selectable className={LABEL}>
                 {launch.workspace === "worktree"
-                  ? gt("Folder · {folder} (new worktree)", {
-                      folder: launch.workspaceRoot || gt("Project root"),
-                    })
-                  : gt("Folder · {folder}", { folder: launch.workspaceRoot || gt("Project root") })}
+                  ? gt`Folder · ${{ folder: launch.workspaceRoot || gt`Project root` }} (new worktree)`
+                  : gt`Folder · ${{ folder: launch.workspaceRoot || gt`Project root` }}`}
               </Text>
-              <Text className={LABEL}>
-                {gt("Runtime · {runtime}", { runtime: launch.runtimeMode })}
-              </Text>
-              <Text className={LABEL}>
-                {launch.mode === "loop" ? gt("Loop") : gt("Single task")}
-              </Text>
+              <Text className={LABEL}>{gt`Runtime · ${{ runtime: launch.runtimeMode }}`}</Text>
+              <Text className={LABEL}>{launch.mode === "loop" ? gt`Loop` : gt`Single task`}</Text>
             </>
           ) : null}
           <Text className={LABEL}>
-            {launch
-              ? gt("Exact prompt")
-              : launchAction.type === "start"
-                ? gt("Prompt")
-                : gt("Request")}
+            {launch ? gt`Exact prompt` : launchAction.type === "start" ? gt`Prompt` : gt`Request`}
           </Text>
           <Text selectable className={BODY}>
             {launch?.prompt ?? launchAction.text}

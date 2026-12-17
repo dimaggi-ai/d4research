@@ -1,12 +1,31 @@
 import { showBootError } from "./lib/bootError";
-import { installChunkLoadRecovery } from "./lib/chunkReloadGuard";
+import {
+  chunkLoadState,
+  handleChunkLoadErrors,
+  installChunkLoadRecovery,
+} from "./lib/chunkReloadGuard";
 import { retireServiceWorker } from "./serviceWorkerRegistration";
 
+// Startup failures get a bounded per-boot retry. After boot, the once-per-build guard takes over
+// because it lets optional chunk loads fail without reloading the app.
 const chunkRecovery = installChunkLoadRecovery();
 void retireServiceWorker();
 
+// Safari has no Symbol.dispose, so a lowered `using` finds no disposer there and throws.
+for (const name of ["dispose", "asyncDispose"] as const) {
+  if (!(name in Symbol)) {
+    Object.defineProperty(Symbol, name, { value: Symbol.for(`Symbol.${name}`) });
+  }
+}
+
 // Shared dev chunks need the React refresh preamble first. Catch failures before React mounts.
-void import("./main")
+export const boot = import("./main")
   .then(({ startup }) => startup)
-  .then(() => chunkRecovery.completeStartup())
-  .catch(showBootError);
+  .then(() => {
+    chunkRecovery.completeStartup();
+    chunkRecovery.dispose();
+    handleChunkLoadErrors();
+  })
+  .catch((error: unknown) => {
+    if (!chunkLoadState.reloadScheduled) showBootError(error);
+  });

@@ -1,6 +1,7 @@
 import { buildServerProvider } from "@d4research/provider-core/server/snapshotProbe";
 import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Config from "../config.ts";
@@ -58,7 +59,7 @@ import * as Store from "./D4AgentStore.ts";
 import { contextScopeHash } from "./brainScope.ts";
 import * as Access from "./D4AgentAccess.ts";
 import { sha256Hex } from "@d4research/shared/hash";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The fake HTTP server records exactly which CTO endpoints the service requests.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The fake HTTP server records exactly which CTO endpoints the service requests.
 import * as NodeHttp from "node:http";
 import * as Probe from "./SystemProbe.ts";
 import * as Inbox from "./OverviewInbox.ts";
@@ -77,7 +78,7 @@ import * as Projections from "../orchestration-v2/ProjectionStore.ts";
 import * as Projects from "../project/ProjectService.ts";
 import * as Monitor from "../orchestration-v2/AgentMonitorReactor.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The system APNs case signs locally generated credentials.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The system APNs case signs locally generated credentials.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
@@ -85,6 +86,8 @@ import { AuthSessionId } from "@d4research/contracts";
 import * as Apns from "../notifications/Apns.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 
+// Project and attachment paths hash through the platform Digest service.
+const NodeTestServices = Layer.mergeAll(NodeServices.layer, PlatformCrypto.layer);
 const targetId = ThreadId.make("target");
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "chosen" };
 const now = DateTime.makeUnsafe(0);
@@ -150,7 +153,7 @@ const fixture = (
     const attachmentConfig = Context.get(
       yield* Layer.buildWithScope(
         Config.layerTest(process.cwd(), { prefix: "nia-intake-" }).pipe(
-          Layer.provide(NodeServices.layer),
+          Layer.provide(NodeTestServices),
         ),
         yield* Scope.Scope,
       ),
@@ -583,7 +586,7 @@ const fixture = (
         ),
       ),
       Layer.provide(Layer.succeed(Config.ServerConfig, attachmentConfig)),
-      Layer.provide(NodeServices.layer),
+      Layer.provide(NodeTestServices),
     );
     const scope = yield* Scope.Scope;
     const service = Context.get(yield* Layer.buildWithScope(layer, scope), Agent.D4Agent);
@@ -875,7 +878,7 @@ it.effect.each(["read-only", "ask", "act"] as const)(
           "Failure",
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect("read-only blocks every action before a side effect", () =>
@@ -1503,7 +1506,7 @@ it.effect("system baseline is silent and repeated episodes get new durable claim
       (yield* service.claimSystemAttention({ reportKey: episode.reportKey, clientId: "two" }))
         .claimed,
     );
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect.each([
@@ -1751,7 +1754,7 @@ it.effect("ensureThread creates a project and thread in a fresh environment", ()
       assert.equal(state.sessions?.[0]?.threadId, identity.threadId);
       assert.deepEqual(yield* f.service.ensureThread(), identity);
     }),
-  ).pipe(Effect.provide(realProjectLayer.pipe(Layer.provideMerge(NodeServices.layer)))),
+  ).pipe(Effect.provide(realProjectLayer.pipe(Layer.provideMerge(NodeTestServices)))),
 );
 
 it.effect(
@@ -1787,7 +1790,7 @@ it.effect(
         assert.deepEqual(yield* service.ensureThread(), first);
         assert.include(yield* Ref.get(dispatches), "thread.create");
       }),
-    ).pipe(Effect.provide(realProjectLayer.pipe(Layer.provideMerge(NodeServices.layer)))),
+    ).pipe(Effect.provide(realProjectLayer.pipe(Layer.provideMerge(NodeTestServices)))),
 );
 
 it.effect.each([
@@ -1842,7 +1845,7 @@ it.effect.each([
         );
       assert.deepEqual(yield* f.service.ensureThread(), identity);
     }),
-  ).pipe(Effect.provide(realProjectLayer.pipe(Layer.provideMerge(NodeServices.layer)))),
+  ).pipe(Effect.provide(realProjectLayer.pipe(Layer.provideMerge(NodeTestServices)))),
 );
 
 it.effect("ensure renames the old default project and chat titles to Nia once", () =>
@@ -2357,7 +2360,7 @@ it.effect(
         );
         assert.equal((yield* Ref.get(f.dispatches)).length, dispatched);
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect.each(["ask", "act"] as const)(
@@ -2515,7 +2518,7 @@ it.live.each(["unchanged", "context", "session", "disabled"] as const)(
             "Delayed synthetic CTO answer",
           );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect("proposal review survives session rotation and exposes only current-context text", () =>
@@ -2577,7 +2580,7 @@ it.effect("proposal review survives session rotation and exposes only current-co
       assert.deepEqual(yield* fs.readDirectory(vault), ["sentinel"]);
       assert.equal(yield* fs.readFileString(`${vault}/sentinel`), "Never edit fixture vault");
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.live(
@@ -2653,7 +2656,7 @@ it.live(
         release.resolve();
         assert.equal((yield* Fiber.join(search))._tag, "Failure");
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect(
@@ -5224,7 +5227,7 @@ it.effect.each(["queue", "steer"] as const)(
       );
       assert.deepEqual(entry?.attachments, delivered.attachments);
       assert.equal(entry?.text, "");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect("stale attachments fail before claiming uploads or dispatching", () =>
@@ -5361,7 +5364,7 @@ it.effect("explicit references claim uploads into the final context session", ()
       ),
       true,
     );
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect(
@@ -5434,7 +5437,7 @@ it.effect(
         true,
       );
       assert.isNull((yield* Ref.get(f.state)).rotation);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(NodeTestServices)),
 );
 
 const heartbeat = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -6307,7 +6310,7 @@ it.effect("environment reports the host OS and package manager from os-release",
         .pipe(Effect.provideService(OsReleasePath, `${directory}/absent`));
       assert.isNull(missing.host);
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect(
@@ -6921,7 +6924,7 @@ it.effect("reads only enabled inventory skills by name and caps the body at 64 K
       yield* f.settings.updateSettings({ skills: { enabledForNia: [] } });
       assert.equal((yield* Effect.result(f.service.skillRead("review")))._tag, "Failure");
     }).pipe(Effect.ensuring(Effect.sync(() => inventory.mockRestore())));
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(Effect.provide(NodeTestServices)),
 );
 
 it.effect("Overview delivery asks the model once for an unchanged item", () =>

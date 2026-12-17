@@ -1,5 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- d4research host integration uses Node APIs directly.
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
+// oxlint-disable effecttsgo/node-builtin-import -- d4research host integration uses Node APIs directly.
 import * as NodeCrypto from "node:crypto";
 
 import * as Context from "effect/Context";
@@ -54,7 +53,10 @@ export interface RecentRoute {
 
 export class RouteTelemetryError extends Schema.TaggedError<RouteTelemetryError>()(
   "RouteTelemetryError",
-  { operation: Schema.Literals(["initialize", "start", "end", "recent"]) },
+  {
+    operation: Schema.Literals(["initialize", "start", "end", "recent"]),
+    cause: Schema.optional(Schema.Defect()),
+  },
 ) {
   override get message(): string {
     return "Routing telemetry operation failed.";
@@ -87,7 +89,7 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const rows = yield* sql<{ readonly salt: string }>`
     SELECT salt FROM provider_route_telemetry_salt WHERE singleton = 1
-  `.pipe(Effect.mapError(() => new RouteTelemetryError({ operation: "initialize" })));
+  `.pipe(Effect.mapError((cause) => new RouteTelemetryError({ operation: "initialize", cause })));
   const salt = rows[0]?.salt;
   if (!salt) return yield* new RouteTelemetryError({ operation: "initialize" });
   const fingerprint = (kind: string, value: string) =>
@@ -122,7 +124,7 @@ const make = Effect.gen(function* () {
         ${input.startedAt}, ${input.contextTokens ?? null}, ${input.fallback ? 1 : 0}
       ) ON CONFLICT(run_hash) DO NOTHING
     `;
-    }).pipe(Effect.mapError(() => new RouteTelemetryError({ operation: "start" }))),
+    }).pipe(Effect.mapError((cause) => new RouteTelemetryError({ operation: "start", cause }))),
   );
 
   const recordEnd = Effect.fn("RouteTelemetry.recordEnd")((runId: string, input: RouteEnd) =>
@@ -147,7 +149,7 @@ const make = Effect.gen(function* () {
         failures = ${input.outcome === "failed" ? 1 : 0}
       WHERE run_hash = ${fingerprint("run", runId)} AND outcome = 'running'
     `;
-    }).pipe(Effect.mapError(() => new RouteTelemetryError({ operation: "end" }))),
+    }).pipe(Effect.mapError((cause) => new RouteTelemetryError({ operation: "end", cause }))),
   );
 
   const recent = Effect.fn("RouteTelemetry.recent")(
@@ -172,7 +174,7 @@ const make = Effect.gen(function* () {
           outcome: entry.outcome,
           timeout: entry.timeout === 1,
         }));
-      }).pipe(Effect.mapError(() => new RouteTelemetryError({ operation: "recent" }))),
+      }).pipe(Effect.mapError((cause) => new RouteTelemetryError({ operation: "recent", cause }))),
   );
 
   return RouteTelemetry.of({ recordStart, recordEnd, recent });

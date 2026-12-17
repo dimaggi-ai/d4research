@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { MemoryLibrary } from "./MemoryLibrary";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 type Tab = "library" | "settings";
 
@@ -87,6 +87,7 @@ function AlmanacConfiguration({
   environmentId: EnvironmentId;
   almanacConnected: boolean;
 }) {
+  const searchableSetting = useSearchableSetting();
   const registry = useContext(RegistryContext);
   const command = useEnvironmentSettings(environmentId).almanac.command;
   const update = useUpdateEnvironmentSettings(environmentId);

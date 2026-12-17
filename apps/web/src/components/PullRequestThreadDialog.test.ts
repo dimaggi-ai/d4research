@@ -39,10 +39,19 @@ vi.mock("react", async (importOriginal) => ({
 }));
 vi.mock("gt-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("gt-react")>()),
-  useGT:
-    () =>
-    (text: string, values: Record<string, unknown> = {}) =>
-      text.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key])),
+  useGT: () => {
+    const tag = (strings: TemplateStringsArray, ...values: unknown[]) =>
+      String.raw({ raw: strings }, ...values);
+    // `gt("…", values)`, gt`…`, or gt({ context })`…`.
+    return (text: unknown, ...values: unknown[]) =>
+      typeof text === "string"
+        ? text.replace(/\{(\w+)\}/g, (_, key: string) =>
+            String((values[0] as Record<string, unknown> | undefined)?.[key]),
+          )
+        : Array.isArray(text)
+          ? tag(text as unknown as TemplateStringsArray, ...values)
+          : tag;
+  },
   useMessages: () => (text: string) => text,
   T: ({ children }: { children: ReactNode }) => children,
   Var: ({ children }: { children: ReactNode }) => children,

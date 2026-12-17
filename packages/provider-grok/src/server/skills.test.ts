@@ -20,6 +20,10 @@ const makeInspectSpawner = (
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(exitCode),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -202,7 +206,7 @@ describe("leadingGrokSkillMention", () => {
     { text: "  €deploy\nship it", mention: { name: "deploy", rest: "\nship it" } },
     { text: "$deploy", mention: { name: "deploy", rest: "" } },
     { text: "$25 off", mention: undefined },
-    { text: "$deploy, then ship", mention: undefined },
+    { text: "$deploy, then ship", mention: { name: "deploy", rest: ", then ship" } },
   ])("reads $text", ({ text, mention }) => {
     assert.deepEqual(leadingGrokSkillMention(text), mention);
   });

@@ -2,7 +2,7 @@ import {
   type OrchestrationV2UserInputQuestion,
   TrimmedNonEmptyString,
 } from "@d4research/contracts";
-import type { AcpAdapterV2Flavor } from "@d4research/provider-acp/server/adapter";
+import type { AcpAdapterFlavor } from "@d4research/provider-acp/server/adapter";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
@@ -30,7 +30,7 @@ const isDroidCompanion = Schema.is(Schema.Struct({ type: Schema.Literal("string"
 // Droid pairs each choice with an optional *_other field. The client already
 // offers custom answers, so hide the companion and restore it in the response.
 export const extractDroidElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
+  AcpAdapterFlavor["extractElicitationForm"]
 > = (request) => {
   if (request.mode !== "form" || !isDroidForm(request.requestedSchema)) return undefined;
   const { properties, required } = request.requestedSchema;

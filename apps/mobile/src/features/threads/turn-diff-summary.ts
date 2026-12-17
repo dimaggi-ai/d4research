@@ -4,7 +4,7 @@ import {
   threadFeedRunIsUnsettled,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
-} from "../../lib/threadActivity";
+} from "../../../../../packages/client-runtime/src/work-log/threadFeed";
 
 export interface TurnDiffSummary {
   readonly checkpointTurnCount: number;

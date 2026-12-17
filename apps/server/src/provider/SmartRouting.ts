@@ -86,7 +86,9 @@ const make = Effect.gen(function* () {
       // Counts only. Neither text nor semantic errors cross into route telemetry.
       const history = yield* projections
         .getTurnStartHistory(input.projection.thread.id)
-        .pipe(Effect.mapError(() => new SmartRoutingError({ reason: "configuration" })));
+        .pipe(
+          Effect.mapError((cause) => new SmartRoutingError({ reason: "configuration", cause })),
+        );
       const transcriptBytes = history.reduce(
         (sum, item) => sum + Buffer.byteLength(historicalMessage(item)?.text ?? "", "utf8") + 32,
         0,

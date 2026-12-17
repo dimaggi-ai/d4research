@@ -7,8 +7,8 @@ import type {
   ScopedThreadRef,
 } from "@d4research/contracts";
 import { isAbsolutePath, isHostPath, workspaceRelativeFilePath } from "@d4research/shared/path";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 export function resolveFilePreviewPath(path: string | null, cwd: string): string | null {
   if (path === null) return null;
@@ -26,7 +26,7 @@ export const isMarkdownPreviewFile = (path: string): boolean =>
 
 export function filePreviewReadErrorMessage(
   error: ProjectReadFileError,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (error.failure) {
     case "path_not_file":
@@ -39,7 +39,7 @@ export function filePreviewReadErrorMessage(
       return resolve(msg("The path resolves to a location outside the workspace."));
     case "path_not_found":
       return error.cwd && error.relativePath && !isAbsolutePath(error.relativePath)
-        ? resolve(msg("This file does not exist in {cwd}.", { cwd: error.cwd }))
+        ? resolve(msg`This file does not exist in ${{ cwd: error.cwd }}.`)
         : resolve(msg("This file does not exist."));
     case "operation_failed":
       return error.operation === "realpath-workspace-root"

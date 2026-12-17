@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -58,20 +59,20 @@ export function useConnectionDiagnosis(environment: EnvironmentPresentation) {
 const HOP_MARK = { ok: "✓", failed: "✕", unchecked: "–" } as const;
 const HOP_NOTE = {
   ok: "",
-  failed: msg("Failed", { $context: "connection hop status" }),
+  failed: msg({ context: "connection hop status" })`Failed`,
   unchecked: msg("Not checked"),
 } as const;
 
 /** Ticks once per second, and only while a retry is scheduled, so the list around it does not re-render. */
 function RetryCountdown({ retryAt }: { readonly retryAt: number }) {
   const gt = useGT();
-  return useDeadlinePassed(retryAt) ? gt("retrying") : <RetryCountdownTicker retryAt={retryAt} />;
+  return useDeadlinePassed(retryAt) ? gt`retrying` : <RetryCountdownTicker retryAt={retryAt} />;
 }
 
 function RetryCountdownTicker({ retryAt }: { readonly retryAt: number }) {
   const gt = useGT();
   const seconds = Math.ceil((retryAt - useNowSecond()) / 1_000);
-  return <>{seconds > 0 ? gt("retrying in {seconds}s", { seconds }) : gt("retrying")}</>;
+  return <>{seconds > 0 ? gt`retrying in ${{ seconds }}s` : gt`retrying`}</>;
 }
 
 /** The collapsed failure: the full headline, then the retry state and a Details toggle. */
@@ -146,8 +147,8 @@ export function ConnectionDiagnosisPanel({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Could not copy diagnostics"),
-          description: error.message,
+          title: gt`Could not copy diagnostics`,
+          description: thrownErrorMessage(error, m) ?? error.message,
         }),
       ),
   });

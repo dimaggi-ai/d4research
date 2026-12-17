@@ -3,11 +3,11 @@ import {
   type ThirdPartyLicenseManifest,
 } from "@d4research/shared/thirdPartyLicenses";
 
-import { m } from "../../i18n/messages";
+import { type M } from "gt-react-native";
 
 let cachedManifest: ThirdPartyLicenseManifest | undefined;
 
-export function getMobileThirdPartyLicenses(): ThirdPartyLicenseManifest {
+export function getMobileThirdPartyLicenses(m: M): ThirdPartyLicenseManifest {
   if (cachedManifest) return cachedManifest;
   const generatedManifest: unknown = require("@d4research/mobile-third-party-licenses");
   cachedManifest = decodeThirdPartyLicenseManifest(generatedManifest, m);

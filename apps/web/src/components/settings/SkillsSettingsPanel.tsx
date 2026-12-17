@@ -12,7 +12,7 @@ import { useProjects } from "../../state/entities";
 import { usePrimaryEnvironment } from "../../state/environments";
 import { usePreparedConnection } from "../../state/session";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import {
   useSkillsInventory,
   type SkillsInventoryAgent,
@@ -176,6 +176,7 @@ function SkillRow({
 }
 
 export function SkillsSettingsPanel() {
+  const searchableSetting = useSearchableSetting();
   // Settings routes have no active thread route. Select an environment-local
   // project explicitly instead of silently scanning the server's own cwd.
   const primaryEnvironment = usePrimaryEnvironment();

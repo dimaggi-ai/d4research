@@ -11,6 +11,7 @@ import {
 
 import { cn } from "~/lib/utils";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 export interface ResearchProgressStep {
   readonly step: string;
@@ -372,6 +373,7 @@ export const ResearchProgressBanner = memo(function ResearchProgressBanner({
   readonly onDismiss?: (() => void) | undefined;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const locale = useFormattingLocale();
   const delegationList = delegations ?? [];
   const delegationSummary = summarizeResearchDelegations(delegationList);
   const { inFlight, used, failures, remainingBudget, visitsByStep } = delegationSummary;
@@ -425,7 +427,7 @@ export const ResearchProgressBanner = memo(function ResearchProgressBanner({
               <TooltipTrigger
                 render={
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                    · {formatContextWindowTokens(contextTokens)} ctx
+                    · {formatContextWindowTokens(contextTokens, locale)} ctx
                   </span>
                 }
               />

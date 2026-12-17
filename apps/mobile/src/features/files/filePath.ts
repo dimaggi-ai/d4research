@@ -1,6 +1,6 @@
 import type { FilesystemEntryMetadata } from "@d4research/contracts";
 import { filePreviewDelimiter } from "@d4research/shared/delimitedPreview";
-import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
+import { resolveMarkdownLinkPath, resolvePathLinkTarget } from "@d4research/shared/fileLinks";
 import {
   isWorkspaceBrowserPreviewPath,
   isWorkspaceImagePreviewPath,
@@ -73,6 +73,18 @@ function normalizeRelativePath(value: string): string | null {
     segments.push(segment);
   }
   return segments.length > 0 ? segments.join("/") : null;
+}
+
+export function resolveMarkdownFileLinkPath(
+  workspaceRoot: string,
+  markdownDirectory: string,
+  targetPath: string,
+  homeDirectory?: string,
+): string | null {
+  if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
+    return resolveFileLinkPath(workspaceRoot, targetPath, homeDirectory);
+  }
+  return resolveMarkdownLinkPath(targetPath, markdownDirectory);
 }
 
 export function resolveWorkspaceRelativeFilePath(
@@ -167,10 +179,11 @@ export function fileHeaderSubtitle(projectName: string, relativePath: string): s
 export function resolveFileLinkPath(
   workspaceRoot: string | null | undefined,
   targetPath: string,
+  homeDirectory?: string,
 ): string | null {
   if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
     if (!workspaceRoot) return null;
-    const expanded = resolvePathLinkTarget(targetPath, workspaceRoot);
+    const expanded = resolvePathLinkTarget(targetPath, workspaceRoot, homeDirectory);
     return isAbsolutePath(expanded) ? expanded : null;
   }
   return isAbsolutePath(targetPath) ? targetPath : normalizeRelativePath(targetPath);

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Synchronous temporary fixtures verify database close and reopen.
+// oxlint-disable effecttsgo/node-builtin-import -- Synchronous temporary fixtures verify database close and reopen.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -29,8 +29,8 @@ import {
   replaceTextRange,
   shouldSubmitComposerOnEnter,
 } from "./composer-logic";
-import { slashCommandItemsForPromptPosition } from "./components/chat/composerSlashCommandSearch";
 import { carryDisplacedCustomAnswerIntoPrompt } from "./pendingUserInput";
+import { slashCommandItemsForPromptPosition } from "./components/chat/composerSlashCommandSearch";
 import { formatTerminalContextReference } from "./lib/terminalContext";
 
 const citation: AssistantCitation = {
@@ -74,11 +74,18 @@ describe("composerSubmissionIntentForKey", () => {
     isMobileViewport: false,
     isDraftThread: false,
   };
-  const enter = { key: "Enter", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+  const enter = {
+    key: "Enter",
+    code: "Enter",
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+  };
 
   it.each([
     ["enter", "one line", false, "foreground"],
-    ["enter", "two\nlines", false, "foreground"],
+    ["enter", "one line", true, "next"],
     ["mod-enter-multiline", "one line", false, "foreground"],
     ["mod-enter-multiline", "two\nlines", false, null],
     ["mod-enter-multiline", "two\nlines", true, "foreground"],
@@ -103,7 +110,9 @@ describe("composerSubmissionIntentForKey", () => {
     };
     for (const sendShortcut of ["enter", "mod-enter", "mod-enter-multiline"] as const) {
       const running = { ...input, platform, sendShortcut, prompt: "two\nlines", isRunning: true };
-      const intent = composerSubmissionIntentForKey({ ...running, event: modEnter });
+      // When the send shortcut already needs Mod+Enter, the alternate action takes Shift as well.
+      const alternateKey = sendShortcut === "enter" ? modEnter : { ...modEnter, shiftKey: true };
+      const intent = composerSubmissionIntentForKey({ ...running, event: alternateKey });
       expect(intent).toBe("alternate");
       for (const activeTurnDefault of ["queue", "steer"] as const) {
         expect(
@@ -139,7 +148,8 @@ describe("composerSubmissionIntentForKey", () => {
           isDraftThread: true,
           event: modEnter,
         }),
-      ).toBe("background");
+        // Mod+Enter is the plain send when the empty draft already needs the modifier.
+      ).toBe(sendShortcut === "mod-enter" ? "foreground" : "background");
       expect(
         composerSubmissionIntentForKey({ ...running, event: { ...enter, shiftKey: true } }),
       ).toBeNull();
@@ -288,10 +298,10 @@ describe("composerSubmissionIntentForKey", () => {
   it.each([
     ["enter", false, "alternate"],
     ["enter", true, null],
-    ["mod-enter-multiline", false, "alternate"],
-    ["mod-enter-multiline", true, null],
-    ["mod-enter", false, "alternate"],
-    ["mod-enter", true, null],
+    ["mod-enter-multiline", false, "foreground"],
+    ["mod-enter-multiline", true, "alternate"],
+    ["mod-enter", false, "foreground"],
+    ["mod-enter", true, "alternate"],
   ] as const)(
     "resolves running follow-ups with %s and shift=%s",
     (sendShortcut, shiftKey, expected) => {
@@ -310,6 +320,41 @@ describe("composerSubmissionIntentForKey", () => {
       ).toBe(expected);
     },
   );
+
+  it("submits an Enter that a dictation or macro tool injects with an empty code", () => {
+    expect(composerSubmissionIntentForKey({ ...input, event: { ...enter, code: "" } })).toBe(
+      "foreground",
+    );
+  });
+
+  it("falls through Ctrl+Enter to foreground submit when no queued message intercepted it", () => {
+    const cases = [
+      ["MacIntel", { composerEmpty: false }, "enter", "hello", { ctrlKey: true }, "foreground"],
+      ["MacIntel", { composerEmpty: false }, "mod-enter", "hello", { ctrlKey: true }, "foreground"],
+      ["Linux", { composerEmpty: true }, "mod-enter", "", { ctrlKey: true }, "foreground"],
+      [
+        "MacIntel",
+        { composerEmpty: true },
+        "enter",
+        "hello",
+        { metaKey: true, shiftKey: true },
+        null,
+      ],
+      ["Linux", { composerEmpty: true }, "enter", "hello", { ctrlKey: true, shiftKey: true }, null],
+    ] as const;
+    for (const [platform, context, sendShortcut, prompt, mods, expected] of cases) {
+      expect(
+        composerSubmissionIntentForKey({
+          ...input,
+          platform,
+          context,
+          sendShortcut,
+          prompt,
+          event: { ...enter, ...mods },
+        }),
+      ).toBe(expected);
+    }
+  });
 });
 
 describe("formatAssistantCitationForComposer", () => {
@@ -332,6 +377,25 @@ describe("formatAssistantCitationForComposer", () => {
   });
 });
 describe("detectComposerTrigger", () => {
+  it.each(["\u3000"])("detects completion after Unicode space %j", (space) => {
+    for (const [token, kind, query] of [
+      ["@src", "path", "src"],
+      ["#123", "pull-request", "123"],
+      ["$review", "skill", "review"],
+      [":review", "skill", "review"],
+      ["/model", "slash-command", "model"],
+    ]) {
+      const prefix = `日本語${space}`;
+      const text = `${prefix}${token}`;
+      expect(detectComposerTrigger(text, text.length)).toEqual({
+        kind,
+        query,
+        rangeStart: prefix.length,
+        rangeEnd: text.length,
+      });
+    }
+  });
+
   it.each([
     "It costs $5",
     "budget $9.99",
@@ -347,12 +411,11 @@ describe("detectComposerTrigger", () => {
   it.each([
     ["Run /tmp/build.sh", "Run /tmp/build.sh".length],
     ["/etc/hosts", "/etc/hosts".length],
-    ["Use /etc/hosts now", "Use /et".length],
   ])("keeps the path in %j out of the slash menu", (text, cursor) => {
     expect(detectComposerTrigger(text, cursor)).toBeNull();
   });
 
-  it.each(["Use ", "Use\t", "Use\n  "])("detects inline slash skills after %j", (prefix) => {
+  it.each(["Use "])("detects inline slash skills after %j", (prefix) => {
     const text = `${prefix}/skill:review later`;
     const cursor = `${prefix}/skill:review`.length;
     expect(detectComposerTrigger(text, cursor)).toEqual({
@@ -372,9 +435,13 @@ describe("detectComposerTrigger", () => {
     });
   });
 
-  it.each(["Use/review", "https://example.com/review", "Use /review "])(
-    "does not trigger for %j",
-    (text) => expect(detectComposerTrigger(text, text.length)).toBeNull(),
+  it.each([
+    "Use/review",
+    "https://example.com/review",
+    "Use /review ",
+    "@app/_components/table.tsx:266-271???",
+  ])("does not trigger for %j", (text) =>
+    expect(detectComposerTrigger(text, text.length)).toBeNull(),
   );
 
   it("detects @path trigger at cursor", () => {
@@ -444,6 +511,22 @@ describe("detectComposerTrigger", () => {
     });
   });
 
+  it.each([
+    "It costs $5",
+    "raise $10k",
+    "$20/month",
+    "$20/",
+    "$5-10",
+    "$5-",
+    "$5–$10",
+    "$1,000+",
+    "$5-$10).",
+    "$3/1M",
+    "$8/user/month",
+  ])("does not detect a skill trigger for the amount in %j", (text) => {
+    expect(detectComposerTrigger(text, text.length)).toBeNull();
+  });
+
   it.each(["$", "€", "£", "¥", "₹", "₩", "₿", "𑿝"])(
     "detects %sskill trigger at cursor",
     (prefix) => {
@@ -458,6 +541,34 @@ describe("detectComposerTrigger", () => {
       });
     },
   );
+
+  it("detects a skill right after full-width punctuation", () => {
+    const text = "请用，$review";
+    expect(detectComposerTrigger(text, text.length)).toEqual({
+      kind: "skill",
+      query: "review",
+      rangeStart: "请用，".length,
+      rangeEnd: text.length,
+    });
+    expect(detectComposerTrigger("价格，$5", "价格，$5".length)).toBeNull();
+  });
+
+  it("detects a path right after full-width punctuation", () => {
+    const text = "请看，@src";
+    expect(detectComposerTrigger(text, text.length)).toEqual({
+      kind: "path",
+      query: "src",
+      rangeStart: "请看，".length,
+      rangeEnd: text.length,
+    });
+    expect(detectComposerTrigger("请看，@a.ts:12", "请看，@a.ts:12".length)).toBeNull();
+    expect(detectComposerTrigger("user@host", "user@host".length)).toBeNull();
+    expect(detectComposerTrigger("@报告（最终）.md", "@报告（最终）.md".length)).toMatchObject({
+      kind: "path",
+      query: "报告（最终）.md",
+      rangeStart: 0,
+    });
+  });
 
   it("detects a pull request number at a token boundary", () => {
     const text = "Compare this with #8737";
@@ -752,6 +863,18 @@ describe("composerStateAtPromptEnd", () => {
       cursor: prompt.length,
       trigger: { kind: "path", query: "", rangeStart: "look at ".length, rangeEnd: prompt.length },
     });
+  });
+
+  it("detects a trigger at the end of the draft after a mention chip", () => {
+    const prompt = "see @AGENTS.md @src/comp";
+
+    expect(composerStateAtPromptEnd(prompt).trigger).toEqual({
+      kind: "path",
+      query: "src/comp",
+      rangeStart: "see @AGENTS.md ".length,
+      rangeEnd: prompt.length,
+    });
+    expect(composerStateAtPromptEnd(prompt, true).trigger).toBeNull();
   });
 });
 

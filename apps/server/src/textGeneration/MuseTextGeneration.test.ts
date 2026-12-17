@@ -1,6 +1,6 @@
 import * as Layer from "effect/Layer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -20,6 +20,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Muse text genera
       const service = yield* makeMuseTextGeneration(mock.settings);
       const result = yield* service.generateReviewGuide({
         cwd: mock.directory,
+        projectCwd: mock.directory,
         modelSelection,
         number: 1,
         title: "Fix transport",

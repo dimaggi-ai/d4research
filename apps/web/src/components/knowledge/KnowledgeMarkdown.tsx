@@ -1,8 +1,12 @@
 import type { EnvironmentId } from "@d4research/contracts";
 import { useState } from "react";
-import { KNOWLEDGE_REMARK_PLUGINS } from "./markdownPolicy";
 import ChatMarkdown from "../ChatMarkdown";
+import type { MarkdownExtensions } from "../../markdown/wordsHast";
 import { Button } from "../ui/button";
+
+// Knowledge content must not load URLs while a reader reviews it; one object keeps the
+// renderer's per-extensions cache warm.
+const KNOWLEDGE_MARKDOWN_EXTENSIONS: MarkdownExtensions = { inert: true };
 
 export function KnowledgeMarkdown({
   text,
@@ -56,7 +60,7 @@ export function KnowledgeMarkdown({
             cwd={undefined}
             environmentId={environmentId}
             parseRawHtml={false}
-            extraRemarkPlugins={KNOWLEDGE_REMARK_PLUGINS}
+            extensions={KNOWLEDGE_MARKDOWN_EXTENSIONS}
           />
         )}
       </div>

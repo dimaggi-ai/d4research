@@ -10,6 +10,7 @@ import { randomUUID } from "../../lib/utils";
 import { stormGate } from "../../state/storm-gate";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useMessages } from "gt-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -74,6 +75,7 @@ function PageProposal({
 }) {
   const resolve = useAtomCommand(stormGate.resolvePage);
   const canWrite = useAtomValue(stormGate.resolvePage.permissionAtom(environmentId));
+  const m = useMessages();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSource, setShowSource] = useState(false);
@@ -82,7 +84,7 @@ function PageProposal({
     setError(null);
     try {
       const result = await resolve({ environmentId, input: { id: proposal.id, action } });
-      if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause));
+      if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause, m));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
@@ -158,6 +160,7 @@ function MemoryProposal({
   const [error, setError] = useState<string | null>(null);
   const [showSource, setShowSource] = useState(false);
   const [key, setKey] = useState(() => randomUUID());
+  const m = useMessages();
   const review = async (action: "accept" | "reject") => {
     if (action === "accept") {
       const version = Number(expectedVersion);
@@ -171,7 +174,7 @@ function MemoryProposal({
     try {
       if (action === "reject") {
         const result = await reject({ environmentId, input: { id: proposal.id } });
-        if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause));
+        if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause, m));
       } else {
         const parsed = decodeJson(JSON.parse(value) as unknown);
         const version = Number(expectedVersion);
@@ -188,7 +191,7 @@ function MemoryProposal({
             evidence: { acceptance: "human", note: note.trim() },
           },
         });
-        if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause));
+        if (result._tag === "Failure") setError(formatEnvironmentQueryError(result.cause, m));
       }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Enter a valid JSON value.");

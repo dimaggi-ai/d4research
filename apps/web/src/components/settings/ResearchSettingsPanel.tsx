@@ -43,13 +43,14 @@ import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsPageContainer } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 // Reserved dropdown value for the "Add scenario…" action; scenario names are
 // validated against RESEARCH_SCENARIO_NAME_REGEX so this can never collide.
 const ADD_SCENARIO_VALUE = "__add_scenario__";
 
 export function ResearchSettingsPanel() {
+  const searchableSetting = useSearchableSetting();
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
   const serverProviders = useAtomValue(primaryServerProvidersAtom);
@@ -461,6 +462,7 @@ function NotesFolderSettings() {
 }
 
 function NotesFolderRow({ environmentId }: { environmentId: EnvironmentId }) {
+  const searchableSetting = useSearchableSetting();
   const folder = useEnvironmentSettings(environmentId).research.notesFolder;
   const update = useUpdateEnvironmentSettings(environmentId);
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);

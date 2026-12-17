@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -94,7 +94,11 @@ it.layer(NodeServices.layer)("Tool Guard Core discovery", (it) => {
     }).pipe(
       Effect.scoped,
       Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.provideService(HostProcess.Environment, { ...process.env }),
+      // The explicit override outranks PATH, so a host that sets it would mask the lookup.
+      Effect.provideService(HostProcess.Environment, {
+        ...process.env,
+        T3RESEARCH_TOOL_GUARD_BIN: undefined,
+      }),
     ),
   );
 });

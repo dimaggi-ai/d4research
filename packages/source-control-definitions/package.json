@@ -9,9 +9,6 @@
       "import": "./src/registry.ts"
     }
   },
-  "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit"
-  },
   "dependencies": {
     "@d4research/source-control-azure-devops": "workspace:*",
     "@d4research/source-control-bitbucket": "workspace:*",

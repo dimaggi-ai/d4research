@@ -306,6 +306,7 @@ describe("runMigrations", () => {
         [166, "WorkflowStepThreadIndex"],
         [167, "HomeWidgets"],
         [168, "HomeWidgetInlineWorkOutput"],
+        [169, "PullRequestThreadIndexLegacyLinks"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),

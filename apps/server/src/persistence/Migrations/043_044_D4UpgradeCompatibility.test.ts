@@ -84,6 +84,7 @@ const upstreamMigrations = [
   [166, "WorkflowStepThreadIndex"],
   [167, "HomeWidgets"],
   [168, "HomeWidgetInlineWorkOutput"],
+  [169, "PullRequestThreadIndexLegacyLinks"],
 ] as const;
 
 const upgradeLayer = it.layer(Layer.mergeAll(NodeSqliteClient.layer({ filename: ":memory:" })));

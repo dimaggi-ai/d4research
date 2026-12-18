@@ -9283,18 +9283,6 @@
   "26501e8bed3bf51b": "Dieser Link verweist auf einen Pull Request, den d4research nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "7d45047feba70794": "Dieser Link verweist auf ein Repository, das d4research nicht lesen kann.",
-  "f6dd82054d2c8b75": [
-    "Wenn du stoppst, sendet ",
-    ["environment"],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. T3 fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
-  ],
-  "3dddfb8a85fbfab9": [
-    "Wenn du stoppst, sendet ",
-    ["environment"],
-    " deine Aufnahme und Vokabelhinweise, einschließlich Projektnamen, an ",
-    ["provider"],
-    "."
-  ],
   "dd12e4956281f080": "Pull Request verknüpfen",
   "ed7f90b692b42cde": "Pull Requests verknüpfen",
   "766eecc1c2a407e8": "Verknüpfung eines Pull Requests aufheben",

@@ -9149,18 +9149,6 @@
   "26501e8bed3bf51b": "This link names a pull request d4research cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
   "7d45047feba70794": "This link names a repository d4research cannot read.",
-  "f6dd82054d2c8b75": [
-    "After you stop, ",
-    ["environment"],
-    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. T3 requests zero data retention; your OpenRouter account may allow safety retention."
-  ],
-  "3dddfb8a85fbfab9": [
-    "After you stop, ",
-    ["environment"],
-    " sends your recording and vocabulary hints, including project names, to ",
-    ["provider"],
-    "."
-  ],
   "dd12e4956281f080": "Link a pull request",
   "ed7f90b692b42cde": "Link pull requests",
   "766eecc1c2a407e8": "Unlink a pull request",

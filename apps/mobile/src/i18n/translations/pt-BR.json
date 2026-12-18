@@ -9277,18 +9277,6 @@
   "26501e8bed3bf51b": "Este link aponta para um pull request que o d4research não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "7d45047feba70794": "Este link aponta para um repositório que o d4research não consegue ler.",
-  "f6dd82054d2c8b75": [
-    "Depois que você parar, ",
-    ["environment"],
-    " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O T3 solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."
-  ],
-  "3dddfb8a85fbfab9": [
-    "Depois que você parar, ",
-    ["environment"],
-    " envia sua gravação e as dicas de vocabulário, incluindo nomes de projetos, para ",
-    ["provider"],
-    "."
-  ],
   "dd12e4956281f080": "Vincular um pull request",
   "ed7f90b692b42cde": "Vincular pull requests",
   "766eecc1c2a407e8": "Desvincular um pull request",

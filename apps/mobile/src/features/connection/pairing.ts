@@ -5,13 +5,7 @@ import { msg } from "gt-react-native";
 import { markedTextEnglish, type MarkedText } from "@d4research/client-runtime/errors";
 
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
-const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
-  "t3code:",
-  "t3code-dev:",
-  "t3code-preview:",
-  "t3nitro:",
-  "t3nitro-dev:",
-]);
+const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set(["t3code:", "t3code-dev:", "t3code-preview:"]);
 
 function isIpLiteral(host: string): boolean {
   try {

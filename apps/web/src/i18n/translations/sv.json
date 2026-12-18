@@ -9250,6 +9250,7 @@
   "bbe74fb72b580e54": "Det gick inte att lägga till mappen",
   "3d8f1885a3a44cc6": "Mappar kan bara refereras på en server som körs på den här datorn",
   "107939c6a1f8b95e": "Du måste göra ett val. Granska de inklistrade nycklarna i utkastet när du har svarat.",
+  "3ffa63d7fc3aea92": "Granska de inklistrade nycklarna i utkastet när du har svarat.",
   "ceb38970ff933095": "Det gick inte att skydda alla nycklar. Försök igen.",
   "e09777ac514010b6": "Läser in trådkontext…",
   "b7904381ba85e4ae": ["You can attach up to ", ["count"], " files per message."],

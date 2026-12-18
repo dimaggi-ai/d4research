@@ -9283,6 +9283,7 @@
   "bbe74fb72b580e54": "No se puede añadir la carpeta",
   "3d8f1885a3a44cc6": "Solo se puede hacer referencia a carpetas en un servidor que se ejecuta en este equipo",
   "107939c6a1f8b95e": "Esta respuesta requiere una selección. Revisa las claves pegadas en el borrador después de responder.",
+  "3ffa63d7fc3aea92": "Revisa las claves pegadas en el borrador después de responder.",
   "ceb38970ff933095": "No se pudieron proteger todas las claves. Inténtalo de nuevo.",
   "e09777ac514010b6": "Cargando el contexto del hilo…",
   "b7904381ba85e4ae": ["You can attach up to ", ["count"], " files per message."],

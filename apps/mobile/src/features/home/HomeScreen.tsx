@@ -983,9 +983,10 @@ export function HomeScreen(props: HomeScreenProps) {
                 ) : null}
               </View>
             </View>
-            {recentSearchesOverlay}
           </View>
         </ScreenContent>
+        {/* Over the D4 Agent header too, so its top inset is not applied twice. */}
+        {recentSearchesOverlay}
         {bottomNotice}
       </View>
     );

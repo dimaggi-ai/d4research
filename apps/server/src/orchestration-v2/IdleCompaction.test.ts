@@ -359,3 +359,19 @@ it.effect("a newly selected model waits for its own turn before compacting", () 
     expect(yield* policy.due(threadId)).toEqual([]);
   }).pipe(Effect.provide(testLayer)),
 );
+
+it.effect.each([
+  { relationshipToParent: "subagent" },
+  { relationshipToParent: "fork", sideChat: true },
+  { relationshipToParent: "fork", workflowStep: true },
+])("an unlisted thread is never compacted: %j", (lineage) =>
+  Effect.gen(function* () {
+    yield* seed("claudeAgent");
+    const sql = yield* SqlClient.SqlClient;
+    const policy = yield* IdleCompaction.IdleCompaction;
+    yield* TestClock.adjust("5 minutes");
+    expect(yield* policy.due(threadId)).toEqual([{ threadId, runId: "run" }]);
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = ${json({ lineage })}`;
+    expect(yield* policy.due(threadId)).toEqual([]);
+  }).pipe(Effect.provide(testLayer)),
+);

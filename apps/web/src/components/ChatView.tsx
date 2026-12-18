@@ -7262,6 +7262,8 @@ function ChatViewContent(props: ChatViewProps) {
       !queuedRunEdit.isEditing &&
       pendingUserInputs.length === 0 &&
       !composerHasNonPromptContent &&
+      // Images still compressing or folders still importing are content on their way.
+      !(composerRef.current?.hasPendingAttachments() ?? false) &&
       promptRef.current.trim().length === 0,
     composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
     isWeb: !isElectron,
@@ -7568,6 +7570,7 @@ function ChatViewContent(props: ChatViewProps) {
       const bypassAutoAttachment = Date.now() <= pasteAsTextShortcutUntilRef.current;
       pasteAsTextShortcutUntilRef.current = 0;
       if (
+        (!bypassAutoAttachment && composerRef.current?.offerPastedSecret(clipboardData)) ||
         ((readPastedComposerClipboard(clipboardData).context?.records.length ?? 0) === 0 &&
           composerRef.current?.pasteTextAtEnd(text, { bypassAutoAttachment })) ||
         composerRef.current?.insertTextAtEnd(text, { clipboardData })

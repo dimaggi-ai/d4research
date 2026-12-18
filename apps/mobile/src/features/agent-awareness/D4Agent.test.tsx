@@ -118,7 +118,10 @@ vi.mock("react-native-reanimated", () => ({
   useSharedValue: (value: unknown) => ({ value }),
   useDerivedValue: (fn: () => unknown) => ({ value: fn() }),
 }));
-vi.mock("../../state/preferences", () => ({ mobilePreferencesAtom: "preferences" }));
+vi.mock("../../state/preferences", () => ({
+  mobilePreferencesAtom: "preferences",
+  saveMobilePreferences: "save-preferences",
+}));
 vi.mock("../threads/WorkspaceMutationIdProvider", () => ({
   WorkspaceMutationIdProvider: ({ children }: { children: React.ReactNode }) => children,
 }));

@@ -85,6 +85,18 @@ const upstreamMigrations = [
   [167, "HomeWidgets"],
   [168, "HomeWidgetInlineWorkOutput"],
   [169, "PullRequestThreadIndexLegacyLinks"],
+  [170, "ActiveThreadGroupIndex"],
+  [171, "WebhookTaskDueIndex"],
+  [172, "GuestShareLookupIndex"],
+  [173, "RunUpdatedEventIndex"],
+  [174, "WorkflowRunsByWorkflowIndex"],
+  [175, "WorkflowExpiryIndexes"],
+  [176, "WorkflowRunningStepIndex"],
+  [177, "FreshContextRunIndex"],
+  [178, "WorkflowRunsParentWaitIndex"],
+  [179, "LiveRunForkIndex"],
+  [180, "ProjectSettledThreadsIndex"],
+  [181, "TimelineHistoryReadIndexes"],
 ] as const;
 
 const upgradeLayer = it.layer(Layer.mergeAll(NodeSqliteClient.layer({ filename: ":memory:" })));

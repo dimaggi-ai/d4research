@@ -9324,6 +9324,7 @@
   "bbe74fb72b580e54": "Não foi possível adicionar a pasta",
   "3d8f1885a3a44cc6": "Só é possível referenciar pastas em um servidor rodando neste computador",
   "107939c6a1f8b95e": "Esta resposta exige uma seleção. Confira as chaves coladas no rascunho depois de responder.",
+  "3ffa63d7fc3aea92": "Confira as chaves coladas no rascunho depois de responder.",
   "ceb38970ff933095": "Não foi possível proteger todas as chaves. Tente novamente.",
   "e09777ac514010b6": "Carregando o contexto da thread…",
   "b7904381ba85e4ae": ["You can attach up to ", ["count"], " files per message."],

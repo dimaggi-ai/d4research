@@ -1091,6 +1091,8 @@ export const BranchToolbar = memo(function BranchToolbar({
           envLocked={machineLocked}
           environmentId={environmentId}
           availableEnvironments={availableEnvironments}
+          autoEnvironmentLabel={autoEnvironmentLabel}
+          onAutoEnvironment={onAutoEnvironment}
           {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
           {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
         />
@@ -1118,6 +1120,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               {...(isPrimary
                 ? {
                     previousWorktreeLabel,
+                    previousWorktreeBranch: previousWorktreeSeed?.branch ?? null,
                     onUsePreviousWorktree,
                   }
                 : {})}
@@ -1348,6 +1351,8 @@ export const BranchToolbar = memo(function BranchToolbar({
                   envLocked={machineLocked}
                   environmentId={environmentId}
                   availableEnvironments={availableEnvironments}
+                  autoEnvironmentLabel={autoEnvironmentLabel}
+                  onAutoEnvironment={onAutoEnvironment}
                   {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
                   {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
                 />
@@ -1364,6 +1369,7 @@ export const BranchToolbar = memo(function BranchToolbar({
                 activeWorktreePath={activeWorktreePath}
                 onEnvModeChange={onEnvModeChange}
                 previousWorktreeLabel={previousWorktreeLabel}
+                previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
                 onUsePreviousWorktree={onUsePreviousWorktree}
               />
             ) : null}

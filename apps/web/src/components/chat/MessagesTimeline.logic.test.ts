@@ -5047,8 +5047,8 @@ describe("computeStableMessagesTimelineRows", () => {
       initial,
     );
 
-    const initialThinking = initial.byId.get("live-activity-row");
-    const updatedThinking = updated.byId.get("live-activity-row");
+    const initialThinking = initial.result[initial.byId.get("live-activity-row") ?? -1];
+    const updatedThinking = updated.result[updated.byId.get("live-activity-row") ?? -1];
     expect(initialThinking).toMatchObject({ kind: "thinking" });
     expect(updatedThinking).toBe(initialThinking);
     expect(updated.result.at(-1)).toBe(updatedThinking);

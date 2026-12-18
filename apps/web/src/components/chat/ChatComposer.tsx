@@ -1454,6 +1454,8 @@ export interface ChatComposerHandle {
     options?: { ensureLeadingBoundary?: boolean; clipboardData?: DataTransfer },
   ) => boolean;
   pasteTextAtEnd: (text: string, options?: { bypassAutoAttachment?: boolean }) => boolean;
+  /** Offers keys in a paste aimed elsewhere for secure storage, like a paste into the composer. */
+  offerPastedSecret: (data: DataTransfer) => boolean;
   citeAssistantText: (
     citation: AssistantCitation,
     sourceAnchor: AssistantCitationSourceAnchor,
@@ -5427,7 +5429,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentUnavailable !== null ||
     composerSubmissionError !== null ||
     providerInputSubmissionError !== null ||
-    hasImageAttachmentAttention;
+    hasImageAttachmentAttention ||
+    // Pending keys block sending, so their Secure button stays reachable.
+    keys.length > 0;
   const isComposerResting = shouldUseRestingComposerLayout({
     isExistingThread: routeKind === "server" && activeThreadId !== null,
     isMobileViewport,
@@ -6543,14 +6547,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return true;
     }
     if (!canStorePastedSecrets) return false;
+    // This composer never inserts text into a pending answer, so a key pasted
+    // there waits in the main draft instead of being stranded on the question.
+    const answering = pendingUserInputs.length > 0;
     setPendingKeys(
       (current) => appendPendingKeys(current, paste.secrets),
-      requiresSelections ? composerDraftTargetKey : attachmentTargetKey,
+      answering ? composerDraftTargetKey : attachmentTargetKey,
     );
-    if (requiresSelections) {
+    if (answering) {
       toastManager.add({
         type: "info",
-        title: gt`This answer requires a selection. Review the pasted keys in your draft after answering.`,
+        title: requiresSelections
+          ? gt`This answer requires a selection. Review the pasted keys in your draft after answering.`
+          : gt`Review the pasted keys in your draft after answering.`,
       });
       if (!paste.text) return true;
     }
@@ -6690,6 +6699,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // The editor is memoized; fresh closures here re-render it on every parent
   // render, which during a stream is every delta.
   const onComposerPasteStable = useStableCallback(onComposerPaste);
+  const offerToStorePastedSecretStable = useStableCallback(offerToStorePastedSecret);
   const onComposerCommandKeyStable = useStableCallback(onComposerCommandKey);
   const isPathQueryActiveStable = useStableCallback(
     () => resolveActiveComposerTrigger().trigger?.kind === "path",
@@ -7021,6 +7031,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         focusComposer();
         return true;
       },
+      offerPastedSecret: (data) =>
+        offerToStorePastedSecretStable(readPastedComposerClipboard(data), data, null),
       citeAssistantText: (citation, sourceAnchor) =>
         insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),

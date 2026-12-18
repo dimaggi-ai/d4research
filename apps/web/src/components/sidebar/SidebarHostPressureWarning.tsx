@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { hostReportsMoveBlockers, threadCanMoveNow } from "@d4research/client-runtime/state/peerLinks";
+import {
+  hostReportsMoveBlockers,
+  threadCanMoveNow,
+} from "@d4research/client-runtime/state/peerLinks";
 import {
   canHideHostPressureUntilClear,
   type HostPressureHide,

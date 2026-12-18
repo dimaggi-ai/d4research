@@ -43,7 +43,7 @@ describe("extractPairingUrlFromQrPayload", () => {
     ).toBe("https://remote.example.com/pair#token=pairing-token");
   });
 
-  it.each(["t3code", "t3code-dev", "t3code-preview", "t3nitro", "t3nitro-dev"])(
+  it.each(["t3code", "t3code-dev", "t3code-preview"])(
     "unwraps %s:// deep links that carry an encoded pairing url",
     (scheme) => {
       expect(

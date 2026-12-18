@@ -64,12 +64,15 @@ vi.mock("@d4research/client-runtime/voice-input", () => ({
 vi.mock("../voice-input/voiceDestination", async () => {
   const { EMPTY_SPEECH_SYNTHESIS_CATALOG } = await import("@d4research/contracts");
   return {
-    runSpeech: async (operation: { kind: string; provider?: string }) =>
+    runSpeech: async (operation: { kind: string }) =>
       operation.kind === "catalog"
         ? {
             ...EMPTY_SPEECH_SYNTHESIS_CATALOG,
             defaultModel: "server-model",
-            speedAppliedByProvider: operation.provider !== "openrouter",
+            speedAppliedByProvider: true,
+            models: [
+              { id: "unsped-model", name: "Unsped", voices: [], speedAppliedByProvider: false },
+            ],
           }
         : operation.kind === "timings"
           ? { words: [], done: true }
@@ -123,7 +126,8 @@ it.each(["ios", "android"] as const)("syncs system controls on %s", async (os) =
   );
   const run = readAloudController.start("cloud", "reply", {
     ...DEFAULT_READ_ALOUD_SETTINGS,
-    provider: "openrouter",
+    provider: "local",
+    model: "unsped-model",
     speed: 1.25,
     environmentId: EnvironmentId.make("host"),
     backgroundPlayback: true,
@@ -144,8 +148,8 @@ it.each(["ios", "android"] as const)("syncs system controls on %s", async (os) =
   expect(File.downloadFileAsync).toHaveBeenCalledTimes(os === "ios" ? 1 : 0);
   expect(startSpeechSynthesis).toHaveBeenLastCalledWith(
     expect.anything(),
-    "openrouter",
-    expect.objectContaining({ model: "server-model", speed: 1.25 }),
+    "local",
+    expect.objectContaining({ model: "unsped-model", speed: 1.25 }),
   );
   const statusChanged = player.addListener.mock.calls[0]![1];
   const pausedStatus = {
@@ -226,7 +230,7 @@ it("keeps a reply resumable when recording takes focus while playback activates"
   });
   void readAloudController.start("cloud", "reply", {
     ...DEFAULT_READ_ALOUD_SETTINGS,
-    provider: "xai",
+    provider: "local",
     speed: 1.25,
     environmentId: EnvironmentId.make("host"),
   });
@@ -271,7 +275,7 @@ it("cancels Android default speech while the native engine initializes", async (
   expect(Speech.speak).not.toHaveBeenCalled();
 });
 
-it.each(["system", "xai"] as const)(
+it.each(["system", "local"] as const)(
   "keeps %s silent when backgrounded during activation",
   async (provider) => {
     using state = vi.spyOn(AppState, "currentState", "get").mockReturnValue("active");
@@ -339,7 +343,7 @@ it("reads an iOS stream again from the current word at a new speed", async () =>
   try {
     const run = readAloudController.start("stream", "reply", {
       ...DEFAULT_READ_ALOUD_SETTINGS,
-      provider: "xai",
+      provider: "local",
       speed: 1.25,
       environmentId: EnvironmentId.make("host"),
     });

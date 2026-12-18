@@ -754,10 +754,6 @@
       "types": "./src/usageFormatCopy.ts",
       "import": "./src/usageFormatCopy.ts"
     },
-    "./speechCopy": {
-      "types": "./src/speechCopy.ts",
-      "import": "./src/speechCopy.ts"
-    },
     "./threadLinksCopy": {
       "types": "./src/threadLinksCopy.ts",
       "import": "./src/threadLinksCopy.ts"

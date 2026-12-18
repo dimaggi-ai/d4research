@@ -2,23 +2,13 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { EnvironmentId, NonNegativeInt } from "./baseSchemas.ts";
-import { CloudSpeechProvider } from "./speech.ts";
-/** Hosted read-aloud APIs. OpenAI is left out: its speech models shut down on 6 January 2027. */
-export const CloudSpeechSynthesisProvider = Schema.Literals(["xai", "openrouter", "elevenlabs"]);
-export type CloudSpeechSynthesisProvider = typeof CloudSpeechSynthesisProvider.Type;
-/** `local` runs a downloaded model on the selected environment; the rest are hosted APIs. */
-export const SpeechSynthesisProvider = Schema.Union([
-  CloudSpeechSynthesisProvider,
-  Schema.Literal("local"),
-]);
+/** A downloaded model on the selected environment. Hosted speech APIs are not offered. */
+export const SpeechSynthesisProvider = Schema.Literal("local");
 export type SpeechSynthesisProvider = typeof SpeechSynthesisProvider.Type;
 export const READ_ALOUD_LABELS = {
   off: "Off",
   system: "System voices",
   local: "Local model",
-  xai: "Grok TTS",
-  openrouter: "OpenRouter",
-  elevenlabs: "ElevenLabs",
 } as const;
 
 export const ReadAloudSettings = Schema.Struct({
@@ -33,9 +23,10 @@ export const ReadAloudSettings = Schema.Struct({
     "elevenlabs",
   ]).pipe(
     Schema.decodeTo(
-      Schema.Literals(["off", "system", "local", "xai", "openrouter", "elevenlabs"]),
+      Schema.Literals(["off", "system", "local"]),
       SchemaTransformation.transform({
-        decode: (value) => (value === "chatgpt" || value === "openai" ? ("off" as const) : value),
+        // Hosted providers from older settings read as off; nothing is sent to them.
+        decode: (value) => (value === "system" || value === "local" ? value : ("off" as const)),
         encode: (value) => value,
       }),
     ),
@@ -157,7 +148,6 @@ export const SpeechSynthesisModelRequest = Schema.Struct({
 });
 export const SpeechSynthesisCatalog = Schema.Struct({
   defaultModel: Schema.String,
-  apiKeyProvider: Schema.NullOr(CloudSpeechProvider),
   supportsModelSelection: Schema.Boolean,
   supportsVoiceSelection: Schema.Boolean,
   speedAppliedByProvider: Schema.Boolean,
@@ -196,7 +186,6 @@ export const speechSpeedAppliedByProvider = (catalog: SpeechSynthesisCatalog, mo
 
 export const EMPTY_SPEECH_SYNTHESIS_CATALOG: SpeechSynthesisCatalog = {
   defaultModel: "",
-  apiKeyProvider: null,
   supportsModelSelection: false,
   supportsVoiceSelection: false,
   speedAppliedByProvider: false,

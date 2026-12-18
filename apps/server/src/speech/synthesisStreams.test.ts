@@ -317,7 +317,6 @@ it.effect.each([
     "missing-model",
   ],
   ["no audio", "local", Stream.empty, "unavailable"],
-  ["a hosted provider", "xai", Stream.make(Uint8Array.of(1)), "unavailable"],
 ] as const)("fails to start on %s before any audio", ([, provider, source, reason]) =>
   Effect.gen(function* () {
     const streams = yield* SpeechSynthesisStreams.SpeechSynthesisStreams;

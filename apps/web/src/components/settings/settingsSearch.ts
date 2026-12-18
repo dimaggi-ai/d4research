@@ -771,9 +771,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "read-aloud",
     title: msg("Read aloud"),
     to: "/settings/voice",
-    searchTerms: [
-      msg("tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"),
-    ],
+    searchTerms: [msg("tts text to speech speak read aloud voice playback")],
   },
   {
     id: "voice-microphone",

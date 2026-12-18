@@ -569,9 +569,7 @@ export function ReadAloudSettingsSection() {
     readAloudController.subscribe,
     readAloudController.getSnapshot,
   );
-  // Hosted speech is not offered; a hosted provider kept from older settings reads as off.
-  const enabled =
-    settings.provider === "system" || settings.provider === "local" ? settings.provider : "off";
+  const enabled = settings.provider;
   const remote = enabled === "local";
   const change = (patch: Partial<ReadAloudSettings>) => {
     readAloudController.stop();

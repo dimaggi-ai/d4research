@@ -246,13 +246,8 @@ effectIt.effect.each([false, true])(
         expect(body).toMatchObject({ provider: "local", reason: "unavailable" });
         expect(body).not.toHaveProperty("cause");
         expect(JSON.stringify(body)).not.toContain("private provider diagnostic");
-        // Hosted read-aloud was removed with cloud voice, so those providers never start a stream.
-        const hosted = yield* call(payload.text, "xai");
-        expect(hosted.status).toBe(422);
-        expect(yield* Effect.promise(() => hosted.json())).toMatchObject({
-          provider: "xai",
-          reason: "unavailable",
-        });
+        // Hosted read-aloud providers are not routes, so they never start a stream.
+        expect((yield* call(payload.text, "xai")).status).toBe(400);
         expect(start).toHaveBeenCalledTimes(3);
       }
     }).pipe(Effect.scoped),

@@ -39,9 +39,7 @@ export function ReadAloudSection() {
   const speedFormat = new Intl.NumberFormat(useFormattingLocale());
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const settings = useReadAloudSettings();
-  // Hosted speech is not offered; a hosted provider kept from older settings reads as off.
-  const enabled =
-    settings.provider === "system" || settings.provider === "local" ? settings.provider : "off";
+  const enabled = settings.provider;
   const prepared = Option.getOrNull(usePreparedConnection(settings.environmentId));
   const canManage = useEnvironmentScope(settings.environmentId, AuthSettingsWriteScope);
   const { environments } = useEnvironments();

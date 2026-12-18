@@ -123,9 +123,6 @@ const make = Effect.gen(function* () {
     provider: SpeechSynthesisProvider,
     request: SpeechSynthesisRequest,
   ) {
-    // Hosted speech is not part of this product; only this environment's own voices speak.
-    if (provider !== "local")
-      return yield* new SpeechSynthesisError({ provider, reason: "unavailable" });
     const source = local.stream(request);
     const first = yield* Deferred.make<void, SpeechSynthesisError>();
     const job: Job = {

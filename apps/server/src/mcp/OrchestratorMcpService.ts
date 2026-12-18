@@ -74,16 +74,16 @@ import {
   resolveProjectProviderInstanceEnabled,
   liveQuestionRequestIds,
   SECRET_REQUEST_UNSAVED_NOTE,
-} from "@t3tools/contracts";
-import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
-import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
-import { fileChangeOperation } from "@t3tools/shared/toolActivity";
+} from "@d4research/contracts";
+import { expandAssistantCitationsForProvider } from "@d4research/shared/assistantCitations";
+import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@d4research/shared/model";
+import { backgroundWorkHoldsCompletion } from "@d4research/shared/orchestrationV2PendingBackgroundWork";
+import { runRanAfter } from "@d4research/shared/orchestrationV2ThreadError";
+import { resolveProjectSettings } from "@d4research/shared/projectSettings";
+import { resolveModelFavoriteSlug } from "@d4research/shared/serverSettings";
+import { formatThreadLink } from "@d4research/shared/threadLinks";
+import { threadPullRequestUpdatedAtMs } from "@d4research/shared/threadPullRequests";
+import { fileChangeOperation } from "@d4research/shared/toolActivity";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -109,7 +109,7 @@ import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
   monitorUpdateRunIds,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@d4research/provider-core/server/subagentProjection";
 import {
   DispatchModeLimit,
   type DispatchModeRefusal,
@@ -285,7 +285,7 @@ export interface OrchestratorMcpServiceShape {
 export class OrchestratorMcpService extends Context.Service<
   OrchestratorMcpService,
   OrchestratorMcpServiceShape
->()("t3/mcp/OrchestratorMcpService") {}
+>()("d4research/mcp/OrchestratorMcpService") {}
 
 export const isThreadManagementError = Schema.is(ThreadManagementService.ThreadManagementError);
 

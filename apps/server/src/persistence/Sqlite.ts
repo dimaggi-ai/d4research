@@ -7,7 +7,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 
 import {
   BUILD_MIGRATION_HEAD,
@@ -24,7 +24,7 @@ import * as ServerOwnership from "../serverOwnership.ts";
 const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
 
 export const SqliteClientLayer = Context.Reference<typeof NodeSqliteClient.layer>(
-  "t3/persistence/Sqlite/SqliteClientLayer",
+  "d4research/persistence/Sqlite/SqliteClientLayer",
   { defaultValue: () => NodeSqliteClient.layer },
 );
 

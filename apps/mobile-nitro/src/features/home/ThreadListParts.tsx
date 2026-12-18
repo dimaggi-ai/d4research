@@ -1,11 +1,11 @@
-import type { HomeProjectScope } from "@t3tools/client-runtime/state/home-project-scopes";
-import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
+import type { HomeProjectScope } from "@d4research/client-runtime/state/home-project-scopes";
+import { groupIconFallbacks } from "@d4research/client-runtime/state/project-grouping";
 import {
   THREAD_LIST_SETTLED_PAGE_COUNT,
   type ProjectFolderDot,
   type ThreadListGroupHeading,
-} from "@t3tools/client-runtime/state/thread-list";
-import { flattenThemeColor, themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
+} from "@d4research/client-runtime/state/thread-list";
+import { flattenThemeColor, themeColorWithAlpha } from "@d4research/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
 import { useNavigation, type StackNavigationProp } from "nitro-ui-navigation";
 import type { DetailRoutes } from "../../routes.ts";

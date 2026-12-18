@@ -7,7 +7,7 @@ import {
   type PeerLinkThreadInput,
   type ServerConfig,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

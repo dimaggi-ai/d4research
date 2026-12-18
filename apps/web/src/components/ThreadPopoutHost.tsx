@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import type { KeybindingCommand, ScopedThreadRef } from "@t3tools/contracts";
+import { threadKey } from "@d4research/client-runtime/state/entities";
+import type { KeybindingCommand, ScopedThreadRef } from "@d4research/contracts";
 import { type NavigateOptions, RouterContextProvider, useRouter } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { type CSSProperties, useEffect, useRef, useState } from "react";

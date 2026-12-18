@@ -18,11 +18,11 @@ import {
   ThreadId,
   type ThreadPullRequestLink,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   expandAssistantCitationsForProvider,
   serializeAssistantCitation,
-} from "@t3tools/shared/assistantCitations";
+} from "@d4research/shared/assistantCitations";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

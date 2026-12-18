@@ -3,8 +3,8 @@ import type {
   PullRequestArtifactsInput,
   PullRequestRef,
   ScopedThreadRef,
-} from "@t3tools/contracts";
-import { pullRequestArtifactDocument } from "@t3tools/shared/pullRequestArtifact";
+} from "@d4research/contracts";
+import { pullRequestArtifactDocument } from "@d4research/shared/pullRequestArtifact";
 import { T, useGT } from "gt-react";
 import {
   ChevronRightIcon,

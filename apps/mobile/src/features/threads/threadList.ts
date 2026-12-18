@@ -3,7 +3,7 @@ import {
   threadGroupIcons,
   groupRowsEqual,
   type ThreadGroupRow,
-} from "@t3tools/client-runtime/state/thread-groups";
+} from "@d4research/client-runtime/state/thread-groups";
 import { type M, mSource, msg, plural, part as gtPart } from "gt-react-native";
 import {
   canSnooze,
@@ -15,15 +15,15 @@ import {
   snoozeWakeLabel,
   threadWokeAt,
   type SnoozePreset,
-} from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
+} from "@d4research/client-runtime/state/thread-settled";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
+import { resolveThreadProviderStack } from "@d4research/client-runtime/state/models";
 import {
   filterSearchableThreads,
   threadSearchMatchKey,
-} from "@t3tools/client-runtime/state/thread-search";
-import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
-import { createInboxReturnTracker } from "@t3tools/client-runtime/state/thread-inbox";
+} from "@d4research/client-runtime/state/thread-search";
+import { foldSearchQuery } from "@d4research/shared/paletteSearch";
+import { createInboxReturnTracker } from "@d4research/client-runtime/state/thread-inbox";
 import {
   buildProjectFolderSections,
   createMemoizedSettledThreadSorter,
@@ -49,21 +49,21 @@ import {
   type ThreadListProjectFolderMoreListItem,
   type ThreadListProjectFolders,
   type ThreadListVariant,
-} from "@t3tools/client-runtime/state/thread-list";
+} from "@d4research/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
   type ThreadListStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+} from "@d4research/client-runtime/state/thread-status";
 import {
   sortActiveThreadsByOrderKey,
   resolveSettledThreadTimestamp,
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
-} from "@t3tools/client-runtime/state/thread-sort";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+} from "@d4research/client-runtime/state/thread-sort";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts";
+import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 import type { ThreadMoveAvailability } from "./threadOrder";

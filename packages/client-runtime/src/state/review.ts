@@ -4,7 +4,7 @@ import {
   type ReviewDiffPreviewSource,
   VcsUnsupportedOperationError,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";

@@ -19,8 +19,8 @@ import {
   type OrchestratorMcpThreadRun,
   type OrchestratorMcpThreadStatus,
   type OrchestratorMcpThreadTimelineItem,
-} from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@d4research/contracts";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -256,7 +256,7 @@ const makeThreadTools = (session: McpToolSession, origin: string) => {
 export type ThreadTools = ReturnType<typeof makeThreadTools>;
 
 export const ThreadToolSessionConnector = Context.Reference<typeof mcpToolSession>(
-  "@t3tools/server/cli/thread/ThreadToolSessionConnector",
+  "@d4research/server/cli/thread/ThreadToolSessionConnector",
   {
     defaultValue: () => mcpToolSession,
   },

@@ -41,6 +41,7 @@ export interface StoryProviderConfig {
   readonly scriptEnsureThread?: boolean;
   readonly scriptResumeThread?: boolean;
   readonly supportsResumeTurn?: boolean;
+  readonly prefersDelegatedTaskReferences?: boolean;
   readonly backgroundTasksEndWithProcess?: true;
   readonly hasPendingBackgroundWork?: Effect.Effect<boolean>;
   readonly continuationKey?: string;
@@ -194,6 +195,7 @@ export const make = (input: {
           updatedAt: now,
           lastError: null,
         },
+        prefersDelegatedTaskReferences: input.config.prefersDelegatedTaskReferences === true,
         supportsRestartSteerReceipts: () => driver === "codex",
         ...(input.config.backgroundTasksEndWithProcess === true
           ? { backgroundTasksEndWithProcess: true as const }

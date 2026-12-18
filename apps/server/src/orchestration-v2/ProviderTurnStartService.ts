@@ -96,6 +96,7 @@ import {
 import type * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as DelegateLaunches from "./DelegateLaunches.ts";
 import * as EventSink from "./EventSink.ts";
+import { withDelegatedTaskReferences } from "./NotificationMailbox.ts";
 import {
   backgroundCompactionApplyReason,
   backgroundCompactionMatches,
@@ -2083,7 +2084,10 @@ export const layer: Layer.Layer<
         attempt,
         attempts: projection.attempts,
         // Pipeline expansion and persisted skills context replace the stored text for the provider.
-        providerMessage: { ...providerMessage, text: providerMessageText },
+        providerMessage: withDelegatedTaskReferences(
+          { ...providerMessage, text: providerMessageText },
+          session,
+        ),
         manualResume,
         supportsReceipts: session.supportsRestartSteerReceipts?.() === true,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));

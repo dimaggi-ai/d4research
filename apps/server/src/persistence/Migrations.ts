@@ -188,6 +188,18 @@ import Migration0166 from "./Migrations/147_WorkflowStepThreadIndex.ts";
 import Migration0167 from "./Migrations/148_HomeWidgets.ts";
 import Migration0168 from "./Migrations/149_HomeWidgetInlineWorkOutput.ts";
 import Migration0169 from "./Migrations/150_PullRequestThreadIndexLegacyLinks.ts";
+import Migration0170 from "./Migrations/150_ActiveThreadGroupIndex.ts";
+import Migration0171 from "./Migrations/151_WebhookTaskDueIndex.ts";
+import Migration0172 from "./Migrations/152_GuestShareLookupIndex.ts";
+import Migration0173 from "./Migrations/153_RunUpdatedEventIndex.ts";
+import Migration0174 from "./Migrations/154_WorkflowRunsByWorkflowIndex.ts";
+import Migration0175 from "./Migrations/155_WorkflowExpiryIndexes.ts";
+import Migration0176 from "./Migrations/156_WorkflowRunningStepIndex.ts";
+import Migration0177 from "./Migrations/157_FreshContextRunIndex.ts";
+import Migration0178 from "./Migrations/158_WorkflowRunsParentWaitIndex.ts";
+import Migration0179 from "./Migrations/159_LiveRunForkIndex.ts";
+import Migration0180 from "./Migrations/160_ProjectSettledThreadsIndex.ts";
+import Migration0181 from "./Migrations/161_TimelineHistoryReadIndexes.ts";
 
 export const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -355,6 +367,18 @@ export const migrationEntries = [
   [167, "HomeWidgets", Migration0167],
   [168, "HomeWidgetInlineWorkOutput", Migration0168],
   [169, "PullRequestThreadIndexLegacyLinks", Migration0169],
+  [170, "ActiveThreadGroupIndex", Migration0170],
+  [171, "WebhookTaskDueIndex", Migration0171],
+  [172, "GuestShareLookupIndex", Migration0172],
+  [173, "RunUpdatedEventIndex", Migration0173],
+  [174, "WorkflowRunsByWorkflowIndex", Migration0174],
+  [175, "WorkflowExpiryIndexes", Migration0175],
+  [176, "WorkflowRunningStepIndex", Migration0176],
+  [177, "FreshContextRunIndex", Migration0177],
+  [178, "WorkflowRunsParentWaitIndex", Migration0178],
+  [179, "LiveRunForkIndex", Migration0179],
+  [180, "ProjectSettledThreadsIndex", Migration0180],
+  [181, "TimelineHistoryReadIndexes", Migration0181],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -392,6 +416,7 @@ const LONG_MIGRATIONS: ReadonlySet<string> = new Set([
   "RefreshLinkLabelSearchText",
   "TurnItemFoldPlanningIndexes",
   "HomeWidgetInlineWorkOutput",
+  "TimelineHistoryReadIndexes",
 ]);
 
 const makeMigrationLoader = (throughId?: number) =>

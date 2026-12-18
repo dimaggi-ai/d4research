@@ -2,7 +2,7 @@
 import * as DateTime from "effect/DateTime";
 import { RunId, RuntimeRequestId } from "@d4research/contracts";
 import type { SnoozePresetSetting } from "@d4research/contracts/settings";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   canSnooze,
@@ -269,6 +269,18 @@ describe("resolveSnoozePresets", () => {
     });
     expect(presets.map((preset) => preset.id)).toEqual(["at:monday:09:00", "indefinite"]);
     expect(new Date(presets[0]!.snoozedUntil)).toEqual(localDate(2026, 4, 20, 9));
+  });
+
+  it("keeps Tomorrow on the next calendar day across Nuuk's spring DST gap", () => {
+    vi.stubEnv("TZ", "America/Nuuk");
+    try {
+      const presets = resolveSnoozePresets(localDate(2026, 3, 27, 23, 30), { formatTime });
+      expect(presets.find((preset) => preset.id === "at:tomorrow:09:00")?.snoozedUntil).toBe(
+        localDate(2026, 3, 28, 9).toISOString(),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

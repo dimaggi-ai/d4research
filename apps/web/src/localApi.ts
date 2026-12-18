@@ -66,7 +66,9 @@ export function createLocalApi(): LocalApi {
         items: readonly ContextMenuItem<T>[],
         position?: { x: number; y: number },
         source?: ContextMenuSource,
-      ): Promise<T | null> => showContextMenuFallback(items, position, source, await getMessages()),
+        options?: { minWidth: number },
+      ): Promise<T | null> =>
+        showContextMenuFallback(items, position, source, await getMessages(), options?.minWidth),
       // The in-app menu needs an explicit dismiss when the state behind it
       // goes away.
       close: async () => {

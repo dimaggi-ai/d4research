@@ -245,6 +245,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       if (
         !claimsCiteSelection &&
         !shortcutContext.terminalFocus &&
+        !shortcutContext.previewFocus &&
         !shortcutContext.modelPickerOpen &&
         (input.typeIntoComposer?.(event.key) ??
           input.composerRef?.current?.insertTextAtEnd(event.key)) === true

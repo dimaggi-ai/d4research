@@ -509,6 +509,19 @@ function isUnsettled(thread: ProjectionStore.ProjectionThreadPullRequests): bool
   return thread.settledOverride !== "settled" && thread.settledAt === null;
 }
 
+// A side chat's unwatched copy of its parent's link (same linkedAt) syncs only while the parent does.
+function isActiveEntry(entry: LinkEntry, group: ReadonlyArray<LinkEntry>): boolean {
+  if (!isUnsettled(entry.thread)) return false;
+  const { lineage } = entry.thread;
+  if (lineage.sideChat !== true || entry.link.watch !== undefined) return true;
+  const parent = group.find(
+    (candidate) =>
+      candidate.thread.id === lineage.parentThreadId &&
+      candidate.link.linkedAt === entry.link.linkedAt,
+  );
+  return parent === undefined || isActiveEntry(parent, group);
+}
+
 export class PullRequestSyncReactor extends Context.Service<
   PullRequestSyncReactor,
   {
@@ -547,7 +560,7 @@ export const make = Effect.gen(function* () {
     if (requested.has(key)) return true;
     // Cleanup remains due even when every linked thread has already settled.
     const cleanupDue = entries.some((entry) => terminalLinkExpired(entry.link, nowMs));
-    const active = entries.filter((entry) => isUnsettled(entry.thread));
+    const active = entries.filter((entry) => isActiveEntry(entry, entries));
     if (active.length === 0 && !cleanupDue) return false;
     const last = lastSyncedAt.get(key);
     const sinceLastMs = last === undefined ? Number.POSITIVE_INFINITY : nowMs - last;

@@ -32,7 +32,11 @@ import type {
   ServerProviderSkill,
   ServerProviderUsage,
 } from "@d4research/contracts";
-import { PREFERRED_DEFAULT_CODEX_MODELS, ServerSettingsError } from "@d4research/contracts";
+import {
+  PREFERRED_DEFAULT_CODEX_MODELS,
+  RuntimeMode,
+  ServerSettingsError,
+} from "@d4research/contracts";
 
 import { codexModelFamily, createModelCapabilities } from "@d4research/shared/model";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
@@ -168,6 +172,26 @@ export interface CodexAppServerProviderSnapshot {
   readonly cyberAccessProgramsUnavailable?: boolean | undefined;
   readonly skills: ReadonlyArray<ServerProviderSkill>;
   readonly usage?: ServerProviderUsage;
+  readonly supportedRuntimeModes?: ReadonlyArray<RuntimeMode> | undefined;
+}
+
+const CODEX_RUNTIME_MODE_SANDBOX_MODES = {
+  "approval-required": "read-only",
+  "auto-accept-edits": "workspace-write",
+  auto: "workspace-write",
+  "full-access": "danger-full-access",
+} as const satisfies Record<RuntimeMode, CodexSchema.V2ConfigRequirementsReadResponse__SandboxMode>;
+
+/** The modes whose sandbox Codex's managed requirements (requirements.toml or MDM) allow. */
+export function codexSupportedRuntimeModes(
+  response: CodexSchema.V2ConfigRequirementsReadResponse | undefined,
+): ReadonlyArray<RuntimeMode> | undefined {
+  const allowed = response?.requirements?.allowedSandboxModes;
+  if (!allowed) return undefined;
+  const modes = RuntimeMode.literals.filter((mode) =>
+    allowed.includes(CODEX_RUNTIME_MODE_SANDBOX_MODES[mode]),
+  );
+  return modes.length === 0 ? undefined : modes;
 }
 
 const REASONING_EFFORT_LABELS: Readonly<Record<string, string>> = {
@@ -850,7 +874,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
 
   // Optional discovery must finish before the outer timeout can discard the account result.
   const deadlineMs = spawnedAtMs + input.probeTimeoutMs - CODEX_DISCOVERY_MARGIN_MS;
-  const [skillsResponse, models, { config, nativeUsage, rateLimits }] = yield* Effect.all(
+  const discovery = yield* Effect.all(
     [
       withCodexDiscoveryDeadline(client.request("skills/list", { cwds: [input.cwd] }), deadlineMs),
       accountResponse.account?.type === "chatgpt"
@@ -886,9 +910,19 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
           );
         }),
       ),
+      withCodexDiscoveryDeadline(
+        client.request("configRequirements/read", undefined),
+        deadlineMs,
+        CODEX_CONFIG_PROBE_TIMEOUT_MS,
+      ).pipe(
+        Effect.catch(() =>
+          Effect.logDebug("Codex config requirements read failed.").pipe(Effect.as(undefined)),
+        ),
+      ),
     ],
     { concurrency: "unbounded" },
   );
+  const [skillsResponse, models, { config, nativeUsage, rateLimits }, requirements] = discovery;
 
   const cyberAccess = Option.getOrUndefined(decodeCodexCyberAccessConfig(config));
   return {
@@ -905,6 +939,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
       accountResponse.account?.type === "apiKey" &&
       (config === undefined || cyberAccess?.features?.api_key_cyber_access_programs === false),
     skills: skillsResponse ? parseCodexSkillsListResponse(skillsResponse, input.cwd) : [],
+    supportedRuntimeModes: codexSupportedRuntimeModes(requirements),
   } satisfies CodexAppServerProviderSnapshot;
 });
 
@@ -1404,7 +1439,9 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
         : makeCodexUsageStatus("unavailable", checkedAt);
 
   return buildServerProvider({
-    presentation: CODEX_PRESENTATION,
+    presentation: snapshot.supportedRuntimeModes
+      ? { ...CODEX_PRESENTATION, supportedRuntimeModes: snapshot.supportedRuntimeModes }
+      : CODEX_PRESENTATION,
     enabled: codexSettings.enabled,
     checkedAt,
     models: pipe(
@@ -1432,5 +1469,11 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
     },
   });
 });
+
+// Each check starts a codex app-server whose startup work outlives the probe. Healthy and
+// signed-out instances update from turns, auth watches and explicit refreshes instead.
+export const shouldRefreshCodexProviderOnInterval = (snapshot: ServerProvider): boolean =>
+  snapshot.auth.status !== "unauthenticated" &&
+  (snapshot.status !== "ready" || snapshot.usageLimits?.unavailable?.reason === "probeFailed");
 
 export { makePendingCodexProvider };

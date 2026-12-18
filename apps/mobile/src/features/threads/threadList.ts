@@ -1,5 +1,6 @@
 import {
   adjacentGroupMembers,
+  threadGroupIcons,
   groupRowsEqual,
   type ThreadGroupRow,
 } from "@d4research/client-runtime/state/thread-groups";
@@ -61,7 +62,7 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
 } from "@d4research/client-runtime/state/thread-sort";
-import { type EnvironmentId, type ProjectId } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts";
 import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
@@ -826,6 +827,7 @@ export function buildThreadListItems(input: {
 
   const items: ThreadListItem[] = [];
   const groupHeadings: ThreadListGroupHeadingPlacement[] = [];
+  const groupIcons = threadGroupIcons(input.threads);
   const push = (
     section: ThreadListSection,
     listed: ReadonlyArray<EnvironmentThreadShell>,
@@ -838,6 +840,7 @@ export function buildThreadListItems(input: {
         ? { threads: listed, outlines: null, headings: [], ends: null, activeIds: null }
         : layoutThreadGroupSection({
             threads: listed,
+            groupIcons,
             loaded,
             section,
             startIndex: items.length,

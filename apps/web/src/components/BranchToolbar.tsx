@@ -209,6 +209,7 @@ interface BranchToolbarProps {
   envLocked: boolean;
   /** Allow changing the workspace mode after a server thread has started. */
   allowWorkspaceModeChange?: boolean;
+  machineLocked?: boolean;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
   composerTarget?: ComposerThreadTarget | undefined;
@@ -884,6 +885,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   onAutoEnvironment,
   envLocked,
   allowWorkspaceModeChange = false,
+  machineLocked = envLocked,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
   composerTarget,
@@ -948,12 +950,14 @@ export const BranchToolbar = memo(function BranchToolbar({
     ],
   );
 
-  const addTargets = useAddProjectTargets(activeProject, availableEnvironments);
+  const cloneTargets = useAddProjectTargets(activeProject, availableEnvironments);
+  const addTargets = machineLocked ? [] : cloneTargets;
   const onAddToMachine = (targetEnvironmentId: EnvironmentId | null) =>
     openAddProjectToMachine({ projectRef: activeProjectRef, targetEnvironmentId });
   // A project on one machine still gets the picker when it can be added to another.
   const hasMultipleEnvironments = (availableEnvironments?.length ?? 0) > 1 || addTargets.length > 0;
-  const showEnvironmentPicker = hasMultipleEnvironments && onEnvironmentChange !== undefined;
+  const showEnvironmentPicker =
+    !machineLocked && hasMultipleEnvironments && onEnvironmentChange !== undefined;
   const activeEnvironmentOption =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
   // Started threads get no handler but still show which machine they run on,
@@ -1084,7 +1088,7 @@ export const BranchToolbar = memo(function BranchToolbar({
       {showEnvironmentIndicator && availableEnvironments ? (
         <BranchToolbarEnvironmentSelector
           compact
-          envLocked={envLocked}
+          envLocked={machineLocked}
           environmentId={environmentId}
           availableEnvironments={availableEnvironments}
           {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
@@ -1341,7 +1345,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             {showEnvironmentIndicator && availableEnvironments && (
               <>
                 <BranchToolbarEnvironmentSelector
-                  envLocked={envLocked}
+                  envLocked={machineLocked}
                   environmentId={environmentId}
                   availableEnvironments={availableEnvironments}
                   {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}

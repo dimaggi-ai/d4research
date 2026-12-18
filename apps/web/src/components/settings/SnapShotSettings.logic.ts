@@ -162,6 +162,9 @@ export function createRecordingRequestTracker() {
       currentRequest = Symbol();
       return currentRequest;
     },
+    isActive() {
+      return currentRequest !== null;
+    },
     clear() {
       currentRequest = null;
     },

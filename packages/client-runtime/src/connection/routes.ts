@@ -4,6 +4,7 @@ import {
   isPrivateNetworkHost,
   isSharedAddressSpaceHost,
   isTailnetHost,
+  normalizeHostname,
 } from "@d4research/shared/hostClassification";
 import type { DesktopSshEnvironmentTarget } from "@d4research/contracts";
 import * as Option from "effect/Option";
@@ -137,7 +138,10 @@ function directAddressKind(hostname: string, tailscale = false) {
   if (isLocalLoopbackHost(hostname)) return "loopback";
   if (tailscale || isTailnetHost(hostname)) return "tailnet";
   if (isSharedAddressSpaceHost(hostname)) return "vpn";
-  return isPrivateNetworkHost(hostname) ? "lan" : "public";
+  // OpenWrt and many home routers name LAN hosts under `.lan`.
+  return isPrivateNetworkHost(hostname) || normalizeHostname(hostname).endsWith(".lan")
+    ? "lan"
+    : "public";
 }
 
 export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind {

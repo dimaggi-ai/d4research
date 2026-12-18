@@ -1,3 +1,4 @@
+import { pastedSecretReference } from "@d4research/client-runtime/secret-request";
 import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@d4research/contracts";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
 import { composerMathRanges } from "@d4research/shared/composerInlineTokens";
@@ -67,6 +68,22 @@ describe("splitPromptIntoComposerSegments", () => {
       },
       { type: "text", text: " before continuing" },
     ]);
+  });
+
+  it("collapses the entire saved key reference without turning the file into a link", () => {
+    const file = "/home/me/.t3/userdata/secrets/files/0439a05833b753350439a05833b75335";
+    const prompt = `Use ${pastedSecretReference("OPENROUTER_API_KEY", file)} and ${pastedSecretReference("EXAMPLE", "/etc/hosts")}`;
+    const segments = splitPromptIntoComposerSegments(prompt);
+    expect(segments.filter((segment) => segment.type !== "text")).toEqual([
+      {
+        type: "secret",
+        name: "OPENROUTER_API_KEY",
+        source: pastedSecretReference("OPENROUTER_API_KEY", file),
+      },
+    ]);
+    expect(
+      segments.map((segment) => (segment.type === "text" ? segment.text : segment.source)).join(""),
+    ).toBe(prompt);
   });
 
   it("does not turn normal web links into file mention segments", () => {

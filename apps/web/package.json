@@ -39,7 +39,7 @@
     "@noble/hashes": "catalog:",
     "@pierre/diffs": "catalog:",
     "@pierre/trees": "catalog:",
-    "@pierre/words": "file:deps/pierre-words-0.2.2-t3.4-7c04b7f1.tgz",
+    "@pierre/words": "file:deps/pierre-words-0.2.2-t3.8-5c62bf54.tgz",
     "@tanstack/react-pacer": "^0.19.4",
     "@tanstack/react-router": "^1.160.2",
     "@tiptap/core": "^3.31.3",

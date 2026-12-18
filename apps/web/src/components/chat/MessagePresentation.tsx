@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScopedThreadRef, ServerProviderSkill } from "@d4research/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import type { ProviderMentionSkill } from "@d4research/client-runtime/providerSkills";
 import type { TimestampFormat } from "@d4research/contracts/settings";
 import { memo, useState, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
@@ -152,7 +153,7 @@ const COLLAPSED_USER_MESSAGE_FADE_MASK = `linear-gradient(to bottom, black calc(
 export const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(props: {
   text: string;
   renderContextReference?: ((reference: ChatMarkdownContextReference) => ReactNode) | undefined;
-  skills: ReadonlyArray<ServerProviderSkill>;
+  skills: ReadonlyArray<ProviderMentionSkill>;
   markdownCwd: string | undefined;
   threadRef?: ScopedThreadRef | undefined;
   environmentId?: EnvironmentId | undefined;
@@ -230,7 +231,7 @@ export const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBo
 const UserMessageBody = memo(function UserMessageBody(props: {
   text: string;
   renderContextReference?: ((reference: ChatMarkdownContextReference) => ReactNode) | undefined;
-  skills: ReadonlyArray<ServerProviderSkill>;
+  skills: ReadonlyArray<ProviderMentionSkill>;
   markdownCwd: string | undefined;
   threadRef?: ScopedThreadRef | undefined;
   environmentId?: EnvironmentId | undefined;

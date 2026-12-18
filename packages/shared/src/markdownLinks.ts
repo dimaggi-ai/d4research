@@ -1,3 +1,9 @@
+// STOP USING SLOPPY WORKAROUNDS AND REGEX BULLSHIT TO FIX PROBLEMS HERE.
+// Use the parser properly, otherwise we'll end up writing a sloppy regex Markdown
+// parser inside our own Markdown plugins.
+
+import type { ElementContent } from "hast";
+import type { PhrasingContent } from "mdast";
 import { decodeString } from "micromark-util-decode-string";
 import type { mediaKindFromPath } from "./mediaPreview.ts";
 import {
@@ -510,7 +516,33 @@ export function isMarkdownFileLinkLabel(label: string, href: string): boolean {
   );
 }
 
-function isRelativeFilePath(path: string): boolean {
+/** Only a label that names its file takes precedence over math inside it, as in `$org-$repo.ts`. */
+export function literalFileLinkLabel(
+  source: string,
+  href: string,
+  children: ReadonlyArray<PhrasingContent | ElementContent>,
+): string | null {
+  if (!href.includes("$") && !href.includes("%24")) return null;
+  let label = "";
+  let hasMath = false;
+  for (const child of children) {
+    if (child.type === "text") {
+      label += child.value;
+      continue;
+    }
+    if (child.type !== "inlineMath" && !(child.type === "element" && child.tagName === "svg")) {
+      return null;
+    }
+    const start = child.position?.start.offset;
+    const end = child.position?.end.offset;
+    if (start === undefined || end === undefined || source[start] !== "$") return null;
+    label += decodeString(source.slice(start, end));
+    hasMath = true;
+  }
+  return hasMath && isMarkdownFileLinkLabel(label, href) ? label : null;
+}
+
+export function isRelativeFilePath(path: string): boolean {
   return (
     RELATIVE_PATH_PREFIX_PATTERN.test(path) ||
     (!path.startsWith("/") && !isWindowsAbsolutePath(path))
@@ -1192,6 +1224,20 @@ export function escapeFileLinkDollars(
     return offset - lo * (dollar.length - 1);
   };
   return { source: source + text.slice(cursor), toOriginal };
+}
+
+/** Preserve offsets, quote markers and list indentation for line-based Markdown scans. */
+export function maskMultilineCodeSpans(text: string): string {
+  if (!text.includes("`") || !text.includes("\n")) return text;
+  let masked = "";
+  let cursor = 0;
+  visitLinkTails(text, undefined, (start, end) => {
+    const span = text.slice(start, end);
+    if (!span.includes("\n")) return;
+    masked += text.slice(cursor, start) + span.replace(/[^> \t\r\n]/g, "x");
+    cursor = end;
+  });
+  return cursor === 0 ? text : masked + text.slice(cursor);
 }
 
 export function extractMarkdownLinkHrefs(text: string): string[] {

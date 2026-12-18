@@ -338,3 +338,24 @@ it.effect(
       expect(yield* policy.due()).toEqual([]);
     }).pipe(Effect.provide(testLayer)),
 );
+
+it.effect("a newly selected model waits for its own turn before compacting", () =>
+  Effect.gen(function* () {
+    yield* seed("claudeAgent");
+    const sql = yield* SqlClient.SqlClient;
+    const policy = yield* IdleCompaction.IdleCompaction;
+    yield* TestClock.adjust("5 minutes");
+    yield* sql`UPDATE orchestration_v2_projection_runs SET payload_json = ${json({
+      userMessageId: "message",
+      modelSelection: { instanceId: "claudeAgent", model: "claude-opus-4-6" },
+    })}`;
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = ${json({
+      modelSelection: { instanceId: "claudeAgent", model: "claude-opus-4-6" },
+    })}`;
+    expect(yield* policy.due(threadId)).toEqual([{ threadId, runId: "run" }]);
+    yield* sql`UPDATE orchestration_v2_projection_threads SET payload_json = ${json({
+      modelSelection: { instanceId: "claudeAgent", model: "claude-haiku-4-5" },
+    })}`;
+    expect(yield* policy.due(threadId)).toEqual([]);
+  }).pipe(Effect.provide(testLayer)),
+);

@@ -22,15 +22,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { SettingsGroup } from "../settings/SettingsGroup";
 import { Button } from "../ui/button";
-import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
 
@@ -250,41 +241,5 @@ export function UsageAccessQuestion({
         <UsageAccessActions choices={choices} />
       </div>
     </section>
-  );
-}
-
-/** Asks for one agent from outside the Usage page. Closing without an answer asks again next time. */
-export function UsageAccessDialog({
-  prompts,
-  onOpenChange,
-}: {
-  readonly prompts: readonly UsageAccessPrompt[];
-  readonly onOpenChange: (open: boolean) => void;
-}) {
-  const choices = useUsageAccessChoices(prompts, () => onOpenChange(false));
-  return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            <UsageAccessTitle />
-          </DialogTitle>
-          <DialogDescription>
-            <UsageAccessIntro />
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <UsageAccessRows
-            prompts={prompts}
-            declined={choices.declined}
-            disabled={choices.saving}
-            onToggle={choices.toggle}
-          />
-        </DialogPanel>
-        <DialogFooter>
-          <UsageAccessActions choices={choices} />
-        </DialogFooter>
-      </DialogPopup>
-    </Dialog>
   );
 }

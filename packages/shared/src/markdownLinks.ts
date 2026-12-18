@@ -17,8 +17,6 @@ import {
   splitFilePathPosition,
 } from "./fileLinks.ts";
 
-export { decodeString as decodeMarkdownString };
-
 const RELATIVE_PATH_PREFIX_PATTERN = /^(~\/|\.{1,2}\/)/;
 // Escaped currency (`\$0.50`, `~\$235/mo`), not a rooted or home path.
 const ESCAPED_CURRENCY_PATTERN = /^~?\\\$\d/;
@@ -55,15 +53,7 @@ const RELATIVE_FILE_NAME_PATTERN = new RegExp(
 const EXTERNAL_SCHEME_PATTERN = /^([A-Za-z][A-Za-z0-9+.-]*):(.*)$/;
 
 const POSITION_SUFFIX_PATTERN = /:\d+(?::\d+|-\d+)?$/;
-const BARE_EXTENSIONLESS_POSITION_PATTERN = /^[A-Za-z0-9_-]+:\d+(?::\d+|-\d+)?$/;
 
-/** Recognizes conventional extensionless filenames with an explicit line position. */
-export function isConventionalFilePosition(path: string): boolean {
-  return (
-    BARE_EXTENSIONLESS_POSITION_PATTERN.test(path) &&
-    EXTENSIONLESS_FILE_NAMES.has(path.replace(POSITION_SUFFIX_PATTERN, ""))
-  );
-}
 const HASH_POSITION_PATTERN = /#L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?$/i;
 
 const INLINE_CODE_POSITION_PATTERN = /(?::\d+(?::\d+|-\d+)?|#L\d+(?:C\d+)?(?:-L?\d+(?:C\d+)?)?)$/i;
@@ -1141,20 +1131,6 @@ function visitLinkTails(
       visit?.(href, match.index + 1, destination.end, opener.start, image);
     }
   }
-}
-
-/** Preserve offsets, quote markers and list indentation for line-based Markdown scans. */
-export function maskMultilineCodeSpans(text: string): string {
-  if (!text.includes("`") || !text.includes("\n")) return text;
-  let masked = "";
-  let cursor = 0;
-  visitLinkTails(text, undefined, (start, end) => {
-    const span = text.slice(start, end);
-    if (!span.includes("\n")) return;
-    masked += text.slice(cursor, start) + span.replace(/[^> \t\r\n]/g, "x");
-    cursor = end;
-  });
-  return cursor === 0 ? text : masked + text.slice(cursor);
 }
 
 // Words and remark can pair a dollar in a filename with one in the destination or later text.

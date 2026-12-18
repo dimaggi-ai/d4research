@@ -28,7 +28,6 @@ import { mSource, msg, T, Var } from "gt-react";
 import {
   CircleDashedIcon,
   CircleStopIcon,
-  GitBranchIcon,
   MessageCircleIcon,
   ShieldQuestionIcon,
   TargetIcon,
@@ -42,11 +41,10 @@ import { isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { BackgroundWorkDetails } from "./BackgroundWorkDetails";
 import { UserExclamationIcon } from "../UserExclamationIcon";
-import { Button, InlineButton } from "../ui/button";
+import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import type { ThreadNowItem } from "./ThreadNow";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function extensionStatusBannerItem(
   statuses: NonNullable<OrchestrationV2ProviderSession["extensionStatuses"]>,
@@ -399,57 +397,5 @@ function backgroundWorkNowItem(
         ) : null}
       </>
     ),
-  };
-}
-
-/** The local checkout moved off the branch this thread last ran on. */
-export function branchMismatchBannerItem(
-  input: {
-    readonly mismatchKey: string;
-    readonly mismatch: { readonly threadBranch: string; readonly currentBranch: string };
-    readonly restoreDisabled: boolean;
-    readonly restoring: boolean;
-    readonly onRestore: () => void;
-    readonly onDismiss: () => void;
-  },
-  resolve: MessageResolver = mSource,
-): ComposerBannerStackItem {
-  const { mismatch } = input;
-  const branchTooltip = (
-    <SharedTooltipTrigger
-      render={
-        <code className="min-w-0 truncate font-medium text-foreground">
-          {mismatch.threadBranch}
-        </code>
-      }
-      label={
-        <>
-          <T>
-            This thread last ran on <Var>{mismatch.threadBranch}</Var>. Sending will continue on{" "}
-            <Var>{mismatch.currentBranch}</Var>.
-          </T>
-        </>
-      }
-    />
-  );
-  return {
-    id: `branch-mismatch:${input.mismatchKey}`,
-    variant: "info",
-    icon: <GitBranchIcon />,
-    title: (
-      <span className="flex min-w-0 items-baseline gap-1.5">
-        <T>
-          <span className="shrink-0 font-normal text-muted-foreground">Branch changed from</span>
-          <Var>{branchTooltip}</Var>
-        </T>
-      </span>
-    ),
-    actions: (
-      <Button size="xs" variant="ghost" disabled={input.restoreDisabled} onClick={input.onRestore}>
-        {input.restoring ? <T>Restoring...</T> : <T>Restore branch</T>}
-      </Button>
-    ),
-    dismissLabel: resolve(msg("Dismiss branch change notice")),
-    onDismiss: input.onDismiss,
   };
 }

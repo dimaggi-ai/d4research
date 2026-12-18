@@ -166,18 +166,13 @@ const useHeldSendStore = create<{ readonly targetKeys: Readonly<Record<string, t
 }));
 let preparedImagesJoiningDraft = false;
 
-export function composerAttachmentCancelGeneration(targetKey: string) {
+function composerAttachmentCancelGeneration(targetKey: string) {
   return cancelGenerations.get(targetKey) ?? 0;
 }
 
 export function invalidatePendingSubmit(targetKey: string) {
   cancelGenerations.set(targetKey, composerAttachmentCancelGeneration(targetKey) + 1);
   heldSends.get(targetKey)?.({ status: "cancelled" });
-}
-
-/** Whether a send from the target's draft is waiting on its images to finish preparing. */
-export function useComposerSendHeld(targetKey: string): boolean {
-  return useHeldSendStore((state) => state.targetKeys[targetKey] === true);
 }
 
 export function cancelHeldComposerSend(targetKey: string): void {

@@ -1,7 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- list rows read the wall clock for labels and snooze menus.
 import {
   threadGroupRows,
-  groupRowsEqual,
   type ThreadGroupRow,
   adjacentGroupMembers,
   threadGroupCollapsed,
@@ -20,12 +19,7 @@ import { foldSearchQuery } from "@d4research/shared/paletteSearch";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";
 
-import {
-  threadRuntimeCanArchive,
-  resolveThreadProviderStack,
-  type EnvironmentThreadShell,
-} from "./models.ts";
-import { createInboxReturnTracker } from "./threadInbox.ts";
+import { threadRuntimeCanArchive, type EnvironmentThreadShell } from "./models.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
 import { threadHandoffClosesComposer } from "./peerLinks.ts";
 import {
@@ -43,7 +37,6 @@ import {
   type PendingThreadOrder,
   type ThreadMoveAvailability,
 } from "./threadOrder.ts";
-import type { ThreadListProvider } from "./threadListEnvironments.ts";
 import { filterSearchableThreads, threadSearchMatchKey } from "./threadSearch.ts";
 import {
   canSnooze,
@@ -54,7 +47,6 @@ import {
   resolveSnoozePresets,
   snoozeWakeLabel,
   threadWokeAt,
-  type SnoozePreset,
 } from "./threadSettled.ts";
 import {
   resolveSettledThreadTimestamp,
@@ -65,7 +57,6 @@ import {
 import {
   hasUnseenCompletion,
   resolveThreadListRowStatus,
-  resolveThreadListStatus,
   type ThreadListRowStatusInput,
   type ThreadListStatus,
 } from "./threadStatus.ts";
@@ -124,28 +115,6 @@ export function relativeTime(
   return resolve(msg({ context: "compact elapsed days" })`${{ count: String(deltaDays) }}d`);
 }
 
-export const threadListInboxReturns = createInboxReturnTracker();
-
-function resolveThreadListProviderStack(
-  thread: Pick<EnvironmentThreadShell, "providerInstanceHistory" | "modelSelection" | "runtime">,
-  providers: ReadonlyArray<ThreadListProvider> | undefined,
-): ReadonlyArray<ThreadListProvider> {
-  if (providers === undefined) return [];
-  const stack = resolveThreadProviderStack(thread).flatMap((instanceId) => {
-    const provider = providers.find((candidate) => candidate.instanceId === instanceId);
-    return provider === undefined ? [] : [provider];
-  });
-  const currentInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
-  return stack.at(-1)?.instanceId === currentInstanceId ? stack : [];
-}
-
-export function resolveThreadListProviderDrivers(
-  thread: Pick<EnvironmentThreadShell, "providerInstanceHistory" | "modelSelection" | "runtime">,
-  providers: ReadonlyArray<ThreadListProvider> | undefined,
-): ReadonlyArray<string> {
-  return resolveThreadListProviderStack(thread, providers).map((provider) => provider.driver);
-}
-
 export type { ThreadListStatus };
 export type ThreadListSwipeAction = "archive" | "settle" | "unsettle" | "snooze" | "unsnooze";
 
@@ -187,49 +156,6 @@ export function threadTitleSnoozes(now: Date, presets: readonly SnoozePresetSett
     subtitle: whenLabel,
     pick: () => pickSnoozePreset({ id, shown, now: new Date(), presets, resolve })?.snoozedUntil,
   }));
-}
-
-/**
- * Presets for a row's snooze menu, read at the list's minute instead of the
- * clock: the compiler keys a row's memo on its inputs, so a clock read inside
- * it would keep the times from the row's first render.
- */
-export function resolveThreadListSnoozePresets(
-  input: {
-    readonly secondary: "snooze" | null;
-    readonly now: string;
-    readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
-  },
-  resolve: M = mSource,
-): ReadonlyArray<SnoozePreset> {
-  return input.secondary === "snooze"
-    ? resolveSnoozePresets(new Date(input.now), presetOptions(input.presets), resolve)
-    : [];
-}
-
-function presetOptions(presets: ReadonlyArray<SnoozePresetSetting> | undefined) {
-  return presets ? { presets } : {};
-}
-
-export function resolveThreadListSnoozeMenuSelection(input: {
-  readonly event: string;
-  readonly displayedPresets: ReadonlyArray<SnoozePreset>;
-  readonly now: Date;
-  readonly presets: ReadonlyArray<SnoozePresetSetting> | undefined;
-  readonly resolve?: M;
-}):
-  | { readonly _tag: "selected"; readonly preset: SnoozePreset }
-  | { readonly _tag: "expired" }
-  | { readonly _tag: "not-snooze" } {
-  if (!input.event.startsWith("snooze:")) return { _tag: "not-snooze" };
-  const preset = pickSnoozePreset({
-    shown: input.displayedPresets,
-    id: input.event.slice("snooze:".length),
-    now: input.now,
-    ...presetOptions(input.presets),
-    resolve: input.resolve ?? mSource,
-  });
-  return preset ? { _tag: "selected", preset } : { _tag: "expired" };
 }
 
 export function resolveThreadListSwipeActions(input: {
@@ -383,7 +309,7 @@ export function layoutThreadListRowMenuActions<A extends ThreadListMenuAction>(
   ];
 }
 
-export function resolveThreadListSnoozeGateExpiryMs(
+function resolveThreadListSnoozeGateExpiryMs(
   thread: Pick<
     EnvironmentThreadShell,
     | "hasPendingApprovals"
@@ -417,29 +343,6 @@ export function nextSnoozeWakeAfter(
   return next;
 }
 
-// Outside search, the clock only changes list membership/order at snooze deadlines.
-export function threadListLayoutTime(input: {
-  readonly threads: ReadonlyArray<{ readonly snoozedUntil?: string | null }>;
-  readonly now: string;
-  readonly searchQuery: string;
-}) {
-  if (input.searchQuery !== "") return input.now;
-  const nowMs = Date.parse(input.now);
-  if (!Number.isFinite(nowMs)) return input.now;
-  let previousWakeAt: number | undefined;
-  let nextWakeAt: number | undefined;
-  for (const thread of input.threads) {
-    if (thread.snoozedUntil == null) continue;
-    const wakeAt = Date.parse(thread.snoozedUntil);
-    if (!Number.isFinite(wakeAt)) continue;
-    if (wakeAt <= nowMs) previousWakeAt = Math.max(previousWakeAt ?? wakeAt, wakeAt);
-    else nextWakeAt = Math.min(nextWakeAt ?? wakeAt, wakeAt);
-  }
-  return new Date(previousWakeAt ?? (nextWakeAt === undefined ? 0 : nextWakeAt - 1)).toISOString();
-}
-
-export { hasUnseenCompletion as threadHasUnseenCompletion };
-
 function resolveThreadListWokeAt(
   thread: EnvironmentThreadShell,
   options: { readonly now: string },
@@ -454,8 +357,6 @@ function resolveThreadListWokeAt(
     ? wokeAt
     : null;
 }
-
-export { resolveThreadListStatus, resolveThreadListRowStatus };
 
 export function getThreadListOrderedSection(input: {
   readonly threads: readonly EnvironmentThreadShell[];
@@ -904,73 +805,6 @@ export function withThreadGroupHeadings<Row>(
     if (index < end) out.push(rows[index]!);
   }
   return out;
-}
-
-/** Compare rebuilt items by content so minute ticks and partition runs do not re-render every mounted row. */
-export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
-  previous: ThreadListRowItem<P>,
-  item: ThreadListRowItem<P>,
-): boolean {
-  switch (item.type) {
-    case "list-thread":
-      return (
-        previous.type === "list-thread" &&
-        previous.key === item.key &&
-        previous.item.thread === item.item.thread &&
-        groupRowsEqual(previous.item.outline, item.item.outline) &&
-        previous.item.groupEnd === item.item.groupEnd &&
-        previous.item.groupActive === item.item.groupActive &&
-        previous.item.variant === item.item.variant &&
-        previous.item.snoozed === item.item.snoozed &&
-        previous.item.pinned === item.item.pinned &&
-        previous.item.wokeAt === item.item.wokeAt &&
-        previous.snoozeWakeLabelText === item.snoozeWakeLabelText &&
-        previous.timeLabel === item.timeLabel &&
-        previous.snoozePresetMinute === item.snoozePresetMinute &&
-        previous.showTrailingDivider === item.showTrailingDivider &&
-        previous.hasQueuedMessages === item.hasQueuedMessages &&
-        previous.canMoveUp === item.canMoveUp &&
-        previous.canMoveDown === item.canMoveDown
-      );
-    case "list-group":
-      return (
-        previous.type === "list-group" &&
-        previous.sharedWakeLabelText === item.sharedWakeLabelText &&
-        threadGroupHeadingsEqual(previous.heading, item.heading)
-      );
-    case "list-pending":
-      return (
-        previous.type === "list-pending" &&
-        previous.key === item.key &&
-        previous.pendingTask === item.pendingTask &&
-        previous.showPendingDivider === item.showPendingDivider &&
-        previous.showTrailingDivider === item.showTrailingDivider
-      );
-    case "list-project-folder":
-    case "list-project-folder-more":
-      return projectFolderListItemsAreEqual(previous, item);
-    case "list-working-shelf":
-      return (
-        previous.type === "list-working-shelf" &&
-        previous.count === item.count &&
-        previous.expanded === item.expanded &&
-        previous.disabled === item.disabled
-      );
-    case "list-snoozed-shelf":
-      return (
-        previous.type === "list-snoozed-shelf" &&
-        previous.count === item.count &&
-        previous.expanded === item.expanded &&
-        previous.disabled === item.disabled
-      );
-    case "list-settled-shelf":
-      return (
-        previous.type === "list-settled-shelf" &&
-        previous.count === item.count &&
-        previous.expanded === item.expanded &&
-        previous.disabled === item.disabled
-      );
-  }
 }
 
 function resolveThreadListItemTimeLabel(

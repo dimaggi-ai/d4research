@@ -1,5 +1,3 @@
-import type { TurnDiffFileChange } from "../types";
-
 export interface DiffTreeFile {
   readonly path: string;
   readonly kind?: string;
@@ -154,18 +152,4 @@ export function buildTurnDiffTree(files: ReadonlyArray<DiffTreeFile>): TurnDiffT
   }
 
   return toTreeNodes(root);
-}
-
-export function summarizeTurnDiffStats(files: ReadonlyArray<TurnDiffFileChange>): TurnDiffStat {
-  return files.reduce(
-    (acc, file) => {
-      const stat = readStat(file);
-      if (!stat) return acc;
-      return {
-        additions: acc.additions + stat.additions,
-        deletions: acc.deletions + stat.deletions,
-      };
-    },
-    { additions: 0, deletions: 0 },
-  );
 }

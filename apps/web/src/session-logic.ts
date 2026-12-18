@@ -69,9 +69,6 @@ import { shallow } from "zustand/vanilla/shallow";
 export type ProviderPickerKind = ProviderDriverKind;
 
 export { formatDuration } from "@d4research/shared/orchestrationTiming";
-// Fork callers still import this from session-logic; upstream moved it to client-runtime.
-export { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
-
 export {
   workEntryDisplayIndicatesToolFailure,
   workEntryIndicatesToolFailure,

@@ -214,7 +214,7 @@ export function composerOtherFilesForPresentation(
 }
 
 /** A file the environment already stores does not upload again, so a smaller route limit skips it. */
-export function fileFitsUploadLimit(
+function fileFitsUploadLimit(
   file: Pick<ComposerFileAttachment, "sizeBytes" | "uploadedAttachmentId" | "uploadEnvironmentId">,
   maxFileAttachmentBytes: number | null,
   environmentId: EnvironmentId,
@@ -277,38 +277,9 @@ export function attachmentsToReleaseOnUploadCapabilityLoss(
   );
 }
 
-/**
- * A browser's Copy Image puts only an <img> in text/html; a chat message (QQ, WeChat) puts its text
- * beside the <img>; rich text sources (Word, Pages) put only the text there.
- */
-export function clipboardHtmlImageContent(html: string): "only-image" | "image-and-text" | "none" {
-  if (html.length === 0) return "none";
-  const body = new DOMParser().parseFromString(html, "text/html").body;
-  if (body.querySelector("img") === null) return "none";
-  return (body.textContent ?? "").trim().length === 0 ? "only-image" : "image-and-text";
-}
-
 function isPastedImageFile(file: File): boolean {
   const classification = classifyComposerAttachmentFile(file);
   return classification === "image" || classification === "unsupported-image";
-}
-
-/**
- * macOS Universal Clipboard fetches a photo from the phone on demand, so a first paste can offer
- * only an image Chromium cannot read yet: an item with no file, or an empty file.
- */
-export function clipboardImageNotReady(input: {
-  readonly types: ReadonlyArray<string>;
-  readonly files: ReadonlyArray<File>;
-  readonly folders: ReadonlyArray<File>;
-  readonly unreadyImages: number;
-}): boolean {
-  // Text, HTML and links beside the image paste as usual.
-  if (input.types.some((type) => type !== "Files") || input.folders.length > 0) return false;
-  if (input.files.length === 0) return input.unreadyImages > 0;
-  return input.files.every(
-    (file) => file.size === 0 && classifyComposerAttachmentFile(file) === "image",
-  );
 }
 
 /** The images of a message copied with its text: they attach while the text pastes as text. */

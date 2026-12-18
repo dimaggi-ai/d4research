@@ -19,7 +19,7 @@ import { museClient } from "@d4research/provider-muse/client";
 import { openCodeClient } from "@d4research/provider-opencode/client";
 import { piClient } from "@d4research/provider-pi/client";
 
-// xAI's mark, used by its speech APIs.
+// xAI's mark, shown for Grok.
 export const xaiIcon: ProviderIcon = {
   viewBox: "0 0 24 24",
   fill: { light: "#0F0F0F", dark: "#F5F5F5" },

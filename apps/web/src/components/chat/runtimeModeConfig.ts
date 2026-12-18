@@ -98,7 +98,7 @@ export function draftRuntimeModeLimitsInstance<InstanceId extends string>(
     : undefined;
 }
 
-export function resolveRuntimeModeOption(
+function resolveRuntimeModeOption(
   mode: RuntimeMode,
   resolve: MessageResolver = mSource,
 ): {

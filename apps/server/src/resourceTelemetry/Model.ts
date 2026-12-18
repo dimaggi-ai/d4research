@@ -26,7 +26,7 @@ const PROVIDER_GROUPS = [
   [/antigravity|gemini/, "antigravity"],
 ] as const;
 
-export function providerProcessGroup(name: string, command: string) {
+function providerProcessGroup(name: string, command: string) {
   const lowerName = name.toLowerCase();
   // A script provider has a runtime name. For other processes the name alone determines the group.
   const label = SCRIPT_RUNTIME.test(lowerName) ? command.toLowerCase() : lowerName;

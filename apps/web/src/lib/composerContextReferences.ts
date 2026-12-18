@@ -40,7 +40,7 @@ export function stripInlineContextReferences(prompt: string): string {
 
 const FENCE_LINE = /^[ \t>]*(?:`{3,}|~{3,})[ \t\r]*$/;
 
-export function leadingBoundary(prompt: string, start: number): "" | " " | "\n" {
+function leadingBoundary(prompt: string, start: number): "" | " " | "\n" {
   // Text after a closing fence on its line keeps the code block open and swallows the chip.
   const line = prompt.slice(prompt.lastIndexOf("\n", start - 1) + 1, start);
   if (FENCE_LINE.test(line)) {

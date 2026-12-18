@@ -149,7 +149,7 @@ function hasCompleteProviderWorkspaceSnapshot(
   return Boolean(snapshot && !isProviderWorkspaceSnapshotPending(snapshot));
 }
 
-export function hasCurrentProviderWorkspaceSnapshot(
+function hasCurrentProviderWorkspaceSnapshot(
   provider: ServerProvider | null | undefined,
   cwd: string | null | undefined,
   nowMs: number,

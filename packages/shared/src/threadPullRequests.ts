@@ -46,7 +46,7 @@ function normalizedKeyOf(key: ThreadPullRequestKeySource): ThreadPullRequestKey 
   return normalized;
 }
 
-export function threadPullRequestKeyOf(key: ThreadPullRequestKeySource): string {
+function threadPullRequestKeyOf(key: ThreadPullRequestKeySource): string {
   const normalized = normalizedKeyOf(key);
   return `${normalized.host}/${normalized.repository}#${normalized.number}`;
 }
@@ -132,7 +132,7 @@ export interface ThreadPullRequestChain {
   readonly depths: ReadonlyArray<number>;
 }
 
-export function resolveThreadPullRequestChains(
+function resolveThreadPullRequestChains(
   links: ReadonlyArray<ThreadPullRequestLink>,
 ): ReadonlyArray<ThreadPullRequestChain> {
   const visible = visibleThreadPullRequests(links);
@@ -219,40 +219,6 @@ export function threadPullRequestSearchTerms(thread: {
     ...pullRequest.references,
     ...(pullRequest.title ? [pullRequest.title] : []),
   ]);
-}
-
-export interface PullRequestListLine {
-  readonly link: ThreadPullRequestLink;
-  readonly depth: number;
-  readonly chainKey: string;
-  readonly stack: { readonly kind: ThreadPullRequestChain["kind"]; readonly size: number } | null;
-}
-
-function chainKeyOf(chain: ThreadPullRequestChain): string {
-  const bottom = chain.layers[0]!;
-  return `${bottom.host}/${bottom.repository}#${bottom.number}`;
-}
-
-export function pullRequestListLines(
-  chains: ReadonlyArray<ThreadPullRequestChain>,
-): ReadonlyArray<PullRequestListLine> {
-  const ordered = [...chains].sort(
-    (left, right) =>
-      Math.max(...right.layers.map(threadPullRequestUpdatedAtMs)) -
-      Math.max(...left.layers.map(threadPullRequestUpdatedAtMs)),
-  );
-  return ordered.flatMap((chain) => {
-    const chainKey = chainKeyOf(chain);
-    return chain.layers.map((link, index) => ({
-      link,
-      depth: chain.depths[index]!,
-      chainKey,
-      stack:
-        index === 0 && chain.layers.length > 1
-          ? { kind: chain.kind, size: chain.layers.length }
-          : null,
-    }));
-  });
 }
 
 /** Host close/merge time, or the first observed terminal state for hosts without it. */

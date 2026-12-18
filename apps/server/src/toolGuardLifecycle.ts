@@ -936,6 +936,9 @@ const installToolGuardResources = Effect.fn("installToolGuardResources")(functio
     [`t3research-tool-guard-hook${suffix}`, managed.hook],
     [`t3research-tool-guard-agy-hook${suffix}`, managed.agyHook],
     [OPENCODE_PLUGIN_TEMPLATE, managed.opencodePlugin],
+    ...(platform === "win32"
+      ? []
+      : ([["t3research-tool-guard-reviewer", managed.reviewer]] as const)),
   ] as const;
   for (const [name, target] of scripts) {
     const content = yield* fileSystem.readFileString(path.join(resources.scripts, name));

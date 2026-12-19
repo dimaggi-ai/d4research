@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-17T10:46:45Z",
+  "updatedAt": "2026-12-19T15:15:00Z",
   "compatibility": [
     {
       "driver": "codex",
@@ -239,13 +239,7 @@
         {
           "slug": "gpt-6.1-terra",
           "name": "GPT-6.1 Terra",
-          "status": "current",
-          "releasedAt": "2026-10-26",
-          "adapter": {
-            "codex": {
-              "minVersion": "0.159.0"
-            }
-          }
+          "status": "current"
         },
         {
           "slug": "gpt-6-luna",
@@ -920,11 +914,6 @@
                   { "id": "ultrathink", "label": "Ultrathink" }
                 ],
                 "promptInjectedValues": ["ultrathink"]
-              },
-              {
-                "id": "thinking",
-                "label": "Thinking",
-                "type": "boolean"
               }
             ]
           },

@@ -15,6 +15,7 @@ import {
   normalizeCustomModelSlug,
   normalizeModelSlug,
   readCustomModelEntries,
+  resolveSelectableModel,
   pickModelSelection,
   pickedTurnModelSelection,
   withImplicitFastModeDefault,
@@ -177,10 +178,18 @@ describe("applyClaudePromptEffortPrefix", () => {
 
 describe("model slug normalization", () => {
   it("expands known provider aliases while preserving exact custom slugs", () => {
-    const claude = ProviderDriverKind.make("claudeAgent");
+    expect(normalizeModelSlug("5.3", ProviderDriverKind.make("codex"))).toBe("gpt-5.3-codex");
+    expect(normalizeCustomModelSlug(" 5.3 ")).toBe("5.3");
+  });
 
-    expect(normalizeModelSlug("opus", claude)).toBe("claude-opus-5");
-    expect(normalizeCustomModelSlug(" opus ")).toBe("opus");
+  it("resolves Claude family aliases from the model list, not a static table", () => {
+    expect(
+      resolveSelectableModel(ProviderDriverKind.make("claudeAgent"), "opus", [
+        { slug: "claude-opus-5-5", name: "Claude Opus 5.5", aliases: ["opus"] },
+        { slug: "claude-opus-5", name: "Claude Opus 5", aliases: ["opus-5"] },
+      ]),
+    ).toBe("claude-opus-5-5");
+    expect(normalizeModelSlug("opus", ProviderDriverKind.make("claudeAgent"))).toBe("opus");
   });
 });
 

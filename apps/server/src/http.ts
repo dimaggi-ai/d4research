@@ -4,6 +4,7 @@ import * as NodeZlib from "node:zlib";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as Mime from "effect/http/Mime";
 import {
+  type AuthEnvironmentScope,
   AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -670,9 +671,7 @@ export function resolveDevRedirectUrl(devUrl: URL, requestUrl: URL): string {
 
 const authenticateRawRouteWithScope =
   /* Request instrumentation already owns the span; keep this helper in that context. */
-  Effect.fnUntraced(function* (
-    scope: typeof AuthOrchestrationReadScope | typeof AuthOrchestrationOperateScope,
-  ) {
+  Effect.fnUntraced(function* (scope: AuthEnvironmentScope) {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     const session = yield* serverAuth.authenticateHttpRequest(request).pipe(
@@ -992,7 +991,10 @@ export const skillsShareRouteLayer = HttpRouter.add(
         );
         if (!known) {
           return HttpServerResponse.jsonUnsafe(
-            { ok: false, message: "Target workspace directory is not a known project or worktree." },
+            {
+              ok: false,
+              message: "Target workspace directory is not a known project or worktree.",
+            },
             { status: 403, headers: { "cache-control": "no-store" } },
           );
         }

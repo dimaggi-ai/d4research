@@ -228,6 +228,7 @@ vi.mock("../../state/server", async (importOriginal) => ({
   serverEnvironment: {
     updateSettings: { permissionAtom: () => "permission", kind: "settings" },
     configValueAtom: () => "config",
+    settingsValueAtom: () => "assistant-text",
     d4AgentState: () => "state",
     d4AgentIdentity: () => "identity",
     d4AgentAction: () => "detail",
@@ -260,6 +261,7 @@ vi.mock("../../state/use-atom-command", () => ({
 }));
 vi.mock("../../state/query", () => ({
   formatEnvironmentQueryError: vi.fn(),
+  useEnvironmentQuerySelector: () => null,
   useEnvironmentQuery: (atom: string | null) => ({
     data:
       atom === "identity"
@@ -268,9 +270,11 @@ vi.mock("../../state/query", () => ({
           : { threadId: mocks.state?.threadId, projectId: mocks.state?.projectId }
         : atom === "detail"
           ? mocks.detail
-          : atom
+          : atom === "state"
             ? mocks.state
-            : null,
+            : atom
+              ? { output: { text: "Test failed\n", truncated: false } }
+              : null,
     refresh: mocks.refresh,
     isPending: atom === "identity" && mocks.identityPending,
     isSuccess: true,
@@ -307,6 +311,10 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useProject: (ref: { projectId: string } | null) =>
     mocks.projects.find((project) => project.id === ref?.projectId) ?? null,
   useThreadShells: () => {
+    mocks.threadShells();
+    return mocks.threads;
+  },
+  useVisibleThreadShells: () => {
     mocks.threadShells();
     return mocks.threads;
   },
@@ -484,7 +492,6 @@ function ProjectedChatView({
           turnDiffSummaries={[]}
           runs={[]}
           routeThreadKey={`${environmentId}:${threadId}`}
-          onOpenTurnDiff={() => {}}
           onOpenThread={() => {}}
           onForkFromRun={async () => {}}
           supportsConversationRollback={false}
@@ -500,6 +507,7 @@ function ProjectedChatView({
           onAnchorReady={() => {}}
           onAnchorSizeChanged={() => {}}
           contentInsetEndAdjustment={0}
+          emptyPlaceholderInset={0}
           liveFollowEnabled
           onIsAtEndChange={() => {}}
           canOperateThread={mocks.allowed}

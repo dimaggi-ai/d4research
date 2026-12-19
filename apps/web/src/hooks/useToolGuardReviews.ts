@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import { preparedEnvironmentFetchAuthorization } from "@d4research/client-runtime/state/skills";
+
+import { runtime } from "../lib/runtime";
 
 /** One escalation the decision model reviewed, as recorded in the Tool Guard audit chain. */
 export interface ToolGuardReviewRow {
@@ -51,10 +55,28 @@ const EMPTY: ToolGuardReviewsState = {
   reviews: [],
 };
 
+function toHeaders(authHeaders: {
+  readonly authorization?: string;
+  readonly dpop?: string;
+}): Headers {
+  const headers = new Headers();
+  if (authHeaders.authorization) headers.set("authorization", authHeaders.authorization);
+  if (authHeaders.dpop) headers.set("dpop", authHeaders.dpop);
+  return headers;
+}
+
 // Kept outside the hook: React Compiler cannot lower a throw inside try/catch.
-async function fetchToolGuardReviews(signal: AbortSignal): Promise<ToolGuardReviewsState> {
-  const response = await fetch("/api/tool-guard/reviews", {
-    credentials: "include",
+async function fetchToolGuardReviews(
+  preparedConnection: PreparedConnection,
+  signal: AbortSignal,
+): Promise<ToolGuardReviewsState> {
+  const endpoint = new URL("/api/tool-guard/reviews", preparedConnection.httpBaseUrl).toString();
+  const auth = await runtime.runPromise(
+    preparedEnvironmentFetchAuthorization(preparedConnection, "GET", endpoint),
+  );
+  const response = await fetch(endpoint, {
+    ...(auth.credentials ? { credentials: auth.credentials } : {}),
+    headers: toHeaders(auth.headers),
     cache: "no-store",
     signal,
   });
@@ -69,15 +91,25 @@ async function fetchToolGuardReviews(signal: AbortSignal): Promise<ToolGuardRevi
   };
 }
 
-export function useToolGuardReviews(): ToolGuardReviewsState {
+export function useToolGuardReviews(
+  preparedConnection: PreparedConnection | null = null,
+): ToolGuardReviewsState {
   const [state, setState] = useState<ToolGuardReviewsState>(EMPTY);
+  const [lastConnection, setLastConnection] = useState(preparedConnection);
+  if (lastConnection !== preparedConnection) {
+    setLastConnection(preparedConnection);
+    setState(EMPTY);
+  }
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the review-log polling timer and abort its requests on unmount.
   useEffect(() => {
+    if (!preparedConnection) return;
     const controller = new AbortController();
     const load = async () => {
       try {
-        setState(await fetchToolGuardReviews(controller.signal));
+        const next = await fetchToolGuardReviews(preparedConnection, controller.signal);
+        if (controller.signal.aborted) return;
+        setState(next);
       } catch {
         if (controller.signal.aborted) return;
         setState({ ...EMPTY, state: "degraded" });
@@ -89,7 +121,7 @@ export function useToolGuardReviews(): ToolGuardReviewsState {
       controller.abort();
       window.clearInterval(interval);
     };
-  }, []);
+  }, [preparedConnection]);
 
   return state;
 }

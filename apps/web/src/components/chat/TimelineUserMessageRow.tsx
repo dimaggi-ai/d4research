@@ -40,17 +40,26 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
+  ArrowRightLeftIcon,
   CalendarClockIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   DownloadIcon,
   EyeIcon,
+  FileTextIcon,
   type LucideIcon,
   MessagesSquareIcon,
   MonitorUpIcon,
+  MousePointerClickIcon,
   Redo2Icon,
   PencilIcon,
   LinkIcon,
 } from "lucide-react";
+import { stripInlineDelegateTrigger } from "@d4research/shared/researchPipeline";
+import { type ParsedElementContextEntry } from "~/lib/elementContext";
+import { type ParsedPastedContextEntry } from "~/lib/pastedContext";
+import { extractUserMessageContexts } from "~/lib/userMessageContextComposition";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { Button, InlineButton } from "../ui/button";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { FreshSessionRow, useModelSwitchNote } from "./V2LifecycleRow";
@@ -694,8 +703,26 @@ function UserTimelineRow({
   const canOpenSender =
     senderRef !== null &&
     (row.message.linkedSender === undefined || linkedSenderEnvironment !== null);
-  const resolvedContext = resolveUserMessageContext({ ...row.message, text: userMessage.text });
-  const body = splitUserMessageFileQuotes(resolvedContext.text, resolvedContext.records);
+  const wireContext = resolveUserMessageContext({ ...row.message, text: userMessage.text });
+  const hasForkContexts =
+    row.handoff !== undefined ||
+    /<(?:enabled_skills|global_enabled_skills|session_enabled_skills|pasted_context|element_context|handoff_context)/.test(
+      wireContext.text,
+    );
+  const displayedUserMessage = hasForkContexts
+    ? extractUserMessageContexts(wireContext.text)
+    : null;
+  const pastedContexts = displayedUserMessage?.pastedContexts ?? [];
+  const elementContexts = displayedUserMessage?.elementContexts ?? [];
+  const globalEnabledSkills = displayedUserMessage?.globalEnabledSkills ?? [];
+  const sessionEnabledSkills = displayedUserMessage?.sessionEnabledSkills ?? [];
+  const resolvedContext = displayedUserMessage
+    ? { ...wireContext, text: displayedUserMessage.visibleText }
+    : wireContext;
+  const body = splitUserMessageFileQuotes(
+    row.delegate ? stripInlineDelegateTrigger(resolvedContext.text) : resolvedContext.text,
+    resolvedContext.records,
+  );
   const annotationImages = new Map(
     resolvedContext.records.flatMap((candidate) => {
       const record = asKnownContextRecord(candidate);
@@ -1129,7 +1156,7 @@ function UserTimelineRow({
         {messageActions}
       </div>
     ) : null;
-  return (
+  const bubble = (
     <div
       className="group @container flex flex-col items-end gap-1"
       data-user-message-attribution={folded ? "agent" : undefined}
@@ -1349,6 +1376,63 @@ function UserTimelineRow({
                   ))}
                 </div>
               ) : null}
+              {elementContexts.length > 0 ? (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {elementContexts.map((context) => (
+                    <UserMessageElementContextChip
+                      key={`${context.header}:${context.body}`}
+                      context={context}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {pastedContexts.length > 0 ? (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {pastedContexts.map((context, index) => (
+                    <UserMessagePastedContextChip
+                      // Parsed transcript entries have no persisted id and never reorder.
+                      // eslint-disable-next-line react/no-array-index-key
+                      key={`${index}:${context.name}:${context.charCount}:${context.lineCount}`}
+                      context={context}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {row.delegate ? (
+                <div className="mb-2 flex">
+                  <span
+                    data-inline-delegate-target={row.delegate.label}
+                    className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary"
+                  >
+                    <ArrowRightIcon className="size-3" aria-hidden />
+                    {row.delegate.label}
+                  </span>
+                </div>
+              ) : null}
+              {globalEnabledSkills.length + sessionEnabledSkills.length > 0 ? (
+                <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Enabled skills">
+                  {globalEnabledSkills.map((name) => (
+                    <span
+                      key={name}
+                      data-enabled-skill={name}
+                      data-enabled-skill-scope="global"
+                      className="rounded-md border border-primary/20 bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary"
+                    >
+                      Global: {name}
+                    </span>
+                  ))}
+                  {sessionEnabledSkills.map((name) => (
+                    <span
+                      key={name}
+                      data-enabled-skill={name}
+                      data-enabled-skill-scope="session"
+                      className="rounded-md border border-info/25 bg-info/10 px-2 py-1 text-[11px] font-medium text-info"
+                    >
+                      Chat: {name}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               {fileCardsOnly || audioOnly ? null : (
                 <div onCopyCapture={onBodyCopyCapture}>
                   <CollapsibleUserMessageBody
@@ -1386,7 +1470,97 @@ function UserTimelineRow({
       )}
     </div>
   );
+  if (row.handoff) {
+    const Icon = row.handoffExpanded ? ChevronDownIcon : ChevronRightIcon;
+    const foldRow = (
+      <div className="border-b border-border/60 pb-2 pt-1">
+        <button
+          type="button"
+          aria-expanded={row.handoffExpanded}
+          data-scroll-anchor-ignore
+          data-provider-handoff-fold
+          onClick={() => ctx.onToggleHandoffFold?.(row.message.id, row.id)}
+          className="flex cursor-pointer select-none items-center gap-1.5 rounded-md px-1 text-xs text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+        >
+          <ArrowRightLeftIcon className="size-3.5" />
+          <span>Handed off to {row.handoff.target}</span>
+          <Icon className="size-3.5" />
+        </button>
+      </div>
+    );
+    if (row.handoff.kind === "combined") {
+      return (
+        <div className="flex flex-col gap-1">
+          {foldRow}
+          {row.handoffExpanded && displayedUserMessage?.handoff ? (
+            <div className="whitespace-pre-wrap rounded-lg border border-border/60 bg-muted/40 p-2 text-xs text-muted-foreground">
+              {displayedUserMessage.handoff.summary}
+            </div>
+          ) : null}
+          {bubble}
+        </div>
+      );
+    }
+    return (
+      <div className="flex flex-col gap-1">
+        {foldRow}
+        {row.handoffExpanded ? bubble : null}
+      </div>
+    );
+  }
+  return bubble;
 }
+
+const UserMessageElementContextChip = memo(function UserMessageElementContextChip(props: {
+  context: ParsedElementContextEntry;
+}) {
+  const tooltipText = props.context.body
+    ? `${props.context.header}\n${props.context.body}`
+    : props.context.header;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-background/70 px-1.5 py-0.5 text-foreground/85 text-xs">
+            <MousePointerClickIcon className="size-3 shrink-0" />
+            <span className="truncate">{props.context.header}</span>
+          </span>
+        }
+      />
+      <TooltipPopup side="top" className="max-w-96 whitespace-pre-wrap leading-tight">
+        {tooltipText}
+      </TooltipPopup>
+    </Tooltip>
+  );
+});
+
+const UserMessagePastedContextChip = memo(function UserMessagePastedContextChip(props: {
+  context: ParsedPastedContextEntry;
+}) {
+  const kb = props.context.charCount / 1024;
+  const size = kb >= 1 ? `${kb.toFixed(1)} KB` : `${props.context.charCount} chars`;
+  const meta = `${props.context.lineCount} ${
+    props.context.lineCount === 1 ? "line" : "lines"
+  } · ${size}`;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/70 bg-background/70 px-1.5 py-0.5 text-xs text-foreground/85">
+            <FileTextIcon className="size-3 shrink-0" />
+            <span className="truncate">{props.context.name}</span>
+            <span className="shrink-0 text-[10px] text-muted-foreground/85">{meta}</span>
+          </span>
+        }
+      />
+      <TooltipPopup side="top" className="max-w-96 whitespace-pre-wrap leading-tight">
+        {`${props.context.name}\n${meta}\n\n${props.context.body.slice(0, 600)}${
+          props.context.body.length > 600 ? "\n…" : ""
+        }`}
+      </TooltipPopup>
+    </Tooltip>
+  );
+});
 
 const ACTIONS_REVEAL_CLASS_NAME =
   "items-center text-xs tabular-nums opacity-0 transition-opacity duration-200 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover:opacity-100";

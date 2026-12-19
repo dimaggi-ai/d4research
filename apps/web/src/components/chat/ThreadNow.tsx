@@ -1,4 +1,3 @@
-import { CircleAlertIcon, RefreshCwIcon } from "lucide-react";
 import {
   createContext,
   use,
@@ -10,9 +9,7 @@ import {
 } from "react";
 
 import { observeResize } from "~/lib/observeResize";
-import { threadSyncLabel, type ThreadSyncPhase } from "../../threadSync";
 import { cn } from "~/lib/utils";
-import { useMessages } from "gt-react";
 
 interface ThreadNowDisclosureState {
   readonly open: boolean;
@@ -100,20 +97,6 @@ function ThreadNowLine({
         {item.details}
       </div>
     </ThreadNowDisclosureContext>
-  );
-}
-
-export function ThreadSyncStatus({ phase }: { readonly phase: ThreadSyncPhase }) {
-  const m = useMessages();
-  return (
-    <div
-      className={cn(lineClassName, "pb-0")}
-      role={phase === "failed" ? "alert" : "status"}
-      data-composer-sync-status={phase}
-    >
-      {phase === "failed" ? <CircleAlertIcon aria-hidden /> : <RefreshCwIcon aria-hidden />}
-      <span className="truncate">{threadSyncLabel(phase, m)}</span>
-    </div>
   );
 }
 

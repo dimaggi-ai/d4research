@@ -10500,7 +10500,6 @@
   "6d1165b931746846": "Pomiń",
   "af3f008d527296eb": "Zatrzymaj wprowadzanie głosowe",
   "6756ae8537340415": "Esc odrzuca nagranie",
-  "44efb3045fac788d": "Anuluj pobieranie",
   "f0b5887a12663c84": "Naciśnij mikrofon, aby zacząć dyktować.",
   "f2b995a78c426a3c": ["Odłożone prompty: ", ["count"], ". Otwórz schowek."],
   "fdef2f64c0315320": "Schowek",
@@ -10709,10 +10708,24 @@
   "39aaa5d9fd739713": "Gumka",
   "ad422c0ee1a91555": "Kolor linii",
   "e1f48e1e3fde408a": "Nie udało się zapisać rysunku. Spróbuj ponownie lub anuluj.",
+  "a6acbdd310cb0a6e": "Powiąż komputer z tym środowiskiem",
+  "3b9e74970ae903b3": ["Powiąż ", ["target"], " z tym środowiskiem"],
+  "6f9afd26b0a99540": "Wybierz komputer…",
+  "426f839dd0edd25a": "Przejrzyj powiązanie…",
+  "d6ea3e6e3cae3dbb": "Powiąż komputer",
+  "9244ee7f89e09a0a": ["Powiąż ", ["targetName"]],
+  "36493e9b3a8ee7a1": "Agenci tutaj mogą wtedy uruchamiać, wysyłać wiadomości i czekać na wątki tam. Cofnij to w sekcji Udostępnianie i dostęp tamtego komputera.",
+  "746aed20f0de2083": "Komputer",
+  "c01870a0f6e931c1": "Dostęp",
   "d2a1bf41151c3ed6": "Wklej kod",
   "39b198b273068df8": "Powiązywanie…",
+  "27c5912abdd81aef": "Użyj tego linku",
+  "2e0d5a4cbdfc4afd": "Powiąż",
+  "a752a4c8a0a665c4": "Komputer",
   "a5d211c810f56b07": "Odrzuć",
+  "481373fbd4042755": "Odpowiedzieć może tylko sesja zarządzająca dostępem tutaj.",
   "474774458cbb272c": "Adres",
+  "89a68ae66d9266dc": "Ta aplikacja nie ma adresu, pod którym inny komputer może się z nią połączyć. Podaj jej adres https lub Tailscale.",
   "890d9af4a3637219": [
     "Ta aplikacja nie ma adresu dla ",
     {
@@ -10729,6 +10742,14 @@
       "v": "v"
     },
     ": Ustawienia → Udostępnianie i dostęp → Autoryzowani klienci → Utwórz link parowania, a potem wklej tutaj jego kod."
+  ],
+  "b45e9badadee2740": [
+    "To środowisko jest już powiązane z ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Agent może użyć tego powiązania w obecnej formie; zmień jego dostęp w Ustawienia → Środowiska."
   ],
   "000b0df227182d39": "Inny adres…",
   "02a9a9ff42e37247": "powiązane środowisko",
@@ -10878,9 +10899,28 @@
   "af6bc7ae73374c91": "Wczytywanie historii pracy",
   "015a485547489ae6": "Nie ma jeszcze wiadomości",
   "70267e0b78c1df51": "Wyślij wiadomość, aby rozpocząć rozmowę.",
-  "34cd7ecdba15034c": "Kontekst skompaktowany",
-  "6e66ea25a61c51a4": [
-    "(",
+  "8c2d81e40e6a8454": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "t": "ArrowRightIcon",
+      "i": 3
+    },
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " tokenów"
+  ],
+  "1ef62b9636671aea": [
+    "Skompaktowano kontekst ",
     {
       "i": 1,
       "v": "v"
@@ -10893,7 +10933,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokenów)"
+    " tokenów"
   ],
   "5e304d3afa0b58f1": "Ucięte przez sterowanie",
   "a060187e70ab99ff": "Nowy model",
@@ -11631,8 +11671,13 @@
   "7ac4455553fe632a": "Kontynuuj",
   "dbdefddd97dbdbac": "Przenieś wątek",
   "2eb5dc55455e0d27": "(pusta odpowiedź)",
+  "afe99176d9110617": "Forkuj z tej odpowiedzi",
   "11fc20f20336b19a": "Odpowiedz na tę odpowiedź",
   "72f8e14b1246d224": "Odpowiedz na tę odpowiedź",
+  "b4d65967585aebbc": ["Przejdź do wiadomości: ", ["text"]],
+  "2e428efbedf8ca48": "Poprzednia tura",
+  "97997b64983b4f64": "Następna tura",
+  "570979af44ad1b2d": "Wiadomość użytkownika",
   "f7e17fa98210e03d": "Upuść pliki, aby załączyć",
   "05d9e1b5134052c8": "Przewiń na koniec",
   "c9abb1f1d73b02f5": "Zatwierdzenie polecenia",
@@ -11779,6 +11824,44 @@
   "91aadfc843c600de": "Zweryfikuj konto Google",
   "a2aaca7ff8310186": "Otwórz czat",
   "3a02a2fef4bc8115": "Aktywność",
+  "2e3883e61e916493": "obraz",
+  "ba2e438fdf4bed98": "Wywołania narzędzi",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " aktywne agenty"],
+        "many": [["count"], " aktywnych agentów"],
+        "one": [["count"], " aktywny agent"],
+        "other": [["count"], " aktywnych agentów"]
+      }
+    ]
+  ],
+  "f4863adc6ba72b82": "Skrypt konfiguracji",
+  "573cc24c455d486e": [
+    "Konfiguracja w tle nadal działa: ",
+    ["scriptName"],
+    ". Pokaż postęp konfiguracji."
+  ],
+  "ff6edf13509031be": "Konfigurowanie worktree…",
+  "eb06160a98c4dd18": [
+    "Działa od ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "90e4f528f3f30fc2": "Działa...",
+  "6f4b0e797341e214": "Konfiguracja w tle",
+  "e81927b01b8b505c": [
+    "Kompaktuje od ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "e9b38212eb281365": "Kompaktowanie…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Wysiłek",
   "2021121537d174f1": "Wysiłek rozumowania",
@@ -23934,6 +24017,7 @@
     },
     " nie może tworzyć kodów parowania."
   ],
+  "e8235ebb43ad7228": "Utwórz link parowania na komputerze: Ustawienia → Udostępnianie i dostęp → Autoryzowani klienci → Utwórz link parowania, a potem wklej tutaj jego kod.",
   "906ff163a619191c": "Użyj zamiast tego kodu parowania",
   "fd57ce952a2aa416": "opcjonalnie",
   "22061727f95c9104": "Skrypt warunku",
@@ -24177,6 +24261,7 @@
   ],
   "c9dfe145a351c5d0": "Widżet ekranu głównego",
   "47c02977f07f0da9": "Widżety ekranu głównego nie są obsługiwane na tej platformie. Następna wersja aplikacji d4research na telefon pozwoli dodać ten widżet.",
+  "f6958f38dc87c712": "Forkuj z tej odpowiedzi",
   "a0a40e4f3b7652dd": [["label"], ": wpisy"],
   "6bfbb7478e35f0f6": "słownik",
   "215ec8bfe5df602c": "Nadal trwa wstawianie instrukcji umiejętności do tej wiadomości.",

@@ -348,8 +348,6 @@ export async function mobileQueueWhileRunning({ page, context, app, screenshotDi
     await send.click();
     const queue = page.getByRole("region", { name: "1 queued message", exact: true });
     await queue.waitFor({ state: "visible", timeout: 10_000 });
-    const queueToggle = queue.getByRole("button", { name: /queued messages/i });
-    if ((await queueToggle.getAttribute("aria-expanded")) !== "true") await queueToggle.click();
     await queue.getByText(`Follow-up from phone ${width}`, { exact: true }).waitFor();
     await stop.waitFor();
     NodeAssert.deepEqual(

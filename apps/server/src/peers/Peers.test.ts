@@ -47,11 +47,7 @@ const layerTest = Peers.layer.pipe(
       getShellSnapshot: () => Effect.succeed({ threads: [] } as never),
     }),
   ),
-  Layer.provideMerge(
-    GitVcsDriver.layer.pipe(
-      Layer.provide(VcsProcess.layer),
-    ),
-  ),
+  Layer.provideMerge(GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer))),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-peers-test-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, PlatformNodeCrypto.layer)),
 );

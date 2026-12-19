@@ -119,7 +119,7 @@ export function D4AgentEntry({
     threadId && agentShell && Date.parse(agentShell.updatedAt) > visited ? threadId : null,
   );
   const visibleRows = Option.getOrNull(detail.data)?.visibleTurnItems ?? [];
-  const latestNotice = niaTrackingNotices(state.data ?? { brainContext: "", transcript: [] }).at(0);
+  const latestNotice = state.data ? niaTrackingNotices(state.data).at(0) : undefined;
   const unread = !!(
     threadId &&
     agentShell &&

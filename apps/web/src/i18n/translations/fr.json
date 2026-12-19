@@ -9551,7 +9551,6 @@
   "6d1165b931746846": "Ignorer",
   "af3f008d527296eb": "Arrêter la saisie vocale",
   "6756ae8537340415": "Esc annule l'enregistrement",
-  "44efb3045fac788d": "Annuler le téléchargement",
   "f0b5887a12663c84": "Appuyez sur le micro pour commencer à dicter.",
   "f2b995a78c426a3c": ["Prompts mis de côté : ", ["count"], ". Ouvrir la réserve."],
   "fdef2f64c0315320": "Réserve",
@@ -9746,10 +9745,24 @@
   "39aaa5d9fd739713": "Effacer",
   "ad422c0ee1a91555": "Couleur du trait",
   "e1f48e1e3fde408a": "Le dessin n'a pas pu être enregistré. Réessayez ou annulez.",
+  "a6acbdd310cb0a6e": "Associer une machine à cet environnement",
+  "3b9e74970ae903b3": ["Associer ", ["target"], " à cet environnement"],
+  "6f9afd26b0a99540": "Choisir une machine…",
+  "426f839dd0edd25a": "Vérifier l’association…",
+  "d6ea3e6e3cae3dbb": "Associer une machine",
+  "9244ee7f89e09a0a": ["Associer ", ["targetName"]],
+  "36493e9b3a8ee7a1": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. Révoquez l’accès dans Partage et accès sur cette machine.",
+  "746aed20f0de2083": "Machine",
+  "c01870a0f6e931c1": "Accès",
   "d2a1bf41151c3ed6": "Collez le code",
   "39b198b273068df8": "Association…",
+  "27c5912abdd81aef": "Utiliser ce lien",
+  "2e0d5a4cbdfc4afd": "Associer",
+  "a752a4c8a0a665c4": "Machine",
   "a5d211c810f56b07": "Refuser",
+  "481373fbd4042755": "Seule une session qui gère les accès ici peut répondre.",
   "474774458cbb272c": "Adresse",
+  "89a68ae66d9266dc": "Cette app n’a pas d’adresse de machine joignable par une autre machine. Saisissez son adresse https ou Tailscale.",
   "890d9af4a3637219": [
     "Cette app n’a pour ",
     {
@@ -9766,6 +9779,14 @@
       "v": "v"
     },
     " : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici."
+  ],
+  "b45e9badadee2740": [
+    "Cet environnement est déjà associé à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". L’agent peut utiliser cette association telle quelle ; modifiez son accès dans Paramètres → Environnements."
   ],
   "000b0df227182d39": "Autre adresse…",
   "02a9a9ff42e37247": "un environnement associé",
@@ -9912,9 +9933,28 @@
   "af6bc7ae73374c91": "Chargement de l’historique du travail",
   "015a485547489ae6": "Pas encore de messages",
   "70267e0b78c1df51": "Envoyez un message pour démarrer la conversation.",
-  "34cd7ecdba15034c": "Contexte compacté",
-  "6e66ea25a61c51a4": [
-    "(",
+  "8c2d81e40e6a8454": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "t": "ArrowRightIcon",
+      "i": 3
+    },
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "1ef62b9636671aea": [
+    "Contexte compacté de ",
     {
       "i": 1,
       "v": "v"
@@ -9927,7 +9967,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens)"
+    " tokens"
   ],
   "5e304d3afa0b58f1": "Interrompu par une réorientation",
   "a060187e70ab99ff": "Nouveau modèle",
@@ -10655,8 +10695,13 @@
   "7ac4455553fe632a": "Continuer",
   "dbdefddd97dbdbac": "Déplacer le fil",
   "2eb5dc55455e0d27": "(réponse vide)",
+  "afe99176d9110617": "Créer un fork depuis cette réponse",
   "11fc20f20336b19a": "Répondre à cette réponse",
   "72f8e14b1246d224": "Répondre à cette réponse",
+  "b4d65967585aebbc": ["Aller au message : ", ["text"]],
+  "2e428efbedf8ca48": "Tour précédent",
+  "97997b64983b4f64": "Tour suivant",
+  "570979af44ad1b2d": "Message de l’utilisateur",
   "f7e17fa98210e03d": "Déposez des fichiers pour les joindre",
   "05d9e1b5134052c8": "Faire défiler jusqu’à la fin",
   "c9abb1f1d73b02f5": "Approbation de commande",
@@ -10802,6 +10847,42 @@
   "91aadfc843c600de": "Vérifier le compte Google",
   "a2aaca7ff8310186": "Ouvrir la discussion",
   "3a02a2fef4bc8115": "Activité",
+  "2e3883e61e916493": "image",
+  "ba2e438fdf4bed98": "Appels d’outils",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent actif"],
+        "other": [["count"], " agents actifs"]
+      }
+    ]
+  ],
+  "f4863adc6ba72b82": "Script de configuration",
+  "573cc24c455d486e": [
+    "La configuration en arrière-plan est toujours en cours : ",
+    ["scriptName"],
+    ". Afficher la progression."
+  ],
+  "ff6edf13509031be": "Configuration du worktree…",
+  "eb06160a98c4dd18": [
+    "Travaille depuis ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "90e4f528f3f30fc2": "Travail en cours...",
+  "6f4b0e797341e214": "Configuration en arrière-plan",
+  "e81927b01b8b505c": [
+    "Compactage depuis ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "e9b38212eb281365": "Compactage…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Effort",
   "2021121537d174f1": "Effort de raisonnement",
@@ -22312,6 +22393,7 @@
     },
     " ne peut pas créer de codes d’appairage."
   ],
+  "e8235ebb43ad7228": "Créez un lien sur une machine : Paramètres → Partage et accès → Clients autorisés → Créer un lien, puis collez son code ici.",
   "906ff163a619191c": "Utiliser plutôt un code d’appairage",
   "fd57ce952a2aa416": "facultatif",
   "22061727f95c9104": "Script de contrôle",
@@ -22517,6 +22599,7 @@
   ],
   "c9dfe145a351c5d0": "Widget de l’écran d’accueil",
   "47c02977f07f0da9": "Les widgets de l’écran d’accueil ne sont pas pris en charge sur cette plateforme. La prochaine version de l’app d4research pour téléphone pourra ajouter ce widget.",
+  "f6958f38dc87c712": "Créer un fork depuis cette réponse",
   "a0a40e4f3b7652dd": ["Entrées du ", ["label"]],
   "6bfbb7478e35f0f6": "dictionnaire",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",

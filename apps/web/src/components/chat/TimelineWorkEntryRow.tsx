@@ -334,7 +334,7 @@ function ReasoningTraceEntry({
   );
 }
 
-function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
+export function ReasoningTraceContent({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
   const { isWorking, latestRunId } = use(TimelineRowActivityCtx);
   const isStreaming = (entry: TimelineWorkEntry) =>
     isWorking && entry.runId === latestRunId && entry.toolLifecycleStatus === "inProgress";
@@ -477,16 +477,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       : undefined;
   const pendingApproval =
     item?.type === "approval_request" ? ctx.pendingApprovals.get(item.requestId) : undefined;
-  if (pendingApproval)
-    return (
-      <TimelinePendingApprovalRow
-        approval={pendingApproval}
-        shownInComposer={pendingApproval.requestId === ctx.composerApprovalRequestId}
-        respondingRequestIds={ctx.respondingRequestIds}
-        canOperateThread={ctx.canOperateThread}
-        onRespondToApproval={ctx.onRespondToApproval}
-      />
-    );
+  if (pendingApproval) return <TimelinePendingApprovalRow approval={pendingApproval} />;
   const notice = workEntry.structuredPayload;
   // The sign-in that finishes a server an agent added for the user; other notices stay rows.
   if (

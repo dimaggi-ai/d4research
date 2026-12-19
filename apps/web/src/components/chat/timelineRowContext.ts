@@ -48,7 +48,6 @@ export interface TurnItemSource {
 
 export interface TimelineRowSharedState {
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
-  composerApprovalRequestId: RuntimeRequestId | null;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;
   onRespondToApproval:
@@ -79,7 +78,7 @@ export interface TimelineRowSharedState {
   displayThreadKey?: string;
   onOpenToolDiff: ((target: ToolCallDiffTarget) => void) | undefined;
   /** Unset where there is no diff to open, so the timeline shows no "Open diff" button. */
-  onOpenTurnDiff: ((runId: RunId, filePath?: string) => void) | undefined;
+  onOpenTurnDiff?: ((runId: RunId, filePath?: string) => void) | undefined;
   onRollbackCheckpoint?:
     | ((input: { readonly checkpointId: string; readonly scopeId: string }) => void)
     | undefined;
@@ -103,6 +102,7 @@ export interface TimelineRowSharedState {
     | ((input: { readonly sourceThreadId: ThreadId; readonly runId: RunId }) => Promise<void>)
     | undefined;
   onToggleTurnFold: (runId: RunId) => void;
+  onToggleHandoffFold?: ((messageId: MessageId, rowId: string) => void) | undefined;
   onToggleAttemptFold: (attemptId: RunAttemptId) => void;
   onFileOpen: (attachment: ChatFileAttachment) => void;
   onFileDownload: (attachment: ChatFileAttachment) => void;

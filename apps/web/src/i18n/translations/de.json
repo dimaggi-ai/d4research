@@ -9566,7 +9566,6 @@
   "6d1165b931746846": "Überspringen",
   "af3f008d527296eb": "Spracheingabe stoppen",
   "6756ae8537340415": "Esc verwirft die Aufnahme",
-  "44efb3045fac788d": "Download abbrechen",
   "f0b5887a12663c84": "Drücke das Mikrofon, um das Diktat zu starten.",
   "f2b995a78c426a3c": ["Abgelegte Prompts: ", ["count"], ". Ablage öffnen."],
   "fdef2f64c0315320": "Ablage",
@@ -9761,10 +9760,24 @@
   "39aaa5d9fd739713": "Radieren",
   "ad422c0ee1a91555": "Strichfarbe",
   "e1f48e1e3fde408a": "Die Zeichnung konnte nicht gespeichert werden. Versuche es erneut oder brich ab.",
+  "a6acbdd310cb0a6e": "Einen Rechner mit dieser Umgebung verknüpfen",
+  "3b9e74970ae903b3": [["target"], " mit dieser Umgebung verknüpfen"],
+  "6f9afd26b0a99540": "Rechner wählen…",
+  "426f839dd0edd25a": "Verknüpfung prüfen…",
+  "d6ea3e6e3cae3dbb": "Rechner verknüpfen",
+  "9244ee7f89e09a0a": [["targetName"], " verknüpfen"],
+  "36493e9b3a8ee7a1": "Agenten hier können dann dort Threads starten, ihnen Nachrichten senden und auf sie warten. Widerrufe das unter Freigabe & Zugriff auf diesem Rechner.",
+  "746aed20f0de2083": "Rechner",
+  "c01870a0f6e931c1": "Zugriff",
   "d2a1bf41151c3ed6": "Code einfügen",
   "39b198b273068df8": "Wird verknüpft…",
+  "27c5912abdd81aef": "Diesen Link verwenden",
+  "2e0d5a4cbdfc4afd": "Verknüpfen",
+  "a752a4c8a0a665c4": "Rechner",
   "a5d211c810f56b07": "Ablehnen",
+  "481373fbd4042755": "Nur eine Sitzung, die hier den Zugriff verwaltet, kann darauf antworten.",
   "474774458cbb272c": "Adresse",
+  "89a68ae66d9266dc": "Diese App hat keine Adresse für einen Rechner, die ein anderer Rechner erreichen kann. Gib seine HTTPS- oder Tailscale-Adresse ein.",
   "890d9af4a3637219": [
     "Diese App hat keine Adresse für ",
     {
@@ -9781,6 +9794,14 @@
       "v": "v"
     },
     ": Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge den Code dann hier ein."
+  ],
+  "b45e9badadee2740": [
+    "Diese Umgebung ist bereits mit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " verknüpft. Der Agent kann diese Verknüpfung so verwenden; ändere den Zugriff unter Einstellungen → Umgebungen."
   ],
   "000b0df227182d39": "Andere Adresse…",
   "02a9a9ff42e37247": "einer verknüpften Umgebung",
@@ -9928,9 +9949,28 @@
   "af6bc7ae73374c91": "Arbeitsverlauf wird geladen",
   "015a485547489ae6": "Noch keine Nachrichten",
   "70267e0b78c1df51": "Sende eine Nachricht, um die Unterhaltung zu beginnen.",
-  "34cd7ecdba15034c": "Kontext komprimiert",
-  "6e66ea25a61c51a4": [
-    "(",
+  "8c2d81e40e6a8454": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "t": "ArrowRightIcon",
+      "i": 3
+    },
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " Tokens"
+  ],
+  "1ef62b9636671aea": [
+    "Kontext komprimiert: ",
     {
       "i": 1,
       "v": "v"
@@ -9943,7 +9983,7 @@
       "i": 3,
       "v": "v"
     },
-    " Tokens)"
+    " Tokens"
   ],
   "5e304d3afa0b58f1": "Durch Umlenken abgebrochen",
   "a060187e70ab99ff": "Neues Modell",
@@ -10703,8 +10743,13 @@
   "7ac4455553fe632a": "Weiter",
   "dbdefddd97dbdbac": "Thread verschieben",
   "2eb5dc55455e0d27": "(leere Antwort)",
+  "afe99176d9110617": "Ab dieser Antwort forken",
   "11fc20f20336b19a": "Auf diese Antwort antworten",
   "72f8e14b1246d224": "Auf diese Antwort antworten",
+  "b4d65967585aebbc": ["Zur Nachricht springen: ", ["text"]],
+  "2e428efbedf8ca48": "Vorherige Runde",
+  "97997b64983b4f64": "Nächste Runde",
+  "570979af44ad1b2d": "Benutzernachricht",
   "f7e17fa98210e03d": "Dateien zum Anhängen ablegen",
   "05d9e1b5134052c8": "Zum Ende scrollen",
   "c9abb1f1d73b02f5": "Befehlsgenehmigung",
@@ -10850,6 +10895,42 @@
   "91aadfc843c600de": "Google-Konto bestätigen",
   "a2aaca7ff8310186": "Chat öffnen",
   "3a02a2fef4bc8115": "Aktivität",
+  "2e3883e61e916493": "Bild",
+  "ba2e438fdf4bed98": "Tool-Aufrufe",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiver Agent"],
+        "other": [["count"], " aktive Agenten"]
+      }
+    ]
+  ],
+  "f4863adc6ba72b82": "Setup-Skript",
+  "573cc24c455d486e": [
+    "Die Einrichtung im Hintergrund läuft noch: ",
+    ["scriptName"],
+    ". Fortschritt anzeigen."
+  ],
+  "ff6edf13509031be": "Worktree wird eingerichtet…",
+  "eb06160a98c4dd18": [
+    "Arbeitet seit ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "90e4f528f3f30fc2": "Arbeitet...",
+  "6f4b0e797341e214": "Einrichtung im Hintergrund",
+  "e81927b01b8b505c": [
+    "Komprimiert seit ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "e9b38212eb281365": "Wird komprimiert…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Aufwand",
   "2021121537d174f1": "Denkaufwand",
@@ -22275,6 +22356,7 @@
     },
     " kann keine Kopplungscodes erstellen."
   ],
+  "e8235ebb43ad7228": "Erstelle auf einem Rechner einen Link: Einstellungen → Freigabe & Zugriff → Autorisierte Clients → Link erstellen, und füge dann seinen Code hier ein.",
   "906ff163a619191c": "Stattdessen einen Kopplungscode verwenden",
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate-Skript",
@@ -22480,6 +22562,7 @@
   ],
   "c9dfe145a351c5d0": "Home-Bildschirm-Widget",
   "47c02977f07f0da9": "Home-Bildschirm-Widgets werden auf dieser Plattform nicht unterstützt. Die nächste Version der d4research-App für Handys kann dieses Widget hinzufügen.",
+  "f6958f38dc87c712": "Ab dieser Antwort forken",
   "a0a40e4f3b7652dd": [["label"], ": Einträge"],
   "6bfbb7478e35f0f6": "Wörterbuch",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import * as Option from "effect/Option";
 import { useGT } from "gt-react";
 import {
   PencilIcon,
@@ -8,6 +9,7 @@ import {
   ShieldCheckIcon,
   Trash2Icon,
 } from "lucide-react";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import type { ToolGuardPolicyRule, ToolGuardRuleEffect } from "@d4research/contracts";
 
 import { Button } from "../ui/button";
@@ -24,10 +26,13 @@ import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import { useSettingsScope } from "./SettingsScopeContext";
+import { SettingsScopeNotice } from "./SettingsScopeNotice";
 import { useToolGuardStatus } from "../../hooks/useToolGuardStatus";
 import { useToolGuardPolicy } from "../../hooks/useToolGuardPolicy";
 import { useToolGuardReviews, type ToolGuardReviewRow } from "../../hooks/useToolGuardReviews";
 import { readLocalApi } from "../../localApi";
+import { usePreparedConnection } from "../../state/session";
 
 const EFFECT_LABELS: Record<ToolGuardRuleEffect, string> = {
   deny: "Deny",
@@ -297,8 +302,12 @@ function ReviewRow({ review }: { review: ToolGuardReviewRow }) {
   );
 }
 
-function ReviewedEscalationsSection() {
-  const reviews = useToolGuardReviews();
+function ReviewedEscalationsSection({
+  preparedConnection,
+}: {
+  readonly preparedConnection: PreparedConnection | null;
+}) {
+  const reviews = useToolGuardReviews(preparedConnection);
   const { summary } = reviews;
   return (
     <SettingsSection
@@ -345,9 +354,43 @@ function ReviewedEscalationsSection() {
 }
 
 export function ToolGuardSettingsPanel() {
+  const { scope, target, connectedEnvironments } = useSettingsScope();
+  const environmentId = target?.environmentId ?? connectedEnvironments[0]?.environmentId ?? null;
+  const preparedConnection = Option.getOrNull(usePreparedConnection(environmentId));
+
+  if (scope.kind === "all" && connectedEnvironments.length > 1) {
+    return (
+      <SettingsScopeNotice target="environment">
+        Choose one environment to manage Tool Guard.
+      </SettingsScopeNotice>
+    );
+  }
+
+  if (environmentId === null) {
+    return (
+      <SettingsPageContainer>
+        <SettingsSection title="Integration">
+          <p className="py-4 text-center text-xs text-muted-foreground">
+            Connect an environment to manage Tool Guard.
+          </p>
+        </SettingsSection>
+      </SettingsPageContainer>
+    );
+  }
+
+  return (
+    <EnvironmentToolGuardSettings key={environmentId} preparedConnection={preparedConnection} />
+  );
+}
+
+function EnvironmentToolGuardSettings({
+  preparedConnection,
+}: {
+  readonly preparedConnection: PreparedConnection | null;
+}) {
   const gt = useGT();
-  const toolGuardStatus = useToolGuardStatus();
-  const toolGuardPolicy = useToolGuardPolicy(true);
+  const toolGuardStatus = useToolGuardStatus(preparedConnection);
+  const toolGuardPolicy = useToolGuardPolicy(true, preparedConnection);
   const canEditPolicy = toolGuardStatus.installed && toolGuardPolicy.source === "managed";
   const [editingRule, setEditingRule] = useState<ToolGuardPolicyRule | null>(null);
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
@@ -551,7 +594,7 @@ export function ToolGuardSettingsPanel() {
         )}
       </SettingsSection>
 
-      <ReviewedEscalationsSection />
+      <ReviewedEscalationsSection preparedConnection={preparedConnection} />
 
       <RuleEditDialog
         open={ruleDialogOpen}

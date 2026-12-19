@@ -1,7 +1,7 @@
 import type { VoiceInputState } from "@d4research/client-runtime/voice-input";
 import { speechModelDownloadPercent } from "@d4research/shared/speech";
 import { mSource, msg, useGT, useMessages } from "gt-react";
-import { MicIcon, XIcon } from "lucide-react";
+import { MicIcon } from "lucide-react";
 import { useEffect, useEffectEvent, type PointerEvent } from "react";
 
 import { VoiceInputErrorPill } from "./VoiceInputErrorPill";
@@ -220,44 +220,6 @@ export function ComposerSpeechControls(
   );
 }
 
-/** A first-use model download, reported where the mic sits until dictation can start. */
-function ComposerSpeechDownload(props: {
-  progress: NonNullable<DownloadProgress>;
-  onCancel(): void;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const { status } = resolveSpeechPresentation(
-    { phase: "preparing", error: null, errorAction: null },
-    props.progress,
-    m,
-  );
-  return (
-    <VoiceInputPill>
-      <SharedTooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-sm-pill"
-            variant="ghost"
-            aria-label={gt`Cancel download`}
-            onPointerDown={keepFocus}
-            onClick={props.onCancel}
-            className="shrink-0"
-          />
-        }
-        label={gt`Cancel download`}
-      >
-        <XIcon />
-      </SharedTooltipTrigger>
-      <div role="status" className="flex min-w-0 items-center gap-2 pe-2.5">
-        <Spinner aria-hidden size="sm" tone="muted" className="shrink-0" />
-        <span className="min-w-0 truncate text-sm text-muted-foreground">{status}</span>
-      </div>
-    </VoiceInputPill>
-  );
-}
-
 /** Subscribe here so microphone levels never re-render the editor. */
 export function ComposerDictationLevel(props: {
   ownerKey: string;
@@ -319,69 +281,4 @@ export function useQuietNoSpeech(state: VoiceInputState, onDismiss: () => void):
     return () => window.clearTimeout(timer);
   }, [heardNothing]);
   return heardNothing;
-}
-
-/**
- * What dictation has to say while its control stays put: a failure and how to recover, a model
- * download with its cancel, or transcript cleanup with Skip. Null when there is nothing to say.
- */
-export function ComposerSpeechNotice(props: {
-  state: VoiceInputState;
-  download: DownloadProgress;
-  disabled?: boolean;
-  onStart(): void;
-  onCancel(): void;
-  onCancelDownload(): void;
-  onSkipPostProcessing(): void;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const { phase } = props.state;
-  const heardNothing = useQuietNoSpeech(props.state, props.onCancel);
-
-  const content =
-    phase === "idle" && props.download ? (
-      <ComposerSpeechDownload progress={props.download} onCancel={props.onCancelDownload} />
-    ) : heardNothing ? (
-      <VoiceInputPill>
-        <span role="status" className="px-3 text-sm text-muted-foreground">
-          {gt`No speech heard`}
-        </span>
-      </VoiceInputPill>
-    ) : phase === "error" ? (
-      <VoiceInputErrorPill
-        error={props.state.error}
-        errorAction={props.state.errorAction}
-        errorCode={props.state.errorCode}
-        disabled={props.disabled ?? false}
-        cancelShortcutLabel="Esc"
-        onRetry={props.onStart}
-        onDismiss={props.onCancel}
-      />
-    ) : phase === "post-processing" ? (
-      <VoiceInputPill>
-        <div role="status" className="flex min-w-0 items-center gap-2 ps-3">
-          <Spinner aria-hidden size="sm" tone="muted" className="shrink-0" />
-          <span className="min-w-0 truncate text-sm text-muted-foreground">
-            {resolveSpeechPresentation(props.state, null, m).status}
-          </span>
-        </div>
-        <Button
-          type="button"
-          size="sm-pill"
-          variant="ghost"
-          onPointerDown={keepFocus}
-          onClick={props.onSkipPostProcessing}
-          className="shrink-0"
-        >
-          {gt({ context: "verb, skips cleaning up the transcript" })`Skip`}
-        </Button>
-      </VoiceInputPill>
-    ) : null;
-  // The capsules are translucent; this backs them so text under the notice does not show through.
-  return content ? (
-    <div className="absolute end-0 bottom-full z-20 mb-2 w-max max-w-[min(22rem,100%)] rounded-full bg-popover shadow-lg">
-      {content}
-    </div>
-  ) : null;
 }

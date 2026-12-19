@@ -5,7 +5,7 @@ import { EnvironmentId, NonNegativeInt } from "./baseSchemas.ts";
 /** A downloaded model on the selected environment. Hosted speech APIs are not offered. */
 export const SpeechSynthesisProvider = Schema.Literal("local");
 export type SpeechSynthesisProvider = typeof SpeechSynthesisProvider.Type;
-export const READ_ALOUD_LABELS = {
+const READ_ALOUD_LABELS = {
   off: "Off",
   system: "System voices",
   local: "Local model",

@@ -248,10 +248,12 @@ export async function openAuthenticatedPage(app, label = "e2e") {
  * complete, FirstRunGate sends every route back to /welcome.
  */
 async function completeOnboarding(page) {
-  await page.getByRole("heading", { name: "Welcome to d4research", exact: true }).waitFor({
-    state: "visible",
-    timeout: 30_000,
-  });
+  await page
+    .getByRole("heading", { level: 1, name: /^(You're set\.|Set up your agents)/ })
+    .waitFor({
+      state: "visible",
+      timeout: 30_000,
+    });
   // Disposable agent homes contain no history to import; both readiness states allow starting.
   await page
     .getByRole("button", { name: /^(Start|Start without an agent)$/ })

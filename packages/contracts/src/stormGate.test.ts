@@ -105,7 +105,9 @@ describe("Storm Gate settings", () => {
     expect(patch.stormGate).toEqual({ command: "/opt/storm-gate/bin/engine" });
     expect(requiredScopesForServerSettingsPatch(patch)).toEqual(["providers:manage"]);
     expect(
-      requiredScopesForServerSettingsPatch(decodePatch({ almanac: { command: "/usr/bin/almanac" } })),
+      requiredScopesForServerSettingsPatch(
+        decodePatch({ almanac: { command: "/usr/bin/almanac" } }),
+      ),
     ).toEqual(["providers:manage"]);
     expect(
       requiredScopesForServerSettingsPatch(

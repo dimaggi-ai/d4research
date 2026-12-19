@@ -31,4 +31,21 @@ describe("Tool Guard lifecycle client", () => {
       message: "Core is missing",
     });
   });
+
+  it("routes lifecycle actions to the selected environment httpBaseUrl", async () => {
+    const fetcher = vi.fn(async () => Response.json({ ok: true, message: "Enabled." }));
+    await expect(
+      requestToolGuardLifecycleAction("enable", fetcher, "http://100.64.0.40:43123/stale-base"),
+    ).resolves.toEqual({
+      ok: true,
+      message: "Enabled.",
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://100.64.0.40:43123/api/tool-guard/status",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ action: "enable" }),
+      }),
+    );
+  });
 });

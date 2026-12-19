@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import { preparedEnvironmentFetchAuthorization } from "@d4research/client-runtime/state/skills";
+
+import { runtime } from "../lib/runtime";
 
 export type ToolGuardLifecycleAction =
   | "install"
@@ -7,11 +11,48 @@ export type ToolGuardLifecycleAction =
   | "disable"
   | "uninstall";
 
+function toolGuardStatusUrl(httpBaseUrl?: string | null): string {
+  return httpBaseUrl
+    ? new URL("/api/tool-guard/status", httpBaseUrl).toString()
+    : "/api/tool-guard/status";
+}
+
+function mergeAuthHeaders(
+  authHeaders: { readonly authorization?: string; readonly dpop?: string },
+  initHeaders?: HeadersInit,
+): Headers {
+  const headers = new Headers(initHeaders);
+  if (authHeaders.authorization) headers.set("authorization", authHeaders.authorization);
+  if (authHeaders.dpop) headers.set("dpop", authHeaders.dpop);
+  return headers;
+}
+
+function createAuthorizedFetcher(preparedConnection: PreparedConnection): typeof fetch {
+  return async (input, init) => {
+    const url = String(input);
+    const method = init?.method === "POST" ? "POST" : init?.method === "PUT" ? "PUT" : "GET";
+    const auth = await runtime.runPromise(
+      preparedEnvironmentFetchAuthorization(preparedConnection, method, url),
+    );
+    const nextInit: RequestInit = {
+      ...init,
+      headers: mergeAuthHeaders(auth.headers, init?.headers),
+    };
+    if (auth.credentials) {
+      nextInit.credentials = auth.credentials;
+    } else {
+      delete nextInit.credentials;
+    }
+    return fetch(input, nextInit);
+  };
+}
+
 export async function requestToolGuardLifecycleAction(
   action: ToolGuardLifecycleAction,
   fetcher: typeof fetch = fetch,
+  httpBaseUrl?: string | null,
 ): Promise<{ readonly ok: boolean; readonly message: string }> {
-  const response = await fetcher("/api/tool-guard/status", {
+  const response = await fetcher(toolGuardStatusUrl(httpBaseUrl), {
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
@@ -53,59 +94,82 @@ const INITIAL_STATUS = {
   message: "Checking local Tool Guard Core…",
 } as const;
 
-function requireSuccessfulResponse(response: Response, message: string): void {
-  if (!response.ok) throw new Error(message);
+// Kept outside the hook: React Compiler cannot lower a throw inside try/catch.
+async function fetchToolGuardStatus(
+  preparedConnection: PreparedConnection,
+  signal: AbortSignal,
+): Promise<Omit<ToolGuardStatusState, "action" | "runAction" | "refresh">> {
+  const endpoint = toolGuardStatusUrl(preparedConnection.httpBaseUrl);
+  const auth = await runtime.runPromise(
+    preparedEnvironmentFetchAuthorization(preparedConnection, "GET", endpoint),
+  );
+  const response = await fetch(endpoint, {
+    ...(auth.credentials ? { credentials: auth.credentials } : {}),
+    headers: mergeAuthHeaders(auth.headers),
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok) throw new Error(`status ${response.status}`);
+  const payload = (await response.json()) as Record<string, unknown>;
+  const integration =
+    payload.integration === "managed" ||
+    payload.integration === "disabled" ||
+    payload.integration === "external" ||
+    payload.integration === "available" ||
+    payload.integration === "unavailable"
+      ? payload.integration
+      : "unavailable";
+  return {
+    state: payload.available === true || payload.installed === true ? "ready" : "degraded",
+    integration,
+    installed: payload.installed === true,
+    enabled: payload.enabled === true,
+    needsAttention: payload.needsAttention === true,
+    canInstall: payload.canInstall === true,
+    canManage: payload.canManage === true,
+    canReplaceExternal: payload.canReplaceExternal === true,
+    externalHookConfigPaths: Array.isArray(payload.externalHookConfigPaths)
+      ? payload.externalHookConfigPaths.filter(
+          (value): value is string => typeof value === "string",
+        )
+      : [],
+    message:
+      typeof payload.message === "string" ? payload.message : "Tool Guard status is unavailable.",
+  };
 }
 
-export function useToolGuardStatus(): ToolGuardStatusState {
+export function useToolGuardStatus(
+  preparedConnection: PreparedConnection | null = null,
+): ToolGuardStatusState {
   const [status, setStatus] =
     useState<Omit<ToolGuardStatusState, "action" | "runAction" | "refresh">>(INITIAL_STATUS);
   const [action, setAction] = useState<ToolGuardLifecycleAction | null>(null);
-  const [refreshSequence, setRefreshSequence] = useState({
-    credentials: "include" as const,
-    cache: "no-store" as const,
-  });
-  const refresh = () => setRefreshSequence((options) => ({ ...options }));
+  const [refreshSequence, setRefreshSequence] = useState(0);
+  const refresh = () => setRefreshSequence((value) => value + 1);
+
+  const [request, setRequest] = useState({ preparedConnection, refreshSequence });
+  if (
+    request.preparedConnection !== preparedConnection ||
+    request.refreshSequence !== refreshSequence
+  ) {
+    const connectionChanged = request.preparedConnection !== preparedConnection;
+    setRequest({ preparedConnection, refreshSequence });
+    if (connectionChanged) {
+      setStatus(INITIAL_STATUS);
+    }
+  }
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the local Tool Guard status polling timer and abort its requests on unmount or refresh.
   useEffect(() => {
+    const { preparedConnection } = request;
+    if (!preparedConnection) return;
     const controller = new AbortController();
 
     const load = async () => {
       try {
-        const response = await fetch("/api/tool-guard/status", {
-          ...refreshSequence,
-          signal: controller.signal,
-        });
-        requireSuccessfulResponse(response, `status ${response.status}`);
-        const payload = (await response.json()) as Record<string, unknown>;
-        const integration =
-          payload.integration === "managed" ||
-          payload.integration === "disabled" ||
-          payload.integration === "external" ||
-          payload.integration === "available" ||
-          payload.integration === "unavailable"
-            ? payload.integration
-            : "unavailable";
-        setStatus({
-          state: payload.available === true || payload.installed === true ? "ready" : "degraded",
-          integration,
-          installed: payload.installed === true,
-          enabled: payload.enabled === true,
-          needsAttention: payload.needsAttention === true,
-          canInstall: payload.canInstall === true,
-          canManage: payload.canManage === true,
-          canReplaceExternal: payload.canReplaceExternal === true,
-          externalHookConfigPaths: Array.isArray(payload.externalHookConfigPaths)
-            ? payload.externalHookConfigPaths.filter(
-                (value): value is string => typeof value === "string",
-              )
-            : [],
-          message:
-            typeof payload.message === "string"
-              ? payload.message
-              : "Tool Guard status is unavailable.",
-        });
+        const next = await fetchToolGuardStatus(preparedConnection, controller.signal);
+        if (controller.signal.aborted) return;
+        setStatus(next);
       } catch {
         if (controller.signal.aborted) return;
         setStatus({
@@ -123,15 +187,26 @@ export function useToolGuardStatus(): ToolGuardStatusState {
       controller.abort();
       window.clearInterval(interval);
     };
-  }, [refreshSequence]);
+  }, [request]);
 
   const runAction = async (nextAction: ToolGuardLifecycleAction) => {
+    if (!preparedConnection) {
+      setStatus((current) => ({
+        ...current,
+        message: "The selected environment is not connected.",
+      }));
+      return false;
+    }
     setAction(nextAction);
     const completeOperation = async () => {
       try {
-        const result = await requestToolGuardLifecycleAction(nextAction);
+        const result = await requestToolGuardLifecycleAction(
+          nextAction,
+          createAuthorizedFetcher(preparedConnection),
+          preparedConnection.httpBaseUrl,
+        );
         setStatus((current) => ({ ...current, message: result.message }));
-        if (result.ok) setRefreshSequence((options) => ({ ...options }));
+        if (result.ok) setRefreshSequence((value) => value + 1);
         return result.ok;
       } catch {
         setStatus((current) => ({ ...current, message: "Could not update Tool Guard." }));

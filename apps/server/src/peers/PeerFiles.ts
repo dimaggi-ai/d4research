@@ -314,7 +314,9 @@ const make = Effect.gen(function* () {
         }
         const tempHandle = await NodeFSP.open(
           temporaryPath,
-          NodeFS.constants.O_WRONLY | NodeFS.constants.O_APPEND | (NodeFS.constants.O_NOFOLLOW ?? 0),
+          NodeFS.constants.O_WRONLY |
+            NodeFS.constants.O_APPEND |
+            (NodeFS.constants.O_NOFOLLOW ?? 0),
         );
         try {
           await tempHandle.writeFile(bytes);

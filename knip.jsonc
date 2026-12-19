@@ -129,6 +129,8 @@
         "e2e/menu-alignment.audit.mjs",
         // ui.e2e.mjs imports this by URL inside the browser page.
         "e2e/PodcastPlayerFixture.tsx",
+        // Retained upstream chat-surface module whose import of usePreparingComposerImages must remain traced.
+        "src/components/chat/ComposerHeldSendBanner.tsx",
       ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
@@ -138,7 +140,6 @@
       // Kept unmodified so later upstream merges apply cleanly; port or delete them together.
       "ignore": [
         "src/components/chat/ComposerAddProviderDialog.tsx",
-        "src/components/chat/ComposerHeldSendBanner.tsx",
         "src/components/chat/FeedbackRequestCard.tsx",
         "src/components/chat/HandoffRequestCard.tsx",
         "src/components/chat/ProviderStartingIcon.tsx",

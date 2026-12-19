@@ -395,7 +395,7 @@ export function D4AgentComposer({
   const [focused, setFocused] = useState(false);
   const compact = useCompactComposerEditor(
     useComposerTextRole(),
-    text,
+    text.length > 0,
     Platform.OS === "ios" && focused,
   );
   const [picker, setPicker] = useState<"chat" | "task" | null>(null);

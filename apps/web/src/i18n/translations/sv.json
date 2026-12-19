@@ -9470,7 +9470,6 @@
   "6d1165b931746846": "Hoppa över",
   "af3f008d527296eb": "Stoppa röstinmatning",
   "6756ae8537340415": "Esc kasserar inspelningen",
-  "44efb3045fac788d": "Avbryt nedladdning",
   "f0b5887a12663c84": "Tryck på mikrofonen för att börja diktera.",
   "f2b995a78c426a3c": ["Undanlagda promptar: ", ["count"], ". Öppna listan."],
   "fdef2f64c0315320": "Undanlagt",
@@ -9665,10 +9664,24 @@
   "39aaa5d9fd739713": "Sudda",
   "ad422c0ee1a91555": "Streckfärg",
   "e1f48e1e3fde408a": "Teckningen kunde inte sparas. Försök igen eller avbryt.",
+  "a6acbdd310cb0a6e": "Länka en dator till den här miljön",
+  "3b9e74970ae903b3": ["Länka ", ["target"], " till den här miljön"],
+  "6f9afd26b0a99540": "Välj dator…",
+  "426f839dd0edd25a": "Granska länk…",
+  "d6ea3e6e3cae3dbb": "Länka en dator",
+  "9244ee7f89e09a0a": ["Länka ", ["targetName"]],
+  "36493e9b3a8ee7a1": "Agenter här kan då starta, skicka meddelanden till och vänta på trådar där. Återkalla det under Delning och åtkomst på den datorn.",
+  "746aed20f0de2083": "Dator",
+  "c01870a0f6e931c1": "Åtkomst",
   "d2a1bf41151c3ed6": "Klistra in koden",
   "39b198b273068df8": "Länkar…",
+  "27c5912abdd81aef": "Använd den här länken",
+  "2e0d5a4cbdfc4afd": "Länka",
+  "a752a4c8a0a665c4": "Dator",
   "a5d211c810f56b07": "Avböj",
+  "481373fbd4042755": "Bara en session som hanterar åtkomst här kan svara på det här.",
   "474774458cbb272c": "Adress",
+  "89a68ae66d9266dc": "Den här appen har ingen adress som en annan dator kan nå. Ange dess https- eller Tailscale-adress.",
   "890d9af4a3637219": [
     "Den här appen har ingen adress till ",
     {
@@ -9685,6 +9698,14 @@
       "v": "v"
     },
     ": Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk och klistra sedan in dess kod här."
+  ],
+  "b45e9badadee2740": [
+    "Den här miljön är redan länkad till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Agenten kan använda den länken som den är; ändra dess åtkomst under Inställningar → Miljöer."
   ],
   "000b0df227182d39": "En annan adress…",
   "02a9a9ff42e37247": "en länkad miljö",
@@ -9835,9 +9856,28 @@
   "af6bc7ae73374c91": "Läser in arbetshistorik",
   "015a485547489ae6": "Inga meddelanden än",
   "70267e0b78c1df51": "Skicka ett meddelande för att starta konversationen.",
-  "34cd7ecdba15034c": "Kontexten komprimerades",
-  "6e66ea25a61c51a4": [
-    "(",
+  "8c2d81e40e6a8454": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "t": "ArrowRightIcon",
+      "i": 3
+    },
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " token"
+  ],
+  "1ef62b9636671aea": [
+    "Kontexten komprimerades ",
     {
       "i": 1,
       "v": "v"
@@ -9850,7 +9890,7 @@
       "i": 3,
       "v": "v"
     },
-    " token)"
+    " token"
   ],
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
   "a060187e70ab99ff": "Ny modell",
@@ -10576,8 +10616,13 @@
   "7ac4455553fe632a": "Fortsätt",
   "dbdefddd97dbdbac": "Flytta tråd",
   "2eb5dc55455e0d27": "(tomt svar)",
+  "afe99176d9110617": "Forka från det här svaret",
   "11fc20f20336b19a": "Svara på det här svaret",
   "72f8e14b1246d224": "Svara på det här svaret",
+  "b4d65967585aebbc": ["Hoppa till meddelande: ", ["text"]],
+  "2e428efbedf8ca48": "Föregående omgång",
+  "97997b64983b4f64": "Nästa omgång",
+  "570979af44ad1b2d": "Användarmeddelande",
   "f7e17fa98210e03d": "Släpp filer för att bifoga",
   "05d9e1b5134052c8": "Rulla till slutet",
   "c9abb1f1d73b02f5": "Godkännande av kommando",
@@ -10723,6 +10768,42 @@
   "91aadfc843c600de": "Verifiera Google-konto",
   "a2aaca7ff8310186": "Öppna chatt",
   "3a02a2fef4bc8115": "Aktivitet",
+  "2e3883e61e916493": "bild",
+  "ba2e438fdf4bed98": "Verktygsanrop",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiv agent"],
+        "other": [["count"], " aktiva agenter"]
+      }
+    ]
+  ],
+  "f4863adc6ba72b82": "Konfigurationsskript",
+  "573cc24c455d486e": [
+    "Konfigurationen i bakgrunden körs fortfarande: ",
+    ["scriptName"],
+    ". Visa förloppet."
+  ],
+  "ff6edf13509031be": "Konfigurerar worktree…",
+  "eb06160a98c4dd18": [
+    "Har arbetat i ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "90e4f528f3f30fc2": "Arbetar...",
+  "6f4b0e797341e214": "Konfiguration i bakgrunden",
+  "e81927b01b8b505c": [
+    "Har komprimerat i ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "e9b38212eb281365": "Komprimerar…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Ansträngning",
   "2021121537d174f1": "Resonemangsnivå",
@@ -22090,6 +22171,7 @@
     },
     " kan inte skapa parkopplingskoder."
   ],
+  "e8235ebb43ad7228": "Skapa en länk på en dator: Inställningar → Delning och åtkomst → Auktoriserade klienter → Skapa länk, och klistra sedan in koden här.",
   "906ff163a619191c": "Använd en parkopplingskod i stället",
   "fd57ce952a2aa416": "valfritt",
   "22061727f95c9104": "Kontrollskript",
@@ -22295,6 +22377,7 @@
   ],
   "c9dfe145a351c5d0": "Hemskärmswidget",
   "47c02977f07f0da9": "Hemskärmswidgetar stöds inte på den här plattformen. Nästa version av d4research-appen för telefonen kan lägga till den här widgeten.",
+  "f6958f38dc87c712": "Forka från det här svaret",
   "a0a40e4f3b7652dd": ["Poster i ", ["label"]],
   "6bfbb7478e35f0f6": "ordlistan",
   "215ec8bfe5df602c": "Infogar fortfarande färdighetens instruktioner i det här meddelandet.",

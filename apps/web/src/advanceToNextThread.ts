@@ -11,8 +11,3 @@ export function registerAdvanceToNextThread(planner: PlanAdvanceToNextThread): (
     if (registeredPlanner === planner) registeredPlanner = null;
   };
 }
-
-/** Null means no sidebar is mounted to supply the list order. */
-export function planAdvanceToNextThread(threadRef: ScopedThreadRef): (() => void) | null {
-  return registeredPlanner?.(threadRef) ?? null;
-}

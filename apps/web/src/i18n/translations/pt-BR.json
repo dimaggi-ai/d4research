@@ -9544,7 +9544,6 @@
   "6d1165b931746846": "Pular",
   "af3f008d527296eb": "Parar entrada de voz",
   "6756ae8537340415": "Esc descarta a gravação",
-  "44efb3045fac788d": "Cancelar download",
   "f0b5887a12663c84": "Pressione o microfone para começar a ditar.",
   "f2b995a78c426a3c": ["Prompts guardados: ", ["count"], ". Abrir guardados."],
   "fdef2f64c0315320": "Guardados",
@@ -9739,10 +9738,24 @@
   "39aaa5d9fd739713": "Apagar",
   "ad422c0ee1a91555": "Cor do traço",
   "e1f48e1e3fde408a": "Não foi possível salvar o desenho. Tente novamente ou cancele.",
+  "a6acbdd310cb0a6e": "Vincular uma máquina a este ambiente",
+  "3b9e74970ae903b3": ["Vincular ", ["target"], " a este ambiente"],
+  "6f9afd26b0a99540": "Escolher máquina…",
+  "426f839dd0edd25a": "Revisar vínculo…",
+  "d6ea3e6e3cae3dbb": "Vincular uma máquina",
+  "9244ee7f89e09a0a": ["Vincular ", ["targetName"]],
+  "36493e9b3a8ee7a1": "Os agentes daqui poderão iniciar, enviar mensagens e aguardar threads lá. Revogue em Compartilhamento e acesso naquela máquina.",
+  "746aed20f0de2083": "Máquina",
+  "c01870a0f6e931c1": "Acesso",
   "d2a1bf41151c3ed6": "Cole o código",
   "39b198b273068df8": "Vinculando…",
+  "27c5912abdd81aef": "Usar este vínculo",
+  "2e0d5a4cbdfc4afd": "Vincular",
+  "a752a4c8a0a665c4": "Máquina",
   "a5d211c810f56b07": "Recusar",
+  "481373fbd4042755": "Só uma sessão que gerencia o acesso aqui pode responder a isto.",
   "474774458cbb272c": "Endereço",
+  "89a68ae66d9266dc": "Este app não tem um endereço desta máquina que outra máquina consiga acessar. Digite o endereço https ou do Tailscale dela.",
   "890d9af4a3637219": [
     "Este app não tem um endereço de ",
     {
@@ -9759,6 +9772,14 @@
       "v": "v"
     },
     ": Configurações → Compartilhamento → Clientes autorizados → Criar link e cole o código aqui."
+  ],
+  "b45e9badadee2740": [
+    "Este ambiente já está vinculado a ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". O agente pode usar esse vínculo como está; altere o acesso em Configurações → Ambientes."
   ],
   "000b0df227182d39": "Outro endereço…",
   "02a9a9ff42e37247": "um ambiente vinculado",
@@ -9905,9 +9926,28 @@
   "af6bc7ae73374c91": "Carregando o histórico de trabalho",
   "015a485547489ae6": "Nenhuma mensagem ainda",
   "70267e0b78c1df51": "Envie uma mensagem para iniciar a conversa.",
-  "34cd7ecdba15034c": "Contexto compactado",
-  "6e66ea25a61c51a4": [
-    "(",
+  "8c2d81e40e6a8454": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "t": "ArrowRightIcon",
+      "i": 3
+    },
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "1ef62b9636671aea": [
+    "Contexto compactado de ",
     {
       "i": 1,
       "v": "v"
@@ -9920,7 +9960,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens)"
+    " tokens"
   ],
   "5e304d3afa0b58f1": "Interrompido por um redirecionamento",
   "a060187e70ab99ff": "Novo modelo",
@@ -10641,8 +10681,13 @@
   "7ac4455553fe632a": "Continuar",
   "dbdefddd97dbdbac": "Mover thread",
   "2eb5dc55455e0d27": "(resposta vazia)",
+  "afe99176d9110617": "Criar fork a partir desta resposta",
   "11fc20f20336b19a": "Responder a esta resposta",
   "72f8e14b1246d224": "Responder a esta resposta",
+  "b4d65967585aebbc": ["Ir para a mensagem: ", ["text"]],
+  "2e428efbedf8ca48": "Turno anterior",
+  "97997b64983b4f64": "Próximo turno",
+  "570979af44ad1b2d": "Mensagem do usuário",
   "f7e17fa98210e03d": "Solte os arquivos para anexar",
   "05d9e1b5134052c8": "Rolar até o fim",
   "c9abb1f1d73b02f5": "Aprovação de comando",
@@ -10788,6 +10833,42 @@
   "91aadfc843c600de": "Verificar conta Google",
   "a2aaca7ff8310186": "Abrir chat",
   "3a02a2fef4bc8115": "Atividade",
+  "2e3883e61e916493": "imagem",
+  "ba2e438fdf4bed98": "Chamadas de ferramenta",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente ativo"],
+        "other": [["count"], " agentes ativos"]
+      }
+    ]
+  ],
+  "f4863adc6ba72b82": "Script de configuração",
+  "573cc24c455d486e": [
+    "A configuração em segundo plano ainda está em execução: ",
+    ["scriptName"],
+    ". Mostrar o progresso."
+  ],
+  "ff6edf13509031be": "Configurando o worktree…",
+  "eb06160a98c4dd18": [
+    "Trabalhando há ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "90e4f528f3f30fc2": "Trabalhando...",
+  "6f4b0e797341e214": "Configuração em segundo plano",
+  "e81927b01b8b505c": [
+    "Compactando há ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "e9b38212eb281365": "Compactando…",
   "a78b9776c0784943": "Agente",
   "4a6f2a7f22f6edd4": "Esforço",
   "2021121537d174f1": "Esforço de raciocínio",
@@ -22244,6 +22325,7 @@
     },
     " não pode criar códigos de pareamento."
   ],
+  "e8235ebb43ad7228": "Crie um link em uma máquina: Configurações → Compartilhamento e acesso → Clientes autorizados → Criar link e cole o código aqui.",
   "906ff163a619191c": "Usar um código de pareamento em vez disso",
   "fd57ce952a2aa416": "opcional",
   "22061727f95c9104": "Script de verificação",
@@ -22449,6 +22531,7 @@
   ],
   "c9dfe145a351c5d0": "Widget da Tela de Início",
   "47c02977f07f0da9": "Widgets da Tela de Início não são compatíveis com esta plataforma. A próxima versão do app d4research para celular poderá adicionar este widget.",
+  "f6958f38dc87c712": "Criar fork a partir desta resposta",
   "a0a40e4f3b7652dd": ["Entradas do ", ["label"]],
   "6bfbb7478e35f0f6": "dicionário",
   "215ec8bfe5df602c": "Ainda inserindo as instruções da habilidade nesta mensagem.",

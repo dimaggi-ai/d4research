@@ -1089,7 +1089,7 @@ it("shows the routed Nia session on the ordinary thread screen with Nia's compos
   expect(container.querySelector('textarea[aria-label="Message Nia"]')).not.toBeNull();
 });
 
-it("shows current-context reports once in the chat and in History", async () => {
+it("keeps current-context reports in History and out of the chat feed", async () => {
   mocks.state = {
     ...mocks.state!,
     transcript: [
@@ -1120,7 +1120,7 @@ it("shows current-context reports once in the chat and in History", async () => 
     ],
   };
   await act(() => renderNiaRoute(threadId));
-  expect(container.textContent?.match(/Research report is ready/g)).toHaveLength(1);
+  expect(container.textContent).not.toContain("Research report is ready");
   expect(container.textContent).not.toContain("Other context report");
   expect(container.textContent).not.toContain("Duplicate state reply");
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));

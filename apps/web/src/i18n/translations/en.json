@@ -9363,7 +9363,6 @@
   "6d1165b931746846": "Skip",
   "af3f008d527296eb": "Stop voice input",
   "6756ae8537340415": "Esc discards the recording",
-  "44efb3045fac788d": "Cancel download",
   "f0b5887a12663c84": "Press the microphone to start dictating.",
   "f2b995a78c426a3c": ["Stashed prompts: ", ["count"], ". Open stash."],
   "fdef2f64c0315320": "Stash",
@@ -9558,10 +9557,24 @@
   "39aaa5d9fd739713": "Erase",
   "ad422c0ee1a91555": "Stroke color",
   "e1f48e1e3fde408a": "The drawing could not be saved. Try again or cancel.",
+  "a6acbdd310cb0a6e": "Link a machine to this environment",
+  "3b9e74970ae903b3": ["Link ", ["target"], " to this environment"],
+  "6f9afd26b0a99540": "Choose machine…",
+  "426f839dd0edd25a": "Review link…",
+  "d6ea3e6e3cae3dbb": "Link a machine",
+  "9244ee7f89e09a0a": ["Link ", ["targetName"]],
+  "36493e9b3a8ee7a1": "Agents here can then launch, message and wait on threads there. Revoke it in that machine's Sharing & access.",
+  "746aed20f0de2083": "Machine",
+  "c01870a0f6e931c1": "Access",
   "d2a1bf41151c3ed6": "Paste the code",
   "39b198b273068df8": "Linking…",
+  "27c5912abdd81aef": "Use this link",
+  "2e0d5a4cbdfc4afd": "Link",
+  "a752a4c8a0a665c4": "Machine",
   "a5d211c810f56b07": "Decline",
+  "481373fbd4042755": "Only a session that manages access here can answer this.",
   "474774458cbb272c": "Address",
+  "89a68ae66d9266dc": "This app has no address for a machine that another machine can reach. Enter its https or Tailscale address.",
   "890d9af4a3637219": [
     "This app has no address for ",
     {
@@ -9578,6 +9591,14 @@
       "v": "v"
     },
     ": Settings → Sharing & access → Authorized clients → Create link, then paste its code here."
+  ],
+  "b45e9badadee2740": [
+    "This environment is already linked to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". The agent can use that link as it is; change its access in Settings → Environments."
   ],
   "000b0df227182d39": "Another address…",
   "02a9a9ff42e37247": "a linked environment",
@@ -9725,9 +9746,28 @@
   "af6bc7ae73374c91": "Loading work history",
   "015a485547489ae6": "No messages yet",
   "70267e0b78c1df51": "Send a message to start the conversation.",
-  "34cd7ecdba15034c": "Context compacted",
-  "6e66ea25a61c51a4": [
-    "(",
+  "8c2d81e40e6a8454": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    {
+      "t": "ArrowRightIcon",
+      "i": 3
+    },
+    {
+      "i": 4,
+      "v": "v"
+    },
+    " tokens"
+  ],
+  "1ef62b9636671aea": [
+    "Context compacted ",
     {
       "i": 1,
       "v": "v"
@@ -9740,7 +9780,7 @@
       "i": 3,
       "v": "v"
     },
-    " tokens)"
+    " tokens"
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
   "a060187e70ab99ff": "New model",
@@ -10456,8 +10496,13 @@
   "7ac4455553fe632a": "Continue",
   "dbdefddd97dbdbac": "Move thread",
   "2eb5dc55455e0d27": "(empty response)",
+  "afe99176d9110617": "Fork from this response",
   "11fc20f20336b19a": "Reply to this response",
   "72f8e14b1246d224": "Reply to this response",
+  "b4d65967585aebbc": ["Jump to message: ", ["text"]],
+  "2e428efbedf8ca48": "Previous turn",
+  "97997b64983b4f64": "Next turn",
+  "570979af44ad1b2d": "User message",
   "f7e17fa98210e03d": "Drop files to attach",
   "05d9e1b5134052c8": "Scroll to end",
   "c9abb1f1d73b02f5": "Command approval",
@@ -10603,6 +10648,42 @@
   "91aadfc843c600de": "Verify Google account",
   "a2aaca7ff8310186": "Open chat",
   "3a02a2fef4bc8115": "Activity",
+  "2e3883e61e916493": "image",
+  "ba2e438fdf4bed98": "Tool calls",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " active agent"],
+        "other": [["count"], " active agents"]
+      }
+    ]
+  ],
+  "f4863adc6ba72b82": "Setup script",
+  "573cc24c455d486e": [
+    "Background setup is still running: ",
+    ["scriptName"],
+    ". Show setup progress."
+  ],
+  "ff6edf13509031be": "Setting up worktree…",
+  "eb06160a98c4dd18": [
+    "Working for ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "90e4f528f3f30fc2": "Working...",
+  "6f4b0e797341e214": "Background setup",
+  "e81927b01b8b505c": [
+    "Compacting for ",
+    {
+      "t": "WorkingTimer",
+      "i": 1
+    }
+  ],
+  "e9b38212eb281365": "Compacting…",
   "a78b9776c0784943": "Agent",
   "4a6f2a7f22f6edd4": "Effort",
   "2021121537d174f1": "Reasoning effort",
@@ -21946,6 +22027,7 @@
     },
     " cannot create pairing codes."
   ],
+  "e8235ebb43ad7228": "Create a link on a machine: Settings → Sharing & access → Authorized clients → Create link, then paste its code here.",
   "906ff163a619191c": "Use a pairing code instead",
   "fd57ce952a2aa416": "optional",
   "22061727f95c9104": "Gate script",
@@ -22151,6 +22233,7 @@
   ],
   "c9dfe145a351c5d0": "Home Screen widget",
   "47c02977f07f0da9": "Home Screen widgets aren't supported on this platform. The next version of the d4research phone app can add this widget.",
+  "f6958f38dc87c712": "Fork from this response",
   "a0a40e4f3b7652dd": [["label"], " entries"],
   "6bfbb7478e35f0f6": "dictionary",
   "215ec8bfe5df602c": "Still inserting skill instructions into this message.",

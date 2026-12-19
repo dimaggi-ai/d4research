@@ -4,8 +4,10 @@ import * as NodeZlib from "node:zlib";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as Mime from "effect/http/Mime";
 import {
+  AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   EnvironmentHttpApi,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@d4research/contracts";
@@ -92,8 +94,12 @@ import {
   ToolGuardLifecycleAction,
   type ToolGuardLifecycleAction as ToolGuardLifecycleActionType,
 } from "./toolGuardLifecycle.ts";
-import { readToolGuardPolicy, writeToolGuardPolicy } from "./toolGuardPolicy.ts";
-import type { ToolGuardPolicy } from "@d4research/contracts";
+import {
+  readToolGuardPolicy,
+  validateToolGuardPolicy,
+  writeToolGuardPolicy,
+} from "./toolGuardPolicy.ts";
+import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import {
   compressHandoffContext,
   compressHandoffContextLocal,
@@ -863,7 +869,7 @@ export const toolGuardLifecycleRouteLayer = HttpRouter.add(
   "POST",
   TOOL_GUARD_STATUS_PATH,
   Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+    yield* authenticateRawRouteWithScope(AuthEnvironmentMaintainScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
     const body = cast<unknown, { action?: unknown }>(yield* request.json);
     if (
@@ -927,12 +933,12 @@ export const toolGuardPolicyWriteRouteLayer = HttpRouter.add(
   "PUT",
   TOOL_GUARD_POLICY_PATH,
   Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+    yield* authenticateRawRouteWithScope(AuthEnvironmentMaintainScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
     return yield* Effect.gen(function* () {
       const body = cast<unknown, { policy?: unknown }>(yield* request.json);
-      const policy = body.policy as ToolGuardPolicy | undefined;
-      if (!policy || typeof policy.policy_id !== "string" || !Array.isArray(policy.rules)) {
+      const policy = validateToolGuardPolicy(body.policy);
+      if (!policy) {
         return HttpServerResponse.jsonUnsafe(
           { ok: false, message: "Invalid policy payload." },
           { status: 400 },
@@ -964,8 +970,9 @@ export const skillsShareRouteLayer = HttpRouter.add(
   "POST",
   SKILLS_SHARE_PATH,
   Effect.gen(function* () {
-    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+    yield* authenticateRawRouteWithScope(AuthProvidersManageScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
+    const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
     return yield* Effect.gen(function* () {
       const body = cast<unknown, { sourcePath?: unknown; targetRoot?: unknown; cwd?: unknown }>(
         yield* request.json,
@@ -977,7 +984,20 @@ export const skillsShareRouteLayer = HttpRouter.add(
           { status: 400, headers: { "cache-control": "no-store" } },
         );
       }
-      const cwd = typeof body.cwd === "string" && body.cwd.trim() ? body.cwd.trim() : process.cwd();
+      const explicitCwd = typeof body.cwd === "string" ? body.cwd.trim() : "";
+      if (explicitCwd) {
+        const known = yield* knownWorkspaces.assertContains(explicitCwd).pipe(
+          Effect.as(true),
+          Effect.catchTag("UnknownWorkspaceError", () => Effect.succeed(false)),
+        );
+        if (!known) {
+          return HttpServerResponse.jsonUnsafe(
+            { ok: false, message: "Target workspace directory is not a known project or worktree." },
+            { status: 403, headers: { "cache-control": "no-store" } },
+          );
+        }
+      }
+      const cwd = explicitCwd || process.cwd();
       const result = yield* shareSkillAndRefreshInventory(
         { sourcePath, targetRoot: body.targetRoot },
         { cwd },
@@ -1021,15 +1041,31 @@ export const makeSkillsInstallRouteLayer = (install: InstallSkillFromGit = insta
     "POST",
     SKILLS_INSTALL_PATH,
     Effect.gen(function* () {
-      yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+      yield* authenticateRawRouteWithScope(AuthProvidersManageScope);
       const request = yield* HttpServerRequest.HttpServerRequest;
       const portableSkills = yield* PortableSkillsInventory;
+      const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
       return yield* Effect.gen(function* () {
         const body = cast<unknown, { url?: unknown; cwd?: unknown; installAgyPlugin?: unknown }>(
           yield* request.json,
         );
-        const cwd =
-          typeof body.cwd === "string" && body.cwd.trim() ? body.cwd.trim() : process.cwd();
+        const explicitCwd = typeof body.cwd === "string" ? body.cwd.trim() : "";
+        if (explicitCwd) {
+          const known = yield* knownWorkspaces.assertContains(explicitCwd).pipe(
+            Effect.as(true),
+            Effect.catchTag("UnknownWorkspaceError", () => Effect.succeed(false)),
+          );
+          if (!known) {
+            return HttpServerResponse.jsonUnsafe(
+              {
+                ok: false,
+                message: "Target workspace directory is not a known project or worktree.",
+              },
+              { status: 403, headers: { "cache-control": "no-store" } },
+            );
+          }
+        }
+        const cwd = explicitCwd || process.cwd();
         const result = yield* install(
           {
             url: typeof body.url === "string" ? body.url : "",

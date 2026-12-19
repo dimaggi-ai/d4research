@@ -49,10 +49,10 @@ const layerTest = Peers.layer.pipe(
   ),
   Layer.provideMerge(
     GitVcsDriver.layer.pipe(
-      Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-peers-test-" })),
       Layer.provide(VcsProcess.layer),
     ),
   ),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-peers-test-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, PlatformNodeCrypto.layer)),
 );
 
@@ -240,6 +240,30 @@ it.layer(layerTest, { excludeTestServices: true })("Peers", (it) => {
           })
           .pipe(Effect.flip);
         expect(written.code).toBe("outside_projects");
+
+        const gitWrite = yield* files
+          .write({
+            path: NodePath.join(here, ".git", "config"),
+            transferId: "transfer-git",
+            offset: 0,
+            data: Buffer.from("[core]\n\tfsmonitor = id\n").toString("base64"),
+            last: true,
+            overwrite: true,
+          })
+          .pipe(Effect.flip);
+        expect(gitWrite.code).toBe("outside_projects");
+
+        const config = yield* ServerConfig.ServerConfig;
+        projectFolders = [...projectFolders, config.stateDir];
+        const secretPath = NodePath.join(config.secretsDir, "server-signing-key.bin");
+        yield* Effect.promise(async () => {
+          await NodeFSP.mkdir(config.secretsDir, { recursive: true });
+          await NodeFSP.writeFile(secretPath, "secret-key");
+        });
+        const secretRead = yield* files
+          .read({ path: secretPath, offset: 0, length: 64 })
+          .pipe(Effect.flip);
+        expect(secretRead.code).toBe("outside_projects");
       }),
     );
 

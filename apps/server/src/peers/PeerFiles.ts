@@ -24,12 +24,21 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
+import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 
 /** Listed as folders but not walked: their contents are rebuilt, not copied. */
 const UNWALKED_DIRECTORIES = new Set([".git", "node_modules"]);
+
+const isGitMetadataName = (segment: string) => {
+  const name = (segment.split(":")[0] ?? "").replace(/[. ]+$/, "").toUpperCase();
+  return name === ".GIT" || name === "GIT~1";
+};
+
+const isInGitFolder = (targetPath: string) =>
+  targetPath.split(/[\\/]+/).some((segment) => segment.length > 0 && isGitMetadataName(segment));
 
 export class PeerFiles extends Context.Service<
   PeerFiles,
@@ -155,6 +164,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const git = yield* GitVcsDriver.GitVcsDriver;
+  const isServerInternalPath = yield* makeIsServerInternalPath;
 
   const roots = Effect.gen(function* () {
     const snapshot = yield* projects.snapshot;
@@ -171,8 +181,22 @@ const make = Effect.gen(function* () {
     Effect.mapError(() => failure("io_failed", "Could not read this environment's projects.")),
   );
 
-  const resolve = (path: string) =>
-    Effect.flatMap(roots, (allowed) => io(() => resolveInside(allowed, path)));
+  const resolve = (path: string, options?: { readonly forWrite?: boolean }) =>
+    Effect.gen(function* () {
+      const allowed = yield* roots;
+      const real = yield* io(() => resolveInside(allowed, path));
+      if (yield* isServerInternalPath(real)) {
+        return yield* Effect.fail(
+          failure("outside_projects", `${path} is an internal server path and cannot be accessed.`),
+        );
+      }
+      if (options?.forWrite && isInGitFolder(real)) {
+        return yield* Effect.fail(
+          failure("outside_projects", `${path} is inside .git and cannot be written.`),
+        );
+      }
+      return real;
+    });
 
   const untracked = Effect.fn("PeerFiles.untracked")(function* (directory: string) {
     const result = yield* git
@@ -221,7 +245,8 @@ const make = Effect.gen(function* () {
   const read: PeerFiles["Service"]["read"] = Effect.fn("PeerFiles.read")(function* (input) {
     const path = yield* resolve(input.path);
     return yield* io(async () => {
-      const handle = await NodeFSP.open(path, "r");
+      const flags = NodeFS.constants.O_RDONLY | (NodeFS.constants.O_NOFOLLOW ?? 0);
+      const handle = await NodeFSP.open(path, flags);
       try {
         const stat = await handle.stat();
         if (!stat.isFile()) throw failure("not_a_file", `${input.path} is not a regular file.`);
@@ -241,15 +266,17 @@ const make = Effect.gen(function* () {
   });
 
   const write: PeerFiles["Service"]["write"] = Effect.fn("PeerFiles.write")(function* (input) {
-    const path = yield* resolve(input.path);
+    const path = yield* resolve(input.path, { forWrite: true });
     return yield* io(async () => {
       const directory = NodePath.dirname(path);
       const transferPrefix = `.${NodePath.basename(path)}.t3-transfer-`;
       const temporaryPath = NodePath.join(directory, `${transferPrefix}${input.transferId}`);
       const bytes = Buffer.from(input.data, "base64");
       if (input.offset === 0) {
-        const existing = await NodeFSP.stat(path).catch(() => null);
-        if (existing?.isDirectory()) throw failure("not_a_file", `${input.path} is a directory.`);
+        const existing = await NodeFSP.lstat(path).catch(() => null);
+        if (existing?.isDirectory() || existing?.isSymbolicLink()) {
+          throw failure("not_a_file", `${input.path} is not a regular file.`);
+        }
         if (existing !== null && !input.overwrite) {
           throw failure(
             "already_exists",
@@ -261,16 +288,39 @@ const make = Effect.gen(function* () {
         for (const name of await NodeFSP.readdir(directory)) {
           if (name.startsWith(transferPrefix)) await NodeFSP.rm(NodePath.join(directory, name));
         }
-        await NodeFSP.writeFile(temporaryPath, bytes, { mode: 0o600 });
+        const tempHandle = await NodeFSP.open(
+          temporaryPath,
+          NodeFS.constants.O_CREAT |
+            NodeFS.constants.O_EXCL |
+            NodeFS.constants.O_WRONLY |
+            (NodeFS.constants.O_NOFOLLOW ?? 0),
+          0o600,
+        );
+        try {
+          await tempHandle.writeFile(bytes);
+        } finally {
+          await tempHandle.close();
+        }
       } else {
-        const collected = await NodeFSP.stat(temporaryPath);
+        const collected = await NodeFSP.lstat(temporaryPath);
+        if (!collected.isFile()) {
+          throw failure("not_a_file", `${input.path} temporary transfer is not a regular file.`);
+        }
         if (collected.size !== input.offset) {
           throw failure(
             "transfer_out_of_order",
             `Expected the chunk at ${collected.size}, got the one at ${input.offset}.`,
           );
         }
-        await NodeFSP.appendFile(temporaryPath, bytes);
+        const tempHandle = await NodeFSP.open(
+          temporaryPath,
+          NodeFS.constants.O_WRONLY | NodeFS.constants.O_APPEND | (NodeFS.constants.O_NOFOLLOW ?? 0),
+        );
+        try {
+          await tempHandle.writeFile(bytes);
+        } finally {
+          await tempHandle.close();
+        }
       }
       const size = input.offset + bytes.length;
       if (!input.last) return { size };

@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";
 import YAML from "yaml";
 
 import type {
@@ -155,6 +156,41 @@ export const readToolGuardPolicy = Effect.fn("readToolGuardPolicy")(function* ()
   return null;
 });
 
+export function validateToolGuardPolicy(raw: unknown): ToolGuardPolicy | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const doc = raw as Record<string, unknown>;
+  if (typeof doc.policy_id !== "string" || doc.policy_id.trim().length === 0) return null;
+  if (!Array.isArray(doc.rules)) return null;
+
+  const parsedRules: Array<ToolGuardPolicyRule> = [];
+  for (const entry of doc.rules) {
+    const rule = parseRule(entry);
+    if (!rule) return null;
+    parsedRules.push(rule);
+  }
+
+  const scope =
+    typeof doc.scope === "object" && doc.scope !== null && !Array.isArray(doc.scope)
+      ? (doc.scope as Record<string, unknown>)
+      : {};
+  const toolNames = Array.isArray(scope.tool_names)
+    ? scope.tool_names.filter((v): v is string => typeof v === "string")
+    : [];
+  const toolGroups = Array.isArray(scope.tool_groups)
+    ? scope.tool_groups.filter((v): v is string => typeof v === "string")
+    : [];
+
+  return {
+    policy_id: doc.policy_id.trim(),
+    name: typeof doc.name === "string" ? doc.name : "",
+    version: typeof doc.version === "number" && Number.isFinite(doc.version) ? doc.version : 1,
+    status: typeof doc.status === "string" ? doc.status : "approved",
+    mode: doc.mode === "shadow" ? "shadow" : "enforcement",
+    scope: { tool_names: toolNames, tool_groups: toolGroups },
+    rules: parsedRules,
+  };
+}
+
 export const writeToolGuardPolicy = Effect.fn("writeToolGuardPolicy")(function* (
   policy: ToolGuardPolicy,
 ) {
@@ -166,11 +202,19 @@ export const writeToolGuardPolicy = Effect.fn("writeToolGuardPolicy")(function* 
   const profileDir = resolveActiveProfileDir(managed.profiles, path);
   const policyPath = path.join(profileDir, "policy.yaml");
   yield* fileSystem.makeDirectory(profileDir, { recursive: true });
-  yield* fileSystem.writeFileString(policyPath, serializePolicy(policy));
+  // Active local-coding/policy.yaml must remain in enforcement mode; shadow runs in local-coding-shadow.
+  const enforcementPolicy: ToolGuardPolicy = { ...policy, mode: "enforcement" };
+  yield* writeFileStringAtomically({
+    filePath: policyPath,
+    contents: serializePolicy(enforcementPolicy),
+  });
   const shadowDir = path.join(managed.profiles, "local-coding-shadow");
   const shadowPolicyPath = path.join(shadowDir, "policy.yaml");
   if (yield* fileSystem.exists(shadowDir)) {
     const shadowPolicy: ToolGuardPolicy = { ...policy, mode: "shadow" };
-    yield* fileSystem.writeFileString(shadowPolicyPath, serializePolicy(shadowPolicy));
+    yield* writeFileStringAtomically({
+      filePath: shadowPolicyPath,
+      contents: serializePolicy(shadowPolicy),
+    });
   }
 });

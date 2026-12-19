@@ -41,11 +41,11 @@ export class AlmanacConnection {
   }
 
   /** The tool names of the server, asked once per session. */
-  async tools(target: AlmanacTarget, signal: AbortSignal): Promise<ReadonlyArray<string>> {
+  async tools(target: AlmanacTarget, _signal: AbortSignal): Promise<ReadonlyArray<string>> {
     const session = this.open(target);
     await session.ready;
     session.tools ??= session.client
-      .listTools(undefined, { signal, timeout: CALL_TIMEOUT_MS })
+      .listTools(undefined, { timeout: CALL_TIMEOUT_MS })
       .then((reply) => reply.tools.map((tool) => tool.name));
     // A failed listing is asked again on the next call.
     session.tools.catch(() => (session.tools = null));

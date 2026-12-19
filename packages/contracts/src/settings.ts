@@ -3610,7 +3610,11 @@ export function requiredScopesForServerSettingsPatch(
       key === "secretProviders" ||
       key === "autoUpdateProviders" ||
       // A server is a command T3 runs for every agent, like a provider binary.
-      key === "mcpServers"
+      key === "mcpServers" ||
+      // Almanac, Storm Gate, and Decision configure host commands or credential-bearing endpoints.
+      key === "almanac" ||
+      key === "stormGate" ||
+      key === "decision"
     ) {
       changesProviders = true;
     } else {

@@ -91,6 +91,25 @@ const make = Effect.gen(function* () {
   const fail = (code: AlmanacError["code"], operation: string, cause?: unknown) =>
     new AlmanacError({ code, operation, ...(cause === undefined ? {} : { cause }) });
 
+  const sameOrigin = (candidateUrl: string, trustedUrl: string): boolean => {
+    try {
+      const candidate = new URL(candidateUrl);
+      const trusted = new URL(trustedUrl);
+      return candidate.origin === trusted.origin;
+    } catch {
+      return false;
+    }
+  };
+
+  const isHttpUrl = (candidateUrl: string): boolean => {
+    try {
+      const parsed = new URL(candidateUrl);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+
   /** Where the provider is, and how its tools map onto the memory operations. */
   const choose = Effect.fn("AlmanacService.choose")(function* (operation: string) {
     const almanac = yield* settings.getSettings.pipe(
@@ -98,8 +117,11 @@ const make = Effect.gen(function* () {
       Effect.mapError((cause) => fail("not_configured", operation, cause)),
     );
     // A value in settings wins over the environment; within one source a url wins over a command.
+    // Never forward the environment bearer token to a different settings-supplied origin.
+    const settingsToken =
+      almanac.url && fallback.url && sameOrigin(almanac.url, fallback.url) ? fallback.token : "";
     const target: AlmanacTarget | null = almanac.url
-      ? { url: almanac.url, token: fallback.token }
+      ? { url: almanac.url, token: settingsToken }
       : almanac.command
         ? { command: almanac.command }
         : fallback.url
@@ -108,6 +130,9 @@ const make = Effect.gen(function* () {
             ? { command: fallback.command }
             : null;
     if (!target) return yield* fail("not_configured", operation);
+    if ("url" in target && !isHttpUrl(target.url)) {
+      return yield* fail("malformed", `${operation} url`);
+    }
     const scope = almanac.scope || fallback.scope;
     if (almanac.profile) {
       const profile = parseProfile(almanac.profile);
@@ -154,17 +179,28 @@ const make = Effect.gen(function* () {
     operation: string,
     call: Call | undefined,
     vars: Vars,
-  ): AlmanacEffect<Reply> =>
-    call
-      ? invoke(
-          target,
-          call.tool,
-          fill(call.args, {
-            ...vars,
-            session: sessions.get(sessionKey(target, vars.scope)),
-          }) as Record<string, unknown>,
-        )
-      : Effect.fail(fail("unsupported", operation));
+  ): AlmanacEffect<Reply> => {
+    if (!call) return Effect.fail(fail("unsupported", operation));
+    const key = sessionKey(target, vars.scope);
+    const hadSession = sessions.has(key);
+    return invoke(
+      target,
+      call.tool,
+      fill(call.args, {
+        ...vars,
+        session: sessions.get(key),
+      }) as Record<string, unknown>,
+    ).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          // Evict a cached session ID after provider rejection or restart so the next call reopens it.
+          if (hadSession && (error.code === "rejected" || error.code === "unavailable")) {
+            sessions.delete(key);
+          }
+        }),
+      ),
+    );
+  };
 
   /** The provider and its profile, with the provider's session opened when the profile asks for one. */
   const resolve = Effect.fn("AlmanacService.resolve")(function* (operation: string) {

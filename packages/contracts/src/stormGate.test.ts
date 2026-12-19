@@ -65,7 +65,7 @@ describe("Storm Gate settings", () => {
     };
     const patch = decodePatch({ stormGate: remote });
     expect(patch.stormGate).toEqual(remote);
-    expect(requiredScopesForServerSettingsPatch(patch)).toEqual(["settings:write"]);
+    expect(requiredScopesForServerSettingsPatch(patch)).toEqual(["providers:manage"]);
     for (const url of [
       "https://knowledge.example.test/",
       "http://localhost:8080",
@@ -100,10 +100,18 @@ describe("Storm Gate settings", () => {
       );
     expect(() => decodePatch({ stormGate: { mode: "automatic" } })).toThrow();
   });
-  it("allows a partial patch and requires settings write permission", () => {
+  it("allows a partial patch and requires provider management permission", () => {
     const patch = decodePatch({ stormGate: { command: "/opt/storm-gate/bin/engine" } });
     expect(patch.stormGate).toEqual({ command: "/opt/storm-gate/bin/engine" });
-    expect(requiredScopesForServerSettingsPatch(patch)).toEqual(["settings:write"]);
+    expect(requiredScopesForServerSettingsPatch(patch)).toEqual(["providers:manage"]);
+    expect(
+      requiredScopesForServerSettingsPatch(decodePatch({ almanac: { command: "/usr/bin/almanac" } })),
+    ).toEqual(["providers:manage"]);
+    expect(
+      requiredScopesForServerSettingsPatch(
+        decodePatch({ decision: { baseUrl: "http://127.0.0.1:8000" } }),
+      ),
+    ).toEqual(["providers:manage"]);
   });
   it.each(["engine", "./engine", "http://localhost:8000", "/bin/engine\u0000"])(
     "rejects a command string: %s",

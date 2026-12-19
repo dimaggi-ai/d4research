@@ -1199,6 +1199,7 @@ import {
   dedupeSlashMenuItems,
   getProviderSlashCommandsForSlashMenu,
   getProviderSkillsForSlashMenu,
+  providerSkillHasFile,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@d4research/client-runtime/providerSkills";
@@ -2848,7 +2849,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
 
     if (composerTrigger.kind === "skill") {
-      return searchProviderSkills(composerSkills, composerTrigger.query).map((skill) => ({
+      const expandsIntoPrompt =
+        (activePendingProgress?.customAnswer ?? prompt)[composerTrigger.rangeStart] === ":";
+      const insertableSkills = expandsIntoPrompt
+        ? composerSkills.filter(providerSkillHasFile)
+        : composerSkills;
+      return searchProviderSkills(insertableSkills, composerTrigger.query).map((skill) => ({
         id: `skill:${selectedProvider}:${skill.name}`,
         type: "skill" as const,
         provider: selectedProvider,

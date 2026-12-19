@@ -161,6 +161,7 @@ import {
   codexHomeLaunchArgs,
   materializeCodexShadowHome,
   resolveCodexHomeLayout,
+  withCodexSqliteHome,
 } from "../../provider/Drivers/CodexHomeLayout.ts";
 import {
   boundProviderEventForLogging,
@@ -2416,14 +2417,15 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
     launchArgs: codexHomeLaunchArgs(yield* Path.Path, homeLayout, config.launchArgs),
   } satisfies CodexSettings;
 
+  const codexEnvironment = withCodexSqliteHome(homeLayout, processEnvironment);
   return yield* makeCodexAdapter({
     instanceId,
     settings,
     // Managed setup runs its private runtime, so only an existing Codex looks on the vendor PATH.
     environment:
       config.setupMode === "managed"
-        ? processEnvironment
-        : yield* withVendorCliInstallPath(processEnvironment),
+        ? codexEnvironment
+        : yield* withVendorCliInstallPath(codexEnvironment),
     clientFactory,
     digest,
     fileSystem,

@@ -32,7 +32,10 @@ export async function readLatestCodexRateLimits(
 ): Promise<CodexTranscriptRateLimits | null> {
   let files;
   try {
-    files = await listTranscriptFiles(sessionsDir, nowMs - SCAN_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    files = await listTranscriptFiles(
+      [sessionsDir],
+      nowMs - SCAN_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+    );
   } catch {
     return null;
   }

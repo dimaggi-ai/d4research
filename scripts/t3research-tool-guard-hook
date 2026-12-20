@@ -190,6 +190,56 @@ guard() {
 # This list replaces Core's default fail-closed set, so it names Antigravity's native shell and
 # file tools as well as Claude's.
 fail_closed_tools="bash,write,edit,multiedit,notebookedit,apply_patch,run_command,write_to_file,replace_file_content,multi_replace_file_content"
+# Resolve the pending invocation here. Codex cannot safely consume a raw ask.
+# No approval file, command replay, or change to the provider's own permissions.
+if [ "${1:-}" = "--escalate-as-deny" ] && [ "${OSTYPE:-}" = linux-gnu ] &&
+   [ "${D4RESEARCH_CODEX_DESKTOP_REVIEW:-}" = 1 ] &&
+   [ "${T3RESEARCH_TOOL_GUARD_ESCALATE:-}" != deny ] &&
+   [ -z "${GROK_HOOK_EVENT:-}" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+  agent_id="t3research-local-desktop"
+  set -o pipefail
+  refuse() {
+    printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Tool Guard could not confirm this request. No action was authorized."}}'
+    exit 0
+  }
+  input="$(cat)" || refuse
+  reply="$(guard <<<"$input")" || refuse
+  decision="$(/usr/bin/jq -ers '
+    select(length == 1) | .[0].hookSpecificOutput |
+    select(.hookEventName == "PreToolUse") | .permissionDecision |
+    select(. == "ask" or . == "deny" or . == "allow")
+  ' <<<"$reply")" || refuse
+  case "$decision" in
+    allow) exit 0 ;;
+    deny) printf '%s\n' "$reply"; exit 0 ;;
+    ask) ;;
+    *) refuse ;;
+  esac
+  # Keep review inside the managed hook's 30 second limit. Send plain text
+  # through stdin so commands never appear in the dialog process arguments.
+  if [ "$SECONDS" -lt 25 ]; then
+    if details="$(/usr/bin/jq -aes '
+      select(length == 2) | .[0] as $call |
+      select($call.tool_name == "Bash" and
+             ($call.tool_input.command | type == "string" and length > 0) and
+             ($call.cwd | type == "string" and length > 0)) |
+      {directory: $call.cwd, request: $call.tool_input,
+       reason: .[1].hookSpecificOutput.permissionDecisionReason}
+    ' <<<"$input
+$reply")" && [ "$SECONDS" -lt 25 ] &&
+      /usr/bin/timeout -k 1 "$((26 - SECONDS))" /usr/bin/zenity \
+      --text-info --title="Tool Guard — Codex command review" --width=760 --height=480 \
+      --checkbox="I reviewed this command and its working directory" \
+      --ok-label="Allow once" --cancel-label="Deny" <<<"$details" >/dev/null; then
+      exit 0
+    fi
+  fi
+  /usr/bin/jq -c '.hookSpecificOutput.permissionDecision = "deny" |
+    .hookSpecificOutput.permissionDecisionReason =
+      ("Tool Guard review was not approved. " + (.hookSpecificOutput.permissionDecisionReason // ""))' \
+    <<<"$reply" || refuse
+  exit 0
+fi
 if [ "$dialect" = "antigravity" ]; then
   # Agy runs headless here and lets an "ask" through, so a review rule has to block.
   output="$(guard -escalate-as deny)"

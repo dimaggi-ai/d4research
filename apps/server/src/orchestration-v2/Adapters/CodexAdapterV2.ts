@@ -71,7 +71,8 @@ import { appendGeneratedImageEmbeds } from "@d4research/shared/generatedImageMar
 import { parseSemver } from "@d4research/shared/semver";
 import { quoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
-import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import { sharedToolGuardEnvironment, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import { openGuardReview } from "../../provider/ToolGuardReview.ts";
 import { mcpToolResultOutput } from "@d4research/shared/toolOutput";
 import { oauthCallbackUrl } from "@d4research/shared/oauthCallback";
 import type {
@@ -2406,16 +2407,31 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     }),
                 ),
               );
+        const guardEnv = toolGuardEnvironment(
+          resolvedRuntime?.environment ?? adapterOptions.environment,
+          input.runtimePolicy.runtimeMode,
+        );
+        const inbox =
+          process.platform === "linux" &&
+          sharedToolGuardEnvironment().T3RESEARCH_TOOL_GUARD_MODE === "enforcement" &&
+          guardEnv.D4RESEARCH_CODEX_DESKTOP_REVIEW === "1"
+            ? yield* Effect.gen(function* () {
+                const dir = yield* adapterOptions.fileSystem
+                  .makeTempDirectoryScoped({ directory: "/tmp", prefix: "d4-guard-" })
+                  .pipe(Effect.orDie);
+                return yield* Effect.acquireRelease(
+                  Effect.promise(() => openGuardReview(dir)),
+                  (bridge) => Effect.sync(() => bridge.close()),
+                );
+              })
+            : undefined;
         const client = yield* clientFactory.open({
           instanceId: adapterOptions.instanceId,
           threadId: input.threadId,
           providerSessionId: input.providerSessionId,
           runtimePolicy: input.runtimePolicy,
           settings: resolvedRuntime?.config ?? adapterOptions.settings,
-          environment: toolGuardEnvironment(
-            resolvedRuntime?.environment ?? adapterOptions.environment,
-            input.runtimePolicy.runtimeMode,
-          ),
+          environment: inbox ? { ...guardEnv, D4_GUARD_INBOX: inbox.endpoint } : guardEnv,
         });
         const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
         const additionalContextByThread = yield* Ref.make(
@@ -6752,6 +6768,86 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           }).pipe(Effect.orDie, turnTerminalizationPermit.withPermits(1)),
         );
 
+        // Tool Guard requires an explicit answer even in full access. Never consult
+        // provider session allowances or convert an approval into a persistent grant.
+        if (inbox) {
+          const runReview = Effect.runPromiseWith(yield* Effect.context<never>());
+          inbox.register((call, signal) =>
+            runReview(
+              Effect.gen(function* () {
+                const contexts = [...(yield* Ref.get(activeTurns)).values()].filter(
+                  (c) =>
+                    c.providerThread.nativeThreadRef?.nativeId === call.session &&
+                    (call.turn == null || c.nativeTurnId === call.turn),
+                );
+                const context = contexts[0];
+                if (!context || contexts.length !== 1) return false;
+                const id = inbox.nextId();
+                const { node, turnItem, request } = yield* buildApprovalRequestArtifacts({
+                  context,
+                  nativeItemId: id,
+                  nativeRequestId: id,
+                  requestKind: "command",
+                  prompt: call.details,
+                  reason: "Tool Guard requires your approval for this command.",
+                  options: [
+                    { decision: "accept", label: "Allow once" },
+                    { decision: "decline", label: "Deny" },
+                  ],
+                });
+                const decision = yield* Deferred.make<ProviderApprovalDecision, never>();
+                const key = String(request.id);
+                yield* Ref.update(pendingRuntimeRequests, (m) =>
+                  new Map(m).set(key, { type: "approval", requestKind: "command", decision }),
+                );
+                let answered = false;
+                return yield* Effect.gen(function* () {
+                  yield* emitProviderEvent({ type: "node.updated", driver: CODEX_PROVIDER, node });
+                  yield* emitProviderEvent({
+                    type: "turn_item.updated",
+                    driver: CODEX_PROVIDER,
+                    turnItem,
+                  });
+                  yield* emitProviderEvent({
+                    type: "runtime_request.updated",
+                    driver: CODEX_PROVIDER,
+                    threadId: node.threadId,
+                    runtimeRequest: request,
+                  });
+                  const result = yield* Deferred.await(decision);
+                  answered = true;
+                  return (
+                    result === "accept" &&
+                    !signal.aborted &&
+                    (yield* Ref.get(activeTurns)).get(context.nativeTurnId) === context
+                  );
+                }).pipe(
+                  Effect.ensuring(
+                    Effect.gen(function* () {
+                      yield* Ref.update(pendingRuntimeRequests, (m) => {
+                        const next = new Map(m);
+                        next.delete(key);
+                        return next;
+                      });
+                      if (!answered)
+                        yield* emitProviderEvent({
+                          type: "runtime_request.updated",
+                          driver: CODEX_PROVIDER,
+                          threadId: node.threadId,
+                          runtimeRequest: {
+                            ...request,
+                            status: "expired",
+                            resolvedAt: yield* DateTime.now,
+                          },
+                        });
+                    }),
+                  ),
+                );
+              }),
+              { signal },
+            ),
+          );
+        }
         yield* client.handleServerRequest("item/commandExecution/requestApproval", (payload) =>
           Effect.gen(function* () {
             const context = yield* awaitActiveTurn(payload.turnId);

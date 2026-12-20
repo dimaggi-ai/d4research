@@ -1515,6 +1515,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     promptSuggestions: Effect.Effect<boolean> = Effect.succeed(false),
     onNotification: (method: string) => Effect.Effect<void> = () => Effect.void,
     models?: CodexAdapterV2.CodexAdapterV2Options["models"],
+    guard?: { endpoint?: string | undefined },
   ) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -1533,6 +1534,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       const clientFactory: CodexAdapterV2.CodexAppServerClientFactoryShape = {
         open: (openInput) =>
           Layer.build(CodexReplay.layerReplayWithDriver(driver)).pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                if (guard) guard.endpoint = openInput.environment.D4_GUARD_INBOX;
+              }),
+            ),
             Effect.mapError(
               (cause) =>
                 new ProviderAdapter.ProviderAdapterOpenSessionError({
@@ -1575,7 +1581,9 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       const adapter = yield* CodexAdapterV2.makeCodexAdapterV2({
         instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
         settings: DEFAULT_CODEX_SETTINGS,
-        environment: {},
+        environment: guard
+          ? { T3RESEARCH_TOOL_GUARD_MODE: "enforcement", D4RESEARCH_CODEX_DESKTOP_REVIEW: "1" }
+          : {},
         clientFactory,
         ...(onUsageLimits ? { onUsageLimits } : {}),
         ...(models ? { models } : {}),
@@ -1661,6 +1669,83 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         awaitTerminal: (count: number) => changes.until(() => terminalEvents().length >= count),
       };
     });
+
+  it.effect("routes Tool Guard to one live turn and accepts only a single grant", () =>
+    Effect.gen(function* () {
+      if (process.platform !== "linux") return;
+      const net = yield* Effect.promise(() => import("node:net"));
+      const runtime = yield* Effect.promise(() => import("@d4research/shared/toolGuardRuntime"));
+      yield* Effect.acquireRelease(
+        Effect.sync(() => runtime.setToolGuardRuntimeEnabled(true)),
+        () => Effect.sync(() => runtime.setToolGuardRuntimeEnabled(false)),
+      );
+      const guard: { endpoint?: string | undefined } = {};
+      const nativeThreadId = "guard-thread";
+      const nativeTurnId = "guard-turn";
+      const prompt = "review";
+      const pending = yield* Queue.unbounded<OrchestrationV2RuntimeRequest>();
+      const harness = yield* makeCodexReplayHarness(
+        makeCodexReplayTranscript({
+          scenario: "guard-approval",
+          entries: [...codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt })],
+        }),
+        (event) =>
+          event.type === "runtime_request.updated" && event.runtimeRequest.status === "pending"
+            ? Queue.offer(pending, event.runtimeRequest)
+            : Effect.void,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        guard,
+      );
+      const input = makeCodexTestTurnInput({
+        threadId: harness.threadId,
+        providerThread: harness.providerThread,
+        now: yield* DateTime.now,
+        attemptId: RunAttemptId.make("guard-review"),
+        text: prompt,
+      });
+      yield* harness.runtime.startTurn({
+        ...input,
+        runtimePolicy: { ...input.runtimePolicy, runtimeMode: "full-access" },
+      });
+      const path = guard.endpoint?.split(":")[1];
+      assert.ok(path);
+      const ask = (session: string) =>
+        new Promise<string>((resolve, reject) => {
+          const socket = net.createConnection(path);
+          socket.on("error", reject);
+          socket.on("data", (data) => resolve(data.toString()));
+          socket.write(
+            JSON.stringify({ session, turn: nativeTurnId, details: "echo fixture" }) + "\n",
+          );
+        });
+      assert.equal(yield* Effect.promise(() => ask("wrong")), "deny\n");
+      for (const decision of ["acceptForSession", "decline", "accept"] as const) {
+        const response = ask(nativeThreadId);
+        const request = yield* Queue.take(pending);
+        yield* harness.runtime.respondToRuntimeRequest({ requestId: request.id, decision });
+        assert.equal(
+          yield* Effect.promise(() => response),
+          decision === "accept" ? "allow\n" : "deny\n",
+        );
+      }
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(
+          IdAllocator.layer,
+          McpProviderSessions.layer,
+          NodeServices.layer,
+          NodeCrypto.layer,
+        ),
+      ),
+    ),
+  );
 
   it.effect.each([
     { serverName: "t3-code", asked: true, expected: { own: true } },

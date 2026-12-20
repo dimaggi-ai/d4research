@@ -17,7 +17,8 @@ import { withCodexAppServerClient } from "./provider/CodexProvider.ts";
 import { setToolGuardRuntimeEnabled } from "@d4research/shared/toolGuardRuntime";
 
 export const TOOL_GUARD_MANAGED_MARKER = "d4research-tool-guard-managed";
-const CODEX_HOOK_ARGS = "--escalate-as-deny";
+const CODEX_HOOK_ARGS =
+  process.platform === "linux" ? "--escalate-as-deny --review-inbox" : "--escalate-as-deny";
 export const TOOL_GUARD_CORE_URL = "https://github.com/dimaggi-ai/tool-guard-core";
 
 export const ToolGuardLifecycleAction = [
@@ -102,7 +103,7 @@ export function addManagedHook(config: unknown, hookPath: string): JsonObject {
         {
           type: "command",
           command: hookPath,
-          timeout: 30,
+          timeout: hookPath.endsWith(" --escalate-as-deny --review-inbox") ? 120 : 30,
           marker: TOOL_GUARD_MANAGED_MARKER,
         },
       ],

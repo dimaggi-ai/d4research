@@ -75,6 +75,7 @@ export function useD4AgentIdentity(
   environmentId: EnvironmentId | null,
   enabled = true,
   sidebarVisible = false,
+  pushed = false,
 ) {
   // A split-view sidebar stays visible when navigation focus moves to the chat.
   const focused = useIsFocused() || sidebarVisible;
@@ -85,7 +86,8 @@ export function useD4AgentIdentity(
       ? serverEnvironment.d4AgentIdentity({ environmentId, input: {} })
       : null,
   );
-  useAgentRefresh(query.refresh, visible);
+  // Servers that push the identity over the config stream need no polling.
+  useAgentRefresh(query.refresh, visible && !pushed);
   return useRetainedWhilePaused(query, environmentId, enabled, !(focused && active));
 }
 

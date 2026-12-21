@@ -73,6 +73,7 @@ const mocks = vi.hoisted(() => ({
   stateQuery: vi.fn(),
   detail: null as D4AgentActionRecord | null,
   identityMissing: false,
+  identityPending: false,
   routeShellMissing: false,
   lastVisitedAt: null as string | null,
   stateUnavailable: false,
@@ -268,7 +269,7 @@ vi.mock("../../state/query", () => ({
             ? mocks.state
             : null,
     refresh: mocks.refresh,
-    isPending: false,
+    isPending: atom === mocks.identityAtom && mocks.identityPending,
     error: null,
   }),
 }));
@@ -284,6 +285,15 @@ vi.mock("../../state/entities", async () => {
       messageEnvironmentId: EnvironmentId,
     ) => ({ environmentId: link.environmentId ?? messageEnvironmentId, threadId: link.threadId }),
     useThreadShell: () =>
+      mocks.routeShellMissing
+        ? null
+        : {
+            projectId: mocks.state?.projectId,
+            id: mocks.state?.threadId,
+            updatedAt: "2026-10-24T12:00:00.000Z",
+            lastVisitedAt: mocks.lastVisitedAt,
+          },
+    useQuietThreadShell: () =>
       mocks.routeShellMissing
         ? null
         : {
@@ -326,7 +336,7 @@ vi.mock("./useD4AgentState", () => ({
   }),
   useD4AgentIdentity: (_environmentId: EnvironmentId, enabled = true) => ({
     data:
-      enabled && mocks.state && !mocks.statePending && !mocks.stateUnavailable
+      enabled && mocks.state && !mocks.statePending && !mocks.identityMissing
         ? {
             threadId: mocks.state.threadId,
             projectId: mocks.state.projectId,
@@ -820,7 +830,25 @@ vi.mock("../../state/session", () => ({
   readEnvironmentScope: vi.fn(),
   useEnvironmentScope: vi.fn(),
 }));
-vi.mock("../../state/use-thread-detail", () => ({ useSelectedThreadDetailState: vi.fn() }));
+vi.mock("../../state/use-thread-detail", () => ({
+  useSelectedThreadDetailState: vi.fn(),
+  useQuietThreadStructure: () => (mocks.projection ? { projection: mocks.projection } : null),
+  useThreadDetailState: ({
+    environmentId,
+    threadId,
+  }: {
+    environmentId: EnvironmentId;
+    threadId: ThreadId;
+  }) => {
+    mocks.threadTarget(environmentId, threadId);
+    return {
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      data: Option.fromNullishOr(mocks.projection),
+      status: "live",
+    };
+  },
+  useTimelineTurnItems: () => mocks.projection?.visibleTurnItems ?? [],
+}));
 vi.mock("../../state/use-thread-selection", async () => ({
   ThreadSelectionParamsContext: (await import("react")).createContext(null),
   useThreadSelection: vi.fn(),
@@ -1013,6 +1041,7 @@ beforeEach(() => {
   mocks.stateQuery.mockClear();
   mocks.detail = null;
   mocks.identityMissing = false;
+  mocks.identityPending = false;
   mocks.routeShellMissing = false;
   mocks.lastVisitedAt = null;
   mocks.stateUnavailable = false;
@@ -1882,6 +1911,15 @@ it("restores an automatically archived thread only after Undo archive", async ()
   expect(mocks.undo).toHaveBeenCalledWith({ environmentId, input: { actionId: "archived" } });
 });
 
+it("opens the existing Nia thread with read-only permissions and no full state", async () => {
+  mocks.allowed = false;
+  mocks.stateUnavailable = true;
+  await act(() => root.render(<D4AgentEntry environmentId={environmentId} />));
+  await act(async () => container.querySelector("button")!.click());
+  expect(mocks.navigate).toHaveBeenCalledWith(`/threads/${environmentId}/${threadId}`);
+  expect(mocks.resolve).not.toHaveBeenCalled();
+});
+
 it("waits for a connection before opening Nia with cached configuration", async () => {
   mocks.state = { ...mocks.state!, threadId: null, projectId: null };
   mocks.connectionPhase = "connecting";
@@ -2037,6 +2075,19 @@ it("puts every environment's Nia entry in one compact row on mobile home", async
   const buttons = [...container.querySelectorAll("button")];
   expect(buttons.map((button) => button.textContent)).toEqual(["Nia · Local", "Nia · Remote"]);
   expect(buttons[0]?.parentElement?.parentElement).toBe(buttons[1]?.parentElement?.parentElement);
+});
+
+it("opens an ordinary listed thread while Nia identity is pending", async () => {
+  mocks.identityMissing = true;
+  mocks.identityPending = true;
+  await act(() =>
+    root.render(
+      <D4AgentRoute environmentId={environmentId} threadId={ThreadId.make("ordinary")}>
+        {() => <span>Ordinary chat</span>}
+      </D4AgentRoute>,
+    ),
+  );
+  expect(container.textContent).toBe("Ordinary chat");
 });
 
 it("keeps a disabled historical agent route on Nia's screen with sending disabled", async () => {

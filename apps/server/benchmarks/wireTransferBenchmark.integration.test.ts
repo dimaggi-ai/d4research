@@ -196,6 +196,7 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   modelCapabilityProfiles: true,
   discoveryDeltas: true,
   checkStampDeltas: true,
+  d4AgentIdentity: true,
 } satisfies Required<typeof WsSubscribeServerConfigRpc.payloadSchema.Type>;
 
 const query = (optIns: Readonly<Record<string, string>>) => new URLSearchParams(optIns).toString();

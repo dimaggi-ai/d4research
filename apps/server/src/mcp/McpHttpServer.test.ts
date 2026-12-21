@@ -1,4 +1,5 @@
 import * as AgentStore from "../d4Agent/D4AgentStore.ts";
+import * as AgentContext from "../d4Agent/D4AgentContext.ts";
 import { taskScopeHash } from "../d4Agent/brainScope.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
@@ -991,6 +992,15 @@ it.effect("admits provider and OAuth client credentials and points only clients 
         requestNamespace: "task-session",
         thread: { ...providerScope.thread!, threadId: ThreadId.make("d4-action:http-test") },
       };
+      const niaScope = {
+        ...providerScope,
+        requestNamespace: "nia-session",
+        thread: {
+          ...providerScope.thread!,
+          threadId: ThreadId.make("nia-chat"),
+          turnMode: "user" as const,
+        },
+      };
       const clientScope: McpInvocationContext.McpInvocationScope = {
         environmentId,
         requestNamespace: "client:session-1",
@@ -1030,7 +1040,9 @@ it.effect("admits provider and OAuth client credentials and points only clients 
               resolve: (token) =>
                 token === "taskToken"
                   ? Effect.succeed(taskScope as McpInvocationContext.McpThreadInvocationScope)
-                  : registry.resolve(token),
+                  : token === "niaToken"
+                    ? Effect.succeed(niaScope)
+                    : registry.resolve(token),
             }),
           ),
         ),
@@ -1054,6 +1066,9 @@ it.effect("admits provider and OAuth client credentials and points only clients 
           Layer.mergeAll(
             Layer.mock(ServerSettingsService)({
               getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+            }),
+            Layer.mock(AgentContext.D4AgentContext)({
+              owns: (id) => Effect.succeed(id === niaScope.thread.threadId),
             }),
             Layer.mock(AgentStore.D4AgentStore)({
               workspace: "/isolated/agent",
@@ -1141,6 +1156,10 @@ it.effect("admits provider and OAuth client credentials and points only clients 
 
       expect((yield* call("taskToken")).status).toBe(200);
       expect(seen.at(-1)?.requestNamespace).toBe("task-session");
+      expect((yield* call("niaToken")).status).toBe(200);
+      expect(
+        (yield* call("niaToken", "t3_thread_send", { mode: "queue", message: "Draft" })).status,
+      ).toBe(403);
       const beforeDenied = seen.length;
       for (const name of ["memory_search", "brain_search", "t3_thread_search", "pipeline_upsert"])
         expect((yield* call("taskToken", name)).status).toBe(403);

@@ -120,6 +120,7 @@ import * as Keybindings from "./keybindings.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
+import * as D4Agent from "./d4Agent/D4Agent.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
 import { USAGE_LIMITS_COMMAND } from "@d4research/shared/usageLimits";
 import * as ServerSettings from "./serverSettings.ts";
@@ -444,6 +445,7 @@ const makeLayerConfigSources = () => {
         changes: Stream.empty,
       }),
     ),
+    Layer.mock(D4Agent.D4Agent)({ identityChanges: Stream.empty }),
     Layer.succeed(
       HostResources.HostResources,
       HostResources.HostResources.of({

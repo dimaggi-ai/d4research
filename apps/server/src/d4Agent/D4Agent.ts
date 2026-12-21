@@ -3,6 +3,7 @@ import * as NiaRequestRecovery from "./NiaRequestRecovery.ts";
 import { providerDecisionContext } from "./providerContext.ts";
 import * as OverviewThreads from "./OverviewThreads.ts";
 import * as Overview from "./overview.ts";
+import { invitationReminder } from "./mailInvitation.ts";
 import { buildBriefing, type D4Briefing } from "./briefing.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as OverviewInbox from "./OverviewInbox.ts";
@@ -207,6 +208,7 @@ export class D4Agent extends Context.Service<
       input: D4AgentClaimSystemAttentionInput,
     ) => Effect.Effect<{ readonly claimed: boolean }, D4AgentError>;
     readonly getIdentity: () => Effect.Effect<D4AgentIdentity>;
+    readonly identityChanges?: Stream.Stream<D4AgentIdentity>;
     readonly getAction: (input: D4AgentGetActionInput) => Effect.Effect<D4AgentActionRecord | null>;
     readonly getSystemHealth: () => Effect.Effect<D4AgentSystemHealthState, D4AgentError>;
     readonly getState: () => Effect.Effect<D4AgentState, D4AgentError>;
@@ -4114,7 +4116,50 @@ export const layer = Layer.effect(
       )
         return;
       const identity = yield* ensure(context);
-      const selectedItems = items.slice(0, Overview.OVERVIEW_POST_LIMIT);
+      const invitations = items.filter((item) => item.source === "mail" && item.invitation);
+      // An expiring invitation must survive a silent model turn. A stable ID also covers a
+      // restart between recording the reminder and marking its revision delivered.
+      for (const item of invitations.slice(0, Overview.OVERVIEW_POST_LIMIT)) {
+        const id = Overview.overviewMessageId(context, [item]);
+        const reminder = invitationReminder(item.invitation!);
+        const messageId = MessageId.make(`d4-reminder:${id}`);
+        const text = `${reminder.title}\n${reminder.text}`;
+        const notice = {
+          id: messageId,
+          context,
+          role: "system",
+          text,
+          createdAt: DateTime.formatIso(yield* DateTime.now),
+          links: [],
+        } as const;
+        yield* threads
+          .dispatch({
+            type: "thread.system-message.record",
+            commandId: command(`invitation:${id}`),
+            threadId: identity.threadId,
+            messageId,
+            title: "Reminder",
+            text,
+          })
+          .pipe(Effect.mapError(threadError));
+        yield* store.update((value) => ({
+          ...value,
+          // A new background thread has no user turn in its snapshot window. Store the
+          // visible Global entry with the receipt, even when another chat is selected.
+          transcript: value.transcript?.some((entry) => entry.id === messageId)
+            ? value.transcript
+            : [...(value.transcript ?? []), notice].slice(-200),
+          overviewItems: (value.overviewItems ?? []).map((entry) =>
+            Overview.overviewIdentity(entry) === Overview.overviewIdentity(item) &&
+            entry.revision === item.revision
+              ? { ...entry, deliveredRevision: entry.revision, deliveredAt: now }
+              : entry,
+          ),
+        }));
+      }
+      const remaining = items.filter((item) => !invitations.includes(item));
+      if (remaining.length === 0) return;
+      const selectedItems = remaining.slice(0, Overview.OVERVIEW_POST_LIMIT);
       // The last delivery time keeps a retry on the same id, and gives a reopened or recurring
       // item a new one: a reused command id would be answered from its receipt without a run.
       const messageId = Overview.overviewMessageId(context, selectedItems, [
@@ -5349,27 +5394,9 @@ export const layer = Layer.effect(
         ),
       ),
       getIdentity: Effect.fn("D4Agent.getIdentity")(() =>
-        store.get.pipe(
-          Effect.map((state) => {
-            const threadId =
-              state.identityReady && state.threadId !== null
-                ? state.threadId
-                : state.chatThreadIds?.at(-1);
-            if (!threadId || state.projectId === null) return null;
-            const latestNoticeAt = state.transcript?.findLast(
-              (entry) =>
-                entry.role === "system" &&
-                entry.context === state.brainContext &&
-                /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
-            )?.createdAt;
-            return {
-              threadId,
-              projectId: state.projectId,
-              ...(latestNoticeAt ? { latestNoticeAt } : {}),
-            };
-          }),
-        ),
+        Effect.map(store.get, D4AgentStore.agentIdentity),
       ),
+      identityChanges: store.identityChanges ?? Stream.empty,
       getAction: Effect.fn("D4Agent.getAction")(({ actionId }) =>
         store.get.pipe(
           Effect.map(

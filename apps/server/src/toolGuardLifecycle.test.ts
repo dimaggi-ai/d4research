@@ -156,24 +156,23 @@ describe("Tool Guard hook configuration", () => {
 });
 
 it.layer(NodeServices.layer)("Tool Guard Core discovery", (it) => {
-  it.effect("finds Core on PATH", () =>
+  it.effect("prefers an explicit Core binary and otherwise searches PATH", () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(() =>
         NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tool-guard-path-test-")),
       );
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(() => NodeFSP.rm(root, { recursive: true, force: true })),
+      );
       const environment = yield* HostProcess.Environment;
       const binary = NodePath.join(root, "tg");
+      const pinned = NodePath.join(root, "tg-pinned");
       yield* Effect.promise(() => NodeFSP.writeFile(binary, "", { mode: 0o755 }));
-      const previousPath = environment.PATH;
-      environment.PATH = `${root}${NodePath.delimiter}${previousPath ?? ""}`;
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          if (previousPath === undefined) delete environment.PATH;
-          else environment.PATH = previousPath;
-        }),
-      );
-
+      yield* Effect.promise(() => NodeFSP.writeFile(pinned, "", { mode: 0o755 }));
+      environment.PATH = root;
       expect(yield* findToolGuardBinary()).toBe(binary);
+      environment.T3RESEARCH_TOOL_GUARD_BIN = pinned;
+      expect(yield* findToolGuardBinary()).toBe(pinned);
     }).pipe(
       Effect.scoped,
       Effect.provideService(HostProcess.Platform, "linux"),

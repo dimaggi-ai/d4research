@@ -8,6 +8,8 @@ import {
   ThreadId,
   ProjectId,
 } from "@d4research/contracts";
+import * as Stream from "effect/Stream";
+import * as Queue from "effect/Queue";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -95,6 +97,30 @@ it.effect(
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
 );
+it.effect("publishes only committed identity transitions and replays the current chat", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "d4-agent-store-" });
+    const store = yield* Store.D4AgentStore.pipe(
+      Effect.provide(Store.layer.pipe(Layer.provide(Config.layerTest(process.cwd(), directory)))),
+    );
+    const changes = store.identityChanges!;
+    const queue = yield* changes.pipe(Stream.toQueue({ capacity: "unbounded" }));
+    assert.isNull(yield* Queue.take(queue));
+    const projectId = ProjectId.make("agent");
+    const threadId = ThreadId.make("current");
+    const previous = ThreadId.make("previous");
+    yield* store.update((state) => ({ ...state, projectId, chatThreadIds: [previous] }));
+    assert.deepEqual(yield* Queue.take(queue), { projectId, threadId: previous });
+    yield* store.update((state) => ({ ...state, threadId, identityReady: false }));
+    yield* store.update((state) => ({ ...state, identityReady: true }));
+    assert.deepEqual(yield* Queue.take(queue), { projectId, threadId });
+    assert.deepEqual(Option.getOrThrow(yield* Stream.runHead(changes)), { projectId, threadId });
+    yield* store.update((state) => ({ ...state, threadId: null, chatThreadIds: [] }));
+    assert.isNull(yield* Queue.take(queue));
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("corrupt and incompatible state is quarantined without failing startup", () =>
   Effect.scoped(
     Effect.gen(function* () {

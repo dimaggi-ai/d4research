@@ -2282,6 +2282,7 @@ export const layerServerConfigWsRpc = (options: {
       const keybindings = yield* Keybindings.Keybindings;
       const featureFlags = yield* FeatureFlags.FeatureFlags;
       const environmentTheme = yield* EnvironmentTheme.EnvironmentThemeService;
+      const d4Agent = yield* D4Agent.D4Agent;
       const externalLauncher = yield* ExternalLauncher.ExternalLauncher;
       const remoteOpenTargets = yield* RemoteOpenTargets.RemoteOpenTargets;
       const directEndpoints = yield* DirectEndpoints.DirectEndpoints;
@@ -2767,6 +2768,16 @@ export const layerServerConfigWsRpc = (options: {
                       })),
                     )
                   : Stream.empty;
+              const identityUpdates =
+                input.d4AgentIdentity === true && d4Agent.identityChanges
+                  ? d4Agent.identityChanges.pipe(
+                      Stream.map((identity) => ({
+                        version: 1 as const,
+                        type: "d4AgentIdentityUpdated" as const,
+                        payload: { identity },
+                      })),
+                    )
+                  : Stream.empty;
               const settingsUpdates = settingsChanges.pipe(
                 Stream.map((settings) =>
                   ServerSettings.redactServerSettingsForClient(settings, settingsClient),
@@ -2785,7 +2796,7 @@ export const layerServerConfigWsRpc = (options: {
                   Stream.merge(
                     settingsUpdates,
                     Stream.merge(
-                      environmentThemeUpdates,
+                      Stream.merge(identityUpdates, environmentThemeUpdates),
                       Stream.merge(usageLimitSourceUpdates, hostPressureUpdates),
                     ),
                   ),

@@ -4,7 +4,7 @@ import { ComposerHandleContext } from "../composerHandleContext";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
 import { hostRightPanel } from "../rightPanelStore";
 import { useOpenThreadFamily } from "./ThreadRouteView";
-import { useEnvironmentThread, environmentThreadDetails } from "../state/threads";
+import { useEnvironmentThread } from "../state/threads";
 
 import { resolveIdleCompaction } from "@d4research/contracts/settings";
 import { canResumeThread } from "@d4research/client-runtime/state/thread-execution";
@@ -531,7 +531,7 @@ import {
   providersIgnoringCheckedAtAtom,
   serverEnvironment,
 } from "../state/server";
-import { threadEnvironment } from "../state/threads";
+import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import {
   resolveProviderMentionSkillsForCwd,
   resolveProvidersForCwd,
@@ -560,7 +560,6 @@ import {
   useThreadRefs,
   useTimelineVisibleTurnItems,
   useThreadPlanProjection,
-  useThreadProjection,
   useThreadCheckpointSummaries,
   waitForThreadShell,
 } from "../state/entities";
@@ -7288,7 +7287,6 @@ function ChatViewContent(props: ChatViewProps) {
   }
   const isThreadFindActive =
     threadFindEnabled && activeThreadKey !== null && threadFindOpenThreadKey === activeThreadKey;
-  const findProjection = useThreadProjection(isThreadFindActive ? routeThreadDetailRef : null);
   const setIsThreadFindActive = (open: boolean) =>
     setThreadFindOpenThreadKey(open && threadFindEnabled ? activeThreadKey : null);
   const openThreadFind = () => threadFindControlsRef.current?.open();
@@ -10580,7 +10578,10 @@ function ChatViewContent(props: ChatViewProps) {
               providerInstanceId: activeProviderInstanceId,
               thread: activeThreadRef,
               enabled: threadFindEnabled,
-              content: findProjection?.projection,
+              contentAtom:
+                isThreadFindActive && routeThreadDetailRef
+                  ? environmentThreadDetails.threadAtom(routeThreadDetailRef)
+                  : null,
             }}
             controlsRef={threadFindControlsRef}
             isOpen={isThreadFindActive}

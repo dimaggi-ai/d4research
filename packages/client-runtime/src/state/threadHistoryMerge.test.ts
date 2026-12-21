@@ -134,6 +134,34 @@ describe("threadHistoryMerge", () => {
     expect(place(true)).toEqual([["fold", ["in-run", "jump"]]]);
   });
 
+  it("indexes existing rows once when prepending a disjoint page", () => {
+    let reads = 0;
+    const current = Array.from({ length: 500 }, (_, i) => {
+      const source = row(i + 2);
+      return {
+        ...source,
+        position: i,
+        get sourceItemId() {
+          reads++;
+          return source.sourceItemId;
+        },
+      };
+    });
+    const merged = mergeOlderHistoryIntoProjection(
+      {
+        ...v2Projection,
+        visibleTurnItems: current,
+        turnItems: current.map((entry) => entry.item),
+      },
+      [row(0), row(1), row(1)],
+    );
+    // One key read and one copy when renumbering the visible page.
+    expect(reads).toBeLessThanOrEqual(current.length * 2);
+    expect(merged.visibleTurnItems).toHaveLength(502);
+    expect(merged.visibleTurnItems.at(-1)?.item).toBe(current.at(-1)?.item);
+    expect(merged.visibleTurnItems.at(-1)?.position).toBe(501);
+  });
+
   it("fills activity around partial messages in canonical order and preserves live edits", () => {
     const initial = { ...v2Projection, turnItems: [row(4).item], visibleTurnItems: [row(4)] };
     const preview = [row(1), row(3)];

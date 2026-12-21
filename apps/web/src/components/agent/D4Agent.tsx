@@ -104,7 +104,8 @@ export function D4AgentEntry({
     enabled ? serverEnvironment.d4AgentIdentity({ environmentId, input: {} }) : null,
   );
   useLiveRefresh(identity.refresh, {
-    enabled,
+    // Servers that push the identity over the config stream need no polling.
+    enabled: enabled && config?.d4AgentIdentity === undefined,
     key: `d4-agent-identity:${environmentId}`,
     intervalMs: 15_000,
   });

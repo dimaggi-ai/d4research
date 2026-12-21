@@ -16,7 +16,7 @@
 #   bash release-ops/merge-upstream.sh preview                 # dry-run merge, count conflicts + leaks
 #   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch (resolve by hand)
 #   bash release-ops/merge-upstream.sh rename [path...]        # apply rename map to working tree (idempotent)
-#   bash release-ops/merge-upstream.sh check                   # fail if upstream identifiers leaked
+#   bash release-ops/merge-upstream.sh check                   # check identifiers and replay the client baseline
 #
 # Typical flow:  prepare -> preview -> merge -> resolve -> rename -> check -> test.
 # Conflict-resolution rules live in docs/operations/upstream-merge.md.
@@ -204,6 +204,29 @@ leak_grep() { # args: pattern, extra git-grep args...; returns 0 if leaks found
   return "$status"
 }
 
+# Match the exact pair of parents in this checkout, even when resolution took several days.
+client_baseline_path() {
+  git rev-parse --git-path "d4-client-perf-$1-$2.json"
+}
+
+check_client_baseline() {
+  local base incoming baseline
+  if incoming="$(git rev-parse --verify --quiet MERGE_HEAD)"; then
+    base="$(git rev-parse HEAD)"
+  elif incoming="$(git rev-parse --verify --quiet HEAD^2)"; then
+    base="$(git rev-parse HEAD^1)"
+  else
+    return 0
+  fi
+  baseline="$(client_baseline_path "$base" "$incoming")"
+  if [ -f "$baseline" ]; then
+    echo "Comparing client replay against $baseline"
+    node scripts/benchmark-client.mjs "$baseline"
+  else
+    echo "No client baseline for this merge in this checkout. Timing comparison skipped."
+  fi
+}
+
 cmd_check() {
   local bad=0 pat
   while IFS= read -r pat; do
@@ -219,6 +242,7 @@ cmd_check() {
   done <<< "$LEAK_PATTERNS"
   if [ "$bad" -eq 0 ]; then
     echo "check clean: no upstream identifiers leaked"
+    check_client_baseline || return $?
   else
     echo "FAIL: upstream identifiers present — run: bash release-ops/merge-upstream.sh rename" >&2
   fi
@@ -241,8 +265,8 @@ cmd_preview() {
     grep '^CONFLICT' "$out" | sed 's/^CONFLICT ([^)]*): //' | sort -u | awk 'NR<=40'
   fi
   echo "--- upstream-identifier leaks in the merged result (want: none outside deleted clusters) ---"
-  echo "    (files under relay/cloud/clerk/telemetry/pullRequest/sourceControl are"
-  echo "     modify/delete conflicts you will resolve with git rm — ignore those)"
+  echo "    Review removed integrations against docs/operations/upstream-merge.md."
+  echo "    Keep pullRequest, sourceControl and mobile agent-awareness."
   local pat leaks="" matches status
   while IFS= read -r pat; do
     status=0
@@ -264,6 +288,11 @@ cmd_merge() {
   git rev-parse --verify --quiet "$REBRAND_BRANCH" >/dev/null \
     || { echo "no $REBRAND_BRANCH branch — run prepare first" >&2; exit 1; }
   [ -z "$(git status --porcelain)" ] || { echo "working tree not clean" >&2; exit 1; }
+  local baseline
+  baseline="$(client_baseline_path "$(git rev-parse HEAD)" "$(git rev-parse "$REBRAND_BRANCH")")"
+  echo "Recording pre-merge client replay in $baseline"
+  node scripts/benchmark-client.mjs > "$baseline.tmp"
+  mv "$baseline.tmp" "$baseline"
   echo "merging $REBRAND_BRANCH into $(git branch --show-current)…"
   git merge --no-ff "$REBRAND_BRANCH" || {
     echo ""
@@ -273,6 +302,7 @@ cmd_merge() {
     echo "See docs/operations/upstream-merge.md for the resolution rules."
     exit 1
   }
+  echo "Run bash release-ops/merge-upstream.sh check after installing updated dependencies."
 }
 
 cmd_rename() {

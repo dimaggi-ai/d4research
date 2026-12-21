@@ -25,6 +25,8 @@ jobs:
           node-version-file: package.json
           cache: true
           run-install: true
+      - name: Guard streaming, navigation and history performance
+        run: vp run test:perf:client
       - name: Install pinned browser and system dependencies
         run: node apps/web/node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Verify canonical d4 icon assets

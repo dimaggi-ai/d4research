@@ -1,12 +1,14 @@
 import type { InlineSkill } from "@d4research/shared/inlineSkills";
 import type {
-  OrchestrationV2ThreadProjection,
   OrchestrationV2SearchThreadResult,
   ProviderInstanceId,
   ScopedThreadRef,
 } from "@d4research/contracts";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { EnvironmentThread } from "@d4research/client-runtime/state/shell";
+import { RegistryContext } from "@effect/atom-react";
+import type { Atom } from "effect/reactivity";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useRenderedAppearance } from "~/hooks/useTheme";
@@ -51,7 +53,7 @@ export function useThreadFind({
   serverSkills = false,
   providerInstanceId = null,
   skills = EMPTY_SKILLS,
-  content,
+  contentAtom,
 }: {
   thread: ScopedThreadRef | null;
   enabled: boolean;
@@ -61,7 +63,7 @@ export function useThreadFind({
   serverSkills?: boolean;
   providerInstanceId?: ProviderInstanceId | null;
   skills?: readonly InlineSkill[];
-  content: Pick<OrchestrationV2ThreadProjection, "visibleTurnItems" | "runs"> | undefined;
+  contentAtom: Atom.Atom<EnvironmentThread | null> | null;
 }) {
   // Held in state so the timeline props that carry it can be stored in state too.
   const [positionReader] = useState<RefObject<ThreadFindPositionReader | null>>(() => ({
@@ -70,8 +72,8 @@ export function useThreadFind({
   const skillsKey = serverSkills
     ? skills.map(({ name, displayName }) => `${name}\0${displayName ?? ""}`).join("\n")
     : "";
-  const lastContentRef = useRef(content);
   const lastSkillsKeyRef = useRef(skillsKey);
+  const registry = useContext(RegistryContext);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshAfterSearchRef = useRef(false);
   const threadKey = thread ? scopedThreadKey(thread) : null;
@@ -220,7 +222,7 @@ export function useThreadFind({
               entry.entryId === local.match.entryId && local.match.occurrence < entry.count,
           )) &&
         refreshTimerRef.current === null &&
-        lastContentRef.current === content
+        !refreshAfterSearchRef.current
       ) {
         return {
           ...previous,
@@ -259,7 +261,7 @@ export function useThreadFind({
       if (!isOpen || !state.query.trim()) return;
       // Paging can change client content while the server is still counting.
       // Coalesce those updates instead of repeatedly restarting the scan.
-      if (progressive && remote.isPending) {
+      if (remote.isPending) {
         refreshAfterSearchRef.current = true;
         return;
       }
@@ -291,28 +293,30 @@ export function useThreadFind({
     refreshAfterSearchRef.current = false;
     if (!remote.error) refreshLiveResultsRef.current();
   }, [remote.isPending, remote.error]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Coalesces streamed-content search refreshes through a single timer.
-  useEffect(() => {
-    const contentChanged = lastContentRef.current !== content;
-    const skillsChanged = serverSkills && lastSkillsKeyRef.current !== skillsKey;
-    if (!contentChanged && !skillsChanged) return;
-    lastContentRef.current = content;
-    lastSkillsKeyRef.current = skillsKey;
-    if (!isOpen || !state.query.trim() || refreshTimerRef.current !== null) return;
+  const scheduleRefresh = useStableCallback(() => {
+    if (refreshTimerRef.current !== null || refreshAfterSearchRef.current) return;
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
       refreshLiveResultsRef.current();
     }, 300);
-  }, [content, serverSkills, skillsKey, isOpen, state.query]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancels the pending search-refresh timer when the query or mounted thread changes.
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Skills resolve on the server, so a renamed skill needs a new search.
   useEffect(() => {
-    if (!isOpen || threadKey === null || !state.query.trim()) return;
+    if (lastSkillsKeyRef.current === skillsKey) return;
+    lastSkillsKeyRef.current = skillsKey;
+    if (isOpen && state.query.trim()) scheduleRefresh();
+  }, [skillsKey, isOpen, state.query, scheduleRefresh]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Observe streaming content without rerendering chat or the search bar for every token.
+  useLayoutEffect(() => {
+    if (!isOpen || !state.query.trim() || contentAtom === null) return;
+    const unsubscribe = registry.subscribe(contentAtom, scheduleRefresh);
     return () => {
+      unsubscribe();
       if (refreshTimerRef.current !== null) clearTimeout(refreshTimerRef.current);
       refreshTimerRef.current = null;
       refreshAfterSearchRef.current = false;
     };
-  }, [threadKey, isOpen, state.query]);
+  }, [registry, contentAtom, isOpen, state.query, scheduleRefresh]);
 
   return {
     isOpen,

@@ -185,10 +185,11 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
     ) {
       // A cached stall would read as a fresh freeze on the next launch, and
       // serverTime changes every connect, which would rewrite the cache each time.
-      // Pressure is live-only.
+      // Pressure and the Nia identity are live-only.
       const {
         environmentThemes: _themes,
         usageLimitSources: _sources,
+        d4AgentIdentity: _identity,
         lastEventLoopStall: _stall,
         hostPressure: _pressure,
         serverTime: _serverTime,

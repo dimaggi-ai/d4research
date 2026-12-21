@@ -135,6 +135,7 @@ function queueWorkflowStatesEqual(
   return (
     left.activeRun === right.activeRun &&
     left.isHeld === right.isHeld &&
+    left.canReorder === right.canReorder &&
     left.canSendNow === right.canSendNow &&
     left.canPromoteToSteer === right.canPromoteToSteer &&
     left.promoteSkipsCompaction === right.promoteSkipsCompaction &&
@@ -186,11 +187,14 @@ function toThreadStructureThread(thread: AppThread): ThreadStructureThread {
   return structure;
 }
 
-function toThreadStructure(projection: OrchestrationV2ThreadProjection): ThreadStructure {
+function toThreadStructure(
+  projection: OrchestrationV2ThreadProjection,
+  thread = toThreadStructureThread(projection.thread),
+): ThreadStructure {
   const { updatedAt: _updatedAt, ...structure } = projection;
   return {
     ...structure,
-    thread: toThreadStructureThread(projection.thread),
+    thread,
     turnItems: projection.turnItems.map(toThreadStructureTurnItem),
     visibleTurnItems: projection.visibleTurnItems.map(toThreadStructureVisibleTurnItem),
   };

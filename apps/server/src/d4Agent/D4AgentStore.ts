@@ -3,6 +3,7 @@ import { NanoWatch } from "./nanoWatch.ts";
 import {
   ChatAttachment,
   D4AgentActionRecord,
+  type D4AgentIdentity,
   D4AgentRoutine,
   D4HostRoutine,
   type D4HostRoutinesState,
@@ -28,6 +29,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import type * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../config.ts";
@@ -236,6 +239,20 @@ export const StoredState = Schema.Struct({
   heartbeatKeys: Schema.Array(Schema.String),
 });
 export type StoredState = typeof StoredState.Type;
+
+export function agentIdentity(state: StoredState): D4AgentIdentity {
+  const threadId =
+    state.identityReady && state.threadId !== null ? state.threadId : state.chatThreadIds?.at(-1);
+  if (!threadId || state.projectId === null) return null;
+  const latestNoticeAt = state.transcript?.findLast(
+    (entry) =>
+      entry.role === "system" &&
+      entry.context === state.brainContext &&
+      /^(?:action-created|report|archived|inbox):/.test(entry.id),
+  )?.createdAt;
+  return { threadId, projectId: state.projectId, ...(latestNoticeAt ? { latestNoticeAt } : {}) };
+}
+
 const decodeStoredState = Schema.decodeUnknownEffect(StoredState);
 // Nia memory proposals were removed. Drop their stored cards first, or one old card would fail
 // the whole decode and quarantine every other piece of Nia state.
@@ -396,6 +413,7 @@ export class D4AgentStore extends Context.Service<
     readonly homeDirectory?: string;
     readonly readHostRoutines?: () => Effect.Effect<D4HostRoutinesState>;
     readonly get: Effect.Effect<StoredState>;
+    readonly identityChanges?: Stream.Stream<D4AgentIdentity>;
     readonly update: (
       change: (state: StoredState) => StoredState,
     ) => Effect.Effect<StoredState, D4AgentError>;
@@ -459,11 +477,13 @@ export const layer = Layer.effect(
         loadedAt,
       ),
     );
+    const identity = yield* SubscriptionRef.make(agentIdentity(yield* Ref.get(state)));
     let persisted = yield* encodeState(initial);
     return D4AgentStore.of({
       workspace: path.join(directory, "workspace"),
       homeDirectory: yield* HostProcess.HomeDirectory,
       get: Ref.get(state),
+      identityChanges: SubscriptionRef.changes(identity),
       readHostRoutines: Effect.fn("D4AgentStore.readHostRoutines")(() =>
         Effect.scoped(
           Effect.gen(function* () {
@@ -523,9 +543,24 @@ export const layer = Layer.effect(
             yield* fs.writeFileString(`${statePath}.tmp`, encoded, {
               mode: 0o600,
             });
-            yield* fs.rename(`${statePath}.tmp`, statePath);
-            yield* Ref.set(state, next);
-            persisted = encoded;
+            // Publish the identity and in-memory state with the committed rename. Never
+            // queue transcripts or wake clients for unrelated writes.
+            const before = agentIdentity(current);
+            const after = agentIdentity(next);
+            yield* Effect.uninterruptible(
+              Effect.gen(function* () {
+                yield* fs.rename(`${statePath}.tmp`, statePath);
+                yield* Ref.set(state, next);
+                persisted = encoded;
+                if (
+                  before?.threadId !== after?.threadId ||
+                  before?.projectId !== after?.projectId ||
+                  before?.latestNoticeAt !== after?.latestNoticeAt
+                ) {
+                  yield* SubscriptionRef.set(identity, after);
+                }
+              }),
+            );
             return next;
           }).pipe(
             Effect.mapError((cause) =>

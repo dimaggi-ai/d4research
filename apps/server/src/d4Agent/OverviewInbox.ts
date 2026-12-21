@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { MailInvitation, invitationReminder } from "./mailInvitation.ts";
 
 const isoDate = Schema.String.check(
   Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/),
@@ -17,6 +18,7 @@ const isoDate = Schema.String.check(
 const ANNOUNCE_BODY_LIMIT = 4000;
 const BODY_LIMIT = 500;
 export const OverviewItem = Schema.Struct({
+  invitation: Schema.optionalKey(MailInvitation),
   key: Schema.String.check(Schema.isMinLength(1)),
   severity: Schema.Literals(["info", "attention", "critical"]),
   title: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200)),
@@ -140,7 +142,18 @@ const make = Effect.gen(function* () {
         diagnostics.push(diagnostic(source, "invalid"));
         continue;
       }
-      const items = snapshot.items.map(sanitize);
+      const items = snapshot.items.map((item) => {
+        if (source !== "mail" || !item.invitation) return sanitize(item);
+        const { title, text } = invitationReminder(item.invitation);
+        return {
+          key: clean(item.key),
+          severity: item.severity,
+          invitation: item.invitation,
+          title,
+          recommendation: text,
+          ...(item.expiresAt === undefined ? {} : { expiresAt: item.expiresAt }),
+        };
+      });
       if (
         items.some((item) => item.key.length === 0 || item.title.trim().length === 0) ||
         new Set(items.map((item) => item.key)).size !== items.length

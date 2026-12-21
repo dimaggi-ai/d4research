@@ -3122,6 +3122,7 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
     sparseSettings: Schema.optional(Schema.Boolean),
     /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */
     settingsDefaultsDigest: Schema.optional(TrimmedNonEmptyString),
+    d4AgentIdentity: Schema.optional(Schema.Boolean),
     /** Opt-in protects older clients that reject unknown theme event types. */
     environmentThemes: Schema.optional(Schema.Boolean),
     usageLimitSources: Schema.optional(Schema.Boolean),

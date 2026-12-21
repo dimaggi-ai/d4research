@@ -229,10 +229,27 @@ export function usageAttributes(input: {
 
 export function isAllowedAgentMcpRequest(value: unknown, userTurn = false): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const request = value as { method?: unknown; params?: { name?: unknown } };
+  const request = value as {
+    method?: unknown;
+    params?: { name?: unknown; arguments?: { action?: unknown } };
+  };
   if (request.method === "tools/call") {
     const name = request.params?.name;
-    return typeof name === "string" && (userTurn || D4_AGENT_TOOLS.includes(name));
+    if (typeof name !== "string") return false;
+    if (!userTurn) return D4_AGENT_TOOLS.includes(name);
+    // A user message authorizes a conversation, not delivery of a drafted reply.
+    // Only d4_agent_action binds the proposed text to the user's review card.
+    if (
+      name === "t3_thread_send" ||
+      name === "t3_thread_send_attachments" ||
+      name === "t3_peer_thread_send"
+    )
+      return false;
+    if (name === "t3_pending_request" || name === "t3_queue") {
+      const action = request.params?.arguments?.action;
+      return action === "list" || action === "read";
+    }
+    return true;
   }
   return [
     "initialize",

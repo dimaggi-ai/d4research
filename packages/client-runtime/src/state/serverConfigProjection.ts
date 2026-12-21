@@ -27,7 +27,8 @@ export function withoutEnvironmentThemes(config: ServerConfig): ServerConfig {
   if (
     config.environmentThemes === undefined &&
     config.usageLimitSources === undefined &&
-    config.hostPressure === undefined
+    config.hostPressure === undefined &&
+    config.d4AgentIdentity === undefined
   ) {
     return config;
   }
@@ -35,6 +36,7 @@ export function withoutEnvironmentThemes(config: ServerConfig): ServerConfig {
     environmentThemes: _themes,
     usageLimitSources: _sources,
     hostPressure: _pressure,
+    d4AgentIdentity: _identity,
     ...rest
   } = config;
   return rest;
@@ -226,12 +228,14 @@ export function applyServerConfigProjection(
         heldPressure !== undefined && event.config.environment.capabilities.hostPressure === true
           ? heldPressure
           : undefined;
+      const identity = Option.getOrUndefined(current)?.config.d4AgentIdentity;
       const config: ServerConfig = {
         ...event.config,
         providers: withHeldProviderCatalogs(
           Option.getOrUndefined(current)?.config.providers,
           event.config.providers,
         ),
+        ...(identity === undefined ? {} : { d4AgentIdentity: identity }),
         ...(carriedThemes === undefined ? {} : { environmentThemes: carriedThemes }),
         ...(carriedSources === undefined ? {} : { usageLimitSources: carriedSources }),
         ...(carriedPressure === undefined ? {} : { hostPressure: carriedPressure }),
@@ -282,6 +286,12 @@ export function applyServerConfigProjection(
           source: "live",
         };
       });
+    case "d4AgentIdentityUpdated":
+      return Option.map(current, (projection) => ({
+        config: { ...projection.config, d4AgentIdentity: event.payload.identity },
+        latestEvent: event,
+        source: "live",
+      }));
     case "environmentThemesUpdated":
       return Option.map(current, (projection) => ({
         config: {

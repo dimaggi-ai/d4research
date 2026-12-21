@@ -9,6 +9,8 @@
     "prepare": "vp config --no-agent",
     "dev": "node scripts/dev-runner.ts dev",
     "profile:startup": "node scripts/profile-startup.mjs",
+    "profile:client": "node scripts/benchmark-client.mjs",
+    "test:perf:client": "vp test run packages/client-runtime/src/state/threadDetail.test.ts packages/client-runtime/src/state/threadShell.test.ts packages/client-runtime/src/state/threadHistoryMerge.test.ts apps/web/src/components/ChatView.logic.test.ts apps/web/src/components/chat/ResearchProgressBanner.test.ts apps/web/src/components/chat/MessagesTimeline.logic.test.ts apps/mobile/src/features/agent-awareness/D4Agent.test.tsx apps/mobile/src/features/agent-awareness/D4AgentEntry.test.tsx apps/mobile/src/lib/threadActivity.test.ts apps/web/src/researchTimeline.test.ts apps/web/src/researchExport.test.ts packages/client-runtime/src/rpc/session.test.ts apps/server/src/d4Agent/D4AgentStore.test.ts packages/contracts/src/server.test.ts packages/contracts/src/rpc.test.ts packages/client-runtime/src/state/server.test.ts packages/client-runtime/src/state/serverConfigProjection.test.ts apps/mobile/src/state/agent-project-navigation.test.ts apps/web/src/state/agent-project-navigation.test.ts packages/shared/src/orchestrationV2BoundedSnapshot.test.ts packages/shared/src/orchestrationV2DedupedBodies.test.ts packages/client-runtime/src/state/boundedThreadSnapshotHttp.test.ts && node scripts/benchmark-client.mjs",
     "dev:share": "node scripts/dev-runner.ts dev --share",
     "dev:server": "node scripts/dev-runner.ts dev:server",
     "dev:web": "node scripts/dev-runner.ts dev:web",

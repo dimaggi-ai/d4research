@@ -468,8 +468,13 @@ it("only compares replaced entries in a streamed reducer delta", () => {
     id: TurnItemId.make(`item-${index}`),
     ordinal: index,
   }));
+  const messages = Array.from({ length: size }, (_, index) => ({
+    ...assistantMessage,
+    id: MessageId.make(`message-${index}`),
+  }));
   const before = {
     ...v2Projection,
+    messages: countReads(messages),
     turnItems: countReads(items),
     visibleTurnItems: countReads(
       items.map((item, position) => ({
@@ -492,6 +497,17 @@ it("only compares replaced entries in a streamed reducer delta", () => {
 
   expect(sameThreadStructure(before, next!)).toBe(true);
   expect(slotReads).toBeLessThanOrEqual(2);
+
+  const reply = applyOrchestrationV2ProjectionEvent(before, {
+    id: EventId.make("message-delta"),
+    type: "message.updated",
+    threadId: v2ThreadId,
+    occurredAt: later,
+    payload: { ...messages.at(-1)!, text: "Hello", updatedAt: later },
+  });
+  slotReads = 0;
+  expect(sameThreadStructure(before, reply!)).toBe(true);
+  expect(slotReads).toBeLessThanOrEqual(1);
 });
 
 describe("derived thread state through a streamed message", () => {
@@ -559,9 +575,9 @@ describe("derived thread state through a streamed message", () => {
     checkpoints: [checkpoint(1)],
   };
 
-  function setup() {
+  function setup(start = initial) {
     const stateAtom = Atom.make(
-      AsyncResult.success({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(initial) }),
+      AsyncResult.success({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(start) }),
     );
     const details = createEnvironmentThreadDetailAtoms(() => stateAtom);
     const queue = details.queueWorkflowAtom(ref);
@@ -569,8 +585,14 @@ describe("derived thread state through a streamed message", () => {
     const registry = AtomRegistry.make();
     registry.mount(queue);
     registry.mount(checkpoints);
-    let projection = initial;
+    const stop = details.runStopAtom(ref);
+    const count = details.queuedCountAtom(ref);
+    registry.mount(stop);
+    registry.mount(count);
+    let projection = start;
     return {
+      stop: () => registry.get(stop),
+      count: () => registry.get(count),
       queue: () => registry.get(queue),
       checkpoints: () => registry.get(checkpoints),
       apply: (event: Parameters<typeof applyOrchestrationV2ProjectionEvent>[1]) => {
@@ -590,6 +612,92 @@ describe("derived thread state through a streamed message", () => {
     threadId: v2ThreadId,
     occurredAt: later,
     payload: message,
+  });
+
+  it("avoids rescanning runs on text deltas and still follows Stop and queue changes", () => {
+    let statusReads = 0;
+    const running: OrchestrationV2Run = {
+      ...queuedRun,
+      id: runId,
+      ordinal: 1,
+      userMessageId: MessageId.make("active-user"),
+      get status() {
+        statusReads++;
+        return "running" as const;
+      },
+    };
+    using thread = setup({
+      ...initial,
+      ...withItem(assistant),
+      messages: initial.messages,
+      runs: [running, queuedRun],
+    });
+    expect(thread.stop()).toBeNull();
+    expect(thread.count()).toBe(1);
+    expect(thread.queue()?.activeRun).toBe(running);
+    statusReads = 0;
+    thread.apply(messageUpdated({ ...streamed, text: "Hello", updatedAt: later }));
+    const updateItem = (payload: OrchestrationV2TurnItem) =>
+      thread.apply({
+        id: EventId.make(`event-${payload.id}`),
+        type: "turn-item.updated",
+        threadId: v2ThreadId,
+        occurredAt: later,
+        payload,
+      });
+    updateItem({ ...assistant, text: "Hello", updatedAt: later });
+    expect(thread.stop()).toBeNull();
+    expect(thread.count()).toBe(1);
+    expect(thread.queue()?.activeRun).toBe(running);
+    // The reducer checks visibility against the active run once.
+    expect(statusReads).toBeLessThanOrEqual(1);
+
+    updateItem({
+      ...assistant,
+      id: TurnItemId.make("stop"),
+      type: "run_interrupt_request",
+      status: "completed",
+      message: "Stopped by user",
+      ordinal: 2,
+    });
+    expect(thread.stop()?.state).toBe("stopping");
+    updateItem({
+      ...assistant,
+      id: TurnItemId.make("result"),
+      type: "run_interrupt_result",
+      status: "interrupted",
+      message: "Stopped by user",
+      ordinal: 3,
+    });
+    expect(thread.stop()).toBeNull();
+    thread.apply({
+      id: EventId.make("dequeued"),
+      type: "run.updated",
+      threadId: v2ThreadId,
+      occurredAt: later,
+      payload: { ...queuedRun, status: "running" },
+    });
+    expect(thread.count()).toBe(0);
+    expect(thread.queue()?.queuedRuns).toHaveLength(0);
+  });
+
+  it("updates reorder controls when only the provider queue capability changes", () => {
+    using thread = setup();
+    expect(thread.queue()?.canReorder).toBe(false);
+    for (const supportsQueuedMessages of [true, false]) {
+      thread.apply({
+        id: EventId.make(`queue-${supportsQueuedMessages}`),
+        type: "provider-session.updated",
+        threadId: v2ThreadId,
+        occurredAt: later,
+        payload: {
+          id: "session",
+          status: "running",
+          capabilities: { turns: { supportsQueuedMessages } },
+        } as OrchestrationV2ThreadProjection["providerSessions"][number],
+      });
+      expect(thread.queue()?.canReorder).toBe(supportsQueuedMessages);
+    }
   });
 
   it("keeps the queue workflow through streamed text and follows a queued message edit", () => {

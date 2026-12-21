@@ -63,6 +63,7 @@ vi.mock("@d4research/client-runtime/state/server", async () => {
 vi.mock("../../state/environments", () => ({
   useEnvironmentConnectionState: () => ({ data: { phase: "connected" } }),
 }));
+vi.mock("../../state/use-thread-detail", () => ({ useQuietThreadStructure: () => null }));
 vi.mock("../../state/threads", () => ({
   useEnvironmentThread: () => ({ data: { _tag: "None" } }),
   environmentThreadShells: { threadShellAtom: () => "shell" },
@@ -70,7 +71,10 @@ vi.mock("../../state/threads", () => ({
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => true }));
 vi.mock("../../state/server", () => ({
-  serverEnvironment: { ensureD4AgentThread: { permissionAtom: () => "permission" } },
+  serverEnvironment: {
+    d4AgentIdentity: () => "identity",
+    ensureD4AgentThread: { permissionAtom: () => "permission" },
+  },
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.resolve }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
@@ -85,7 +89,9 @@ vi.mock("../../state/entities", () => ({
   }),
 }));
 vi.mock("./useD4AgentState", () => ({
-  useD4AgentState: () => ({ data: null }),
+  useD4AgentState: () => {
+    throw new Error("Entry loaded the full transcript");
+  },
   useD4AgentIdentity: () => ({ data: null }),
 }));
 vi.mock("@react-navigation/native", () => ({

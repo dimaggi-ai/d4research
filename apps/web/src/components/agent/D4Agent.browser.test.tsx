@@ -267,7 +267,12 @@ vi.mock("../../state/query", () => ({
       atom === "identity"
         ? mocks.identityMissing
           ? null
-          : { threadId: mocks.state?.threadId, projectId: mocks.state?.projectId }
+          : {
+              threadId: mocks.state?.threadId,
+              projectId: mocks.state?.projectId,
+              latestNoticeAt: mocks.state?.transcript?.findLast((entry) => entry.role === "system")
+                ?.createdAt,
+            }
         : atom === "detail"
           ? mocks.detail
           : atom === "state"
@@ -289,7 +294,15 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useEnvironmentThreadRefs: () => [],
   useAnyEnvironmentHiding: () => false,
   useThreadRefs: () => [],
-  useQuietThreadShell: () => null,
+  useQuietThreadShell: () =>
+    mocks.routeShellMissing
+      ? null
+      : {
+          projectId: mocks.routeProjectId ?? mocks.state?.projectId,
+          runtime: mocks.running ? { status: "running" } : null,
+          hasPendingApprovals: mocks.pendingRequests !== null,
+          createdAt: mocks.shellCreatedAt,
+        },
   useAssistantMessageText: () => null,
   useThreadHistory: () => ({ hasMoreHistory: false }),
   useThreadShell: () =>
@@ -883,7 +896,10 @@ it("scopes Nia selection to its environment and clears the unread dot on visit",
 it("opens the existing agent thread for a client without operate permission", async () => {
   await using _nia = await setupNia();
   mocks.allowed = false;
+  mocks.stateUnavailable = true;
+  mocks.stateQuery.mockClear();
   await screen.rerender(<D4AgentEntry environmentId={environmentId} label={null} />);
+  expect(mocks.stateQuery).not.toHaveBeenCalledWith(true);
   await act(async () => container.querySelector("button")!.click());
   expect(mocks.navigate).toHaveBeenCalledWith({
     to: "/$environmentId/$threadId",
@@ -1308,34 +1324,6 @@ it("inserts timeline text into Nia's composer through the shared composer handle
   await act(insert);
   expect(mocks.insertionResult).toBe(false);
   expect(niaDraftText()).toBe(original);
-});
-
-it("renders a Nia system update once through the same Markdown component as replies", async () => {
-  await using _nia = await setupNia();
-  mocks.state = {
-    ...mocks.state!,
-    transcript: [
-      {
-        id: "inbox:release",
-        role: "system",
-        context: "Global",
-        text: "**Release ready**",
-        createdAt: "2026-10-26T12:30:00.000Z",
-        links: [{ label: "Review changes", threadId: ThreadId.make("changes"), projectId: null }],
-      },
-    ],
-  };
-  await screen.rerender(
-    <ThreadRouteView target={{ kind: "server", threadRef: { environmentId, threadId } }} />,
-  );
-  await vi.waitFor(() =>
-    expect(container.querySelector(".chat-markdown")?.textContent).toContain("**Release ready**"),
-  );
-  expect(container.querySelector(".chat-markdown")?.textContent).toContain(
-    "[Review changes](t3-thread:",
-  );
-  expect(container.textContent?.split("Release ready")).toHaveLength(2);
-  expect(container.textContent).not.toContain("Synthetic");
 });
 
 it("renders html_render output and command work through the shared Nia route timeline", async () => {

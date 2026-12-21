@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts";
+import * as DateTime from "effect/DateTime";
 import {
   ingestOverview,
   markOverviewDelivered,
@@ -22,6 +23,14 @@ import {
   type OverviewItem,
   type OverviewSnapshot,
 } from "./overview.ts";
+
+const localTime = (parts: Partial<DateTime.DateTime.Parts>) =>
+  DateTime.toEpochMillis(
+    DateTime.makeZonedUnsafe(parts, {
+      timeZone: DateTime.zoneMakeLocal(),
+      adjustForTimeZone: true,
+    }),
+  );
 
 const now = Date.parse("2026-10-26T19:00:00Z");
 const day = 86_400_000;
@@ -99,6 +108,39 @@ describe("overview ingestion and delivery", () => {
       pendingOverview(next, "Global", now + 1000).map((item) => item.key),
       ["b"],
     );
+  });
+
+  it("recovers a mail notice silently suppressed by an older server without reopening dismissed mail", () => {
+    const plain = input("mail-invite:legacy", {
+      title: "Muse invitation",
+      severity: "attention",
+      recommendation: "The email says the invitation expires soon. Check the original email.",
+    });
+    const feed = snapshot([plain], { source: "mail" });
+    const old = delivered(ingestOverview([], feed, now, true));
+    const upgraded = {
+      ...feed,
+      items: [{ ...plain, invitation: { service: "Muse" as const, deadline: null } }],
+    };
+    const migrated = ingestOverview(old, upgraded, now + 1, true);
+    assert.lengthOf(pendingOverview(migrated, "Global", now + 1), 1);
+    assert.isEmpty(
+      pendingOverview(
+        ingestOverview(delivered(migrated), upgraded, now + 2, true),
+        "Global",
+        now + 2,
+      ),
+    );
+    for (const status of ["snoozed", "acknowledged"] as const) {
+      const held = old.map((row) => ({ ...row, status, snoozedUntil: now + day }));
+      const formatted = {
+        ...upgraded,
+        items: upgraded.items.map((item) => ({ ...item, recommendation: "Reformatted deadline" })),
+      };
+      assert.isEmpty(
+        pendingOverview(ingestOverview(held, formatted, now + 1, true), "Global", now + 1),
+      );
+    }
   });
 
   it("refreshes lastSeenAt on every current snapshot without changing firstSeenAt or revision", () => {
@@ -393,6 +435,25 @@ describe("overview ingestion and delivery", () => {
     assert.equal(lines[OVERVIEW_POST_LIMIT], "+2 more");
     const expired = initial([input("expired", { expiresAt: "2026-10-26T14:00:00.000Z" })]);
     assert.isEmpty(pendingOverview(expired, "Global", now));
+    const stale = initial([
+      input("invite", {
+        invitation: { service: "Email", deadline: "2026-10-26T18:00:00Z" },
+        expiresAt: "2026-11-16T18:00:00Z",
+      }),
+    ]);
+    assert.isEmpty(pendingOverview(stale, "Global", now));
+    const dated = initial([
+      input("dated", { invitation: { service: "Email", deadline: "2026-10-26" } }),
+    ]);
+    assert.lengthOf(
+      pendingOverview(
+        dated,
+        "Global",
+        localTime({ year: 2026, month: 10, day: 26, hour: 23, minute: 59 }),
+      ),
+      1,
+    );
+    assert.isEmpty(pendingOverview(dated, "Global", localTime({ year: 2026, month: 10, day: 27 })));
   });
 });
 
@@ -479,6 +540,22 @@ it("first ingestion ignores expired items when selecting the five current notice
   assert.deepEqual(
     pendingOverview(items, "Global", now).map((item) => item.key),
     ["current"],
+  );
+  const mail = ingestOverview(
+    [],
+    snapshot(
+      [
+        ...Array.from({ length: 6 }, (_, i) => input(String(i), { severity: "attention" })),
+        input("z-invite", { invitation: { service: "GitHub", deadline: null } }),
+      ],
+      { source: "mail" },
+    ),
+    now,
+    false,
+  );
+  assert.include(
+    pendingOverview(mail, "Global", now).map((item) => item.key),
+    "z-invite",
   );
 });
 it("repeated snapshots preserve arrival ordering while refreshing lastSeenAt", () => {

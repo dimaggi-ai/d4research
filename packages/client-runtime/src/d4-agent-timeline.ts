@@ -12,6 +12,7 @@ import {
   TurnItemId,
 } from "@d4research/contracts";
 import { formatThreadLink } from "@d4research/shared/threadLinks";
+import type { ThreadStructureVisibleTurnItem } from "./state/models.ts";
 import * as DateTime from "effect/DateTime";
 
 export function niaTrackingNotices(state: Pick<D4AgentState, "brainContext" | "transcript">) {
@@ -25,7 +26,9 @@ export function niaTrackingNotices(state: Pick<D4AgentState, "brainContext" | "t
     .reverse();
 }
 
-export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
+export function isNiaSystemRow(
+  row: OrchestrationV2ProjectedTurnItem | ThreadStructureVisibleTurnItem,
+): boolean {
   return row.item.type === "notification" && row.item.source.kind === "system";
 }
 

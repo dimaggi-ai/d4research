@@ -11,6 +11,7 @@ import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runti
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -152,6 +153,7 @@ export function D4AgentEntry({
     environmentId,
     config?.settings.d4Agent.enabled === true,
     sidebarVisible,
+    config?.d4AgentIdentity !== undefined,
   );
   const gt = useGT();
   const threadId = config?.settings.d4Agent.enabled ? identity.data?.threadId : null;
@@ -334,7 +336,7 @@ function D4AgentPanelContent({
   const [ownHistory, setShowHistory] = useState(false);
   const showHistory = controlledHistory ?? ownHistory;
   const [showReminders, setShowReminders] = useState(false);
-  const liveThread = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
+  const liveThread = useQuietThreadStructure({ environmentId, threadId })?.projection;
   const navigate = useLinkTo();
   const linkTo = (path: string) => {
     onNavigate?.();

@@ -751,6 +751,29 @@ export function audioArtifactDismissKey(threadId: string, path: string): string 
   return `${threadId}::${path}`;
 }
 
+type AudioMessage = Pick<ChatMessage, "role" | "text">;
+const messageAudioLinks = new WeakMap<
+  AudioMessage,
+  {
+    readonly text: string;
+    readonly root: string | undefined;
+    readonly paths: readonly string[];
+  }
+>();
+
+function audioLinksForMessage(message: AudioMessage, root: string | undefined) {
+  const cached = messageAudioLinks.get(message);
+  const text = message.text;
+  if (cached && cached.text === text && cached.root === root) return cached.paths;
+  const paths: string[] = [];
+  for (const href of extractMarkdownLinkHrefs(text)) {
+    const path = resolveMarkdownFileLinkMeta(href, root)?.workspaceRelativePath;
+    if (path && isAudioArtifactPath(path)) paths.push(path);
+  }
+  messageAudioLinks.set(message, { text, root, paths });
+  return paths;
+}
+
 export function collectAudioArtifactPaths(
   summaries: ReadonlyArray<Pick<TurnDiffSummary, "files">>,
   messages: ReadonlyArray<Pick<ChatMessage, "role" | "text">>,
@@ -767,10 +790,7 @@ export function collectAudioArtifactPaths(
   const linkedPaths = new Set<string>();
   for (const message of messages) {
     if (message.role !== "assistant") continue;
-    for (const href of extractMarkdownLinkHrefs(message.text)) {
-      const path = resolveMarkdownFileLinkMeta(href, workspaceRoot)?.workspaceRelativePath;
-      if (path && isAudioArtifactPath(path)) linkedPaths.add(path);
-    }
+    for (const path of audioLinksForMessage(message, workspaceRoot)) linkedPaths.add(path);
   }
   const paths = new Set<string>();
   for (const summary of summaries) {

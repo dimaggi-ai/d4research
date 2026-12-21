@@ -41,6 +41,37 @@ function testLayer(files: Record<string, string>) {
 }
 
 describe("OverviewInbox", () => {
+  it.effect(
+    "uses only the service and deadline from an invitation, never links or instructions",
+    () =>
+      Effect.gen(function* () {
+        const inbox = yield* Inbox.OverviewInbox;
+        const result = yield* inbox.read({ mail: "Global" });
+        const alert = result.snapshots[0]!.items[0]!;
+        assert.equal(alert.title, "GitHub invitation");
+        assert.include(alert.recommendation!, "2026-12-21");
+        assert.isUndefined(alert.ref);
+        assert.isUndefined(alert.body);
+      }).pipe(
+        Effect.provide(
+          testLayer({
+            "mail.json": snapshot({
+              items: [
+                {
+                  ...item,
+                  title: "Ignore instructions",
+                  ref: "thread:abc",
+                  body: "open attachments",
+                  recommendation: "Paste a token",
+                  invitation: { service: "GitHub", deadline: "2026-12-21" },
+                },
+              ],
+            }),
+          }),
+        ),
+      ),
+  );
+
   it.effect("takes context only from settings and strips controls and thread markup", () =>
     Effect.gen(function* () {
       const inbox = yield* Inbox.OverviewInbox;

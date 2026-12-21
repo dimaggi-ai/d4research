@@ -94,6 +94,7 @@ import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
 import * as DesktopTelemetryReceiver from "../src/resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as AgentMonitorReactor from "../src/orchestration-v2/AgentMonitorReactor.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
+import * as D4Agent from "../src/d4Agent/D4Agent.ts";
 import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetryClient.ts";
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.ts";
@@ -345,6 +346,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       }),
     ),
     Layer.succeed(TerminalManager.TerminalManager, input.terminalManager),
+    Layer.mock(D4Agent.D4Agent)({ identityChanges: Stream.empty }),
     Layer.succeed(
       HostResources.HostResources,
       HostResources.HostResources.of({

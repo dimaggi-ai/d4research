@@ -1,0 +1,533 @@
+#!/usr/bin/python3 -I
+"""Report a Tool Guard 0.9 decision to Beads, separately from enforcement."""
+
+import argparse
+from contextlib import contextmanager
+from datetime import datetime
+import fcntl
+import os
+import sqlite3
+import stat
+import time
+import uuid
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+MAX_RECORD = 4 * 1024 * 1024
+BD = Path.home() / ".local/bin/bd"
+TG = Path.home() / ".local/bin/tg"
+ROOT = Path.home() / ".local/state/tg-beads"
+LINKS = ROOT / "links"
+PENDING = ROOT / "pending"
+TTL = 3600
+TRACE = re.compile(r"trc-[0-9]{10,24}")
+NOTE = "Tool Guard denied a required action. Trace {}."
+REVIEW_PREFIX = ("Tool Guard review required;", "Escalation returned as a denial (")
+HOOK = {"allow": "allowed", "deny": "denied", "ask": "review", "force_ask": "review"}
+AUDIT = {
+    "allowed": "allowed",
+    "denied": "denied",
+    "escalated": "review",
+    "flagged": "flagged",
+    "allowed_shadow": "shadow",
+}
+
+
+class InputError(Exception):
+    pass
+
+
+def unique(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise InputError("Duplicate JSON field.")
+    return data
+
+
+def read_record(stream, trace):
+    match = None
+    while line := stream.readline(MAX_RECORD + 2):
+        if len(line.rstrip(b"\n")) > MAX_RECORD:
+            raise InputError("Record exceeds 4 MiB.")
+        if not line.strip():
+            continue
+        data = json.loads(line, object_pairs_hook=unique)
+        if not isinstance(data, dict):
+            raise InputError("Expected a JSON object.")
+        if trace is not None and data.get("trace_id") != trace:
+            continue
+        if match is not None:
+            raise InputError("Ambiguous input. Select exactly one trace.")
+        match = data
+    if match is None:
+        raise InputError("No matching decision.")
+    return match
+
+
+def hook_outcome(value, reason):
+    outcome = HOOK.get(value)
+    if not outcome or not isinstance(reason, str):
+        raise InputError("Unrecognized hook result.")
+    if outcome == "denied" and reason.startswith(REVIEW_PREFIX):
+        return "review"
+    return outcome
+
+
+def classify(data):
+    # An audit decision can say denied when the applied action allowed execution.
+    if "action_taken" in data:
+        outcome = AUDIT.get(data["action_taken"])
+        if not outcome or "hookSpecificOutput" in data:
+            raise InputError("Invalid audit action.")
+        # Headless harnesses can turn review requests into denials.
+        if outcome == "denied" and data.get("mode", "") not in ("enforcement", ""):
+            raise InputError("Inconsistent audit denial.")
+        if outcome == "denied" and data.get("decision") == "escalated":
+            return "review"
+        if outcome == "denied" and data.get("decision") != "denied":
+            raise InputError("Inconsistent audit denial.")
+        return outcome
+    if "trace_id" in data or "mode" in data:
+        raise InputError("Missing applied audit action.")
+    results = set()
+    if "hookSpecificOutput" in data:
+        hook = data["hookSpecificOutput"]
+        if not isinstance(hook, dict) or hook.get("hookEventName") != "PreToolUse":
+            raise InputError("Expected a PreToolUse decision.")
+        results.add(
+            hook_outcome(
+                hook.get("permissionDecision"), hook.get("permissionDecisionReason", "")
+            )
+        )
+    if "decision" in data:
+        results.add(hook_outcome(data["decision"], data.get("reason", "")))
+    if len(results) != 1:
+        raise InputError("Missing or conflicting hook decisions.")
+    return results.pop()
+
+
+class Unavailable(Exception):
+    pass
+
+
+@contextmanager
+def state():
+    ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
+    LINKS.mkdir(exist_ok=True, mode=0o700)
+    with (ROOT / "lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Unavailable("Another report is running. Retry later.")
+        db = sqlite3.connect(ROOT / "state.sqlite", isolation_level=None)
+        try:
+            db.row_factory = sqlite3.Row
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS links (
+                  thread TEXT PRIMARY KEY, tag TEXT UNIQUE, issue TEXT, owner TEXT,
+                  db TEXT, audit TEXT, created REAL, started TEXT, dev INTEGER, ino INTEGER);
+                CREATE TABLE IF NOT EXISTS reports (
+                  trace TEXT PRIMARY KEY, tag TEXT, event REAL, state TEXT);
+            """)
+            yield db
+            if not db.execute(
+                "SELECT 1 FROM reports WHERE state IN ('pending','sending') LIMIT 1"
+            ).fetchone():
+                PENDING.unlink(missing_ok=True)
+        finally:
+            db.close()
+
+
+def run(argv, cwd, timeout):
+    # A login retry must not depend on a shell profile or an ambient workspace route.
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("BEADS_", "BD_", "GIT_"))
+    }
+    env.update(BD_DISABLE_METRICS="1", BD_DISABLE_EVENT_FLUSH="1")
+    try:
+        result = subprocess.run(
+            argv,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            cwd=cwd,
+            env=env,
+            timeout=timeout,
+            check=True,
+        )
+        return json.loads(result.stdout)
+    except subprocess.CalledProcessError as exc:
+        if argv[0] == TG:
+            raise InputError("Tool Guard could not verify the audit file.") from None
+        raise Unavailable("Beads did not confirm the operation.") from exc
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
+        raise Unavailable(
+            "Local tool unavailable or returned an invalid result."
+        ) from None
+
+
+def beads(link, *args):
+    path = Path(link["db"])
+    try:
+        info = path.stat()
+    except OSError:
+        raise Unavailable("Beads database unavailable.")
+    if (info.st_dev, info.st_ino) != (link["dev"], link["ino"]):
+        raise InputError("The linked database was replaced. Bind the task again.")
+    return run(
+        [BD, "--sandbox", "--json", "--db", str(path), *args], path.parent.parent, 5
+    )
+
+
+def show(link):
+    rows = beads(link, "--readonly", "show", link["issue"])
+    if (
+        not isinstance(rows, list)
+        or len(rows) != 1
+        or not isinstance(rows[0], dict)
+        or rows[0].get("id") != link["issue"]
+    ):
+        raise InputError("No exact Beads issue match.")
+    return rows[0]
+
+
+def active(row, link):
+    return row.get("status") == "in_progress" and row.get("assignee") == link["owner"]
+
+
+def bind(db, args):
+    if (
+        not re.fullmatch(
+            r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*-[a-zA-Z0-9]+(?:\.\d+)*", args.issue
+        )
+        or not args.assignee.strip()
+    ):
+        raise InputError("Provide the full issue ID and expected assignee.")
+    path = args.db.resolve(strict=True)
+    if path.parent.name != ".beads" or not path.is_dir():
+        raise InputError("Provide the embedded database directory inside .beads.")
+    info = path.stat()
+    tag = "t3research-local-beads-" + uuid.uuid4().hex
+    link = dict(
+        thread=args.thread,
+        tag=tag,
+        issue=args.issue,
+        owner=args.assignee,
+        db=str(path),
+        audit=str(args.audit.resolve()),
+        dev=info.st_dev,
+        ino=info.st_ino,
+    )
+    row = show(link)
+    if not active(row, link):
+        raise InputError("Expected an active task under the named assignee.")
+    link.update(created=time.time(), started=row.get("started_at"))
+    cancel(db, args.thread)
+    db.execute(
+        """INSERT OR REPLACE INTO links VALUES
+      (:thread,:tag,:issue,:owner,:db,:audit,:created,:started,:dev,:ino)""",
+        link,
+    )
+    temp = LINKS / (tag + ".tmp")
+    temp.write_text(tag + "\n")
+    temp.replace(LINKS / args.thread)
+    return dict(issue=args.issue, agent_id=tag, updated=False)
+
+
+def cancel(db, thread):
+    db.execute(
+        """UPDATE reports SET state='cancelled' WHERE state IN ('pending','sending')
+        AND tag IN (SELECT tag FROM links WHERE thread=?)""",
+        (thread,),
+    )
+
+
+def epoch(value):
+    if not isinstance(value, str):
+        raise InputError("Missing timestamp.")
+    moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        raise InputError("Missing time zone.")
+    return moment.timestamp()
+
+
+def evidence(link, trace):
+    if not TRACE.fullmatch(trace):
+        raise InputError("Expected a Tool Guard trace ID.")
+    path = Path(link["audit"])
+    before = path.stat()
+    if not stat.S_ISREG(before.st_mode):
+        raise InputError("Expected a regular audit file.")
+    with path.open("rb") as stream:
+        data = read_record(stream, trace)
+    if (
+        data.get("agent_id") != link["tag"]
+        or classify(data) != "denied"
+        or data.get("action_taken") != "denied"
+    ):
+        raise InputError("Expected an applied denial from the linked task.")
+    event = epoch(data.get("timestamp"))
+    if event < link["created"] or not 0 <= time.time() - event <= TTL:
+        raise InputError("Stale or future decision.")
+    # Verify the same audit file we read. Concurrent append or rotation requires retry.
+    report = run([TG, "verify", "-file", str(path)], ROOT, 15)
+    after = path.stat()
+    if (
+        not isinstance(report, dict)
+        or report.get("intact") is not True
+        or not os.path.samestat(before, after)
+        or before.st_mtime_ns != after.st_mtime_ns
+        or before.st_size != after.st_size
+    ):
+        raise InputError("Audit changed or failed verification.")
+    return event
+
+
+def deliver(db, report):
+    trace = report["trace"]
+
+    def finish(status):
+        db.execute("UPDATE reports SET state=? WHERE trace=?", (status, trace))
+        return status
+
+    link = db.execute("SELECT * FROM links WHERE tag=?", (report["tag"],)).fetchone()
+    # The freshness limit applies at confirmation. An offline login may be much
+    # later, so revalidate the actual task before delivering a confirmed report.
+    if not link or report["event"] > time.time():
+        return finish("expired")
+    marker = NOTE.format(trace)
+    try:
+        row = show(link)
+        if marker in row.get("notes", ""):
+            return finish("applied")
+        # A process crash or lost acknowledgement can leave a committed write.
+        # Never repeat an attempted update without resolving its outcome.
+        if report["state"] == "sending":
+            return finish("unknown")
+        if (
+            not active(row, link)
+            or row.get("started_at") != link["started"]
+            or epoch(row.get("updated_at")) > report["event"]
+        ):
+            return finish("conflict")
+    except Unavailable:
+        return report["state"]
+    except (InputError, ValueError, TypeError):
+        return finish("conflict")
+    finish("sending")
+    try:
+        beads(
+            link,
+            "update",
+            link["issue"],
+            "--if-status=in_progress",
+            "--if-assignee=" + link["owner"],
+            "--status=blocked",
+            "--append-notes",
+            marker,
+        )
+    except (Unavailable, InputError):
+        pass
+    try:
+        row = show(link)
+    except (Unavailable, InputError):
+        return "sending"
+    if marker in row.get("notes", ""):
+        return finish("applied")
+    return finish("conflict" if not active(row, link) else "unknown")
+
+
+def recent_denials(link):
+    # A short, local preview only. Confirmation verifies the complete audit chain.
+    path = Path(link["audit"])
+    candidates = []
+    try:
+        size = path.stat()
+        if not stat.S_ISREG(size.st_mode):
+            return None
+        with path.open("rb") as stream:
+            offset = max(0, size.st_size - MAX_RECORD)
+            stream.seek(offset)
+            if offset:
+                stream.readline(MAX_RECORD)
+            for line in stream.read(MAX_RECORD).splitlines():
+                try:
+                    data = json.loads(line, object_pairs_hook=unique)
+                    if (
+                        isinstance(data, dict)
+                        and data.get("agent_id") == link["tag"]
+                        and TRACE.fullmatch(data.get("trace_id", ""))
+                        and data.get("action_taken") == "denied"
+                        and classify(data) == "denied"
+                    ):
+                        when = epoch(data.get("timestamp"))
+                        if when >= link["created"] and 0 <= time.time() - when <= TTL:
+                            candidates.append(data["trace_id"])
+                except (
+                    InputError,
+                    TypeError,
+                    ValueError,
+                    AttributeError,
+                    RecursionError,
+                    OverflowError,
+                ):
+                    continue
+    except OSError:
+        return None
+    return candidates[-10:]
+
+
+def process(db, args):
+    if args.command == "flush":
+        pending = db.execute(
+            "SELECT rowid,* FROM reports WHERE state IN ('pending','sending') ORDER BY rowid LIMIT 8"
+        ).fetchall()
+        # Rotate the batch first so one offline database cannot starve the others.
+        for row in pending:
+            db.execute(
+                "UPDATE reports SET rowid=(SELECT max(rowid)+1 FROM reports) WHERE rowid=?",
+                (row["rowid"],),
+            )
+        return {"results": [deliver(db, r) for r in pending]}
+    if not args.thread or not re.fullmatch(
+        r"[a-zA-Z0-9][a-zA-Z0-9._:-]{0,179}", args.thread
+    ):
+        raise InputError("Provide --thread or use a thread with T3CODE_THREAD_ID.")
+    if args.command == "bind":
+        return bind(db, args)
+    link = db.execute("SELECT * FROM links WHERE thread=?", (args.thread,)).fetchone()
+    if args.command == "unbind":
+        cancel(db, args.thread)
+        (LINKS / args.thread).unlink(missing_ok=True)
+        db.execute("DELETE FROM links WHERE thread=?", (args.thread,))
+        return {"linked": False}
+    if args.command == "status":
+        if not link:
+            return {"linked": False}
+        reports = db.execute(
+            "SELECT trace,state FROM reports WHERE tag=? ORDER BY event DESC LIMIT 10",
+            (link["tag"],),
+        )
+        return dict(
+            linked=True,
+            issue=link["issue"],
+            reports=[dict(r) for r in reports],
+            recent_denials=recent_denials(link),
+        )
+    if not link or link["issue"] != args.issue:
+        raise InputError("Task does not match the current thread binding.")
+    existing = db.execute(
+        "SELECT * FROM reports WHERE trace=?", (args.trace_id,)
+    ).fetchone()
+    if existing:
+        if existing["tag"] != link["tag"]:
+            raise InputError("Trace already used for another binding.")
+        return dict(
+            issue=args.issue,
+            trace=args.trace_id,
+            state=existing["state"],
+            updated=False,
+        )
+    event = evidence(link, args.trace_id)
+    # Create the wake marker before committing. A crash can only cause an empty flush.
+    PENDING.touch(mode=0o600)
+    db.execute(
+        "INSERT INTO reports VALUES (?,?,?,'pending')",
+        (args.trace_id, link["tag"], event),
+    )
+    report = db.execute(
+        "SELECT * FROM reports WHERE trace=?", (args.trace_id,)
+    ).fetchone()
+    result = deliver(db, report)
+    return dict(
+        issue=args.issue, trace=args.trace_id, state=result, updated=result == "applied"
+    )
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=(
+            "Bind a claimed task before running guarded actions. Use status to find recent "
+            "denials. Run block only if a denial stopped work. A pending report is retried "
+            "at login and every two minutes. Unbind cancels outstanding retries."
+        ),
+    )
+    subs = parser.add_subparsers(required=True, dest="command")
+    inspect = subs.add_parser(
+        "inspect",
+        help="Classify one hook response or audit record from stdin without changing Beads.",
+    )
+    inspect.add_argument("--trace-id")
+    register = subs.add_parser(
+        "bind", help="Link a thread to a claimed task before the guarded call."
+    )
+    register.add_argument("issue")
+    register.add_argument(
+        "--db", required=True, type=Path, help="Path to the Beads database."
+    )
+    register.add_argument("--assignee", required=True)
+    register.add_argument(
+        "--audit",
+        required=True,
+        type=Path,
+        help="Tool Guard decisions.jsonl for this environment.",
+    )
+    block = subs.add_parser(
+        "block",
+        help="Confirm a specific denial stopped work. Only linked audit records under one hour old qualify.",
+    )
+    block.add_argument("issue")
+    block.add_argument("--trace-id", required=True)
+    status = subs.add_parser(
+        "status", help="Show the linked task and the last ten reports."
+    )
+    unbind = subs.add_parser(
+        "unbind", help="Unlink a task and cancel its outstanding retries."
+    )
+    for command in (register, block, status, unbind):
+        command.add_argument("--thread", default=os.environ.get("T3CODE_THREAD_ID"))
+    subs.add_parser(
+        "flush", help="Retry confirmed reports and reconcile interrupted updates."
+    )
+    args = parser.parse_args()
+    try:
+        if args.command == "inspect":
+            if sys.stdin.isatty():
+                parser.error("Supply a Tool Guard record on stdin.")
+            result = dict(
+                outcome=classify(read_record(sys.stdin.buffer, args.trace_id)),
+                updated=False,
+            )
+        elif args.command == "flush" and not (ROOT / "state.sqlite").exists():
+            result = {"results": []}
+        else:
+            with state() as db:
+                result = process(db, args)
+        print(json.dumps(result))
+        if result.get("state") in ("pending", "sending"):
+            return 75
+        if result.get("state") in ("unknown", "conflict", "expired"):
+            return 3
+    except InputError as e:
+        parser.error(str(e))
+    except (ValueError, TypeError, RecursionError, AttributeError, OverflowError):
+        parser.error("Malformed Tool Guard or Beads record.")
+    except Unavailable as e:
+        print(str(e), file=sys.stderr)
+        return 75
+    except (OSError, sqlite3.Error):
+        print(
+            "Local storage unavailable. Check the audit, database and state paths.",
+            file=sys.stderr,
+        )
+        return 75
+
+
+if __name__ == "__main__":
+    sys.exit(main())

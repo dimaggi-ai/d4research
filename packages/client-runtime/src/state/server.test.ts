@@ -1,5 +1,7 @@
 import {
   EnvironmentId,
+  ThreadId,
+  ProjectId,
   ProviderInstanceId,
   UsageDay,
   type ServerConfig,
@@ -16,11 +18,12 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { RpcClientError } from "effect/rpc";
 import * as Socket from "effect/socket/Socket";
 
 import {
+  createAgentIdentityAtom,
   diagnosticsHistorySinceTimestamp,
   hydrateUsageSummary,
   isLegacyUpdateHandoffLoss,
@@ -56,6 +59,39 @@ const snapshotEvent = (config: ServerConfig): ServerConfigStreamEvent => ({
 });
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
+
+it("detaches the legacy identity query when the server starts publishing, including a cleared chat", () => {
+  const registry = AtomRegistry.make();
+  const first = { threadId: ThreadId.make("first"), projectId: ProjectId.make("nia") };
+  const second = { ...first, threadId: ThreadId.make("second") };
+  const config = Atom.make<ServerConfig | null>({ ...CONFIG, d4AgentIdentity: null });
+  const response = Atom.make(AsyncResult.success(first));
+  let reads = 0;
+  const identity = createAgentIdentityAtom(
+    config,
+    Atom.make((get) => {
+      reads++;
+      return get(response);
+    }),
+  );
+  registry.mount(identity);
+  const read = () => Option.getOrThrow(AsyncResult.value(registry.get(identity)));
+  try {
+    expect(read()).toBeNull();
+    expect(reads).toBe(0);
+    registry.set(config, CONFIG);
+    expect(read()).toBe(first);
+    registry.set(config, { ...CONFIG, d4AgentIdentity: second });
+    expect(read()).toBe(second);
+    registry.set(config, { ...CONFIG, d4AgentIdentity: null });
+    registry.set(response, AsyncResult.success(second));
+    expect(read()).toBeNull();
+    registry.set(config, CONFIG);
+    expect(read()).toBe(second);
+  } finally {
+    registry.dispose();
+  }
+});
 
 describe("update restart reconnect nudges", () => {
   it.effect("retries a desktop commit that was lost before delivery", () =>

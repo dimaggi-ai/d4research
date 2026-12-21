@@ -70,7 +70,7 @@ import {
   useEnvironmentServerConfig,
   useProjects,
   useThreadShells,
-  useThreadShell,
+  useQuietThreadShell,
 } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { ThreadSelectionParamsContext } from "../../state/use-thread-selection";
@@ -161,7 +161,7 @@ export function D4AgentRoute({
   const identity = useEnvironmentQuery(
     environmentId === null ? null : serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
   );
-  const shell = useThreadShell(
+  const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
   const isAgentProject =
@@ -203,11 +203,7 @@ export function D4AgentRoute({
   }
   const isAgentRoute =
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
-  if (
-    (environmentId !== null && identity.isPending && identity.data === null) ||
-    (isAgentProject && !state) ||
-    (resolveArchivedRoute && !state && query.error === null)
-  )
+  if ((isAgentProject && !state) || (resolveArchivedRoute && !state && query.error === null))
     return (
       <View className="flex-1 justify-center bg-screen p-4">
         <Text className="text-sm text-foreground-muted">Loading Nia…</Text>
@@ -254,7 +250,7 @@ function NiaThreadRoute({
   const detail = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(detail.data);
   const thread = projection?.thread;
-  const shell = useThreadShell({ environmentId, threadId });
+  const shell = useQuietThreadShell({ environmentId, threadId });
   const notice = threadId === state.threadId ? latestNiaNotice(state) : null;
   const unreadNotice =
     notice && Date.parse(notice) > (Date.parse(shell?.lastVisitedAt ?? "") || 0) ? notice : null;

@@ -18,6 +18,7 @@ import { EnvironmentThemeColor, EnvironmentThemeId } from "./environmentTheme.ts
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AcpRegistryUrlAuthAction } from "./acpRegistry.ts";
+import { D4AgentIdentity } from "./d4Agent.ts";
 import {
   type EnvironmentMachineKind,
   ExecutionEnvironmentDescriptor,
@@ -1210,6 +1211,8 @@ export const ServerConfig = Schema.Struct({
   usageLimitSources: Schema.optional(UsageLimitSourceSnapshots),
   /** Stream-only and opt-in, like `usageLimitSources`; absent while there is none. */
   hostPressure: Schema.optional(HostPressure),
+  /** Undefined until a subscribed server sends the current identity. Null means no chat. */
+  d4AgentIdentity: Schema.optional(D4AgentIdentity),
 });
 export type ServerConfig = typeof ServerConfig.Type;
 
@@ -1450,6 +1453,11 @@ export type ServerConfigStreamCheckStampsUpdatedEvent =
   typeof ServerConfigStreamCheckStampsUpdatedEvent.Type;
 
 export const ServerConfigStreamEvent = Schema.Union([
+  Schema.Struct({
+    version: Schema.Literal(1),
+    type: Schema.Literal("d4AgentIdentityUpdated"),
+    payload: Schema.Struct({ identity: D4AgentIdentity }),
+  }),
   ServerConfigStreamSnapshotEvent,
   ServerConfigStreamCompactSnapshotEvent,
   ServerConfigStreamKeybindingsUpdatedEvent,

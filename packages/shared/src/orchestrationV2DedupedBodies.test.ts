@@ -174,9 +174,12 @@ describe("deduped snapshot bodies", () => {
     const compact = omitLocalVisibleTurnItems(dedupeSnapshotBodies(projection));
 
     expect(compact?.turnItems).toEqual([]);
-    expect(
-      boundedSnapshotProjection({ projection: compact!, turnItemsOmitLocalVisible: true }),
-    ).toEqual(projection);
+    const restored = boundedSnapshotProjection({
+      projection: compact!,
+      turnItemsOmitLocalVisible: true,
+    });
+    expect(restored).toEqual(projection);
+    expect(omitLocalVisibleTurnItems(restored)?.turnItems).toEqual([]);
   });
   it("restores a compacted preview from a marked record while preserving omission markers", () => {
     const dedupedItem = {

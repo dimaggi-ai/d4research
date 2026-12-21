@@ -395,6 +395,23 @@ describe("d4 Agent policies", () => {
       ),
     );
     assert.isFalse(isAllowedAgentMcpRequest({ method: "tools/call" }, true));
+    const userCall = (name: string, action?: string) =>
+      isAllowedAgentMcpRequest(
+        { method: "tools/call", params: { name, arguments: { action } } },
+        true,
+      );
+    for (const name of ["t3_thread_send", "t3_peer_thread_send", "t3_thread_send_attachments"])
+      assert.isFalse(userCall(name), name);
+    for (const name of ["t3_pending_request", "t3_queue"]) {
+      assert.isTrue(userCall(name, "read"));
+      assert.isTrue(userCall(name, "list"));
+      assert.isFalse(userCall(name));
+    }
+    assert.isFalse(userCall("t3_pending_request", "respond"));
+    assert.isFalse(userCall("t3_queue", "edit"));
+    assert.isFalse(userCall("t3_queue", "promote_to_steer"));
+    assert.isTrue(userCall("d4_agent_action"));
+    assert.isTrue(userCall("t3_thread_read"));
   });
   it("skill reads require a name rather than a path parameter", () => {
     const decode = Schema.decodeUnknownExit(

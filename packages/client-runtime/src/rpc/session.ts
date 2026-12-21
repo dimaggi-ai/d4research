@@ -346,8 +346,12 @@ function serverConfigReplayEvents(
     type: "snapshot" as const,
     config: withoutEnvironmentThemes(state.projection.config),
   };
+  const identity = state.projection.config.d4AgentIdentity;
   return [
     snapshot,
+    ...(identity === undefined
+      ? []
+      : [{ version: 1 as const, type: "d4AgentIdentityUpdated" as const, payload: { identity } }]),
     ...(state.themesEvent === undefined ? [] : [state.themesEvent]),
     ...(state.sourcesEvent === undefined ? [] : [state.sourcesEvent]),
     ...(state.pressureEvent === undefined ? [] : [state.pressureEvent]),
@@ -444,6 +448,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
     ...(input.sparseSettings === true && input.settingsDefaultsDigest === undefined
       ? { settingsDefaultsDigest: SERVER_SETTINGS_DEFAULTS_DIGEST }
       : {}),
+    d4AgentIdentity: true,
   });
   const normalizedSubscriptionInput = (input: ServerConfigSubscriptionInput) =>
     withWireSubscriptionDefaults(withSessionConfigDefaults(input));

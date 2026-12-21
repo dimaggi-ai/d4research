@@ -1,4 +1,5 @@
 import { ProviderThreadId, ProviderSessionId } from "@d4research/contracts";
+import * as markdownLinks from "@d4research/shared/markdownLinks";
 import { ensureInlineContextReferences } from "../lib/composerContextReferences";
 import { rewindToMessage } from "./chat/chatViewSend";
 import * as session from "../state/session";
@@ -308,13 +309,31 @@ describe("resolveThreadMetadataUpdateForNextTurn", () => {
 });
 
 it("only plays explicitly linked audio files still present in the checkpoint history", () => {
+  using extract = vi.spyOn(markdownLinks, "extractMarkdownLinkHrefs");
   const messages = [{ role: "assistant" as const, text: "[listen](/workspace/mix.WAV)" }];
   const file = { path: "mix.WAV", kind: "modified" as const, additions: 1, deletions: 0 };
   const added = { files: [file, { ...file, path: "other.mp3" }] };
   expect(
-    collectAudioArtifactPaths([{ files: [{ ...file, path: "file.ts" }] }], messages, "/workspace"),
+    collectAudioArtifactPaths(
+      [{ files: [{ ...file, path: "file.ts" }] }],
+      [
+        {
+          role: "assistant",
+          get text(): string {
+            throw new Error("Scanned message text without an audio candidate");
+          },
+        },
+      ],
+      "/workspace",
+    ),
   ).toEqual([]);
   expect(collectAudioArtifactPaths([added], messages, "/workspace")).toEqual(["mix.WAV"]);
+  expect(collectAudioArtifactPaths([added], messages, "/workspace")).toEqual(["mix.WAV"]);
+  expect(extract).toHaveBeenCalledOnce();
+  expect(collectAudioArtifactPaths([added], messages, "/other")).toEqual([]);
+  messages[0]!.text = "[second](/workspace/other.mp3)";
+  expect(collectAudioArtifactPaths([added], messages, "/workspace")).toEqual(["other.mp3"]);
+  messages[0]!.text = "[listen](/workspace/mix.WAV)";
   expect(
     collectAudioArtifactPaths(
       [added, { files: [{ ...file, kind: "deleted" }] }],

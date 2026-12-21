@@ -24,7 +24,7 @@ import {
 import { Atom } from "effect/reactivity";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
-import { useProject, useThreadShell } from "./entities";
+import { useProject, useQuietThreadShell } from "./entities";
 import { environmentThreadDetails } from "./threads";
 import {
   resolvePendingThreadCreation,
@@ -147,7 +147,7 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
     setLastRouteThreadRef(routeThreadRef);
   }
   const selectedThreadRef = routeThreadRef ?? lastRouteThreadRef;
-  const selectedThreadShell = useThreadShell(selectedThreadRef);
+  const selectedThreadShell = useQuietThreadShell(selectedThreadRef);
   const selectedThreadKey =
     selectedThreadRef === null
       ? null

@@ -7,6 +7,7 @@ import {
   withI18nMessage,
 } from "../errors/translatable.ts";
 import {
+  type D4AgentIdentity,
   type DesktopUpdateChannel,
   type EnvironmentId,
   type ProjectId,
@@ -1023,6 +1024,21 @@ export async function writeAgentMcpServerOff<A>(
  * The config subscription's options come from `EnvironmentServers.layer`, which takes the
  * session's own options so only one config subscription opens per environment.
  */
+export function createAgentIdentityAtom<E>(
+  config: Atom.Atom<ServerConfig | null>,
+  fallback: Atom.Atom<AsyncResult.AsyncResult<D4AgentIdentity, E>>,
+) {
+  const current = Atom.map(config, (value) => value?.d4AgentIdentity);
+  return Atom.readable(
+    (get) => {
+      const identity = get(current);
+      // A pushed null means no active chat. Never let an older RPC revive a closed session.
+      return identity === undefined ? get(fallback) : AsyncResult.success(identity);
+    },
+    (refresh) => refresh(fallback),
+  );
+}
+
 export function createServerEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<
     | EnvironmentRegistry.EnvironmentRegistry
@@ -1476,12 +1492,20 @@ export function createServerEnvironmentAtoms<R, E>(
       );
     }),
   });
-  const d4AgentIdentity = createEnvironmentRpcQueryAtomFamily(runtime, {
+  const identityQuery = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:server:d4-agent-identity",
     tag: WS_METHODS.d4AgentGetIdentity,
     staleTimeMs: 30_000,
     refreshTrigger: ({ environmentId }) => settingsValueAtom(environmentId),
   });
+  const identityByEnvironment = Atom.family((environmentId: EnvironmentId) =>
+    createAgentIdentityAtom(
+      configValueAtom(environmentId),
+      identityQuery({ environmentId, input: {} }),
+    ),
+  );
+  const d4AgentIdentity = (target: Parameters<typeof identityQuery>[0]) =>
+    identityByEnvironment(target.environmentId);
   const d4AgentState = createEnvironmentQueryAtomFamily(runtime, {
     label: "environment-data:server:d4-agent-state",
     execute: Effect.fn("clientRuntime.server.d4AgentState")(function* () {

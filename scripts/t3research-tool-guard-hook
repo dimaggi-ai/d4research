@@ -157,6 +157,14 @@ agent_id="t3research-local"
 if [ -n "$escalate_as_deny" ] || [ "$dialect" = "antigravity" ]; then
   agent_id="t3research-local-no-dialog"
 fi
+# Only explicitly linked threads carry a task tag. Never start Beads on the hook path.
+if [[ -n ${HOME:-} && ${T3CODE_THREAD_ID:-} =~ ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,179}$ ]]; then
+  binding="$HOME/.local/state/tg-beads/links/$T3CODE_THREAD_ID"
+  if [[ -f $binding && ! -L $binding ]] && IFS= read -r tag 2>/dev/null < "$binding" &&
+    [[ $tag =~ ^t3research-local-beads-[a-f0-9]{32}$ ]]; then
+    agent_id="$tag"
+  fi
+fi
 # Probe Core flags once (reading /dev/null so tool-call stdin stays untouched). Unknown flags
 # make Core fail closed, so optional capabilities are gated on `hook -h`.
 probe_seconds="$core_seconds"

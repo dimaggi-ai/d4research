@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for confirmed Tool Guard reports at login and every two minutes
+
+[Timer]
+OnStartupSec=15s
+OnCalendar=*-*-* *:0/2:00
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

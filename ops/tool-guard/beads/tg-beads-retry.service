@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry confirmed Tool Guard reports for Beads
+ConditionPathExists=%h/.local/state/tg-beads/pending
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/tg-beads flush
+TimeoutStartSec=135s
+NoNewPrivileges=yes
+UMask=0077
+RestrictAddressFamilies=AF_UNIX

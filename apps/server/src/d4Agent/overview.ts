@@ -8,8 +8,10 @@ import { sha256Hex } from "@d4research/shared/hash";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { heartbeatWindowOpen, isQuietHour } from "./policy.ts";
+import { MailInvitation } from "./mailInvitation.ts";
 
 export const OverviewItem = Schema.Struct({
+  invitation: Schema.optionalKey(MailInvitation),
   context: D4BrainContext,
   source: Schema.String,
   key: Schema.String,
@@ -36,7 +38,7 @@ export const OverviewItem = Schema.Struct({
 export type OverviewItem = typeof OverviewItem.Type;
 export type OverviewInput = Pick<
   OverviewItem,
-  "key" | "severity" | "title" | "body" | "recommendation" | "ref" | "expiresAt"
+  "key" | "severity" | "title" | "body" | "recommendation" | "ref" | "expiresAt" | "invitation"
 > & {
   readonly observedAt?: number;
   /**
@@ -105,8 +107,9 @@ const overviewFeed = (source: string) =>
   source.startsWith("intel") ||
   source.startsWith("evolution-") ||
   source.startsWith("brain-evolution-");
-export const overviewRoutine = (item: Pick<OverviewItem, "source" | "severity">) =>
-  item.severity === "info" || (item.severity === "attention" && overviewFeed(item.source));
+export const overviewRoutine = (item: Pick<OverviewItem, "source" | "severity" | "invitation">) =>
+  item.invitation === undefined &&
+  (item.severity === "info" || (item.severity === "attention" && overviewFeed(item.source)));
 export const cleanOverviewText = (text: string, limit = 200) =>
   text
     .replace(/[\p{Cc}\p{Cf}]/gu, " ")
@@ -235,7 +238,15 @@ export function ingestOverview(
         // Known members leaving or returning keep the item as delivered as it was.
         const settled =
           members !== undefined && !unheard && existing?.deliveredRevision === existing?.revision;
-        const changed = existing?.revision !== revision || (existing !== undefined && joined);
+        // Older servers silently marked routine mail delivered. Retry only open invitations
+        // when the typed notice first arrives, even if its rendered deadline also changed.
+        const upgraded =
+          snapshot.source === "mail" &&
+          input.invitation !== undefined &&
+          existing !== undefined &&
+          existing.invitation === undefined;
+        const changed =
+          (existing?.revision !== revision && !upgraded) || (existing !== undefined && joined);
         const seen = existing === undefined ? renamedFrom(input.key, revision) : undefined;
         if (seen !== undefined)
           return {
@@ -262,12 +273,13 @@ export function ingestOverview(
           firstSeenAt: existing?.firstSeenAt ?? now,
           lastSeenAt: now,
           revisedAt: changed ? (observedAt ?? now) : (existing.revisedAt ?? existing.firstSeenAt),
-          deliveredRevision: joined
-            ? null
-            : settled && existing !== undefined
-              ? revision
-              : (existing?.deliveredRevision ?? null),
-          deliveredAt: existing?.deliveredAt ?? null,
+          deliveredRevision:
+            joined || upgraded
+              ? null
+              : settled && existing !== undefined
+                ? revision
+                : (existing?.deliveredRevision ?? null),
+          deliveredAt: upgraded ? null : (existing?.deliveredAt ?? null),
           status: changed ? ("open" as const) : existing.status,
           snoozedUntil: changed ? null : existing.snoozedUntil,
           resolvedAt: null,
@@ -287,7 +299,9 @@ export function ingestOverview(
   );
   const silent = new Set(first.slice(5).map(overviewIdentity));
   return next.map((item) =>
-    silent.has(overviewIdentity(item)) ? markOverviewDelivered(item, now) : item,
+    silent.has(overviewIdentity(item)) && !(item.source === "mail" && item.invitation)
+      ? markOverviewDelivered(item, now)
+      : item,
   );
 }
 // Global is the single overview chat: it carries every context's items, while a work context
@@ -313,6 +327,10 @@ export const pendingOverview = (
         item.status !== "acknowledged" &&
         (item.status !== "snoozed" || (item.snoozedUntil !== null && item.snoozedUntil <= now)) &&
         (item.expiresAt === undefined || Date.parse(item.expiresAt) > now) &&
+        (item.invitation?.deadline == null ||
+          (item.invitation.deadline.length === 10
+            ? Date.parse(`${item.invitation.deadline}T23:59:59.999`) >= now
+            : Date.parse(item.invitation.deadline) > now)) &&
         item.deliveredRevision !== item.revision,
     ),
   );

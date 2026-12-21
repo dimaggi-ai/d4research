@@ -50,6 +50,7 @@
     "test": "vp run -r test",
     "test:cached": "node scripts/test-cached.ts",
     "test:d4-features": "node scripts/d4-feature-suite.ts",
+    "test:guard-inbox": "node scripts/test-guard-inbox.mjs",
     "test:qa-bot": "node apps/web/e2e/qa-bot.mjs",
     "test:ui-regressions": "node apps/web/e2e/ui-regressions.e2e.mjs",
     "test:ui-regression-guards": "node apps/web/e2e/ui-regression-guards.e2e.mjs",
@@ -71,14 +72,9 @@
     "release:smoke": "node scripts/release-smoke.ts",
     "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist apps/*/dist-electron packages/*/dist .vite-plus apps/*/.vite-plus packages/*/.vite-plus",
     "sync:repos": "node scripts/sync-reference-repos.ts",
-    "icons:export:android": "node scripts/export-android-icons.ts",
     "test:perf:v2-wire": "vp test run apps/server/src/orchestration-v2/WireProjection.test.ts apps/server/src/orchestration-v2/threadHistoryPaging.test.ts apps/server/src/orchestration-v2/ThreadStream.test.ts apps/server/src/orchestration-v2/ThreadTransportPerformance.test.ts apps/server/src/orchestration-v2/ShellStream.test.ts apps/server/src/orchestration-v2/CommandPolicy.test.ts apps/server/src/orchestration-v2/runtimeLayer.test.ts apps/server/src/ws.test.ts packages/contracts/src/orchestrationV2.test.ts packages/client-runtime/src/operations/commands.test.ts packages/client-runtime/src/operations/commands.performance.test.ts packages/client-runtime/src/state/boundedThreadSnapshotHttp.test.ts packages/client-runtime/src/state/threadHistoryController.test.ts packages/client-runtime/src/state/threadHistoryMerge.test.ts packages/client-runtime/src/state/threads-sync.test.ts packages/client-runtime/src/state/shellReducer.test.ts",
-    "check:changed": "node scripts/check-changed.ts",
     "report:renders": "node scripts/render-metrics.ts",
     "mobile:install": "node scripts/mobile-native-client.ts ensure",
-    "mobile:behavior": "node scripts/mobile-behavior.ts",
-    "mobile:e2e": "node scripts/mobile-e2e.ts",
-    "test:cached": "node scripts/test-cached.ts",
     "test:storm-gate:integration": "node scripts/storm-gate-smoke.ts"
   },
   "devDependencies": {

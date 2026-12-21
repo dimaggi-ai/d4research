@@ -1,7 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
 import { type ModelSelection, ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
 
-import { resolveProviderCatalog, type ModelManifestData } from "./ModelManifest.ts";
+import {
+  BUNDLED_MODEL_MANIFEST,
+  resolveProviderCatalog,
+  type ModelManifestData,
+} from "./ModelManifest.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   type ClaudeModelCatalog,
@@ -172,6 +176,12 @@ describe("Claude model catalog", () => {
   });
 
   it("resolves aliases and declarative adapter mappings", () => {
+    for (const family of ["opus", "sonnet", "haiku"]) {
+      const current = BUNDLED_MODEL_MANIFEST.currentModels.claudeAgent?.find((slug) =>
+        slug.startsWith(`claude-${family}-`),
+      );
+      assert.strictEqual(resolveClaudeModelSlug(BUNDLED_CLAUDE_MODEL_CATALOG, family), current);
+    }
     const base = manifest();
     const input: ModelManifestData = {
       ...base,

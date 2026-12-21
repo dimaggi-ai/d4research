@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
 import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts";
-import * as DateTime from "effect/DateTime";
 import {
   ingestOverview,
   markOverviewDelivered,
@@ -23,14 +22,6 @@ import {
   type OverviewItem,
   type OverviewSnapshot,
 } from "./overview.ts";
-
-const localTime = (parts: Partial<DateTime.DateTime.Parts>) =>
-  DateTime.toEpochMillis(
-    DateTime.makeZonedUnsafe(parts, {
-      timeZone: DateTime.zoneMakeLocal(),
-      adjustForTimeZone: true,
-    }),
-  );
 
 const now = Date.parse("2026-10-26T19:00:00Z");
 const day = 86_400_000;
@@ -445,15 +436,9 @@ describe("overview ingestion and delivery", () => {
     const dated = initial([
       input("dated", { invitation: { service: "Email", deadline: "2026-10-26" } }),
     ]);
-    assert.lengthOf(
-      pendingOverview(
-        dated,
-        "Global",
-        localTime({ year: 2026, month: 10, day: 26, hour: 23, minute: 59 }),
-      ),
-      1,
-    );
-    assert.isEmpty(pendingOverview(dated, "Global", localTime({ year: 2026, month: 10, day: 27 })));
+    const midnight = Date.parse("2026-10-27T00:00:00");
+    assert.lengthOf(pendingOverview(dated, "Global", midnight - 1), 1);
+    assert.isEmpty(pendingOverview(dated, "Global", midnight));
   });
 });
 

@@ -13320,6 +13320,12 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           : undefined,
         "On branch main\nwarning: dirty",
       );
+      assert.isTrue(
+        bash?.type === "turn_item.updated" &&
+          bash.turnItem.type === "command_execution" &&
+          bash.turnItem.providerSucceeded &&
+          bash.turnItem.commandCwd === "/workspace",
+      );
     }).pipe(
       Effect.provide(
         Layer.mergeAll(

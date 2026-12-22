@@ -56,6 +56,7 @@
         "qa-*.{ts,mjs}",
         "record-claude-fixture.ts",
         "evaluate-agent-monitor.ts",
+        "nano-watch-smoke.mjs",
       ],
       "ignoreDependencies": ["esbuild"],
       // The `t3` npm package's files: copied into the package, never imported.

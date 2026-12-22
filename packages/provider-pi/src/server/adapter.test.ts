@@ -2658,6 +2658,64 @@ describe("PiAdapterV2", () => {
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  // Result details as recorded from oh-my-pi RPC mode, which omits exitCode on success.
+  it.effect("reports oh-my-pi shell status only when the final trace proves it", () =>
+    Effect.gen(function* () {
+      const fake = yield* makeFakePi;
+      const { runtime, takeEvent } = yield* openRuntime(fake);
+      const providerThread = yield* runtime.ensureThread({
+        threadId: THREAD_ID,
+        modelSelection: modelSelection("default"),
+        runtimePolicy,
+      });
+      yield* startTurn(runtime, providerThread);
+      yield* fake.takeRequest("prompt");
+      yield* fake.emit({ type: "agent_start" });
+      const command = "node --test ok.test.js";
+      const trace = { v: 1, seq: 13, status: 0, script: command };
+      const cases: ReadonlyArray<{
+        readonly args?: Record<string, unknown>;
+        readonly details: Record<string, unknown>;
+        readonly isError?: boolean;
+        readonly exitCode?: number;
+        readonly monitor?: boolean;
+      }> = [
+        { details: { trace }, exitCode: 0 },
+        { details: { exitCode: 1, trace: { ...trace, status: 1 } }, isError: true, exitCode: 1 },
+        { details: {} },
+        { details: { trace: { v: 1, seq: 13, script: command } } },
+        { details: { trace: { ...trace, script: "echo hi" } } },
+        { details: { trace: { ...trace, v: 2 } } },
+        { details: { trace, timedOut: true } },
+        { details: { trace, outputIncomplete: true } },
+        { details: { trace, async: { state: "running" } }, exitCode: 0, monitor: true },
+        { args: { async: true }, details: { trace }, exitCode: 0, monitor: true },
+      ];
+      for (const [
+        index,
+        { args, details, isError = false, exitCode, monitor },
+      ] of cases.entries()) {
+        yield* fake.emit({
+          type: "tool_execution_end",
+          toolCallId: `bash-${index}`,
+          toolName: "bash",
+          args: { command, cwd: "/repo", ...args },
+          result: { content: [{ type: "text", text: "tests 1" }], details },
+          isError,
+        });
+        const event = yield* takeEvent(
+          (event) =>
+            event.type === "turn_item.updated" && event.turnItem.type === "command_execution",
+        );
+        if (event.type !== "turn_item.updated" || event.turnItem.type !== "command_execution")
+          return yield* Effect.die("Expected a command item");
+        assert.equal(event.turnItem.exitCode, exitCode, `case ${index}`);
+        assert.equal(event.turnItem.monitor, monitor, `case ${index}`);
+        assert.equal(event.turnItem.commandCwd, "/repo");
+      }
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("nests tools called through another tool under their caller", () =>
     Effect.gen(function* () {
       const fake = yield* makeFakePi;

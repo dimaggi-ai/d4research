@@ -1,7 +1,17 @@
-import { ProjectId, ProviderInstanceId, type D4AgentAction } from "@d4research/contracts";
+import {
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+  type OrchestrationV2TurnItem,
+  type D4AgentAction,
+} from "@d4research/contracts";
 import { assert, describe, it } from "@effect/vitest";
+import * as DateTime from "effect/DateTime";
 
 import {
+  assessTask,
+  taskReview,
   composeStartPrompt,
   launchPreviewsMatch,
   parseTaskOutcome,
@@ -85,7 +95,15 @@ describe("start task modes", () => {
 
 describe("parseTaskOutcome", () => {
   it("reads the worker's final outcome line", () => {
-    assert.equal(parseTaskOutcome("Done.\nOutcome: completed\nTests: 12 passed"), "completed");
+    assert.equal(parseTaskOutcome("Tests: 12 passed\nOutcome: completed"), "completed");
+    assert.equal(parseTaskOutcome("0 tests failed\nOutcome: completed"), "completed");
+    assert.equal(
+      parseTaskOutcome(
+        "Previously tests failed. Fixed and reran, 40 passed.\n**Outcome:** completed",
+      ),
+      "completed",
+    );
+    assert.isNull(parseTaskOutcome("Example:\n```\nOutcome: failed\n```"));
     assert.equal(parseTaskOutcome("**Outcome:** blocked — no credentials"), "blocked");
     assert.equal(
       parseTaskOutcome("Outcome: failed\nretrying\nOutcome: needs-input"),
@@ -95,7 +113,113 @@ describe("parseTaskOutcome", () => {
 
   it("does not infer success when the worker gave no outcome", () => {
     assert.isNull(parseTaskOutcome("I fixed it."));
+    assert.isNull(parseTaskOutcome("Outcome: completed\nTests failed"));
+    assert.isNull(parseTaskOutcome("Tests failed.\nOutcome: completed"));
+    assert.isNull(parseTaskOutcome("Outcome: completed with errors"));
+    assert.isNull(parseTaskOutcome("Outcome: failed\nOutcome: completed"));
+    assert.isNull(parseTaskOutcome("Example:\n~~~text\nOutcome: completed"));
+    assert.isNull(parseTaskOutcome("Outcome: completed"));
     assert.isNull(parseTaskOutcome("The outcome was completed successfully."));
+  });
+});
+
+describe("task evidence", () => {
+  const threadId = ThreadId.make("task");
+  const runId = RunId.make("latest");
+  const proof = {
+    threadId,
+    runId,
+    ordinal: 2,
+    type: "command_execution",
+    input: "vp test",
+    commandCwd: "/repo",
+    nodeId: "tool",
+    startedAt: DateTime.makeUnsafe(0),
+    completedAt: DateTime.makeUnsafe(1),
+    exitCode: 0,
+    status: "completed",
+  };
+  const assess = (items: readonly unknown[], criteria: string | undefined) =>
+    assessTask(
+      criteria,
+      threadId,
+      runId,
+      items as readonly OrchestrationV2TurnItem[],
+      "completed",
+      DateTime.makeUnsafe(2),
+      { cwd: "/repo", nodes: new Set(["tool"]) },
+    );
+  it("matches the latest foreground check only in this thread and run after the last edit", () => {
+    assert.isTrue(
+      assess([{ ...proof, output: "✓ retries after 1 failed attempt" }], "Command: vp test")
+        .verified,
+    );
+    assert.isTrue(
+      assess([{ ...proof, exitCode: undefined, providerSucceeded: true }], "Command: vp test")
+        .verified,
+    );
+    assert.equal(
+      assess([{ ...proof, exitCode: undefined }], "Command: vp test").checks[0]?.status,
+      "manual",
+    );
+    for (const change of [{ input: "python edit.py" }, { type: "dynamic_tool" }])
+      assert.isFalse(
+        assess([proof, { ...proof, ordinal: 3, ...change }], "Command: vp test").verified,
+      );
+    for (const input of ["/usr/bin/bash -lc 'vp test'", '/bin/zsh -lc "vp test"']) {
+      assert.isTrue(
+        assess([{ ...proof, input, completionWake: "always" }], "Command: vp test").verified,
+      );
+    }
+    for (const change of [
+      { threadId: "sibling" },
+      { commandCwd: "/other" },
+      { nodeId: "old" },
+      { toolNonExecutionKind: "user-rejected" },
+      { runId: "earlier" },
+      { status: "running" },
+      { status: "failed" },
+      { exitCode: undefined },
+      { outputIndicatesFailure: true },
+      { output: "Tests failed" },
+      { monitor: true },
+      { completedAt: null },
+      { completedAt: DateTime.makeUnsafe(3), completionWake: "always" },
+      { input: "/bin/bash -lc 'vp test' || true" },
+      { input: "vp test || true" },
+    ])
+      assert.isFalse(assess([{ ...proof, ...change }], "Command: vp test").verified);
+    assert.isFalse(
+      assess([proof, { ...proof, type: "file_change", ordinal: 3 }], "Command: vp test").verified,
+    );
+    const edit = { ...proof, type: "file_change", ordinal: 1 };
+    assert.isFalse(assess([edit, proof], "Command: vp test").verified);
+    assert.isTrue(
+      assess([edit, { ...proof, startedAt: DateTime.makeUnsafe(1) }], "Command: vp test").verified,
+    );
+    assert.isFalse(assess([proof], "Command: vp test\nCommand: vp test").verified);
+    assert.isFalse(
+      assess([{ ...proof, ordinal: 3, exitCode: 1 }, proof], "Command: vp test").verified,
+    );
+    for (const criteria of [undefined, "", "Command: vp test\n".repeat(17), "Review the result"]) {
+      assert.isFalse(assess([proof], criteria).verified);
+    }
+  });
+  it("proposes only unresolved checks without copying output or replaying commands", () => {
+    const review = taskReview(
+      assess(
+        [proof, { ...proof, ordinal: 3, input: "build", exitCode: 1, output: "private" }],
+        "Command: vp test\nCommand: build\nCommand: lint\nInspect the layout",
+      ),
+    );
+    assert.deepEqual(review.unresolved, [
+      { criterion: 2, next: "repair-and-recheck" },
+      { criterion: 3, next: "collect-evidence" },
+      { criterion: 4, next: "human-review" },
+    ]);
+    assert.isFalse(review.verified);
+    assert.notInclude(JSON.stringify(review), "private");
+    assert.notInclude(JSON.stringify(review), "vp test");
   });
 });
 

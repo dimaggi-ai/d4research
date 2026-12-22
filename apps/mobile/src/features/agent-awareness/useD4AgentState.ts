@@ -71,6 +71,24 @@ export function useD4AgentState(
   return useRetainedWhilePaused(query, environmentId, enabled, !(focused && active));
 }
 
+export function useD4AgentIdentity(
+  environmentId: EnvironmentId | null,
+  enabled = true,
+  sidebarVisible = false,
+) {
+  // A split-view sidebar stays visible when navigation focus moves to the chat.
+  const focused = useIsFocused() || sidebarVisible;
+  const active = useAppActive();
+  const visible = enabled && focused && active && environmentId !== null;
+  const query = useEnvironmentQuery(
+    visible && environmentId !== null
+      ? serverEnvironment.d4AgentIdentity({ environmentId, input: {} })
+      : null,
+  );
+  useAgentRefresh(query.refresh, visible);
+  return useRetainedWhilePaused(query, environmentId, enabled, !(focused && active));
+}
+
 export function useD4AgentSystemHealth(environmentId: EnvironmentId) {
   const active = useAppActive();
   const query = useEnvironmentQuery(

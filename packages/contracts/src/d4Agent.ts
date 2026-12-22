@@ -5,6 +5,7 @@ import {
   NonNegativeInt,
   ProjectId,
   ScheduledTaskId,
+  RunId,
   ThreadId,
   RuntimeRequestId,
 } from "./baseSchemas.ts";
@@ -133,6 +134,11 @@ export const D4AgentSettings = Schema.Struct({
   agentThreadArchiveHours: Schema.NullOr(Schema.Literals([0, 24])).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
+  // What Nia does when a usage limit stops a thread: nothing, draft a card that continues it on
+  // another model, or continue it without asking.
+  limitFailover: Schema.Literals(["off", "suggest", "auto"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("suggest")),
+  ),
   // Base ref for a fresh worktree per Nia task, for projects whose root checkout lacks the code.
   projectWorktreeBaseRefs: Schema.Record(
     ProjectId,
@@ -205,6 +211,7 @@ export const DEFAULT_D4_AGENT_SETTINGS: D4AgentSettings = {
   sessionBudgetPercent: 60,
   contextWindowTokens: null,
   agentThreadArchiveHours: null,
+  limitFailover: "suggest",
   projectWorktreeBaseRefs: {},
   pipelineProjects: {},
   brainVaultPath: "",
@@ -298,6 +305,14 @@ export const D4AgentAction = Schema.Union([
     enabled: Schema.Boolean,
   }),
   Schema.Struct({ type: Schema.Literal("auto-archive"), threadId: ThreadId }),
+  // Continues a run that a usage limit stopped on another model. Only the server drafts it.
+  Schema.Struct({
+    type: Schema.Literal("continue-on"),
+    threadId: ThreadId,
+    runId: RunId,
+    modelSelection: ModelSelection,
+    text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000)),
+  }),
   Schema.Struct({
     type: Schema.Literal("pipeline"),
     projectId: ProjectId,
@@ -495,6 +510,7 @@ export const D4AgentActionSummary = Schema.Struct({
     "send",
     "interrupt",
     "resume",
+    "continue-on",
     "archive",
     "settle",
     "unsettle",
@@ -710,7 +726,12 @@ export const D4AgentEnsureThreadResult = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
 });
-export const D4AgentIdentity = Schema.NullOr(D4AgentEnsureThreadResult);
+export const D4AgentIdentity = Schema.NullOr(
+  Schema.Struct({
+    ...D4AgentEnsureThreadResult.fields,
+    latestNoticeAt: Schema.optionalKey(Schema.String),
+  }),
+);
 export type D4AgentIdentity = typeof D4AgentIdentity.Type;
 export const D4AgentSendInput = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(16000)),

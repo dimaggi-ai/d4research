@@ -1,11 +1,10 @@
 import { msg } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { m } from "~/i18n/messages";
-import type { ThreadStructure } from "@d4research/client-runtime/state/shell";
+import type { ThreadStructure } from "@d4research/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
-  type OrchestrationV2ThreadProjection,
   type ProviderApprovalDecision,
   type RuntimeRequestId,
   type ScopedThreadRef,
@@ -299,7 +298,7 @@ export function usePendingThreadRequests(input: {
   readonly activeThreadId: ThreadId | null;
   // The effect that prunes stale question drafts re-runs when this object changes.
   readonly activeThread: { readonly id: ThreadId } | undefined;
-  readonly serverProjection: OrchestrationV2ThreadProjection | null;
+  readonly serverProjection: ThreadStructure | null;
   readonly supportsQuestionAttachments: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly setComposerDraftPrompt: (target: ScopedThreadRef | DraftId, prompt: string) => void;

@@ -8317,6 +8317,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           readonly updatedAt: DateTime.Utc;
           readonly presentation: ClaudeToolPresentation | undefined;
           readonly toolNonExecutionKind?: string;
+          readonly providerSucceeded?: boolean;
         }) => {
           const completedAt = input.status === "running" ? null : input.updatedAt;
           const nodeId = idAllocator.derive.nodeFromProviderItem({
@@ -8427,6 +8428,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   ...itemBase,
                   type: "command_execution",
                   input: commandInputFromClaudeTool(input.toolName, input.toolInput),
+                  ...(input.context?.input.runtimePolicy.cwd
+                    ? { commandCwd: input.context.input.runtimePolicy.cwd }
+                    : {}),
+                  ...(input.providerSucceeded ? { providerSucceeded: true } : {}),
                   ...(outputText.length === 0 ? {} : { output: outputText }),
                 }
               : itemType === "file_change"
@@ -10054,10 +10059,25 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               input.context !== null &&
               (yield* Ref.get(interruptedTurns)).has(input.context.providerTurnId));
           yield* stopTaskOutputTail(toolCall.nativeItemId);
+          // Claude reports Bash success without a numeric exit code. Background
+          // acknowledgements and unstructured results cannot prove completion.
+          const output = claudeNativeToolOutputValue(input.output);
           yield* emitToolCallArtifacts(
             buildToolCallArtifacts({
               context: input.context,
               nativeItemId: toolCall.nativeItemId,
+              providerSucceeded:
+                toolCall.toolName === "Bash" &&
+                !stopped &&
+                toolNonExecutionKind === undefined &&
+                !isClaudeToolResultError(input.toolResult) &&
+                toolCall.input.type === "record" &&
+                !toolCall.input.value.run_in_background &&
+                typeof output === "object" &&
+                output !== null &&
+                "interrupted" in output &&
+                output.interrupted === false &&
+                !("backgroundTaskId" in output && output.backgroundTaskId),
               toolName: toolCall.toolName,
               classification: toolCall.classification,
               toolInput: toolCall.input,

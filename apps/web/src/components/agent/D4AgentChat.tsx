@@ -7,7 +7,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";
-import { useThreadHistory, useThreadShell } from "../../state/entities";
+import { useThreadHistory, useQuietThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import ChatView, { type ChatViewComposerHandle, type ChatViewTimelineHandle } from "../ChatView";
 import { D4AgentPanel } from "./D4Agent";
@@ -39,11 +39,11 @@ export function D4AgentRoute({
   );
   // A request interrupted by a server restart never settles on its own; refetch until it answers.
   useLiveRefresh(identity.refresh, {
-    enabled: environmentId !== null && identity.data === null,
+    enabled: environmentId !== null && identity.data === null && !identity.isSuccess,
     key: `d4-agent-identity:${environmentId}`,
     intervalMs: 5_000,
   });
-  const shell = useThreadShell(
+  const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
   const isAgentProject =
@@ -131,7 +131,7 @@ export function D4AgentChat({
       ? state.brainContext
       : state.openSessions?.find((session) => session.threadId === conversationThreadId)?.context;
   const agentRef = state.threadId ? { environmentId, threadId: state.threadId } : null;
-  const agentShell = useThreadShell(agentRef);
+  const agentShell = useQuietThreadShell(agentRef);
   const agentHistory = useThreadHistory(agentRef);
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded.
   const earlierSessionsEnd =

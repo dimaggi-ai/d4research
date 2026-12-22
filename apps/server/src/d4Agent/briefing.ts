@@ -13,6 +13,7 @@ export type BriefingThread = {
   readonly latestRunCompletedAt?: number | null;
   readonly latestRunId?: string | null;
   readonly hasPendingRequest: boolean;
+  readonly verificationPending?: boolean;
   readonly pendingRequestKind?: string | null;
   readonly hasActionableProposedPlan: boolean;
   readonly hasBackgroundTasks?: boolean;
@@ -105,6 +106,15 @@ export function buildBriefing(input: BriefingInput) {
       needsYou.push(
         entry(thread, `awaiting your answer (${thread.pendingRequestKind ?? "request"})`, report),
       );
+      continue;
+    }
+    if (
+      thread.verificationPending &&
+      !settled &&
+      !LIVE.has(thread.status) &&
+      !thread.hasBackgroundTasks
+    ) {
+      needsYou.push(entry(thread, "verification", report));
       continue;
     }
     if (thread.hasPendingGuestMessage === true && !settled) {

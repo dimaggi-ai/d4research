@@ -14,6 +14,23 @@ vi.mock("../../components/ui/RowPressable", async () => ({
   RowPressable: (await import("react-native")).Pressable,
 }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
+vi.mock("../../components/ui/RowPressable", () => ({
+  RowPressable: ({
+    children,
+    disabled,
+    onPress,
+    accessibilityLabel,
+  }: {
+    children?: ReactNode;
+    disabled?: boolean;
+    onPress?: () => void;
+    accessibilityLabel?: string;
+  }) => (
+    <button aria-label={accessibilityLabel} disabled={disabled} onClick={onPress}>
+      {children}
+    </button>
+  ),
+}));
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
   navigate: vi.fn(),
@@ -70,7 +87,10 @@ vi.mock("../../state/entities", () => ({
     },
   }),
 }));
-vi.mock("./useD4AgentState", () => ({ useD4AgentState: () => ({ data: null }) }));
+vi.mock("./useD4AgentState", () => ({
+  useD4AgentIdentity: () => ({ data: null }),
+  useD4AgentState: () => ({ data: null }),
+}));
 vi.mock("@react-navigation/native", () => ({
   useLinkTo: () => mocks.navigate,
   useNavigation: () => ({

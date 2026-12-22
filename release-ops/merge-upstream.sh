@@ -14,7 +14,8 @@
 # Usage:
 #   bash release-ops/merge-upstream.sh prepare [upstream-ref]  # build rebranded upstream branch
 #   bash release-ops/merge-upstream.sh preview                 # dry-run merge, count conflicts + leaks, list affected fork changes
-#   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch (resolve by hand)
+#   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch, then run resolve
+#   bash release-ops/merge-upstream.sh resolve                 # settle conflicts that have one right answer, list the rest
 #   bash release-ops/merge-upstream.sh rename [path...]        # apply rename map to working tree (idempotent)
 #   bash release-ops/merge-upstream.sh check                   # check identifiers and the morph map, replay the client baseline
 #
@@ -300,15 +301,24 @@ cmd_merge() {
   node scripts/benchmark-client.mjs > "$baseline.tmp"
   mv "$baseline.tmp" "$baseline"
   echo "merging $REBRAND_BRANCH into $(git branch --show-current)…"
-  git merge --no-ff "$REBRAND_BRANCH" || {
+  # rerere replays resolutions recorded in an earlier merge; zdiff3 also shows the common base.
+  git config rerere.enabled true
+  git -c merge.conflictStyle=zdiff3 -c merge.renameLimit=20000 merge --no-ff "$REBRAND_BRANCH" || {
+    # Git also exits nonzero when it could not start the merge.
+    git rev-parse --verify --quiet MERGE_HEAD >/dev/null || exit 1
+    cmd_resolve
     echo ""
-    echo "Conflicts are expected. Resolve them, then run:"
+    echo "Resolve the files listed above, then run:"
     echo "  bash release-ops/merge-upstream.sh rename   # re-neutralize any old names"
     echo "  bash release-ops/merge-upstream.sh check    # gate before committing"
     echo "See docs/operations/upstream-merge.md for the resolution rules."
     exit 1
   }
   echo "Run bash release-ops/merge-upstream.sh check after installing updated dependencies."
+}
+
+cmd_resolve() {
+  node release-ops/merge-resolve.mjs
 }
 
 cmd_rename() {
@@ -324,7 +334,8 @@ case "${1:-}" in
   prepare) shift; cmd_prepare "$@" ;;
   preview) cmd_preview ;;
   merge)   cmd_merge ;;
+  resolve) cmd_resolve ;;
   rename)  shift; cmd_rename "$@" ;;
   check)   cmd_check ;;
-  *) sed -n '2,23p' "$0"; exit 2 ;;
+  *) sed -n '2,24p' "$0"; exit 2 ;;
 esac

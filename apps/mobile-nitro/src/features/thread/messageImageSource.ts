@@ -1,4 +1,5 @@
 import { classifyMarkdownImageSource } from "@d4research/client-runtime/markdown-images";
+import { mediaReferenceFileName, mediaUrlReference } from "@d4research/client-runtime/media-reference";
 import { resolveMediaSource } from "@d4research/client-runtime/media-source";
 import type { AssetResource, EnvironmentId, ThreadId } from "@d4research/contracts";
 import {
@@ -122,7 +123,13 @@ export function resolveMessageMedia(
 
   if (classified._tag === "Direct") {
     const uri = normalizeDirectUri(classified.uri);
-    const title = alt || media?.name || fileBasename(uri.split(/[?#]/)[0]!) || "Image";
+    const reference = mediaUrlReference(uri);
+    const title =
+      alt ||
+      media?.name ||
+      (reference && mediaReferenceFileName(reference)) ||
+      fileBasename(uri.split(/[?#]/)[0]!) ||
+      "Image";
     // Only audio resolves to null here; like a local audio embed, it opens as a link.
     if (media === null) return { kind: "file-link", href: uri, label: title };
     if (media.kind === "video") {

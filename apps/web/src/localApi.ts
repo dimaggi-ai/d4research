@@ -6,7 +6,7 @@ import type {
 } from "@d4research/contracts";
 import { getMessages, msg } from "gt-react";
 
-import { isWebUrl } from "./browser/webUrl";
+import { isWebUrl } from "@d4research/shared/url";
 import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";

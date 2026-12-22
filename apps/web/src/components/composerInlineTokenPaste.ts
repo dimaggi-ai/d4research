@@ -16,7 +16,7 @@ import {
   threadLinkContextReferences,
 } from "@d4research/shared/composerContextReferences";
 
-import { restorePastedMarkdownLinks } from "~/markdown-clipboard";
+import { restorePastedMarkdownLinks } from "@d4research/shared/markdownClipboard";
 import { readThreadShell } from "~/state/entities";
 
 const threadTitle = (ref: ScopedThreadRef) => readThreadShell(ref)?.title;

@@ -1,4 +1,5 @@
 import type { PullRequestAction } from "@d4research/contracts";
+import { type EnvironmentPullRequestEntry } from "@d4research/client-runtime/pull-request-list-merge";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { T, useMessages } from "gt-react";
@@ -17,7 +18,6 @@ import { getSourceControlPresentationForKind } from "~/sourceControlPresentation
 
 import { PullRequestChecksPopover } from "./PullRequestChecksPopover";
 import { pullRequestPanelReference } from "./usePullRequestDetail";
-import type { EnvironmentPullRequestEntry } from "./pullRequestList.logic";
 import { openOnHostLabel, showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
 import {
   PULL_REQUEST_PAGE_ROW_CLASS,
@@ -336,7 +336,9 @@ function PullRequestRowImpl({
               />
               {showProjectTitle ? <span className="truncate">{entry.repository}</span> : null}
               {environmentLabel ? (
-                <span className="min-w-0 max-w-32 truncate">{environmentLabel}</span>
+                <span dir="auto" className="min-w-0 max-w-32 truncate">
+                  {environmentLabel}
+                </span>
               ) : null}
               {entry.labels.length > 0 ? <PullRequestRowLabels labels={entry.labels} /> : null}
             </>

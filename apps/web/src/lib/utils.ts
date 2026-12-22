@@ -1,5 +1,6 @@
 import { MessageId, ProjectId, ThreadId } from "@d4research/contracts";
 import { isMacPlatform } from "@d4research/shared/keybindings";
+import { normalizeSearchText } from "@d4research/shared/searchRanking";
 import { type CxOptions, cx } from "class-variance-authority";
 import * as Hex from "effect/encoding/Hex";
 import { mSource, msg } from "gt-react";
@@ -20,26 +21,10 @@ export function cn(...inputs: CxOptions) {
   return twMerge(cx(inputs));
 }
 
-export { isMacPlatform };
+export { isMacPlatform, normalizeSearchText };
 
 export function isWindowsPlatform(platform: string): boolean {
   return /^win(dows)?/i.test(platform);
-}
-
-const NON_ASCII = /[^\x00-\x7f]/;
-
-export function normalizeSearchText(value: string): string {
-  // ASCII is unchanged by NFKD, mark removal, and the final-sigma fold.
-  if (!NON_ASCII.test(value)) {
-    return value.toLowerCase().replace(/\s+/g, " ").trim();
-  }
-  return value
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/ς/g, "σ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 export function getLocalFileManagerName(

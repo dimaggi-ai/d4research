@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { RelayAgentActivityState } from "@d4research/contracts/relay";
 import { makeAggregateState } from "./agentActivityAggregate.ts";
 import * as AgentActivityAlerts from "./agentActivityAlerts.ts";

@@ -1,6 +1,6 @@
 import { type AssistantCitation } from "@d4research/contracts";
 
-import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "../markdown-clipboard";
+import { MARKDOWN_CHROME_SELECTOR, mathWrapperOf } from "@d4research/shared/markdownClipboard";
 
 export {
   createAssistantTextSelector,
@@ -18,6 +18,8 @@ export type AssistantCitationSourceAnchor = {
   source: HTMLElement;
   range: Range;
   viewport: HTMLElement;
+  /** Where Cite was clicked, relative to `source`. */
+  clickedAt?: { x: number; y: number };
 };
 
 export function findAssistantCitationSourceAnchor(

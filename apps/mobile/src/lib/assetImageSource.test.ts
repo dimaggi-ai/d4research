@@ -1,7 +1,8 @@
+import { assetImageCacheKey } from "@d4research/client-runtime/state/asset-image-cache-key";
 import { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { assetImageCacheKey, assetImageSource } from "./assetImageSource";
+import { assetImageSource } from "./assetImageSource";
 
 const environmentId = EnvironmentId.make("environment-1");
 

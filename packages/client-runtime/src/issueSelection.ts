@@ -1,5 +1,6 @@
 import type { IssueAssigneeCandidate, IssueDetail, IssueLabelCandidate } from "@d4research/contracts";
 import { foldSearchText } from "@d4research/shared/path";
+import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 
 import { selectionChanges, type SelectionDraft } from "./pullRequestSelection.ts";
 
@@ -59,10 +60,10 @@ export function matchingIssueLabels<T extends Pick<IssueLabelCandidate, "name" |
   labels: ReadonlyArray<T>,
   query: string,
 ): ReadonlyArray<T> {
-  const needle = foldSearchText(query.trim());
+  const needle = foldPullRequestCompletionSearch(query.trim());
   if (needle.length === 0) return labels;
   return labels.filter((label) =>
-    foldSearchText(`${label.name} ${label.description ?? ""}`).includes(needle),
+    foldPullRequestCompletionSearch(`${label.name} ${label.description ?? ""}`).includes(needle),
   );
 }
 

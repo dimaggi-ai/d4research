@@ -10,7 +10,7 @@ import {
 import { parseFileUrlHref, splitFilePathPosition } from "@d4research/shared/fileLinks";
 
 import { formatWorkspaceRelativePath } from "./filePathDisplay";
-import { isTerminalLinkActivation } from "./terminal-links";
+import { isTerminalLinkActivation } from "@d4research/terminal-ghostty/links";
 
 export interface MarkdownFileLinkMeta {
   filePath: string;

@@ -2,7 +2,7 @@ import type { OrchestrationV2Run, OrchestrationV2TurnItem } from "@d4research/co
 import * as DateTime from "effect/DateTime";
 
 import { FEEDBACK_TRACE_TURNS, type FeedbackTrace, resolveT3ToolName } from "./FeedbackReport.ts";
-import { scrubFeedbackText } from "./scrubFeedback.ts";
+import { scrubFeedbackText } from "@d4research/shared/telemetryScrub";
 
 const MAX_ENTRIES = 80;
 const MAX_TEXT_CHARS = 1_000;

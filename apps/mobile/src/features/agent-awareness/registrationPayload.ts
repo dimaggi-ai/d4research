@@ -1,3 +1,4 @@
+import { resolveThreadAlertKinds } from "@d4research/client-runtime/state/thread-alert-kinds";
 import type { RelayDeviceRegistrationRequest } from "@d4research/contracts/relay";
 
 import type { Preferences } from "../../persistence/mobile-preferences";
@@ -49,10 +50,7 @@ export function makeRelayDeviceRegistrationRequest(
     preferences: {
       liveActivitiesEnabled,
       notificationsEnabled: pushAvailable && input.notificationsEnabled,
-      notifyOnApproval: true,
-      notifyOnInput: true,
-      notifyOnCompletion: input.preferences.notificationsOnlyWhenNeeded !== true,
-      notifyOnFailure: true,
+      ...resolveThreadAlertKinds(input.preferences.notificationsOnlyWhenNeeded === true),
     },
   };
 }

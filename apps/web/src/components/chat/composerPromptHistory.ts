@@ -1,3 +1,4 @@
+import "../../composer-markdown-math";
 import { resolveUserMessagePresentation } from "@d4research/client-runtime/user-message";
 import {
   EnvironmentContextRecord,
@@ -9,11 +10,14 @@ import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
 } from "@d4research/shared/composerContextReferences";
-import { legacyReviewCommentSpans } from "@d4research/shared/composerContextLegacy";
+import {
+  indexOfStandaloneTerminalLabel,
+  legacyReviewCommentSpans,
+} from "@d4research/shared/composerContextLegacy";
 import { restoreTrailingTokenSpace } from "@d4research/shared/composerInlineTokens";
 import { trimMessageText } from "@d4research/shared/model";
 import { Schema } from "effect";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { collectComposerPromptInlineTokens } from "@d4research/client-runtime/composer-editor/mentions";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
 
 const CLAUDE_ULTRATHINK_PREFIX = "Ultrathink:\n";
@@ -98,18 +102,13 @@ function trailingLegacyContext(text: string, end: number) {
   return null;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 function stripInlineTerminalLabels(prompt: string, headers: ReadonlyArray<string>): string {
   let result = prompt;
   for (const header of headers) {
     const match = /^(.+?) lines? (\d+(?:-\d+)?)$/.exec(header);
     if (!match) continue;
     const label = `@${match[1]!.trim().toLowerCase().replace(/\s+/g, "-")}:${match[2]}`;
-    const labelPattern = new RegExp(`(?<![\\w@.-])${escapeRegExp(label)}(?![\\d-])`);
-    const index = result.search(labelPattern);
+    const index = indexOfStandaloneTerminalLabel(result, label);
     if (index < 0) continue;
     let end = index + label.length;
     let start = index;

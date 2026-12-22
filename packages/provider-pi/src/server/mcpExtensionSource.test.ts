@@ -556,6 +556,8 @@ describe("Pi tool discovery permissions", () => {
       { name: "edit", sourceInfo: { source: "builtin", path: "<builtin:edit>" } },
       { name: "write", sourceInfo: { source: "builtin", path: "builtin:write" } },
       { name: "read", sourceInfo: { source: "builtin", path: "builtin:read" } },
+      { name: "glob", sourceInfo: { source: "builtin", path: "<builtin:glob>" } },
+      { name: "todo", sourceInfo: { source: "builtin", path: "<builtin:todo>" } },
     ];
     const handlers = await loadHooks([], [], {
       mode: "auto-accept-edits",
@@ -593,6 +595,8 @@ describe("Pi tool discovery permissions", () => {
     );
     assert.isUndefined(await hook({ toolName: "write", input: { path: "new/nested.ts" } }, ctx));
     assert.isUndefined(await hook({ toolName: "read", input: { path: existing } }, ctx));
+    assert.isUndefined(await hook({ toolName: "glob", input: { pattern: "**/*.ts" } }, ctx));
+    assert.isUndefined(await hook({ toolName: "todo", input: { op: "init" } }, ctx));
     assert.equal(confirmations, 0);
     assert.isTrue((await hook({ toolName: "edit", input: { path: unverified } }, ctx))?.block);
     assert.isTrue((await hook({ toolName: "write", input: {} }, ctx))?.block);

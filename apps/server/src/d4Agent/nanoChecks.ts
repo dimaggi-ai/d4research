@@ -4,7 +4,10 @@ import {
   type PipelineTargetPolicy,
 } from "@d4research/contracts";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
+import type { ProviderRegistry } from "../provider/ProviderRegistry.ts";
+import { lacksReadOnlySandbox } from "../provider/advisorySandbox.ts";
 import { applicableUsageWindows } from "./limitFailover.ts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 // @effect-diagnostics nodeBuiltinImport:off -- bounded binary Git output and no-follow file descriptors.
 import * as NodeChildProcess from "node:child_process";
@@ -48,6 +51,7 @@ export function watchRoute(
         .some((line) => line.trim().split(/\s+/u).join(" ") === "worker !" + target)
     )
       continue;
+    if (lacksReadOnlySandbox(provider.driver)) continue;
     const limits = provider.usageLimits;
     if (limits?.zeroSpendCap) continue;
     const windows = [...applicableUsageWindows(provider, model, now)];
@@ -62,6 +66,41 @@ export function watchRoute(
   }
   return null;
 }
+
+/**
+ * Idle accounts are probed about once an hour, but a backup needs a reading from the last five
+ * minutes. Read the limits again before refusing a role that has an approved backup.
+ */
+export const freshWatchRoute = Effect.fn("nanoChecks.freshWatchRoute")(function* (
+  registry: Pick<ProviderRegistry["Service"], "getProviders" | "refreshInstance">,
+  prompt: string,
+  role: string,
+  primary: string,
+  policy: PipelineTargetPolicy,
+) {
+  const choose = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    return watchRoute(prompt, role, primary, yield* registry.getProviders, policy, now);
+  });
+  const route = yield* choose;
+  if (route !== null || policy === "exact") return route;
+  const label = `FALLBACK ${role} !`;
+  const backups = new Set(
+    prompt
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith(label))
+      .map((line) => line.slice(label.length).split(":")[0] ?? ""),
+  );
+  if (backups.size === 0) return null;
+  yield* Effect.forEach(
+    (yield* registry.getProviders).filter((provider) => backups.has(provider.instanceId)),
+    (provider) =>
+      registry.refreshInstance(provider.instanceId).pipe(Effect.timeoutOption("20 seconds")),
+    { discard: true, concurrency: 4 },
+  );
+  return yield* choose;
+});
 
 export function stallKey(active: string | null, updated: number, now: number, waiting: boolean) {
   return active && !waiting && now - updated >= 900000 ? active + ":" + updated : null;

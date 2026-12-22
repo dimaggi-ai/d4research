@@ -1,12 +1,15 @@
 // @effect-diagnostics nodeBuiltinImport:off -- exercise the host Git executable in a disposable real repository.
+import { it as effectIt } from "@effect/vitest";
 import { expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 import type { ServerProvider } from "@d4research/contracts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { watchRoute, stallKey, gitProof } from "./nanoChecks.ts";
+import { freshWatchRoute, watchRoute, stallKey, gitProof } from "./nanoChecks.ts";
 
 const account = (instanceId: string, usedPercent: number, age = 0, modelIds = ["m"]) =>
   ({
@@ -120,3 +123,36 @@ it("checks Git content including staged and new files, excluding the watcher led
     await NodeFSP.rm(cwd, { recursive: true, force: true });
   }
 });
+it("never routes advice to a CLI that cannot be kept read-only", () => {
+  const agy = (id: string) => ({ ...account(id, 1), driver: "agy" }) as unknown as ServerProvider;
+  const choose = (a: ServerProvider, b: ServerProvider) =>
+    watchRoute(prompt, "review", "a:m", [a, b], "labeled-fallback", 600000);
+  expect(choose(agy("a"), account("b", 5))).toBe("b:m");
+  expect(choose(account("a", 100), agy("b"))).toBeNull();
+});
+
+effectIt.effect("reads stale limits again before refusing an approved backup", () =>
+  Effect.gen(function* () {
+    const refreshed: string[] = [];
+    const providers = Effect.sync(() => [
+      account("a", 100),
+      account("b", 5, refreshed.length > 0 ? 0 : 300001),
+    ]);
+    const registry = {
+      getProviders: providers,
+      refreshInstance: (id: string) => {
+        refreshed.push(id);
+        return providers;
+      },
+    };
+    yield* TestClock.setTime(600000);
+    const route = (text: string, policy: "exact" | "labeled-fallback") =>
+      freshWatchRoute(registry, text, "review", "a:m", policy);
+    expect(yield* route(prompt, "exact")).toBeNull();
+    expect(yield* route("review !a:m", "labeled-fallback")).toBeNull();
+    expect(refreshed).toEqual([]);
+    expect(yield* route(prompt, "labeled-fallback")).toBe("b:m");
+    expect(yield* route(prompt, "labeled-fallback")).toBe("b:m");
+    expect(refreshed).toEqual(["b"]);
+  }),
+);

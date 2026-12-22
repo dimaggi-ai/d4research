@@ -627,3 +627,26 @@ describe("withMessageSenderNote", () => {
     expect(withMessageSenderNote(message, text)).toBe(expected);
   });
 });
+
+describe("stored turn items", () => {
+  // A field missing from the JSON copy is dropped silently when the item is saved.
+  it("keeps every runtime field in the stored schema", () => {
+    // Set only when a client response is shortened, never on a saved item.
+    const wireOnly = new Set([
+      "filesOmitted",
+      "filesTotal",
+      "promptOmitted",
+      "resultOmitted",
+      "textOmitted",
+    ]);
+    const fields = (members: ReadonlyArray<{ readonly fields: object }>) =>
+      members.map((member) =>
+        Object.keys(member.fields)
+          .filter((field) => !wireOnly.has(field))
+          .toSorted(),
+      );
+    expect(fields(OrchestrationV2TurnItemJson.members)).toEqual(
+      fields(OrchestrationV2TurnItem.members),
+    );
+  });
+});

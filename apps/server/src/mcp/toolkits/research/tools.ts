@@ -125,6 +125,8 @@ export const ResearchDelegateOutput = Schema.Struct({
   /** True when the delegate's answer was cut at the output cap. */
   truncated: Schema.Boolean,
   text: Schema.String,
+  /** Nano watcher only: the server's decision on this step and what to do next. */
+  watcher: Schema.optionalKey(Schema.String),
 });
 export type ResearchDelegateOutput = typeof ResearchDelegateOutput.Type;
 

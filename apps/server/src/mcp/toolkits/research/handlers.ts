@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import * as NodeCrypto from "node:crypto";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
 import { D4AgentStore } from "../../../d4Agent/D4AgentStore.ts";
-import { readGitProof, watchRoute } from "../../../d4Agent/nanoChecks.ts";
+import { freshWatchRoute, readGitProof } from "../../../d4Agent/nanoChecks.ts";
 import {
   nanoPipeline,
   watchRoutes,
@@ -13,6 +13,7 @@ import {
   watchDecision,
   reserveCloud,
   finishCloud,
+  watchStatus,
 } from "../../../d4Agent/nanoWatch.ts";
 import { resolveNotesFolder } from "./notes.ts";
 import * as FileSystem from "effect/FileSystem";
@@ -69,6 +70,7 @@ import {
   type ResearchArtifactReadInput,
   ResearchDelegateError,
   type ResearchDelegateInput,
+  type ResearchDelegateOutput,
   ResearchToolkit,
 } from "./tools.ts";
 
@@ -813,13 +815,12 @@ export const makeResearchDelegateHandler =
         ? (settings.dev.scenarios.find((s) => s.name === input.scenario)?.pipelinePrompt ?? "")
         : "";
       const selected = watched
-        ? watchRoute(
+        ? yield* freshWatchRoute(
+            providerRegistry,
             scenarioPrompt,
             input.step,
             input.target,
-            providers,
             settings.pipelineTargetPolicy,
-            yield* Clock.currentTimeMillis,
           )
         : input.target;
       if (
@@ -880,10 +881,12 @@ export const makeResearchDelegateHandler =
       const watch = yield* Effect.gen(function* () {
         if (scope?.pipelineId !== nanoPipeline) return null;
         const { threadId, turnId } = invocation.thread;
+        let waiting = "";
         const error = () =>
           new ResearchDelegateError({
             detail:
-              "Nano watcher requires the approved cloud target and next checkpoint in an active run.",
+              "Nano watcher requires the approved cloud target and next checkpoint in an active run." +
+              waiting,
             failureKind: "authorization",
           });
         if (
@@ -906,6 +909,8 @@ export const makeResearchDelegateHandler =
           pending,
           input.visit,
         );
+        if (prior?.nanoWatch?.runId === turnId)
+          waiting = ` The watcher is at step ${prior.nanoWatch.next}, visit ${(prior.nanoWatch.visits?.[prior.nanoWatch.next] ?? 0) + 1}.`;
         if (!reservation || !prior) return yield* error();
         const checkpoint = reservation.state;
         let evidenceOrdinal = checkpoint.evidenceOrdinal;
@@ -913,7 +918,7 @@ export const makeResearchDelegateHandler =
         if (["review", "tests", "validate"].includes(input.step)) {
           if (!hasPlanEvidence(checkpoint, input.prompt))
             return yield* new ResearchDelegateError({
-              detail: "Include one ordered Pn DONE | evidence row per approved item.",
+              detail: `Include exactly ${checkpoint.plan?.length ?? 0} rows, one Pn DONE | evidence row per approved item, in order and without repeats.${waiting} Correct the prompt and call it again. No recovery is needed.`,
               failureKind: "authorization",
             });
           const records = yield* (yield* ProjectionStoreV2)
@@ -960,7 +965,7 @@ export const makeResearchDelegateHandler =
           )
             return yield* new ResearchDelegateError({
               detail:
-                "Run fresh foreground checks after edits. If evidence changed after review, call recover and repeat review.",
+                "The plan commands must be the last commands run, each with exit 0. Another command or an edit after them voids the evidence. Run them again. If review already passed, call recover first and repeat review.",
               failureKind: "authorization",
             });
           const current = cwd ? yield* readGitProof(cwd) : null;
@@ -1016,6 +1021,7 @@ export const makeResearchDelegateHandler =
               )
             : undefined;
         return {
+          closing: reservation.closing,
           instruction: [
             reservation.instruction,
             "Stage " + input.step + " visit " + input.visit + " on " + selected,
@@ -1048,7 +1054,17 @@ export const makeResearchDelegateHandler =
                         : entry,
                     ),
                   }))
-                  .pipe(Effect.mapError(error), Effect.asVoid),
+                  .pipe(
+                    Effect.mapError(error),
+                    Effect.map((state) => {
+                      const after = state.agentThreads?.find(
+                        (entry) => entry.threadId === threadId,
+                      )?.nanoWatch;
+                      return after && after.runId === turnId && !after.pending
+                        ? watchStatus(checkpoint, after)
+                        : "Stopped. The watcher state is missing. Finish with Outcome: blocked.";
+                    }),
+                  ),
               ),
             ),
         };
@@ -1066,7 +1082,9 @@ export const makeResearchDelegateHandler =
         resolvedTarget: targetResolution.resolvedTarget,
         substituted: watched ? selected !== input.target : targetResolution.substituted,
         parsedTarget: targetResolution.parsedTarget,
-        prompt: watch ? watch.instruction + "\n\n" + input.prompt : input.prompt,
+        prompt: watch
+          ? watch.instruction + "\n\n" + input.prompt + "\n\n" + watch.closing
+          : input.prompt,
         // The MCP tool takes a text prompt only; a pipeline step has no
         // attachments of its own.
         attachments: [],
@@ -1078,7 +1096,13 @@ export const makeResearchDelegateHandler =
           ? {}
           : { orchestratorRunId: String(invocation.thread.turnId) }),
       }).pipe(
-        Effect.tap((result) => watch?.finish(result.text, result.truncated) ?? Effect.void),
+        Effect.flatMap((result) =>
+          watch
+            ? watch
+                .finish(result.text, result.truncated)
+                .pipe(Effect.map((watcher) => ({ ...result, watcher })))
+            : Effect.succeed<ResearchDelegateOutput>(result),
+        ),
         Effect.tapError(() => watch?.finish("", true) ?? Effect.void),
         Effect.onInterrupt(() => watch?.finish("", true).pipe(Effect.ignore) ?? Effect.void),
       );

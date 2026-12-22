@@ -11,6 +11,7 @@ import {
   reserveCloud,
   finishCloud,
   watchBlocker,
+  watchStatus,
   watchEvidence,
   hasPlanEvidence,
 } from "./nanoWatch.ts";
@@ -75,8 +76,14 @@ const pass = (state: typeof NanoWatch.Type | undefined, step: string) => {
 };
 it("rejects skipped visits, broken plans and missing evidence", () => {
   const initial = reserveCloud(undefined, "run", "plan", "token", 1)!.state;
-  for (const body of ["OK", "P2 | x | y", "P1 | x | y\nWATCH_FIX", "P1 | x | y\nP1 | z | y"])
-    expect(finishCloud(initial, body + "\nWATCH_PASS", false, 1).next).toBe("blocked");
+  for (const body of ["OK", "P2 | x | y", "P1 | x | y\nWATCH_FIX", "P1 | x | y\nP1 | z | y"]) {
+    const retry = finishCloud(initial, body + "\nWATCH_PASS", false, 1);
+    expect(retry.next).toBe("plan");
+    expect(retry.plan).toBeUndefined();
+    expect(watchStatus(initial, retry)).toContain("Call plan next as visit 2");
+    const last = { ...initial, visits: { plan: 3 } };
+    expect(finishCloud(last, body + "\nWATCH_PASS", false, 1).next).toBe("blocked");
+  }
   const state = pass(undefined, "plan");
   expect(reserveCloud(state, "run", "review", "id", 2)).toBeUndefined();
   expect(
@@ -140,6 +147,18 @@ it("requires plan, both reviews and validation in the current run", () => {
   expect(watchBlocker(state, "another")).toBeTruthy();
   expect(reserveCloud(state, "run", "recover", "id")).toBeUndefined();
 });
+it("tells planners and recovery advisers that unfinished code is not a WATCH_FIX", () => {
+  const plan = reserveCloud(undefined, "run", "plan", "id");
+  expect(plan?.closing).toContain("your plan is ready to follow");
+  const review = { runId: "run", next: "review" as const, calls: 1 };
+  expect(reserveCloud(review, "run", "recover", "id")?.closing).toContain(
+    "the worker can now apply your correction",
+  );
+  expect(reserveCloud(review, "run", "review", "id")?.closing).toContain(
+    "WATCH_FIX means something must change",
+  );
+});
+
 it("requires cloud recovery then fresh reviews after a rejection", () => {
   const state = pass(pass(undefined, "plan"), "review");
   const pending = reserveCloud(state, "run", "tests", "id")!.state;
@@ -149,12 +168,35 @@ it("requires cloud recovery then fresh reviews after a rejection", () => {
   expect(pass(rejected, "recover").next).toBe("review");
   expect(pass(state, "recover").next).toBe("review");
 });
+it("reads the verdict and rows as real models write them", () => {
+  const state = reserveCloud(undefined, "run", "plan", "id")!;
+  expect(state.closing).toContain("WATCH_PASS");
+  const row = "P1 | fix parser | Command: node --test parser.test.js";
+  for (const text of [
+    "Findings\n\nWATCH_PASS\n" + row,
+    "Findings\n" + row + "\n**WATCH_PASS**",
+    "- **P1** | fix parser | Command: `node --test parser.test.js`\n\nWATCH_PASS",
+  ]) {
+    const done = finishCloud(state.state, text, false, 1);
+    expect(done.next).toBe("review");
+    expect(done.plan).toEqual([row]);
+    expect(watchStatus(state.state, done)).toContain("Call review next as visit 1");
+  }
+  const review = reserveCloud(pass(undefined, "plan"), "run", "review", "id")!.state;
+  for (const text of ["WATCH_PASS\nbut only if the test is fixed", "ok\nWATCH_PASS\nWATCH_FIX"])
+    expect(finishCloud(review, text, false, 1).next).toBe("review");
+  const fix = finishCloud(review, "Missing case\nWATCH_FIX", false, 1);
+  expect(watchStatus(review, fix)).toContain("Call recover next");
+  expect(watchStatus(review, { ...fix, next: "blocked" })).toContain("Outcome: blocked");
+});
 it("blocks incomplete replies, exhausted budgets and interrupted calls", () => {
   const state = reserveCloud(undefined, "run", "plan", "id")!.state;
   expect(watchBlocker(state, "run")).toBeTruthy();
-  for (const text of ["WATCH_PASS", "OK", "plan\nWATCH_FIX", ""]) {
-    expect(finishCloud(state, text, false, 1).next).toBe("blocked");
-  }
+  for (const text of ["WATCH_PASS", "OK", "plan\nWATCH_FIX"])
+    expect(finishCloud(state, text, false, 1).next).toBe("plan");
+  expect(finishCloud(state, "", false, 1).next).toBe("blocked");
+  const row = "P1 | fix parser | Command: node --test parser.test.js";
+  expect(finishCloud(state, row + "\nWATCH_FIX", false, 1).next).toBe("blocked");
   expect(finishCloud(state, "plan\nWATCH_PASS", true, 1).next).toBe("blocked");
   expect(
     reserveCloud({ runId: "run", calls: 12, next: "review" }, "run", "review", "id"),

@@ -1020,7 +1020,7 @@ it("requires the actual approved test through delegation and detects changes aft
         prompt: step === "plan" ? "Fix broken.js" : "P1 DONE | OK",
       });
     yield* Effect.gen(function* () {
-      yield* call("plan");
+      expect((yield* call("plan")).watcher).toContain("Call review next as visit 1");
       answer = "Looks good\nWATCH_PASS";
       yield* record("pwd");
       expect(yield* Effect.isFailure(call("review"))).toBe(true);
@@ -1032,7 +1032,7 @@ it("requires the actual approved test through delegation and detects changes aft
       yield* fs.writeFileString(cwd + "/extra", "unreviewed");
       expect(yield* Effect.isFailure(call("validate"))).toBe(true);
       yield* fs.remove(cwd + "/extra");
-      yield* call("validate");
+      expect((yield* call("validate")).watcher).toContain("Outcome: completed");
       expect((yield* Ref.get(state)).agentThreads?.[0]?.nanoWatch?.next).toBe("done");
     }).pipe(
       Effect.provideService(McpInvocationContext.McpInvocationContext, {

@@ -15,6 +15,7 @@ import {
 } from "@d4research/contracts";
 import { DateTime, Effect, PubSub, Schema, Stream } from "effect";
 import * as V2 from "@d4research/provider-core/server/ProviderAdapter";
+import { lacksReadOnlySandbox } from "../advisorySandbox.ts";
 import type { ProviderAdapterShape } from "../Services/ProviderAdapter.ts";
 import type { ProviderAdapterError } from "../Errors.ts";
 
@@ -577,7 +578,7 @@ export function makeLegacyAdapterV2(
           Effect.gen(function* () {
             if (thread && !args.forceNewNativeThread) return thread;
             if (
-              ["agy", "muse", "junie"].includes(driver) &&
+              lacksReadOnlySandbox(driver) &&
               isReadOnlySandbox(args.runtimePolicy.sandboxPolicy)
             ) {
               return yield* new V2.ProviderAdapterEnsureThreadError({

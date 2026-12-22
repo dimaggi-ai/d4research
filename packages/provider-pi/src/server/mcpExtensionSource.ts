@@ -40,7 +40,8 @@ const PULL_REQUEST_LINKING_INSTRUCTIONS = ${JSON.stringify(PULL_REQUEST_LINKING_
 const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_T3_SERVICE_TIER_COMMAND)};
 const TOOL_GUARD_MCP_TOOLS = new RegExp(${JSON.stringify(TOOL_GUARD_MCP_MATCHER)});
 const PROTOCOL = "2025-06-18";
-const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "ls"]);
+// glob is the oh-my-pi name for find; todo is its in-session checklist and touches no files.
+const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "glob", "ls", "todo"]);
 const FILE_CHANGE_TOOLS = new Set(${JSON.stringify(PI_FILE_CHANGE_TOOLS)});
 
 type RuntimeMode = "approval-required" | "auto-accept-edits" | "auto" | "full-access";

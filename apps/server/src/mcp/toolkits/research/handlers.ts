@@ -1122,20 +1122,22 @@ export const makeResearchDelegateHandler =
         rest: readonly string[],
       ): ReturnType<typeof attempt> =>
         attempt(resolution).pipe(
-          Effect.catchTag("ResearchDelegateError", (error) => {
-            const [next, ...later] = rest;
-            if (
-              watch === null ||
-              next === undefined ||
-              !["start", "error", "empty"].includes(error.failureKind ?? "")
-            )
-              return Effect.fail(error);
-            const following = resolveDelegateTarget({
-              target: next,
-              policy: settings.pipelineTargetPolicy,
-              providers: current,
-            });
-            return following.ok ? attemptChain(following, later) : Effect.fail(error);
+          Effect.catchTags({
+            ResearchDelegateError: (error) => {
+              const [next, ...later] = rest;
+              if (
+                watch === null ||
+                next === undefined ||
+                !["start", "error", "empty"].includes(error.failureKind ?? "")
+              )
+                return Effect.fail(error);
+              const following = resolveDelegateTarget({
+                target: next,
+                policy: settings.pipelineTargetPolicy,
+                providers: current,
+              });
+              return following.ok ? attemptChain(following, later) : Effect.fail(error);
+            },
           }),
         );
       return yield* attemptChain(targetResolution, chain.slice(1)).pipe(

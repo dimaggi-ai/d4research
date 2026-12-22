@@ -1,6 +1,12 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Marker used by the T3Research status endpoint: t3research-tool-guard-hook
 set -u -o pipefail
+
+# Pin system PATH immediately so a user-writable PATH directory (~/.local/bin)
+# cannot shadow bash, timeout, jq, cat, or grep. Keep orig_path only to locate
+# tg and decide before locking them down as absolute protected paths.
+orig_path="${PATH:-/usr/local/bin:/usr/bin:/bin}"
+PATH="/usr/local/bin:/usr/bin:/bin"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "$script_dir/.." && pwd)"
@@ -39,9 +45,14 @@ fi
 data_dir="${T3RESEARCH_TOOL_GUARD_DATA_DIR:-$default_data_dir}"
 
 guard_bin="${T3RESEARCH_TOOL_GUARD_BIN:-tg}"
+guard_bin_raw="$guard_bin"
+case "$guard_bin" in
+  /*) ;;
+  *) guard_bin="$(PATH="$orig_path" type -P "$guard_bin" 2>/dev/null || true)" ;;
+esac
 # A hook that prints nothing is an allow to Claude and Codex, so a Core that cannot run
 # has to deny instead.
-if ! command -v "$guard_bin" >/dev/null 2>&1; then
+if [ -z "$guard_bin" ] || [ ! -x "$guard_bin" ]; then
   decide deny "Tool Guard Core was not found, so this call was denied. Install Core or disable Tool Guard in d4research Settings."
 fi
 
@@ -75,6 +86,8 @@ for candidate in timeout gtimeout perl; do
 done
 core_seconds="${T3RESEARCH_TOOL_GUARD_TIMEOUT:-20}"
 case "$core_seconds" in '' | *[!0-9]*) core_seconds=20 ;; esac
+if [ "$core_seconds" -lt 1 ]; then core_seconds=1; fi
+if [ "$core_seconds" -gt 20 ]; then core_seconds=20; fi
 limited() {
   local seconds="$1"
   shift
@@ -111,7 +124,22 @@ else
   guard_root="$policy_dir"
 fi
 protect_args=(-protect-path "$policy_dir" -protect-path "$guard_root")
-case "$guard_bin" in /*) protect_args+=(-protect-path "$guard_bin") ;; esac
+case "$guard_bin" in
+  /*)
+    protect_args+=(-protect-path "$guard_bin")
+    guard_target="$(readlink -f "$guard_bin" 2>/dev/null || true)"
+    [ -z "$guard_target" ] || [ "$guard_target" = "$guard_bin" ] || protect_args+=(-protect-path "$guard_target")
+    ;;
+esac
+case "$guard_bin_raw" in
+  /*) ;;
+  *)
+    IFS=: read -ra tg_path_dirs <<<"$orig_path"
+    for dir in "${tg_path_dirs[@]}"; do
+      case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/$guard_bin_raw") ;; esac
+    done
+    ;;
+esac
 # Providers also load config, hooks, and plugins from every project, and Core matches **
 # across path components.
 for protected in .opencode opencode.json opencode.jsonc .claude/settings.json \
@@ -157,23 +185,28 @@ fi
 # which holds the tool call. `type -P` skips the decide() function above and finds only the CLI.
 review_args=()
 reviewer="$script_dir/t3research-tool-guard-reviewer"
-decide_bin="$(type -P decide)"
+decide_bin="$(PATH="$orig_path" type -P decide 2>/dev/null || true)"
+hook_help=""
+if hook_help="$(limited 5 "$guard_bin" hook -h </dev/null 2>&1)"; then :; fi
 if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
-  [ -n "$decide_bin" ] &&
-  limited 5 "$guard_bin" hook -h </dev/null 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
-  review_args=(-escalation-reviewer "$reviewer"
-    -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
-  # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
-  # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
-  export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
-  protect_args+=(-protect-path "$decide_bin")
-  decide_target="$(readlink -f "$decide_bin" 2>/dev/null)"
-  [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
-  IFS=: read -ra path_dirs <<<"${PATH:-}"
-  for dir in "${path_dirs[@]}"; do
-    case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
-  done
-  [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
+  [ -n "$decide_bin" ]; then
+  case "$hook_help" in
+    *-escalation-reviewer-max-score*)
+      review_args=(-escalation-reviewer "$reviewer"
+        -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
+      # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
+      # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
+      export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
+      protect_args+=(-protect-path "$decide_bin")
+      decide_target="$(readlink -f "$decide_bin" 2>/dev/null || true)"
+      [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
+      IFS=: read -ra path_dirs <<<"$orig_path"
+      for dir in "${path_dirs[@]}"; do
+        case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
+      done
+      [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
+      ;;
+  esac
 fi
 guard() {
   guard_input | limited "$core_seconds" "$guard_bin" hook \
@@ -185,6 +218,7 @@ guard() {
     "${protect_args[@]}" \
     ${review_args[@]+"${review_args[@]}"} \
     -fail-closed-tools "$fail_closed_tools" \
+    -fail-closed-groups shell,filesystem_writes,network_egress \
     "$@"
 }
 # This list replaces Core's default fail-closed set, so it names Antigravity's native shell and

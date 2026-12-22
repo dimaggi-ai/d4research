@@ -80,10 +80,10 @@ rules:
       and:
         - field: parameters.command
           operator: regex
-          value: '\b(env|printenv)\b|\bset([''"\x60]|\s*(\d*[|;&)>]|#|\\|\n|$))|(\$\{?[A-Z_]*KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)'
+          value: '(^|[^\w.-])((/\S+/)?(env|printenv))([^\w.-]|$)|(^|[;&|(]\s*)(set\s*(\||$)|export\s+-p\b)|/proc/[^/\s]+/environ\b|\$\{?[A-Za-z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|BEARER|PAT|AUTH(?:_|\b)|_AUTH)[A-Za-z0-9_]*\}?|\.(env|netrc|npmrc|pypirc)\b|(\.aws/credentials|\.ssh/id_[A-Za-z0-9_.-]+)'
         - field: parameters.command
           operator: regex
-          value: '\b(curl|wget|nc|ncat|ssh|scp|rsync)\b'
+          value: '\b(curl|wget|nc|ncat|netcat|socat|ssh|scp|rsync|sftp|openssl|base64|xxd|pbcopy|xclip|wl-copy)\b|/dev/tcp/|\b(urllib|requests\.|http\.client|fetch\()'
     effect: deny
     citation:
       excerpt: "Piping environment variables or secrets to network commands is never permitted."

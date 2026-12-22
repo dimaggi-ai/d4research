@@ -14,7 +14,20 @@ import * as NodeURL from "node:url";
 // out of the way.
 const MODE = process.env.T3RESEARCH_TOOL_GUARD_MODE || "";
 // d4research always sets the binary, empty when it found no Core, so only PATH is a fallback.
-const TG = process.env.T3RESEARCH_TOOL_GUARD_BIN || "tg";
+const TG_RAW = process.env.T3RESEARCH_TOOL_GUARD_BIN || "tg";
+function resolveOnPath(bin) {
+  if (!bin || NodePath.isAbsolute(bin)) return bin;
+  for (const dir of (process.env.PATH || "").split(NodePath.delimiter)) {
+    if (!dir) continue;
+    const candidate = NodePath.join(dir, bin);
+    try {
+      NodeFS.accessSync(candidate, NodeFS.constants.X_OK);
+      return candidate;
+    } catch {}
+  }
+  return bin;
+}
+const TG = resolveOnPath(TG_RAW);
 const ROOT = __INTEGRATION_ROOT__;
 // Shadow mode records decisions without stopping calls; anything else enforces.
 const SHADOW = MODE === "shadow";
@@ -51,6 +64,27 @@ function protectedPaths(cwd) {
       ".pi/extensions",
     ].map((relative) => NodePath.join(anyProject, relative)),
     ...(NodePath.isAbsolute(TG) ? [TG] : []),
+    ...(() => {
+      const extra = [NodePath.join(home, ".config", "typesafe", "env")];
+      if (NodePath.isAbsolute(TG)) {
+        try {
+          const real = NodeFS.realpathSync(TG);
+          if (real && real !== TG) extra.push(real);
+        } catch {}
+      }
+      const decideBin = resolveOnPath("decide");
+      if (decideBin && NodePath.isAbsolute(decideBin)) {
+        extra.push(decideBin);
+        try {
+          const real = NodeFS.realpathSync(decideBin);
+          if (real && real !== decideBin) extra.push(real);
+        } catch {}
+      }
+      for (const dir of (process.env.PATH || "").split(NodePath.delimiter)) {
+        if (dir && NodePath.isAbsolute(dir)) extra.push(NodePath.join(dir, "decide"));
+      }
+      return extra;
+    })(),
     ...[
       ".claude/settings.json",
       ".claude/settings.local.json",

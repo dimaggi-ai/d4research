@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Tool Guard Core -escalation-reviewer for d4research: asks the local decision model
 # (`decide`, Drex) whether an escalated shell command is harmful.
 # stdin : {"tool_name","tool_group","cwd","parameters","escalated_by","reason"} from Core

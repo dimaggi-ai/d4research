@@ -17,23 +17,52 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
-export function watchRoute(
+/** Approved backups for a role in order. A `FALLBACK cloud` line covers every cloud step. */
+const watchBackups = (prompt: string, role: string): readonly string[] =>
+  role === "worker"
+    ? []
+    : prompt.split(/\r?\n/u).flatMap((line) => {
+        const match =
+          /^FALLBACK (cloud|plan|review|tests|validate|recover) !(\w[\w-]*:[\w./:-]+)$/u.exec(
+            line.trim(),
+          );
+        return match?.[2] && (match[1] === "cloud" || match[1] === role) ? [match[2]] : [];
+      });
+
+const READING_MAX_AGE_MS = 300_000;
+/** From this share on, an account is kept as a reserve behind accounts with more left. */
+const NEARLY_SPENT_PERCENT = 90;
+
+const freshReading = (provider: ServerProvider, now: number) => {
+  const limits = provider.usageLimits;
+  if (!limits || limits.unavailable) return false;
+  const age = now - Date.parse(limits.checkedAt);
+  return age >= 0 && age <= READING_MAX_AGE_MS;
+};
+const reportsNoQuota = (provider: ServerProvider) =>
+  provider.usageLimits?.unavailable?.reason === "unsupported";
+
+/**
+ * Targets a role may use now, best first. The written order decides. Exhausted accounts are left
+ * out and nearly spent ones move behind the rest.
+ */
+export function watchRouteChain(
   prompt: string,
   role: string,
   primary: string,
   providers: readonly ServerProvider[],
   policy: PipelineTargetPolicy,
   now: number,
-) {
-  const choices = [primary];
-  if (policy === "labeled-fallback" && role !== "worker") {
-    for (const line of prompt.split(/\r?\n/u)) {
-      const match = /^FALLBACK (plan|review|tests|validate|recover) !(\w[\w-]*:[\w./:-]+)$/u.exec(
-        line.trim(),
-      );
-      if (match?.[1] === role && match[2]) choices.push(match[2]);
-    }
-  }
+): readonly string[] {
+  const choices = new Set([
+    primary,
+    ...(policy === "labeled-fallback" ? watchBackups(prompt, role) : []),
+  ]);
+  const workers = new Set(
+    prompt.split(/\r?\n/u).map((line) => /^worker\s+!(\S+)$/u.exec(line.trim())?.[1]),
+  );
+  const ready: string[] = [];
+  const reserve: string[] = [];
   for (const target of choices) {
     const id = target.slice(0, target.indexOf(":"));
     const model = target.slice(id.length + 1);
@@ -44,14 +73,8 @@ export function watchRoute(
       !provider.models.some((m) => m.slug === model)
     )
       continue;
-    if (role === "worker") return target === primary ? primary : null;
-    if (
-      prompt
-        .split(/\r?\n/u)
-        .some((line) => line.trim().split(/\s+/u).join(" ") === "worker !" + target)
-    )
-      continue;
-    if (lacksReadOnlySandbox(provider.driver)) continue;
+    if (role === "worker") return [primary];
+    if (workers.has(target) || lacksReadOnlySandbox(provider.driver)) continue;
     const limits = provider.usageLimits;
     if (limits?.zeroSpendCap) continue;
     const windows = [...applicableUsageWindows(provider, model, now)];
@@ -60,46 +83,45 @@ export function watchRoute(
       exhaustedUsageWindow({ ...provider, usageLimits: { ...limits, windows } }, now, model)
     )
       continue;
-    const age = limits ? now - Date.parse(limits.checkedAt) : Infinity;
-    const known = limits && !limits.unavailable && age >= 0 && age <= 300000 && windows.length > 0;
-    if (target === primary || known) return target;
+    const known = freshReading(provider, now) && windows.length > 0;
+    if (target !== primary && !known && !reportsNoQuota(provider)) continue;
+    (windows.some((window) => window.usedPercent >= NEARLY_SPENT_PERCENT) ? reserve : ready).push(
+      target,
+    );
   }
-  return null;
+  return [...ready, ...reserve];
 }
 
 /**
- * Idle accounts are probed about once an hour, but a backup needs a reading from the last five
- * minutes. Read the limits again before refusing a role that has an approved backup.
+ * Idle accounts are probed about once an hour. Read limits older than five minutes again, so a
+ * stale reading neither hides a better account nor picks a spent one.
  */
-export const freshWatchRoute = Effect.fn("nanoChecks.freshWatchRoute")(function* (
+export const refreshWatchLimits = Effect.fn("nanoChecks.refreshWatchLimits")(function* (
   registry: Pick<ProviderRegistry["Service"], "getProviders" | "refreshInstance">,
   prompt: string,
-  role: string,
-  primary: string,
+  routes: Iterable<readonly [role: string, primary: string]>,
   policy: PipelineTargetPolicy,
 ) {
-  const choose = Effect.gen(function* () {
-    const now = yield* Clock.currentTimeMillis;
-    return watchRoute(prompt, role, primary, yield* registry.getProviders, policy, now);
-  });
-  const route = yield* choose;
-  if (route !== null || policy === "exact") return route;
-  const label = `FALLBACK ${role} !`;
-  const backups = new Set(
-    prompt
-      .split(/\r?\n/u)
-      .map((line) => line.trim())
-      .filter((line) => line.startsWith(label))
-      .map((line) => line.slice(label.length).split(":")[0] ?? ""),
-  );
-  if (backups.size === 0) return null;
+  if (policy === "exact") return;
+  const accounts = new Set<string>();
+  for (const [role, primary] of routes) {
+    const backups = watchBackups(prompt, role);
+    if (backups.length === 0) continue;
+    for (const target of [primary, ...backups]) accounts.add(target.slice(0, target.indexOf(":")));
+  }
+  if (accounts.size === 0) return;
+  const now = yield* Clock.currentTimeMillis;
   yield* Effect.forEach(
-    (yield* registry.getProviders).filter((provider) => backups.has(provider.instanceId)),
+    (yield* registry.getProviders).filter(
+      (provider) =>
+        accounts.has(provider.instanceId) &&
+        !reportsNoQuota(provider) &&
+        !freshReading(provider, now),
+    ),
     (provider) =>
       registry.refreshInstance(provider.instanceId).pipe(Effect.timeoutOption("20 seconds")),
     { discard: true, concurrency: 4 },
   );
-  return yield* choose;
 });
 
 export function stallKey(active: string | null, updated: number, now: number, waiting: boolean) {

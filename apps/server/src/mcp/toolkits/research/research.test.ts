@@ -773,6 +773,7 @@ interface InlineDelegationHarnessOptions {
   };
   /** Makes every delegate turn fail instead of answering. */
   readonly failTurns?: boolean;
+  readonly failNextTurn?: () => boolean;
   readonly failAfterOutput?: boolean;
 }
 
@@ -790,7 +791,17 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
     status: "ready",
     auth: { status: "authenticated" },
     checkedAt: "2026-08-08T00:00:00.000Z",
-    models: [{ slug: "gpt-5.6-sol", name: "GPT-5.6-Sol", isCustom: false, capabilities: null }],
+    models: ["gpt-5.6-sol", "gpt-6.3-astra"].map((slug) => ({
+      slug,
+      name: slug,
+      isCustom: false,
+      capabilities: null,
+    })),
+    usageLimits: {
+      checkedAt: "2026-08-08T00:00:00.000Z",
+      windows: [],
+      unavailable: { reason: "unsupported" },
+    },
     slashCommands: [],
     skills: [],
   } satisfies ServerProvider;
@@ -810,7 +821,7 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
       readonly threadId: ThreadId;
       readonly attachments?: ReadonlyArray<unknown>;
     }) =>
-      options.failTurns === true
+      options.failTurns === true || options.failNextTurn?.()
         ? Effect.die("delegate session crashed")
         : Ref.set(sentAttachments, sendInput.attachments ?? []).pipe(
             Effect.andThen(
@@ -952,7 +963,7 @@ it("requires the actual approved test through delegation and detects changes aft
     );
     const scenario = {
       name: "nano-watch",
-      pipelinePrompt: nanoWatchPrompt.replaceAll("gpt-6.3-astra", "gpt-5.6-sol"),
+      pipelinePrompt: nanoWatchPrompt.replaceAll("agy:gemini-4-neon-high", "codex:gpt-5.6-sol"),
       promptFiles: [],
     };
     const threadId = ThreadId.make("d4-action:watch"),
@@ -998,10 +1009,12 @@ it("requires the actual approved test through delegation and detects changes aft
         ordinal: commands.length + 1,
       });
     });
+    let failures = 0;
     let answer = "P1 | fix broken.js | Command: node --test broken.js\nWATCH_PASS";
     const harness = yield* makeInlineDelegationHarness({
       workspaceRoot: cwd,
       answer: () => answer,
+      failNextTurn: () => failures-- > 0,
       scenario,
       records: {
         runs: [{ id: "turn-1", rootNodeId: "root" }],
@@ -1027,7 +1040,13 @@ it("requires the actual approved test through delegation and detects changes aft
       expect((yield* Ref.get(state)).agentThreads?.[0]?.nanoWatch?.calls).toBe(1);
       yield* fs.writeFileString(cwd + "/broken.js", "require('node:assert').equal(2+2,4);\n");
       yield* record("node --test broken.js");
-      yield* call("review");
+      // The first account crashes, so the approved backup takes the same visit.
+      failures = 1;
+      expect(yield* call("review")).toMatchObject({
+        resolvedTarget: "codex:gpt-6.3-astra",
+        substituted: true,
+      });
+      expect((yield* Ref.get(state)).agentThreads?.[0]?.nanoWatch?.calls).toBe(2);
       yield* call("tests");
       yield* fs.writeFileString(cwd + "/extra", "unreviewed");
       expect(yield* Effect.isFailure(call("validate"))).toBe(true);

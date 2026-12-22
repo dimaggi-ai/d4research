@@ -64,7 +64,7 @@ for (const [state, expected] of [
     const ok =
       a.step === expected &&
       a.visit === 1 &&
-      a.target === "codex:gpt-6.3-astra" &&
+      a.target === "agy:gemini-4-neon-high" &&
       a.scenario === "nano-watch" &&
       a.pipelineKind === "dev" &&
       !!a.prompt &&

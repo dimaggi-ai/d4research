@@ -1,4 +1,6 @@
 // @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
+// @effect-diagnostics nodeBuiltinImport:off -- the home folder locates Agy state for its sandbox.
+import * as NodeOS from "node:os";
 import { tokenizeCliArgs } from "@d4research/shared/cliArgs";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
 import {
@@ -29,6 +31,7 @@ import {
   ProviderAdapterSessionNotFoundError,
   ProviderAdapterValidationError,
 } from "../Errors.ts";
+import { agyReadOnlyArgs, bubblewrapPath } from "../advisorySandbox.ts";
 import type { AgyAdapterShape } from "../Services/AgyAdapter.ts";
 import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { decodeAgyStreamLine } from "./AgyStream.ts";
@@ -85,6 +88,7 @@ interface AgyContext {
   turnReserved: boolean;
   turns: Array<{ id: TurnId; items: Array<unknown> }>;
   interrupted: boolean;
+  readonly readOnly: boolean;
 }
 
 function parseResumeCursor(value: unknown): string | undefined {
@@ -155,6 +159,14 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
                 issue: "cwd is required and must be non-empty.",
               });
             }
+            const readOnly = input.sandboxMode === "read-only";
+            if (readOnly && bubblewrapPath === undefined) {
+              return yield* new ProviderAdapterValidationError({
+                provider: PROVIDER,
+                operation: "startSession",
+                issue: "Read-only Agy sessions need bubblewrap (bwrap) on Linux.",
+              });
+            }
             const existing = sessions.get(input.threadId);
             if (existing?.process) yield* existing.process.kill().pipe(Effect.ignore);
             const conversationId = parseResumeCursor(input.resumeCursor);
@@ -184,6 +196,7 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
               turnReserved: false,
               turns: [],
               interrupted: false,
+              readOnly,
             });
             yield* offer({
               type: "session.started",
@@ -283,7 +296,11 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
 
           // Stdin avoids Linux MAX_ARG_STRLEN for research prompts; agy reads it without a --print value.
           const args = [
-            ...tokenizeCliArgs(settings.launchArgs),
+            ...tokenizeCliArgs(settings.launchArgs).filter(
+              (arg) => !context.readOnly || arg !== "--dangerously-skip-permissions",
+            ),
+            // A shared Agy server would run tools outside the read-only sandbox.
+            ...(context.readOnly ? ["--no-server"] : []),
             "--output-format",
             "stream-json",
             // At its own print timeout agy exits 0 with status SUCCESS and an empty
@@ -292,10 +309,11 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
             "--print-timeout",
             "0",
             ...(model.trim().toLowerCase() === "default" ? [] : ["--model", model]),
-            ...(context.conversationId
+            // A read-only run keeps no conversation on disk, so there is none to resume.
+            ...(context.conversationId && !context.readOnly
               ? ["--conversation", context.conversationId]
               : ["--new-project"]),
-            ...(context.session.runtimeMode === "full-access"
+            ...(context.session.runtimeMode === "full-access" && !context.readOnly
               ? ["--dangerously-skip-permissions"]
               : ["--sandbox"]),
           ];
@@ -374,14 +392,26 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
           const resolved = yield* resolveSpawnCommand(settings.binaryPath || "agy", args, {
             env: environment,
           });
+          const wrapper = context.readOnly ? bubblewrapPath : undefined;
+          const cwd = context.session.cwd ?? process.cwd();
           const handle = yield* spawner
             .spawn(
-              ChildProcess.make(resolved.command, resolved.args, {
-                cwd: context.session.cwd,
-                env: environment,
-                shell: resolved.shell,
-                stdin: Stream.succeed(new TextEncoder().encode(text)),
-              }),
+              ChildProcess.make(
+                wrapper ?? resolved.command,
+                wrapper === undefined
+                  ? resolved.args
+                  : [
+                      ...agyReadOnlyArgs(environment.HOME ?? NodeOS.homedir(), cwd),
+                      resolved.command,
+                      ...resolved.args,
+                    ],
+                {
+                  cwd: context.session.cwd,
+                  env: environment,
+                  shell: resolved.shell,
+                  stdin: Stream.succeed(new TextEncoder().encode(text)),
+                },
+              ),
             )
             .pipe(
               Effect.provideService(Scope.Scope, turnScope),

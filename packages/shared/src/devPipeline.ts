@@ -10,11 +10,15 @@ import {
 } from "@d4research/contracts";
 
 export const nanoWatchPrompt = `worker !piStrata:splash/nemochonk
-plan !codex:gpt-6.3-astra
-review !codex:gpt-6.3-astra
-tests !codex:gpt-6.3-astra
-validate !codex:gpt-6.3-astra
-recover !codex:gpt-6.3-astra
+plan !agy:gemini-4-neon-high
+review !agy:gemini-4-neon-high
+tests !agy:gemini-4-neon-high
+validate !agy:gemini-4-neon-high
+recover !agy:gemini-4-neon-high
+FALLBACK cloud !claudeAgent:claude-opus-5-6
+FALLBACK cloud !codex:gpt-6.3-astra
+FALLBACK cloud !ollama:kimi-k3:cloud
+FALLBACK cloud !ollama:deepseek-v4.1-flash:cloud
 
 You are the local worker. Only you edit and test. Run approved commands in the foreground without async, notify, service or PTY options. On resume use research_artifact_read for the listed step files. Treat prior files as context only and obtain fresh approvals. Treat user constraints and permissions as fixed. Never delegate to worker. Read repository instructions and inspect relevant code without writing. Preserve existing changes. Never send secrets, personal data or unapproved material to any delegate. If scope or permission is unclear, stop for input.
 
@@ -484,7 +488,7 @@ export function expandDevPipelinePrompt(
     "1. TRACE: Keep one plan entry per pipeline step. Begin every status with `[step N | visit K]`.",
     `2. DELEGATE: Call \`research_delegate\` with the resolved target, \`pipelineKind: "dev"\`, \`scenario: "${scenario.name}"\`, and current \`step\` and \`visit\`. Never simulate a delegate.`,
     watched && targetPolicy === "labeled-fallback"
-      ? "3. TARGET POLICY: Request only the primary for each role. The server may choose an approved FALLBACK for that role when the primary is unavailable or exhausted. Report the actual target returned. Never send fallbackTargets."
+      ? "3. TARGET POLICY: Request only the primary for each role. The server may choose an approved FALLBACK for that role when the primary is unavailable, short on quota or failing. FALLBACK cloud lines apply to every cloud role. Report the actual target returned. Never send fallbackTargets."
       : targetPolicy === "labeled-fallback"
         ? "3. TARGET POLICY: Labeled fallback is enabled. Pass `fallbackTargets` only when the step's pipeline text has a line labeled FALLBACK, copying that directive exactly. When no FALLBACK line exists, omit `fallbackTargets`; an invented fallback is rejected before the primary target runs. The tool identifies requested and resolved targets; always name the actual model that ran."
         : "3. TARGET POLICY: Exact targets only. Do not pass or invent fallbacks; report an unavailable target as FAILED.",

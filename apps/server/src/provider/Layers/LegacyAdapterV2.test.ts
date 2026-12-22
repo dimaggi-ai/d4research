@@ -72,7 +72,7 @@ describe("custom-provider V2 event bridge", () => {
     });
   });
 
-  effectIt.effect.each(["agy", "muse", "junie"])(
+  effectIt.effect.each(["muse", "junie"])(
     "rejects unsupported read-only %s sessions before native launch",
     (kind) => {
       let starts = 0;

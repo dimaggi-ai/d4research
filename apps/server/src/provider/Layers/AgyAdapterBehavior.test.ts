@@ -22,6 +22,7 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@d4research/contracts";
+import { bubblewrapPath } from "../advisorySandbox.ts";
 import { makeAgyAdapter, type AgyAdapterLiveOptions } from "./AgyAdapter.ts";
 
 const decodeSettings = Schema.decodeSync(AgySettings);
@@ -159,6 +160,68 @@ it.layer(NodeServices.layer)("AgyAdapter behaviour", (it) => {
       assert.equal(thread.turns.length, 1);
       assert.include(JSON.stringify(thread.turns[0]), "Hello world.");
     }).pipe(Effect.scoped),
+  );
+
+  it.effect.skipIf(bubblewrapPath === undefined)(
+    "keeps a read-only session from writing to disk",
+    () =>
+      Effect.gen(function* () {
+        const mock = yield* writeMock(
+          [
+            'import * as fs from "node:fs";',
+            "const attempt = (path) => {",
+            '  try { fs.writeFileSync(path, "x"); return "wrote"; } catch (error) { return error.code; }',
+            "};",
+            'const text = JSON.stringify({ project: attempt("written"), args: process.argv.slice(2), docker: fs.existsSync("/run/docker.sock") });',
+            "process.stdin.resume();",
+            'process.stdin.on("end", () => {',
+            `  console.log(JSON.stringify({ event: "result", result: { conversation_id: "c", status: "SUCCESS", response: text } }));`,
+            "});",
+          ].join("\n"),
+        );
+        const adapter = yield* makeAgyAdapter(
+          decodeSettings({
+            binaryPath: process.execPath,
+            launchArgs: `${mock.file} --dangerously-skip-permissions`,
+            defaultModel: "gemini-test",
+          }),
+        );
+        const threadId = ThreadId.make("agy-read-only");
+        yield* adapter.startSession({
+          threadId,
+          provider: ProviderDriverKind.make("agy"),
+          cwd: mock.dir,
+          runtimeMode: "full-access",
+          sandboxMode: "read-only",
+          resumeCursor: { schemaVersion: 1, conversationId: "old" },
+        });
+        const { ref, completed } = yield* collectEvents(adapter);
+        yield* adapter.sendTurn({ threadId, input: "review" });
+        yield* Deferred.await(completed);
+        const events = yield* Ref.get(ref);
+        const delta = events.find((event) => event.type === "content.delta")?.payload as {
+          delta: string;
+        };
+        const seen = JSON.parse(delta.delta) as {
+          project: string;
+          docker: boolean;
+          args: ReadonlyArray<string>;
+        };
+        assert.equal(seen.project, "EROFS");
+        assert.isFalse(seen.docker);
+        assert.include(seen.args, "--no-server");
+        assert.include(seen.args, "--sandbox");
+        assert.include(seen.args, "--new-project");
+        assert.notInclude(seen.args, "--dangerously-skip-permissions");
+        assert.isFalse(
+          yield* Effect.promise(() =>
+            NodeFSP.access(NodePath.join(mock.dir, "written")).then(
+              () => true,
+              () => false,
+            ),
+          ),
+        );
+      }).pipe(Effect.scoped),
   );
 
   it.effect("prefers the final result text over accumulated deltas", () =>

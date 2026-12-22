@@ -13,7 +13,7 @@ import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as SessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as Pipelines from "./D4AgentPipelines.ts";
 import { providerDriverSupportsPipelineOrchestration } from "@d4research/shared/devPipeline";
-import { freshWatchRoute, readGitProof, stallKey } from "./nanoChecks.ts";
+import { readGitProof, refreshWatchLimits, stallKey, watchRouteChain } from "./nanoChecks.ts";
 import { nanoPipeline, watchBlocker, watchRoutes, watchEvidence } from "./nanoWatch.ts";
 import * as Lifecycle from "./D4AgentThreadLifecycle.ts";
 import * as Pc from "./PcCommand.ts";
@@ -2658,9 +2658,14 @@ export const layer = Layer.effect(
               });
             const policy = (yield* settingsService.getSettings.pipe(Effect.mapError(storageError)))
               .pipelineTargetPolicy;
-            for (const [role, target] of watchRoutes(prepared.pipelinePrompt) ?? []) {
+            const routes = watchRoutes(prepared.pipelinePrompt) ?? new Map<string, string>();
+            yield* refreshWatchLimits(providers, prepared.pipelinePrompt, routes, policy);
+            const current = yield* providers.getProviders;
+            const now = yield* Clock.currentTimeMillis;
+            for (const [role, target] of routes) {
               if (
-                !(yield* freshWatchRoute(providers, prepared.pipelinePrompt, role, target, policy))
+                watchRouteChain(prepared.pipelinePrompt, role, target, current, policy, now)
+                  .length === 0
               ) {
                 const driver = providerList.find(
                   (entry) => entry.instanceId === target.slice(0, target.indexOf(":")),
@@ -2670,7 +2675,7 @@ export const layer = Layer.effect(
                   detail:
                     role !== "worker" && driver !== undefined && lacksReadOnlySandbox(driver)
                       ? `Nano watcher cannot start. ${role} uses ${target}, and that CLI cannot be kept read-only. Choose a Codex, Claude or Ollama account and approve again.`
-                      : `Nano watcher cannot start. ${role} requires ${target}. Check the account or change the route and approve again.`,
+                      : `Nano watcher cannot start. No approved account for ${role} can run now. The first choice is ${target}. Check the accounts and their limits, or change the route, and approve again.`,
                 });
               }
             }

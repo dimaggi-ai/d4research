@@ -47,13 +47,13 @@ it.effect("sends counts only and leaves acceptance to the validator", () =>
 
 it("keeps account IDs and per-role choices distinct", () => {
   const prompt = nanoWatchPrompt
-    .replace("plan !codex:gpt-6.3-astra", "plan !codex-work:gpt-6.3-astra")
-    .replace("tests !codex:gpt-6.3-astra", "tests !second:models/checker:latest")
+    .replace("plan !agy:gemini-4-neon-high", "plan !codex-work:gpt-6.3-astra")
+    .replace("tests !agy:gemini-4-neon-high", "tests !second:models/checker:latest")
     .replace("worker !piStrata:splash/nemochonk", "worker !local:mac/another");
   const routes = watchRoutes(prompt);
   expect(routes?.get("worker")).toBe("local:mac/another");
   expect(routes?.get("plan")).toBe("codex-work:gpt-6.3-astra");
-  expect(routes?.get("review")).toBe("codex:gpt-6.3-astra");
+  expect(routes?.get("review")).toBe("agy:gemini-4-neon-high");
   expect(routes?.get("tests")).toBe("second:models/checker:latest");
   expect(watchRoutes(prompt + "\nplan !another:model")).toBeNull();
   expect(watchRoutes(prompt.replace("plan !", "missing !"))).toBeNull();

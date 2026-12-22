@@ -3671,7 +3671,10 @@ it.effect("a refused Nano watcher start tells the user what to change", () =>
     yield* Effect.result(f.service.resolveAction({ actionId: card.id, decision: "approve" }));
     const record = (yield* f.service.getState()).actionLog.find((entry) => entry.id === card.id);
     assert.equal(record?.status, "failed");
-    assert.include(record?.failure ?? "", "Nano watcher cannot start. plan requires");
+    assert.include(
+      record?.failure ?? "",
+      "Nano watcher cannot start. No approved account for plan",
+    );
   }),
 );
 

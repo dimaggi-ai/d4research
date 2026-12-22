@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import * as NodeCrypto from "node:crypto";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
 import { D4AgentStore } from "../../../d4Agent/D4AgentStore.ts";
-import { freshWatchRoute, readGitProof } from "../../../d4Agent/nanoChecks.ts";
+import { readGitProof, refreshWatchLimits, watchRouteChain } from "../../../d4Agent/nanoChecks.ts";
 import {
   nanoPipeline,
   watchRoutes,
@@ -814,21 +814,32 @@ export const makeResearchDelegateHandler =
       const scenarioPrompt = watched
         ? (settings.dev.scenarios.find((s) => s.name === input.scenario)?.pipelinePrompt ?? "")
         : "";
-      const selected = watched
-        ? yield* freshWatchRoute(
-            providerRegistry,
-            scenarioPrompt,
-            input.step,
-            input.target,
-            settings.pipelineTargetPolicy,
-          )
-        : input.target;
-      if (
-        !selected ||
-        (watched &&
-          (input.fallbackTargets?.length ||
-            watchRoutes(scenarioPrompt)?.get(input.step) !== input.target))
-      )
+      const approvedRoute =
+        !watched ||
+        (!input.fallbackTargets?.length &&
+          watchRoutes(scenarioPrompt)?.get(input.step) === input.target);
+      let chain: readonly string[] = [input.target];
+      let current = providers;
+      if (watched && approvedRoute) {
+        const policy = settings.pipelineTargetPolicy;
+        yield* refreshWatchLimits(
+          providerRegistry,
+          scenarioPrompt,
+          [[input.step, input.target]],
+          policy,
+        );
+        current = yield* providerRegistry.getProviders;
+        chain = watchRouteChain(
+          scenarioPrompt,
+          input.step,
+          input.target,
+          current,
+          policy,
+          yield* Clock.currentTimeMillis,
+        );
+      }
+      const selected = chain[0];
+      if (!selected || !approvedRoute)
         return yield* new ResearchDelegateError({
           detail:
             "No eligible approved Nano route. Check the role, account readiness and subscription limits.",
@@ -838,7 +849,7 @@ export const makeResearchDelegateHandler =
         target: selected,
         ...(input.fallbackTargets === undefined ? {} : { fallbackTargets: input.fallbackTargets }),
         policy: settings.pipelineTargetPolicy,
-        providers,
+        providers: current,
       });
       if (!targetResolution.ok) {
         return yield* new ResearchDelegateError({
@@ -1022,18 +1033,19 @@ export const makeResearchDelegateHandler =
             : undefined;
         return {
           closing: reservation.closing,
-          instruction: [
-            reservation.instruction,
-            "Stage " + input.step + " visit " + input.visit + " on " + selected,
-            proof &&
-              "Server Git fingerprint " +
-                proof +
-                ". Compare the supplied evidence against the plan. The fingerprint proves continuity only.",
-            ...(checkpoint.plan ?? []),
-            decision,
-          ]
-            .filter(Boolean)
-            .join("\n"),
+          instruction: (target: string) =>
+            [
+              reservation.instruction,
+              "Stage " + input.step + " visit " + input.visit + " on " + target,
+              proof &&
+                "Server Git fingerprint " +
+                  proof +
+                  ". Compare the supplied evidence against the plan. The fingerprint proves continuity only.",
+              ...(checkpoint.plan ?? []),
+              decision,
+            ]
+              .filter(Boolean)
+              .join("\n"),
           finish: (text: string, truncated: boolean) =>
             Clock.currentTimeMillis.pipe(
               Effect.flatMap((at) =>
@@ -1069,33 +1081,64 @@ export const makeResearchDelegateHandler =
             ),
         };
       });
-      return yield* runBoundedDelegation({
-        requireFresh: watch !== null,
-        orchestratorThreadId: invocation.thread.threadId,
-        // One orchestrator turn is one run. Without a turn id the provider
-        // session plus its issue time is the next-best run identity.
-        runId: `${String(invocation.thread.threadId)}:${String(
-          invocation.thread.turnId ??
-            `${invocation.thread.providerSessionId}:${invocation.issuedAt}`,
-        )}`,
-        requestedTarget: watched ? input.target : targetResolution.requestedTarget,
-        resolvedTarget: targetResolution.resolvedTarget,
-        substituted: watched ? selected !== input.target : targetResolution.substituted,
-        parsedTarget: targetResolution.parsedTarget,
-        prompt: watch
-          ? watch.instruction + "\n\n" + input.prompt + "\n\n" + watch.closing
-          : input.prompt,
-        // The MCP tool takes a text prompt only; a pipeline step has no
-        // attachments of its own.
-        attachments: [],
-        resolvePromptFile,
-        step: input.step,
-        visit: input.visit,
-        ...(options?.pollDelay === undefined ? {} : { pollDelay: options.pollDelay }),
-        ...(invocation.thread.turnId == null
-          ? {}
-          : { orchestratorRunId: String(invocation.thread.turnId) }),
-      }).pipe(
+      const attempt = (resolution: typeof targetResolution) =>
+        runBoundedDelegation({
+          requireFresh: watch !== null,
+          orchestratorThreadId: invocation.thread.threadId,
+          // One orchestrator turn is one run. Without a turn id the provider
+          // session plus its issue time is the next-best run identity.
+          runId: `${String(invocation.thread.threadId)}:${String(
+            invocation.thread.turnId ??
+              `${invocation.thread.providerSessionId}:${invocation.issuedAt}`,
+          )}`,
+          requestedTarget: watched ? input.target : resolution.requestedTarget,
+          resolvedTarget: resolution.resolvedTarget,
+          substituted: watched
+            ? resolution.resolvedTarget !== input.target
+            : resolution.substituted,
+          parsedTarget: resolution.parsedTarget,
+          prompt: watch
+            ? watch.instruction(resolution.resolvedTarget) +
+              "\n\n" +
+              input.prompt +
+              "\n\n" +
+              watch.closing
+            : input.prompt,
+          // The MCP tool takes a text prompt only; a pipeline step has no
+          // attachments of its own.
+          attachments: [],
+          resolvePromptFile,
+          step: input.step,
+          visit: input.visit,
+          ...(options?.pollDelay === undefined ? {} : { pollDelay: options.pollDelay }),
+          ...(invocation.thread.turnId == null
+            ? {}
+            : { orchestratorRunId: String(invocation.thread.turnId) }),
+        });
+      // A watched step moves to the next approved account when a call fails outright. A timeout
+      // stops the step, because every further account could wait just as long.
+      const attemptChain = (
+        resolution: typeof targetResolution,
+        rest: readonly string[],
+      ): ReturnType<typeof attempt> =>
+        attempt(resolution).pipe(
+          Effect.catchTag("ResearchDelegateError", (error) => {
+            const [next, ...later] = rest;
+            if (
+              watch === null ||
+              next === undefined ||
+              !["start", "error", "empty"].includes(error.failureKind ?? "")
+            )
+              return Effect.fail(error);
+            const following = resolveDelegateTarget({
+              target: next,
+              policy: settings.pipelineTargetPolicy,
+              providers: current,
+            });
+            return following.ok ? attemptChain(following, later) : Effect.fail(error);
+          }),
+        );
+      return yield* attemptChain(targetResolution, chain.slice(1)).pipe(
         Effect.flatMap((result) =>
           watch
             ? watch

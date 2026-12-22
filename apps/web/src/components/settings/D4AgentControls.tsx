@@ -327,6 +327,32 @@ export function D4AgentControls({
                       }
                     />
                     <SettingsRow
+                      title="When a usage limit stops a thread"
+                      description="Continues it on a similar cloud model or the local one. Automatic needs Act and shares the thread's context without asking. With auto-resume on, it acts only when the reset is over an hour away."
+                      control={
+                        <select
+                          aria-label="When a usage limit stops a thread"
+                          className={selectClass}
+                          disabled={disabled}
+                          value={agent.limitFailover}
+                          onChange={(event) =>
+                            void writeAgent({
+                              limitFailover:
+                                event.target.value === "auto"
+                                  ? "auto"
+                                  : event.target.value === "off"
+                                    ? "off"
+                                    : "suggest",
+                            })
+                          }
+                        >
+                          <option value="off">Do nothing</option>
+                          <option value="suggest">Ask first</option>
+                          <option value="auto">Automatic</option>
+                        </select>
+                      }
+                    />
+                    <SettingsRow
                       title="Heartbeat"
                       description="Posts a summary when attention changes. Off by default."
                       control={

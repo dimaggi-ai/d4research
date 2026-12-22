@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- run actual bounded Git and node test processes in a disposable fixture.
+import * as NodeChildProcess from "node:child_process";
+import { D4AgentStore, type StoredState } from "../../../d4Agent/D4AgentStore.ts";
+import { taskScopeHash } from "../../../d4Agent/brainScope.ts";
+import { pipelineFingerprint } from "../../../d4Agent/PipelineCatalog.ts";
+import { nanoWatchPrompt } from "@d4research/shared/devPipeline";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Deferred from "effect/Deferred";
@@ -755,9 +761,13 @@ describe("research delegate handler", () => {
  * between the MCP toolkit and the orchestration reactor.
  */
 interface InlineDelegationHarnessOptions {
+  readonly scenario?: { name: string; pipelinePrompt: string; promptFiles: never[] };
+  readonly answer?: () => string;
   /** Gives the orchestrator thread a project, so pipeline delegations record artifacts. */
   readonly workspaceRoot?: string;
   readonly records?: {
+    readonly nodes?: readonly unknown[];
+    readonly turnItems?: readonly unknown[];
     readonly runs: ReadonlyArray<unknown>;
     readonly messages: ReadonlyArray<unknown>;
   };
@@ -804,7 +814,10 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
         ? Effect.die("delegate session crashed")
         : Ref.set(sentAttachments, sendInput.attachments ?? []).pipe(
             Effect.andThen(
-              Ref.update(turns, (all) => [...all, { items: [{ text: "delegate answer" }] }]),
+              Ref.update(turns, (all) => [
+                ...all,
+                { items: [{ text: options.answer?.() ?? "delegate answer" }] },
+              ]),
             ),
             Effect.andThen(
               PubSub.publish(runtimeEvents, {
@@ -813,7 +826,10 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
                 threadId: sendInput.threadId,
                 createdAt: "2026-08-08T00:00:00Z",
                 type: "content.delta",
-                payload: { streamKind: "assistant_text", delta: "delegate answer" },
+                payload: {
+                  streamKind: "assistant_text",
+                  delta: options.answer?.() ?? "delegate answer",
+                },
               } as never),
             ),
             Effect.andThen(
@@ -843,6 +859,9 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
         ready: Effect.void,
         getSettings: Effect.succeed({
           ...DEFAULT_SERVER_SETTINGS,
+          ...(options.scenario && {
+            dev: { scenarios: [options.scenario], activeScenario: options.scenario.name },
+          }),
         }),
         updateSettings: () => Effect.die("unused"),
         updateProviderInstance: () => Effect.die("unused"),
@@ -862,6 +881,12 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
     ),
     ProviderRegistryMock.layer([providerSnapshot]),
     Layer.mock(ProjectionStoreV2)({
+      getThreadShell: () =>
+        Effect.succeed({
+          activeRunId: "turn-1",
+          projectId: "project",
+          worktreePath: null,
+        } as never),
       getThread: () =>
         options.workspaceRoot === undefined
           ? Effect.fail(
@@ -903,6 +928,127 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
     requestNamespace: "provider-session",
   };
   return { layer, invocation, sentAttachments, turns };
+});
+
+it("requires the actual approved test through delegation and detects changes after review", async () => {
+  await Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "nano-watch-test-" });
+    const git = (...args: string[]) =>
+      NodeChildProcess.execFileSync("git", args, { cwd, timeout: 5000 });
+    git("init", "-q");
+    yield* fs.writeFileString(cwd + "/broken.js", "throw Error('still broken')\n");
+    git("add", "broken.js");
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.org",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      "baseline",
+    );
+    const scenario = {
+      name: "nano-watch",
+      pipelinePrompt: nanoWatchPrompt.replaceAll("gpt-6.3-astra", "gpt-5.6-sol"),
+      promptFiles: [],
+    };
+    const threadId = ThreadId.make("d4-action:watch"),
+      projectId = ProjectId.make("project"),
+      pipelineId = "dev:nano-watch";
+    const state = yield* Ref.make({
+      agentThreads: [
+        {
+          threadId,
+          projectId,
+          pipelineId,
+          context: "Global",
+          scopeHash: taskScopeHash(
+            "Global",
+            DEFAULT_SERVER_SETTINGS.d4Agent,
+            projectId,
+            pipelineId,
+          ),
+          pipelineHash: pipelineFingerprint({ ...scenario, kind: "dev" }),
+        },
+      ],
+    } as unknown as StoredState);
+    const commands: unknown[] = [];
+    const record = Effect.fnUntraced(function* (input: string) {
+      const startedAt = yield* DateTime.now;
+      const output = NodeChildProcess.execFileSync(
+        input === "pwd" ? "pwd" : process.execPath,
+        input === "pwd" ? [] : ["--test", "broken.js"],
+        { cwd, encoding: "utf8", timeout: 5000 },
+      );
+      commands.push({
+        type: "command_execution",
+        input,
+        output,
+        threadId,
+        runId: "turn-1",
+        commandCwd: cwd,
+        status: "completed",
+        exitCode: 0,
+        startedAt,
+        completedAt: yield* DateTime.now,
+        nodeId: "root",
+        ordinal: commands.length + 1,
+      });
+    });
+    let answer = "P1 | fix broken.js | Command: node --test broken.js\nWATCH_PASS";
+    const harness = yield* makeInlineDelegationHarness({
+      workspaceRoot: cwd,
+      answer: () => answer,
+      scenario,
+      records: {
+        runs: [{ id: "turn-1", rootNodeId: "root" }],
+        nodes: [],
+        messages: [],
+        turnItems: commands,
+      },
+    });
+    const call = (step: string) =>
+      makeResearchDelegateHandler({ pollDelay: Effect.void })({
+        step,
+        visit: 1,
+        target: "codex:gpt-5.6-sol",
+        pipelineKind: "dev",
+        scenario: "nano-watch",
+        prompt: step === "plan" ? "Fix broken.js" : "P1 DONE | OK",
+      });
+    yield* Effect.gen(function* () {
+      yield* call("plan");
+      answer = "Looks good\nWATCH_PASS";
+      yield* record("pwd");
+      expect(yield* Effect.isFailure(call("review"))).toBe(true);
+      expect((yield* Ref.get(state)).agentThreads?.[0]?.nanoWatch?.calls).toBe(1);
+      yield* fs.writeFileString(cwd + "/broken.js", "require('node:assert').equal(2+2,4);\n");
+      yield* record("node --test broken.js");
+      yield* call("review");
+      yield* call("tests");
+      yield* fs.writeFileString(cwd + "/extra", "unreviewed");
+      expect(yield* Effect.isFailure(call("validate"))).toBe(true);
+      yield* fs.remove(cwd + "/extra");
+      yield* call("validate");
+      expect((yield* Ref.get(state)).agentThreads?.[0]?.nanoWatch?.next).toBe("done");
+    }).pipe(
+      Effect.provideService(McpInvocationContext.McpInvocationContext, {
+        ...harness.invocation,
+        thread: { ...harness.invocation.thread, threadId },
+      }),
+      Effect.provide(
+        Layer.mock(D4AgentStore)({
+          workspace: cwd,
+          get: Ref.get(state),
+          update: (change) => Ref.updateAndGet(state, change),
+        }),
+      ),
+      Effect.provide(harness.layer),
+    );
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
 });
 
 describe("inline delegation shares the pipeline delegation budget", () => {

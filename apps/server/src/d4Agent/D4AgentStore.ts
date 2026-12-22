@@ -1,5 +1,6 @@
 // @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import { OverviewItem } from "./overview.ts";
+import { NanoWatch } from "./nanoWatch.ts";
 import {
   ChatAttachment,
   D4AgentActionRecord,
@@ -42,6 +43,8 @@ export const StoredSession = Schema.Struct({
 });
 export type StoredSession = typeof StoredSession.Type;
 export const StoredAgentThread = Schema.Struct({
+  nanoWatch: Schema.optionalKey(NanoWatch),
+  stallAlert: Schema.optionalKey(Schema.String),
   threadId: ThreadId,
   projectId: ProjectId,
   context: D4BrainContext,
@@ -165,6 +168,10 @@ export const StoredState = Schema.Struct({
         at: IsoDateTime,
       }),
     ),
+  ),
+  // Usage-limit failures and burning quota windows Nia already handled, each until it may repeat.
+  limitAlerts: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ key: Schema.String, until: Schema.Number })),
   ),
   // Scheduled tasks Nia created; it may cancel only these.
   scheduledTasks: Schema.optionalKey(

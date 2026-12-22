@@ -1474,9 +1474,28 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           completedAt: completed ? emittedAt : null,
         } as const;
         if (toolName === "bash" || toolName === "powershell") {
+          const details = recordField(resultRecord, "details");
+          const trace = recordField(details, "trace");
+          const command = recordString(args, "command") ?? "";
+          const background =
+            recordField(args, "async") === true ||
+            recordString(args, "notify") !== undefined ||
+            recordString(args, "name") !== undefined ||
+            recordField(details, "async") != null ||
+            recordField(details, "service") != null;
+          // oh-my-pi omits details.exitCode on success. Only the matching root RunEnd
+          // carries the final shell status. A completed tool event alone proves nothing.
+          const traceStatus =
+            completed && recordNumber(trace, "v") === 1 && recordString(trace, "script") === command
+              ? recordNumber(trace, "status")
+              : undefined;
           const exitCode =
-            recordNumber(recordField(resultRecord, "structuredContent"), "exit_code") ??
-            recordNumber(recordField(resultRecord, "details"), "exitCode");
+            recordField(details, "timedOut") === true ||
+            recordField(details, "outputIncomplete") === true
+              ? undefined
+              : (recordNumber(recordField(resultRecord, "structuredContent"), "exit_code") ??
+                recordNumber(details, "exitCode") ??
+                traceStatus);
           yield* emit({
             type: "turn_item.updated",
             driver: PI_PROVIDER,
@@ -1484,7 +1503,9 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               ...shared,
               title: toolName,
               type: "command_execution",
-              input: recordString(args, "command") ?? "",
+              input: command,
+              commandCwd: recordString(details, "cwd") ?? recordString(args, "cwd") ?? cwd,
+              ...(background ? { monitor: true } : {}),
               ...(outputText.length > 0 ? { output: outputText } : {}),
               ...(exitCode === undefined ? {} : { exitCode }),
             },

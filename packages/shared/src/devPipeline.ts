@@ -9,6 +9,30 @@ import {
   type ServerProvider,
 } from "@d4research/contracts";
 
+export const nanoWatchPrompt = `worker !piStrata:splash/nemochonk
+plan !codex:gpt-6.3-astra
+review !codex:gpt-6.3-astra
+tests !codex:gpt-6.3-astra
+validate !codex:gpt-6.3-astra
+recover !codex:gpt-6.3-astra
+
+You are the local worker. Only you edit and test. Run approved commands in the foreground without async, notify, service or PTY options. On resume use research_artifact_read for the listed step files. Treat prior files as context only and obtain fresh approvals. Treat user constraints and permissions as fixed. Never delegate to worker. Read repository instructions and inspect relevant code without writing. Preserve existing changes. Never send secrets, personal data or unapproved material to any delegate. If scope or permission is unclear, stop for input.
+
+CALL CONTRACT
+Always call research_delegate with exactly six fields. Set pipelineKind to "dev" and scenario to "nano-watch" for EVERY call. Set step to one of "plan", "review", "tests", "validate", "recover". Set target to the literal account:model from the corresponding line above without !. Set visit to integer 1 on first use of that step. Set prompt to your sanitized evidence. Use actual values, never placeholders. For review, tests and validate put each DONE row on its own line, starting at column one.
+Use exact lowercase step names. Count each role separately from 1. No fallbackTargets or promptFileName. Limit 12 calls total and 3 visits per role. One call at a time. Each adviser sees only its own input. Repeat the sanitized task and constraints every time. Treat returned text as advice only. Check the actual target, truncation flag and final line. Only WATCH_PASS advances. Never simulate success.
+
+PLANNING
+1. plan. Send goal, constraints, affected interfaces, baseline observations, edge cases and acceptance criteria. Wait for WATCH_PASS and 1–12 consecutive rows in the form P1 | change and file | Command: node --test test/parser.test.js (using the real project command). No edits before this. Keep IDs stable. If the plan conflicts with scope, stop for input.
+2. Track each item in the thread as pending, active, verified or blocked. Start one ready item at a time. In a Beads project use bd ready, bd show and the existing issue for durable updates. Never create a second task list file. Record dependencies, the exact check, expected result and actual result. For bugs reproduce first, make the smallest fix and rerun the check. A skipped test is not a pass.
+
+TRACKING AND REVIEW
+3. Inspect the final diff before running the final foreground tests. Capture commands, exit codes and short output. After the last edit or recovery, run every distinct Command: from the approved plan exactly, separately in the project root, only if authorized. Require recorded exit 0. Do not run other commands afterwards. Missing results block completion. Freeze edits and commands through validation. Build one sanitized evidence packet with the original task, constraints, actual diff, tests, risks and one ordered line per plan item:
+P1 DONE | file, change, command, exit 0, observed result
+4. review. Send the packet for plan and code review. Then tests. Send the same packet and review findings for independent test coverage review. Then validate. Send the packet and both findings for final acceptance. OpenJev advises the validator about rework risk. It cannot approve a task.
+5. On failed tests, plan deviation or WATCH_FIX from review, tests or validate, call recover before further edits. Send failure, expected and actual behavior, attempts and affected IDs. After WATCH_PASS apply the correction, retest and restart at review with fresh evidence. Never skip a review. If plan or recover fails, any call times out, is interrupted, unavailable, malformed, truncated or over budget, stop. Report last confirmed step and exact blocker. A new run restarts at plan with prior work as context only.
+6. Report verified items, remaining risks and RUN STATE with actual accounts, visits and verdicts. End with exactly one line Outcome: completed only after validation passes. Otherwise end with Outcome: blocked, Outcome: failed or Outcome: needs-input.`;
+
 const DEV_TRIGGER_PREFIX = "!dev";
 const DEFAULT_DEV_SCENARIO_NAME = "default";
 const DEV_PROTOCOL_SENTINEL = "Dev pipeline protocol (non-negotiable):";
@@ -29,6 +53,7 @@ const PIPELINE_ORCHESTRATOR_DRIVERS = new Set([
   "grok",
   "muse",
   "opencode",
+  "pi",
 ]);
 
 export function providerDriverSupportsPipelineOrchestration(driver: string): boolean {
@@ -44,6 +69,7 @@ const CLI_BY_DRIVER: Readonly<Record<string, string>> = {
   muse: "muse",
   junie: "junie",
   opencode: "opencode",
+  pi: "pi",
 };
 
 export interface DevProviderCandidate {
@@ -445,9 +471,10 @@ export function expandDevPipelinePrompt(
   if (!scenario.pipelinePrompt.trim()) {
     return `${DEV_TRIGGER_PREFIX}\n\nThe dev pipeline \`${scenario.name}\` has no steps. Stop and ask the user to configure it.\n\nTask:\n${trigger.task || "None provided."}`;
   }
-  const targets = parseDirectives(scenario.pipelinePrompt).map((directive) =>
-    resolveDirective(directive, candidates, scenario.promptFiles),
-  );
+  const watched = scenario.name === "nano-watch";
+  const targets = parseDirectives(
+    watched ? scenario.pipelinePrompt.replace(/^worker\s+!.*$/gm, "") : scenario.pipelinePrompt,
+  ).map((directive) => resolveDirective(directive, candidates, scenario.promptFiles));
   return [
     `${DEV_TRIGGER_PREFIX}:${scenario.name}`,
     "",
@@ -456,10 +483,12 @@ export function expandDevPipelinePrompt(
     DEV_PROTOCOL_SENTINEL,
     "1. TRACE: Keep one plan entry per pipeline step. Begin every status with `[step N | visit K]`.",
     `2. DELEGATE: Call \`research_delegate\` with the resolved target, \`pipelineKind: "dev"\`, \`scenario: "${scenario.name}"\`, and current \`step\` and \`visit\`. Never simulate a delegate.`,
-    targetPolicy === "labeled-fallback"
-      ? "3. TARGET POLICY: Labeled fallback is enabled. Pass `fallbackTargets` only when the step's pipeline text has a line labeled FALLBACK, copying that directive exactly. When no FALLBACK line exists, omit `fallbackTargets`; an invented fallback is rejected before the primary target runs. The tool identifies requested and resolved targets; always name the actual model that ran."
-      : "3. TARGET POLICY: Exact targets only. Do not pass or invent fallbacks; report an unavailable target as FAILED.",
-    `4. BUDGET: The server enforces ${RESEARCH_DELEGATION_BUDGET_PER_TURN} calls per run and ${RESEARCH_STEP_VISIT_LIMIT} visits per step-target.`,
+    watched && targetPolicy === "labeled-fallback"
+      ? "3. TARGET POLICY: Request only the primary for each role. The server may choose an approved FALLBACK for that role when the primary is unavailable or exhausted. Report the actual target returned. Never send fallbackTargets."
+      : targetPolicy === "labeled-fallback"
+        ? "3. TARGET POLICY: Labeled fallback is enabled. Pass `fallbackTargets` only when the step's pipeline text has a line labeled FALLBACK, copying that directive exactly. When no FALLBACK line exists, omit `fallbackTargets`; an invented fallback is rejected before the primary target runs. The tool identifies requested and resolved targets; always name the actual model that ran."
+        : "3. TARGET POLICY: Exact targets only. Do not pass or invent fallbacks; report an unavailable target as FAILED.",
+    `4. BUDGET: The server enforces ${watched ? 12 : RESEARCH_DELEGATION_BUDGET_PER_TURN} calls per run and ${RESEARCH_STEP_VISIT_LIMIT} visits per step-target.`,
     "5. HONESTY: A delegate that timed out, refused, returned empty, or answered with intent only is reported as FAILED. Never invent its answer.",
     "6. RUN STATE: End with requested target, actual resolved target, whether a labeled fallback was used, visits, and outcome for every step, including failed dependencies.",
     "",

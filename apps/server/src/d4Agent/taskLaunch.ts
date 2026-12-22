@@ -124,7 +124,7 @@ export function parseTaskOutcome(result: string): TaskOutcome | null {
 
 // Codex records the shell invocation. Accept only a single literal argument, never
 // expansions, a chain of commands outside the quotes or an inferred substring.
-function commandKey(input: string) {
+export function commandKey(input: string) {
   const trimmed = input.trim();
   const wrapped =
     /^\/(?:usr\/)?bin\/(?:bash|zsh|sh) -l?c (?:'([^'\r\n]+)'|"([^"\\$`\r\n]+)")$/.exec(trimmed);

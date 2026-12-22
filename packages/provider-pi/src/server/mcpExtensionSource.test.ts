@@ -286,6 +286,20 @@ describe("Pi MCP tool results", () => {
 });
 
 describe("Pi MCP tool exposure", () => {
+  it("keeps pipeline tools as native calls in oh-my-pi", async () => {
+    const extraTools = ["research_delegate", "research_artifact_read"];
+    const loadModes = (bridge: Awaited<ReturnType<typeof loadMcpBridge>>) =>
+      bridge.tools
+        .filter((tool) => tool.loadMode !== undefined)
+        .map((tool) => [tool.name, tool.loadMode]);
+    // oh-my-pi has no registerMcpServer; without this mode it runs the tools as bash commands.
+    assert.deepEqual(loadModes(await loadMcpBridge({ modern: false, extraTools })), [
+      ["mcp__t3-code__research_delegate", "essential"],
+      ["mcp__t3-code__research_artifact_read", "essential"],
+    ]);
+    assert.deepEqual(loadModes(await loadMcpBridge({ modern: true, extraTools })), []);
+  });
+
   const discoveryContext = {
     model: { api: "anthropic-messages" },
     ui: { notify: () => undefined },

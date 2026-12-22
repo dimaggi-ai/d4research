@@ -1,7 +1,4 @@
-import {
-  activeD4AgentMcpServers,
-  type OrchestrationV2ContextHandoff,
-} from "@d4research/contracts";
+import { activeD4AgentMcpServers, type OrchestrationV2ContextHandoff } from "@d4research/contracts";
 import { describeTaskScopeRefusal, makeTaskScopeEvaluator } from "../d4Agent/D4AgentTaskScope.ts";
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@d4research/contracts";
 import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
@@ -1704,6 +1701,8 @@ export const layer: Layer.Layer<
                 Effect.orElseSucceed(() => undefined),
               );
               return yield* buildResumeNote({
+                watched:
+                  taskScope?.status === "ok" && taskScope.record.pipelineId === "dev:nano-watch",
                 threadId: projection.thread.id,
                 currentRunId: run.id,
                 runs: projection.runs,

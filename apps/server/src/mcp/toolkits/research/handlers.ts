@@ -3,6 +3,17 @@ import * as Schema from "effect/Schema";
 // @effect-diagnostics nodeBuiltinImport:off - Hash persisted request identity without retaining additional prompt content.
 import * as NodeCrypto from "node:crypto";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
+import { D4AgentStore } from "../../../d4Agent/D4AgentStore.ts";
+import { readGitProof, watchRoute } from "../../../d4Agent/nanoChecks.ts";
+import {
+  nanoPipeline,
+  watchRoutes,
+  watchEvidence,
+  hasPlanEvidence,
+  watchDecision,
+  reserveCloud,
+  finishCloud,
+} from "../../../d4Agent/nanoWatch.ts";
 import { resolveNotesFolder } from "./notes.ts";
 import * as FileSystem from "effect/FileSystem";
 import * as Cause from "effect/Cause";
@@ -12,6 +23,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import {
+  RunId,
   canStartProviderTurn,
   type CanonicalRequestType,
   type ChatAttachment,
@@ -373,6 +385,7 @@ export interface BoundedDelegationRequest {
    * turn inherits budget from; absent when the turn is unknown.
    */
   readonly orchestratorRunId?: string;
+  readonly requireFresh?: boolean;
   /**
    * Pipeline delegations persist every outcome under `research-runs/`.
    * Inline `!provider:model` turns are one-off answers already in the
@@ -518,6 +531,7 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
               return inheritedBudget(entries, chain);
             }).pipe(Effect.orElseSucceed(() => undefined));
 
+      if (input.requireFresh) completedEvidence = undefined;
       if (completedEvidence) {
         const identified = yield* identifyRequest.pipe(
           Effect.as(true),
@@ -760,7 +774,7 @@ export const makeResearchDelegateHandler =
             new ResearchDelegateError({ detail: `Could not read settings: ${String(cause)}` }),
         ),
       );
-      yield* validateAgentTaskScope(
+      const scope = yield* validateAgentTaskScope(
         invocation.thread.threadId,
         settings.d4Agent,
         `${input.pipelineKind ?? "research"}:${input.scenario ?? ""}`,
@@ -794,8 +808,33 @@ export const makeResearchDelegateHandler =
           failureKind: "authorization",
         });
       }
+      const watched = scope?.pipelineId === nanoPipeline;
+      const scenarioPrompt = watched
+        ? (settings.dev.scenarios.find((s) => s.name === input.scenario)?.pipelinePrompt ?? "")
+        : "";
+      const selected = watched
+        ? watchRoute(
+            scenarioPrompt,
+            input.step,
+            input.target,
+            providers,
+            settings.pipelineTargetPolicy,
+            yield* Clock.currentTimeMillis,
+          )
+        : input.target;
+      if (
+        !selected ||
+        (watched &&
+          (input.fallbackTargets?.length ||
+            watchRoutes(scenarioPrompt)?.get(input.step) !== input.target))
+      )
+        return yield* new ResearchDelegateError({
+          detail:
+            "No eligible approved Nano route. Check the role, account readiness and subscription limits.",
+          failureKind: "authorization",
+        });
       const targetResolution = resolveDelegateTarget({
-        target: input.target,
+        target: selected,
         ...(input.fallbackTargets === undefined ? {} : { fallbackTargets: input.fallbackTargets }),
         policy: settings.pipelineTargetPolicy,
         providers,
@@ -838,7 +877,184 @@ export const makeResearchDelegateHandler =
         return { name: input.promptFileName, content: file.content };
       });
 
+      const watch = yield* Effect.gen(function* () {
+        if (scope?.pipelineId !== nanoPipeline) return null;
+        const { threadId, turnId } = invocation.thread;
+        const error = () =>
+          new ResearchDelegateError({
+            detail:
+              "Nano watcher requires the approved cloud target and next checkpoint in an active run.",
+            failureKind: "authorization",
+          });
+        if (
+          !turnId ||
+          targetResolution.substituted ||
+          input.step === "worker" ||
+          targetResolution.resolvedTarget !== selected ||
+          input.promptFileName !== undefined
+        )
+          return yield* error();
+        const service = yield* Effect.serviceOption(D4AgentStore);
+        if (Option.isNone(service)) return yield* error();
+        const store = service.value;
+        const pending = yield* (yield* SecureRandom.SecureRandom).uuidV4();
+        const prior = (yield* store.get).agentThreads?.find((entry) => entry.threadId === threadId);
+        const reservation = reserveCloud(
+          prior?.nanoWatch,
+          turnId,
+          input.step,
+          pending,
+          input.visit,
+        );
+        if (!reservation || !prior) return yield* error();
+        const checkpoint = reservation.state;
+        let evidenceOrdinal = checkpoint.evidenceOrdinal;
+        let proof = checkpoint.gitProof;
+        if (["review", "tests", "validate"].includes(input.step)) {
+          if (!hasPlanEvidence(checkpoint, input.prompt))
+            return yield* new ResearchDelegateError({
+              detail: "Include one ordered Pn DONE | evidence row per approved item.",
+              failureKind: "authorization",
+            });
+          const records = yield* (yield* ProjectionStoreV2)
+            .getThreadRecords(threadId, ["turnItems", "runs", "nodes"], {
+              runIds: [RunId.make(turnId)],
+              turnItemRunId: RunId.make(turnId),
+              turnItemTypes: ["command_execution", "file_change"],
+            })
+            .pipe(Effect.mapError(error));
+          const root = records.runs.find((run) => String(run.id) === String(turnId))?.rootNodeId;
+          if (!root) return yield* error();
+          const nodes = new Set<string>([root]);
+          for (const node of records.nodes)
+            if (String(node.runId) === String(turnId) && node.rootNodeId === root)
+              nodes.add(node.id);
+          const shell = yield* (yield* ProjectionStoreV2)
+            .getThreadShell(threadId)
+            .pipe(Effect.mapError(error));
+          if (
+            !shell ||
+            shell.projectId !== scope.projectId ||
+            String(shell.activeRunId) !== String(turnId)
+          )
+            return yield* error();
+          const project = yield* (yield* ProjectStoreV2)
+            .getShell(shell.projectId)
+            .pipe(Effect.mapError(error));
+          const cwd =
+            shell.worktreePath ??
+            (Option.isSome(project) ? project.value.workspaceRoot : undefined);
+          const ordinal = watchEvidence(
+            records.turnItems,
+            turnId,
+            threadId,
+            checkpoint,
+            cwd,
+            nodes,
+            yield* Clock.currentTimeMillis,
+          );
+          if (
+            ordinal < 0 ||
+            (input.step !== "review" && ordinal !== evidenceOrdinal) ||
+            (input.step === "review" && evidenceOrdinal !== undefined && ordinal <= evidenceOrdinal)
+          )
+            return yield* new ResearchDelegateError({
+              detail:
+                "Run fresh foreground checks after edits. If evidence changed after review, call recover and repeat review.",
+              failureKind: "authorization",
+            });
+          const current = cwd ? yield* readGitProof(cwd) : null;
+          if (!current || (input.step !== "review" && current !== proof))
+            return yield* new ResearchDelegateError({
+              detail:
+                "Git verification failed or workspace changed since review. Inspect git diff --check HEAD, then recover and retest.",
+              failureKind: "authorization",
+            });
+          proof = current;
+          evidenceOrdinal = ordinal;
+        }
+        const saved = yield* store
+          .update((state) => ({
+            ...state,
+            agentThreads: (state.agentThreads ?? []).map((entry) =>
+              entry.threadId === threadId &&
+              entry.pipelineHash === scope.pipelineHash &&
+              entry.pipelineId === nanoPipeline &&
+              !entry.undoDisabled &&
+              entry.nanoWatch?.runId === prior.nanoWatch?.runId &&
+              entry.nanoWatch?.calls === prior.nanoWatch?.calls &&
+              entry.nanoWatch?.pending === prior.nanoWatch?.pending
+                ? {
+                    ...entry,
+                    nanoWatch: {
+                      ...checkpoint,
+                      ...(proof && { gitProof: proof }),
+                      ...(evidenceOrdinal !== undefined && { evidenceOrdinal }),
+                    },
+                  }
+                : entry,
+            ),
+          }))
+          .pipe(Effect.mapError(error));
+        if (!saved.agentThreads?.some((entry) => entry.nanoWatch?.pending === pending))
+          return yield* error();
+        const decision =
+          input.step === "validate"
+            ? yield* watchDecision(checkpoint).pipe(
+                Effect.onInterrupt(() =>
+                  store
+                    .update((state) => ({
+                      ...state,
+                      agentThreads: (state.agentThreads ?? []).map((entry) =>
+                        entry.nanoWatch?.pending === pending
+                          ? { ...entry, nanoWatch: finishCloud(entry.nanoWatch, "", true, 0) }
+                          : entry,
+                      ),
+                    }))
+                    .pipe(Effect.ignore),
+                ),
+              )
+            : undefined;
+        return {
+          instruction: [
+            reservation.instruction,
+            "Stage " + input.step + " visit " + input.visit + " on " + selected,
+            proof &&
+              "Server Git fingerprint " +
+                proof +
+                ". Compare the supplied evidence against the plan. The fingerprint proves continuity only.",
+            ...(checkpoint.plan ?? []),
+            decision,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          finish: (text: string, truncated: boolean) =>
+            Clock.currentTimeMillis.pipe(
+              Effect.flatMap((at) =>
+                store
+                  .update((state) => ({
+                    ...state,
+                    agentThreads: (state.agentThreads ?? []).map((entry) =>
+                      entry.threadId === threadId && entry.nanoWatch?.pending === pending
+                        ? {
+                            ...entry,
+                            nanoWatch: finishCloud(
+                              { ...entry.nanoWatch, ...(decision && { decision }) },
+                              text,
+                              truncated,
+                              at,
+                            ),
+                          }
+                        : entry,
+                    ),
+                  }))
+                  .pipe(Effect.mapError(error), Effect.asVoid),
+              ),
+            ),
+        };
+      });
       return yield* runBoundedDelegation({
+        requireFresh: watch !== null,
         orchestratorThreadId: invocation.thread.threadId,
         // One orchestrator turn is one run. Without a turn id the provider
         // session plus its issue time is the next-best run identity.
@@ -846,11 +1062,11 @@ export const makeResearchDelegateHandler =
           invocation.thread.turnId ??
             `${invocation.thread.providerSessionId}:${invocation.issuedAt}`,
         )}`,
-        requestedTarget: targetResolution.requestedTarget,
+        requestedTarget: watched ? input.target : targetResolution.requestedTarget,
         resolvedTarget: targetResolution.resolvedTarget,
-        substituted: targetResolution.substituted,
+        substituted: watched ? selected !== input.target : targetResolution.substituted,
         parsedTarget: targetResolution.parsedTarget,
-        prompt: input.prompt,
+        prompt: watch ? watch.instruction + "\n\n" + input.prompt : input.prompt,
         // The MCP tool takes a text prompt only; a pipeline step has no
         // attachments of its own.
         attachments: [],
@@ -861,7 +1077,11 @@ export const makeResearchDelegateHandler =
         ...(invocation.thread.turnId == null
           ? {}
           : { orchestratorRunId: String(invocation.thread.turnId) }),
-      });
+      }).pipe(
+        Effect.tap((result) => watch?.finish(result.text, result.truncated) ?? Effect.void),
+        Effect.tapError(() => watch?.finish("", true) ?? Effect.void),
+        Effect.onInterrupt(() => watch?.finish("", true).pipe(Effect.ignore) ?? Effect.void),
+      );
     });
 
 const researchArtifactReadHandler = Effect.fn("researchArtifactReadHandler")(

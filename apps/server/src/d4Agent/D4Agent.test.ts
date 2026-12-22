@@ -238,6 +238,11 @@ const fixture = (
     const eventRevision = yield* Ref.make(0);
     const request = yield* Ref.make<OrchestrationV2RuntimeRequest | undefined>(undefined);
     const dispatches = yield* Ref.make<ReadonlyArray<string>>([]);
+    const failMessage = yield* Ref.make(false);
+    const refreshed = yield* Ref.make<ReadonlyArray<string>>([]);
+    const limitCandidates = yield* Ref.make<
+      ReadonlyArray<Projections.ProjectionLimitRecoveryCandidate>
+    >([]);
     const lifecycleLimits = yield* Ref.make<ReadonlyArray<string | undefined>>([]);
     const systemMessages = yield* Ref.make<
       ReadonlyArray<{ threadId: string; title: string; text: string }>
@@ -377,6 +382,8 @@ const fixture = (
           }),
           Layer.mock(Providers.ProviderRegistry)({
             getProviders: Ref.get(catalog),
+            refreshInstance: (id) =>
+              Ref.update(refreshed, (all) => [...all, id]).pipe(Effect.andThen(Ref.get(catalog))),
           }),
           Layer.mock(Threads.ThreadManagementService)({
             getThreadRecords: () => Ref.get(projection),
@@ -437,8 +444,11 @@ const fixture = (
                 if (cmd.type === "thread.stop" && (yield* Ref.get(failStop)))
                   return yield* Effect.fail({ reason: "fixture stop failure" } as never);
                 yield* Ref.update(dispatches, (value) => [...value, cmd.type]);
-                if (cmd.type === "message.dispatch")
+                if (cmd.type === "message.dispatch") {
                   yield* Ref.update(messageDispatches, (all) => [...all, cmd]);
+                  if (yield* Ref.get(failMessage))
+                    return yield* Effect.fail({ reason: "fixture message failure" } as never);
+                }
                 if (
                   cmd.type === "thread.unsettle" ||
                   cmd.type === "thread.snooze" ||
@@ -511,6 +521,7 @@ const fixture = (
               ),
           }),
           Layer.mock(Projections.ProjectionStoreV2)({
+            getLimitRecoveryCandidates: () => Ref.get(limitCandidates),
             getThreadRecords: () => Ref.get(projection).pipe(Effect.map((value) => value as never)),
             getRunMessage: (_threadId, runId) =>
               Ref.get(projection).pipe(
@@ -647,6 +658,9 @@ const fixture = (
       hostSnapshot,
       request,
       dispatches,
+      failMessage,
+      refreshed,
+      limitCandidates,
       lifecycleLimits,
       systemMessages,
       inboxSnapshots,
@@ -3041,6 +3055,100 @@ it.effect("pipeline discovery supplies the configured model and only scoped proj
     assert.isTrue(available.pipelines.every((pipeline) => pipeline.projectId === null));
     const state = yield* Ref.get(f.state);
     assert.isFalse(available.projects.some((project) => project.projectId === state.projectId));
+  }),
+);
+
+it.effect("Nia warns once per inactive watcher without starting another task", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture("ask", true, undefined, "/isolated/d4-agent", true, {
+      sessionIdleMinutes: null,
+      heartbeatMinutes: null,
+    });
+    yield* f.service.ensureThread();
+    const threadId = ThreadId.make("d4-action:stall");
+    const runId = RunId.make("stall");
+    yield* Ref.update(f.shells, (all) => [
+      ...all,
+      {
+        ...target,
+        id: threadId,
+        createdBy: "agent" as const,
+        latestRunId: runId,
+        activeRunId: runId,
+      },
+    ]);
+    yield* Ref.update(f.state, (value) => ({
+      ...value,
+      agentThreads: [
+        {
+          threadId,
+          projectId: target.projectId,
+          context: "Global" as const,
+          actionId: "stall",
+          pipelineId: "dev:nano-watch",
+          reportedAt: null,
+          archivedAt: null,
+          undoDisabled: false,
+        },
+      ],
+    }));
+    yield* f.service.tick;
+    yield* TestClock.adjust("16 minutes");
+    yield* f.service.tick;
+    yield* f.service.tick;
+    assert.equal(
+      (yield* Ref.get(f.state)).transcript?.filter((line) => line.id.startsWith("nano-stall:"))
+        .length,
+      1,
+    );
+  }),
+);
+
+it.effect("Nia withholds an unvalidated Nano completion and keeps the thread visible", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture("ask", true, undefined, "/isolated/d4-agent", true, {
+      sessionIdleMinutes: null,
+      agentThreadArchiveHours: 0,
+    });
+    yield* f.service.ensureThread();
+    const threadId = ThreadId.make("d4-action:watch");
+    const runId = RunId.make("watch");
+    const shell = { ...target, id: threadId, createdBy: "agent" as const, latestRunId: runId };
+    yield* Ref.update(f.shells, (all) => [...all, shell]);
+    yield* Ref.update(f.projection, (value) => ({
+      ...value,
+      thread: { ...shell, lastVisitedAt: shell.lastVisitedAt ?? null },
+      runs: [{ id: runId, status: "completed", completedAt: now }] as unknown as typeof value.runs,
+      messages: [
+        { id: "answer", role: "assistant", runId, text: "All done", createdAt: now },
+      ] as unknown as typeof value.messages,
+    }));
+    yield* Ref.update(f.state, (value) => ({
+      ...value,
+      agentThreads: [
+        {
+          threadId,
+          projectId: target.projectId,
+          context: "Global" as const,
+          actionId: "watch",
+          pipelineId: "dev:nano-watch",
+          nanoWatch: { runId, calls: 3, next: "validate" as const },
+          reportedAt: null,
+          archivedAt: null,
+          undoDisabled: false,
+        },
+      ],
+    }));
+    yield* f.service.tick;
+    const state = yield* Ref.get(f.state);
+    assert.equal(
+      state.transcript?.at(-1)?.text,
+      "Blocked: Private.\nMissing cloud checkpoint: validate",
+    );
+    assert.deepEqual(state.taskFollowups, []);
+    yield* TestClock.adjust("2 hours");
+    yield* f.service.tick;
+    assert.isNull((yield* Ref.get(f.state)).agentThreads?.[0]?.archivedAt);
   }),
 );
 
@@ -6782,6 +6890,29 @@ it.effect("a stopped thread stays stopped when the user is there, or going on is
   }),
 );
 
+it.effect("a stopped Nano watcher task is never continued without the user", () =>
+  Effect.gen(function* () {
+    const f = yield* stoppedFixture("continue", 0, true);
+    yield* Ref.update(f.state, (state) => ({
+      ...state,
+      agentThreads: [
+        {
+          threadId: targetId,
+          projectId: ProjectId.make("project-1"),
+          context: state.brainContext,
+          actionId: "watched",
+          pipelineId: "dev:nano-watch",
+          reportedAt: null,
+          archivedAt: null,
+          undoDisabled: false,
+        },
+      ],
+    }));
+    yield* f.service.tick;
+    assert.isEmpty(yield* Ref.get(f.messageDispatches));
+  }),
+);
+
 it.effect("a waiting thread appears once outside chat and clears on a visit", () =>
   Effect.gen(function* () {
     const f = yield* forgottenFixture("2026-10-26T12:30:00.000Z");
@@ -7779,5 +7910,303 @@ it.effect("scope review runs only on request and stores the reduction on the car
     assert.equal(reviewed.scopeReview?.reducedBrief, "Fix only the flaky login assertion.");
     yield* f.service.resolveAction({ actionId: record.id, decision: "approve" });
     assert.lengthOf(yield* Ref.get(f.scopeReviews), 1);
+  }),
+);
+
+const limitedRunId = RunId.make("limited-run");
+/** A thread on `codex` that hit its weekly limit, with one Claude account next to it. */
+const limitFixture = (
+  overrides: Partial<D4AgentSettings> = {},
+  claudeUsed = 10,
+  mode: D4AgentSettings["permissionMode"] = "act",
+) =>
+  Effect.gen(function* () {
+    const f = yield* fixture(mode, true, undefined, "/isolated/d4-agent", true, {
+      toolGuardUrl: "http://127.0.0.1:9191",
+      ...overrides,
+    });
+    yield* f.settings.updateSettings({
+      autoResumeLimitedThreads: false,
+      snoozeLimitedThreads: false,
+      providerInstances: {
+        [ProviderInstanceId.make("piStrata")]: {
+          driver: ProviderDriverKind.make("pi"),
+          enabled: true,
+        },
+      },
+    });
+    const at = yield* DateTime.now;
+    const checkedAt = DateTime.formatIso(at);
+    const resetsAt = DateTime.formatIso(DateTime.add(at, { days: 6 }));
+    const usage = (usedPercent: number): Pick<ServerProvider, "usageLimits"> => ({
+      usageLimits: {
+        checkedAt,
+        windows: [{ id: "seven_day", kind: "weekly", label: "Weekly", usedPercent, resetsAt }],
+      },
+    });
+    const model = (slug: string, name: string) => ({
+      slug,
+      name,
+      isCustom: false,
+      capabilities: null,
+    });
+    yield* Ref.set(f.catalog, [
+      {
+        ...provider,
+        ...usage(100),
+        models: [model("chosen", "Chosen"), model("gpt-6.2-sol", "Sol")],
+      },
+      {
+        ...provider,
+        ...usage(claudeUsed),
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        driver: ProviderDriverKind.make("claudeAgent"),
+        displayName: "Claude",
+        models: [model("claude-opus-5-6", "Opus 5.6")],
+      },
+      {
+        ...provider,
+        instanceId: ProviderInstanceId.make("piStrata"),
+        driver: ProviderDriverKind.make("pi"),
+        displayName: "Local",
+        models: [model("splash/nemochonk", "Nano")],
+      },
+    ]);
+    const source = { instanceId: modelSelection.instanceId, model: "gpt-6.2-sol" };
+    const limited: OrchestrationV2ThreadShell = {
+      ...target,
+      modelSelection: source,
+      latestRunId: limitedRunId,
+    };
+    yield* Ref.set(f.shells, [limited]);
+    yield* Ref.update(f.projection, (value) => ({
+      ...value,
+      runs: [
+        {
+          id: limitedRunId,
+          threadId: targetId,
+          status: "failed",
+          modelSelection: source,
+          providerInstanceId: source.instanceId,
+        } as never,
+      ],
+    }));
+    yield* Ref.set(f.limitCandidates, [
+      {
+        ...limited,
+        lastErrorClass: "usage_limit",
+        usageLimitResetAt: resetsAt,
+        latestRunCompletedAt: at,
+        limitRecovery: null,
+        snoozedUntil: null,
+      } as never,
+    ]);
+    const drafts = Ref.get(f.state).pipe(
+      Effect.map((value) => value.actions.filter((entry) => entry.action.type === "continue-on")),
+    );
+    const notices = Ref.get(f.state).pipe(
+      Effect.map((value) =>
+        (value.transcript ?? []).filter((entry) => entry.id.startsWith("limit-failover:")),
+      ),
+    );
+    return { ...f, limited, drafts, notices };
+  });
+
+it.effect("offers a similar cloud model once, and continues the thread there when approved", () =>
+  Effect.gen(function* () {
+    const f = yield* limitFixture();
+    yield* f.service.tick;
+    const [draft, ...others] = yield* f.drafts;
+    assert.lengthOf(others, 0);
+    assert.equal(draft?.status, "pending");
+    assert.deepInclude(draft?.action, {
+      type: "continue-on",
+      threadId: targetId,
+      runId: limitedRunId,
+      modelSelection: {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-opus-5-6",
+      },
+    });
+    assert.lengthOf(yield* Ref.get(f.messageDispatches), 0);
+    assert.include(yield* Ref.get(f.refreshed), "claudeAgent");
+    // Same stopped run on later ticks: no second card and no second line.
+    yield* TestClock.adjust("5 minutes");
+    yield* f.service.tick;
+    assert.lengthOf(yield* f.drafts, 1);
+    assert.lengthOf(yield* f.notices, 1);
+
+    yield* f.service.resolveAction({ actionId: draft!.id, decision: "approve" });
+    const [sent, ...extra] = yield* Ref.get(f.messageDispatches);
+    assert.lengthOf(extra, 0);
+    // A manual continuation sends no text, which local Nano refuses.
+    assert.isUndefined(sent?.manualContinuationOfRunId);
+    assert.equal(sent?.text, "Continue where you left off.");
+    assert.equal(sent?.modelSelection?.model, "claude-opus-5-6");
+    assert.deepEqual(sent?.dispatchMode, { type: "start_immediately" });
+  }),
+);
+
+it.effect("uses the Claude pool of an agy account whose Gemini pool is spent", () =>
+  Effect.gen(function* () {
+    const f = yield* limitFixture({ limitFailover: "auto" });
+    yield* Ref.update(f.catalog, (all) =>
+      all.map((entry) =>
+        entry.instanceId === "claudeAgent"
+          ? {
+              ...entry,
+              driver: ProviderDriverKind.make("agy"),
+              usageLimits: {
+                ...entry.usageLimits!,
+                windows: [
+                  { ...entry.usageLimits!.windows[0]!, id: "gemini-weekly", usedPercent: 100 },
+                  { ...entry.usageLimits!.windows[0]!, id: "3p-weekly" },
+                ],
+              },
+            }
+          : entry,
+      ),
+    );
+    yield* f.service.tick;
+    assert.equal(
+      (yield* Ref.get(f.messageDispatches))[0]?.modelSelection?.model,
+      "claude-opus-5-6",
+    );
+  }),
+);
+
+it.effect("does not continue a stopped thread the user already moved on", () =>
+  Effect.gen(function* () {
+    const f = yield* limitFixture();
+    yield* f.service.tick;
+    const [draft] = yield* f.drafts;
+    yield* Ref.set(f.shells, [{ ...f.limited, latestRunId: RunId.make("newer-run") }]);
+    const result = yield* Effect.result(
+      f.service.resolveAction({ actionId: draft!.id, decision: "approve" }),
+    );
+    assert.equal(result._tag, "Failure");
+    assert.lengthOf(yield* Ref.get(f.messageDispatches), 0);
+  }),
+);
+
+it.effect("automatic mode continues without a card and never repeats a failed attempt", () =>
+  Effect.gen(function* () {
+    const f = yield* limitFixture({ limitFailover: "auto" });
+    yield* Ref.set(f.failMessage, true);
+    yield* f.service.tick;
+    yield* TestClock.adjust("5 minutes");
+    yield* f.service.tick;
+    assert.lengthOf(yield* Ref.get(f.messageDispatches), 1);
+    assert.include((yield* f.notices)[0]?.text, "could not continue");
+
+    const ok = yield* limitFixture({ limitFailover: "auto" });
+    yield* ok.service.tick;
+    assert.lengthOf(yield* Ref.get(ok.messageDispatches), 1);
+    assert.include((yield* ok.notices)[0]?.text, "Continued automatically.");
+    assert.equal((yield* Ref.get(ok.guardCalls))[0]?.tool_name, "d4_agent_action");
+  }),
+);
+
+it.effect("automatic mode still obeys Tool Guard and Ask", () =>
+  Effect.gen(function* () {
+    for (const [decision, status] of [
+      ["escalated", "pending"],
+      ["unavailable", "pending"],
+      ["denied", "denied"],
+    ] as const) {
+      const f = yield* limitFixture({ limitFailover: "auto" });
+      yield* Ref.set(f.guardVerdict, { decision, rule: null, reason: null });
+      yield* f.service.tick;
+      assert.equal((yield* f.drafts)[0]?.status, status);
+      assert.lengthOf(yield* Ref.get(f.messageDispatches), 0);
+    }
+    const ask = yield* limitFixture({ limitFailover: "auto" }, 10, "ask");
+    yield* ask.service.tick;
+    assert.equal((yield* ask.drafts)[0]?.status, "pending");
+    assert.lengthOf(yield* Ref.get(ask.messageDispatches), 0);
+  }),
+);
+
+it.effect("falls back to the local model when the other cloud account is nearly spent", () =>
+  Effect.gen(function* () {
+    const f = yield* limitFixture({}, 93);
+    yield* f.service.tick;
+    const action = (yield* f.drafts)[0]?.action;
+    assert.equal(
+      action?.type === "continue-on" ? action.modelSelection.model : undefined,
+      "splash/nemochonk",
+    );
+    assert.include((yield* f.notices)[0]?.text, "use the local model for reading");
+    const burns = () =>
+      Ref.get(f.state).pipe(
+        Effect.map((value) =>
+          (value.transcript ?? []).filter((entry) => entry.id.startsWith("limit-burn:")),
+        ),
+      );
+    assert.lengthOf(yield* burns(), 1);
+    assert.include((yield* burns())[0]?.text, "Claude, Weekly: 93% used");
+    yield* TestClock.adjust("5 minutes");
+    yield* f.service.tick;
+    assert.lengthOf(yield* burns(), 1);
+  }),
+);
+
+it.effect("with auto-resume on, switches only when the reset is far away", () =>
+  Effect.gen(function* () {
+    const run = (hours: number, autoResume: boolean) =>
+      Effect.gen(function* () {
+        const f = yield* limitFixture();
+        yield* f.settings.updateSettings({ autoResumeLimitedThreads: true });
+        const resetAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours }));
+        yield* Ref.update(f.limitCandidates, (entries) =>
+          entries.map((entry) => ({
+            ...entry,
+            usageLimitResetAt: resetAt,
+            limitRecovery: { runId: limitedRunId, resetAt, autoResume, snooze: false },
+          })),
+        );
+        yield* f.service.tick;
+        return (yield* f.drafts).length;
+      });
+    assert.equal(yield* run(72, true), 1);
+    assert.equal(yield* run(0.5, true), 0);
+    // The user cancelled auto-resume on this thread.
+    assert.equal(yield* run(72, false), 0);
+  }),
+);
+
+it.effect("leaves limited threads alone when switched off, snoozed, or read-only", () =>
+  Effect.gen(function* () {
+    const off = yield* limitFixture({ limitFailover: "off" });
+    yield* off.service.tick;
+    assert.lengthOf(yield* off.drafts, 0);
+    assert.lengthOf(yield* off.notices, 0);
+
+    const waiting = yield* limitFixture();
+    yield* waiting.settings.updateSettings({ snoozeLimitedThreads: true });
+    yield* waiting.service.tick;
+    assert.lengthOf(yield* waiting.drafts, 0);
+
+    const readOnly = yield* limitFixture({ limitFailover: "auto" }, 10, "read-only");
+    yield* readOnly.service.tick;
+    assert.lengthOf(yield* readOnly.drafts, 0);
+    assert.include((yield* readOnly.notices)[0]?.text, "Switch the model in the thread");
+    assert.lengthOf(yield* Ref.get(readOnly.messageDispatches), 0);
+  }),
+);
+
+it.effect("rejects a continue-on drafted by a model", () =>
+  Effect.gen(function* () {
+    const f = yield* limitFixture();
+    const result = yield* Effect.result(
+      f.service.requestAction({
+        type: "continue-on",
+        threadId: targetId,
+        runId: limitedRunId,
+        modelSelection,
+        text: "Switch",
+      }),
+    );
+    assert.equal(result._tag, "Failure");
   }),
 );

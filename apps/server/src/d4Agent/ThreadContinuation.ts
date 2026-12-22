@@ -16,6 +16,7 @@ import type { DecisionService } from "../decision/DecisionService.ts";
 import { ThreadManagementService } from "../orchestration-v2/ThreadManagementService.ts";
 import * as Access from "./D4AgentAccess.ts";
 import type { D4AgentStore } from "./D4AgentStore.ts";
+import { nanoPipeline } from "./nanoWatch.ts";
 import { atRest } from "./IdleNotices.ts";
 import * as NiaRequestRecovery from "./NiaRequestRecovery.ts";
 import type { IdleRun, OverviewThreads } from "./OverviewThreads.ts";
@@ -170,6 +171,13 @@ export const continueThreads = Effect.fn("D4Agent.continueThreads")(
     const state = yield* store.get;
     const chats = new Set<string>(state.chatThreadIds ?? []);
     const started = new Set<string>((state.agentThreads ?? []).map((entry) => entry.threadId));
+    // A watched pipeline stops on purpose when a check is missing, and a new turn starts its cloud
+    // reviews over. The user decides whether to resume it.
+    const watched = new Set<string>(
+      (state.agentThreads ?? [])
+        .filter((entry) => entry.pipelineId === nanoPipeline)
+        .map((entry) => entry.threadId),
+    );
     let checked = 0;
     for (const run of idle) {
       if (checked >= JUDGED_PER_SCAN) break;
@@ -177,7 +185,8 @@ export const continueThreads = Effect.fn("D4Agent.continueThreads")(
         (run.status !== "completed" && run.status !== "failed") ||
         now - Date.parse(run.completedAt) > CONTINUE_WINDOW_MS ||
         judged.has(run.threadId) ||
-        chats.has(run.threadId)
+        chats.has(run.threadId) ||
+        watched.has(run.threadId)
       )
         continue;
       const read = threads.getThreadShell(run.threadId);

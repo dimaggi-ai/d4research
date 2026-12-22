@@ -589,6 +589,9 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // bridge as the credential owner: mcp.json overrides native registrations.
   const supportsExposure = "registerMcpServer" in pi && typeof pi.registerMcpServer === "function";
   const directTools = new Set(["orchestrator_capabilities", "delegate_task", "task_status"]);
+  // oh-my-pi runs other extension tools as bash commands. Pipeline calls must stay native tool
+  // calls: a recorded shell command counts as a possible edit and voids the watcher's test evidence.
+  const nativeTools = new Set(["research_delegate", "research_artifact_read"]);
   const ALIAS_PREFIX = "mcp__t3_code__";
   let deferOptionalTools = supportsExposure && !d4AgentOnly;
   const isDeferred = (name: string) => deferOptionalTools && !directTools.has(name);
@@ -631,6 +634,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
           parameters: jsonSchemaToTypebox(isAlias ? { type: "object" } : tool.inputSchema),
           ...(supportsExposure ? { outputSchema: mcpOutputSchema(tool) } : {}),
           ...(supportsExposure ? { exposure } : {}),
+          ...(!supportsExposure && nativeTools.has(name) ? { loadMode: "essential" } : {}),
           ...(isAlias ? { prepareLoadout: () => ({ hiddenDeclarations: [toolName] }) } : {}),
           async execute(_toolCallId, params, signal) {
             // Another extension may switch the public tool off after reconciliation.

@@ -71,7 +71,10 @@ import { appendGeneratedImageEmbeds } from "@d4research/shared/generatedImageMar
 import { parseSemver } from "@d4research/shared/semver";
 import { quoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
-import { sharedToolGuardEnvironment, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import {
+  sharedToolGuardEnvironment,
+  toolGuardEnvironment,
+} from "@d4research/shared/toolGuardRuntime";
 import { openGuardReview } from "../../provider/ToolGuardReview.ts";
 import { mcpToolResultOutput } from "@d4research/shared/toolOutput";
 import { oauthCallbackUrl } from "@d4research/shared/oauthCallback";

@@ -8,6 +8,8 @@ import {
   ThreadId,
   ProjectId,
 } from "@d4research/contracts";
+import * as Stream from "effect/Stream";
+import * as Queue from "effect/Queue";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

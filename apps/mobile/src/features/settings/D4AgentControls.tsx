@@ -288,6 +288,27 @@ export function D4AgentControls({
       </Text>
       <AgentChoiceRow
         icon="clock"
+        label="When a usage limit stops a thread"
+        value={agent.limitFailover}
+        disabled={disabled}
+        options={[
+          { id: "off", label: "Do nothing" },
+          { id: "suggest", label: "Ask first" },
+          { id: "auto", label: "Automatic" },
+        ]}
+        onChange={(selected) =>
+          void writeAgent({
+            limitFailover: selected === "auto" ? "auto" : selected === "off" ? "off" : "suggest",
+          })
+        }
+      />
+      <Text className="px-4 pb-3 text-sm text-foreground-muted">
+        Continues it on a similar cloud model or the local one. Automatic needs Act and shares the
+        thread's context without asking. With auto-resume on, it acts only when the reset is over an
+        hour away.
+      </Text>
+      <AgentChoiceRow
+        icon="clock"
         label="Heartbeat"
         value={String(agent.heartbeatMinutes ?? "off")}
         disabled={disabled}

@@ -1,3 +1,4 @@
+import nanoWatchPreset from "../../../../docs/operations/nano-watch.json" with { type: "json" };
 import { buildServerProvider } from "@d4research/provider-core/server/snapshotProbe";
 import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -3641,6 +3642,36 @@ it.effect("a send that still fails tells the user why", () =>
       record?.failure,
       "The thread service rejected this action; open the thread to check its state.",
     );
+  }),
+);
+
+it.effect("a refused Nano watcher start tells the user what to change", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture("ask");
+    yield* f.service.ensureThread();
+    const preset = nanoWatchPreset.dev.upsertScenario;
+    yield* f.settings.updateSettings({
+      dev: {
+        upsertScenario: {
+          ...preset,
+          pipelinePrompt: preset.pipelinePrompt.replace(
+            "!piStrata:splash/nemochonk",
+            `!${modelSelection.instanceId}:${modelSelection.model}`,
+          ),
+        },
+      },
+    });
+    const card = yield* f.service.requestAction({
+      type: "pipeline",
+      pipelineId: "dev:nano-watch",
+      projectId: target.projectId,
+      modelSelection,
+      text: "Task",
+    });
+    yield* Effect.result(f.service.resolveAction({ actionId: card.id, decision: "approve" }));
+    const record = (yield* f.service.getState()).actionLog.find((entry) => entry.id === card.id);
+    assert.equal(record?.status, "failed");
+    assert.include(record?.failure ?? "", "Nano watcher cannot start. plan requires");
   }),
 );
 

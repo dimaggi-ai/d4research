@@ -344,7 +344,8 @@ const failureText = (error: D4AgentError) =>
       ? error.cause.message
       : "The thread service rejected this action; open the thread to check its state."
     : error.reason === "action-unavailable"
-      ? "The target is no longer available to Nia: it was deleted, moved out of scope or is busy."
+      ? (error.detail ??
+        "The target is no longer available to Nia: it was deleted, moved out of scope or is busy.")
       : error.message
   ).slice(0, 300);
 const AGENT_TITLE = "Nia";

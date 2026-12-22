@@ -4710,7 +4710,8 @@ export const layer = Layer.effect(
                   if (
                     verified === undefined ||
                     verified < 0 ||
-                    verified !== entry.nanoWatch?.evidenceOrdinal
+                    entry.nanoWatch?.evidenceOrdinal === undefined ||
+                    verified < entry.nanoWatch.evidenceOrdinal
                   )
                     blocker = "Approved test evidence missing or changed";
                   else if (!proof || proof !== entry.nanoWatch?.gitProof)

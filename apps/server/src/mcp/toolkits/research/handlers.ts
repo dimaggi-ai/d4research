@@ -971,12 +971,13 @@ export const makeResearchDelegateHandler =
           );
           if (
             ordinal < 0 ||
-            (input.step !== "review" && ordinal !== evidenceOrdinal) ||
+            // A newer clean run is fine after review: the Git proof below rejects changed files.
+            (input.step !== "review" &&
+              (evidenceOrdinal === undefined || ordinal < evidenceOrdinal)) ||
             (input.step === "review" && evidenceOrdinal !== undefined && ordinal <= evidenceOrdinal)
           )
             return yield* new ResearchDelegateError({
-              detail:
-                "The plan commands must be the last commands run, each with exit 0. Another command or an edit after them voids the evidence. Run them again. If review already passed, call recover first and repeat review.",
+              detail: `The plan commands must be the last commands run, each with exit 0 and exactly as the plan writes them. Append nothing: "; echo $?" or a pipe hides the exit code. Another command or an edit after them voids the evidence.${waiting} This call did not use a visit. Run the commands again. If you edited a file after review passed, call recover first and repeat review.`,
               failureKind: "authorization",
             });
           const current = cwd ? yield* readGitProof(cwd) : null;

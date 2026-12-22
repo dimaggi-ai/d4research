@@ -1047,6 +1047,10 @@ it("requires the actual approved test through delegation and detects changes aft
         substituted: true,
       });
       expect((yield* Ref.get(state)).agentThreads?.[0]?.nanoWatch?.calls).toBe(2);
+      // Another command voids the evidence; a clean rerun with unchanged files restores it.
+      yield* record("pwd");
+      expect(yield* Effect.isFailure(call("tests"))).toBe(true);
+      yield* record("node --test broken.js");
       yield* call("tests");
       yield* fs.writeFileString(cwd + "/extra", "unreviewed");
       expect(yield* Effect.isFailure(call("validate"))).toBe(true);

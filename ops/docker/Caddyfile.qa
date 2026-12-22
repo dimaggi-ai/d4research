@@ -1,6 +1,8 @@
 :8080 {
 	encode gzip
 
+	import /etc/caddy/static-assets.caddy /srv/d4
+
 	handle /voice/* {
 		reverse_proxy t3code:8093
 	}

@@ -57,8 +57,7 @@ const configuredHostedAppUrl = process.env.VITE_HOSTED_APP_URL?.trim();
 
 const sourcemapEnv = process.env.T3CODE_WEB_SOURCEMAP?.trim().toLowerCase();
 
-// `vp run dev --share --built` rebuilds on every change. The license manifest
-// is about 2 s of each build, and nothing in that mode reads it.
+// `vp run dev --share --built` rebuilds on every change and never reads the license manifest.
 const builtDev = process.env.T3CODE_BUILT_DEV === "1";
 
 const bundledDevEnv = process.env.T3CODE_BUNDLED_DEV?.trim().toLowerCase();
@@ -508,6 +507,7 @@ export default defineConfig(({ command, mode }) => {
     },
     build: {
       outDir: "dist",
+      reportCompressedSize: false,
       modulePreload: {
         resolveDependencies: (url, dependencies, { hostType }) =>
           // A failed JS preload is not awaited; let the startup import own its retry.

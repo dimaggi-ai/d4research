@@ -13,10 +13,10 @@
 #
 # Usage:
 #   bash release-ops/merge-upstream.sh prepare [upstream-ref]  # build rebranded upstream branch
-#   bash release-ops/merge-upstream.sh preview                 # dry-run merge, count conflicts + leaks
+#   bash release-ops/merge-upstream.sh preview                 # dry-run merge, count conflicts + leaks, list affected fork changes
 #   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch (resolve by hand)
 #   bash release-ops/merge-upstream.sh rename [path...]        # apply rename map to working tree (idempotent)
-#   bash release-ops/merge-upstream.sh check                   # check identifiers and replay the client baseline
+#   bash release-ops/merge-upstream.sh check                   # check identifiers and the morph map, replay the client baseline
 #
 # Typical flow:  prepare -> preview -> merge -> resolve -> rename -> check -> test.
 # Conflict-resolution rules live in docs/operations/upstream-merge.md.
@@ -25,6 +25,7 @@ set -euo pipefail
 UPSTREAM_REMOTE="upstream"
 UPSTREAM_URL="https://github.com/pingdotgg/t3code"
 REBRAND_BRANCH="d4research/upstream-rebrand"
+MORPH_MAP="release-ops/upstream-morph-map.mjs"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
@@ -228,7 +229,8 @@ check_client_baseline() {
 }
 
 cmd_check() {
-  local bad=0 pat
+  local bad=0 map_bad=0 pat
+  node "$MORPH_MAP" check || map_bad=1
   while IFS= read -r pat; do
     if leak_grep "$pat"; then
       echo "^^ LEAK: pattern '$pat' found" >&2
@@ -242,6 +244,7 @@ cmd_check() {
   done <<< "$LEAK_PATTERNS"
   if [ "$bad" -eq 0 ]; then
     echo "check clean: no upstream identifiers leaked"
+    [ "$map_bad" -eq 0 ] || return 1
     check_client_baseline || return $?
   else
     echo "FAIL: upstream identifiers present — run: bash release-ops/merge-upstream.sh rename" >&2
@@ -282,6 +285,9 @@ cmd_preview() {
     | grep -vE 'docs/(internals/server-updates|operations/release|user/background-service)\.md' \
     | sort -u | grep . || echo "none"
   rm -f "$out" "$out.grep-error"
+  # Without rename detection a move lists its former path as well as the new one.
+  git diff --no-renames --name-only -z "HEAD...$REBRAND_BRANCH" | node "$MORPH_MAP" report \
+    || echo "morph map report unavailable; read release-ops/upstream-morph-map.json by hand" >&2
 }
 
 cmd_merge() {

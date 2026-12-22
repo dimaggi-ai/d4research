@@ -13,14 +13,22 @@ branch first, so the merge compares like against like.
 
 ## Procedure
 
+Start from a clean integration branch based on the intended d4 release. Compare
+local `main` with the commits used for the running service and mobile build.
+If they differ, identify which changes each branch carries before picking a base.
+Keep the same checkout, machine and Node version through the comparison.
+
 ```sh
 bash release-ops/merge-upstream.sh prepare   # fetch upstream, build rebranded branch
-bash release-ops/merge-upstream.sh preview   # dry run: conflict counts + leak scan
+bash release-ops/merge-upstream.sh preview   # inspect conflicts, leaks and fork changes to recheck
 bash release-ops/merge-upstream.sh merge     # real merge; stops on conflicts
 # … resolve conflicts (rules below) …
 bash release-ops/merge-upstream.sh rename    # re-neutralize old names in resolved files
-bash release-ops/merge-upstream.sh check     # hard gate: no upstream identifiers
-vp i && vp run check                         # upstream's type-aware lint gate
+vp i                                        # refresh dependencies after resolution
+bash release-ops/merge-upstream.sh check     # validate the map, scan identifiers and compare replays
+vp run check                                 # upstream's type-aware lint gate
+vp run test:perf:client                      # run the same client checks as CI
+vp run --filter d4research build             # build the web client and server
 ```
 
 `vp run check` runs `effect-tsgo vp check`, which is oxlint with type-aware rules. Effect's
@@ -29,6 +37,39 @@ suppress one, write `// oxlint-disable-next-line effecttsgo/<rule> -- <reason>`.
 start with `@effect-diagnostics` no longer have any effect. For a focused pass, run
 `node_modules/.bin/effect-tsgo vp lint <files>`. Legacy `Layer.mock` and `vi.mock` tests are
 exempted through `oxlint-plugin-t3code/legacy-mock-soup-allowlist.json`.
+
+### Recheck fork changes
+
+`preview` matches incoming files against the
+[morphing map](../../release-ops/upstream-morph-map.json), including both names
+of a moved file. Review each match even if Git merged it cleanly. Use the
+symbols to find the corresponding code on both sides. Keep one implementation
+that preserves the listed behavior, then run the entry's tests. A match alone
+does not justify keeping the fork's version.
+
+When code moves, keep the old path in `upstream` and update `local`, `symbols`
+and `tests` in the same change. Use exact paths relative to the repository root.
+`node release-ops/upstream-morph-map.mjs check` validates the map and confirms
+that local files and tests exist. It cannot detect a renamed symbol or prove
+that a test still covers the behavior. The merge helper runs this check
+before comparing replays.
+
+### Check performance after resolution
+
+The merge helper saves a client baseline under the Git directory, keyed by
+both parent commits. Run `check` during conflict resolution or on the merge
+commit before adding another commit. A missing baseline skips the comparison.
+To recover it, run `node scripts/benchmark-client.mjs` at the first parent in
+a separate checkout, save stdout outside the repository, then pass that file
+to the same command on the merged code.
+
+Investigate a replay when all three batch medians exceed the baseline median
+by more than 10%. Timing warnings are advisory. A failed assertion blocks the
+merge.
+For build changes, compare repeated builds on the same inputs and verify
+that bundled dependencies still appear in `dist/third-party-licenses.json`
+under `apps/web`. Run focused tests and typechecks for the affected packages.
+Follow the web regression checks in `AGENTS.md` before shipping.
 
 `prepare` transforms only the files upstream modified since the merge-base.
 Do not "improve" it to transform everything: that converts clean ours-wins

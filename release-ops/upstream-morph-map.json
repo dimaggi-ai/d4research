@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "static-bundles",
+      "upstream": [
+        "apps/server/src/http.ts",
+        "apps/server/scripts/cli.ts",
+        "apps/web/vite.config.ts"
+      ],
+      "local": [
+        "scripts/stage-static-assets.mjs",
+        "ops/caddy/static-assets.caddy",
+        "ops/docker/Caddyfile.qa",
+        "ops/docker/Dockerfile.qa",
+        "compose.qa.yaml"
+      ],
+      "symbols": ["loadImmutableBuildAssets", "listEligibleAssets", "stageAssets", "d4_bundle"],
+      "invariant": "Serve only staged, manifest-listed JS and CSS with content hashes directly from Caddy. Keep the app fallback for misses, private assets, HTML, service workers, APIs and WebSockets. Full gzip requests must return 200 and decode to the original bytes.",
+      "tests": [
+        "scripts/stage-static-assets.test.ts",
+        "scripts/test-docker-deployment.sh",
+        "apps/server/src/http.test.ts"
+      ]
+    }
+  ]
+}

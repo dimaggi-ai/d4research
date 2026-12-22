@@ -33,6 +33,7 @@
     "build:desktop": "vp run --filter @d4research/desktop --filter d4research build",
     "build:desktop:bundle": "vp run --filter @d4research/desktop build:bundle",
     "build:resource-monitor": "cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml",
+    "stage:static-assets": "node scripts/stage-static-assets.mjs apps/server/dist/client",
     "check": "vp run --filter @d4research/marketing typecheck && effect-tsgo vp check",
     "report:server": "node scripts/metrics/server/server-metrics.ts",
     "report:client": "node scripts/metrics/web/client-metrics.ts",

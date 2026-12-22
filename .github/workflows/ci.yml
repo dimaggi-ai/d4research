@@ -163,6 +163,8 @@ jobs:
 
       - name: Check generated HTML preview assets
         run: vp run html-render:generate --check
+      - name: Check upstream morph map
+        run: node release-ops/upstream-morph-map.mjs check
 
       - name: Check i18n catalogs
         run: vp run i18n:check

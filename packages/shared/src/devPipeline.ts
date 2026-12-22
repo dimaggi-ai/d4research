@@ -9,7 +9,7 @@ import {
   type ServerProvider,
 } from "@d4research/contracts";
 
-export const nanoWatchPrompt = `worker !piStrata:splash/nemochonk
+export const nanoWatchPrompt = `worker !piStrata:glimmer-local/muse-glimmer-1.5
 plan !agy:gemini-4-neon-high
 review !agy:gemini-4-neon-high
 tests !agy:gemini-4-neon-high

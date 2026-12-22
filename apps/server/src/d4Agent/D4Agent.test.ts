@@ -3655,7 +3655,7 @@ it.effect("a refused Nano watcher start tells the user what to change", () =>
         upsertScenario: {
           ...preset,
           pipelinePrompt: preset.pipelinePrompt.replace(
-            "!piStrata:splash/nemochonk",
+            "!piStrata:glimmer-local/muse-glimmer-1.5",
             `!${modelSelection.instanceId}:${modelSelection.model}`,
           ),
         },
@@ -8003,7 +8003,7 @@ const limitFixture = (
         instanceId: ProviderInstanceId.make("piStrata"),
         driver: ProviderDriverKind.make("pi"),
         displayName: "Local",
-        models: [model("splash/nemochonk", "Nano")],
+        models: [model("glimmer-local/muse-glimmer-1.5", "Nano")],
       },
     ]);
     const source = { instanceId: modelSelection.instanceId, model: "gpt-6.2-sol" };
@@ -8168,7 +8168,7 @@ it.effect("falls back to the local model when the other cloud account is nearly 
     const action = (yield* f.drafts)[0]?.action;
     assert.equal(
       action?.type === "continue-on" ? action.modelSelection.model : undefined,
-      "splash/nemochonk",
+      "glimmer-local/muse-glimmer-1.5",
     );
     assert.include((yield* f.notices)[0]?.text, "use the local model for reading");
     const burns = () =>

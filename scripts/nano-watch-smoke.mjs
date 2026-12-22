@@ -17,7 +17,7 @@ for (const [state, expected] of [
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "nemochonk",
+        model: "muse-glimmer-1.5",
         temperature: 0,
         max_tokens: 2000,
         reasoning_effort: "low",

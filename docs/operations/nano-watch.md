@@ -8,13 +8,13 @@ The planner returns 1–12 rows like `P1 | reject empty input in parser.ts | Com
 
 At validation, the server asks the configured OpenJev endpoint about regression risk using only counts of plan items, recoveries and calls. It sends no code, command output, plan text or identifiers to that endpoint. As a heuristic, a score of 0.5 or above asks for extra regression scrutiny. Missing or invalid replies and a five-second timeout request an explicit regression check. No decision can skip cloud validation.
 
-Run `node scripts/nano-watch-smoke.mjs` from the repository root with local Nano available on port 19262. This sends three synthetic cases, checks the returned tool arguments and executes no tools. It does not test live account handoffs.
+Run `node scripts/nano-watch-smoke.mjs` from the repository root with the local model available on port 19262. This sends three synthetic cases, checks the returned tool arguments and executes no tools. It does not test live account handoffs.
 
 ## Setup
 
 Create a Dev pipeline named `nano-watch` in web Settings. The editor fills in the six role lines for new pipelines. For an earlier copy, replace the old prompt with the pipelinePrompt from nano-watch.json. The JSON is also a server settings patch. Map dev:nano-watch to a project in Nia settings for scoped use. Without a mapping it is available only in Global.
 
-Nia chat and the task worker are separate selections. Keep Nia on local Nano. For a watcher request select oh-my-pi (Pi instance `piStrata`, model `splash/nemochonk`) in the task worker picker. The preset does not override a different selection. Match the worker line to that selection. Only the worker should edit files and run tests.
+Nia chat and the task worker are separate selections. Keep Nia on the local model. For a watcher request select oh-my-pi (Pi instance `piStrata`, model `glimmer-local/muse-glimmer-1.5`) in the task worker picker. The preset does not override a different selection. Match the worker line to that selection. Only the worker should edit files and run tests.
 
 To change a role, replace its whole target starting with `!`. Type `!` to pick the account, then choose the model. Use exact instance IDs, including when two subscriptions use the same provider. One account may fill several advisory roles. The preset gives all five the same order: Gemini Neon High, Claude Opus 5.6, Codex Astra, Kimi, then DeepSeek. Subscription prices do not control routing. Allowances remain separate.
 
@@ -48,7 +48,7 @@ Settings → General → Nia → your machine → Threads and system → Setup h
 - **Automatic** continues without a card. It needs Act mode. Tool Guard can still hold or refuse the switch. Each switch is reported in Nia chat.
 - **Do nothing** turns the watch off.
 
-Nia looks for a model in the same or a neighboring strength tier (the tiers are listed in `limitFailover.ts`) on an account that has quota left and is not using it too fast. An account counts as too fast at 90% used, or at 50% when it is ahead of an even pace to the reset. Only limits read within the last 15 minutes count. If no account qualifies, Nia uses the Fallback model from settings, then local Nano, and asks you to keep cloud models for plans, reviews and validation. It never picks a model whose strength it does not know.
+Nia looks for a model in the same or a neighboring strength tier (the tiers are listed in `limitFailover.ts`) on an account that has quota left and is not using it too fast. An account counts as too fast at 90% used, or at 50% when it is ahead of an even pace to the reset. Only limits read within the last 15 minutes count. If no account qualifies, Nia uses the Fallback model from settings, then the local model (Muse Glimmer), and asks you to keep cloud models for plans, reviews and validation. It never picks a model whose strength it does not know.
 
 The new provider receives the thread's context. Use Automatic only when every enabled account may see that material, or turn the provider off for the project.
 

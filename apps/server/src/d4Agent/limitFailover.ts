@@ -12,7 +12,7 @@ import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 /** Runs on the user's own machines and has no quota. The app's Fallback model setting overrides it. */
 export const LOCAL_FALLBACK_MODEL_SELECTION: ModelSelection = {
   instanceId: ProviderInstanceId.make("piStrata"),
-  model: "splash/nemochonk",
+  model: "glimmer-local/muse-glimmer-1.5",
 };
 export const LIMIT_FAILOVER_MAX_AGE_MS = 2 * 3_600_000;
 export const LIMIT_FAILOVER_REPEAT_MS = 24 * 3_600_000;

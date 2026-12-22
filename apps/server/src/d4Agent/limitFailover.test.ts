@@ -95,7 +95,7 @@ const agy = (gemini: number, thirdParty: number, reset?: string) =>
       weekly("3p-weekly", thirdParty, reset ?? "2026-12-28T03:00:00Z"),
     ],
   );
-const nano = provider("piStrata", "pi", ["splash/nemochonk"]);
+const nano = provider("piStrata", "pi", ["glimmer-local/muse-glimmer-1.5"]);
 const sol: ModelSelection = {
   instanceId: ProviderInstanceId.make("codex"),
   model: "gpt-6.2-sol",

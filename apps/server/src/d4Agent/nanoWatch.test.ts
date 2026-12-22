@@ -49,7 +49,7 @@ it("keeps account IDs and per-role choices distinct", () => {
   const prompt = nanoWatchPrompt
     .replace("plan !agy:gemini-4-neon-high", "plan !codex-work:gpt-6.3-astra")
     .replace("tests !agy:gemini-4-neon-high", "tests !second:models/checker:latest")
-    .replace("worker !piStrata:splash/nemochonk", "worker !local:mac/another");
+    .replace("worker !piStrata:glimmer-local/muse-glimmer-1.5", "worker !local:mac/another");
   const routes = watchRoutes(prompt);
   expect(routes?.get("worker")).toBe("local:mac/another");
   expect(routes?.get("plan")).toBe("codex-work:gpt-6.3-astra");

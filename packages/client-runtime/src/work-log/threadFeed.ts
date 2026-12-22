@@ -1235,7 +1235,10 @@ function steerFoldRunId(runId: RunId, steerEntryId: string): RunId {
 
 function feedEntryFoldRunId(entry: ThreadFeedEntry, runlessKey: RunId | null): RunId | null {
   if (entry.type === "message") {
-    return entry.message.role === "assistant" ? (entry.message.runId ?? runlessKey) : null;
+    if (entry.message.role !== "assistant") return null;
+    // A synthetic message was added to the feed on its own, so it is never one step of a turn.
+    const standalone = entry.message.projectedItem?.visibility === "synthetic";
+    return entry.message.runId ?? (standalone ? null : runlessKey);
   }
   return entry.type === "activity-group" ||
     entry.type === "html-render" ||

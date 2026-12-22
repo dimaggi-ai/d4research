@@ -2,6 +2,7 @@
 import { T3_CODE_ORCHESTRATION_INSTRUCTIONS } from "@d4research/provider-core/server/orchestrationInstructions";
 import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@d4research/provider-core/server/runtimeInstructions";
+import { TOOL_GUARD_MCP_MATCHER } from "@d4research/shared/toolGuardRuntime";
 
 export const PI_T3_MCP_EXTENSION_FILENAME = "pi-t3-mcp-extension.ts";
 
@@ -37,6 +38,7 @@ const D4_AGENT_TOOLS = new Set(${JSON.stringify(D4_AGENT_TOOLS)});
 const ORCHESTRATION_INSTRUCTIONS = ${JSON.stringify(T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim())};
 const PULL_REQUEST_LINKING_INSTRUCTIONS = ${JSON.stringify(PULL_REQUEST_LINKING_INSTRUCTIONS)};
 const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_T3_SERVICE_TIER_COMMAND)};
+const TOOL_GUARD_MCP_TOOLS = new RegExp(${JSON.stringify(TOOL_GUARD_MCP_MATCHER)});
 const PROTOCOL = "2025-06-18";
 const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const FILE_CHANGE_TOOLS = new Set(${JSON.stringify(PI_FILE_CHANGE_TOOLS)});
@@ -82,7 +84,9 @@ const TOOL_GUARD_TOOL_NAMES: Record<string, string> = { bash: "Bash", edit: "Edi
 // fails closed for these tools inside Core; a wrapper that cannot run fails closed here.
 function toolGuardDecision(toolName: string, input: unknown): Promise<ToolGuardDecision | undefined> {
   const hook = env("T3RESEARCH_TOOL_GUARD_HOOK");
-  const guardName = TOOL_GUARD_TOOL_NAMES[toolName];
+  // Nia's own actions have their cards, so only a normal thread's outward tools are checked here.
+  const guardName = TOOL_GUARD_TOOL_NAMES[toolName] ??
+    (env(TOOL_POLICY_ENV) !== "d4-agent" && TOOL_GUARD_MCP_TOOLS.test(toolName) ? toolName : undefined);
   if (env("T3RESEARCH_TOOL_GUARD_MODE") === undefined || hook === undefined || guardName === undefined) {
     return Promise.resolve(undefined);
   }
@@ -108,6 +112,11 @@ function toolGuardDecision(toolName: string, input: unknown): Promise<ToolGuardD
     });
     child.on("close", (code) => {
       clearTimeout(timer);
+      // The wrapper prints nothing for an allow, because Codex reports an explicit one as an error.
+      if (code === 0 && stdout.trim() === "") {
+        resolve({ decision: "allow", reason: "" });
+        return;
+      }
       try {
         const output = JSON.parse(stdout).hookSpecificOutput ?? {};
         const decision = output.permissionDecision;

@@ -1,10 +1,7 @@
+import { useGT } from "gt-react";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
-import {
-  appendNiaSystemNotices,
-  niaTrackingNotices,
-  withoutHeartbeatTrace,
-  prependNiaEarlierSessions,
-} from "@d4research/client-runtime/d4-agent-timeline";
+import { niaChatItems, niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState, type ReactNode } from "react";
@@ -90,6 +87,7 @@ export function D4AgentChat({
   state: D4AgentState;
   refresh: () => void;
 }) {
+  const gt = useGT();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const [selection, setSelection] = useState({
     routeId: threadId,
@@ -204,27 +202,26 @@ export function D4AgentChat({
                     composerHandle={composerHandle}
                     timelineHandle={timelineHandle}
                     conversationOnly
-                    mapTimelineItems={(rows) => {
-                      const items = rows.filter((row) => !trackingIds.has(row.item.id));
-                      return conversationContext === undefined
-                        ? withoutHeartbeatTrace(items)
-                        : appendNiaSystemNotices(
-                            earlierSessionsEnd === undefined
-                              ? items
-                              : prependNiaEarlierSessions(
-                                  items,
-                                  chatTranscript,
-                                  environmentId,
-                                  conversationThreadId,
-                                  conversationContext,
-                                  earlierSessionsEnd,
-                                ),
-                            chatTranscript,
-                            environmentId,
-                            conversationThreadId,
-                            conversationContext,
-                          );
-                    }}
+                    mapTimelineItems={(rows) =>
+                      niaChatItems(
+                        trackingIds.size
+                          ? rows.filter((row) => !trackingIds.has(row.item.id))
+                          : rows,
+                        chatTranscript,
+                        environmentId,
+                        conversationThreadId,
+                        conversationContext,
+                        earlierSessionsEnd,
+                        conversationThreadId === state.threadId && state.waitingThreads?.length
+                          ? {
+                              threads: state.waitingThreads,
+                              title: gt`Waiting on you`,
+                              relativeTime: formatRelativeTimeLabel,
+                              activeRunId: agentShell?.runtime?.activeRunId ?? null,
+                            }
+                          : undefined,
+                      )
+                    }
                   />
                 ) : (
                   <>

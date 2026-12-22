@@ -766,7 +766,8 @@ describe("Pi Tool Guard", () => {
         'case "$input" in',
         `  *"git push"*) echo '{"hookSpecificOutput":{"permissionDecision":"ask","permissionDecisionReason":"Push needs review."}}' ;;`,
         `  *"rm -rf"*) echo '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"Never."}}' ;;`,
-        `  *) echo '{"hookSpecificOutput":{"permissionDecision":"allow"}}' ;;`,
+        // The wrapper answers an allow with silence.
+        "  *) ;;",
         "esac",
       ].join("\n"),
       { mode: 0o755 },
@@ -796,18 +797,24 @@ describe("Pi Tool Guard", () => {
     assert.isUndefined(await toolCall({ toolName: "bash", input: { command: "git push" } }, ctx));
     assert.isUndefined(await toolCall({ toolName: "write", input: { path: "/tmp/x" } }, ctx));
     assert.isUndefined(await toolCall({ toolName: "read", input: { path: "/tmp/x" } }, ctx));
-    assert.equal(confirmations.length, 2);
+    // Tools that send or publish are checked too; tools that read are not.
+    const merge = { toolName: "mcp__t3-code__pull_request_merge", input: { title: "git push" } };
+    assert.isUndefined(await toolCall(merge, ctx));
+    const read = { toolName: "mcp__t3-code__t3_thread_read", input: { title: "git push" } };
+    assert.isUndefined(await toolCall(read, ctx));
+    assert.equal(confirmations.length, 3);
 
     const sent = (await NodeFSP.readFile(requests, "utf8"))
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line));
-    assert.deepEqual(sent.at(-1), {
+    assert.equal(sent.at(-1).tool_name, "mcp__t3-code__pull_request_merge");
+    assert.deepEqual(sent.at(-2), {
       hook_event_name: "PreToolUse",
       tool_name: "Write",
       tool_input: { path: "/tmp/x", file_path: "/tmp/x" },
     });
-    assert.equal(sent.length, 4);
+    assert.equal(sent.length, 5);
 
     const niaToolCall = await loadGuardedToolCall(hook, { T3_PI_TOOL_POLICY: "d4-agent" });
     const niaDenied = await niaToolCall({ toolName: "bash", input: { command: "rm -rf /" } }, ctx);
@@ -817,7 +824,7 @@ describe("Pi Tool Guard", () => {
       ctx,
     );
     assert.include(niaReviewed?.reason, "declined in T3 Code");
-    assert.equal(confirmations.length, 3);
+    assert.equal(confirmations.length, 4);
     const niaAllowed = await niaToolCall({ toolName: "write", input: { path: "/tmp/x" } }, ctx);
     assert.include(niaAllowed?.reason, "declined in T3 Code");
 

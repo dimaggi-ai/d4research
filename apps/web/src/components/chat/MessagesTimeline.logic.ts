@@ -877,7 +877,9 @@ function deriveTerminalAssistantMessageIds(timelineEntries: ReadonlyArray<Timeli
 
     const responseKey = message.runId
       ? `turn:${message.runId}`
-      : `unkeyed:${nullTurnResponseIndex}`;
+      : isStandaloneMessage(timelineEntry)
+        ? `message:${message.id}`
+        : `unkeyed:${nullTurnResponseIndex}`;
     lastAssistantMessageIdByResponseKey.set(responseKey, message.id);
   }
 
@@ -1060,10 +1062,15 @@ function liveSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): Readon
   return visible;
 }
 
+// A synthetic message was added to the feed on its own, so it is never one step of a turn.
+function isStandaloneMessage(entry: Extract<TimelineEntry, { kind: "message" }>): boolean {
+  return entry.message.runId == null && entry.projectedItem?.visibility === "synthetic";
+}
+
 function timelineEntryFoldRunId(entry: TimelineEntry, runlessKey: RunId | null): RunId | null {
   if (entry.kind === "work" && entry.entry.itemType === "system_notice") return null;
   if (entry.kind === "message" && entry.message.role === "assistant") {
-    return entry.message.runId ?? runlessKey;
+    return entry.message.runId ?? (isStandaloneMessage(entry) ? null : runlessKey);
   }
   if (entry.kind === "work") {
     return entry.entry.runId ?? runlessKey;

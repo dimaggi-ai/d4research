@@ -268,7 +268,7 @@ function D4AgentPanelContent({
   const pendingActions = state.actionLog.filter((record) => record.status === "pending").length;
   const updates = niaTrackingNotices(state).slice(0, 20);
   const details = (
-    <div className="relative flex min-w-0 flex-wrap items-center gap-3 py-2 text-xs">
+    <div className="relative flex min-w-0 flex-wrap items-center gap-3 py-2 text-xs empty:hidden">
       {(state.reminders ?? []).length > 0 ? (
         <details name={disclosureGroup}>
           <summary className="cursor-pointer rounded-full border border-border/60 bg-background px-2.5 py-1 text-muted-foreground shadow-sm hover:border-border hover:text-foreground">

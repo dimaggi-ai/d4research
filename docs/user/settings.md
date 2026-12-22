@@ -70,15 +70,36 @@ The default permission level is **Read-only** for Nia's managed actions. These a
 apply to managed actions proposed through approval cards. With Codex, Claude, Pi, or OpenCode,
 direct chat runs with full access and no provider approval prompts unless the environment's
 runtime limit restricts it. DeepSeek uses Nia's restricted manager tools and approval cards for
-direct chat. Starting a managed thread, research run, or pipeline, interrupting a run,
-answering an input request,
-running a command, and creating or deleting a schedule require your approval at every permission
-level, even when Tool Guard allows them. Direct chat runs from the home directory of the account
+direct chat. Direct chat runs from the home directory of the account
 running the connected server. Codex, Claude, Pi, and OpenCode can use their provider tools and
-the full T3 Code toolkit there; system-created overview and follow-up turns remain restricted. **Ask** queues every
-managed action for your approval. **Act** sets reminders without asking, creates pending memory
-proposals, and sends CTO questions when those features are enabled for the selected context.
-Memory proposals always need human review. Approval does not change the vault.
+the full T3 Code toolkit there; system-created overview and follow-up turns remain restricted.
+
+**Ask** queues every managed action for your approval.
+
+**Act** needs Tool Guard and a [decision model](./research-workflows.md#decisions). When you ask Nia in chat to
+message, start, stop, resume, or archive a thread, run research or a pipeline, answer a thread's
+question, run a command, or create or pause a schedule, it happens without a card. Before each
+action, the decision model compares it with your message. If you did not ask for it, or the check
+is unavailable, a card waits for you. A desktop command or an answer that Tool Guard marks as
+deleting, publishing, or touching secrets also waits, and so do deleting a schedule, setting up a
+routine, and switching context. Act also sets reminders, creates pending memory proposals, and
+sends CTO questions when those features are enabled for the selected context. Memory proposals
+always need human review. Approval does not change the vault.
+
+In Act, Nia keeps your threads going. When a thread has been stopped for five minutes and you
+are not in it, the decision model reads the end of its last answer:
+
+- If ordinary work is left, or the thread asks you to pick an option and recommends one, Nia tells
+  it to go on with the recommended option.
+- If the next step is final or can't be undone, such as sending an email, opening a pull request,
+  deploying, or deleting data, the thread is listed under the threads waiting for you in Nia's chat.
+- If the task is finished, nothing happens.
+
+Nia's message tells the thread that you approved nothing new, and the thread's own Tool Guard still
+applies. Nia stops after ten messages in a row without one from you, or when a thread did no work
+after the last one. Threads that stopped more than two hours ago are left alone. To keep a thread
+stopped, settle, snooze, or archive it.
+
 Provider permission approvals for managed action threads remain manual. Proposed actions and
 their outcomes appear above the Nia conversation. These permissions do not grant authority to
 publish, push, or run sudo.
@@ -131,9 +152,9 @@ and exact prompt the task will receive. If any of these change before the task s
 doesn't start, and you can ask Nia for a new card. To change a draft, ask Nia to revise it.
 
 To start research or a pipeline, map the pipeline to its project in Settings, then ask
-Nia in the same conversation. Review the request, project, pipeline, and model
+Nia in the same conversation. If a card appears, review the request, project, pipeline, and model
 before approving; the run adds its pipeline instructions to your request. To send a message
-to another thread, ask Nia to rewrite it for that thread. The approval card lets you edit and
+to another thread, ask Nia to rewrite it for that thread. An approval card lets you edit and
 send the draft or send your original text. Every approval card shows the full action, with a
 Why line on the reason for it and an Effect line on what it will change.
 

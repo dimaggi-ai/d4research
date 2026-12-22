@@ -1,12 +1,9 @@
-import {
-  appendNiaSystemNotices,
-  withoutHeartbeatTrace,
-  prependNiaEarlierSessions,
-} from "@d4research/client-runtime/d4-agent-timeline";
+import { isWaitingNotice, niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
+import { relativeTime } from "../../lib/time";
 import { useFocusEffect } from "@react-navigation/native";
 import { isAppActive, subscribeAppActive } from "../../lib/appState";
 import {
@@ -20,7 +17,6 @@ import {
 import { useEnvironmentQuery } from "../../state/query";
 import {
   D4AgentError,
-  MessageId,
   resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type D4AgentSettings,
@@ -211,33 +207,6 @@ export function D4AgentRoute({
   );
 }
 
-// The standard feed intentionally drops runless notifications. Present Nia's visible
-// notices as synthetic messages here only, keeping the original rows for Activity.
-const noticeMessages = new WeakMap<
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2ProjectedTurnItem
->();
-function niaMessage(row: OrchestrationV2ProjectedTurnItem): OrchestrationV2ProjectedTurnItem {
-  const { item } = row;
-  if (item.type !== "notification" || item.source.kind !== "system" || item.runId !== null)
-    return row;
-  const cached = noticeMessages.get(row);
-  if (cached) return cached;
-  const message: OrchestrationV2ProjectedTurnItem = {
-    ...row,
-    visibility: "synthetic",
-    item: {
-      ...item,
-      type: "assistant_message",
-      messageId: MessageId.make(item.id),
-      text: item.detail || item.summary,
-      streaming: false,
-    },
-  };
-  noticeMessages.set(row, message);
-  return message;
-}
-
 const NIA_SLOTS: ThreadScreenSlots = { title: "Nia", Composer: NiaComposerSlot };
 
 function NiaThreadRoute({
@@ -251,26 +220,15 @@ function NiaThreadRoute({
   readonly threadId: ThreadId;
   readonly children: (shownThreadId: ThreadId) => ReactNode;
 }) {
-  // A session that closed while the user was away is replaced by a new, empty thread. The chat
-  // keeps showing the previous conversation until the new session has something of its own.
   const gt = useGT();
   const [activityOpen, setActivityOpen] = useState(false);
-  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
-  const chats = state.chatThreadIds ?? [];
-  const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
+  const detail = useEnvironmentThread(environmentId, threadId);
+  const projection = Option.getOrNull(detail.data);
+  const thread = projection?.thread;
   const shell = useThreadShell({ environmentId, threadId });
   const notice = threadId === state.threadId ? latestNiaNotice(state) : null;
   const unreadNotice =
     notice && Date.parse(notice) > (Date.parse(shell?.lastVisitedAt ?? "") || 0) ? notice : null;
-  const shown =
-    previous !== undefined &&
-    projection !== null &&
-    projection.visibleTurnItems.length === 0 &&
-    (!notice || Date.parse(notice) < DateTime.toEpochMillis(projection.thread.createdAt))
-      ? previous
-      : threadId;
-  const detail = useEnvironmentThread(environmentId, shown);
-  const thread = Option.getOrNull(detail.data)?.thread;
   const pending = state.actionLog.some((record) => record.status === "pending");
   const current = threadId === state.threadId;
   const showActivity =
@@ -281,7 +239,10 @@ function NiaThreadRoute({
       !!notice ||
       !state.modelAvailable ||
       projection?.visibleTurnItems.some(
-        ({ item }) => item.type === "notification" && item.source.kind === "system",
+        (row) =>
+          !isWaitingNotice(row) &&
+          row.item.type === "notification" &&
+          row.item.source.kind === "system",
       ));
   const slots: ThreadScreenSlots = showActivity
     ? {
@@ -298,51 +259,46 @@ function NiaThreadRoute({
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   useFocusEffect(
     useCallback(() => {
-      if (!thread || !unreadNotice || shown !== threadId) return;
+      if (!thread || !unreadNotice) return;
       const acknowledge = () => {
         void visit({ environmentId, input: { threadId, visitedAt: unreadNotice } });
       };
       if (isAppActive()) acknowledge();
       return subscribeAppActive(acknowledge);
-    }, [environmentId, threadId, shown, thread, unreadNotice, visit]),
+    }, [environmentId, threadId, thread, unreadNotice, visit]),
   );
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded. An
   // archived session opened by route is not the current context's, so it shows only itself.
   const earlierSessionsEnd =
-    shown === state.threadId && !detail.history.hasMoreHistory && thread
+    current && !detail.history.hasMoreHistory && thread
       ? DateTime.toEpochMillis(thread.createdAt)
       : undefined;
-  const context =
-    shown === state.threadId
-      ? state.brainContext
-      : state.openSessions?.find((session) => session.threadId === shown)?.context;
-  // The same rows as the web chat: earlier sessions above, transcript-only notices merged in.
-  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => {
-    if (context === undefined) return withoutHeartbeatTrace(items).map(niaMessage);
-    const transcript = state.transcript ?? [];
-    return appendNiaSystemNotices(
-      earlierSessionsEnd === undefined
-        ? items
-        : prependNiaEarlierSessions(
-            items,
-            transcript,
-            environmentId,
-            shown,
-            context,
-            earlierSessionsEnd,
-          ),
-      transcript,
+  const context = current
+    ? state.brainContext
+    : state.openSessions?.find((session) => session.threadId === threadId)?.context;
+  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) =>
+    niaChatItems(
+      items,
+      state.transcript ?? [],
       environmentId,
-      shown,
+      threadId,
       context,
-    ).map(niaMessage);
-  };
+      earlierSessionsEnd,
+      current && state.waitingThreads?.length
+        ? {
+            threads: state.waitingThreads,
+            title: gt`Waiting on you`,
+            relativeTime,
+            activeRunId: shell?.runtime?.activeRunId ?? null,
+          }
+        : undefined,
+    );
   return (
-    <ThreadSelectionParamsContext value={{ environmentId, threadId: shown }}>
+    <ThreadSelectionParamsContext value={{ environmentId, threadId }}>
       <ThreadFeedItemsMapContext value={mapFeedItems}>
         <ThreadScreenSlotsContext value={slots}>
           <NiaComposerContext value={{ environmentId, state, refresh, onSessionSent }}>
-            {children(shown)}
+            {children(threadId)}
             {activityOpen && current ? (
               <PickerSheet
                 title={gt`Activity`}

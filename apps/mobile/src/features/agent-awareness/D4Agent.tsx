@@ -38,7 +38,10 @@ import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useGT } from "gt-react-native";
-import { withoutHeartbeatTrace } from "@d4research/client-runtime/d4-agent-timeline";
+import {
+  isWaitingNotice,
+  withoutHeartbeatTrace,
+} from "@d4research/client-runtime/d4-agent-timeline";
 import { useEnvironmentConnectionState } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -337,7 +340,9 @@ function D4AgentPanelContent({
   const notices = niaTrackingNotices(state);
   const overviews = (liveThread?.visibleTurnItems ?? [])
     .flatMap((row) =>
-      row.item.type === "notification" && row.item.source.kind === "system" ? [row.item] : [],
+      !isWaitingNotice(row) && row.item.type === "notification" && row.item.source.kind === "system"
+        ? [row.item]
+        : [],
     )
     .reverse();
   const hasHistory =

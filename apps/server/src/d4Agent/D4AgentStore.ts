@@ -109,8 +109,7 @@ export const StoredState = Schema.Struct({
   overviewHeartbeatAt: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
   overviewCtoCheckedAt: Schema.optionalKey(Schema.Number),
   overviewCollectedAt: Schema.optionalKey(Schema.Number),
-  // Thread id -> the idle run already reported as waiting on the user. Absent until the first
-  // check, which seeds old idle threads without posting them.
+  // Initial backlog to suppress. Older versions also recorded reminders they posted to chat.
   forgottenReported: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.Struct({ runId: Schema.String, at: Schema.Number })),
   ),

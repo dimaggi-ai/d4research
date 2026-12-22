@@ -2,15 +2,18 @@ import {
   type D4AgentTranscriptEntry,
   EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
+  RunId,
   ThreadId,
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {
   appendNiaSystemNotices,
+  niaChatItems,
   prependNiaEarlierSessions,
   withoutHeartbeatTrace,
 } from "./d4-agent-timeline.ts";
+import { buildThreadFeed, deriveThreadFeedPresentation } from "./work-log/threadFeed.ts";
 
 const environmentId = EnvironmentId.make("local");
 const threadId = ThreadId.make("nia");
@@ -60,7 +63,7 @@ it("retains only source-only notices in the viewed context and preserves thread 
   ).toBe(items[0]);
 });
 
-it("shows forgotten and announced lines with http(s) links only", () => {
+it("hides legacy waiting cards and keeps announcement links", () => {
   const external = (url: string, label = "Notes") => ({
     label,
     threadId: null,
@@ -85,11 +88,14 @@ it("shows forgotten and announced lines with http(s) links only", () => {
     threadId,
     "Global",
   );
-  expect(items.map(({ item }) => item.id)).toEqual([
-    "forgotten:research:run-1",
-    "inbox:health:release",
-  ]);
-  const item = items[1]!.item;
+  expect(items.map(({ item }) => item.id)).toEqual(["inbox:health:release"]);
+  const row = items[0]!;
+  const legacy = {
+    ...row,
+    item: { ...row.item, id: "forgotten:research:run-1" as typeof row.item.id },
+  };
+  expect(withoutHeartbeatTrace([legacy, row, legacy])).toEqual([row]);
+  const item = row.item;
   if (item.type !== "notification") throw new Error("Expected notification");
   expect(item.detail).toBe(
     "Release\n\nShipped\n\n[Notes](https://example.com/a)\n[Bad label](<https://example.com/b (2)>)",
@@ -245,4 +251,48 @@ it("puts earlier sessions ahead of the thread's own items without repeating them
       Date.parse("2026-07-28T10:00:00.000Z"),
     ),
   ).toBe(none);
+});
+
+it("keeps earlier replies visible and the waiting list out of a running turn", () => {
+  const chat = (own: ReadonlyArray<OrchestrationV2ProjectedTurnItem>, activeRunId: RunId | null) =>
+    niaChatItems(
+      own,
+      [
+        { ...notice("question", 1), role: "user" },
+        { ...notice("answer", 2), role: "assistant" },
+        notice("report:done", 3),
+      ],
+      environmentId,
+      threadId,
+      "Global",
+      Date.parse("2026-07-28T10:10:00.000Z"),
+      {
+        threads: [
+          {
+            threadId: ThreadId.make("disk"),
+            title: "Disk",
+            completedAt: "2026-07-28T10:04:00.000Z",
+          },
+        ],
+        title: "Waiting on you",
+        relativeTime: () => "1h ago",
+        activeRunId,
+      },
+    );
+  const idle = chat([], null);
+  const shown = deriveThreadFeedPresentation(buildThreadFeed(idle), null, new Set());
+  expect(shown.map((entry) => entry.id)).toEqual([
+    "question",
+    "answer",
+    "report:done",
+    "nia-waiting:nia",
+  ]);
+
+  const runId = RunId.make("run");
+  const reply = { ...idle[1]!, item: { ...idle[1]!.item, runId } };
+  expect(
+    chat([reply], runId)
+      .slice(-2)
+      .map((row) => row.item.id),
+  ).toEqual(["nia-waiting:nia", "answer"]);
 });

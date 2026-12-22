@@ -19313,6 +19313,7 @@
   "101fae6e491fcc9e": "Appended to the prompt for new and regenerated thread titles.",
   "c8d5543577ecec87": "Reset thread title instructions to default",
   "4a1a459e284d0d3e": "Keep titles to a few words. Lead with the main subject.",
+  "26ea1bc60a71e117": "等待你处理",
   "969c6dfdfacd5f51": "Needs attention",
   "4b2f928928a5d192": "Replace external Tool Guard hooks with the d4research-managed integration?",
   "7d90ea7931925f8a": "Only Tool Guard hook entries will be removed. Other provider hooks remain unchanged. Uninstall puts the removed Tool Guard entries back.",

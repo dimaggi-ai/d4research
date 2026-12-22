@@ -1,7 +1,7 @@
 import { imageMimeTypeFromBytes } from "@d4research/shared/image";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeUtil from "node:util";
-import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import { parseToolGuardReview, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { AgentScope } from "@d4research/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
 import { readToolOutputImage } from "@d4research/shared/toolOutput";
@@ -414,6 +414,7 @@ interface PendingPiPrompt {
   readonly method: "select" | "confirm" | "input" | "editor";
   readonly questionId: string;
   readonly approvalKey: string;
+  readonly toolGuardRules: ReadonlyArray<string>;
   readonly expiresAt: number | null;
   expirationFiber: Fiber.Fiber<void> | null;
   runtimeRequest: OrchestrationV2RuntimeRequest;
@@ -650,6 +651,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
       // FIFO per prefix: the extension asks each follow-up right after its own select is answered.
       const customAnswerFollowUps = new Map<string, string[]>();
       const sessionApprovals = new Set<string>();
+      const toolGuardSessionRules = new Set<string>();
       // Async pi-subagents runs launched in this session, by async id, until they settle.
       const piAsyncRuns = new Map<
         string,
@@ -1893,8 +1895,20 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           return;
         }
         const approvalTitle = recordString(event, "title") ?? "";
-        const approvalKey = `${approvalTitle.length}:${approvalTitle}${recordString(event, "message") ?? ""}`;
-        if (method === "confirm" && sessionApprovals.has(approvalKey)) {
+        const approvalMessage = recordString(event, "message") ?? "";
+        const approvalKey = `${approvalTitle.length}:${approvalTitle}${approvalMessage}`;
+        // The guard's reason is the first paragraph. The tool input after it is the agent's own text.
+        const guardReason = approvalMessage.split("\n\n", 1)[0] ?? "";
+        const guardReview = approvalTitle.startsWith("Tool Guard review: ")
+          ? parseToolGuardReview(guardReason)
+          : undefined;
+        const toolGuardRules = guardReview?.sessionRules ?? [];
+        if (
+          method === "confirm" &&
+          (sessionApprovals.has(approvalKey) ||
+            (toolGuardRules.length > 0 &&
+              toolGuardRules.every((rule) => toolGuardSessionRules.has(rule))))
+        ) {
           yield* connection.send({
             type: "extension_ui_response",
             id: nativeRequestId,
@@ -1977,7 +1991,10 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 type: "approval_request",
                 requestId,
                 requestKind: piApprovalRequestKind(title),
-                prompt: recordString(event, "message") ?? title,
+                prompt:
+                  guardReview === undefined
+                    ? (recordString(event, "message") ?? title)
+                    : guardReview.reason + approvalMessage.slice(guardReason.length),
               }
             : {
                 ...itemBase,
@@ -1990,6 +2007,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           method,
           questionId: nativeRequestId,
           approvalKey,
+          toolGuardRules,
           expiresAt,
           expirationFiber: null,
           runtimeRequest,
@@ -3904,6 +3922,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             if (pending.expirationFiber !== null) yield* Fiber.interrupt(pending.expirationFiber);
             if (pending.method === "confirm" && requestInput.decision === "acceptForSession") {
               sessionApprovals.add(pending.approvalKey);
+              for (const rule of pending.toolGuardRules) toolGuardSessionRules.add(rule);
             }
             const resolvedAt = yield* DateTime.now;
             pending.runtimeRequest = {

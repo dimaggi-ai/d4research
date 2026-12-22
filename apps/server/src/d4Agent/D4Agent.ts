@@ -8,6 +8,7 @@ import { buildBriefing, type D4Briefing } from "./briefing.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as OverviewInbox from "./OverviewInbox.ts";
 import * as IdleNotices from "./IdleNotices.ts";
+import * as ThreadContinuation from "./ThreadContinuation.ts";
 import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as SessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as Pipelines from "./D4AgentPipelines.ts";
@@ -87,6 +88,7 @@ import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as D4AgentAccess from "./D4AgentAccess.ts";
 import { resumePipelineRun } from "../orchestration-v2/PipelineRunResume.ts";
+import * as AskedActions from "./AskedActions.ts";
 import { classifyHostReadOnly } from "./hostReadOnly.ts";
 import { OsReleasePath, parseOsRelease, type HostFacts } from "./hostFacts.ts";
 import * as NodeOS from "node:os";
@@ -95,6 +97,7 @@ import * as SystemProbe from "./SystemProbe.ts";
 import * as ToolGuard from "./ToolGuardGate.ts";
 import * as Planner from "./TaskPlanner.ts";
 import * as ScopeReview from "./ScopeReviewer.ts";
+import * as DecisionService from "../decision/DecisionService.ts";
 import { planProblem } from "./TaskPlanner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { readSkillsInventory } from "../skillsInventory.ts";
@@ -358,8 +361,8 @@ export const requiresActionApproval = (
   action: D4AgentAction,
 ) =>
   mode === "ask" ||
-  // Critical actions start, steer or stop work, or run on the host. The user approves each one,
-  // whatever Tool Guard says; a verdict can only add a hold.
+  // Critical actions start, steer or stop work, or run on the host. The user approves each one
+  // on its card, or in Act mode by asking for it (AskedActions.ts).
   action.type === "switch-context" ||
   action.type === "send" ||
   action.type === "start" ||
@@ -546,6 +549,7 @@ export const layer = Layer.effect(
       () => Planner.jevPlanner,
     );
     const scopeReviewer = yield* Effect.serviceOption(ScopeReview.ScopeReviewer);
+    const decisions = yield* Effect.serviceOption(DecisionService.DecisionService);
     const lock = yield* Semaphore.make(1);
     const healthLock = yield* Semaphore.make(1);
     const usageLock = yield* Semaphore.make(1);
@@ -2003,6 +2007,8 @@ export const layer = Layer.effect(
         ),
       };
     });
+    let waitingCandidates: readonly OverviewThreads.IdleRun[] = [];
+    const judgedRuns: ThreadContinuation.JudgedRuns = new Map();
     const getState = Effect.fn("D4Agent.getState")(function* () {
       yield* captureDisplay();
       const state = yield* store.get;
@@ -2019,7 +2025,10 @@ export const layer = Layer.effect(
       const transcript = (state.transcript ?? [])
         // List posts stored by an older build stay out of the chat even before the next capture.
         .filter(
-          (entry) => entry.context === state.brainContext && !entry.id.startsWith("d4-overview:"),
+          (entry) =>
+            entry.context === state.brainContext &&
+            !entry.id.startsWith("d4-overview:") &&
+            !(entry.role === "system" && entry.id.startsWith("forgotten:")),
         )
         .map((entry) => ({
           ...entry,
@@ -2058,6 +2067,14 @@ export const layer = Layer.effect(
           }),
         ),
         transcript,
+        waitingThreads:
+          config.enabled && available && state.brainContext === "Global"
+            ? yield* IdleNotices.waitingThreads(
+                waitingCandidates,
+                threads,
+                yield* Clock.currentTimeMillis,
+              )
+            : [],
         chatThreadIds: state.chatThreadIds ?? [],
         brainContext: state.brainContext,
         contextChangedAt: state.contextChangedAt,
@@ -3310,25 +3327,73 @@ export const layer = Layer.effect(
             }));
             return yield* new D4AgentError({ reason: "guard-denied" });
           }
-          const held =
+          const at = yield* Clock.currentTimeMillis;
+          const own =
+            state.threadId === null
+              ? null
+              : yield* threads.getThreadShell(state.threadId).pipe(Effect.mapError(threadError));
+          const needsApproval =
             // Research Nia proposes on its own stays a card until the user clicks it.
             (background &&
               (action.type === "research" ||
                 action.type === "pipeline" ||
                 action.type === "resume")) ||
-            requiresActionApproval(config.permissionMode, action) ||
+            requiresActionApproval(config.permissionMode, action);
+          let automaticBudget: { scope: string; target: string; at: number } | undefined;
+          if (
+            needsApproval &&
+            !background &&
+            config.permissionMode === "act" &&
+            own?.activeRunId != null &&
+            (guard?.decision === "allowed" || guard?.decision === "flagged") &&
+            AskedActions.runsWhenAsked(action, guard)
+          ) {
+            const reservation = {
+              scope: `${own.activeRunId}:asked`,
+              target: `${action.type}:${actionTarget(action)}`,
+              at,
+            };
+            const spent = state.automaticActions.filter(
+              (entry) => entry.scope === reservation.scope,
+            );
+            const request = yield* currentUserText;
+            if (
+              request !== undefined &&
+              spent.length < AskedActions.ASKED_ACTION_LIMIT &&
+              // Several new tasks can share one project; anything else runs once per request.
+              (["start", "research", "pipeline", "schedule"].includes(action.type) ||
+                !spent.some((entry) => entry.target === reservation.target))
+            ) {
+              const { messages } = yield* threads
+                .getThreadRecords(own.id, ["messages"], {
+                  messageRoles: ["assistant"],
+                  recentMessageLimit: 20,
+                })
+                .pipe(Effect.mapError(threadError));
+              const asked = yield* AskedActions.askedByUser(decisions, {
+                request,
+                before:
+                  messages.findLast(
+                    (message) => message.runId !== own.activeRunId && message.text.trim() !== "",
+                  )?.text ?? "",
+                action,
+                threadTitle:
+                  "threadId" in action && action.threadId !== undefined
+                    ? (yield* threads
+                        .getThreadShell(action.threadId)
+                        .pipe(Effect.mapError(threadError)))?.title
+                    : undefined,
+              });
+              if (asked) automaticBudget = reservation;
+            }
+          }
+          const held =
+            (needsApproval && automaticBudget === undefined) ||
             (guard !== undefined &&
               (config.permissionMode !== "act" ||
                 guard.decision === "escalated" ||
                 guard.decision === "unavailable"));
-          const automatic = !held;
-          const at = yield* Clock.currentTimeMillis;
-          let automaticBudget: { scope: string; target: string; at: number } | undefined;
-          if (automatic) {
-            const own =
-              state.threadId === null
-                ? null
-                : yield* threads.getThreadShell(state.threadId).pipe(Effect.mapError(threadError));
+          if (!held && automaticBudget === undefined) {
             const scope =
               own?.activeRunId == null
                 ? undefined
@@ -4252,12 +4317,21 @@ export const layer = Layer.effect(
         const noticeNow = yield* Clock.currentTimeMillis;
         if (idleNoticesAt === undefined || noticeNow - idleNoticesAt >= IDLE_NOTICE_INTERVAL_MS) {
           idleNoticesAt = noticeNow;
-          yield* postNotices(
-            yield* IdleNotices.reportForgottenThreads(
-              { store, threads, overviewThreads, excluded: forgottenExcluded },
-              noticeNow,
-            ),
+          const forgotten = yield* IdleNotices.scanWaitingThreads(
+            { store, threads, overviewThreads, excluded: forgottenExcluded },
+            noticeNow,
           );
+          const needsUser = yield* ThreadContinuation.continueThreads(
+            { store, threads, overviewThreads, decisions, judged: judgedRuns },
+            config,
+            noticeNow,
+          );
+          waitingCandidates = [
+            ...forgotten,
+            ...needsUser.filter(
+              (run) => !forgotten.some((entry) => entry.threadId === run.threadId),
+            ),
+          ];
           yield* postNotices(
             yield* IdleNotices.announceInbox({ store, overviewInbox }, config, noticeNow),
           );

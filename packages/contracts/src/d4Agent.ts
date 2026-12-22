@@ -655,6 +655,15 @@ export const D4HostRoutinesState = Schema.Struct({
 export type D4HostRoutinesState = typeof D4HostRoutinesState.Type;
 
 export const D4AgentState = Schema.Struct({
+  waitingThreads: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        threadId: ThreadId,
+        title: Schema.String,
+        completedAt: IsoDateTime,
+      }),
+    ),
+  ),
   hostRoutines: Schema.optionalKey(D4HostRoutinesState),
   routines: Schema.optionalKey(Schema.Array(D4AgentRoutine)),
   transcript: Schema.optionalKey(Schema.Array(D4AgentTranscriptEntry)),

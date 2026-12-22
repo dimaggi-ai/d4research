@@ -10,6 +10,9 @@ import {
 } from "@d4research/contracts";
 import { D4AgentEntry } from "./D4Agent";
 
+vi.mock("../../components/ui/RowPressable", async () => ({
+  RowPressable: (await import("react-native")).Pressable,
+}));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),

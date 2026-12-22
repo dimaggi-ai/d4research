@@ -193,8 +193,12 @@ function sidebar() {
       isReady: true,
       entries: new Map([[environmentId, { enabled: true }]]),
     }),
+    connectionPhaseAtom: Atom.family(() => Atom.make("connected")),
     snapshotAtom: () => snapshot,
-    hiddenThreadTagsAtom: () => Atom.make(null),
+    shellStateAtom: Atom.family(() => Atom.make({ status: "live", removedAt: new Map() })),
+    threadFamilyAtom: Atom.family(() => Atom.make(AsyncResult.initial())),
+    hiddenThreadTagsAtom: Atom.family(() => Atom.make(null)),
+    threadGroupsEnabledAtom: Atom.family(() => Atom.make(true)),
   });
   registry.mount(list);
   const initial = registry.get(list);

@@ -221,12 +221,13 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         {
           kind: "keybindings.invalid-entry",
           index: 1,
-          message: configState.issues[0]?.message ?? "",
+          message: 'Shortcut 2 is ignored: check its key, command and "when" condition.',
         },
         {
           kind: "keybindings.invalid-entry",
           index: 2,
-          message: configState.issues[1]?.message ?? "",
+          message:
+            'Shortcut 3 is ignored: this version of d4research has no command "invalid.command". Update d4research or remove the entry.',
         },
         {
           kind: "keybindings.invalid-entry",

@@ -987,7 +987,7 @@ export const skillsShareRouteLayer = HttpRouter.add(
       if (explicitCwd) {
         const known = yield* knownWorkspaces.assertContains(explicitCwd).pipe(
           Effect.as(true),
-          Effect.catchTag("UnknownWorkspaceError", () => Effect.succeed(false)),
+          Effect.catchTags({ UnknownWorkspaceError: () => Effect.succeed(false) }),
         );
         if (!known) {
           return HttpServerResponse.jsonUnsafe(
@@ -1055,7 +1055,7 @@ export const makeSkillsInstallRouteLayer = (install: InstallSkillFromGit = insta
         if (explicitCwd) {
           const known = yield* knownWorkspaces.assertContains(explicitCwd).pipe(
             Effect.as(true),
-            Effect.catchTag("UnknownWorkspaceError", () => Effect.succeed(false)),
+            Effect.catchTags({ UnknownWorkspaceError: () => Effect.succeed(false) }),
           );
           if (!known) {
             return HttpServerResponse.jsonUnsafe(

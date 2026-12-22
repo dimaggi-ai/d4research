@@ -39,7 +39,10 @@ export function normalizeNativeMarkdownUrl(value: string): string {
 }
 
 export function resolveMarkdownLinkPresentation(href: string): MarkdownLinkPresentation {
-  const normalized = normalizeMarkdownLinkDestination(href);
+  const normalized = normalizeMarkdownLinkDestination(href).replace(
+    /^maps:\/\/(?:maps\.apple\.com)?\/?\?/i,
+    "https://maps.apple.com/?",
+  );
   try {
     const parsed = new URL(normalizeNativeMarkdownUrl(normalized));
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {

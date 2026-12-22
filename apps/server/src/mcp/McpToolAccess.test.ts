@@ -644,6 +644,18 @@ it.effect("only the owned caller's user turn can mutate its owned agent conversa
     expect(yield* call("writes_threads", ownedUser, { threadId: planThreadId })).toBe(
       "orchestration_error",
     );
+    const { content: niaEscalation } = yield* McpServer.McpServer.pipe(
+      Effect.flatMap((server) =>
+        server.callTool({ name: "writes_threads", arguments: { threadId: fullAccessThreadId } }),
+      ),
+      Effect.provideService(McpInvocationContext.McpInvocationContext, ownedUser),
+      Effect.provideService(McpSchema.McpServerClient, mcpClient),
+    );
+    const niaEscalationText = niaEscalation
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .join("");
+    expect(niaEscalationText).toContain("runtime_mode_escalation_denied");
+    expect(niaEscalationText).toContain("d4_agent_action");
     expect(
       yield* call("writes_threads", fullAccess, { threadId: fullAccessThreadId, ...forgedOrigin }),
     ).toBe("ran");

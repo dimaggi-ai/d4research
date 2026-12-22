@@ -5170,6 +5170,27 @@ export function claudeApprovalPresentation(input: {
   };
 }
 
+/**
+ * Key for remembering an `acceptForSession` approval on a reason-backed `canUseTool`
+ * escalation (such as a Tool Guard `PreToolUse` `ask`, which runs before Claude's own
+ * session allow rules). Scoped to `(toolName, normalizedReason)` so granting one rule
+ * never bypasses a different rule or a prompt without an explicit reason.
+ */
+export function claudeToolApprovalSessionGrantKey(input: {
+  readonly toolName: string;
+  readonly callbackOptions: Pick<
+    Parameters<CanUseTool>[2],
+    "decisionReason" | "suppressAlwaysAllowRule"
+  >;
+}): string | undefined {
+  if (input.callbackOptions.suppressAlwaysAllowRule === true) return undefined;
+  const reason = NodeUtil.stripVTControlCharacters(
+    input.callbackOptions.decisionReason ?? "",
+  ).trim();
+  if (reason === "") return undefined;
+  return `${input.toolName}\u0000${reason}`;
+}
+
 export function permissionResultFromDecision(input: {
   readonly toolName: string;
   readonly decision: ProviderApprovalDecision;
@@ -7026,6 +7047,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           new Map<string, PendingClaudeRuntimeRequest>(),
         );
         const mcpElicitationSessionGrants = yield* Ref.make(new Set<string>());
+        const toolApprovalSessionGrants = yield* Ref.make(new Set<string>());
         // Background local_bash tasks can trigger wake turns on the query stream with no active provider turn.
         const lastTurnRouteByNativeThread = yield* Ref.make(
           new Map<
@@ -14728,6 +14750,27 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             } satisfies PermissionResult;
           }
 
+          const sessionGrantKey = claudeToolApprovalSessionGrantKey({
+            toolName,
+            callbackOptions,
+          });
+          if (
+            sessionGrantKey !== undefined &&
+            (yield* Ref.get(toolApprovalSessionGrants)).has(sessionGrantKey)
+          ) {
+            yield* Effect.logInfo("Auto-approved Claude tool escalation from session grant.", {
+              threadId: context.input.threadId,
+              toolName,
+              reason: safetyReason,
+            });
+            return {
+              behavior: "allow",
+              updatedInput: toolInput,
+              toolUseID: callbackOptions.toolUseID,
+              decisionClassification: "user_permanent",
+            } satisfies PermissionResult;
+          }
+
           const requestKind = providerRequestKindFromClaudeTool(toolName);
           // The user approves the command itself; Claude's title and description only summarize it.
           const command = inputRecordValue(nativeToolInput, "command");
@@ -14795,6 +14838,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ),
           );
           if (!(yield* Deferred.isDone(decision))) yield* cancelWithdrawnRequest(artifacts);
+          if (
+            resolvedDecision.decision === "acceptForSession" &&
+            sessionGrantKey !== undefined
+          ) {
+            yield* Ref.update(toolApprovalSessionGrants, (current) =>
+              new Set(current).add(sessionGrantKey),
+            );
+          }
 
           return permissionResultFromDecision({
             toolName,

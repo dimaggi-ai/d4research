@@ -246,6 +246,8 @@ export const writesThreads = <P, A, E, R>(
       Effect.gen(function* () {
         const caller = yield* writingCaller;
         const owns = yield* D4AgentAccess.ownership;
+        const niaCaller =
+          caller.caller !== undefined && (yield* owns(caller.caller.id));
         for (const threadId of threads(params)) {
           const targetId = threadId ?? caller.scope.thread?.threadId;
           if (
@@ -259,7 +261,9 @@ export const writesThreads = <P, A, E, R>(
             .getThreadShell(threadId)
             .pipe(Effect.mapError(unavailable));
           if (target !== null && target.deletedAt === null) {
-            yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client);
+            yield* assertTargetWithinLimits(caller.limits, target, caller.scope.client, {
+              niaCaller,
+            });
             yield* assertSameLink(caller, target);
           }
         }

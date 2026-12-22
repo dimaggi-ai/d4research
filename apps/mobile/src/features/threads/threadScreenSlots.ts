@@ -3,6 +3,10 @@ import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
 import { createContext, type ComponentType } from "react";
 
 export interface ThreadComposerSlotProps {
+  readonly insertQuoteRef?: React.RefObject<((quote: string) => boolean) | null>;
+  readonly onStopThread?: () => void;
+  readonly running?: boolean;
+  readonly canSteer?: boolean;
   readonly bottomInset: number;
   readonly contentMaxWidth: number | undefined;
   /** The feed reserves this height at its end, as it does for the thread composer. */

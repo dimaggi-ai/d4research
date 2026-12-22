@@ -244,6 +244,7 @@ import {
   USER_INPUT_TOGGLE_DURATION_MS,
 } from "./pendingUserInputLayout";
 import { useComposerBottomInset } from "../../components/ComposerSurface";
+import { composerOverlayHeight, feedBottomInset } from "./composerInset";
 import {
   COMPOSER_COLLAPSED_CHROME,
   ThreadComposer,
@@ -421,7 +422,6 @@ function ColumnWidth(props: { readonly width: number | null; readonly children: 
   );
 }
 const USAGE_LIMITS_PANEL_GAP = 12;
-const FEED_END_GAP = 12;
 const USAGE_LIMITS_PANEL_MIN_HEIGHT = 44;
 
 const USER_INPUT_TOGGLE_TIMING = {
@@ -668,6 +668,7 @@ function ThreadDetailBody(
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
   const slots = use(ThreadScreenSlotsContext);
+  const insertQuoteRef = useRef<((quote: string) => boolean) | null>(null);
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
   useEffect(() => {
@@ -1274,7 +1275,7 @@ function ThreadDetailBody(
     if (overlay === null) return;
     const row = measure(composerRowRef);
     contentInsetEndAdjustment.set(
-      overlay.height + (row === null ? 0 : composerRowHeight.get() - row.height),
+      composerOverlayHeight(overlay.height, row?.height ?? 0, composerRowHeight.get()),
     );
   };
   useAnimatedReaction(
@@ -1378,21 +1379,26 @@ function ThreadDetailBody(
   );
   const userInputCoverageApplies = Platform.OS === "ios" && activeUserInputRequestId !== null;
   const questionStatusSpace = useAnimatedStyle(() => ({ height: floatingControlCoverage.value }));
-  const combinedContentInsetEndAdjustment = useSharedValue(estimatedOverlayHeight);
+  const restingInset = questionInFlow
+    ? 0
+    : feedBottomInset(estimatedOverlayHeight, controlInsets.bottom, floatingCoverageTarget);
+  const combinedContentInsetEndAdjustment = useSharedValue(restingInset);
   useAnimatedReaction(
     () =>
       questionInFlow
         ? 0
-        : contentInsetEndAdjustment.value +
-          // The feed's last row keeps a gap above the composer; the status row grows from it.
-          Math.max(FEED_END_GAP, floatingControlCoverage.value) +
+        : feedBottomInset(
+            contentInsetEndAdjustment.value,
+            controlInsets.bottom,
+            floatingControlCoverage.value,
+          ) +
           (userInputCoverageApplies
             ? userInputInsetProgress.value * userInputCardCoverage.value
             : 0),
     (value) => {
       combinedContentInsetEndAdjustment.set(value);
     },
-    [questionInFlow, userInputCoverageApplies],
+    [questionInFlow, userInputCoverageApplies, controlInsets.bottom],
   );
   const composerPopoverLift = useDerivedValue(() =>
     withTiming(
@@ -1636,13 +1642,19 @@ function ThreadDetailBody(
   };
 
   const canCiteAssistantText =
-    props.composerDraftKey !== null &&
+    (slots !== null || props.composerDraftKey !== null) &&
     !isProviderSubagent &&
     !composerSlotHidden &&
     !props.isSavingQueuedEdit &&
     !props.draftMode?.interactionLocked &&
-    pendingSendOwnerKey !== props.composerDraftKey;
+    (slots !== null || pendingSendOwnerKey !== props.composerDraftKey);
   const handleCiteAssistantText = (citation: AssistantCitation) => {
+    if (slots) {
+      if (!insertQuoteRef.current?.(serializeAssistantCitation(citation))) {
+        Dialog.alert(gt`Could not add quote`);
+      }
+      return;
+    }
     if (!canCiteAssistantText || props.composerDraftKey === null) return;
     const target = captureComposerDraftInsertion(props.composerDraftKey);
     const prefix = target.start > 0 && !/\s/.test(target.text[target.start - 1]!) ? " " : "";
@@ -1810,10 +1822,7 @@ function ThreadDetailBody(
     keyboardOffset: composerKeyboardOffset,
     sendingWithKeyboard,
     fitShortFeedToViewport: questionInFlow && !isKeyboardVisible,
-    contentBottomInset: questionInFlow
-      ? 0
-      : estimatedOverlayHeight +
-        (showFloatingStatus ? FLOATING_WORKING_CONTROL_COVERAGE : FEED_END_GAP),
+    contentBottomInset: restingInset,
     contentMaxWidth,
     historyControls: props.historyControls,
     contentSideInsets: deriveContentSideInsets(nativeMetrics),
@@ -2202,6 +2211,12 @@ function ThreadDetailBody(
                 <View style={composerSlotHidden ? { display: "none" } : undefined}>
                   {slots ? (
                     <slots.Composer
+                      insertQuoteRef={insertQuoteRef}
+                      running={props.activeThreadBusy}
+                      canSteer={props.canSteerActiveTurn}
+                      {...(props.canStopThread && props.canOperateThread
+                        ? { onStopThread: props.onStopThread }
+                        : {})}
                       bottomInset={composerBottomInset}
                       contentMaxWidth={contentMaxWidth}
                       onHeightChange={handleComposerHeightChange}

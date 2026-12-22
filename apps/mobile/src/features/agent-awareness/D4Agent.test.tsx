@@ -1,4 +1,7 @@
 import * as Option from "effect/Option";
+import * as Effect from "effect/Effect";
+import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
+import type { ThreadComposerSlotProps } from "../threads/threadScreenSlots";
 import * as DateTime from "effect/DateTime";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@d4research/client-runtime/state/threads";
 import { IDLE_THREAD_SELECTION } from "@d4research/client-runtime/state/thread-selection";
@@ -116,6 +119,7 @@ vi.mock("../../state/threads", () => ({
   olderSettledThreads: { shelfAtom: () => "older-settled" },
 }));
 vi.mock("../../components/ComposerSurface", () => ({
+  INLINE_EDITOR_MIN_WIDTH: "40%",
   useCompactComposerEditor: () => ({ isExpanded: false, editorProps: {} }),
 }));
 vi.mock("../settings/appearance/useScaledTextRole", () => ({
@@ -135,6 +139,7 @@ vi.mock("react-native-reanimated", () => ({
   useDerivedValue: (fn: () => unknown) => ({ value: fn() }),
 }));
 vi.mock("../../state/preferences", () => ({
+  loadResizeImageAttachments: async () => true,
   mobilePreferencesAtom: "preferences",
   saveMobilePreferences: "save-preferences",
 }));
@@ -291,6 +296,9 @@ vi.mock("../../state/entities", async () => {
       mocks.projects.find((project) => project.id === ref?.projectId) ?? null,
     useThreadShells: () => mocks.threads,
     useEnvironmentServerConfig: () => ({
+      environment: {
+        capabilities: { attachmentUploads: true, fileAttachments: { maxUploadBytes: 4096 } },
+      },
       settings: {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
@@ -486,7 +494,64 @@ vi.mock("../voice-input/ComposerDictationControl", () => ({
   ComposerDictationLevelPill: () => null,
   ComposerDictationError: () => null,
 }));
+vi.mock("../threads/ComposerAttachmentButton", () => ({
+  ComposerAttachmentButton: ({
+    disabled,
+    onPickFiles,
+  }: {
+    disabled: boolean;
+    onPickFiles: () => Promise<void>;
+  }) => (
+    <button disabled={disabled} onClick={onPickFiles}>
+      Choose Files
+    </button>
+  ),
+}));
+vi.mock("../../components/ComposerAttachmentStrip", () => ({
+  ComposerAttachmentStrip: ({
+    attachments,
+    onRemove,
+  }: {
+    attachments: { id: string; name: string }[];
+    onRemove: (id: string) => void;
+  }) =>
+    attachments.map((file) => (
+      <button key={file.id} onClick={() => onRemove(file.id)}>
+        {file.name}
+      </button>
+    )),
+}));
+vi.mock("../../lib/composerImages", () => ({
+  pickComposerFiles: async () => ({
+    files: [{ id: "local", name: "event.ics", type: "file" }],
+    error: null,
+  }),
+}));
+vi.mock("../../state/use-composer-drafts", () => ({
+  scheduleUnusedComposerAttachmentCleanup: async () => {},
+}));
+vi.mock("../../lib/attachmentUpload", () => ({
+  uploadComposerAttachment: () => Effect.succeed("uploaded"),
+  uploadedReference: (file: { name: string }, id: string) => ({
+    name: file.name,
+    id,
+    type: "file",
+  }),
+}));
 vi.mock("../threads/ThreadComposer", () => ({
+  SendActionButton: ({
+    accessibilityLabel,
+    disabled,
+    onSend,
+  }: {
+    accessibilityLabel: string;
+    disabled: boolean;
+    onSend: () => void;
+  }) => (
+    <button disabled={disabled} onClick={() => onSend()}>
+      {accessibilityLabel}
+    </button>
+  ),
   COMPOSER_COLLAPSED_CHROME: 0,
   COMPOSER_EXPANDED_CHROME: 0,
   COMPOSER_LAYOUT_TRANSITION: undefined,
@@ -893,7 +958,12 @@ const renderNiaRoute = (routeThreadId: ThreadId) =>
       {(shown) => <ThreadScreenProbe shownThreadId={shown} />}
     </D4AgentRoute>,
   );
-const renderComposer = (state: D4AgentState) =>
+const renderComposer = (
+  state: D4AgentState,
+  options: Pick<ThreadComposerSlotProps, "running" | "insertQuoteRef"> & {
+    readonly onOpenApprovals?: () => void;
+  } = {},
+) =>
   root.render(
     <D4AgentComposer
       environmentId={environmentId}
@@ -905,6 +975,7 @@ const renderComposer = (state: D4AgentState) =>
       onHeightChange={() => undefined}
       onEditorFocusChange={() => undefined}
       onSent={mocks.composerSent}
+      {...options}
     />,
   );
 const shownThread = () =>
@@ -1155,6 +1226,32 @@ it("highlights a new reply until visited and keeps task controls out of the comp
   expect(container.querySelector(".bg-blue-500")).toBeNull();
   await act(() => renderComposer(mocks.state!));
   expect(container.querySelector('button[aria-label="Scheduled tasks"]')).toBeNull();
+  const onOpenApprovals = vi.fn();
+  await act(() =>
+    renderComposer(
+      {
+        ...mocks.state!,
+        actionLog: [
+          {
+            id: "send-1",
+            type: "send",
+            targetId: ThreadId.make("target-thread"),
+            preview: "Continue the interrupted run",
+            status: "pending",
+            createdAt: "2026-10-24T12:00:00.000Z",
+            resolvedAt: null,
+          },
+        ],
+      },
+      { onOpenApprovals },
+    ),
+  );
+  const reviewButton = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="1 approval waiting for you"]',
+  );
+  expect(reviewButton).not.toBeNull();
+  await act(async () => reviewButton!.click());
+  expect(onOpenApprovals).toHaveBeenCalledOnce();
 });
 
 it("keeps the previous Nia chat on screen while a new session thread is still empty", async () => {
@@ -1387,6 +1484,7 @@ it("saves the picked task model on the server without changing Nia's chat model"
   await act(() => renderComposer(mocks.state!));
   const press = (label: string) =>
     [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  await act(async () => press("Chat model").click());
   await act(async () =>
     press(
       `Task · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,
@@ -1411,11 +1509,68 @@ it("saves the picked task model on the server without changing Nia's chat model"
   expect(mocks.send).not.toHaveBeenCalled();
 });
 
+it("removes a picked file and preserves an attachment-only draft across a failed send", async () => {
+  await act(() => renderComposer(mocks.state!));
+  const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  await act(async () => button("Choose Files").click());
+  await act(async () => button("event.ics").click());
+  expect(button("Send").disabled).toBe(true);
+  await act(async () => button("Choose Files").click());
+  mocks.send.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => button("Send").click());
+  expect(button("event.ics")).toBeDefined();
+  await act(async () => button("Send").click());
+  expect(mocks.send).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({
+        text: "",
+        attachments: [{ id: "uploaded", name: "event.ics", type: "file" }],
+      }),
+    }),
+  );
+  expect(button("event.ics")).toBeUndefined();
+});
+
+it("queues a readable quote in Nia's own draft while a turn is running", async () => {
+  const insertQuoteRef: NonNullable<ThreadComposerSlotProps["insertQuoteRef"]> = { current: null };
+  await act(() => renderComposer(mocks.state!, { running: true, insertQuoteRef }));
+  const quote = serializeAssistantCitation({
+    version: 1,
+    environmentId,
+    threadId,
+    messageId: MessageId.make("response"),
+    text: "Sunnyvale",
+    start: 0,
+    end: 9,
+    prefix: "",
+    suffix: "",
+  });
+  await act(() => {
+    expect(insertQuoteRef.current?.(quote)).toBe(true);
+  });
+  const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
+  expect(input.value.trim()).toBe("> Assistant quote:\n> Sunnyvale");
+  const queue = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Queue",
+  );
+  await act(async () => queue!.click());
+  expect(mocks.send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({
+        text: "> Assistant quote:\n> Sunnyvale",
+        followUpBehavior: "queue",
+      }),
+    }),
+  );
+});
+
 it("always shows a concrete task model and dictates into the Nia draft", async () => {
   await act(() => renderComposer(mocks.state!));
   const press = (label: string) =>
     [...container.querySelectorAll("button")].find((item) => item.textContent === label);
-  expect(container.textContent).not.toContain("No task model");
+  expect(container.textContent).not.toContain("Task ·");
+  await act(async () => press("Chat model")!.click());
   expect(
     press(
       `Task · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,

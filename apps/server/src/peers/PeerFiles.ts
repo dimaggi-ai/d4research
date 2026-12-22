@@ -181,22 +181,24 @@ const make = Effect.gen(function* () {
     Effect.mapError(() => failure("io_failed", "Could not read this environment's projects.")),
   );
 
-  const resolve = (path: string, options?: { readonly forWrite?: boolean }) =>
-    Effect.gen(function* () {
-      const allowed = yield* roots;
-      const real = yield* io(() => resolveInside(allowed, path));
-      if (yield* isServerInternalPath(real)) {
-        return yield* Effect.fail(
-          failure("outside_projects", `${path} is an internal server path and cannot be accessed.`),
-        );
-      }
-      if (options?.forWrite && isInGitFolder(real)) {
-        return yield* Effect.fail(
-          failure("outside_projects", `${path} is inside .git and cannot be written.`),
-        );
-      }
-      return real;
-    });
+  const resolve = Effect.fn("PeerFiles.resolve")(function* (
+    path: string,
+    options?: { readonly forWrite?: boolean },
+  ) {
+    const allowed = yield* roots;
+    const real = yield* io(() => resolveInside(allowed, path));
+    if (yield* isServerInternalPath(real)) {
+      return yield* Effect.fail(
+        failure("outside_projects", `${path} is an internal server path and cannot be accessed.`),
+      );
+    }
+    if (options?.forWrite && isInGitFolder(real)) {
+      return yield* Effect.fail(
+        failure("outside_projects", `${path} is inside .git and cannot be written.`),
+      );
+    }
+    return real;
+  });
 
   const untracked = Effect.fn("PeerFiles.untracked")(function* (directory: string) {
     const result = yield* git

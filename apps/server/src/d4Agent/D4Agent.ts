@@ -85,6 +85,7 @@ import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as D4AgentAccess from "./D4AgentAccess.ts";
+import { pendingPipelineResume } from "@d4research/shared/pipelineRunResume";
 import { resumePipelineRun } from "../orchestration-v2/PipelineRunResume.ts";
 import { classifyHostReadOnly } from "./hostReadOnly.ts";
 import { OsReleasePath, parseOsRelease, type HostFacts } from "./hostFacts.ts";
@@ -2334,6 +2335,17 @@ export const layer = Layer.effect(
         !projectActionInScope(state.brainContext, config, target.projectId)
       )
         return yield* new D4AgentError({ reason: "action-unavailable" });
+      if (action.type === "resume") {
+        const records = yield* threads
+          .getThreadRecords(action.threadId, ["runs", "messages"])
+          .pipe(Effect.mapError(threadError));
+        if (pendingPipelineResume({ runs: records.runs, messages: records.messages }) === null)
+          return yield* new D4AgentError({
+            reason: "action-unavailable",
+            detail:
+              'This thread has no resumable pipeline run. Use d4_agent_action with action.type "send" to continue an ordinary thread.',
+          });
+      }
       if (action.type === "answer") {
         const request = yield* projections
           .getRuntimeRequest(action.threadId, action.requestId)

@@ -1779,6 +1779,107 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
   );
 
   it.effect(
+    "remembers acceptForSession for repeated hook escalations in the same session, scoped by tool and reason",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness();
+        yield* h.startTurn("Push to local build host.");
+
+        const gitPushReason = "Publishing or rewriting Git history requires human review.";
+        const rmReason = "Recursive or forced deletion requires human review.";
+
+        // First escalation prompts and records the session grant on acceptForSession.
+        const first = yield* h.claude
+          .requestToolPermission({
+            toolName: "Bash",
+            toolInput: { command: "git push -q mac HEAD:ios-overhaul" },
+            toolUseID: "tool-tg-1",
+            decisionReason: gitPushReason,
+          })
+          .pipe(Effect.forkScoped);
+        const req1 = yield* h.harness.awaitRequest();
+        yield* h.runtime.respondToRuntimeRequest({
+          requestId: req1.id,
+          decision: "acceptForSession",
+        });
+        assert.equal((yield* Fiber.join(first))?.behavior, "allow");
+
+        // Next matching (toolName, decisionReason) auto-approves without opening a second card.
+        const countBeforeReuse = h.harness.requests().length;
+        const reusedFiber = yield* h.claude
+          .requestToolPermission({
+            toolName: "Bash",
+            toolInput: { command: "git push -q mac HEAD:ios-overhaul && git log -1" },
+            toolUseID: "tool-tg-2",
+            decisionReason: gitPushReason,
+          })
+          .pipe(Effect.forkScoped);
+        const reusedOutcome = yield* Effect.raceFirst(
+          Fiber.join(reusedFiber).pipe(Effect.map((result) => ({ type: "decision", result }) as const)),
+          h.harness
+            .awaitRequest((r) => r.id !== req1.id)
+            .pipe(Effect.map((req) => ({ type: "request", req }) as const)),
+        );
+        assert.equal(reusedOutcome.type, "decision", "re-prompted despite acceptForSession");
+        if (reusedOutcome.type !== "decision") return;
+        assert.deepEqual(reusedOutcome.result, {
+          behavior: "allow",
+          updatedInput: { command: "git push -q mac HEAD:ios-overhaul && git log -1" },
+          toolUseID: "tool-tg-2",
+          decisionClassification: "user_permanent",
+        });
+        assert.equal(h.harness.requests().length, countBeforeReuse);
+
+        // A different escalation reason on the same tool still prompts.
+        const otherReason = yield* h.claude
+          .requestToolPermission({
+            toolName: "Bash",
+            toolInput: { command: "rm -rf /tmp/scratch" },
+            toolUseID: "tool-tg-3",
+            decisionReason: rmReason,
+          })
+          .pipe(Effect.forkScoped);
+        const req2 = yield* h.harness.awaitRequest((r) => r.id !== req1.id);
+        assert.isUndefined(otherReason.pollUnsafe());
+        yield* h.runtime.respondToRuntimeRequest({ requestId: req2.id, decision: "decline" });
+        assert.equal((yield* Fiber.join(otherReason))?.behavior, "deny");
+
+        // A prompt with suppressAlwaysAllowRule never stores or reuses a session grant.
+        const suppressed1 = yield* h.claude
+          .requestToolPermission({
+            toolName: "Bash",
+            toolInput: { command: "chmod 777 /tmp/a" },
+            toolUseID: "tool-tg-4",
+            decisionReason: "Needs explicit review every time.",
+            suppressAlwaysAllowRule: true,
+          })
+          .pipe(Effect.forkScoped);
+        const req3 = yield* h.harness.awaitRequest((r) => r.id !== req1.id && r.id !== req2.id);
+        yield* h.runtime.respondToRuntimeRequest({
+          requestId: req3.id,
+          decision: "acceptForSession",
+        });
+        assert.equal((yield* Fiber.join(suppressed1))?.behavior, "allow");
+
+        const suppressed2 = yield* h.claude
+          .requestToolPermission({
+            toolName: "Bash",
+            toolInput: { command: "chmod 777 /tmp/b" },
+            toolUseID: "tool-tg-5",
+            decisionReason: "Needs explicit review every time.",
+            suppressAlwaysAllowRule: true,
+          })
+          .pipe(Effect.forkScoped);
+        const req4 = yield* h.harness.awaitRequest(
+          (r) => r.id !== req1.id && r.id !== req2.id && r.id !== req3.id,
+        );
+        assert.isUndefined(suppressed2.pollUnsafe());
+        yield* h.runtime.respondToRuntimeRequest({ requestId: req4.id, decision: "decline" });
+        assert.equal((yield* Fiber.join(suppressed2))?.behavior, "deny");
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
     "handles full-access safety checks, AskUserQuestion, ExitPlanMode, and SDK resume dialog",
     () =>
       Effect.gen(function* () {

@@ -1,9 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node";
-import {
-  AuthOrchestrationOperateScope,
-  AuthProvidersManageScope,
-  AuthSessionId,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope, AuthSessionId } from "@d4research/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

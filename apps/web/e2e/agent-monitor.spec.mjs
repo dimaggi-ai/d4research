@@ -158,6 +158,10 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
   for (const name of ["Nia model", "Attach files", "Start voice conversation", "Submit message"])
     await chat.getByRole("button", { name, exact: true }).waitFor();
   const composerPicker = chat.getByRole("button", { name: "Nia model", exact: true });
+  const attach = chat.getByRole("button", { name: "Attach files", exact: true });
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), attach.click()]);
+  NodeAssert.ok(chooser.isMultiple());
+  await chooser.setFiles([]);
   const previousModelLabel = await composerPicker.innerText();
   await composerPicker.click();
   await savedChange(
@@ -197,6 +201,20 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
         taskPickerBounds.x + taskPickerBounds.width <= width,
     );
     NodeAssert.ok(taskPickerBounds.width >= 128);
+    // Measure all three buttons in the same layout while the footer moves after rotation.
+    const [task, ...controls] = await chat.evaluate((root) =>
+      ["Nia task model", "Nia model", "Attach files"].map((name) => {
+        const rect = root.querySelector(`button[aria-label="${name}"]`).getBoundingClientRect();
+        return { x: rect.x, width: rect.width, center: rect.y + rect.height / 2 };
+      }),
+    );
+    for (const bounds of controls) {
+      NodeAssert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+      NodeAssert.ok(
+        Math.abs(bounds.center - task.center) <= 1,
+        `Nia toolbar controls must share a center line at ${width}px`,
+      );
+    }
     NodeAssert.ok((await taskPicker.innerText()).trim().length > 0);
     if (width === 390) {
       // A task model is always selected: there is no empty "Choose task model" state.
@@ -267,8 +285,11 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
     const brief = page.locator("#nia-routine-brief");
     await brief.waitFor();
     await brief.click({ trial: true });
-    const bounds = await brief.boundingBox();
-    NodeAssert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    // The input can accept clicks while the Tasks drawer is still sliding into view.
+    await page.waitForFunction((width) => {
+      const bounds = document.querySelector("#nia-routine-brief")?.getBoundingClientRect();
+      return bounds && bounds.width > 0 && bounds.left >= 0 && bounds.right <= width;
+    }, width);
     await page.screenshot({ path: NodePath.join(screenshotDir, `nia-routines-${width}.png`) });
     if (width === 1440) {
       await brief.fill("Check releases every morning");

@@ -1005,6 +1005,21 @@ it.effect("resume waits for approval, then continues the interrupted pipeline ru
   }),
 );
 
+it.effect("resume rejects an ordinary thread without a resumable pipeline run", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture("act");
+    const result = yield* Effect.result(
+      f.service.requestAction({ type: "resume", threadId: targetId }),
+    );
+    assert.equal(result._tag, "Failure");
+    if (result._tag === "Failure") {
+      assert.equal(result.failure.reason, "action-unavailable");
+      assert.include(result.failure.message, 'action.type "send"');
+    }
+    assert.deepEqual((yield* Ref.get(f.state)).actions, []);
+  }),
+);
+
 it.effect("archive refuses a thread that is still running", () =>
   Effect.gen(function* () {
     const f = yield* fixture("act");

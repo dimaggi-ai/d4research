@@ -4611,11 +4611,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           ))
       : null;
   const { contentInsetEndAdjustment } = props;
-  const attachList = (list: LegendListRef | null) => {
-    listRef.current = list;
-    const bottom = contentInsetEndAdjustment.get();
-    if (list && bottom > 0) list.reportContentInset({ bottom });
-  };
+  // Reattaching during streaming would overwrite the keyboard-aware inset with the composer alone.
+  const attachList = useCallback(
+    (list: LegendListRef | null) => {
+      listRef.current = list;
+      const bottom = contentInsetEndAdjustment.get();
+      if (list && bottom > 0) list.reportContentInset({ bottom });
+    },
+    [listRef, contentInsetEndAdjustment],
+  );
   const jumpIndex = jumpReady
     ? presentedFeed.findIndex((entry) => threadFeedEntryMatchesSource(entry, jumpToMessageId))
     : null;

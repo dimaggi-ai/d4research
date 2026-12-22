@@ -1117,4 +1117,45 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
     }
   });
+
+  it("passes -audit-rotate-bytes when Core advertises support for audit rotation", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-rotate-"));
+    const argvLog = NodePath.join(root, "argv");
+    const stub = NodePath.join(root, "tg");
+    await NodeFSP.writeFile(
+      stub,
+      `#!/bin/sh
+if [ "$1" = "hook" ] && [ "$2" = "-h" ]; then
+  printf '%s\\n' "  -audit-rotate-bytes N"
+  exit 0
+fi
+printf '%s\\n' "$@" > '${argvLog}'
+cat >/dev/null
+printf '%s' '${allow}'
+`,
+      { mode: 0o755 },
+    );
+    const result = NodeChildProcess.spawnSync(
+      NodePath.join(SCRIPTS, "t3research-tool-guard-hook"),
+      [],
+      {
+        input: LS,
+        env: {
+          ...process.env,
+          HOME: NodePath.join(root, "home"),
+          T3RESEARCH_TOOL_GUARD_MODE: "enforcement",
+          T3RESEARCH_TOOL_GUARD_BIN: stub,
+          T3RESEARCH_TOOL_GUARD_DATA_DIR: NodePath.join(root, "audit"),
+          T3RESEARCH_TOOL_GUARD_MODEL: "0",
+        },
+        encoding: "utf8",
+        timeout: 10_000,
+      },
+    );
+    expect(result.status).toBe(0);
+    const argv = (await NodeFSP.readFile(argvLog, "utf8")).split("\n");
+    const idx = argv.indexOf("-audit-rotate-bytes");
+    expect(idx).toBeGreaterThan(-1);
+    expect(argv[idx + 1]).toBe("10485760");
+  });
 });

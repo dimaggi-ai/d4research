@@ -34,6 +34,14 @@ it("shows only the finished last reply of an Overview heartbeat turn, unless it 
   const command = row("command", "work", { type: "notification", source: { kind: "command" } });
   const conversation = [command, reply("normal", "work", "Overview")];
   expect(niaConversationItems(conversation)).toBe(conversation);
+  const location = "**Where:** Sunnyvale Public Library, 665 W. Olive Ave, Sunnyvale";
+  const event = reply("event", "work", location);
+  expect(niaConversationItems([event])[0]?.item).toMatchObject({
+    text: "**Where:** [Sunnyvale Public Library, 665 W. Olive Ave, Sunnyvale](https://maps.apple.com/?q=Sunnyvale%20Public%20Library%2C%20665%20W.%20Olive%20Ave%2C%20Sunnyvale)",
+  });
+  expect(event.item).toMatchObject({ text: location });
+  const linked = [reply("linked", "work", "Where: [Library](https://maps.apple.com/?q=Library)")];
+  expect(niaConversationItems(linked)).toBe(linked);
   expect(niaConversationItems([overview, ...conversation])).toEqual(conversation);
   const items = [
     overview,

@@ -3,6 +3,15 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolveMarkdownLinkPresentation } from "./markdownLinks";
 
 describe("resolveMarkdownLinkPresentation", () => {
+  it("routes Apple Maps queries through a universal link and blocks unrelated schemes", () => {
+    expect(resolveMarkdownLinkPresentation("maps://?q=Sunnyvale%20Library")).toMatchObject({
+      kind: "external",
+      href: "https://maps.apple.com/?q=Sunnyvale%20Library",
+    });
+    expect(resolveMarkdownLinkPresentation("maps://unknown.example/path")).toMatchObject({
+      href: null,
+    });
+  });
   it.each([
     ["file:///Users/julius/project/src/main.ts#L42C7", "/Users/julius/project/src/main.ts"],
   ])("preserves the file URL path and position for %s", (href, path) => {

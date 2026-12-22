@@ -173,7 +173,7 @@ function supportedImageWireMimeType(
   return mimeType;
 }
 
-function uploadedReference(
+export function uploadedReference(
   attachment: DraftComposerAttachment,
   id: string,
 ): ChatImageAttachment | ChatFileAttachment {

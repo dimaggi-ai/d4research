@@ -38,6 +38,7 @@ export function PickerSheet(props: {
 export function ModelPickerSheet(props: {
   readonly title: string;
   readonly visible: boolean;
+  readonly children?: ReactNode;
   readonly groups: ReadonlyArray<ProviderGroup>;
   readonly selected: ModelSelection | null;
   readonly onSelect: (option: ModelOption) => void;
@@ -50,6 +51,7 @@ export function ModelPickerSheet(props: {
       onClose={props.onClose}
       contentContainerClassName="gap-4 pb-10"
     >
+      {props.children}
       {props.groups.map((group) => (
         <View key={group.providerKey} className="gap-2">
           <Text className="px-5 text-sm text-foreground-muted">{group.providerLabel}</Text>

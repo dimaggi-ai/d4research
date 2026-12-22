@@ -22,6 +22,7 @@ import type { MediaVideoPreviewSource } from "./videoPreviewSource";
 import type { MediaActionsSource } from "./mediaActionsSource";
 
 const DOCUMENT_MIME_TYPES: Readonly<Record<string, string>> = {
+  ".ics": "text/calendar",
   ".pdf": "application/pdf",
   ".csv": "text/csv",
   ".tsv": "text/tab-separated-values",
@@ -74,7 +75,7 @@ export function resolveMarkdownMediaPreview(
         ? "audio"
         : extension === ".pdf"
           ? "pdf"
-          : classified._tag === "WorkspaceFile"
+          : classified._tag === "WorkspaceFile" && extension !== ".ics"
             ? "file"
             : "document";
       const mimeType =
@@ -103,10 +104,11 @@ export function resolveMarkdownMediaPreview(
         };
       }
       if (input.captured) return null;
+      const download = extension === ".ics" ? { disposition: "attachment" as const } : {};
       const resource = input.threadId
-        ? { _tag: "media-file" as const, threadId: input.threadId, path }
+        ? { _tag: "media-file" as const, threadId: input.threadId, path, ...download }
         : input.workspaceRoot
-          ? { _tag: "draft-workspace-file" as const, cwd: input.workspaceRoot, path }
+          ? { _tag: "draft-workspace-file" as const, cwd: input.workspaceRoot, path, ...download }
           : null;
       if (!resource) return null;
       return {

@@ -1,4 +1,5 @@
 import type { ChatViewComposerHandle } from "../ChatView";
+import { renderAssistantCitationsAsText } from "@d4research/shared/assistantCitations";
 import {
   D4AgentError,
   DEFAULT_SERVER_SETTINGS,
@@ -27,7 +28,7 @@ import { fileAttachmentTooLargeMessage } from "@d4research/client-runtime/state/
 import { createModelSelection } from "@d4research/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { PaperclipIcon, XIcon } from "lucide-react";
+import { PaperclipIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useImperativeHandle,
@@ -161,7 +162,7 @@ export function D4AgentComposer({
   useImperativeHandle(ref, () => ({
     getPrompt: () => text,
     insertTextAtEnd: (inserted) => {
-      const next = `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${inserted}`;
+      const next = `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${renderAssistantCitationsAsText(inserted).trimStart()}`;
       if (disabled || moved || next.length > MAX_PROMPT_LENGTH) return false;
       bindDraft();
       focusAfterMention.current = true;
@@ -625,8 +626,15 @@ export function D4AgentComposer({
                 }}
               />
             </div>
-            <ComposerFooter.Root>
-              <ComposerFooter.Controls>
+            <ComposerFooter.Root className="max-sm:flex-wrap">
+              <ComposerFooter.Controls className="max-sm:basis-full">
+                <ComposerControl
+                  aria-label="Attach files"
+                  disabled={disabled || preparing || !capability.supportsAttachmentUploads}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <ComposerControlIcon icon={PlusIcon} />
+                </ComposerControl>
                 {selection ? (
                   <ProviderModelPicker
                     environmentId={environmentId}
@@ -636,6 +644,7 @@ export function D4AgentComposer({
                     instanceEntries={entries}
                     modelOptionsByInstance={modelOptions}
                     triggerAriaLabel="Nia model"
+                    triggerClassName="min-w-32 flex-1 text-start"
                     disabled={!canConfigure || saving || sending}
                     onInstanceModelChange={(instanceId, model) =>
                       void saveSelection({
@@ -679,7 +688,7 @@ export function D4AgentComposer({
                     instanceEntries={allEntries}
                     modelOptionsByInstance={taskModelOptions}
                     triggerAriaLabel="Nia task model"
-                    triggerClassName="min-w-32 shrink-0"
+                    triggerClassName="min-w-32 flex-1 text-start"
                     disabled={!canConfigure || saving || sending}
                     onInstanceModelChange={(instanceId, model) =>
                       void saveSelection({
@@ -689,7 +698,7 @@ export function D4AgentComposer({
                   />
                 ) : null}
               </ComposerFooter.Controls>
-              <ComposerFooter.Actions>
+              <ComposerFooter.Actions className="ms-auto">
                 <input
                   ref={fileInput}
                   type="file"
@@ -702,13 +711,6 @@ export function D4AgentComposer({
                   }}
                 />
 
-                <ComposerControl
-                  aria-label="Attach files"
-                  disabled={disabled || preparing || !capability.supportsAttachmentUploads}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <ComposerControlIcon icon={PaperclipIcon} />
-                </ComposerControl>
                 <NiaVoice
                   key={`${environmentId}:${state.brainContext}:${state.threadId}`}
                   environmentId={environmentId}

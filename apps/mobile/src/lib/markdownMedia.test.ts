@@ -11,6 +11,19 @@ const input = {
 };
 
 describe("resolveMarkdownMediaPreview", () => {
+  it("opens calendar downloads from the thread and public links as documents", () => {
+    expect(resolveMarkdownMediaPreview("/tmp/library%20event.ICS", input)).toMatchObject({
+      kind: "document",
+      source: {
+        mimeType: "text/calendar",
+        resource: { path: "/tmp/library event.ICS", disposition: "attachment" },
+      },
+    });
+    expect(resolveMarkdownMediaPreview("https://example.com/event.ics?v=1", input)).toMatchObject({
+      kind: "document",
+      source: { mimeType: "text/calendar" },
+    });
+  });
   it("provides extensionless image actions only for image embeds", () => {
     const href = "https://cdn.example.com/render?id=42";
     expect(resolveMarkdownMediaPreview(href, input)).toBeNull();

@@ -245,7 +245,7 @@ const FOLLOW_UP_ACTION_SUBTITLE = {
   restart: msg("Start the turn over with this message"),
 } as const;
 
-function SendActionButton(props: {
+export function SendActionButton(props: {
   readonly size?: "regular" | "large";
   readonly accessibilityLabel: string;
   readonly presentation: ComposerSendPresentation;
@@ -951,8 +951,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               onClose={() => setThreadPickerOpen(false)}
             />
           </ComposerPopoverAnchor>
-        ) : showsCommandMenu || showDictationLevel ? (
-          <ComposerPopoverAnchor passthrough={!showsCommandMenu}>
+        ) : showsCommandMenu ? (
+          <ComposerPopoverAnchor>
             <View className="gap-2">
               {showsCommandMenu && composerMenu.trigger ? (
                 <ComposerCommandPopover
@@ -982,9 +982,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     composerMenu.onSelect(item, captureComposerDraftInsertion(composerDraftKey));
                   }}
                 />
-              ) : null}
-              {showDictationLevel ? (
-                <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
               ) : null}
             </View>
           </ComposerPopoverAnchor>
@@ -1025,6 +1022,11 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           />
         ) : null}
 
+        {showDictationLevel ? (
+          <View className="pb-2" pointerEvents="none">
+            <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
+          </View>
+        ) : null}
         <ComposerSurface animateLayout={false} style={{ ...surfaceShape, overflow: "hidden" }}>
           {showsCommandMenu ? dictationError : null}
           {showAttachmentStrip ? editingAttachments : null}

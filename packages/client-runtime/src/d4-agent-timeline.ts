@@ -28,12 +28,44 @@ export function isNiaSystemRow(row: OrchestrationV2ProjectedTurnItem): boolean {
   return row.item.type === "notification" && row.item.source.kind === "system";
 }
 
+function linkEventAddress(text: string): string {
+  if (!/where:|location:/i.test(text) || text.includes("```") || text.includes("~~~")) return text;
+  return text.replace(
+    /^((?:[-*] )?(?:\*\*)?(?:Where|Location):(?:\*\*)?[ \t]+)([^\r\n]{1,500})$/gim,
+    (line, prefix: string, address: string) => {
+      if (!/\b\d+\s+\S/.test(address) || /[[\]<>*`\\]|:\/\//.test(address)) return line;
+      const query = encodeURIComponent(address.trim())
+        .replaceAll("(", "%28")
+        .replaceAll(")", "%29");
+      return `${prefix}[${address}](https://maps.apple.com/?q=${query})`;
+    },
+  );
+}
+
+const linkedRows = new WeakMap<
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ProjectedTurnItem
+>();
+function withEventAddress(row: OrchestrationV2ProjectedTurnItem) {
+  const item = row.item;
+  if (item.type !== "assistant_message" || item.streaming) return row;
+  const cached = linkedRows.get(row);
+  if (cached) return cached;
+  const text = linkEventAddress(item.text);
+  const linked = text === item.text ? row : { ...row, item: { ...item, text } };
+  linkedRows.set(row, linked);
+  return linked;
+}
+
 // An Overview heartbeat turn shows only Nia's finished last reply, and nothing when that reply is
 // the silent marker: its prompt, its work and its earlier narration never reach the chat.
 export function niaConversationItems(
   rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
-  const items = rows.some(isNiaSystemRow) ? rows.filter((row) => !isNiaSystemRow(row)) : rows;
+  const visible = rows.some(isNiaSystemRow) ? rows.filter((row) => !isNiaSystemRow(row)) : rows;
+  const items = visible.some((row) => withEventAddress(row) !== row)
+    ? visible.map(withEventAddress)
+    : visible;
   const lastReply = new Map<string, TurnItemId | null>();
   for (const { item } of items)
     if (
@@ -130,7 +162,7 @@ function earlierRow(
             title: null,
             type: "assistant_message",
             messageId: MessageId.make(entry.id),
-            text,
+            text: linkEventAddress(text),
             streaming: false,
           },
   };

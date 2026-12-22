@@ -21,7 +21,7 @@ Keep the same checkout, machine and Node version through the comparison.
 ```sh
 bash release-ops/merge-upstream.sh prepare   # fetch upstream, build rebranded branch
 bash release-ops/merge-upstream.sh preview   # inspect conflicts, leaks and fork changes to recheck
-bash release-ops/merge-upstream.sh merge     # real merge; stops on conflicts
+bash release-ops/merge-upstream.sh merge     # real merge; settles routine conflicts and lists the rest
 # … resolve conflicts (rules below) …
 bash release-ops/merge-upstream.sh rename    # re-neutralize old names in resolved files
 vp i                                        # refresh dependencies after resolution
@@ -71,14 +71,23 @@ that bundled dependencies still appear in `dist/third-party-licenses.json`
 under `apps/web`. Run focused tests and typechecks for the affected packages.
 Follow the web regression checks in `AGENTS.md` before shipping.
 
-`prepare` transforms only the files upstream modified since the merge-base.
-Do not "improve" it to transform everything: that converts clean ours-wins
-merges into artificial conflicts (measured +66 content, +96 modify/delete).
+`prepare` renames upstream and the common ancestor with the same map, and `merge`
+records the renamed ancestor in our history first. Both steps matter. If only
+upstream is renamed, Git counts each fork rename as a fork edit, so it conflicts
+with any upstream edit on a neighboring line. For 1,909 upstream commits on
+2026-12-22, renaming the ancestor cut content conflicts from 864 to 373.
 
-Baseline expectations (upstream/main at 292 commits ahead): ~176 content
-conflicts, ~41 modify/delete conflicts, zero identifier leaks in surviving
-files. Substantially worse numbers mean the rename map has drifted — fix the
-map in `release-ops/merge-upstream.sh` before merging.
+If `preview` lists identifier leaks outside the removed clusters, the rename map
+has drifted. Fix the map in `release-ops/merge-upstream.sh` before merging.
+
+`merge` runs `resolve` when Git stops on conflicts. It removes files that belong
+to integrations the fork deleted, merges translation catalogs key by key, keeps
+our lockfile and lists what is left. Git's `rerere` then replays resolutions you
+already made, for example after `git merge --abort`. Check replayed files before
+staging them.
+
+Upstream lands several hundred commits a day. Merge often, because conflicts
+grow with the gap.
 
 ## Conflict-resolution rules
 

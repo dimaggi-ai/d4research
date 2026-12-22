@@ -7,9 +7,9 @@
 # com.t3tools.t3code -> ai.dimaggi.d4research. A naive `git merge upstream/main`
 # is measured (2026-08-23, 292 upstream commits) to *cleanly* merge upstream
 # hunks carrying old names into ~187 files — a silently broken tree. This script
-# pre-applies the rename map to the files upstream touched, so the merge sees
-# both sides speaking the same names: reintroductions drop to ~zero and every
-# remaining conflict is a real semantic conflict.
+# pre-applies the rename map to upstream and to the common ancestor, so the merge
+# sees all three versions speaking the same names: reintroductions drop to ~zero
+# and every remaining conflict is a real semantic conflict.
 #
 # Usage:
 #   bash release-ops/merge-upstream.sh prepare [upstream-ref]  # build rebranded upstream branch
@@ -124,6 +124,28 @@ ensure_upstream_remote() {
   git fetch "$UPSTREAM_REMOTE" --quiet
 }
 
+# Commit a fully renamed copy of $1 with the given parents, and print its hash.
+rebrand_commit() { # args: commit, message, parent...
+  local ref="$1" message="$2"; shift 2
+  local wt; wt="$(mktemp -d /tmp/d4r-upstream-rebrand.XXXXXX)"
+  git worktree add --force --detach "$wt" "$ref" >/dev/null 2>&1
+  local tree
+  tree="$(
+    cd "$wt"
+    # Only files that hold an old name need rewriting. git's own text test keeps
+    # sources with NUL literals (ChatComposer.tsx), which GNU grep calls binary.
+    mapfile -t files < <(list_text_files | xargs -d '\n' grep -laE 't3|pingdotgg')
+    apply_rename_map "${files[@]}"
+    git add -A
+    git write-tree
+  )"
+  git worktree remove --force "$wt"
+  local parents=() parent
+  for parent in "$@"; do parents+=(-p "$parent"); done
+  git -c user.name="d4research-rebrand" -c user.email="rebrand@localhost" \
+    commit-tree "$tree" "${parents[@]}" -m "$message"
+}
+
 cmd_prepare() {
   local ref="${1:-$UPSTREAM_REMOTE/main}"
   ensure_upstream_remote
@@ -132,43 +154,23 @@ cmd_prepare() {
   echo "upstream ref: $ref ($short), merge-base: ${base:0:9}"
   echo "upstream commits to merge: $(git rev-list --count HEAD.."$ref")"
 
-  local wt; wt="$(mktemp -d /tmp/d4r-upstream-rebrand.XXXXXX)"
-  git branch -f "$REBRAND_BRANCH" "$ref"
-  git worktree add --force "$wt" "$REBRAND_BRANCH" >/dev/null
-  trap 'git worktree remove --force "$wt" 2>/dev/null || true' EXIT
-
-  # Transform ONLY files upstream modified since the merge-base. Touching more
-  # turns clean ours-wins merges into artificial conflicts (measured: +66
-  # content conflicts, +96 modify/delete when transforming everything).
-  local listfile="$wt/.rebrand-files"
-  # numstat marks binaries with "-"; use git's text classification, not GNU
-  # grep's -I heuristic (which misreads source files containing NUL literals,
-  # e.g. ChatComposer.tsx, as binary and silently skips them).
-  # Disable rename compaction: numstat otherwise emits paths such as
-  # `old => new`, which are not real filesystem names and silently skip every
-  # renamed destination. As delete+add, the surviving new path is transformed.
-  git diff --no-renames --numstat "$base" "$ref" | awk -F'\t' '$1 != "-" {print $3}' > "$listfile.all"
-  : > "$listfile"
-  local f
-  while IFS= read -r f; do
-    case "$f" in .repos/*|pnpm-lock.yaml|patches/*|apps/server/scripts/acp-mock-agent.ts) continue ;; esac
-    [ -f "$wt/$f" ] || continue                  # dropped = deleted upstream
-    printf '%s\n' "$f" >> "$listfile"
-  done < "$listfile.all"
-  echo "transforming $(wc -l < "$listfile") upstream-touched text files"
-
-  (
-    cd "$wt"
-    mapfile -t files < .rebrand-files
-    apply_rename_map "${files[@]}"
-    rm -f .rebrand-files .rebrand-files.all
-    git add -A
-    git -c user.name="d4research-rebrand" -c user.email="rebrand@localhost" \
-      commit --quiet --no-verify --allow-empty \
-      -m "chore: mechanical d4research rebrand of upstream $short (merge helper)"
-  )
-  git worktree remove --force "$wt"
-  trap - EXIT
+  # Rename the common ancestor as well as upstream. With an unrenamed ancestor,
+  # every fork rename counts as a fork edit and conflicts with any upstream edit
+  # beside it (measured 2026-12-22 on 1,909 commits: 864 content conflicts).
+  local base_file; base_file="$(mktemp)"
+  rebrand_commit "$base" \
+    "chore: mechanical d4research rebrand of merge base ${base:0:11} (merge helper)" \
+    "$base" > "$base_file" &
+  local base_job=$!
+  local renamed_base renamed
+  renamed="$(rebrand_commit "$ref" "rebrand $short" "$ref")"
+  wait "$base_job"
+  renamed_base="$(cat "$base_file")"
+  rm -f "$base_file"
+  renamed="$(git -c user.name="d4research-rebrand" -c user.email="rebrand@localhost" \
+    commit-tree "$renamed^{tree}" -p "$renamed_base" -p "$ref" \
+    -m "chore: mechanical d4research rebrand of upstream $short (merge helper)")"
+  git branch -f "$REBRAND_BRANCH" "$renamed"
   echo "prepared branch: $REBRAND_BRANCH"
   echo "next: bash release-ops/merge-upstream.sh preview"
 }
@@ -258,7 +260,7 @@ cmd_preview() {
     || { echo "no $REBRAND_BRANCH branch — run prepare first" >&2; exit 1; }
   local out; out="$(mktemp)"
   local tree=""
-  if git merge-tree --write-tree --name-only HEAD "$REBRAND_BRANCH" > "$out" 2>&1; then
+  if git merge-tree --write-tree --merge-base="$REBRAND_BRANCH^1" --name-only HEAD "$REBRAND_BRANCH" > "$out" 2>&1; then
     tree="$(head -1 "$out")"
     echo "CLEAN merge (no conflicts). Result tree: $tree"
   else
@@ -295,6 +297,10 @@ cmd_merge() {
   git rev-parse --verify --quiet "$REBRAND_BRANCH" >/dev/null \
     || { echo "no $REBRAND_BRANCH branch — run prepare first" >&2; exit 1; }
   [ -z "$(git status --porcelain)" ] || { echo "working tree not clean" >&2; exit 1; }
+  # Record the renamed ancestor in our history so Git compares both sides with it.
+  # It holds no upstream change that HEAD lacks, so the tree stays ours.
+  git merge -q -s ours --no-ff "$REBRAND_BRANCH^1" \
+    -m "chore: record the rebranded merge base (merge helper)"
   local baseline
   baseline="$(client_baseline_path "$(git rev-parse HEAD)" "$(git rev-parse "$REBRAND_BRANCH")")"
   echo "Recording pre-merge client replay in $baseline"

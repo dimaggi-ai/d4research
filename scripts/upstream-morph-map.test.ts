@@ -34,7 +34,7 @@ function createFixture(map: unknown) {
     git("add", "-A");
     git("commit", "--no-verify", "-qm", "fixture");
   };
-  for (const script of ["merge-upstream.sh", "upstream-morph-map.mjs"]) {
+  for (const script of ["merge-upstream.sh", "merge-resolve.mjs", "upstream-morph-map.mjs"]) {
     write(`release-ops/${script}`, NodeFS.readFileSync(NodePath.join(releaseOps, script), "utf8"));
   }
   write("release-ops/upstream-morph-map.json", JSON.stringify(map));
@@ -53,11 +53,12 @@ function createFixture(map: unknown) {
   return {
     root,
     git,
+    write,
     commit,
-    run: (command: string) => {
+    run: (...args: string[]) => {
       const result = NodeChildProcess.spawnSync(
         "bash",
-        ["release-ops/merge-upstream.sh", command],
+        ["release-ops/merge-upstream.sh", ...args],
         { cwd: root, encoding: "utf8" },
       );
       return { status: result.status, output: result.stdout + result.stderr };
@@ -65,6 +66,46 @@ function createFixture(map: unknown) {
     [Symbol.dispose]: () => NodeFS.rmSync(root, { recursive: true, force: true }),
   };
 }
+
+describe("merge-upstream merge", () => {
+  it("merges upstream edits beside a fork rename and settles routine conflicts", () => {
+    using fixture = createFixture({ version: 1, entries: [sidebar] });
+    const { git, write, commit, root } = fixture;
+    const read = (path: string) => NodeFS.readFileSync(NodePath.join(root, path), "utf8");
+    const catalog = "apps/web/src/i18n/translations/de.json";
+    write("scripts/benchmark-client.mjs", "console.log('{}');\n");
+    write("apps/rename.ts", 'import { a } from "@t3tools/a";\nexport const b = 1;\n');
+    write("apps/docs/page.md", "one\n");
+    write(catalog, '{ "kept": "alt", "gone": "weg" }\n');
+    commit();
+    git("checkout", "-qb", "upstream-main");
+    write("apps/rename.ts", 'import { a } from "@t3tools/a";\nexport const b = 2;\n');
+    write("apps/docs/page.md", "two\n");
+    write(catalog, '{ "kept": "alt", "added": "neu" }\n');
+    commit();
+    git("checkout", "-q", "main");
+    write("apps/rename.ts", 'import { a } from "@d4research/a";\nexport const b = 1;\n');
+    git("rm", "-q", "apps/docs/page.md");
+    write(catalog, '{ "kept": "unser", "gone": "weg" }\n');
+    commit();
+    git("remote", "add", "upstream", root);
+    const upstream = NodeChildProcess.execFileSync("git", ["rev-parse", "upstream-main"], {
+      cwd: root,
+      encoding: "utf8",
+    }).trim();
+
+    const prepared = fixture.run("prepare", upstream);
+    expect(prepared.status, prepared.output).toBe(0);
+    const merged = fixture.run("merge");
+
+    expect(merged.output).toContain("left to resolve by hand: 0");
+    expect(read("apps/rename.ts")).toBe(
+      'import { a } from "@d4research/a";\nexport const b = 2;\n',
+    );
+    expect(JSON.parse(read(catalog))).toEqual({ kept: "unser", added: "neu" });
+    expect(NodeFS.existsSync(NodePath.join(root, "apps/docs/page.md"))).toBe(false);
+  });
+});
 
 describe("merge-upstream morph map", () => {
   it.each([
@@ -91,7 +132,9 @@ describe("merge-upstream morph map", () => {
 
   it("preview stays advisory when the map is invalid", () => {
     using fixture = createFixture({ version: 2 });
-    fixture.git("branch", "d4research/upstream-rebrand");
+    fixture.git("checkout", "-qb", "d4research/upstream-rebrand");
+    fixture.git("commit", "--no-verify", "--allow-empty", "-qm", "upstream");
+    fixture.git("checkout", "-q", "main");
 
     const { status, output } = fixture.run("preview");
 

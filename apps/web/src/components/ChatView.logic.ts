@@ -689,6 +689,7 @@ export function collectAudioArtifactPaths(
 ): string[] {
   // A changed sound asset is not a recording delivered to the user. Require
   // an explicit assistant link as a checkpoint entry.
+  if (!summaries.some((summary) => summary.files.some((file) => file.kind !== "deleted" && isAudioArtifactPath(file.path)))) return [];
   const linkedPaths = new Set<string>();
   for (const message of messages) {
     if (message.role !== "assistant") continue;

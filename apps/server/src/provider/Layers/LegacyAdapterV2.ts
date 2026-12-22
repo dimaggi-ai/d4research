@@ -222,6 +222,7 @@ export function makeLegacyTurnTranslator(
         return [
           save(key, event, {
             type: "dynamic_tool",
+            input: null,
             toolName: event.payload.streamKind,
             output: String(previous?.output ?? "") + event.payload.delta,
           }),
@@ -253,6 +254,7 @@ export function makeLegacyTurnTranslator(
             }
           : {
               type: "dynamic_tool",
+              input: null,
               toolName: event.payload.title ?? event.payload.itemType,
               output: event.payload.data ?? event.payload.detail,
               toolSurface: event.payload.toolSurface,

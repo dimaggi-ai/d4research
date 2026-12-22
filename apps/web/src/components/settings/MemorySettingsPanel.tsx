@@ -53,7 +53,7 @@ function MemoryPanel({ environmentId }: { environmentId: EnvironmentId }) {
         ? "Almanac unreachable"
         : "Almanac not set up";
   return (
-    <SettingsPageContainer width="wide">
+    <SettingsPageContainer width={tab === "library" ? "expanded" : "wide"}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup
           aria-label="Memory view"

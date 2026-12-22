@@ -1,7 +1,13 @@
 import * as TestClock from "effect/testing/TestClock";
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ChatAttachmentId, D4AgentSendInput, ThreadId } from "@d4research/contracts";
+import {
+  ChatAttachmentId,
+  D4AgentSendInput,
+  RunId,
+  ThreadId,
+  ProjectId,
+} from "@d4research/contracts";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -26,6 +32,25 @@ it.effect(
         yield* first.update((state) => ({
           ...state,
           threadId: ThreadId.make("persistent"),
+          agentThreads: [
+            {
+              threadId: ThreadId.make("work"),
+              projectId: ProjectId.make("project"),
+              context: "Global",
+              actionId: "launch",
+              mode: "single",
+              criteria: "Command: vp test",
+              assessment: {
+                runId: RunId.make("latest"),
+                claim: "completed",
+                verified: false,
+                checks: [{ status: "failed", ordinal: 3 }],
+              },
+              reportedAt: "2026-10-24T00:00:00Z",
+              archivedAt: null,
+              undoDisabled: false,
+            },
+          ],
           rotation: {
             threadId: ThreadId.make("persistent"),
             context: "Global",
@@ -57,6 +82,7 @@ it.effect(
         }));
         const reopened = yield* acquire;
         assert.equal((yield* reopened.get).threadId, "persistent");
+        assert.deepEqual((yield* reopened.get).agentThreads, (yield* first.get).agentThreads);
         // It may already have run, so it is neither offered again nor reported as executed.
         assert.equal((yield* reopened.get).actions[0]?.status, "interrupted");
         assert.include((yield* reopened.get).actions[0]?.failure ?? "", "may or may not");

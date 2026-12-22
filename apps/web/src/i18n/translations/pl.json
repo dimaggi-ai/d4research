@@ -21002,6 +21002,7 @@
   "101fae6e491fcc9e": "Dołączane do promptu przy nowych i ponownie generowanych tytułach wątków.",
   "c8d5543577ecec87": "Zresetuj instrukcje tytułów wątków do domyślnych",
   "4a1a459e284d0d3e": "Ograniczaj tytuły do kilku słów. Zaczynaj od głównego tematu.",
+  "26ea1bc60a71e117": "Czeka na Ciebie",
   "969c6dfdfacd5f51": "Wymaga uwagi",
   "4b2f928928a5d192": "Replace external Tool Guard hooks with the d4research-managed integration?",
   "7d90ea7931925f8a": "Only Tool Guard hook entries will be removed. Other provider hooks remain unchanged. Uninstall puts the removed Tool Guard entries back.",

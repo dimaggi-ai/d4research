@@ -1,255 +1,413 @@
 import { useAtomValue } from "@effect/atom-react";
+import {
+  dayLabel,
+  pageMatches,
+  plainExcerpt,
+  splitNote,
+  splitPage,
+  topicName,
+  wholeNote,
+  type MemoryPlace,
+  type PageMatch,
+} from "@d4research/client-runtime/state/almanac-text";
 import type { AlmanacMemory, EnvironmentId } from "@d4research/contracts";
 import { useState } from "react";
 import { View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
+import { useHardwareBack } from "../../lib/backHandler";
+import { tryOpenWebLink } from "../../lib/openExternalUrl";
+import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { almanac } from "../../state/almanac";
 import { useDebouncedValue } from "../../state/queries";
-import { useEnvironmentQuery } from "../../state/query";
+import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { SettingsActionRow } from "./components/SettingsActionRow";
 import { SettingsSection } from "./components/SettingsSection";
 
-type Selection =
-  | { readonly kind: "source"; readonly sourceId: string; readonly title: string }
-  | { readonly kind: "memory"; readonly memory: AlmanacMemory };
-
-type ListProps = {
+type ViewProps = {
   readonly environmentId: EnvironmentId;
-  readonly onSelect: (selection: Selection) => void;
+  readonly onOpen: (place: MemoryPlace) => void;
 };
 
-const READ_WINDOW = 8000;
+const EXCERPT = 120;
 
-function preview(text: string) {
-  return text.length > 90 ? `${text.slice(0, 90)}…` : text;
-}
+const joined = (parts: ReadonlyArray<string | null>) => parts.filter(Boolean).join(" · ");
 
-function AlmanacList({ environmentId, onSelect }: ListProps) {
-  const [path, setPath] = useState("");
-  const [offset, setOffset] = useState(0);
-  const browse = useEnvironmentQuery(almanac.almanacBrowseQuery({ environmentId, path, offset }));
-  const data = browse.data;
-  const open = (next: string) => {
-    setPath(next);
-    setOffset(0);
-  };
-  const empty = data && !data.categories.length && !data.memories.length && !data.passages.length;
+const excerpt = (text: string) =>
+  text.length > EXCERPT ? `${text.slice(0, EXCERPT).replace(/\s+\S*$/, "")}…` : text;
+
+function Message({ children, alert = false }: { children: string; alert?: boolean }) {
   return (
-    <SettingsSection title="Almanac">
-      {path ? (
-        <SettingsActionRow
-          label={`Back from ${path}`}
-          onPress={() => open(path.slice(0, Math.max(0, path.lastIndexOf("/"))))}
-        />
-      ) : null}
-      {data ? null : <Text>{browse.error ?? "Loading Almanac…"}</Text>}
-      {empty ? <Text>Nothing is stored here yet.</Text> : null}
-      {data?.categories.map((category) => (
-        <SettingsActionRow
-          key={category.path}
-          label={category.path}
-          description={`${category.items} items`}
-          onPress={() => open(category.path)}
-        />
-      ))}
-      {data?.memories.map((memory) => (
-        <SettingsActionRow
-          key={memory.id}
-          label={preview(memory.text)}
-          description={memory.date ?? undefined}
-          onPress={() => onSelect({ kind: "memory", memory })}
-        />
-      ))}
-      {data?.passages.map((passage) => (
-        <SettingsActionRow
-          key={`${passage.sourceId}@${passage.start}`}
-          label={passage.title}
-          description={preview(passage.text)}
-          onPress={() =>
-            onSelect({ kind: "source", sourceId: passage.sourceId, title: passage.title })
-          }
-        />
-      ))}
-      {offset > 0 ? <SettingsActionRow label="First page" onPress={() => setOffset(0)} /> : null}
-      {data?.nextOffset != null ? (
-        <SettingsActionRow label="Next page" onPress={() => setOffset(data.nextOffset ?? offset)} />
-      ) : null}
-    </SettingsSection>
+    <Text textRole="footnote" className="p-4" {...(alert ? { accessibilityRole: "alert" } : {})}>
+      {children}
+    </Text>
   );
 }
 
-function AlmanacResults({ environmentId, onSelect, query }: ListProps & { query: string }) {
-  const passages = useEnvironmentQuery(
-    almanac.almanacSearchQuery({ environmentId, query, limit: 20 }),
-  );
-  const memories = useEnvironmentQuery(
-    almanac.almanacRecallQuery({ environmentId, query, limit: 20 }),
-  );
-  const none = passages.data?.passages.length === 0 && memories.data?.memories.length === 0;
+function Header({ meta, title, summary }: { meta: string; title: string; summary?: string }) {
   return (
-    <SettingsSection title="Almanac">
-      {passages.data ? null : <Text>{passages.error ?? "Searching Almanac…"}</Text>}
-      {memories.error ? <Text>{memories.error}</Text> : null}
-      {none ? <Text>No matches in Almanac.</Text> : null}
-      {passages.data?.indexingIncomplete ? (
-        <Text>Almanac is still indexing, so results may be missing.</Text>
-      ) : null}
-      {memories.data?.memories.map((memory) => (
-        <SettingsActionRow
-          key={memory.id}
-          label={preview(memory.text)}
-          description={memory.date ?? undefined}
-          onPress={() => onSelect({ kind: "memory", memory })}
-        />
-      ))}
-      {passages.data?.passages.map((passage) => (
-        <SettingsActionRow
-          key={`${passage.sourceId}@${passage.start}`}
-          label={passage.title}
-          description={preview(passage.text)}
-          onPress={() =>
-            onSelect({ kind: "source", sourceId: passage.sourceId, title: passage.title })
-          }
-        />
-      ))}
-    </SettingsSection>
+    <View className="gap-1 px-2">
+      <Text textRole="footnote" className="text-foreground-muted">
+        {meta}
+      </Text>
+      <Text textRole="title" accessibilityRole="header" selectable>
+        {title}
+      </Text>
+      {summary ? <Text className="text-foreground-muted">{summary}</Text> : null}
+    </View>
   );
 }
 
-function SourceReader({
-  environmentId,
-  sourceId,
-  title,
+function Markdown({ text }: { text: string }) {
+  const { nativeTextStyle } = useMarkdownPreviewStyles();
+  return (
+    <SelectableMarkdownText
+      markdown={text}
+      textStyle={nativeTextStyle}
+      onLinkPress={(href) => void tryOpenWebLink(href, "markdown-link")}
+    />
+  );
+}
+
+function PageRow({
+  page,
+  topic,
+  onOpen,
 }: {
-  environmentId: EnvironmentId;
-  sourceId: string;
-  title: string;
+  page: PageMatch;
+  topic: string | null;
+  onOpen: ViewProps["onOpen"];
 }) {
-  const [start, setStart] = useState(0);
-  const source = useEnvironmentQuery(
-    almanac.almanacReadQuery({ environmentId, sourceId, start, maxChars: READ_WINDOW }),
-  );
-  const data = source.data;
+  const { sourceId, title, section, date, text } = page;
   return (
-    <SettingsSection title={title}>
-      <View className="gap-2 p-4">
-        {data ? (
-          <>
-            <Text>
-              Characters {data.start}–{data.end} of {data.total}
-            </Text>
-            <Text selectable>{data.content}</Text>
-          </>
-        ) : (
-          <Text>{source.error ?? "Loading document…"}</Text>
-        )}
-      </View>
-      {data && data.start > 0 ? (
-        <SettingsActionRow
-          label="Previous"
-          onPress={() => setStart(Math.max(0, data.start - READ_WINDOW))}
-        />
-      ) : null}
-      {data && data.end < data.total ? (
-        <SettingsActionRow label="Next" onPress={() => setStart(data.end)} />
-      ) : null}
-    </SettingsSection>
+    <SettingsActionRow
+      icon="doc.text"
+      label={title}
+      description={joined([dayLabel(date), excerpt(text)])}
+      onPress={() => onOpen({ kind: "page", sourceId, title, date, topic, section })}
+    />
   );
 }
 
-function MemoryReader({
+function NoteRow({
   environmentId,
   memory,
-  onForgotten,
+  topic,
+  onOpen,
+}: ViewProps & { memory: AlmanacMemory; topic: string | null }) {
+  // A search answers with the part of a note that matched, so its title has to be read.
+  const inside = memory.text.startsWith("…");
+  const note = useEnvironmentQuery(
+    inside ? almanac.almanacDocumentQuery(environmentId, memory.id) : null,
+  );
+  const { title, body } = splitNote(note.data?.content ?? memory.text);
+  return (
+    <SettingsActionRow
+      icon="doc"
+      label={inside && !note.data ? "Note" : title}
+      description={joined([
+        topic && topicName(topic),
+        dayLabel(memory.date),
+        inside
+          ? excerpt(plainExcerpt(memory.text))
+          : title.endsWith("…")
+            ? null
+            : excerpt(plainExcerpt(body)),
+      ])}
+      onPress={() => onOpen({ kind: "note", memory })}
+    />
+  );
+}
+
+/** One topic's contents. The provider sends them in parts, which add up here. */
+function TopicRows({
+  environmentId,
+  path,
+  offset = 0,
+  onOpen,
+}: ViewProps & { path: string; offset?: number }) {
+  const [more, setMore] = useState(false);
+  const browse = useEnvironmentQuery(almanac.almanacBrowseQuery({ environmentId, path, offset }));
+  const { data } = browse;
+  if (!data) return <Message alert={browse.error !== null}>{browse.error ?? "Loading…"}</Message>;
+  // Every part repeats the topics.
+  const topics = offset === 0 ? data.categories : [];
+  const next = data.nextOffset;
+  if (offset === 0 && topics.length + data.passages.length + data.memories.length === 0) {
+    return <Message>Nothing is stored here yet.</Message>;
+  }
+  return (
+    <>
+      {topics.map((topic) => (
+        <SettingsActionRow
+          key={topic.path}
+          icon="folder"
+          label={topicName(topic.path)}
+          {...(topic.description ? { description: topic.description } : {})}
+          detail={String(topic.items)}
+          onPress={() => onOpen({ kind: "topic", path: topic.path })}
+        />
+      ))}
+      {pageMatches(data.passages).map((page) => (
+        <PageRow key={page.sourceId} page={page} topic={path || null} onOpen={onOpen} />
+      ))}
+      {data.memories.map((memory) => (
+        <NoteRow
+          key={memory.id}
+          environmentId={environmentId}
+          memory={memory}
+          topic={null}
+          onOpen={onOpen}
+        />
+      ))}
+      {next === null ? null : more ? (
+        <TopicRows environmentId={environmentId} path={path} offset={next} onOpen={onOpen} />
+      ) : (
+        <SettingsActionRow
+          label={data.total === null ? "Show more" : `Show ${data.total - next} more`}
+          onPress={() => setMore(true)}
+        />
+      )}
+    </>
+  );
+}
+
+function TopicPage({ path, ...view }: ViewProps & { path: string }) {
+  const parent = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+  const siblings = useEnvironmentQuery(
+    path
+      ? almanac.almanacBrowseQuery({ environmentId: view.environmentId, path: parent, offset: 0 })
+      : null,
+  );
+  const summary = siblings.data?.categories.find((topic) => topic.path === path)?.description;
+  return (
+    <>
+      {path ? (
+        <Header
+          meta={topicName(parent) || "All topics"}
+          title={topicName(path)}
+          {...(summary ? { summary } : {})}
+        />
+      ) : null}
+      <SettingsSection {...(path ? {} : { title: "All topics" })}>
+        <TopicRows {...view} path={path} />
+      </SettingsSection>
+    </>
+  );
+}
+
+function ResultsPage({ query, ...view }: ViewProps & { query: string }) {
+  const { environmentId, onOpen } = view;
+  const search = useEnvironmentQuery(
+    almanac.almanacSearchQuery({ environmentId, query, limit: 20 }),
+  );
+  const recall = useEnvironmentQuery(
+    almanac.almanacRecallQuery({ environmentId, query, limit: 20 }),
+  );
+  const pages = pageMatches(search.data?.passages ?? []);
+  const notes = recall.data?.memories ?? [];
+  const settled = (search.data ?? search.error) !== null && (recall.data ?? recall.error) !== null;
+  const matches = (weak: boolean) => {
+    const inGroup = (item: { readonly weak?: boolean }) => (item.weak ?? false) === weak;
+    const [foundPages, foundNotes] = [pages.filter(inGroup), notes.filter(inGroup)];
+    return foundPages.length + foundNotes.length === 0 ? null : (
+      <>
+        {foundPages.map((page) => (
+          <PageRow key={page.sourceId} page={page} topic={null} onOpen={onOpen} />
+        ))}
+        {foundNotes.map((memory) => (
+          <NoteRow key={memory.id} {...view} memory={memory} topic={memory.category} />
+        ))}
+      </>
+    );
+  };
+  const good = matches(false);
+  const weak = settled ? matches(true) : null;
+  return (
+    <>
+      {search.error ? <Message alert>{search.error}</Message> : null}
+      {recall.error ? <Message alert>{recall.error}</Message> : null}
+      {search.data?.indexingIncomplete ? (
+        <Message>Some pages are still being indexed, so results may be missing.</Message>
+      ) : null}
+      {good ? <SettingsSection title={`Results for “${query}”`}>{good}</SettingsSection> : null}
+      {settled ? null : <Message>Searching…</Message>}
+      {settled && !good && !weak && !search.error && !recall.error ? (
+        <Message>No matches.</Message>
+      ) : null}
+      {weak ? (
+        <SettingsSection
+          title={good ? "Less likely matches" : "Nothing matches closely. These may be related."}
+        >
+          {weak}
+        </SettingsSection>
+      ) : null}
+    </>
+  );
+}
+
+function DocumentPage({
+  environmentId,
+  page,
 }: {
   environmentId: EnvironmentId;
-  memory: AlmanacMemory;
-  onForgotten: () => void;
+  page: Extract<MemoryPlace, { kind: "page" }>;
 }) {
+  const { data, error } = useEnvironmentQuery(
+    almanac.almanacDocumentQuery(environmentId, page.sourceId),
+  );
+  const parts = data && splitPage(data.content, page.title);
+  return (
+    <>
+      <Header
+        meta={joined([page.topic && topicName(page.topic), "Page", dayLabel(page.date)])}
+        title={page.title}
+        {...(parts?.summary ? { summary: parts.summary } : {})}
+      />
+      {error ? <Message alert>{error}</Message> : null}
+      {parts ? (
+        <View className="px-2">
+          <Markdown text={parts.content} />
+        </View>
+      ) : null}
+      {data?.complete ? null : data && error ? (
+        <Message>The rest of this page could not be loaded.</Message>
+      ) : error ? null : (
+        <Message>Loading…</Message>
+      )}
+    </>
+  );
+}
+
+function NotePage({
+  environmentId,
+  memory,
+  onOpen,
+  onDeleted,
+}: ViewProps & { memory: AlmanacMemory; onDeleted: () => void }) {
   const update = useAtomCommand(almanac.almanacUpdateCommand);
   const forget = useAtomCommand(almanac.almanacForgetCommand);
   const canUpdate = useAtomValue(almanac.almanacUpdateCommand.permissionAtom(environmentId));
   const canForget = useAtomValue(almanac.almanacForgetCommand.permissionAtom(environmentId));
-  const [text, setText] = useState(memory.text);
+  const note = useEnvironmentQuery(almanac.almanacDocumentQuery(environmentId, memory.id));
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const full = wholeNote(memory.text, note);
+  const { label, title, body } = splitNote(full ?? memory.text);
+  const newer = memory.replacedBy ?? memory.maybeReplacedBy;
   const save = async () => {
     if (draft === null) return;
     setBusy(true);
     setError(null);
-    const next = draft.trim();
-    const result = await update({ environmentId, input: { memoryId: memory.id, text: next } });
+    const result = await update({
+      environmentId,
+      input: { memoryId: memory.id, text: draft.trim() },
+    });
     setBusy(false);
-    if (result._tag === "Success") {
-      setText(next);
-      setDraft(null);
-    } else setError("Could not save this memory.");
+    if (result._tag === "Success") setDraft(null);
+    else setError(formatEnvironmentQueryError(result.cause));
   };
   const remove = async () => {
     setBusy(true);
     setError(null);
     const result = await forget({ environmentId, input: { memoryId: memory.id } });
     setBusy(false);
-    if (result._tag === "Success") onForgotten();
-    else setError("Could not forget this memory.");
+    if (result._tag === "Success") onDeleted();
+    else setError(formatEnvironmentQueryError(result.cause));
   };
   return (
-    <SettingsSection title={memory.date ?? "Almanac memory"}>
-      <View className="gap-2 p-4">
-        {memory.category ? <Text>{memory.category}</Text> : null}
-        {memory.replacedBy ? <Text>A newer memory replaced this one.</Text> : null}
-        {draft === null ? (
-          <Text selectable>{text}</Text>
-        ) : (
-          <AppTextInput
-            accessibilityLabel="Memory text"
-            multiline
-            value={draft}
-            maxLength={8192}
-            onChangeText={setDraft}
-          />
-        )}
-        {text.endsWith("…") ? (
-          <Text>Almanac shortened this text. Editing replaces all of it.</Text>
-        ) : null}
-        {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-      </View>
-      {draft === null ? (
-        <SettingsActionRow
-          label="Edit"
-          disabled={!canUpdate || busy}
-          onPress={() => setDraft(text)}
-        />
-      ) : (
-        <>
-          <SettingsActionRow
-            label="Save"
-            disabled={busy || !draft.trim()}
-            onPress={() => void save()}
-          />
-          <SettingsActionRow label="Cancel" disabled={busy} onPress={() => setDraft(null)} />
-        </>
-      )}
-      <SettingsActionRow
-        label="Forget"
-        disabled={!canForget || busy}
-        onPress={() =>
-          Dialog.confirm({
-            title: "Forget this memory?",
-            confirmText: "Forget",
-            cancelText: "Keep memory",
-            destructive: true,
-            onConfirm: () => void remove(),
-          })
-        }
+    <>
+      <Header
+        meta={joined([
+          memory.category && topicName(memory.category),
+          "Note",
+          dayLabel(memory.date),
+          label,
+        ])}
+        title={title || "Note"}
       />
-    </SettingsSection>
+      {newer ? (
+        <SettingsSection>
+          <SettingsActionRow
+            label="Open the newer note"
+            description={
+              memory.replacedBy
+                ? "A newer note replaced this one."
+                : "A newer note may replace this one."
+            }
+            onPress={() =>
+              onOpen({
+                kind: "note",
+                memory: { id: newer, date: null, text: "", category: null, replacedBy: null },
+              })
+            }
+          />
+        </SettingsSection>
+      ) : null}
+      {draft !== null ? (
+        <AppTextInput
+          accessibilityLabel="Note text"
+          multiline
+          value={draft}
+          maxLength={8192}
+          onChangeText={setDraft}
+        />
+      ) : body ? (
+        <View className="px-2">
+          {/* A note on one line is plain text, where `<name>` is meant literally. */}
+          {body.includes("\n") ? <Markdown text={body} /> : <Text selectable>{body}</Text>}
+        </View>
+      ) : null}
+      {full !== null ? null : note.error ? (
+        <Message alert>
+          {`Only part of this note could be loaded, so it cannot be edited. ${note.error}`}
+        </Message>
+      ) : (
+        <Message>Loading the whole note…</Message>
+      )}
+      {error ? <Message alert>{error}</Message> : null}
+      <SettingsSection>
+        {draft === null ? (
+          <>
+            <SettingsActionRow
+              label="Edit"
+              disabled={!canUpdate || busy || full === null}
+              onPress={() => setDraft(full)}
+            />
+            <SettingsActionRow
+              label="Delete"
+              tone="danger"
+              disabled={!canForget || busy}
+              onPress={() =>
+                Dialog.confirm({
+                  title: "Delete this note?",
+                  confirmText: "Delete",
+                  cancelText: "Keep",
+                  destructive: true,
+                  onConfirm: () => void remove(),
+                })
+              }
+            />
+          </>
+        ) : (
+          <>
+            <SettingsActionRow
+              label="Save"
+              disabled={busy || !draft.trim()}
+              onPress={() => void save()}
+            />
+            <SettingsActionRow label="Cancel" disabled={busy} onPress={() => setDraft(null)} />
+          </>
+        )}
+      </SettingsSection>
+    </>
   );
 }
 
+/** Saved memory as a wiki: topics hold pages and notes, and each opens on its own. */
 export function SettingsMemoryLibrary({
   environmentId,
   almanacEnabled,
@@ -259,42 +417,46 @@ export function SettingsMemoryLibrary({
 }) {
   const [input, setInput] = useState("");
   const query = useDebouncedValue(input.trim(), 300);
-  const [selection, setSelection] = useState<Selection | null>(null);
-  if (selection) {
-    return (
-      <View className="gap-6">
-        <SettingsActionRow label="Back to library" onPress={() => setSelection(null)} />
-        {selection.kind === "source" ? (
-          <SourceReader
-            environmentId={environmentId}
-            sourceId={selection.sourceId}
-            title={selection.title}
-          />
-        ) : (
-          <MemoryReader
-            environmentId={environmentId}
-            memory={selection.memory}
-            onForgotten={() => setSelection(null)}
-          />
-        )}
-      </View>
-    );
-  }
+  // What was opened, in order, so Back returns to the topic or the results it was opened from.
+  const [opened, setOpened] = useState<ReadonlyArray<MemoryPlace>>([]);
+  const place = opened.at(-1);
+  const back = () => setOpened((places) => places.slice(0, -1));
+  useHardwareBack(opened.length > 0, () => {
+    back();
+    return true;
+  });
+  if (!almanacEnabled) return <Text>Set the Almanac command in the Settings view.</Text>;
+  const view = {
+    environmentId,
+    onOpen: (next: MemoryPlace) => setOpened((places) => [...places, next]),
+  };
   return (
     <View className="gap-6">
       <AppTextInput
         accessibilityLabel="Search memory"
-        placeholder="Search Almanac"
+        placeholder="Search pages and notes"
         value={input}
         maxLength={500}
-        onChangeText={setInput}
+        onChangeText={(text) => {
+          setInput(text);
+          setOpened([]);
+        }}
       />
-      {!almanacEnabled ? (
-        <Text>Set the Almanac command in the Settings view.</Text>
-      ) : query ? (
-        <AlmanacResults environmentId={environmentId} onSelect={setSelection} query={query} />
+      {place ? (
+        <SettingsSection>
+          <SettingsActionRow icon="chevron.left" label="Back" onPress={back} />
+        </SettingsSection>
+      ) : null}
+      {place?.kind === "topic" ? (
+        <TopicPage key={place.path} {...view} path={place.path} />
+      ) : place?.kind === "page" ? (
+        <DocumentPage key={place.sourceId} environmentId={environmentId} page={place} />
+      ) : place?.kind === "note" ? (
+        <NotePage key={place.memory.id} {...view} memory={place.memory} onDeleted={back} />
+      ) : query && input.trim() ? (
+        <ResultsPage {...view} query={query} />
       ) : (
-        <AlmanacList environmentId={environmentId} onSelect={setSelection} />
+        <TopicPage {...view} path="" />
       )}
     </View>
   );

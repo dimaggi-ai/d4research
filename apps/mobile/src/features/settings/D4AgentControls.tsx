@@ -152,10 +152,11 @@ export function D4AgentControls({
           }}
         />
         <Text className="px-4 pb-3 text-sm text-foreground-muted">
-          Read-only observes. Ask requires approval for each action. Act sets reminders and asks CTO
-          questions when enabled for the selected context. Sending, starting threads, interrupting,
-          answering, commands and schedules always require your approval. Provider permission
-          approvals remain manual.
+          Read-only observes. Ask requires approval for each action. Act does what you ask without a
+          card, and sends a thread back to work when it stops with steps left. It still asks before
+          a desktop command or an answer that deletes or publishes something, and before anything
+          you did not ask for. Act needs Tool Guard: without it, these actions wait for your
+          approval and only threads without full access are sent back to work.
         </Text>
       </>
     );

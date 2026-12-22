@@ -3985,7 +3985,8 @@ const make = Effect.gen(function* () {
     sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(function* (scope, input) {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
-      yield* assertTargetWithinLimits(limits, target.thread);
+      const niaCaller = parent !== undefined && (yield* ownsD4Agent(parent.thread.id));
+      yield* assertTargetWithinLimits(limits, target.thread, { niaCaller });
 
       const mode = input.mode ?? "auto";
       const key = yield* requestKey(input.clientRequestId);

@@ -49,6 +49,29 @@ const context = {
 const base = { eventId: EventId.make("event"), provider: driver, threadId, createdAt: at };
 
 describe("custom-provider V2 event bridge", () => {
+  it("keeps Agy tool calls without arguments valid through completion", () => {
+    const agy = ProviderDriverKind.make("agy");
+    const translator = makeLegacyTurnTranslator(context, agy);
+    const tool = { ...base, provider: agy, itemId: RuntimeItemId.make("agy-tool-1") };
+    const payload = { itemType: "dynamic_tool_call", title: "Read file" } as const;
+    const [start] = translator.convert({
+      ...tool,
+      type: "item.started",
+      payload: { ...payload, status: "inProgress" },
+    });
+    expect(start).toMatchObject({
+      turnItem: { type: "dynamic_tool", input: null, status: "running" },
+    });
+    const [end] = translator.convert({
+      ...tool,
+      type: "item.completed",
+      payload: { ...payload, status: "completed", detail: "2 s" },
+    });
+    expect(end).toMatchObject({
+      turnItem: { input: null, status: "completed", output: "2 s" },
+    });
+  });
+
   effectIt.effect.each(["agy", "muse", "junie"])(
     "rejects unsupported read-only %s sessions before native launch",
     (kind) => {

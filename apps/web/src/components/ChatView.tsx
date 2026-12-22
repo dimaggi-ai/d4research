@@ -211,7 +211,7 @@ import {
   deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
   deriveLatestThreadRun,
-  deriveThreadRuntime,
+  deriveThreadStructureRuntime,
   limitRecoveryOwnsSnooze,
   pendingProviderStartup,
   presentPendingBackgroundWork,
@@ -557,7 +557,6 @@ import {
   useEnvironmentSupportsServerBrowser,
   useProject,
   useProjects,
-  useThreadProjection,
   useThreadError,
   useThreadStatus,
   useThreadHistory,
@@ -565,7 +564,9 @@ import {
   useThreadShell,
   useChildThreadInputs,
   useThreadRefs,
-  useThreadVisibleTurnItems,
+  useTimelineVisibleTurnItems,
+  useThreadPlanProjection,
+  useThreadProjection,
   useThreadCheckpointSummaries,
   waitForThreadShell,
 } from "../state/entities";
@@ -1798,7 +1799,7 @@ const ignoreComposerFocus = () => {};
 function createPromptHistoryReader(input: {
   readonly threadRef: ScopedThreadRef | null;
   readonly entries: ReadonlyArray<TimelineEntry>;
-  readonly renderedRows: ReturnType<typeof useThreadVisibleTurnItems>;
+  readonly renderedRows: ReturnType<typeof useTimelineVisibleTurnItems>;
 }) {
   const { threadRef, entries, renderedRows } = input;
   return (): ComposerPromptHistory => {
@@ -2004,7 +2005,7 @@ function ChatViewContent(props: ChatViewProps) {
     shellExists: serverThreadShell !== null,
     waitForShell: draftThread !== null,
   });
-  const serverThreadProjection = useThreadProjection(routeThreadDetailRef);
+  const serverThreadProjection = useQuietThreadProjection(routeThreadDetailRef);
   const serverProjection = serverThreadProjection?.projection ?? null;
   const fallbackDetailRef = serverThreadShell === null ? routeThreadDetailRef : null;
   const fallbackUpdatedAt = useThreadUpdatedAt(fallbackDetailRef);
@@ -2049,8 +2050,7 @@ function ChatViewContent(props: ChatViewProps) {
   const activeThreadLiveTokenUsage = latestProviderTurnTokenUsage(
     serverProjection?.providerTurns ?? [],
   );
-  const serverVisibleTurnItems = useThreadVisibleTurnItems(routeThreadDetailRef);
-  const threadActivities = researchActivitiesFromTurnItems(serverVisibleTurnItems);
+  const serverVisibleTurnItems = useTimelineVisibleTurnItems(routeThreadDetailRef);
   const serverThreadHistory = useThreadHistory(routeThreadDetailRef);
   const threadHistoryControls = (() => {
     const historyGaps = serverThreadHistory.gaps ?? [];
@@ -2484,7 +2484,8 @@ function ChatViewContent(props: ChatViewProps) {
     serverProjection === null ? null : deriveLatestThreadRun(serverProjection);
   const serverActivityRun =
     serverProjection === null ? null : deriveThreadActivityRun(serverProjection);
-  const serverRuntime = serverProjection === null ? null : deriveThreadRuntime(serverProjection);
+  const serverRuntime =
+    serverProjection === null ? null : deriveThreadStructureRuntime(serverProjection);
   const runlessWorkStartedAt =
     serverProjection === null ? null : deriveRunlessWorkStartedAt(serverProjection);
   const providerSubagentStatus =
@@ -2856,7 +2857,8 @@ function ChatViewContent(props: ChatViewProps) {
     setMountedTerminalThreadKeys(reconciledMountedTerminalThreadKeys);
   }
   const latestRunSettled = isLatestRunSettled(activeLatestRun, activeRuntime);
-  const activePlan = deriveActivePlanState(serverProjection, activeActivityRun?.runId);
+  const planProjection = useThreadPlanProjection(routeThreadDetailRef);
+  const activePlan = deriveActivePlanState(planProjection, activeActivityRun?.runId);
   // Tasks progress for the running turn's own plan only — deriveActivePlanState
   // falls back to older runs' plans, which must not label fresh work.
   const activeComposerTasksProgress = (() => {
@@ -3684,7 +3686,7 @@ function ChatViewContent(props: ChatViewProps) {
     if (!latestRunSettled) {
       return null;
     }
-    return findLatestProposedPlan(serverProjection, activeLatestRun?.runId ?? null);
+    return findLatestProposedPlan(planProjection, activeLatestRun?.runId ?? null);
   })();
   const { interactionMode, enabled: interactionModeEnabled } = resolveComposerInteractionMode({
     planModeEnabled: settings.planModeEnabled,
@@ -3692,7 +3694,7 @@ function ChatViewContent(props: ChatViewProps) {
     interactionMode:
       composerInteractionMode ?? activeThread?.interactionMode ?? DEFAULT_INTERACTION_MODE,
   });
-  const sidebarProposedPlan = findLatestProposedPlan(serverProjection, null);
+  const sidebarProposedPlan = findLatestProposedPlan(planProjection, null);
   const planSidebarLabel = sidebarProposedPlan || interactionMode === "plan" ? "Plan" : "Tasks";
   const showPlanFollowUpPrompt = shouldShowPlanFollowUpPrompt({
     pendingUserInputCount: pendingUserInputs.length,
@@ -3978,7 +3980,11 @@ function ChatViewContent(props: ChatViewProps) {
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Preloads server image resources before retiring their local blob previews.
   useEffect(() => {
-    if (typeof Image === "undefined" || serverVisibleTurnItems.length === 0) {
+    if (
+      typeof Image === "undefined" ||
+      serverVisibleTurnItems.length === 0 ||
+      Object.keys(attachmentPreviewHandoffByMessageId).length === 0
+    ) {
       return;
     }
 
@@ -4072,6 +4078,7 @@ function ChatViewContent(props: ChatViewProps) {
   ]);
   const timelineAttachmentUrlById = (() => {
     const urls = new Map(serverAttachmentUrlById);
+    if (Object.keys(attachmentPreviewHandoffByMessageId).length === 0) return urls;
     for (const row of serverVisibleTurnItems) {
       if (row.item.type !== "user_message") continue;
       const handoffUrls = attachmentPreviewHandoffByMessageId[row.item.messageId];
@@ -7186,6 +7193,7 @@ function ChatViewContent(props: ChatViewProps) {
   }
   const isThreadFindActive =
     threadFindEnabled && activeThreadKey !== null && threadFindOpenThreadKey === activeThreadKey;
+  const findProjection = useThreadProjection(isThreadFindActive ? routeThreadDetailRef : null);
   const setIsThreadFindActive = (open: boolean) =>
     setThreadFindOpenThreadKey(open && threadFindEnabled ? activeThreadKey : null);
   const openThreadFind = () => threadFindControlsRef.current?.open();
@@ -7713,17 +7721,24 @@ function ChatViewContent(props: ChatViewProps) {
   const displayServerMessages = serverTimelineEntries.flatMap((entry) =>
     entry.kind === "message" ? [entry.message] : [],
   );
+  // Export and handoff can run while a row is streaming ahead of the timeline.
+  const readDisplayMessages = () =>
+    serverTimelineEntries.flatMap((entry) => {
+      if (entry.kind !== "message") return [];
+      const { message, projectedItem } = entry;
+      if (!message.streaming || !projectedItem || !routeThreadDetailRef) return [message];
+      const text = appAtomRegistry.get(
+        environmentThreadDetails.assistantMessageTextAtom(
+          routeThreadDetailRef,
+          projectedItem.item.id,
+        ),
+      );
+      return [text === null ? message : { ...message, text }];
+    });
   const pipelineKind = deriveThreadPipelineKind(
     displayServerMessages,
     activeRuntime?.activeRunId ?? null,
   );
-  const researchDelegations = deriveResearchDelegations(threadActivities);
-  const researchBannerSteps = deriveResearchBannerSteps({
-    steps: activePlan?.steps ?? [],
-    planTurnId: activePlan?.runId ?? null,
-    latestTurnId: activeLatestRun?.runId ?? null,
-    isRunning: phase === "running",
-  });
   const audioArtifactPaths = collectAudioArtifactPaths(
     turnDiffSummaries,
     displayServerMessages,
@@ -7747,7 +7762,7 @@ function ChatViewContent(props: ChatViewProps) {
           resolution: resolveProviderHandoffForSelection(selection),
           composedText: text,
           thread: activeThread,
-          messages: displayServerMessages,
+          messages: readDisplayMessages(),
           projectTitle: activeProject?.title,
           enabledSkills: mergeEnabledSkillNames(
             settings.skills.enabledByDefault,
@@ -10039,8 +10054,8 @@ function ChatViewContent(props: ChatViewProps) {
       threadId: String(activeThread.id),
       modelSelection: activeThread.modelSelection,
       latestTurn: activeLatestRun ? { state: activeLatestRun.status } : null,
-      messages: displayServerMessages,
-      activities: threadActivities,
+      messages: readDisplayMessages(),
+      activities: researchActivitiesFromTurnItems(serverVisibleTurnItems),
       exportedAt: new Date().toISOString(),
     });
     downloadResearchMarkdown(researchMarkdownFilename(activeThread.title), markdown);
@@ -10585,7 +10600,7 @@ function ChatViewContent(props: ChatViewProps) {
               progressive: serverConfig?.threadFindProgressive === true,
               thread: activeThreadRef,
               enabled: threadFindEnabled,
-              content: serverProjection ?? undefined,
+              content: findProjection?.projection,
             }}
             controlsRef={threadFindControlsRef}
             store={chatCanvasStore}
@@ -10860,8 +10875,15 @@ function ChatViewContent(props: ChatViewProps) {
                           {pipelineKind !== null && phase === "running" ? (
                             <ResearchProgressBanner
                               pipelineKind={pipelineKind}
-                              delegations={researchDelegations}
-                              steps={researchBannerSteps}
+                              delegations={deriveResearchDelegations(
+                                researchActivitiesFromTurnItems(serverVisibleTurnItems),
+                              )}
+                              steps={deriveResearchBannerSteps({
+                                steps: activePlan?.steps ?? [],
+                                planTurnId: activePlan?.runId ?? null,
+                                latestTurnId: activeLatestRun?.runId ?? null,
+                                isRunning: true,
+                              })}
                               isRunning
                               contextTokens={activeContextWindow?.usedTokens ?? null}
                             />

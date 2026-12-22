@@ -258,13 +258,20 @@ export function resolveThreadDetailRef(
   return ref !== null && (!options.waitForShell || options.shellExists) ? ref : null;
 }
 
-export function useThreadVisibleTurnItems(
-  ref: ScopedThreadRef | null,
-): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
-  return useAtomValue(
-    ref === null
-      ? EMPTY_VISIBLE_TURN_ITEMS_ATOM
-      : environmentThreadDetails.visibleTurnItemsAtom(ref),
+// Plan timestamps fall back to the projection time. Capture it only when the structure changes.
+const planProjectionAtom = Atom.family((key: string) => {
+  const ref = parseThreadKey(key);
+  return Atom.make((get) => {
+    const thread = get(environmentThreadDetails.quietThreadAtom(ref));
+    if (!thread?.projection.plans.length) return null;
+    return get.once(environmentThreadDetails.threadAtom(ref));
+  }).pipe(Atom.setIdleTTL(0));
+});
+
+export function useThreadPlanProjection(ref: ScopedThreadRef | null) {
+  return (
+    useAtomValue(ref === null ? EMPTY_THREAD_PROJECTION_ATOM : planProjectionAtom(threadKey(ref)))
+      ?.projection ?? null
   );
 }
 

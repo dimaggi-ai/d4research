@@ -315,6 +315,7 @@ import { htmlRenderFrameHeight } from "@d4research/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
 import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
+import { useAtomValue } from "@effect/atom-react";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { readEnvironmentScope, usePreparedConnection } from "../../state/session";
 import { environmentProjects, projectEnvironment } from "../../state/projects";
@@ -2042,6 +2043,31 @@ function RunFoldButton({
         </View>
       ) : null}
     </View>
+  );
+}
+
+function StreamingFeedMessage({
+  info,
+  options,
+  itemId,
+}: {
+  info: { item: Extract<ThreadFeedRow, { type: "message" }>; index: number };
+  options: Parameters<typeof renderFeedEntry>[1];
+  itemId: string;
+}) {
+  const text = useAtomValue(
+    environmentThreadDetails.assistantMessageTextAtom(
+      scopeThreadRef(options.environmentId, options.threadId),
+      itemId,
+    ),
+  );
+  const message = info.item.message;
+  return renderFeedEntry(
+    {
+      ...info,
+      item: { ...info.item, message: { ...message, text: text ?? message.text } },
+    },
+    options,
   );
 }
 
@@ -4224,13 +4250,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const failedRunIds = failedFeedRunIds(props.feed, props.latestRun);
   const terminalAssistantMessageIds = (() => {
-    const terminalIdsByTurn = new Map<RunId, string>();
+    const terminalIdsByReply = new Map<string, string>();
     for (const entry of props.feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId) {
-        terminalIdsByTurn.set(entry.message.runId, entry.message.id);
-      }
+      if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+      const { id, runId, projectedItem } = entry.message;
+      // A synthetic message was added to the feed on its own, so it is its own final reply.
+      const replyKey = runId ?? (projectedItem?.visibility === "synthetic" ? id : null);
+      if (replyKey) terminalIdsByReply.set(replyKey, id);
     }
-    return new Set(terminalIdsByTurn.values());
+    return new Set(terminalIdsByReply.values());
   })();
   // An interrupted run unfolds; a run that is no longer latest folds back.
   const [previousLatestRun, setPreviousLatestRun] = useState(props.latestRun);
@@ -4569,6 +4597,26 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     reflowAnchorRef,
   ]);
 
+  const renderRow = (
+    info: { item: GroupedThreadFeedRow; index: number },
+    options: Parameters<typeof renderFeedEntry>[1],
+  ) => {
+    const entry = info.item;
+    if (
+      entry.type === "message" &&
+      entry.message.streaming &&
+      entry.message.projectedItem?.item.type === "assistant_message"
+    ) {
+      return (
+        <StreamingFeedMessage
+          info={{ item: entry, index: info.index }}
+          options={options}
+          itemId={entry.message.projectedItem.item.id}
+        />
+      );
+    }
+    return renderFeedEntry(info, options);
+  };
   const renderItem = (info: { item: GroupedThreadFeedRow; index: number }) => (
     <DisclosureRow
       key={info.item.id}
@@ -4603,7 +4651,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               iconColor={iconSubtleColor}
             />
           ) : null}
-          {renderFeedEntry(info, {
+          {renderRow(info, {
             m,
             userMessageGrouping: info.item.userMessageGrouping,
             formatMessageTime,

@@ -35,7 +35,9 @@ import {
   type D4AgentTaskPlan,
   type D4HostRoutinesState,
   type D4AgentSystemCheck,
+  type DecisionAnswer,
   type ModelSelection,
+  type OrchestrationV2Command,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2RuntimeRequest,
@@ -58,12 +60,12 @@ import * as Store from "./D4AgentStore.ts";
 import { contextScopeHash } from "./brainScope.ts";
 import * as Access from "./D4AgentAccess.ts";
 import { sha256Hex } from "@d4research/shared/hash";
-import { formatThreadLink } from "@d4research/shared/threadLinks";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- The fake HTTP server records exactly which CTO endpoints the service requests.
 import * as NodeHttp from "node:http";
 import * as Probe from "./SystemProbe.ts";
 import * as Inbox from "./OverviewInbox.ts";
 import * as OverviewThreads from "./OverviewThreads.ts";
+import * as DecisionService from "../decision/DecisionService.ts";
 import { DispatchModeLimit } from "../orchestration-v2/DispatchModeLimit.ts";
 import * as ToolGuard from "./ToolGuardGate.ts";
 import * as Planner from "./TaskPlanner.ts";
@@ -218,6 +220,11 @@ const fixture = (
       ReadonlyArray<Parameters<Threads.ThreadManagementService["Service"]["sendToThread"]>[0]>
     >([]);
     const sendLimits = yield* Ref.make<ReadonlyArray<string | undefined>>([]);
+    const decisionAnswer = yield* Ref.make<DecisionAnswer | null>(null);
+    const decisionCalls = yield* Ref.make(0);
+    const messageDispatches = yield* Ref.make<
+      ReadonlyArray<Extract<OrchestrationV2Command, { type: "message.dispatch" }>>
+    >([]);
     const failStop = yield* Ref.make(false);
     const failCreate = yield* Ref.make(false);
     const creates = yield* Ref.make<
@@ -227,6 +234,7 @@ const fixture = (
     const launches = yield* Ref.make<ReadonlyArray<ThreadLaunch.ThreadLaunchInput>>([]);
     const failSend = yield* Ref.make(false);
     const failSnapshot = yield* Ref.make(false);
+    const failSettlement = yield* Ref.make(false);
     const eventRevision = yield* Ref.make(0);
     const request = yield* Ref.make<OrchestrationV2RuntimeRequest | undefined>(undefined);
     const dispatches = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -315,6 +323,25 @@ const fixture = (
                 ),
             },
           ),
+          Layer.succeed(DecisionService.DecisionService, {
+            evaluate: ({ questions }) =>
+              Ref.updateAndGet(decisionCalls, (calls) => calls + 1).pipe(
+                Effect.andThen(Ref.get(decisionAnswer)),
+                Effect.flatMap((answer) =>
+                  answer === null
+                    ? Effect.fail(
+                        new DecisionService.DecisionError({ reason: "unavailable", message: "" }),
+                      )
+                    : Effect.succeed({
+                        model: "test",
+                        answers: Object.fromEntries(
+                          Object.keys(questions).map((name) => [name, answer]),
+                        ),
+                      }),
+                ),
+              ),
+            rank: () => Effect.die("not used"),
+          }),
           Layer.succeed(OverviewThreads.OverviewThreads, {
             readCompleted: () => Ref.get(completedThreadRuns),
             readIdle: () => Ref.get(idleThreadRuns),
@@ -410,6 +437,8 @@ const fixture = (
                 if (cmd.type === "thread.stop" && (yield* Ref.get(failStop)))
                   return yield* Effect.fail({ reason: "fixture stop failure" } as never);
                 yield* Ref.update(dispatches, (value) => [...value, cmd.type]);
+                if (cmd.type === "message.dispatch")
+                  yield* Ref.update(messageDispatches, (all) => [...all, cmd]);
                 if (
                   cmd.type === "thread.unsettle" ||
                   cmd.type === "thread.snooze" ||
@@ -467,7 +496,11 @@ const fixture = (
             settleThread: (input) =>
               Effect.gen(function* () {
                 assert.isFalse(input.byOwnAgent);
+                if (input.threadId === "d4-action:single")
+                  assert.equal(input.expectedLatestRunId, "single-run");
                 yield* Ref.update(dispatches, (value) => [...value, "thread.settle"]);
+                if (yield* Ref.get(failSettlement))
+                  return yield* Effect.fail({ reason: "fixture settlement failure" } as never);
                 const limit = yield* DispatchModeLimit;
                 yield* Ref.update(lifecycleLimits, (all) => [...all, limit?.runtimeMode]);
                 return { sequence: 1 };
@@ -478,10 +511,7 @@ const fixture = (
               ),
           }),
           Layer.mock(Projections.ProjectionStoreV2)({
-            getThreadRecords: () =>
-              Ref.get(projection).pipe(
-                Effect.map((value) => ({ runs: value.runs, messages: value.messages }) as never),
-              ),
+            getThreadRecords: () => Ref.get(projection).pipe(Effect.map((value) => value as never)),
             getRunMessage: (_threadId, runId) =>
               Ref.get(projection).pipe(
                 Effect.map((value) => {
@@ -643,6 +673,7 @@ const fixture = (
       launches,
       failSend,
       failSnapshot,
+      failSettlement,
       eventRevision,
       relevantEvents,
       changedThreads,
@@ -653,6 +684,9 @@ const fixture = (
       planResult,
       scopeReviews,
       sendLimits,
+      decisionAnswer,
+      decisionCalls,
+      messageDispatches,
     };
   });
 
@@ -2164,6 +2198,22 @@ it.effect("identity and notification reads are pure and reserved identity is inv
       threadId: targetId,
       projectId: target.projectId,
     });
+    yield* Ref.update(state, (s) => ({
+      ...s,
+      transcript: ["report:1", "unrelated"].map((id, i) => ({
+        id,
+        role: "system" as const,
+        context: s.brainContext,
+        text: "private",
+        links: [],
+        createdAt: i ? "2026-09-04T00:00:09.000Z" : "2026-09-04T00:00:08.000Z",
+      })),
+    }));
+    assert.deepEqual(yield* service.getIdentity(), {
+      threadId: targetId,
+      projectId: target.projectId,
+      latestNoticeAt: "2026-09-04T00:00:08.000Z",
+    });
     assert.equal((yield* service.getSystemHealth()).threadId, targetId);
     assert.deepEqual(yield* Ref.get(reads), {
       updates: 0,
@@ -3195,11 +3245,15 @@ const finishedTask = (
 const singleTaskWithResult = (
   resultText: string,
   runStatus: "completed" | "interrupted" | "failed" = "completed",
+  checks: readonly number[] = [],
+  archive = false,
+  mode: "single" | "loop" = "single",
+  pending = false,
 ) =>
   Effect.gen(function* () {
-    // Default settings: automatic archival is off.
     const f = yield* fixture("ask", true, undefined, "/isolated/d4-agent", true, {
       sessionIdleMinutes: null,
+      agentThreadArchiveHours: archive ? 0 : null,
     });
     yield* f.service.ensureThread();
     const threadId = ThreadId.make("d4-action:single");
@@ -3208,6 +3262,13 @@ const singleTaskWithResult = (
       ...target,
       id: threadId,
       title: "Fix the flaky test",
+      ...(pending
+        ? {
+            pendingBackgroundTasks: [
+              { id: "pending" },
+            ] as unknown as OrchestrationV2ThreadShell["pendingBackgroundTasks"],
+          }
+        : {}),
       createdBy: "agent" as const,
       latestRunId: runId,
     };
@@ -3215,9 +3276,32 @@ const singleTaskWithResult = (
     yield* Ref.update(f.projection, (value) => ({
       ...value,
       thread: { ...task, lastVisitedAt: task.lastVisitedAt ?? null },
-      runs: [{ id: runId, status: runStatus, completedAt: now }] as unknown as typeof value.runs,
+      runs: [
+        { id: runId, rootNodeId: "root", status: runStatus, completedAt: now },
+      ] as unknown as typeof value.runs,
+      nodes: [{ id: "tool", rootNodeId: "root", runId }] as unknown as typeof value.nodes,
+      turnItems: checks.map((exitCode, ordinal) => ({
+        type: "command_execution",
+        threadId,
+        runId,
+        ordinal,
+        status: "completed",
+        input: "vp test run race",
+        commandCwd: "/repo",
+        nodeId: "tool",
+        exitCode,
+        startedAt: now,
+        completedAt: now,
+      })) as unknown as typeof value.turnItems,
       messages: [
-        { id: "result", role: "assistant", runId, text: resultText, createdAt: now },
+        {
+          id: "result",
+          role: "assistant",
+          runId,
+          nodeId: "root",
+          text: resultText,
+          createdAt: now,
+        },
       ] as unknown as typeof value.messages,
     }));
     yield* Ref.update(f.state, (value) => ({
@@ -3228,7 +3312,9 @@ const singleTaskWithResult = (
           projectId: target.projectId,
           context: "Global" as const,
           actionId: "single",
-          mode: "single" as const,
+          mode,
+          criteria: "Command: vp test run race",
+          verificationCwd: "/repo",
           reportedAt: null,
           archivedAt: null,
           undoDisabled: false,
@@ -3241,18 +3327,129 @@ const singleTaskWithResult = (
     );
     const shell = (yield* Ref.get(f.shells)).find((entry) => entry.id === threadId)!;
     const followups = (yield* Ref.get(f.state)).taskFollowups ?? [];
-    return { dispatches: yield* Ref.get(f.dispatches), lines, shell, followups };
+    return { f, dispatches: yield* Ref.get(f.dispatches), lines, shell, followups };
   });
 
 it.effect("a single task settles after a verified completion and is not archived", () =>
   Effect.gen(function* () {
-    const { dispatches, lines, shell } = yield* singleTaskWithResult(
-      "Fixed the race.\nOutcome: completed\nTests: 40 runs passed",
+    const { f, dispatches, lines, shell } = yield* singleTaskWithResult(
+      "Fixed the race. Tests passed.\nOutcome: completed",
+      "completed",
+      [1, 0],
     );
     assert.include(dispatches, "thread.settle");
     assert.notInclude(dispatches, "thread.archive");
     assert.isNull(shell.archivedAt);
     assert.isTrue(lines[0]?.text.startsWith("Completed and settled: Fix the flaky test."));
+    yield* f.service.tick;
+    assert.equal(
+      (yield* Ref.get(f.dispatches)).filter((type) => type === "thread.settle").length,
+      1,
+    );
+    const tail = yield* f.service.readTail(shell.id, 10);
+    assert.isTrue(tail.latestRun?.verification?.verified);
+    assert.deepEqual(tail.latestRun?.verification?.checks, [{ status: "passed", ordinal: 1 }]);
+  }),
+);
+
+it.effect("waits for background work and retries only settlement before posting success", () =>
+  Effect.gen(function* () {
+    const { f, lines, shell, dispatches } = yield* singleTaskWithResult(
+      "Passed.\nOutcome: completed",
+      "completed",
+      [0],
+      false,
+      "single",
+      true,
+    );
+    assert.deepEqual(lines, []);
+    assert.notInclude(dispatches, "thread.settle");
+    yield* Ref.update(f.shells, (all) =>
+      all.map((t) => (t.id === shell.id ? { ...t, pendingBackgroundTasks: [] } : t)),
+    );
+    yield* Ref.set(f.failSettlement, true);
+    yield* f.service.tick;
+    assert.isNull((yield* Ref.get(f.state)).agentThreads?.[0]?.reportedAt);
+    yield* Ref.set(f.failSettlement, false);
+    yield* f.service.tick;
+    yield* f.service.tick;
+    const state = yield* Ref.get(f.state);
+    assert.equal(
+      state.transcript?.filter((line) => line.id === "report:single:single-run").length,
+      1,
+    );
+    assert.equal(
+      (yield* Ref.get(f.dispatches)).filter((type) => type === "thread.settle").length,
+      2,
+    );
+    assert.deepEqual(yield* Ref.get(f.sends), []);
+  }),
+);
+
+it.effect("unproven task claims stay open even with immediate archival enabled", () =>
+  Effect.gen(function* () {
+    for (const [result, checks] of [
+      ["Outcome: completed\nTests failed", [0]],
+      ["Tests passed.\nOutcome: completed", []],
+      ["Tests passed.\nOutcome: completed", [0, 1]],
+      ["Example:\n```\nOutcome: completed\n```", [0]],
+    ] as const) {
+      const { dispatches, lines, followups } = yield* singleTaskWithResult(
+        result,
+        "completed",
+        checks,
+        true,
+      );
+      assert.notInclude(dispatches, "thread.settle");
+      assert.notInclude(dispatches, "thread.archive");
+      assert.isFalse(lines[0]!.text.startsWith("Completed"));
+      assert.deepEqual(followups, []);
+    }
+  }),
+);
+
+it.effect(
+  "a new run invalidates earlier evidence even when both finish at the same timestamp",
+  () =>
+    Effect.gen(function* () {
+      const { f, shell } = yield* singleTaskWithResult(
+        "Verified.\nOutcome: completed",
+        "completed",
+        [0],
+      );
+      const next = RunId.make("retry");
+      yield* Ref.update(f.shells, (all) =>
+        all.map((t) => (t.id === shell.id ? { ...t, latestRunId: next } : t)),
+      );
+      yield* Ref.update(f.projection, (value) => ({
+        ...value,
+        runs: value.runs.map((run) => ({ ...run, id: next })),
+        messages: value.messages.map((message) => ({ ...message, runId: next })),
+      }));
+      assert.isUndefined((yield* f.service.readTail(shell.id, 10)).latestRun?.verification);
+      yield* f.service.tick;
+      const review = (yield* f.service.readTail(shell.id, 10)).latestRun?.verification;
+      assert.deepEqual(review?.unresolved, [{ criterion: 1, next: "collect-evidence" }]);
+      assert.deepEqual((yield* Ref.get(f.state)).taskFollowups, []);
+      assert.equal(
+        (yield* Ref.get(f.dispatches)).filter((type) => type === "thread.settle").length,
+        1,
+      );
+    }),
+);
+
+it.effect("verified loops stay open even with immediate archival enabled", () =>
+  Effect.gen(function* () {
+    const { dispatches, lines } = yield* singleTaskWithResult(
+      "Tests passed.\nOutcome: completed",
+      "completed",
+      [0],
+      true,
+      "loop",
+    );
+    assert.notInclude(dispatches, "thread.settle");
+    assert.notInclude(dispatches, "thread.archive");
+    assert.isTrue(lines[0]!.text.startsWith("Completed:"));
   }),
 );
 
@@ -4385,6 +4582,46 @@ it.effect(
     }),
 );
 
+const userAsks = (f: Effect.Success<ReturnType<typeof fixture>>, text: string) =>
+  Ref.update(
+    f.projection,
+    (value) =>
+      ({
+        ...value,
+        runs: [{ id: "agent-run", userMessageId: "request" }],
+        messages: [{ id: "request", role: "user", createdBy: "user", text, runId: "agent-run" }],
+      }) as unknown as OrchestrationV2ThreadProjection,
+  );
+
+it.effect("Act runs what the user asked for once, and holds what they did not ask for", () =>
+  Effect.gen(function* () {
+    const f = yield* guardedFixture();
+    yield* userAsks(f, "Tell the target thread to rebase on main");
+    const send = { type: "send", threadId: targetId, text: "Rebase on main" } as const;
+    yield* Ref.set(f.decisionAnswer, { type: "noul", noul: 0.2 });
+    assert.equal((yield* f.service.requestAction(send)).status, "pending");
+    yield* Ref.set(f.decisionAnswer, null);
+    assert.equal((yield* f.service.requestAction(send)).status, "pending");
+    assert.deepEqual(yield* Ref.get(f.sends), []);
+
+    yield* Ref.set(f.decisionAnswer, { type: "noul", noul: 0.9 });
+    assert.equal((yield* f.service.requestAction(send)).status, "executed");
+    assert.equal((yield* Ref.get(f.sends)).length, 1);
+    assert.equal((yield* f.service.requestAction(send)).status, "pending");
+
+    const calls = yield* Ref.get(f.decisionCalls);
+    yield* Ref.set(f.guardVerdict, {
+      decision: "flagged",
+      rule: "nia-warn-destructive",
+      reason: null,
+    });
+    const command = yield* f.service.requestAction({ type: "pc", command: "sudo reboot" });
+    assert.equal(command.status, "pending");
+    assert.equal(yield* Ref.get(f.decisionCalls), calls);
+    assert.deepEqual(yield* Ref.get(f.pcCommands), []);
+  }),
+);
+
 it.effect("Tool Guard denial refuses the action and records why", () =>
   Effect.gen(function* () {
     const f = yield* guardedFixture();
@@ -4476,6 +4713,7 @@ it.effect("an approved start links the thread it created", () =>
     yield* f.service.resolveAction({ actionId: record.id, decision: "approve" });
     const state = yield* f.service.getState();
     assert.equal(state.actionLog[0]?.threadId, ThreadId.make(`d4-action:${record.id}`));
+    assert.equal((yield* Ref.get(f.state)).agentThreads?.[0]?.criteria, "The check passes.");
     const posted = state.transcript?.at(-1);
     assert.equal(posted?.text, "New thread: Fix the flaky login test");
     assert.equal(posted?.links[0]?.threadId, ThreadId.make(`d4-action:${record.id}`));
@@ -6464,33 +6702,104 @@ const forgottenLines = (f: Effect.Success<ReturnType<typeof fixture>>) =>
     ),
   );
 
-it.effect("a forgotten thread gets one visible line in the Global chat, without the model", () =>
+const stoppedFixture = (next: "continue" | "user", continuations = 0, worked = false) =>
+  Effect.gen(function* () {
+    // Ten minutes before the fixture's clock.
+    const f = yield* forgottenFixture("2026-10-26T13:50:00.000Z");
+    yield* Ref.set(f.decisionAnswer, {
+      type: "choice",
+      choice: next,
+      probabilities: { [next]: 0.9 },
+      confidence: 0.9,
+    });
+    yield* Ref.update(
+      f.projection,
+      (value) =>
+        ({
+          ...value,
+          messages: [
+            { id: "ask", role: "user", createdBy: "user", text: "Fix the build", runId: "run-0" },
+            ...Array.from({ length: continuations }, (_, index) => ({
+              id: `message:nia-continue:${index}`,
+              role: "user",
+              createdBy: "agent",
+              text: "Go on",
+              runId: index === continuations - 1 ? "run-1" : `earlier-${index}`,
+            })),
+            { id: "end", role: "assistant", text: "Next: run the tests.", runId: "run-1" },
+          ].map((message) => ({ ...message, createdAt: now })),
+          turnItems: worked ? [{ type: "command_execution", runId: "run-1" }] : [],
+        }) as unknown as OrchestrationV2ThreadProjection,
+    );
+    return f;
+  });
+
+it.effect("Act sends a thread that stopped with work left back to it, once per run", () =>
+  Effect.gen(function* () {
+    const f = yield* stoppedFixture("continue");
+    yield* f.service.tick;
+    yield* TestClock.adjust("1 minute");
+    yield* f.service.tick;
+    const [message, ...rest] = yield* Ref.get(f.messageDispatches);
+    assert.isEmpty(rest);
+    assert.equal(message?.threadId, targetId);
+    assert.equal(message?.commandId, "command:nia-continue:run-1");
+    const working = yield* stoppedFixture("continue", 9, true);
+    yield* working.service.tick;
+    assert.equal((yield* Ref.get(working.messageDispatches)).length, 1);
+    assert.equal(message?.createdBy, "agent");
+  }),
+);
+
+it.effect("a final step that needs the user is listed at once instead of continued", () =>
+  Effect.gen(function* () {
+    const f = yield* stoppedFixture("user");
+    yield* f.service.tick;
+    assert.isEmpty(yield* Ref.get(f.messageDispatches));
+    assert.deepEqual(
+      (yield* f.service.getState()).waitingThreads?.map((thread) => thread.threadId),
+      [targetId],
+    );
+  }),
+);
+
+it.effect("a stopped thread stays stopped when the user is there, or going on is pointless", () =>
+  Effect.gen(function* () {
+    const visited = yield* stoppedFixture("continue");
+    yield* setIdleRun(visited, "2026-10-26T13:50:00.000Z", "run-1", {
+      lastVisitedAt: idleAt(Date.parse("2026-10-26T13:58:00.000Z")),
+    });
+    const askMode = yield* stoppedFixture("continue");
+    const { d4Agent } = yield* askMode.settings.getSettings;
+    yield* askMode.settings.updateSettings({ d4Agent: { ...d4Agent, permissionMode: "ask" } });
+    // Its last automatic turn did no work, or it has had ten without the user.
+    const fruitless = yield* stoppedFixture("continue", 1);
+    const endless = yield* stoppedFixture("continue", 10, true);
+    for (const f of [visited, askMode, fruitless, endless]) {
+      yield* f.service.tick;
+      assert.isEmpty(yield* Ref.get(f.messageDispatches));
+    }
+  }),
+);
+
+it.effect("a waiting thread appears once outside chat and clears on a visit", () =>
   Effect.gen(function* () {
     const f = yield* forgottenFixture("2026-10-26T12:30:00.000Z");
     yield* f.service.tick;
     yield* TestClock.adjust("1 minute");
     yield* f.service.tick;
-    const lines = yield* forgottenLines(f);
-    assert.lengthOf(lines, 1);
-    assert.deepEqual(lines[0], {
-      id: `forgotten:${targetId}:run-1`,
-      role: "system",
-      text: "Waiting on you: Private. Finished 1 h ago, no activity since.",
-      context: "Global",
-      createdAt: "2026-10-26T14:00:00.000Z",
-      links: [{ label: "Private", threadId: targetId, projectId: target.projectId }],
-    });
-    assert.deepEqual((yield* Ref.get(f.state)).forgottenReported, {
-      [targetId]: { runId: "run-1", at: Date.parse("2026-10-26T14:00:00Z") },
-    });
+    assert.isEmpty(yield* forgottenLines(f));
+    assert.notInclude(yield* Ref.get(f.systemMessageIds), `forgotten:${targetId}:run-1`);
     assert.isEmpty(yield* Ref.get(f.sends));
-    // The open chat shows it live, as a message of Nia's current thread.
-    assert.deepInclude(yield* Ref.get(f.systemMessages), {
-      threadId: (yield* Ref.get(f.state)).threadId!,
-      title: "Waiting on you: Private. Finished 1 h ago, no activity since.",
-      text: `Waiting on you: Private. Finished 1 h ago, no activity since.\n\n${formatThreadLink({ environmentId: null, threadId: targetId }, "Private")}`,
-    });
-    assert.include(yield* Ref.get(f.systemMessageIds), `forgotten:${targetId}:run-1`);
+    assert.deepEqual((yield* f.service.getState()).waitingThreads, [
+      { threadId: targetId, title: target.title, completedAt: "2026-10-26T12:30:00.000Z" },
+    ]);
+    yield* Ref.update(f.shells, (all) =>
+      all.map((t) =>
+        t.id === targetId ? { ...t, lastVisitedAt: idleAt(Date.parse("2026-10-26T14:01:00Z")) } : t,
+      ),
+    );
+    assert.deepEqual((yield* f.service.getState()).waitingThreads, []);
   }),
 );
 
@@ -6500,6 +6809,8 @@ it.effect("a thread with activity after its run, or still busy, is not forgotten
     const later = idleAt(Date.parse(completedAt) + 10 * 60_000);
     for (const changes of [
       { updatedAt: later },
+      { lastVisitedAt: later },
+      { snoozedUntil: idleAt(Date.parse("2026-10-27T14:00:00Z")) },
       { latestUserMessageAt: later },
       { activeRunId: RunId.make("run-2") },
       { latestRunId: RunId.make("run-2") },
@@ -6516,13 +6827,13 @@ it.effect("a thread with activity after its run, or still busy, is not forgotten
       const f = yield* overviewFixture;
       yield* setIdleRun(f, completedAt, "run-1", changes);
       yield* f.service.tick;
-      assert.isEmpty(yield* forgottenLines(f), JSON.stringify(changes));
+      assert.isEmpty((yield* f.service.getState()).waitingThreads!, JSON.stringify(changes));
     }
   }),
 );
 
 it.effect(
-  "the first check posts only idle threads of the last three hours and records older ones",
+  "the first check lists only idle threads of the last three hours and records older ones",
   () =>
     Effect.gen(function* () {
       const f = yield* overviewFixture;
@@ -6561,28 +6872,33 @@ it.effect(
       ]);
       yield* f.service.tick;
       assert.deepEqual(
-        (yield* forgottenLines(f)).map((line) => line.id),
-        [`forgotten:${targetId}:run-1`],
+        (yield* f.service.getState()).waitingThreads?.map((row) => row.threadId),
+        [targetId],
       );
+      assert.deepEqual(Object.keys((yield* Ref.get(f.state)).forgottenReported ?? {}).sort(), [
+        otherId,
+      ]);
+      yield* TestClock.adjust("1 minute");
+      yield* f.service.tick;
       assert.deepEqual(
-        Object.keys((yield* Ref.get(f.state)).forgottenReported ?? {}).sort(),
-        [otherId, targetId].sort(),
+        (yield* f.service.getState()).waitingThreads?.map((row) => row.threadId),
+        [targetId],
       );
     }),
 );
 
-it.effect("a new idle run in a reported thread is reported again, at most once a minute", () =>
+it.effect("a new run immediately retires the old reminder and can qualify independently", () =>
   Effect.gen(function* () {
     const f = yield* forgottenFixture("2026-10-26T12:30:00.000Z");
     yield* f.service.tick;
     yield* setIdleRun(f, "2026-10-26T12:50:00.000Z", "run-2");
     yield* f.service.tick;
-    assert.lengthOf(yield* forgottenLines(f), 1);
+    assert.deepEqual((yield* f.service.getState()).waitingThreads, []);
     yield* TestClock.adjust("1 minute");
     yield* f.service.tick;
     assert.deepEqual(
-      (yield* forgottenLines(f)).map((line) => line.id),
-      [`forgotten:${targetId}:run-1`, `forgotten:${targetId}:run-2`],
+      (yield* f.service.getState()).waitingThreads?.map((row) => row.completedAt),
+      ["2026-10-26T12:50:00.000Z"],
     );
   }),
 );

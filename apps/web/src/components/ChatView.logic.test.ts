@@ -12,6 +12,7 @@ import {
 } from "../lib/composerContextRecords";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
 import {
+  collectAudioArtifactPaths,
   prepareRevertedMessageAttachments,
   shouldRetargetThreadPullRequestPanel,
   isThreadWokeUnseen,
@@ -294,6 +295,15 @@ describe("resolveThreadMetadataUpdateForNextTurn", () => {
       }),
     ).toBeNull();
   });
+});
+
+it("only plays explicitly linked audio files still present in the checkpoint history", () => {
+  const messages = [{ role: "assistant" as const, text: "[listen](/workspace/mix.WAV)" }];
+  const file = { path: "mix.WAV", kind: "modified" as const, additions: 1, deletions: 0 };
+  const added = { files: [file, { ...file, path: "other.mp3" }] };
+  expect(collectAudioArtifactPaths([{ files: [{ ...file, path: "file.ts" }] }], messages, "/workspace")).toEqual([]);
+  expect(collectAudioArtifactPaths([added], messages, "/workspace")).toEqual(["mix.WAV"]);
+  expect(collectAudioArtifactPaths([added, {files: [{ ...file, kind: "deleted" }]}], messages, "/workspace")).toEqual([]);
 });
 
 describe("deriveComposerSendState", () => {

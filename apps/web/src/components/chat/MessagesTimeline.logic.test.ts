@@ -57,6 +57,31 @@ import {
 } from "./MessagesTimeline.logic";
 
 describe("deriveMessagesTimelineRows", () => {
+  it("folds no reply away behind messages added to the feed outside a turn", () => {
+    const [prompt, , reply] = makeStreamingTimelineFixture().visibleTurnItems;
+    if (reply?.item.type !== "assistant_message") throw new Error("Expected assistant fixture");
+    const synthetic = [prompt!.item, reply.item, { ...reply.item, messageId: MessageId.make("n") }];
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
+        visibleTurnItems: synthetic.map((item) => ({
+          ...reply,
+          visibility: "synthetic",
+          item: { ...item, runId: null },
+        })),
+        optimisticMessages: [],
+      }),
+      isWorking: false,
+      activeTurnStartedAt: null,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+    expect(rows.map((row) => row.kind === "message" && row.showAssistantMeta)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+
   it.each(["waiting"] as const)(
     "groups approval and user-input requests with commands without expanding them when %s",
     (status) => {

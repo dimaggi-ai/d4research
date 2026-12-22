@@ -1,12 +1,9 @@
-import {
-  appendNiaSystemNotices,
-  withoutHeartbeatTrace,
-  prependNiaEarlierSessions,
-} from "@d4research/client-runtime/d4-agent-timeline";
+import { isWaitingNotice, niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
+import { relativeTime } from "../../lib/time";
 import { useFocusEffect } from "@react-navigation/native";
 import { isAppActive, subscribeAppActive } from "../../lib/appState";
 import {
@@ -20,7 +17,6 @@ import {
 import { useEnvironmentQuery } from "../../state/query";
 import {
   D4AgentError,
-  MessageId,
   resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type D4AgentSettings,
@@ -48,6 +44,7 @@ import {
   useEnvironmentServerConfig,
   useProjects,
   useThreadShells,
+  useQuietThreadShell,
   useThreadShell,
 } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
@@ -136,7 +133,7 @@ export function D4AgentRoute({
   const identity = useEnvironmentQuery(
     environmentId === null ? null : serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
   );
-  const shell = useThreadShell(
+  const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
   const isAgentProject =
@@ -178,11 +175,7 @@ export function D4AgentRoute({
   }
   const isAgentRoute =
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
-  if (
-    (environmentId !== null && identity.isPending && identity.data === null) ||
-    (isAgentProject && !state) ||
-    (resolveArchivedRoute && !state && query.error === null)
-  )
+  if ((isAgentProject && !state) || (resolveArchivedRoute && !state && query.error === null))
     return (
       <View className="flex-1 justify-center bg-screen p-4">
         <Text className="text-sm text-foreground-muted">Loading Nia…</Text>
@@ -209,33 +202,6 @@ export function D4AgentRoute({
       </ThreadFeedItemsMapContext>
     </ThreadSelectionParamsContext>
   );
-}
-
-// The standard feed intentionally drops runless notifications. Present Nia's visible
-// notices as synthetic messages here only, keeping the original rows for Activity.
-const noticeMessages = new WeakMap<
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2ProjectedTurnItem
->();
-function niaMessage(row: OrchestrationV2ProjectedTurnItem): OrchestrationV2ProjectedTurnItem {
-  const { item } = row;
-  if (item.type !== "notification" || item.source.kind !== "system" || item.runId !== null)
-    return row;
-  const cached = noticeMessages.get(row);
-  if (cached) return cached;
-  const message: OrchestrationV2ProjectedTurnItem = {
-    ...row,
-    visibility: "synthetic",
-    item: {
-      ...item,
-      type: "assistant_message",
-      messageId: MessageId.make(item.id),
-      text: item.detail || item.summary,
-      streaming: false,
-    },
-  };
-  noticeMessages.set(row, message);
-  return message;
 }
 
 const NIA_SLOTS: ThreadScreenSlots = { title: "Nia", Composer: NiaComposerSlot };
@@ -265,7 +231,7 @@ function NiaThreadRoute({
   const shown =
     previous !== undefined &&
     projection !== null &&
-    projection.visibleTurnItems.length === 0 &&
+    projection.visibleTurnItems.every(isWaitingNotice) &&
     (!notice || Date.parse(notice) < DateTime.toEpochMillis(projection.thread.createdAt))
       ? previous
       : threadId;
@@ -281,7 +247,10 @@ function NiaThreadRoute({
       !!notice ||
       !state.modelAvailable ||
       projection?.visibleTurnItems.some(
-        ({ item }) => item.type === "notification" && item.source.kind === "system",
+        (row) =>
+          !isWaitingNotice(row) &&
+          row.item.type === "notification" &&
+          row.item.source.kind === "system",
       ));
   const slots: ThreadScreenSlots = showActivity
     ? {
@@ -316,27 +285,23 @@ function NiaThreadRoute({
     shown === state.threadId
       ? state.brainContext
       : state.openSessions?.find((session) => session.threadId === shown)?.context;
-  // The same rows as the web chat: earlier sessions above, transcript-only notices merged in.
-  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => {
-    if (context === undefined) return withoutHeartbeatTrace(items).map(niaMessage);
-    const transcript = state.transcript ?? [];
-    return appendNiaSystemNotices(
-      earlierSessionsEnd === undefined
-        ? items
-        : prependNiaEarlierSessions(
-            items,
-            transcript,
-            environmentId,
-            shown,
-            context,
-            earlierSessionsEnd,
-          ),
-      transcript,
+  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) =>
+    niaChatItems(
+      items,
+      state.transcript ?? [],
       environmentId,
       shown,
       context,
-    ).map(niaMessage);
-  };
+      earlierSessionsEnd,
+      current && state.waitingThreads?.length
+        ? {
+            threads: state.waitingThreads,
+            title: gt`Waiting on you`,
+            relativeTime,
+            activeRunId: shell?.runtime?.activeRunId ?? null,
+          }
+        : undefined,
+    );
   return (
     <ThreadSelectionParamsContext value={{ environmentId, threadId: shown }}>
       <ThreadFeedItemsMapContext value={mapFeedItems}>

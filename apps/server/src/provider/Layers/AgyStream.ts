@@ -13,6 +13,8 @@ const AgyStepUpdateEvent = Schema.Struct({
     step_index: Schema.Number,
     state: Schema.String,
     step_type: Schema.String,
+    tool_name: Schema.optional(Schema.NullOr(Schema.String)),
+    duration_seconds: Schema.optional(Schema.NullOr(Schema.Number)),
     text_delta: Schema.optional(Schema.String),
   }),
 });

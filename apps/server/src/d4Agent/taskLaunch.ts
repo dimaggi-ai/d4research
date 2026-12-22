@@ -1,4 +1,15 @@
-import type { D4AgentAction, D4AgentLaunchPreview, D4AgentTaskMode } from "@d4research/contracts";
+import type {
+  D4AgentAction,
+  D4AgentLaunchPreview,
+  D4AgentTaskMode,
+  OrchestrationV2TurnItem,
+  RunId,
+  ThreadId,
+} from "@d4research/contracts";
+import type { StoredAgentThread } from "./D4AgentStore.ts";
+import * as DateTime from "effect/DateTime";
+
+type Assessment = NonNullable<typeof StoredAgentThread.Type.assessment>;
 
 type StartAction = Extract<D4AgentAction, { type: "start" }>;
 
@@ -20,7 +31,7 @@ export function startActionProblem(action: StartAction): string | null {
 }
 
 const OUTCOME_LINE =
-  "End your final message with exactly one line `Outcome: completed`, `Outcome: blocked`, `Outcome: failed` or `Outcome: needs-input`, followed by the evidence for it. Write completed only when verification passed; a finished turn is not proof of success.";
+  "Report evidence first. After all other tools finish, run each approved Command: check exactly as written in the target directory, separately in the foreground and only if permitted. Other checks require human review. End with exactly one line `Outcome: completed`, `Outcome: blocked`, `Outcome: failed` or `Outcome: needs-input`. Remember that a finished turn is not proof of success. Write completed only when verification passed.";
 
 export interface StartTarget {
   readonly workspaceRoot: string;
@@ -67,18 +78,167 @@ Loop task. Work in iterations: choose the next step, do it, then check every com
 Completion criteria:
 ${action.completionCriteria ?? ""}
 
-${OUTCOME_LINE} List each criterion with its evidence. This thread stays open after it reports.`;
+After each iteration, identify which criteria still lack evidence and revise the next step to address them. Do not repeat side effects. If progress requires new permission or the same failure persists without a new approach, stop and ask for input. This thread stays open after it reports.
+
+${OUTCOME_LINE}`;
 }
 
-/** The worker's own verdict from its final message, if it gave one. */
+// Match summary lines only. Test names and descriptions of earlier failures are not verdicts.
+const failedSummary =
+  /^(?:tests?|checks?|verification|build)[: ]+\s*(?:failed|skipped|not run|did not (?:run|pass)|[1-9]\d* failed)\b|^[1-9]\d* (?:failed|failures?)\b/i;
+
 export function parseTaskOutcome(result: string): TaskOutcome | null {
-  const matches = [
-    ...result.matchAll(/^\s*\**Outcome:?\**:?\s*(completed|blocked|failed|needs-input)\b/gim),
-  ];
-  const last = matches.at(-1)?.[1]?.toLowerCase();
-  return last === "completed" || last === "blocked" || last === "failed" || last === "needs-input"
-    ? last
-    : null;
+  let fence: string | undefined;
+  let evidence = false;
+  let failure = false;
+  let verdicts = 0;
+  let outcome: TaskOutcome | null = null;
+  for (const raw of result.trimEnd().split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    outcome = null;
+    const marker = /^(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker) {
+      if (!fence) fence = marker;
+      else if (marker.startsWith(fence) && line === marker) fence = undefined;
+      continue;
+    }
+    if (fence) continue;
+    const match =
+      /^(?:Outcome:|\*\*Outcome:\*\*|\*\*Outcome\*\*:)[ \t]+(completed|blocked|failed|needs-input)\b(.*)$/i.exec(
+        line,
+      );
+    if (!match) {
+      evidence = true;
+      failure ||= failedSummary.test(line);
+      continue;
+    }
+    verdicts++;
+    const value = match[1]?.toLowerCase();
+    if (value === "completed" && verdicts === 1 && evidence && !failure && !match[2])
+      outcome = "completed";
+    if (value === "failed" || value === "blocked" || value === "needs-input") outcome = value;
+  }
+  return outcome;
+}
+
+// Codex records the shell invocation. Accept only a single literal argument, never
+// expansions, a chain of commands outside the quotes or an inferred substring.
+function commandKey(input: string) {
+  const trimmed = input.trim();
+  const wrapped =
+    /^\/(?:usr\/)?bin\/(?:bash|zsh|sh) -l?c (?:'([^'\r\n]+)'|"([^"\\$`\r\n]+)")$/.exec(trimmed);
+  return wrapped?.[1] ?? wrapped?.[2] ?? trimmed;
+}
+
+// The worker cannot nominate the command that proves success after seeing its result.
+// Read only recorded events. Never evaluate a command from a task brief or its reply.
+export function assessTask(
+  criteria: string | undefined,
+  threadId: ThreadId,
+  runId: RunId,
+  items: readonly OrchestrationV2TurnItem[],
+  outcome: TaskOutcome | null,
+  completedAt: DateTime.Utc,
+  scope: { readonly cwd: string | undefined; readonly nodes: ReadonlySet<string> },
+): Assessment {
+  const lines =
+    criteria
+      ?.split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean) ?? [];
+  const approved = new Set(
+    lines
+      .map((line) => /^Command: (.+)$/.exec(line)?.[1])
+      .filter((line): line is string => !!line)
+      .map(commandKey),
+  );
+  const commands = new Map<
+    string,
+    Extract<OrchestrationV2TurnItem, { type: "command_execution" }>
+  >();
+  let lastEdit = -1;
+  let lastEditEnd = -Infinity;
+  for (const item of items) {
+    if (item.threadId !== threadId || item.runId !== runId) continue;
+    // A shell command or an opaque tool can mutate files without a file_change event.
+    if (
+      item.type === "file_change" ||
+      item.type === "dynamic_tool" ||
+      (item.type === "command_execution" && !approved.has(commandKey(item.input)))
+    ) {
+      lastEdit = Math.max(lastEdit, item.ordinal);
+      lastEditEnd =
+        item.completedAt == null
+          ? Infinity
+          : Math.max(lastEditEnd, DateTime.toEpochMillis(item.completedAt));
+    }
+    if (item.type !== "command_execution" || item.nodeId == null || !scope.nodes.has(item.nodeId))
+      continue;
+    const key = commandKey(item.input);
+    if ((commands.get(key)?.ordinal ?? -1) < item.ordinal) commands.set(key, item);
+  }
+  // An absent legacy brief or an oversized checklist must never pass vacuously.
+  const used = new Set<string>();
+  const checks = (lines.length > 0 && lines.length <= 16 ? lines : [""]).map((line) => {
+    const command = /^Command: (.+)$/.exec(line)?.[1]?.trim();
+    if (!command) return { status: "manual" as const };
+    const key = commandKey(command);
+    if (used.has(key)) return { status: "manual" as const };
+    used.add(key);
+    const item = commands.get(key);
+    if (
+      !item ||
+      item.ordinal <= lastEdit ||
+      (lastEdit >= 0 &&
+        (item.startedAt == null || DateTime.toEpochMillis(item.startedAt) < lastEditEnd))
+    )
+      return { status: "missing" as const };
+    const ordinal = item.ordinal;
+    if (!scope.cwd || item.commandCwd !== scope.cwd || item.toolNonExecutionKind !== undefined)
+      return { status: "manual" as const, ordinal };
+    if (
+      item.status === "failed" ||
+      item.outputIndicatesFailure ||
+      (item.output !== undefined &&
+        item.output
+          .slice(-32768)
+          .split(/\r?\n/)
+          .some((line) => failedSummary.test(line.trim()))) ||
+      (item.exitCode !== undefined && item.exitCode !== 0)
+    )
+      return { status: "failed" as const, ordinal };
+    // completionWake describes provider capability even for ordinary foreground calls.
+    if (
+      item.status !== "completed" ||
+      item.monitor ||
+      item.completedAt == null ||
+      DateTime.toEpochMillis(item.completedAt) > DateTime.toEpochMillis(completedAt)
+    )
+      return { status: "missing" as const, ordinal };
+    if (item.exitCode === undefined && item.providerSucceeded !== true)
+      return { status: "manual" as const, ordinal };
+    return { status: "passed" as const, ordinal };
+  });
+  return {
+    runId,
+    claim: outcome,
+    checks,
+    verified: outcome === "completed" && checks.every((check) => check.status === "passed"),
+  };
+}
+
+// A proposal for the next conversation, never a queue of commands to replay.
+export function taskReview(assessment: Assessment) {
+  const steps = {
+    manual: "human-review",
+    missing: "collect-evidence",
+    failed: "repair-and-recheck",
+  } as const;
+  const unresolved = assessment.checks.flatMap((check, index) =>
+    check.status === "passed" ? [] : [{ criterion: index + 1, next: steps[check.status] }],
+  );
+  return { ...assessment, unresolved };
 }
 
 export function launchPreviewsMatch(a: D4AgentLaunchPreview, b: D4AgentLaunchPreview): boolean {

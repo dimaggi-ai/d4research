@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
 import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
-import { appendNiaSystemNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import { withoutHeartbeatTrace } from "@d4research/client-runtime/d4-agent-timeline";
 import { useThreadRouteRef } from "../../hooks/useThreadRouteTarget";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -38,7 +38,8 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 import { useEnvironment, useEnvironments } from "../../state/environments";
-import { useProject, useThreadShell } from "../../state/entities";
+import { useLiveRefresh } from "../../hooks/useLiveRefresh";
+import { useProject, useThreadShell, useQuietThreadShell } from "../../state/entities";
 import { formatModelSelectionLabel } from "@d4research/client-runtime/state/provider-instance-display";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -95,21 +96,28 @@ export function D4AgentEntry({
 }) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const environment = useEnvironment(environmentId);
-  const state = useD4AgentState(environmentId, config?.settings.d4Agent.enabled === true);
+  const enabled = config?.settings.d4Agent.enabled === true;
+  const identity = useEnvironmentQuery(
+    enabled ? serverEnvironment.d4AgentIdentity({ environmentId, input: {} }) : null,
+  );
+  useLiveRefresh(identity.refresh, {
+    enabled,
+    key: `d4-agent-identity:${environmentId}`,
+    intervalMs: 15_000,
+  });
   const ensure = useAtomCommand(serverEnvironment.ensureD4AgentThread);
   const allowed = useAtomValue(serverEnvironment.ensureD4AgentThread.permissionAtom(environmentId));
   const navigate = useNavigate();
   const route = useThreadRouteRef();
-  const threadId = state.data?.threadId;
+  const threadId = identity.data?.threadId;
+  const routeShell = useQuietThreadShell(route);
   const selected =
     !!threadId &&
     route?.environmentId === environmentId &&
-    (route.threadId === threadId || state.data?.chatThreadIds?.includes(route.threadId) === true);
+    (route.threadId === threadId || routeShell?.projectId === identity.data?.projectId);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const agentShell = useThreadShell(
-    state.data?.threadId ? { environmentId, threadId: state.data.threadId } : null,
-  );
+  const agentShell = useThreadShell(threadId ? { environmentId, threadId } : null);
   const visited = Date.parse(agentShell?.lastVisitedAt ?? "") || 0;
   const detail = useEnvironmentThread(
     environmentId,
@@ -118,20 +126,14 @@ export function D4AgentEntry({
   const unread = !!(
     threadId &&
     agentShell &&
-    state.data &&
     !(route?.environmentId === environmentId && route.threadId === threadId) &&
-    appendNiaSystemNotices(
-      Option.getOrNull(detail.data)?.visibleTurnItems ?? [],
-      state.data.transcript ?? [],
-      environmentId,
-      threadId,
-      state.data.brainContext,
-    ).some(
-      ({ item }) =>
-        ((item.type === "assistant_message" && !item.streaming && item.text.trim().length > 0) ||
-          (item.type === "notification" && item.source.kind === "system")) &&
-        DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
-    )
+    ((identity.data?.latestNoticeAt && Date.parse(identity.data.latestNoticeAt) > visited) ||
+      withoutHeartbeatTrace(Option.getOrNull(detail.data)?.visibleTurnItems ?? []).some(
+        ({ item }) =>
+          ((item.type === "assistant_message" && !item.streaming && item.text.trim().length > 0) ||
+            (item.type === "notification" && item.source.kind === "system")) &&
+          DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
+      ))
   );
   // Environment settings are authoritative. Do not advertise Nia while that environment's
   // configuration is unavailable, because a disconnected machine may have Nia disabled.
@@ -160,15 +162,15 @@ export function D4AgentEntry({
           !config ||
           opening ||
           (config.settings.d4Agent.enabled === true &&
-            (allowed ? environment?.connection.phase !== "connected" : !state.data?.threadId))
+            (allowed ? environment?.connection.phase !== "connected" : !identity.data?.threadId))
         }
         onClick={async () => {
           if (!config) return;
-          if (state.data?.threadId && !allowed) {
-            await waitForAgentThread(environmentId, state.data.threadId);
+          if (identity.data?.threadId && !allowed) {
+            await waitForAgentThread(environmentId, identity.data.threadId);
             await navigate({
               to: "/$environmentId/$threadId",
-              params: { environmentId, threadId: state.data.threadId },
+              params: { environmentId, threadId: identity.data.threadId },
             });
             return;
           }
@@ -268,7 +270,7 @@ function D4AgentPanelContent({
   const pendingActions = state.actionLog.filter((record) => record.status === "pending").length;
   const updates = niaTrackingNotices(state).slice(0, 20);
   const details = (
-    <div className="relative flex min-w-0 flex-wrap items-center gap-3 py-2 text-xs">
+    <div className="relative flex min-w-0 flex-wrap items-center gap-3 py-2 text-xs empty:hidden">
       {(state.reminders ?? []).length > 0 ? (
         <details name={disclosureGroup}>
           <summary className="cursor-pointer rounded-full border border-border/60 bg-background px-2.5 py-1 text-muted-foreground shadow-sm hover:border-border hover:text-foreground">

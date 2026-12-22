@@ -3,6 +3,7 @@ import {
   D4AgentError,
   type D4BrainContext,
   type ProjectId,
+  type RunId,
   type ThreadId,
 } from "@d4research/contracts";
 import * as Clock from "effect/Clock";
@@ -18,6 +19,7 @@ export interface AgentStartedThread {
   readonly projectId: ProjectId;
   readonly context: D4BrainContext;
   readonly actionId: string;
+  readonly verifiedRunId?: RunId;
   readonly pipelineId?: string;
   readonly pipelineHash?: string;
   readonly scopeHash?: string;
@@ -63,6 +65,7 @@ const make = Effect.gen(function* () {
     if (
       shell === null ||
       shell.projectId !== record.projectId ||
+      (record.verifiedRunId !== undefined && record.verifiedRunId !== shell.latestRunId) ||
       shell.createdBy !== "agent" ||
       shell.deletedAt !== null ||
       shell.archivedAt !== null ||

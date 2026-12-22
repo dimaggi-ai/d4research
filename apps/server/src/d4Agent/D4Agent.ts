@@ -8,6 +8,7 @@ import { buildBriefing, type D4Briefing } from "./briefing.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as OverviewInbox from "./OverviewInbox.ts";
 import * as IdleNotices from "./IdleNotices.ts";
+import * as ThreadContinuation from "./ThreadContinuation.ts";
 import * as ApplicationEvents from "../persistence/OrchestrationEventStore.ts";
 import * as SessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as Pipelines from "./D4AgentPipelines.ts";
@@ -52,6 +53,7 @@ import {
   ThreadId,
   type D4AgentIdentity,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2ThreadShell,
   type D4AgentGetActionInput,
   type D4AgentActionSummary,
   type D4AgentSystemHealthState,
@@ -86,7 +88,9 @@ import * as Fiber from "effect/Fiber";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as D4AgentAccess from "./D4AgentAccess.ts";
+import { pendingPipelineResume } from "@d4research/shared/pipelineRunResume";
 import { resumePipelineRun } from "../orchestration-v2/PipelineRunResume.ts";
+import * as AskedActions from "./AskedActions.ts";
 import { classifyHostReadOnly } from "./hostReadOnly.ts";
 import { OsReleasePath, parseOsRelease, type HostFacts } from "./hostFacts.ts";
 import * as NodeOS from "node:os";
@@ -95,6 +99,7 @@ import * as SystemProbe from "./SystemProbe.ts";
 import * as ToolGuard from "./ToolGuardGate.ts";
 import * as Planner from "./TaskPlanner.ts";
 import * as ScopeReview from "./ScopeReviewer.ts";
+import * as DecisionService from "../decision/DecisionService.ts";
 import { planProblem } from "./TaskPlanner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { readSkillsInventory } from "../skillsInventory.ts";
@@ -119,11 +124,13 @@ import {
 } from "./policy.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import {
+  assessTask,
   composeStartPrompt,
   launchPreviewsMatch,
   parseTaskOutcome,
   startActionProblem,
   startTaskMode,
+  taskReview,
 } from "./taskLaunch.ts";
 
 export class D4Agent extends Context.Service<
@@ -267,6 +274,7 @@ export interface D4AgentThreadTail {
     readonly completedAt: string | null;
     // The last non-user message of that run: the server-posted refusal or the final answer.
     readonly outcome: string | null;
+    readonly verification?: ReturnType<typeof taskReview>;
   } | null;
   readonly messages: ReadonlyArray<{
     readonly role: string;
@@ -326,6 +334,11 @@ const failureText = (error: D4AgentError) =>
 const AGENT_TITLE = "Nia";
 const LEGACY_AGENT_TITLE = "d4 Agent";
 const command = (id: string) => CommandId.make(`d4-agent:${id}`);
+const taskIsIdle = (shell: OrchestrationV2ThreadShell) =>
+  shell.latestRunId != null &&
+  shell.activeRunId === null &&
+  shell.pendingRuntimeRequest === null &&
+  (shell.pendingBackgroundTasks?.length ?? 0) === 0;
 const actionTarget = (action: D4AgentAction): string =>
   action.type === "switch-context"
     ? (action.threadId ?? action.projectId ?? "")
@@ -358,8 +371,8 @@ export const requiresActionApproval = (
   action: D4AgentAction,
 ) =>
   mode === "ask" ||
-  // Critical actions start, steer or stop work, or run on the host. The user approves each one,
-  // whatever Tool Guard says; a verdict can only add a hold.
+  // Critical actions start, steer or stop work, or run on the host. The user approves each one
+  // on its card, or in Act mode by asking for it (AskedActions.ts).
   action.type === "switch-context" ||
   action.type === "send" ||
   action.type === "start" ||
@@ -546,6 +559,7 @@ export const layer = Layer.effect(
       () => Planner.jevPlanner,
     );
     const scopeReviewer = yield* Effect.serviceOption(ScopeReview.ScopeReviewer);
+    const decisions = yield* Effect.serviceOption(DecisionService.DecisionService);
     const lock = yield* Semaphore.make(1);
     const healthLock = yield* Semaphore.make(1);
     const usageLock = yield* Semaphore.make(1);
@@ -1497,6 +1511,15 @@ export const layer = Layer.effect(
           (item.status !== "snoozed" || (item.snoozedUntil !== null && item.snoozedUntil <= now)) &&
           (item.expiresAt === undefined || Date.parse(item.expiresAt) > now),
       );
+      const pendingVerification = new Map(
+        (state.agentThreads ?? []).flatMap((entry) =>
+          entry.context === state.brainContext &&
+          entry.assessment &&
+          (!entry.assessment.verified || entry.assessment.settlementRejected)
+            ? [[entry.threadId, entry.assessment.runId] as const]
+            : [],
+        ),
+      );
       return buildBriefing({
         now,
         boundContext: state.brainContext,
@@ -1504,6 +1527,7 @@ export const layer = Layer.effect(
         threads: visible.map((thread) => ({
           threadId: String(thread.id),
           title: thread.title,
+          verificationPending: pendingVerification.get(thread.id) === thread.latestRunId,
           status: thread.status,
           projectId: String(thread.projectId),
           context: config.projectContexts[thread.projectId] ?? "Global",
@@ -2003,6 +2027,8 @@ export const layer = Layer.effect(
         ),
       };
     });
+    let waitingCandidates: readonly OverviewThreads.IdleRun[] = [];
+    const judgedRuns: ThreadContinuation.JudgedRuns = new Map();
     const getState = Effect.fn("D4Agent.getState")(function* () {
       yield* captureDisplay();
       const state = yield* store.get;
@@ -2019,7 +2045,10 @@ export const layer = Layer.effect(
       const transcript = (state.transcript ?? [])
         // List posts stored by an older build stay out of the chat even before the next capture.
         .filter(
-          (entry) => entry.context === state.brainContext && !entry.id.startsWith("d4-overview:"),
+          (entry) =>
+            entry.context === state.brainContext &&
+            !entry.id.startsWith("d4-overview:") &&
+            !(entry.role === "system" && entry.id.startsWith("forgotten:")),
         )
         .map((entry) => ({
           ...entry,
@@ -2058,6 +2087,14 @@ export const layer = Layer.effect(
           }),
         ),
         transcript,
+        waitingThreads:
+          config.enabled && available && state.brainContext === "Global"
+            ? yield* IdleNotices.waitingThreads(
+                waitingCandidates,
+                threads,
+                yield* Clock.currentTimeMillis,
+              )
+            : [],
         chatThreadIds: state.chatThreadIds ?? [],
         brainContext: state.brainContext,
         contextChangedAt: state.contextChangedAt,
@@ -2335,6 +2372,17 @@ export const layer = Layer.effect(
         !projectActionInScope(state.brainContext, config, target.projectId)
       )
         return yield* new D4AgentError({ reason: "action-unavailable" });
+      if (action.type === "resume") {
+        const records = yield* threads
+          .getThreadRecords(action.threadId, ["runs", "messages"])
+          .pipe(Effect.mapError(threadError));
+        if (pendingPipelineResume({ runs: records.runs, messages: records.messages }) === null)
+          return yield* new D4AgentError({
+            reason: "action-unavailable",
+            detail:
+              'This thread has no resumable pipeline run. Use d4_agent_action with action.type "send" to continue an ordinary thread.',
+          });
+      }
       if (action.type === "answer") {
         const request = yield* projections
           .getRuntimeRequest(action.threadId, action.requestId)
@@ -2526,7 +2574,18 @@ export const layer = Layer.effect(
                 projectId: action.projectId,
                 context: state.brainContext,
                 actionId: record.id,
-                ...(action.type === "start" ? { mode: startTaskMode(action) } : {}),
+                ...(action.type === "start"
+                  ? {
+                      mode: startTaskMode(action),
+                      ...(record.launch?.workspace === "root"
+                        ? { verificationCwd: record.launch.workspaceRoot }
+                        : {}),
+                      criteria:
+                        (startTaskMode(action) === "loop"
+                          ? action.completionCriteria
+                          : action.doneWhen) ?? "",
+                    }
+                  : {}),
                 reportedAt: null,
                 archivedAt: null,
                 undoDisabled: false,
@@ -2576,7 +2635,7 @@ export const layer = Layer.effect(
               );
         if (workspace.type !== "root" && Option.isSome(threadLaunch)) {
           yield* register;
-          yield* threadLaunch.value
+          const launched = yield* threadLaunch.value
             .launch({
               commandId: command(`action-create:${record.id}`),
               threadId: targetId,
@@ -2595,6 +2654,14 @@ export const layer = Layer.effect(
               creationSource: "server",
             })
             .pipe(Effect.mapError(threadError), revoke);
+          const verificationCwd = launched.projection?.thread?.worktreePath;
+          if (action.type === "start" && verificationCwd)
+            yield* store.update((value) => ({
+              ...value,
+              agentThreads: (value.agentThreads ?? []).map((entry) =>
+                entry.threadId === targetId ? { ...entry, verificationCwd } : entry,
+              ),
+            }));
           return;
         }
         yield* threads
@@ -3310,25 +3377,73 @@ export const layer = Layer.effect(
             }));
             return yield* new D4AgentError({ reason: "guard-denied" });
           }
-          const held =
+          const at = yield* Clock.currentTimeMillis;
+          const own =
+            state.threadId === null
+              ? null
+              : yield* threads.getThreadShell(state.threadId).pipe(Effect.mapError(threadError));
+          const needsApproval =
             // Research Nia proposes on its own stays a card until the user clicks it.
             (background &&
               (action.type === "research" ||
                 action.type === "pipeline" ||
                 action.type === "resume")) ||
-            requiresActionApproval(config.permissionMode, action) ||
+            requiresActionApproval(config.permissionMode, action);
+          let automaticBudget: { scope: string; target: string; at: number } | undefined;
+          if (
+            needsApproval &&
+            !background &&
+            config.permissionMode === "act" &&
+            own?.activeRunId != null &&
+            (guard?.decision === "allowed" || guard?.decision === "flagged") &&
+            AskedActions.runsWhenAsked(action, guard)
+          ) {
+            const reservation = {
+              scope: `${own.activeRunId}:asked`,
+              target: `${action.type}:${actionTarget(action)}`,
+              at,
+            };
+            const spent = state.automaticActions.filter(
+              (entry) => entry.scope === reservation.scope,
+            );
+            const request = yield* currentUserText;
+            if (
+              request !== undefined &&
+              spent.length < AskedActions.ASKED_ACTION_LIMIT &&
+              // Several new tasks can share one project; anything else runs once per request.
+              (["start", "research", "pipeline", "schedule"].includes(action.type) ||
+                !spent.some((entry) => entry.target === reservation.target))
+            ) {
+              const { messages } = yield* threads
+                .getThreadRecords(own.id, ["messages"], {
+                  messageRoles: ["assistant"],
+                  recentMessageLimit: 20,
+                })
+                .pipe(Effect.mapError(threadError));
+              const asked = yield* AskedActions.askedByUser(decisions, {
+                request,
+                before:
+                  messages.findLast(
+                    (message) => message.runId !== own.activeRunId && message.text.trim() !== "",
+                  )?.text ?? "",
+                action,
+                threadTitle:
+                  "threadId" in action && action.threadId !== undefined
+                    ? (yield* threads
+                        .getThreadShell(action.threadId)
+                        .pipe(Effect.mapError(threadError)))?.title
+                    : undefined,
+              });
+              if (asked) automaticBudget = reservation;
+            }
+          }
+          const held =
+            (needsApproval && automaticBudget === undefined) ||
             (guard !== undefined &&
               (config.permissionMode !== "act" ||
                 guard.decision === "escalated" ||
                 guard.decision === "unavailable"));
-          const automatic = !held;
-          const at = yield* Clock.currentTimeMillis;
-          let automaticBudget: { scope: string; target: string; at: number } | undefined;
-          if (automatic) {
-            const own =
-              state.threadId === null
-                ? null
-                : yield* threads.getThreadShell(state.threadId).pipe(Effect.mapError(threadError));
+          if (!held && automaticBudget === undefined) {
             const scope =
               own?.activeRunId == null
                 ? undefined
@@ -3835,6 +3950,20 @@ export const layer = Layer.effect(
           continue;
         }
         if (!Overview.overviewDue(config, [], now, 0, false)) return;
+        if (pending.runId !== undefined) {
+          const latest = yield* threads
+            .getThreadShell(pending.threadId)
+            .pipe(Effect.mapError(threadError));
+          if (
+            !latest ||
+            latest.deletedAt !== null ||
+            latest.latestRunId !== pending.runId ||
+            !taskIsIdle(latest)
+          ) {
+            yield* drop;
+            continue;
+          }
+        }
         const data = yield* encodeDigest({
           threadId: pending.threadId,
           title: pending.title,
@@ -4044,48 +4173,149 @@ export const layer = Layer.effect(
             archiveCursors.delete(entry.threadId);
             continue;
           }
-          const isSettled =
-            shell.latestRunId != null &&
-            shell.activeRunId === null &&
-            shell.pendingRuntimeRequest === null &&
-            (shell.pendingBackgroundTasks?.length ?? 0) === 0;
+          const isSettled = taskIsIdle(shell);
           if (isSettled !== (entry.settledAt != null)) settled.set(entry.threadId, isSettled);
-          const cursor = `${DateTime.formatIso(shell.updatedAt)}:${shell.latestRunId}:${shell.activeRunId}`;
+          if (
+            entry.mode !== undefined &&
+            (shell.projectId !== entry.projectId ||
+              (entry.scopeHash !== undefined &&
+                entry.scopeHash !== taskScopeHash(entry.context, config, entry.projectId)))
+          )
+            continue;
+          const cursor = `${DateTime.formatIso(shell.updatedAt)}:${shell.latestRunId}:${shell.activeRunId}:${isSettled}`;
           let reportedAt = entry.reportedAt;
+          let assessment = entry.assessment;
           if (!entry.undoDisabled && taskCursors.get(entry.threadId) !== cursor) {
             if (
-              shell?.latestRunId != null &&
-              shell.activeRunId === null &&
-              shell.pendingRuntimeRequest === null &&
-              (entry.reportedAt === null ||
-                DateTime.toEpochMillis(shell.updatedAt) > Date.parse(entry.reportedAt))
+              isSettled &&
+              (assessment
+                ? assessment.runId !== shell.latestRunId
+                : entry.reportedAt === null ||
+                  DateTime.toEpochMillis(shell.updatedAt) > Date.parse(entry.reportedAt))
             ) {
-              const { projection } = yield* projections
-                .getThreadSnapshotWindow(entry.threadId, { rowLimit: 40, userTurnLimit: 10 })
-                .pipe(Effect.mapError(threadError));
+              const projection =
+                entry.mode !== undefined && shell.latestRunId !== null
+                  ? yield* projections
+                      .getThreadRecords(entry.threadId, ["runs", "messages", "turnItems"], {
+                        runIds: [shell.latestRunId],
+                        messageRunIds: [shell.latestRunId],
+                        messageRoles: ["assistant"],
+                        turnItemRunId: shell.latestRunId,
+                        turnItemTypes: ["command_execution", "file_change", "dynamic_tool"],
+                      })
+                      .pipe(Effect.mapError(threadError))
+                  : yield* projections
+                      .getThreadSnapshotWindow(entry.threadId, { rowLimit: 40, userTurnLimit: 10 })
+                      .pipe(
+                        Effect.map(({ projection }) => projection),
+                        Effect.mapError(threadError),
+                      );
               const completedRun = projection.runs.find((run) => run.id === shell.latestRunId);
               if (
                 completedRun !== undefined &&
                 REPORTED_RUN_STATUSES.has(completedRun.status) &&
                 completedRun.completedAt !== null &&
-                (entry.reportedAt === null ||
+                (assessment !== undefined ||
+                  entry.reportedAt === null ||
                   DateTime.toEpochMillis(completedRun.completedAt) > Date.parse(entry.reportedAt))
               ) {
                 const at = DateTime.formatIso(yield* DateTime.now);
+                const nodes = new Set<string>();
+                if (entry.mode !== undefined && completedRun.rootNodeId != null) {
+                  nodes.add(completedRun.rootNodeId);
+                  const nodeIds = [
+                    ...new Set(
+                      [...projection.turnItems, ...projection.messages].flatMap((item) =>
+                        item.nodeId == null || nodes.has(item.nodeId) ? [] : [item.nodeId],
+                      ),
+                    ),
+                  ];
+                  const records = yield* projections
+                    .getThreadRecords(entry.threadId, ["nodes"], { nodeIds })
+                    .pipe(Effect.mapError(threadError));
+                  for (const node of records.nodes)
+                    if (
+                      node.runId === completedRun.id &&
+                      node.rootNodeId === completedRun.rootNodeId
+                    )
+                      nodes.add(node.id);
+                }
                 const result = (
                   projection.messages.findLast(
-                    (message) => message.role === "assistant" && message.runId === completedRun.id,
+                    (message) =>
+                      message.role === "assistant" &&
+                      message.runId === completedRun.id &&
+                      (entry.mode === undefined ||
+                        (message.nodeId != null && nodes.has(message.nodeId))),
                   )?.text ?? ""
                 ).trim();
                 const excerpt =
                   result.length > TASK_RESULT_EXCERPT
                     ? `${result.slice(0, TASK_RESULT_EXCERPT).trimEnd()}…`
                     : result;
-                // The worker's own verdict decides the label; a finished run alone is not success,
-                // and a stopped run is labeled by how it ended whatever its last message says.
                 const runEnded = completedRun.status === "completed";
-                const outcome = runEnded ? parseTaskOutcome(result) : null;
-                const settleSingleTask = entry.mode === "single" && outcome === "completed";
+                const claim = runEnded ? parseTaskOutcome(result) : null;
+                assessment =
+                  entry.mode === undefined
+                    ? undefined
+                    : assessTask(
+                        entry.criteria,
+                        entry.threadId,
+                        completedRun.id,
+                        projection.turnItems,
+                        claim,
+                        completedRun.completedAt,
+                        {
+                          nodes,
+                          cwd:
+                            shell.worktreePath && shell.worktreePath !== entry.verificationCwd
+                              ? undefined
+                              : entry.verificationCwd,
+                        },
+                      );
+                let outcome =
+                  claim === "completed" && assessment?.verified === false
+                    ? assessment.checks.some((check) => check.status === "failed")
+                      ? "failed"
+                      : "needs-input"
+                    : claim;
+                let settleSingleTask = entry.mode === "single" && assessment?.verified === true;
+                if (settleSingleTask) {
+                  const latest = yield* threads
+                    .getThreadShell(entry.threadId)
+                    .pipe(Effect.mapError(threadError));
+                  if (
+                    !latest ||
+                    latest.projectId !== entry.projectId ||
+                    latest.latestRunId !== completedRun.id ||
+                    !taskIsIdle(latest) ||
+                    latest.deletedAt !== null ||
+                    latest.archivedAt !== null
+                  )
+                    continue;
+                  // Retry only this idempotent lifecycle command if persistence is interrupted.
+                  const settlement = yield* threads
+                    .settleThread({
+                      commandId: command(`task-settle:${entry.actionId}:${completedRun.id}`),
+                      expectedLatestRunId: completedRun.id,
+                      threadId: entry.threadId,
+                      byOwnAgent: false,
+                    })
+                    .pipe(Effect.result);
+                  if (settlement._tag === "Failure") {
+                    yield* Effect.logWarning("Nia could not settle a verified task", {
+                      threadId: entry.threadId,
+                    });
+                    if (
+                      settlement.failure._tag !== "OrchestratorCommandPreviouslyRejectedError" ||
+                      !assessment
+                    )
+                      continue;
+                    assessment = { ...assessment, settlementRejected: true };
+                    settleSingleTask = false;
+                    outcome = "needs-input";
+                  }
+                }
                 const headline = `${
                   !runEnded
                     ? completedRun.status === "failed"
@@ -4101,7 +4331,14 @@ export const layer = Layer.effect(
                             ? "Needs input"
                             : "Finished without a reported outcome"
                 }${settleSingleTask ? " and settled" : ""}: ${shell.title}.`;
-                const text = excerpt === "" ? headline : `${headline}\n${excerpt}`;
+                const checks = assessment?.checks
+                  .map(
+                    (check, i) =>
+                      `[${i + 1}] ${check.status}${check.ordinal === undefined ? "" : ` (#${check.ordinal})`}`,
+                  )
+                  .join(" · ");
+                const text = [headline, checks, excerpt].filter(Boolean).join("\n");
+                const recorded = assessment;
                 const reportLine = {
                   id: `report:${entry.actionId}:${completedRun.id}`,
                   role: "system" as const,
@@ -4116,19 +4353,27 @@ export const layer = Layer.effect(
                   ...value,
                   transcript: [...(value.transcript ?? []), reportLine].slice(-200),
                   agentThreads: (value.agentThreads ?? []).map((record) =>
-                    record.threadId === entry.threadId ? { ...record, reportedAt: at } : record,
+                    record.threadId === entry.threadId
+                      ? { ...record, reportedAt: at, ...(recorded && { assessment: recorded }) }
+                      : record,
                   ),
                   // Nia judges the result on the next tick: report it or suggest repeating it. A
                   // stopped run is the user's or the runtime's call, so it gets no suggestion.
                   taskFollowups:
-                    result === "" || !runEnded
-                      ? (value.taskFollowups ?? [])
+                    result === "" ||
+                    !runEnded ||
+                    recorded?.verified === false ||
+                    recorded?.settlementRejected
+                      ? (value.taskFollowups ?? []).filter(
+                          (pending) => pending.threadId !== entry.threadId,
+                        )
                       : [
                           ...(value.taskFollowups ?? []).filter(
-                            (pending) => pending.id !== `${entry.actionId}:${completedRun.id}`,
+                            (pending) => pending.threadId !== entry.threadId,
                           ),
                           {
                             id: `${entry.actionId}:${completedRun.id}`,
+                            runId: completedRun.id,
                             context: entry.context,
                             scopeHash: contextScopeHash(entry.context, config),
                             threadId: entry.threadId,
@@ -4139,27 +4384,17 @@ export const layer = Layer.effect(
                 }));
                 yield* postNotices([reportLine]);
                 reportedAt = at;
-                if (settleSingleTask)
-                  // Settling only moves the thread out of Working; history and reopening stay.
-                  yield* threads
-                    .settleThread({
-                      commandId: command(`task-settle:${entry.actionId}:${completedRun.id}`),
-                      threadId: entry.threadId,
-                      byOwnAgent: false,
-                    })
-                    .pipe(
-                      Effect.catchCause((cause) =>
-                        Effect.logWarning("Nia could not settle a completed single task", {
-                          threadId: entry.threadId,
-                          cause,
-                        }),
-                      ),
-                    );
               }
             }
           }
           taskCursors.set(entry.threadId, cursor);
           const archiveDue =
+            (entry.mode === undefined ||
+              (entry.mode === "single" &&
+                isSettled &&
+                assessment?.verified &&
+                !assessment.settlementRejected &&
+                assessment.runId === shell.latestRunId)) &&
             reportedAt !== null &&
             config.agentThreadArchiveHours !== null &&
             (yield* Clock.currentTimeMillis) >=
@@ -4171,7 +4406,10 @@ export const layer = Layer.effect(
             archiveCursors.get(entry.threadId) !== archiveCursor
           ) {
             const archived = yield* lifecycle
-              .archive({ ...entry, reportedAt }, config.agentThreadArchiveHours)
+              .archive(
+                { ...entry, reportedAt, ...(assessment && { verifiedRunId: assessment.runId }) },
+                config.agentThreadArchiveHours,
+              )
               .pipe(Effect.result);
             if (archived._tag === "Failure") continue;
             archiveCursors.set(entry.threadId, archiveCursor);
@@ -4198,8 +4436,8 @@ export const layer = Layer.effect(
                       ? {
                           ...line,
                           text: line.text.replace(
-                            `Completed: ${shell.title}.`,
-                            `Completed and archived: ${shell.title}.`,
+                            /^Completed(?: and settled)?: /,
+                            "Completed and archived: ",
                           ),
                         }
                       : line,
@@ -4212,7 +4450,12 @@ export const layer = Layer.effect(
                 ...value.actions,
                 {
                   id: `archive:${entry.actionId}`,
-                  result: { ...entry, archivedAt: at },
+                  result: {
+                    ...entry,
+                    reportedAt,
+                    ...(assessment && { assessment }),
+                    archivedAt: at,
+                  },
                   context: entry.context,
                   sessionId: null,
                   action: { type: "auto-archive" as const, threadId: entry.threadId },
@@ -4252,12 +4495,21 @@ export const layer = Layer.effect(
         const noticeNow = yield* Clock.currentTimeMillis;
         if (idleNoticesAt === undefined || noticeNow - idleNoticesAt >= IDLE_NOTICE_INTERVAL_MS) {
           idleNoticesAt = noticeNow;
-          yield* postNotices(
-            yield* IdleNotices.reportForgottenThreads(
-              { store, threads, overviewThreads, excluded: forgottenExcluded },
-              noticeNow,
-            ),
+          const forgotten = yield* IdleNotices.scanWaitingThreads(
+            { store, threads, overviewThreads, excluded: forgottenExcluded },
+            noticeNow,
           );
+          const needsUser = yield* ThreadContinuation.continueThreads(
+            { store, threads, overviewThreads, decisions, judged: judgedRuns },
+            config,
+            noticeNow,
+          );
+          waitingCandidates = [
+            ...forgotten,
+            ...needsUser.filter(
+              (run) => !forgotten.some((entry) => entry.threadId === run.threadId),
+            ),
+          ];
           yield* postNotices(
             yield* IdleNotices.announceInbox({ store, overviewInbox }, config, noticeNow),
           );
@@ -4629,13 +4881,24 @@ export const layer = Layer.effect(
       ),
       getIdentity: Effect.fn("D4Agent.getIdentity")(() =>
         store.get.pipe(
-          Effect.map((state) =>
-            state.identityReady && state.threadId !== null && state.projectId !== null
-              ? { threadId: state.threadId, projectId: state.projectId }
-              : state.projectId !== null && state.chatThreadIds?.at(-1)
-                ? { threadId: state.chatThreadIds.at(-1)!, projectId: state.projectId }
-                : null,
-          ),
+          Effect.map((state) => {
+            const threadId =
+              state.identityReady && state.threadId !== null
+                ? state.threadId
+                : state.chatThreadIds?.at(-1);
+            if (!threadId || state.projectId === null) return null;
+            const latestNoticeAt = state.transcript?.findLast(
+              (entry) =>
+                entry.role === "system" &&
+                entry.context === state.brainContext &&
+                /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
+            )?.createdAt;
+            return {
+              threadId,
+              projectId: state.projectId,
+              ...(latestNoticeAt ? { latestNoticeAt } : {}),
+            };
+          }),
         ),
       ),
       getAction: Effect.fn("D4Agent.getAction")(({ actionId }) =>
@@ -4742,6 +5005,15 @@ export const layer = Layer.effect(
               .pipe(Effect.mapError(threadError));
             const runs = [...snapshot.projection.runs].sort((a, b) => a.ordinal - b.ordinal);
             const latest = runs.at(-1);
+            const assessment = state.agentThreads?.find(
+              (entry) =>
+                entry.threadId === threadId &&
+                entry.context === state.brainContext &&
+                entry.projectId === thread.projectId &&
+                !entry.undoDisabled &&
+                (!entry.scopeHash ||
+                  entry.scopeHash === taskScopeHash(entry.context, config, entry.projectId)),
+            )?.assessment;
             const ordinals = new Map(runs.map((run) => [run.id, run.ordinal]));
             const messages = snapshot.projection.messages;
             const latestFailure = snapshot.projection.turnItems.findLast(
@@ -4760,6 +5032,12 @@ export const layer = Layer.effect(
                   ? null
                   : {
                       ordinal: latest.ordinal,
+                      ...(assessment &&
+                      assessment.runId === latest.id &&
+                      thread.latestRunId === latest.id &&
+                      taskIsIdle(thread)
+                        ? { verification: taskReview(assessment) }
+                        : {}),
                       status: latest.status,
                       requestedAt: isoOrNull(latest.requestedAt),
                       startedAt: isoOrNull(latest.startedAt),

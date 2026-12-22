@@ -1,0 +1,24 @@
+policy_id: t3research-outward-tools-shadow
+name: T3Research outward tools (audit only)
+version: 1
+status: approved
+mode: shadow
+
+# Tools other than the shell that send, publish or merge something. The call holds no command the
+# decision model could read, so each one asks the user.
+rules:
+  - rule_id: review-outward-tool
+    rule_type: regex
+    conditions:
+      and:
+        - field: tool_name
+          operator: regex
+          value: "(?i)^mcp__"
+        - field: tool_name
+          operator: regex
+          value: "(?i)__(send_(message|email|mail|draft)|reply(_all|_to_(email|message))?|forward(_(email|message))?|(post|schedule)_message|slack_send_message|pull_request_(create|merge|review|respond)|(create|merge|close)_pull_request|(create|submit)_(pull_request|pending_pull_request)_review|add_(issue|pull_request_review)_comment|add_comment_to_pending_review|comment_on_issue|(create|close|update|transfer)_issue|issue_write|set_issue_state|(create|delete|update)_(release|repository)|delete_(branch|file|database|project)|push_files|create_or_update_file|publish_release)$"
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. Sending a message or changing a pull request, issue, release or repository is a final step that other people see."

@@ -655,6 +655,15 @@ export const D4HostRoutinesState = Schema.Struct({
 export type D4HostRoutinesState = typeof D4HostRoutinesState.Type;
 
 export const D4AgentState = Schema.Struct({
+  waitingThreads: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        threadId: ThreadId,
+        title: Schema.String,
+        completedAt: IsoDateTime,
+      }),
+    ),
+  ),
   hostRoutines: Schema.optionalKey(D4HostRoutinesState),
   routines: Schema.optionalKey(Schema.Array(D4AgentRoutine)),
   transcript: Schema.optionalKey(Schema.Array(D4AgentTranscriptEntry)),
@@ -701,7 +710,12 @@ export const D4AgentEnsureThreadResult = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
 });
-export const D4AgentIdentity = Schema.NullOr(D4AgentEnsureThreadResult);
+export const D4AgentIdentity = Schema.NullOr(
+  Schema.Struct({
+    ...D4AgentEnsureThreadResult.fields,
+    latestNoticeAt: Schema.optionalKey(Schema.String),
+  }),
+);
 export type D4AgentIdentity = typeof D4AgentIdentity.Type;
 export const D4AgentSendInput = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(16000)),

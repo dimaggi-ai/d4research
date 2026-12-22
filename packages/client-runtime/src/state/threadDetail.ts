@@ -167,10 +167,14 @@ function sameApartFromStripped<T extends object>(
   previousStructure: object,
   next: T,
 ): boolean {
-  return (
-    Object.keys(previous).length === Object.keys(next).length &&
-    same(Object.assign({}, next, previousStructure), next)
-  );
+  if (Object.keys(previous).length !== Object.keys(next).length) return false;
+  // Most deltas reuse every field outside the streamed text and timestamps.
+  for (const key in previousStructure) {
+    if (Reflect.get(previousStructure, key) !== Reflect.get(next, key)) {
+      return same(Object.assign({}, next, previousStructure), next);
+    }
+  }
+  return true;
 }
 
 function sameTurnItemStructure(previous: TurnItem, next: TurnItem): boolean {
@@ -387,10 +391,13 @@ export function createEnvironmentThreadDetailAtoms<E>(
   // each streaming message reads its text through assistantMessageTextAtom.
   const timelineVisibleTurnItemsAtomFamily = Atom.family((key: string) => {
     let previous = EMPTY_VISIBLE_TURN_ITEMS;
+    let published = EMPTY_VISIBLE_TURN_ITEMS;
     return Atom.make((get) => {
       const next = get(visibleTurnItemsAtomFamily(key));
-      if (!sameApartFromStreamedAssistantText(previous, next)) previous = next;
-      return previous;
+      // Consecutive reducer snapshots carry the replacement index even when the published rows stay put.
+      if (!sameApartFromStreamedAssistantText(previous, next)) published = next;
+      previous = next;
+      return published;
     }).pipe(
       Atom.setIdleTTL(0),
       Atom.withLabel(`environment-thread-timeline-visible-turn-items:${key}`),
@@ -402,7 +409,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
     const thread = key.slice(0, separator);
     const itemId = key.slice(separator + 1);
     return Atom.make((get) => {
-      const item = get(visibleTurnItemsAtomFamily(thread)).find(
+      const item = get(visibleTurnItemsAtomFamily(thread)).findLast(
         (visibleItem) => visibleItem.item.id === itemId,
       )?.item;
       return item?.type === "assistant_message" ? item.text : null;

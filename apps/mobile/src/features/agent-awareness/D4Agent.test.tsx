@@ -68,6 +68,7 @@ const mocks = vi.hoisted(() => ({
   stateQuery: vi.fn(),
   detail: null as D4AgentActionRecord | null,
   identityMissing: false,
+  identityPending: false,
   routeShellMissing: false,
   lastVisitedAt: null as string | null,
   stateUnavailable: false,
@@ -266,7 +267,7 @@ vi.mock("../../state/query", () => ({
             ? mocks.state
             : null,
     refresh: mocks.refresh,
-    isPending: false,
+    isPending: atom === mocks.identityAtom && mocks.identityPending,
     error: null,
   }),
 }));
@@ -281,6 +282,10 @@ vi.mock("../../state/entities", async () => {
       link: { environmentId: EnvironmentId | null; threadId: ThreadId },
       messageEnvironmentId: EnvironmentId,
     ) => ({ environmentId: link.environmentId ?? messageEnvironmentId, threadId: link.threadId }),
+    useQuietThreadShell: () =>
+      mocks.routeShellMissing
+        ? null
+        : { projectId: mocks.state?.projectId, id: mocks.state?.threadId },
     useThreadShell: () =>
       mocks.routeShellMissing
         ? null
@@ -313,6 +318,7 @@ vi.mock("../../state/entities", async () => {
   };
 });
 vi.mock("./useD4AgentState", () => ({
+  useD4AgentIdentity: () => ({ data: mocks.state }),
   useD4AgentState: (_environmentId: EnvironmentId, enabled = true) => ({
     data: enabled && !mocks.statePending && !mocks.stateUnavailable ? mocks.state : null,
     refresh: mocks.refresh,
@@ -902,6 +908,7 @@ beforeEach(() => {
   mocks.stateQuery.mockClear();
   mocks.detail = null;
   mocks.identityMissing = false;
+  mocks.identityPending = false;
   mocks.routeShellMissing = false;
   mocks.lastVisitedAt = null;
   mocks.stateUnavailable = false;
@@ -1135,6 +1142,15 @@ it("keeps the previous Nia chat on screen while a new session thread is still em
   mocks.projection = threadProjection(threadId, []);
   await act(() => renderNiaRoute(threadId));
   expect(shownThread()).toBe(previous);
+  const disk = {
+    threadId: ThreadId.make("disk"),
+    title: "Disk",
+    completedAt: "2026-10-26T12:30:00.000Z",
+  };
+  mocks.state = { ...mocks.state!, waitingThreads: [disk] };
+  await act(() => renderNiaRoute(threadId));
+  expect(shownThread()).toBe(previous);
+  expect(container.textContent).toContain("Waiting on you");
   mocks.projection = threadProjection(threadId, [
     {
       ...itemBase("d4-overview-post:1"),
@@ -1297,6 +1313,25 @@ it("shows the rewrite without a review step and allows sending the original", as
     environmentId,
     input: { actionId: "rewrite", decision: "approve", sendOriginal: true },
   });
+});
+
+it("keeps the live waiting message inside the thread feed until the last thread clears", async () => {
+  const row = {
+    threadId: ThreadId.make("run:disk"),
+    title: "Fix Data Disk Errors",
+    completedAt: "2026-10-26T12:30:00.000Z",
+  };
+  mocks.state = { ...mocks.state!, waitingThreads: [row] };
+  await act(() => renderNiaRoute(threadId));
+  const message = container.querySelector("[data-item-id]");
+  expect(message?.textContent).toContain("Waiting on you");
+  expect(message?.textContent).toContain(
+    `[Fix Data Disk Errors](t3-thread://v2/${environmentId}/run:disk)`,
+  );
+  mocks.state = { ...mocks.state!, waitingThreads: [] };
+  await act(() => renderNiaRoute(threadId));
+  expect(container.textContent).not.toContain("Waiting on you");
+  expect(container.textContent).not.toContain(row.title);
 });
 
 it("sends an agent draft only on explicit submit and preserves the single-chat route", async () => {
@@ -1624,6 +1659,15 @@ it("restores an automatically archived thread only after Undo archive", async ()
       .click(),
   );
   expect(mocks.undo).toHaveBeenCalledWith({ environmentId, input: { actionId: "archived" } });
+});
+
+it("opens the existing Nia thread with read-only permissions and no full state", async () => {
+  mocks.allowed = false;
+  mocks.stateUnavailable = true;
+  await act(() => root.render(<D4AgentEntry environmentId={environmentId} />));
+  await act(async () => container.querySelector("button")!.click());
+  expect(mocks.navigate).toHaveBeenCalledWith(`/threads/${environmentId}/${threadId}`);
+  expect(mocks.resolve).not.toHaveBeenCalled();
 });
 
 it("waits for a connection before opening Nia with cached configuration", async () => {
@@ -2176,4 +2220,11 @@ it("asks before creating a thread and then links the thread it created", async (
   expect(mocks.navigate).toHaveBeenCalledWith(
     `/threads/${environmentId}/${encodeURIComponent("d4-action:start-1")}`,
   );
+});
+
+it("opens a listed ordinary thread before Nia identity resolves", async () => {
+  mocks.identityMissing = true;
+  mocks.identityPending = true;
+  await act(() => renderNiaRoute(ThreadId.make("ordinary")));
+  expect(container.textContent).toContain("Ordinary thread screen");
 });

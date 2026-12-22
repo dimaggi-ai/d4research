@@ -7242,7 +7242,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       const commands = () =>
         harness.events.flatMap((event) =>
           event.type === "turn_item.updated" && event.turnItem.type === "command_execution"
-            ? [[event.turnItem.status, event.turnItem.completionWake]]
+            ? [[event.turnItem.status, event.turnItem.completionWake, event.turnItem.commandCwd]]
             : [],
         );
       yield* harness.until(
@@ -7250,8 +7250,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       );
       // Restart recovery reads this to keep the wake the restart cut.
       assert.deepEqual(commands(), [
-        ["running", "always"],
-        ["completed", "always"],
+        ["running", "always", "/workspace"],
+        ["completed", "always", "/workspace"],
       ]);
     }).pipe(
       Effect.scoped,

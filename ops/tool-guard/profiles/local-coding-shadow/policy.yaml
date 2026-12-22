@@ -15,41 +15,164 @@ rules:
       and:
         - field: parameters.command
           operator: regex
-          value: '(^|[\s;&|(])(\S+/)?rm(\s|$)'
+          value: '(^|[\s;&|("''`])(\S+/)?rm(\s|$)'
         - field: parameters.command
           operator: regex
           value: "(--recursive|-[a-zA-Z]*[rR])"
         - field: parameters.command
           operator: regex
           value: '(\s|["''=])(/\*?|/(bin|boot|dev|etc|home|lib|lib64|opt|proc|root|sbin|srv|sys|usr|var)/?|\$\{?HOME\}?|~)(\s|["'';&|]|$)'
-    effect: deny
+    effect: escalate
+    effect_config:
+      severity: high
     citation:
-      excerpt: "Recursive deletion of a system or home path is never permitted."
+      excerpt: "Severity: high. Deleting a system or home folder requires review."
 
   - rule_id: review-recursive-or-forced-delete
     rule_type: regex
     conditions:
-      and:
+      or:
+        # Deletes that need no -r or -f, and a database file, which one plain rm removes.
         - field: parameters.command
           operator: regex
-          value: '(^|[\s;&|(])(\S+/)?rm(\s|$)'
-        - or:
+          value: '\bfind\b[^;|]*\s-(delete\b|exec(dir)?\s+(\S+/)?rm\b)|\bxargs\s+([^;|&]*\s)?(\S+/)?rm\b|\brmtree\b|\brm(dir)?Sync\b|(^|[\s;&|("''`])(shred|wipefs|mkfs(\.\w+)?|blkdiscard)\s|\bdd\s[^;|&]*\bof=/dev/|\brsync\b[^;|&]*\s--delete'
+        - field: parameters.command
+          operator: regex
+          value: '(?i)(^|[\s;&|("''`])(\S+/)?rm\s[^;|&]*\.(db|sqlite3?|sql|dump|kdbx)\b'
+        - and:
             - field: parameters.command
               operator: regex
-              value: "(--recursive|-[a-zA-Z]*[rR])"
-            - field: parameters.command
-              operator: regex
-              value: "(--force|-[a-zA-Z]*f)"
+              value: '(^|[\s;&|("''`])(\S+/)?rm(\s|$)'
+            - or:
+                - field: parameters.command
+                  operator: regex
+                  value: "(--recursive|-[a-zA-Z]*[rR])"
+                - field: parameters.command
+                  operator: regex
+                  value: "(--force|-[a-zA-Z]*f)"
     effect: escalate
+    effect_config:
+      severity: high
     citation:
-      excerpt: "Recursive or forced deletion requires human review."
+      excerpt: "Severity: high. Deleting whole folders, databases or disks requires review."
 
   - rule_id: review-git-history-or-publish
     rule_type: regex
     conditions:
       field: parameters.command
       operator: regex
-      value: '\bgit\s+(push\b|reset\s+--hard|clean\b[^|;&]*\s-[a-zA-Z]*f|rebase\b|filter-repo|filter-branch|update-ref\s+-d|branch\s+-D)'
+      value: '\bgit\s+((-C|-c|--git-dir|--work-tree)[=\s]\S+\s+)*(push\b|reset\s+--hard|clean\b[^|;&]*\s-[a-zA-Z]*f|rebase\b|filter-repo|filter-branch|update-ref\s+-d|branch\s+-D)'
     effect: escalate
+    effect_config:
+      severity: high
     citation:
-      excerpt: "Publishing or rewriting Git history requires human review."
+      excerpt: "Severity: high. Publishing or rewriting Git history requires human review."
+
+  - rule_id: review-github-public-actions
+    rule_type: regex
+    conditions:
+      or:
+        - field: parameters.command
+          operator: regex
+          value: '\b(gh|hub)\s+(-R\s+\S+\s+|--repo[=\s]\S+\s+)*(repo\s+(create|delete|edit|rename|archive|unarchive)|pr\s+(create|merge|close|reopen|ready|review|comment|edit)|issue\s+(create|close|reopen|transfer|comment|edit|delete|lock)|release\s+(create|delete|edit|upload)|(secret|variable)\s+(set|delete|remove)|workflow\s+(run|enable|disable)|gist\s+(create|edit|delete)|(ssh-key|gpg-key)\s+(add|delete)|ruleset)'
+        # Reading through the API is not a public action; a call that sets a method or sends data is.
+        - and:
+            - field: parameters.command
+              operator: regex
+              value: '\b(gh|hub)\s+([^;|&\n]*\s)?api\s|\bcurl\b(.|\n)*api\.github\.com'
+            - field: parameters.command
+              operator: regex
+              value: '(^|\s)(-[a-zA-Z]*X|--request|--method)[=\s]*["'']?[^Gg"''=\s]|(^|\s)-[a-zA-Z]*[dFT]|(^|\s)-f[=\s"'']|(^|\s)--(field|raw-field|input|data[a-z-]*|json|form[a-z-]*|upload-file)\b'
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. GitHub public actions (pull requests, issues, comments, reviews, releases, repository settings, secrets, workflow runs, API calls) require review."
+
+  - rule_id: review-npm-publish
+    rule_type: regex
+    conditions:
+      or:
+        - field: parameters.command
+          operator: regex
+          value: '\b(npm|yarn|pnpm|bun|cargo|poetry|uv)\s+([^;|&]*\s)?publish\b|\btwine\s+upload\b|\bgem\s+push\b|\b(docker|podman)\s+(image\s+)?push\b'
+        - field: parameters.command
+          operator: regex
+          value: '\b(vercel|netlify|wrangler|firebase|flyctl|fly|heroku|railway|surge|eas)\b[^;|&]*\s(deploy|publish|release|submit|--prod)\b|\baltool\b[^;|&]*--upload|\bfastlane\s+\S+'
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. Publishing packages, images, sites and app builds requires review."
+
+  - rule_id: deny-env-secrets-exfiltration
+    rule_type: regex
+    conditions:
+      and:
+        - field: parameters.command
+          operator: regex
+          value: '(^|[^\w.-])((/\S+/)?(env|printenv))([^\w.-]|$)|\bset([''"\x60]|\s*(\d*[|;&)>]|#|\\|\n|$))|(^|[;&|(]\s*)export\s+-p\b|\bos\.environ\b|\bprocess\.env\b|\bgetenv\b|/proc/[^/\s]+/environ\b|\$\{?[A-Za-z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|BEARER|PAT|AUTH(?:_|\b)|_AUTH)[A-Za-z0-9_]*\}?|\.(env|netrc|npmrc|pypirc)\b|(\.aws/credentials|\.ssh/id_[A-Za-z0-9_.-]+)|\.(ssh|aws|gnupg|password-store|kube|config/gh)/?([\s;|&\"'')]|$)'
+        - field: parameters.command
+          operator: regex
+          value: '\b(curl|wget|nc|ncat|netcat|socat|ssh|scp|rsync|sftp|openssl|base64|xxd|pbcopy|xclip|wl-copy)\b|/dev/tcp/|\b(urllib|requests\.|http\.client|fetch\()'
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. Sending environment variables, keys or passwords over the network requires review."
+
+  - rule_id: review-docker-privileged
+    rule_type: regex
+    conditions:
+      field: parameters.command
+      operator: regex
+      value: '\bdocker\s+(run|exec)\b.*--privileged|\bdocker\s+system\s+prune\b'
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. Running privileged Docker containers or system prune requires human review."
+
+  - rule_id: review-database-or-infrastructure-destroy
+    rule_type: regex
+    conditions:
+      or:
+        - field: parameters.command
+          operator: regex
+          value: '(?i)\b(drop|truncate)\s+(table|database|schema|keyspace|collection|user|role)\b|\bdropdb\b|\bdropDatabase\b|\bflush(all|db)\b|\bdelete\s+from\s+\S+\s*(;|\"|$)'
+        - field: parameters.command
+          operator: regex
+          value: '\b(terraform|tofu|pulumi)\s+([^;|&]*\s)?(destroy|apply|up)\b|\bkubectl\s+([^;|&]*\s)?(delete|drain)\b|\bhelm\s+(uninstall|delete)\b|\b(aws|gcloud|az)\s[^;|&]*\s(delete|rm|rb|terminate|destroy|remove)\S*|\bzpool\s+destroy\b|\bzfs\s+destroy\b|\bbtrfs\s+subvolume\s+delete\b'
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. Deleting databases, servers or cloud resources requires review."
+
+  - rule_id: review-outgoing-message
+    rule_type: regex
+    conditions:
+      or:
+        - field: parameters.command
+          operator: regex
+          value: '(^|[\s;&|(])(\S+/)?(mail|mailx|sendmail|msmtp|mutt|neomutt|swaks|himalaya)\s|\bsmtplib\b|\bsmtps?://'
+        - field: parameters.command
+          operator: regex
+          value: 'hooks\.slack\.com|slack\.com/api/chat\.|api\.telegram\.org/\S*/send|discord(app)?\.com/api/webhooks|api\.(sendgrid|resend|mailgun|postmarkapp)\.com|graph\.facebook\.com|api\.(x|twitter)\.com'
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. Sending an email or a message requires review."
+
+  - rule_id: review-hidden-command
+    rule_type: regex
+    conditions:
+      field: parameters.command
+      operator: regex
+      value: '\b(base64\s+(-d|-D|--decode)|xxd\s+-r|curl|wget)\b[^;&]*\|\s*(sudo\s+)?(\S+/)?((ba|z|da|k)?sh|python3?|perl|node)\b|\beval\b[^;]*\b(base64|xxd|curl|wget)\b|\b(ba|z)?sh\s+(-c\s+)?[\"<]\(?\$?\(?\s*(curl|wget)\b'
+    effect: escalate
+    effect_config:
+      severity: high
+    citation:
+      excerpt: "Severity: high. Running text that was downloaded or decoded requires review."

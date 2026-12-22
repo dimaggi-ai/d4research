@@ -21,6 +21,15 @@ const SHADOW = MODE === "shadow";
 const POLICIES = NodePath.join(ROOT, "profiles", SHADOW ? "local-coding-shadow" : "local-coding");
 const AUDIT = NodePath.join(ROOT, "audit", "decisions.jsonl");
 const SELF = NodeURL.fileURLToPath(import.meta.url);
+// The wrapper asks the decision model about an escalated call, so a harmless one still runs here.
+// Its Windows version has no reviewer, so this file calls Core itself there.
+const WRAPPER =
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- OpenCode loads this file on its own
+  NodeOS.platform() === "win32"
+    ? null
+    : NodePath.join(ROOT, "scripts", "t3research-tool-guard-hook");
+// Read once, so nothing that runs later in this process can turn the check off.
+const ENV = { ...process.env };
 
 // Protect what the guard runs from: its policy, the managed install, the tg
 // binary, the OpenCode config directories and every project's .opencode
@@ -66,15 +75,20 @@ function protectedPaths(cwd) {
   ];
 }
 
-// Not exported: OpenCode calls every function a plugin module exports as a
-// plugin, so the default export must be the only one.
-function decide(cwd, toolName, args) {
-  const payload = JSON.stringify({
-    hook_event_name: "PreToolUse",
-    cwd,
-    tool_name: toolName,
-    tool_input: args || {},
-  });
+// A review escalation has no approver on this path, so either program must turn it into a block the
+// agent can show the user; an unreviewed "ask" is never a pass.
+function guardCommand(cwd) {
+  if (WRAPPER) {
+    return {
+      file: WRAPPER,
+      argv: ["--escalate-as-deny"],
+      env: {
+        ...ENV,
+        T3RESEARCH_TOOL_GUARD_ESCALATE: "deny",
+        T3RESEARCH_TOOL_GUARD_OPENCODE_PLUGIN: SELF,
+      },
+    };
+  }
   const argv = [
     "hook",
     "-policy-dir",
@@ -85,8 +99,6 @@ function decide(cwd, toolName, args) {
     "claude",
     "-agent-id",
     "t3research-local",
-    // A review escalation has no approver on this path, so it must become a
-    // block the agent can show the user; an unreviewed "ask" is never a pass.
     "-escalate-as",
     "deny",
     "-audit-log",
@@ -102,16 +114,35 @@ function decide(cwd, toolName, args) {
   } catch {
     // An unwritable audit directory is reported by tg itself.
   }
+  return { file: TG, argv, env: ENV };
+}
 
+// One OpenCode server runs many sessions, so the wait for a verdict must not block it.
+function run({ file, argv, env }, cwd, input) {
+  return new Promise((resolve, reject) => {
+    const child = NodeChildProcess.execFile(
+      file,
+      argv,
+      { cwd, env, encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL", windowsHide: true },
+      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+    );
+    child.stdin.on("error", () => {});
+    child.stdin.end(input);
+  });
+}
+
+// Not exported: OpenCode calls every function a plugin module exports as a
+// plugin, so the default export must be the only one.
+async function decide(cwd, toolName, args) {
+  const payload = JSON.stringify({
+    hook_event_name: "PreToolUse",
+    cwd,
+    tool_name: toolName,
+    tool_input: args || {},
+  });
   let out;
   try {
-    // The call blocks OpenCode's whole server, so a stalled tg must end; a timeout throws and denies.
-    out = NodeChildProcess.execFileSync(TG, argv, {
-      input: payload,
-      encoding: "utf8",
-      timeout: 30_000,
-      windowsHide: true,
-    });
+    out = await run(guardCommand(cwd), cwd, payload);
   } catch (err) {
     return {
       decision: "deny",
@@ -120,6 +151,8 @@ function decide(cwd, toolName, args) {
         (err && err.message ? err.message : String(err)),
     };
   }
+  // The wrapper prints nothing for an allow; it answers every failure with a denial.
+  if (WRAPPER && out.trim() === "") return { decision: "allow", reason: "" };
   let parsed;
   try {
     parsed = JSON.parse(out);
@@ -139,7 +172,7 @@ export default async (options) => {
   const cwd = (options && (options.directory || options.worktree)) || process.cwd();
   return {
     "tool.execute.before": async (input, output) => {
-      const verdict = decide(cwd, input.tool, output.args);
+      const verdict = await decide(cwd, input.tool, output.args);
       // Only an explicit allow runs the tool; deny, ask, or any decision this
       // file does not recognize stops it. Shadow mode never stops a call.
       if (SHADOW || verdict.decision === "allow") return;

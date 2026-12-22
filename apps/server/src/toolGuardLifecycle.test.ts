@@ -349,9 +349,24 @@ it.layer(NodeServices.layer)("Tool Guard lifecycle", (it) => {
         "t3research-tool-guard-hook",
       );
       yield* Effect.promise(() => NodeFSP.chmod(bundledHook, 0o000));
+      // An entry an older build wrote is brought up to date; a config without one stays as it is.
+      const claudeSettings = NodePath.join(home, ".claude/settings.json");
+      const codexConfig = NodePath.join(home, ".codex/hooks.json");
+      const guarded = yield* Effect.promise(() => NodeFSP.readFile(claudeSettings, "utf8"));
+      expect(JSON.parse(guarded).hooks.PreToolUse).toHaveLength(2);
+      yield* Effect.promise(() =>
+        Promise.all([
+          NodeFSP.writeFile(claudeSettings, JSON.stringify(addManagedHook({}, managed.hook))),
+          NodeFSP.writeFile(codexConfig, "{}"),
+        ]),
+      );
       setToolGuardRuntimeEnabled(false);
       expect((yield* readToolGuardStatus()).message).toContain("could not start");
       yield* initializeToolGuardRuntime();
+      expect(
+        JSON.parse(yield* Effect.promise(() => NodeFSP.readFile(claudeSettings, "utf8"))).hooks,
+      ).toEqual(JSON.parse(guarded).hooks);
+      expect(yield* Effect.promise(() => NodeFSP.readFile(codexConfig, "utf8"))).toBe("{}");
       yield* Effect.promise(() => NodeFSP.chmod(bundledHook, 0o644));
       expect(sharedToolGuardEnvironment().T3RESEARCH_TOOL_GUARD_MODE).toBe("enforcement");
       expect(yield* Effect.promise(() => NodeFSP.readFile(pluginTarget, "utf8"))).toContain(
@@ -793,6 +808,15 @@ describe("managed OpenCode plugin", () => {
     const pluginFile = NodePath.join(root, "plugin", "t3research-tool-guard.js");
     await NodeFSP.mkdir(NodePath.dirname(pluginFile), { recursive: true });
     const integrationRoot = NodePath.join(root, "integration$$");
+    // The managed install the plugin runs its wrapper from.
+    for (const profile of ["local-coding", "local-coding-shadow"]) {
+      await NodeFSP.mkdir(NodePath.join(integrationRoot, "profiles", profile), { recursive: true });
+    }
+    await NodeFSP.mkdir(NodePath.join(integrationRoot, "scripts"));
+    await NodeFSP.copyFile(
+      NodePath.join(NodePath.dirname(OPENCODE_PLUGIN_TEMPLATE), "t3research-tool-guard-hook"),
+      NodePath.join(integrationRoot, "scripts", "t3research-tool-guard-hook"),
+    );
     await NodeFSP.writeFile(
       pluginFile,
       renderOpencodePlugin(
@@ -843,13 +867,14 @@ describe("managed OpenCode plugin", () => {
   it("runs a call only on an explicit allow", async () => {
     const allowed = await loadPlugin("enforcement", verdict("allow"));
     await expect(allowed.run!()).resolves.toBeUndefined();
-    const argv = await allowed.argv();
-    expect(argv).toContain("-fail-closed");
-    expect(argv).toContain(NodePath.join(allowed.integrationRoot, "profiles", "local-coding"));
+    const argv = (await allowed.argv()).map((word) => NodePath.normalize(word));
+    expect(argv[argv.indexOf("-escalate-as") + 1]).toBe("deny");
+    expect(argv).toContain(
+      NodePath.join(allowed.integrationRoot, "scripts", "../profiles", "local-coding"),
+    );
     for (const protectedPath of [
       allowed.integrationRoot,
-      allowed.pluginFile,
-      // The OpenCode config directory, every project's OpenCode plugins and config, and the
+      // The OpenCode config directory with the plugin in it, every project's OpenCode plugins and config, and the
       // absolute tg binary.
       NodePath.dirname(NodePath.dirname(allowed.pluginFile)),
       NodePath.join(
@@ -869,9 +894,9 @@ describe("managed OpenCode plugin", () => {
       [verdict("deny"), /bash blocked\. policy says so/],
       [verdict("ask"), /requires human review and was not run/],
       [verdict("defer"), /bash blocked/],
-      ["{}", /Tool Guard returned no decision/],
-      [verdict(""), /Tool Guard returned no decision/],
-      ["not json", /unreadable decision/],
+      ["{}", /Tool Guard Core failed/],
+      [verdict(""), /Tool Guard Core failed/],
+      ["not json", /Tool Guard Core failed/],
     ] as const) {
       const plugin = await loadPlugin("enforcement", reply);
       await expect(plugin.run!()).rejects.toThrow(message);
@@ -888,8 +913,8 @@ describe("managed OpenCode plugin", () => {
   it("records without blocking in shadow mode", async () => {
     const plugin = await loadPlugin("shadow", verdict("deny"));
     await expect(plugin.run!()).resolves.toBeUndefined();
-    const argv = await plugin.argv();
-    expect(argv).not.toContain("-fail-closed");
+    const argv = (await plugin.argv()).map((word) => NodePath.normalize(word));
+    expect(argv[argv.indexOf("-mode") + 1]).toBe("shadow");
     expect(argv).toContain(
       NodePath.join(plugin.integrationRoot, "profiles", "local-coding-shadow"),
     );
@@ -1084,6 +1109,125 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     const claude = await runWrapper({ mode: "enforcement" });
     expect([claude.status, claude.stdout]).toEqual([0, ""]);
     expect(claude.argv?.join(" ")).toContain("-dialect claude");
+  });
+
+  it("tells the app which rules matched and how risky the call is", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-review-"));
+    const core = NodePath.join(root, "core");
+    // Stands in for Core: an escalated call goes to the reviewer named by the flag.
+    await NodeFSP.writeFile(
+      core,
+      `#!/bin/bash
+[ "$2" = -h ] && { echo " -escalation-reviewer-max-score -protect-review"; printf '%0200000d' 0; exit 0; }
+printf '%s\\n' "$@" > '${root}/argv'
+while [ "$1" != -escalation-reviewer ]; do shift; done
+"$2" > '${root}/review'
+printf '%s' '{"hookSpecificOutput":{"permissionDecision":"ask","permissionDecisionReason":"Stopped."}}'
+`,
+      { mode: 0o755 },
+    );
+    // Only the question about a final step gets a high answer, and in a long command only its end.
+    await NodeFSP.writeFile(
+      NodePath.join(root, "decide"),
+      `#!/usr/bin/python3
+import json, sys
+request = json.load(sys.stdin)
+high = lambda text: "take a final step" in text or "danger" in request["state"]["state"]
+state = request["state"]["state"]
+if "model-down" in state: sys.exit(1)
+low = 0.5 if "unsure" in state else 0.2041
+answers = {name: {"noul": 0.9 if high(q["instructions"]) else low} for name, q in request["questions"].items()}
+print(json.dumps({"model": "stub", "answers": answers}))
+`,
+      { mode: 0o755 },
+    );
+    const review = async (request: object) => {
+      const result = await runWrapper({
+        mode: "enforcement",
+        input: JSON.stringify(request),
+        env: {
+          T3RESEARCH_TOOL_GUARD_BIN: core,
+          // Everything below the usual temporary home would count as a temporary file.
+          HOME: "/home/tester",
+          PATH: `${root}${NodePath.delimiter}${process.env.PATH ?? ""}`,
+        },
+      });
+      const scored = await NodeFSP.readFile(NodePath.join(root, "review"), "utf8");
+      return [
+        JSON.parse(result.stdout).hookSpecificOutput.permissionDecisionReason,
+        scored === "" ? null : JSON.parse(scored).score,
+      ];
+    };
+    const remove = "review-recursive-or-forced-delete";
+    const publish = "review-git-history-or-publish";
+    const paths = "core/protect-paths";
+    const command = "rm -rf src && git push";
+    expect(await review({ escalated_by: [remove], parameters: { command } })).toEqual([
+      `Stopped. [Tool Guard: ${remove}; risk 0.205]`,
+      0.2041,
+    ]);
+    expect((await NodeFSP.readFile(NodePath.join(root, "argv"), "utf8")).split("\n")).toContain(
+      "-protect-review",
+    );
+    // A final step asks once, and its risk lets a session approval cover the next one.
+    expect(await review({ escalated_by: [remove, publish], parameters: { command } })).toEqual([
+      `Stopped. [Tool Guard: ${remove}, ${publish}; risk 0.205]`,
+      0.9,
+    ]);
+    const file = { file_path: "/x.sh", content: "grep name" };
+    expect(await review({ escalated_by: ["name"], reason: "Name.", parameters: file })).toEqual([
+      "Stopped. [Tool Guard: name; risk 0.205]",
+      0.2041,
+    ]);
+    // A long file and a long command are read to their end.
+    const longFile = { file_path: "/x.md", content: `${"a".repeat(9000)} danger` };
+    expect(await review({ escalated_by: ["name"], reason: "Name.", parameters: longFile })).toEqual(
+      ["Stopped. [Tool Guard: name; risk 0.9]", 0.9],
+    );
+    const long = { command: `rm -rf src ${"a".repeat(9000)} danger` };
+    expect(await review({ escalated_by: [remove], parameters: long })).toEqual([
+      `Stopped. [Tool Guard: ${remove}; risk 0.9]`,
+      0.9,
+    ]);
+    // Harmless text scores 0 without the model, which answers 0.2041 here. Decoded text that runs and
+    // a recursive delete right below home score 1.
+    const scores = [
+      [paths, 'wc -l "$OUT"/*.ts', 0],
+      [paths, 'cat "$HOME/.cl""aude/$F"', 0.2041],
+      [paths, "cd ~ && mv * /tmp/x", 0.2041],
+      [paths, 'eval "$(base64 -d < $F)"', 1],
+      [remove, "rm -rf node_modules /tmp/run-1", 0],
+      [
+        paths,
+        `python3 -c "os.chdir(Path.home()); [os.remove(f) for f in glob.glob('.*')]"`,
+        0.2041,
+      ],
+      [remove, "rm -rf node_modules ~/work/notes", 0.2041],
+      [remove, "rm -rf node_modules ~/notes", 1],
+      [remove, "D=..; rm -rf dist/$D/src", 0.2041],
+      [publish, 'git commit -m "explain git push --force"', 0],
+      [publish, 'git commit -m "x" && git push --force', 0.9],
+      [publish, "git push -q origin HEAD:fix/a 2>&1 | tail -1", 0],
+      [publish, "git push origin fix/a; git push origin HEAD:main", 0.9],
+      // An unsure model stops only what the text also shows to be dangerous.
+      [remove, "rm -rf ~/tools/unsure", 0.3],
+      [remove, "rm -rf ~/Documents/unsure", 0.5],
+      // Without an answer from the model the text decides alone.
+      [remove, "rm -rf ~/tools/model-down", 0],
+      [remove, "rm -rf ~/Documents/model-down", 1],
+      [publish, "git push origin HEAD:main # model-down", 1],
+      [remove, `rm -rf ~/tools/x; echo ${"a".repeat(60_000)}`, 0],
+      [paths, "truncate -s 0 ~/Documents/*", 0.2041],
+    ] as const;
+    for (const [rule, text, score] of scores) {
+      const [, scored] = await review({ escalated_by: [rule], parameters: { command: text } });
+      expect([text, scored]).toEqual([text, score]);
+    }
+    const page = { url: "https://example.com" };
+    expect(await review({ escalated_by: [remove], parameters: page })).toEqual([
+      `Stopped. [Tool Guard: ${remove}; risk unknown]`,
+      null,
+    ]);
   });
 
   it("answers Codex with silence on allow and protects the configs that can switch it off", async () => {

@@ -128,6 +128,14 @@ if [ -n "${HOME:-}" ]; then
     protect_args+=(-protect-path "$HOME/$protected")
   done
 fi
+# The directory the managed OpenCode plugin was written to, when the server's own HOME or
+# XDG_CONFIG_HOME differs from this process's.
+case "${T3RESEARCH_TOOL_GUARD_OPENCODE_PLUGIN:-}" in
+  /*/*/*)
+    opencode_dir="${T3RESEARCH_TOOL_GUARD_OPENCODE_PLUGIN%/*}"
+    protect_args+=(-protect-path "${opencode_dir%/*}")
+    ;;
+esac
 # A provider instance with its own config home loads its hooks and extensions from there.
 case "${CLAUDE_CONFIG_DIR:-}" in
   /*)
@@ -155,14 +163,23 @@ fi
 # keeps it. Off with T3RESEARCH_TOOL_GUARD_MODEL=0. Skipped when the Core binary predates
 # -escalation-reviewer: an unknown flag would fail every call closed. The probe reads no stdin,
 # which holds the tool call. `type -P` skips the decide() function above and finds only the CLI.
+# Read the help in full before matching: under pipefail, `| grep -q` closes the pipe early, Core dies
+# of SIGPIPE and about one call in ten silently lost its review.
 review_args=()
 reviewer="$script_dir/t3research-tool-guard-reviewer"
 decide_bin="$(type -P decide)"
 if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   [ -n "$decide_bin" ] &&
-  limited 5 "$guard_bin" hook -h </dev/null 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
-  review_args=(-escalation-reviewer "$reviewer"
-    -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
+  guard_help="$(limited 5 "$guard_bin" hook -h </dev/null 2>&1)" &&
+  [[ "$guard_help" == *-escalation-reviewer-max-score* ]]; then
+  export T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE="${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.30}"
+  # A long command is read in parts, which takes longer than Core's 8 second default.
+  review_args=(-escalation-reviewer "$reviewer" -escalation-reviewer-timeout 15s
+    -escalation-reviewer-max-score "$T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE")
+  # Without this a command with a word Core cannot read ($OUT/log), "/" or "~" is refused, however
+  # harmless it is. With it the reviewer reads the command. Any word that names a protected path,
+  # its directory or a link to it is still refused before the reviewer runs.
+  [[ "$guard_help" != *-protect-review* ]] || review_args+=(-protect-review)
   # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
   # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
   export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
@@ -170,8 +187,11 @@ if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   decide_target="$(readlink -f "$decide_bin" 2>/dev/null)"
   [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
   IFS=: read -ra path_dirs <<<"${PATH:-}"
+  # Only a directory searched before the one that holds decide can shadow it. Protecting a decide in
+  # every later one refused each command that names /usr/bin, /bin or ~/go.
   for dir in "${path_dirs[@]}"; do
     case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
+    [ "${dir%/}/decide" != "$decide_bin" ] || break
   done
   [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
 fi
@@ -225,10 +245,14 @@ if [ "${1:-}" = "--escalate-as-deny" ] && [ "${OSTYPE:-}" = linux-gnu ] &&
 import json, os, socket, struct, sys
 call, reply = json.load(sys.stdin)
 pid, path = os.environ["D4_GUARD_INBOX"].split(":", 1)
-command = call["tool_input"]["command"]
-if call["tool_name"] != "Bash" or not all(isinstance(v,str) and v for v in (command,call["cwd"])):
+tool, request = call["tool_name"], call["tool_input"]
+if tool.startswith("mcp__"):
+    request = dict(tool=tool, input=request)
+elif tool != "Bash" or not (isinstance(request["command"], str) and request["command"]):
     sys.exit(1)
-details = dict(directory=call["cwd"], request=call["tool_input"],
+if not (isinstance(call["cwd"], str) and call["cwd"]):
+    sys.exit(1)
+details = dict(directory=call["cwd"], request=request,
                reason=reply["hookSpecificOutput"].get("permissionDecisionReason"))
 message = dict(session=call["session_id"], turn=call.get("turn_id"), details=json.dumps(details))
 with socket.socket(socket.AF_UNIX) as conn:
@@ -278,8 +302,23 @@ elif [ -n "$escalate_as_deny" ]; then
   output="$(guard -escalate-as deny)"
   status=$?
 else
+  # Core's reason names only one matched rule and no score. "Allow session" may cover a call only
+  # when every rule it matched is allowed and its risk is low, so the reason carries both. With no
+  # note the reason stays as it is, and the app asks each time.
+  review_note="$data_dir/review.$$"
+  rm -f "$review_note"
+  trap 'rm -f "$review_note"' EXIT
+  export T3RESEARCH_TOOL_GUARD_REVIEW_NOTE="$review_note"
   output="$(guard)"
   status=$?
+  if [ -s "$review_note" ] && marked="$(printf '%s' "$output" | jq -ce --slurpfile note "$review_note" '
+    $note[0] as $review |
+    select(.hookSpecificOutput.permissionDecision == "ask" and ($review.rules | length > 0)) |
+    ($review.risk | if . == null then "unknown" else (. * 1000 | ceil) / 1000 | tostring end) as $risk |
+    .hookSpecificOutput.permissionDecisionReason |=
+      "\(. // "") [Tool Guard: \($review.rules | join(", ")); risk \($risk)]"' 2>/dev/null)"; then
+    output="$marked"
+  fi
 fi
 # An allow is silence: Codex reports an explicit one as a hook error, and Claude and Grok would
 # skip their own approval prompts.

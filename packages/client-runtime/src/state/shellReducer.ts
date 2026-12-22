@@ -4,7 +4,7 @@ import type {
   OrchestrationV2ShellStreamItem,
   OrchestrationV2ThreadShell,
   OrchestrationV2ThreadShellPatch,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { sameData } from "./sameData.ts";
 
 export function sameThreadPullRequests(

@@ -5,7 +5,7 @@ import {
   type SpeechSynthesisRequest,
   type SpeechSynthesisCatalog,
   type SpeechSynthesisWord,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   CloudSpeechApiKey,
   CloudSpeechError,
@@ -20,14 +20,14 @@ import {
   EnvironmentSpeechTranscriptionResult,
   type SpeechAudioEncoding,
   type SpeechTranscriptionOptions,
-} from "@t3tools/contracts";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
-import { splitReadAloudSpans } from "@t3tools/shared/read-aloud";
+} from "@d4research/contracts";
+import * as SecretResolver from "@d4research/secret-provider-core/server/SecretResolver";
+import { splitReadAloudSpans } from "@d4research/shared/read-aloud";
 import {
   cloudSpeechLanguages,
   effectiveSpeechLanguage,
   encodeSpeechWav,
-} from "@t3tools/shared/speech";
+} from "@d4research/shared/speech";
 import * as Context from "effect/Context";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
@@ -303,7 +303,7 @@ export class CloudSpeech extends Context.Service<
       encoding?: SpeechAudioEncoding,
     ) => Effect.Effect<string, CloudSpeechError | SpeechInvalidAudioError | ServerSettingsError>;
   }
->()("t3/speech/CloudSpeech") {}
+>()("d4research/speech/CloudSpeech") {}
 
 export const layer = Layer.effect(
   CloudSpeech,

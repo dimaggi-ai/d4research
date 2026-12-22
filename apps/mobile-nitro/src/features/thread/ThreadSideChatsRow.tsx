@@ -1,5 +1,5 @@
-import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { resolveThreadRequest } from "@d4research/client-runtime/state/thread-status";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/models";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";

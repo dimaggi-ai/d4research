@@ -1,5 +1,5 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
-import { compareSemverVersions } from "@t3tools/shared/semver";
+import type { DesktopUpdateState } from "@d4research/contracts";
+import { compareSemverVersions } from "@d4research/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";

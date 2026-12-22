@@ -7,9 +7,9 @@ import {
   SpeechStreamEvent,
   type SpeechStreamText,
   type SpeechTranscriptionOptions,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Schema from "effect/Schema";
-import { encodeSpeechPcm16 } from "@t3tools/shared/speech";
+import { encodeSpeechPcm16 } from "@d4research/shared/speech";
 
 const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(SpeechStreamEvent));
 

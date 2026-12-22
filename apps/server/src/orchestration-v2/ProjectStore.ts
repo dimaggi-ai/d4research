@@ -8,10 +8,10 @@ import {
   ProjectScript,
   ProjectTrackedFolders,
   ThreadEnvMode,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Context from "effect/Context";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
+import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "@d4research/shared/path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -108,7 +108,7 @@ export class ProjectStoreV2 extends Context.Service<
       readonly workspaceRoots?: ReadonlyArray<string>;
     }) => Effect.Effect<ReadonlyArray<OrchestrationProjectShell>, ProjectStoreV2Error>;
   }
->()("t3/orchestration-v2/ProjectStore/ProjectStoreV2") {}
+>()("d4research/orchestration-v2/ProjectStore/ProjectStoreV2") {}
 
 /** @public */
 export const make = Effect.gen(function* () {

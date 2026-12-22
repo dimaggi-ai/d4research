@@ -1,9 +1,9 @@
-import { PRIMARY_LOCAL_ENVIRONMENT_ID, type DesktopEnvironmentBootstrap } from "@t3tools/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID, type DesktopEnvironmentBootstrap } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { msg } from "gt-react";
-import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
+import { markedTextEnglish, type MarkedText } from "@d4research/client-runtime/errors";
 
 const PrimaryEnvironmentTargetSource = Schema.Literals([
   "configured",

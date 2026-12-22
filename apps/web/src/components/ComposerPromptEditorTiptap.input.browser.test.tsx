@@ -12,8 +12,8 @@ import {
   getOrCreateComposerDraftPayloads,
 } from "./chat/composerDraftHistoryCache";
 
-import { EnvironmentId, MessageId, type ServerProviderSkill, ThreadId } from "@t3tools/contracts";
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
+import { EnvironmentId, MessageId, type ServerProviderSkill, ThreadId } from "@d4research/contracts";
+import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { AllSelection, TextSelection } from "@tiptap/pm/state";
@@ -38,7 +38,7 @@ import {
 vi.mock(import("../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
   const { compileResolvedKeybindingsConfig, DEFAULT_KEYBINDINGS } =
-    await import("@t3tools/shared/keybindings");
+    await import("@d4research/shared/keybindings");
   return {
     ...(await original()),
     primaryServerKeybindingsAtom: Atom.make(

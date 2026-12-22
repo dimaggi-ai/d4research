@@ -2,13 +2,13 @@ import { useMessages, getMessages, msg, plural, part, type M } from "gt-react-na
 import {
   mergeUnseenConnectDevices,
   unseenConnectDevices,
-} from "@t3tools/client-runtime/connect-device-notices";
+} from "@d4research/client-runtime/connect-device-notices";
 import {
   AuthAccessWriteScope,
   type AuthConnectDevice,
   type AuthPairingLink,
   type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { Fragment, useEffect, useEffectEvent } from "react";
 
 import * as Dialog from "../../components/ui/Dialog";

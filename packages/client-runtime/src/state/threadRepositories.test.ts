@@ -8,7 +8,7 @@ import {
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
   type VcsStatusResult,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

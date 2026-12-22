@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { isSourceControlProviderOffered } from "@t3tools/client-runtime/operations/projects";
+import { isSourceControlProviderOffered } from "@d4research/client-runtime/operations/projects";
 import {
   boundIssueTrackerScopes,
   hasIssueTrackerTeams,
@@ -9,8 +9,8 @@ import {
   issueTrackerConnectFailure,
   issueTrackerScopeOptions,
   issueTrackerSummary,
-} from "@t3tools/client-runtime/state/issue-trackers";
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/issue-trackers";
+import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import {
   readHostCredentialSettings,
   sourceControlClients,
@@ -21,7 +21,7 @@ import {
   type SourceControlDefinition,
   type SourceControlHostCredentials,
   type SourceControlHostSettings,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@d4research/client-runtime/source-control-clients";
 import {
   AuthSettingsWriteScope,
   type EnvironmentId,
@@ -29,7 +29,7 @@ import {
   type IssueTrackerConnectionList,
   type ProjectId,
   type SourceControlSignInPrompt,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";

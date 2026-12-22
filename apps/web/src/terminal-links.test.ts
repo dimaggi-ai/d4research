@@ -807,9 +807,9 @@ describe("extractTerminalLinks", () => {
     ["src/my file.ts:3:7 - error TS2322: x", "src/my file.ts:3:7", ["src/my", "file.ts:3:7"]],
     ["src/my file.ts(3,7): error TS2322: x", "src/my file.ts:3:7", ["src/my", "file.ts:3:7"]],
     [
-      "[@t3tools/web#typecheck] src/a.ts(3,7): error TS2322: x",
-      "[@t3tools/web#typecheck] src/a.ts:3:7",
-      ["@t3tools/web", "src/a.ts:3:7"],
+      "[@d4research/web#typecheck] src/a.ts(3,7): error TS2322: x",
+      "[@d4research/web#typecheck] src/a.ts:3:7",
+      ["@d4research/web", "src/a.ts:3:7"],
     ],
     [
       "web typecheck src/a.ts(3,7): error TS2322: x",

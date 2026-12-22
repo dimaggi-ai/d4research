@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import {
   AuthSourceControlWriteScope,
   EnvironmentId,
@@ -10,7 +10,7 @@ import {
   ThreadIssueLink,
   type ThreadPullRequestLink,
   type VcsRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -382,9 +382,9 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     folder: worktreePath,
     hasServerThread: false,
     repo: {
-      currentBranch: "t3/previous",
+      currentBranch: "d4research/previous",
       refs: [
-        { name: "t3/previous", current: true, isDefault: false, worktreePath },
+        { name: "d4research/previous", current: true, isDefault: false, worktreePath },
         { name: "feature", current: false, isDefault: false, worktreePath: null },
         { name: "main", current: false, isDefault: true, worktreePath: "/work/repo" },
       ],
@@ -397,7 +397,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
     draftId,
   );
   store.setDraftThreadContext(draftId, {
-    branch: "t3/previous",
+    branch: "d4research/previous",
     worktreePath,
     envMode: "worktree",
   });

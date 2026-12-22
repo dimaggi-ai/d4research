@@ -2,7 +2,7 @@ import type {
   OrchestrationV2Notification,
   OrchestrationV2TurnItem,
   ToolLifecycleItemType,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 // The single-command summary written by backgroundWorkNotification, including optional exit code.
 export function commandNotificationLabel(

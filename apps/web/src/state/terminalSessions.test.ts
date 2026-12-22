@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ThreadId, type TerminalSummary } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type TerminalSummary } from "@d4research/contracts";
 import {
   applyTerminalMetadataStreamEvent,
   selectRunningSubprocessTerminalIds,
-} from "@t3tools/client-runtime/state/terminal";
+} from "@d4research/client-runtime/state/terminal";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
 
 import { attachedTerminalSessionAtom, selectKnownTerminalSessions } from "./terminalSessions";

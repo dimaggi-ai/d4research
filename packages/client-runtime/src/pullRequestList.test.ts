@@ -3,7 +3,7 @@ import {
   ProjectId,
   SourceControlProviderKind,
   type PullRequestListEntry,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import {
   DEFAULT_PR_LIST_CONTROLS,
@@ -22,7 +22,7 @@ function entry(
     host: "github.com",
     projectId: ProjectId.make("project"),
     projectTitle: "code",
-    repository: "t3/code",
+    repository: "d4research/code",
     number,
     title: `PR ${number}`,
     url: `https://github.com/t3/code/pull/${number}`,

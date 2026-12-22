@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@t3tools/contracts";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@d4research/contracts";
 import { T, useLocale, Var } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";

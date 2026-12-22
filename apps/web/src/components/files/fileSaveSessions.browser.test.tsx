@@ -1,5 +1,5 @@
 import { render, fakeTimers } from "../../../test/render";
-import { AuthFilesystemWriteScope, type AuthSessionState, EnvironmentId } from "@t3tools/contracts";
+import { AuthFilesystemWriteScope, type AuthSessionState, EnvironmentId } from "@d4research/contracts";
 import { Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { StrictMode } from "react";
@@ -10,7 +10,7 @@ const { runAtomCommand, getUnsavedFile, sessionState } = vi.hoisted(() => ({
   getUnsavedFile: vi.fn(),
   sessionState: { atom: null as unknown },
 }));
-vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
+vi.mock(import("@d4research/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   runAtomCommand: runAtomCommand as never,
 }));

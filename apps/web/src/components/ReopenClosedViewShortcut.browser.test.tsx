@@ -1,6 +1,6 @@
-import { EnvironmentId } from "@t3tools/contracts";
-import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@t3tools/contracts";
-import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
+import { EnvironmentId } from "@d4research/contracts";
+import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@d4research/contracts";
+import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import {
   createMemoryHistory,
   createRootRoute,

@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { MessageId, type OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
+import { MessageId, type OrchestrationV2ThreadProjection, RunId } from "@d4research/contracts";
 
 import { normalizeAnswerKeys, queueEntry } from "./handlers.ts";
 

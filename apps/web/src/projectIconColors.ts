@@ -1,4 +1,4 @@
-import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts";
+import type { ProjectIconColor, ProjectIconOverride } from "@d4research/contracts";
 import { msg, type Msg } from "gt-react";
 
 export const PROJECT_ICON_COLORS: ReadonlyArray<{

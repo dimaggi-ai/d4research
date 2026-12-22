@@ -7,8 +7,8 @@ import {
   type McpServerTransport,
   type ProjectId,
   type ServerSettings,
-} from "@t3tools/contracts";
-import { fileDisplayName } from "@t3tools/shared/path";
+} from "@d4research/contracts";
+import { fileDisplayName } from "@d4research/shared/path";
 
 const MCP_SERVER_GROUPS = ["signed-in", "needs-sign-in", "other"] as const;
 export type McpServerGroup = (typeof MCP_SERVER_GROUPS)[number];

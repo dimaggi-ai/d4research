@@ -13,9 +13,9 @@ import {
   TurnItemId,
   type OrchestrationV2DomainEvent,
   type ServerProvider,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@d4research/contracts";
+import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import { checkpointWorkspace } from "@d4research/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

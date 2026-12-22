@@ -1,5 +1,5 @@
-import { revalidateOnMount } from "@t3tools/client-runtime/state/runtime";
-import type { DesktopBridge, DesktopWslState } from "@t3tools/contracts";
+import { revalidateOnMount } from "@d4research/client-runtime/state/runtime";
+import type { DesktopBridge, DesktopWslState } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
@@ -7,7 +7,7 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { msg } from "gt-react";
 
-import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
+import { markedTextEnglish, type MarkedText } from "@d4research/client-runtime/errors";
 
 type DesktopWslStateBridge = Pick<DesktopBridge, "getWslState">;
 const WSL_SEARCH_STALE_TIME_MS = 30_000;

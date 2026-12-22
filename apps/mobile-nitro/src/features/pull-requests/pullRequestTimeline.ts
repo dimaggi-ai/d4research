@@ -4,7 +4,7 @@ import {
   type PullRequestComment,
   type PullRequestCommit,
   type PullRequestConversationThread,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 export type ActivityEvent =
   | { readonly kind: "comment"; readonly key: string; readonly comment: PullRequestComment }

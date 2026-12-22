@@ -7,7 +7,7 @@ import {
   type SpeechSynthesisRequest,
   type SpeechSynthesisTimings,
   type SpeechSynthesisWord,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -101,7 +101,7 @@ export class SpeechSynthesisStreams extends Context.Service<
       levelsAfter?: number,
     ) => Effect.Effect<SpeechSynthesisTimings>;
   }
->()("t3/speech/synthesisStreams/SpeechSynthesisStreams") {}
+>()("d4research/speech/synthesisStreams/SpeechSynthesisStreams") {}
 
 const make = Effect.gen(function* () {
   const cloud = yield* CloudSpeech.CloudSpeech;

@@ -1,10 +1,10 @@
-import { createChildThreadApprovalsAtom } from "@t3tools/client-runtime/state/thread-requests";
+import { createChildThreadApprovalsAtom } from "@d4research/client-runtime/state/thread-requests";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type EnvironmentCatalogState,
   enabledEnvironmentIds,
-} from "@t3tools/client-runtime/state/connections";
-import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
+} from "@d4research/client-runtime/state/connections";
+import { arrayElementsEqual } from "@d4research/client-runtime/state/entities";
 import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
@@ -14,10 +14,10 @@ import {
   createOlderSettledThreadAtoms,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
-} from "@t3tools/client-runtime/state/threads";
-import { isBranchPullRequestLinkedElsewhere } from "@t3tools/client-runtime/thread-pull-requests";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+} from "@d4research/client-runtime/state/threads";
+import { isBranchPullRequestLinkedElsewhere } from "@d4research/client-runtime/thread-pull-requests";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
+import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";

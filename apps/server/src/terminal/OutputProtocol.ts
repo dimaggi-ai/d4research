@@ -3,8 +3,8 @@ import {
   type TerminalAttachStreamEvent,
   type TerminalEvent,
   WS_METHODS,
-} from "@t3tools/contracts";
-import { SOCKET_BYTE_WINDOWED_STREAMS } from "@t3tools/shared/socketFrameParts";
+} from "@d4research/contracts";
+import { SOCKET_BYTE_WINDOWED_STREAMS } from "@d4research/shared/socketFrameParts";
 import type * as Arr from "effect/Array";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

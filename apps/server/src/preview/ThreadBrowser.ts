@@ -3,11 +3,11 @@ import {
   DEFAULT_BROWSER_LINK_TARGET,
   type PreviewError,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   CLIENT_SETTINGS_FILE_NAME,
   decodeClientSettingsJson,
-} from "@t3tools/shared/clientSettingsFile";
+} from "@d4research/shared/clientSettingsFile";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -31,7 +31,7 @@ export class ThreadBrowser extends Context.Service<
       readonly url: string;
     }) => Effect.Effect<BrowserLinkTarget, PreviewError>;
   }
->()("t3/preview/ThreadBrowser") {}
+>()("d4research/preview/ThreadBrowser") {}
 
 const make = Effect.gen(function* () {
   const previews = yield* PreviewManager.PreviewManager;

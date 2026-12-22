@@ -5,9 +5,9 @@ import {
   groupIconNames,
   groupIconSvg,
   groupIconColorLabels,
-} from "@t3tools/client-runtime/thread-group-editor";
-import { ProjectIconColor, type ProjectIconOverride, type ThreadGroup } from "@t3tools/contracts";
-import { PROJECT_ICON_COLORS } from "@t3tools/shared/mobileTheme";
+} from "@d4research/client-runtime/thread-group-editor";
+import { ProjectIconColor, type ProjectIconOverride, type ThreadGroup } from "@d4research/contracts";
+import { PROJECT_ICON_COLORS } from "@d4research/shared/mobileTheme";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

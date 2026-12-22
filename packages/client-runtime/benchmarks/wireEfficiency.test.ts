@@ -39,8 +39,8 @@ import {
   type OrchestrationV2ProviderSession,
   type OrchestrationV2TurnItem,
   type ServerConfig as ServerConfigType,
-} from "@t3tools/contracts";
-import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
+} from "@d4research/contracts";
+import { MAX_SOCKET_ACK_WINDOW } from "@d4research/shared/socketFrameParts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

@@ -2,7 +2,7 @@
 // Nitro view reports a patch's delivery through setTokensPatchJson's promise instead of events.
 import type { HighlightScheme } from "../../lib/highlights.ts";
 
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import { useEffect, useRef, useState } from "react";
 

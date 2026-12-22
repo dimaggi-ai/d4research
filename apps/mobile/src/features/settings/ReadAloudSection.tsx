@@ -15,7 +15,7 @@ import {
   type ReadAloudSettings,
   type SpeechSynthesisCatalog,
   WORD_TIMING_MODEL_ID,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   cancelSpeechSynthesisModelDownload,
   downloadSpeechSynthesisModel,
@@ -24,7 +24,7 @@ import {
   isSpeechModelBusyError,
   removeSpeechSynthesisModel,
   setCloudSpeechKey,
-} from "@t3tools/client-runtime/voice-input";
+} from "@d4research/client-runtime/voice-input";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";

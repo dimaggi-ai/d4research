@@ -3,7 +3,7 @@ import {
   ENVIRONMENT_NAME_MAX_LENGTH,
   type EnvironmentId,
   type ServerConfig,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 

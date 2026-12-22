@@ -1,11 +1,11 @@
-import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { imageMimeTypeFromBytes } from "@d4research/shared/image";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeUtil from "node:util";
-import { trackAgentProcess, AgentScope } from "@t3tools/shared/AgentScope";
-import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
-import { commandDescription } from "@t3tools/shared/toolActivity";
-import { readToolOutputImage } from "@t3tools/shared/toolOutput";
-import { viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
+import { trackAgentProcess, AgentScope } from "@d4research/shared/AgentScope";
+import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
+import { commandDescription } from "@d4research/shared/toolActivity";
+import { readToolOutputImage } from "@d4research/shared/toolOutput";
+import { viewedImagePreviewPath } from "@d4research/shared/mediaPreview";
 import * as Predicate from "effect/Predicate";
 import {
   isDelegatedAppThread,
@@ -28,7 +28,7 @@ import {
   type MessageId,
   type OrchestrationV2ProviderTurnTokenUsage,
   type TurnTokenUsage,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import type { PiSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -47,30 +47,30 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import {
   makeLatestPromptSampler,
   offerablePromptSuggestion,
   PROMPT_SUGGESTION_INSTRUCTION,
-} from "@t3tools/provider-core/server/promptSuggestion";
-import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
-import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+} from "@d4research/provider-core/server/promptSuggestion";
+import { providerMessageTextWithAttachmentPaths } from "@d4research/provider-core/server/attachmentPrompt";
+import { mcpToolPresentation } from "@d4research/provider-core/server/mcpToolPresentation";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { parsePiCompactCommand, type PiCompactCommand } from "./commands.ts";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
+import { mergeProviderInstanceEnvironment } from "@d4research/provider-core/server/instanceEnvironment";
+import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
+import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriver,
   type ProviderAdapterDriverCreateInput,
-} from "@t3tools/provider-core/server/adapterDriver";
+} from "@d4research/provider-core/server/adapterDriver";
 import {
   makeProviderFailure,
   makeProviderRetryTurnItem,
-} from "@t3tools/provider-core/server/failure";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+} from "@d4research/provider-core/server/failure";
+import { turnScopedSelectionTransition } from "@d4research/provider-core/server/selectionTransition";
 import {
   findReportedPiModel,
   makePiRpcConnection,

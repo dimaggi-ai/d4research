@@ -3,7 +3,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 import type { ReactNode } from "react";
 import { act } from "react";

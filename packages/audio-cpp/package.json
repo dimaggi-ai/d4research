@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/audio-cpp",
+  "name": "@d4research/audio-cpp",
   "private": true,
   "type": "module",
   "exports": {

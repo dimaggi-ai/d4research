@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -57,7 +57,7 @@ interface Sample {
 export class CodexSampleUsage extends Context.Service<
   CodexSampleUsage,
   { readonly record: (sample: Sample) => Effect.Effect<void, CodexSampleUsageWriteError> }
->()("t3/usage/CodexSampleUsage") {}
+>()("d4research/usage/CodexSampleUsage") {}
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

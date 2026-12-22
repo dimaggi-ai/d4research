@@ -1,4 +1,4 @@
-import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@t3tools/contracts";
+import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@d4research/contracts";
 import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 /** Why a stack cannot merge through a layer; each client words it. */

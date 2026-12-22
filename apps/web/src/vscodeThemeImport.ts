@@ -1,7 +1,7 @@
 import { parse, type ParseError } from "jsonc-parser";
 import { type M, mSource, msg } from "gt-react";
 
-import { translatableError } from "@t3tools/client-runtime/errors";
+import { translatableError } from "@d4research/client-runtime/errors";
 
 import {
   createVividThemeColors,
@@ -18,7 +18,7 @@ import {
   type ThemeColorRole,
   type ThemeDefinition,
 } from "./themePalette";
-import type { ThemeSyntax } from "@t3tools/shared/themePalettes";
+import type { ThemeSyntax } from "@d4research/shared/themePalettes";
 
 type VsCodeRgba = { r: number; g: number; b: number; a: number };
 type VsCodeRgb = { r: number; g: number; b: number };

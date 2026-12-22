@@ -6,11 +6,11 @@ import {
   providerAccentForegroundColor,
   providerInstanceInitials,
   providerInstanceTabMetrics,
-} from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@d4research/client-runtime/state/provider-instance-display";
 import { useId, useState } from "react";
 
-export { providerInstanceNameLabel } from "@t3tools/client-runtime/state/thread-provider-instance";
-import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts";
+export { providerInstanceNameLabel } from "@d4research/client-runtime/state/thread-provider-instance";
+import { resolveOfficialAcpRegistryIconUrl } from "@d4research/contracts";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import {
@@ -18,7 +18,7 @@ import {
   getProviderClient,
   openRouterIcon,
   xaiIcon,
-} from "@t3tools/client-runtime/provider-clients";
+} from "@d4research/client-runtime/provider-clients";
 
 type ProviderIconProps = {
   readonly provider: string | null | undefined;

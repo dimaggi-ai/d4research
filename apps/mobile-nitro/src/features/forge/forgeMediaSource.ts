@@ -1,10 +1,10 @@
-import { withHttpsScheme } from "@t3tools/client-runtime/pull-request-references";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { withHttpsScheme } from "@d4research/client-runtime/pull-request-references";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import {
   SOURCE_CONTROL_MEDIA_ASSET,
   type AssetResource,
   type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import type { AssetUrlState } from "../../state/assets.ts";
 

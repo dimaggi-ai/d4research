@@ -100,7 +100,7 @@ describe("readHtmlRenderImageRequest", () => {
   it("accepts http(s) and inline image URLs in an open-image notification", () => {
     const image = (params: unknown) => ({
       jsonrpc: "2.0",
-      method: "t3/notifications/open-image",
+      method: "d4research/notifications/open-image",
       params,
     });
     expect(
@@ -129,7 +129,7 @@ describe("readHtmlRenderImageRequest", () => {
     expect(
       readHtmlRenderImageRequest({
         jsonrpc: "2.0",
-        method: "t3/notifications/open-image",
+        method: "d4research/notifications/open-image",
         params: { src, name: "Photo", images: [{ src, name: "Photo" }], index: 0 },
       }),
     ).toEqual({ images: [{ src, name: "Photo" }], index: 0 });
@@ -137,7 +137,7 @@ describe("readHtmlRenderImageRequest", () => {
       expect(
         readHtmlRenderImageRequest({
           jsonrpc: "2.0",
-          method: "t3/notifications/open-image",
+          method: "d4research/notifications/open-image",
           params: { src: generic },
         }),
       ).toEqual({ images: [{ src: generic, name: "Image" }], index: 0 });

@@ -1,10 +1,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind, type ProviderInstallState } from "@t3tools/contracts";
-import { withVendorCliInstallPath } from "@t3tools/provider-core/server/instanceEnvironment";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import type { VendorCliInstallDriver } from "@t3tools/shared/vendorCliInstall";
+import { ProviderDriverKind, type ProviderInstallState } from "@d4research/contracts";
+import { withVendorCliInstallPath } from "@d4research/provider-core/server/instanceEnvironment";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import type { VendorCliInstallDriver } from "@d4research/shared/vendorCliInstall";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

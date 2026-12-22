@@ -107,7 +107,7 @@ export class ElectronDialog extends Context.Service<
     ) => Effect.Effect<number, ElectronDialogShowMessageBoxError>;
     readonly showErrorBox: (title: string, content: string) => Effect.Effect<void>;
   }
->()("@t3tools/desktop/electron/ElectronDialog") {}
+>()("@d4research/desktop/electron/ElectronDialog") {}
 
 const showMessageBoxError = (options: Electron.MessageBoxSyncOptions, cause: unknown) =>
   new ElectronDialogShowMessageBoxError({

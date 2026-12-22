@@ -8,7 +8,7 @@ import {
   DeviceId,
   LOCAL_DEVICE_HOST_ID,
   type AuthEnvironmentScope,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

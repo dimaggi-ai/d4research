@@ -1,4 +1,4 @@
-import { CommandId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { CommandId, type ScopedThreadRef, ThreadId } from "@d4research/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

@@ -12,14 +12,14 @@ import {
   type VoiceInputState,
   type VoiceRecorder,
   type VoiceTranscriber,
-} from "@t3tools/client-runtime/voice-input";
+} from "@d4research/client-runtime/voice-input";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 import { useSyncExternalStore } from "react";
 
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@d4research/client-runtime/errors";
 import { useMessages } from "../../i18n/messages.ts";
 import { onAppStateChange } from "../../platform/deviceSignals.ts";
 import { preferencesAtom, readPreferences, savePreferences } from "../../state/preferences.ts";

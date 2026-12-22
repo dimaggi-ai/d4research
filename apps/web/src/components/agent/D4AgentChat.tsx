@@ -1,14 +1,13 @@
+import { useGT } from "gt-react";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
-import {
-  niaConversationItems,
-  prependNiaEarlierSessions,
-} from "@d4research/client-runtime/d4-agent-timeline";
+import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";
-import { useThreadHistory, useThreadShell } from "../../state/entities";
+import { useThreadHistory, useQuietThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import ChatView, { type ChatViewComposerHandle, type ChatViewTimelineHandle } from "../ChatView";
 import { D4AgentPanel } from "./D4Agent";
@@ -40,11 +39,11 @@ export function D4AgentRoute({
   );
   // A request interrupted by a server restart never settles on its own; refetch until it answers.
   useLiveRefresh(identity.refresh, {
-    enabled: environmentId !== null && identity.data === null,
+    enabled: environmentId !== null && identity.data === null && !identity.isSuccess,
     key: `d4-agent-identity:${environmentId}`,
     intervalMs: 5_000,
   });
-  const shell = useThreadShell(
+  const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
   const isAgentProject =
@@ -88,6 +87,7 @@ export function D4AgentChat({
   state: D4AgentState;
   refresh: () => void;
 }) {
+  const gt = useGT();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const [selection, setSelection] = useState({
     routeId: threadId,
@@ -125,7 +125,7 @@ export function D4AgentChat({
       ? state.brainContext
       : state.openSessions?.find((session) => session.threadId === conversationThreadId)?.context;
   const agentRef = state.threadId ? { environmentId, threadId: state.threadId } : null;
-  const agentShell = useThreadShell(agentRef);
+  const agentShell = useQuietThreadShell(agentRef);
   const agentHistory = useThreadHistory(agentRef);
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded.
   const earlierSessionsEnd =
@@ -196,19 +196,24 @@ export function D4AgentChat({
                     composerHandle={composerHandle}
                     timelineHandle={timelineHandle}
                     conversationOnly
-                    mapTimelineItems={(items) => {
-                      const conversation = niaConversationItems(items);
-                      return earlierSessionsEnd === undefined || conversationContext === undefined
-                        ? conversation
-                        : prependNiaEarlierSessions(
-                            conversation,
-                            state.transcript ?? [],
-                            environmentId,
-                            conversationThreadId,
-                            conversationContext,
-                            earlierSessionsEnd,
-                          );
-                    }}
+                    mapTimelineItems={(rows) =>
+                      niaChatItems(
+                        rows,
+                        state.transcript ?? [],
+                        environmentId,
+                        conversationThreadId,
+                        conversationContext,
+                        earlierSessionsEnd,
+                        conversationThreadId === state.threadId && state.waitingThreads?.length
+                          ? {
+                              threads: state.waitingThreads,
+                              title: gt`Waiting on you`,
+                              relativeTime: formatRelativeTimeLabel,
+                              activeRunId: agentShell?.runtime?.activeRunId ?? null,
+                            }
+                          : undefined,
+                      )
+                    }
                   />
                 ) : (
                   <>

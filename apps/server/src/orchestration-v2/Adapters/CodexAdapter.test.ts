@@ -1,3 +1,4 @@
+import * as NodeNet from "node:net";
 import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import { ServerConfig } from "../../config.ts";
@@ -745,6 +746,8 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     readonly attachmentsDir?: string;
     readonly runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>;
     readonly ensureThread?: boolean;
+    readonly environment?: NodeJS.ProcessEnv;
+    readonly onOpen?: (environment: NodeJS.ProcessEnv) => void;
   } = {},
 ) {
   const scenario = options.scenario ?? "codex-test";
@@ -762,14 +765,15 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
   const adapter = yield* CodexAdapter.makeCodexAdapter({
     instanceId: CODEX_DEFAULT_INSTANCE_ID,
     settings: DEFAULT_CODEX_SETTINGS,
-    environment: {},
+    environment: options.environment ?? {},
     clientFactory: {
-      open: () =>
-        Effect.succeed(
-          options.windowsShellThreads === undefined
+      open: ({ environment }) =>
+        Effect.sync(() => {
+          options.onOpen?.(environment);
+          return options.windowsShellThreads === undefined
             ? fake.client
-            : { ...fake.client, windowsShellThreads: options.windowsShellThreads },
-        ),
+            : { ...fake.client, windowsShellThreads: options.windowsShellThreads };
+        }),
     },
     ...(options.compatibility === undefined ? {} : { compatibility: options.compatibility }),
     ...(options.onUsageLimits === undefined ? {} : { onUsageLimits: options.onUsageLimits }),
@@ -829,6 +833,52 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
 });
 
 describe("CodexAdapter session lifecycle & initialize", () => {
+  it.effect("routes Tool Guard to one live turn and accepts only a single grant", () =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) !== "linux") return;
+      yield* Effect.acquireRelease(
+        Effect.sync(() => setToolGuardRuntimeEnabled(true)),
+        () => Effect.sync(() => setToolGuardRuntimeEnabled(false)),
+      );
+      let inbox: string | undefined;
+      const { harness, thread, nativeThreadId } = yield* openCodexHarness({
+        scenario: "guard-approval",
+        client: { onTurnStart: () => Effect.never },
+        environment: {
+          T3RESEARCH_TOOL_GUARD_MODE: "enforcement",
+          D4RESEARCH_CODEX_DESKTOP_REVIEW: "1",
+        },
+        onOpen: (environment) => {
+          inbox = environment.D4_GUARD_INBOX;
+        },
+      });
+      const providerTurn = yield* (yield* thread.startTurn("review")).awaitStarted();
+      const nativeTurnId = providerTurn.nativeTurnRef?.nativeId;
+      const path = inbox?.split(":")[1];
+      assert.ok(path);
+      const ask = (session: string) =>
+        new Promise<string>((resolve, reject) => {
+          const socket = NodeNet.createConnection(path);
+          socket.on("error", reject);
+          socket.on("data", (data) => resolve(data.toString()));
+          socket.write(
+            JSON.stringify({ session, turn: nativeTurnId, details: "echo fixture" }) + "\n",
+          );
+        });
+      assert.equal(yield* Effect.promise(() => ask("wrong")), "deny\n");
+      for (const decision of ["acceptForSession", "decline", "accept"] as const) {
+        const seen = new Set(harness.requests().map((request) => request.id));
+        const response = ask(nativeThreadId());
+        const request = yield* harness.awaitRequest((candidate) => !seen.has(candidate.id));
+        yield* harness.session.respondToRuntimeRequest({ requestId: request.id, decision });
+        assert.equal(
+          yield* Effect.promise(() => response),
+          decision === "accept" ? "allow\n" : "deny\n",
+        );
+      }
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("keeps the shared Windows job alive only while a thread's shell worker remains", () =>
     Effect.gen(function* () {
       const workers = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -5183,12 +5233,12 @@ describe("CodexAdapter background commands, Stop containment & MCP apps", () => 
         .eventsOf("turn_item.updated")
         .flatMap((event) =>
           event.turnItem.type === "command_execution"
-            ? [[event.turnItem.status, event.turnItem.completionWake]]
+            ? [[event.turnItem.status, event.turnItem.completionWake, event.turnItem.commandCwd]]
             : [],
         );
       assert.deepEqual(commands, [
-        ["running", "always"],
-        ["completed", "always"],
+        ["running", "always", "/workspace"],
+        ["completed", "always", "/workspace"],
       ]);
       assert.lengthOf(continuationRequests, 1);
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),

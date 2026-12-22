@@ -20,7 +20,10 @@ const SEARCH_HIT = new RegExp(`^${CITED} (.*) (${DAY})$`);
 const BROWSED_PASSAGE = new RegExp(`^${CITED} (.*?) (${DAY}) (.*)$`);
 const MEMORY = new RegExp(`^(${ID}) (${DAY}) \\[(.*?); namespace=[^\\]]*\\] (.*)$`);
 const REPLACED = new RegExp(`^replaced by (${ID})$`);
-const CATEGORY = /^(.*)\/ \((\d+)\) namespace=.*$/;
+const CATEGORY = /^(.*)\/ \((\d+)\) namespace=\S*(?: (.*))?$/;
+// Notices follow the text of a match, in this order.
+const NOTICES = new RegExp(`^(.*?)(?: \\[possibly replaced by (${ID})\\])*( \\[weak match\\])?$`);
+const NO_TEXT = "(no text)";
 const MORE = /^more: offset=(\d+) of (\d+)$/;
 const TRUNCATED = /^truncated; read /;
 const READ_HEADER = new RegExp(`^\\S+ ${ID}@${ID} (\\d+)-(\\d+)/(\\d+) (\\S+)$`);
@@ -34,22 +37,30 @@ const knownDay = (value: string | undefined) =>
 const lines = (reply: string, empty: string) =>
   reply.trim() === empty ? [] : reply.split("\n").filter((line) => line.trim() !== "");
 
+const withoutNotices = (value: string) => {
+  const [, text = value, maybeReplacedBy, weak] = NOTICES.exec(value) ?? [];
+  return { text, maybeReplacedBy, weak: weak !== undefined };
+};
+
 const memory = (line: string): AlmanacMemory | null => {
   const match = MEMORY.exec(line);
   if (!match) return null;
   const replacedBy = REPLACED.exec(match[3]!)?.[1] ?? null;
+  const { text, maybeReplacedBy, weak } = withoutNotices(match[4]!);
   return {
     id: match[1]!,
     date: knownDay(match[2]),
-    text: match[4]!,
+    text,
     category: replacedBy ? null : match[3]!,
     replacedBy,
+    ...(maybeReplacedBy ? { maybeReplacedBy } : {}),
+    ...(weak ? { weak } : {}),
   };
 };
 
 export const parseBrowse = (reply: string): AlmanacBrowseResult | null => {
   // The home namespace and the shared one can both hold a category of one path.
-  const counts = new Map<string, number>();
+  const categories = new Map<string, AlmanacCategory>();
   const memories: AlmanacMemory[] = [];
   const passages: AlmanacPassage[] = [];
   let nextOffset: number | null = null;
@@ -63,7 +74,7 @@ export const parseBrowse = (reply: string): AlmanacBrowseResult | null => {
         end: Number(found[3]),
         date: knownDay(found[5]),
         title: found[4]!,
-        text: found[6]!,
+        text: found[6] === NO_TEXT ? "" : found[6]!,
       });
       continue;
     }
@@ -80,10 +91,16 @@ export const parseBrowse = (reply: string): AlmanacBrowseResult | null => {
     }
     const category = CATEGORY.exec(line);
     if (!category) return null;
-    counts.set(category[1]!, (counts.get(category[1]!) ?? 0) + Number(category[2]));
+    const path = category[1]!;
+    const known = categories.get(path);
+    const description = known?.description ?? category[3];
+    categories.set(path, {
+      path,
+      items: (known?.items ?? 0) + Number(category[2]),
+      ...(description ? { description } : {}),
+    });
   }
-  const categories: AlmanacCategory[] = [...counts].map(([path, items]) => ({ path, items }));
-  return { categories, memories, passages, nextOffset, total };
+  return { categories: [...categories.values()], memories, passages, nextOffset, total };
 };
 
 export const parseSearch = (reply: string): AlmanacSearchResult | null => {
@@ -98,13 +115,15 @@ export const parseSearch = (reply: string): AlmanacSearchResult | null => {
   for (const row of rows) {
     const hit = SEARCH_HIT.exec(row);
     if (hit) {
+      const { text: title, weak } = withoutNotices(hit[4]!);
       passages.push({
         sourceId: hit[1]!,
         start: Number(hit[2]),
         end: Number(hit[3]),
         date: knownDay(hit[5]),
-        title: hit[4]!,
+        title,
         text: "",
+        ...(weak ? { weak } : {}),
       });
       open = true;
     } else if (open) {

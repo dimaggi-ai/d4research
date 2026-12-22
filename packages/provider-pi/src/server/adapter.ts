@@ -1,7 +1,7 @@
 import { imageMimeTypeFromBytes } from "@d4research/shared/image";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeUtil from "node:util";
-import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import { parseToolGuardReview, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { trackAgentProcess, AgentScope } from "@d4research/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
 import { commandDescription } from "@d4research/shared/toolActivity";
@@ -360,6 +360,7 @@ interface PendingPiPrompt {
   readonly method: "select" | "confirm" | "input" | "editor";
   readonly questionId: string;
   readonly approvalKey: string;
+  readonly toolGuardRules: ReadonlyArray<string>;
   readonly expiresAt: number | null;
   expirationFiber: Fiber.Fiber<void> | null;
   runtimeRequest: OrchestrationV2RuntimeRequest;
@@ -605,6 +606,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       // FIFO per prefix: the extension asks each follow-up right after its own select is answered.
       const customAnswerFollowUps = new Map<string, string[]>();
       const sessionApprovals = new Set<string>();
+      const toolGuardSessionRules = new Set<string>();
       // Async pi-subagents runs launched in this session, by async id, until they settle.
       const piAsyncRuns = new Map<
         string,
@@ -1527,9 +1529,28 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           completedAt: completed ? emittedAt : null,
         } as const;
         if (toolName === "bash" || toolName === "powershell") {
+          const details = recordField(resultRecord, "details");
+          const trace = recordField(details, "trace");
+          const command = recordString(args, "command") ?? "";
+          const background =
+            recordField(args, "async") === true ||
+            recordString(args, "notify") !== undefined ||
+            recordString(args, "name") !== undefined ||
+            recordField(details, "async") != null ||
+            recordField(details, "service") != null;
+          // oh-my-pi omits details.exitCode on success. Only the matching root RunEnd
+          // carries the final shell status. A completed tool event alone proves nothing.
+          const traceStatus =
+            completed && recordNumber(trace, "v") === 1 && recordString(trace, "script") === command
+              ? recordNumber(trace, "status")
+              : undefined;
           const exitCode =
-            recordNumber(recordField(resultRecord, "structuredContent"), "exit_code") ??
-            recordNumber(recordField(resultRecord, "details"), "exitCode");
+            recordField(details, "timedOut") === true ||
+            recordField(details, "outputIncomplete") === true
+              ? undefined
+              : (recordNumber(recordField(resultRecord, "structuredContent"), "exit_code") ??
+                recordNumber(details, "exitCode") ??
+                traceStatus);
           yield* emit({
             type: "turn_item.updated",
             driver: PI_PROVIDER,
@@ -1537,7 +1558,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               ...shared,
               title: toolName,
               type: "command_execution",
-              input: recordString(args, "command") ?? "",
+              input: command,
+              commandCwd: recordString(details, "cwd") ?? recordString(args, "cwd") ?? cwd,
+              ...(background ? { monitor: true } : {}),
               ...commandDescription(args),
               ...(outputText.length > 0 ? { output: outputText } : {}),
               ...(exitCode === undefined ? {} : { exitCode }),
@@ -2018,8 +2041,20 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           return;
         }
         const approvalTitle = recordString(event, "title") ?? "";
-        const approvalKey = `${approvalTitle.length}:${approvalTitle}${recordString(event, "message") ?? ""}`;
-        if (method === "confirm" && sessionApprovals.has(approvalKey)) {
+        const approvalMessage = recordString(event, "message") ?? "";
+        const approvalKey = `${approvalTitle.length}:${approvalTitle}${approvalMessage}`;
+        // The guard's reason is the first paragraph. The tool input after it is the agent's own text.
+        const guardReason = approvalMessage.split("\n\n", 1)[0] ?? "";
+        const guardReview = approvalTitle.startsWith("Tool Guard review: ")
+          ? parseToolGuardReview(guardReason)
+          : undefined;
+        const toolGuardRules = guardReview?.sessionRules ?? [];
+        if (
+          method === "confirm" &&
+          (sessionApprovals.has(approvalKey) ||
+            (toolGuardRules.length > 0 &&
+              toolGuardRules.every((rule) => toolGuardSessionRules.has(rule))))
+        ) {
           yield* connection.send({
             type: "extension_ui_response",
             id: nativeRequestId,
@@ -2102,7 +2137,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 type: "approval_request",
                 requestId,
                 requestKind: piApprovalRequestKind(title),
-                prompt: recordString(event, "message") ?? title,
+                prompt:
+                  guardReview === undefined
+                    ? (recordString(event, "message") ?? title)
+                    : guardReview.reason + approvalMessage.slice(guardReason.length),
               }
             : {
                 ...itemBase,
@@ -2115,6 +2153,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           method,
           questionId: nativeRequestId,
           approvalKey,
+          toolGuardRules,
           expiresAt,
           expirationFiber: null,
           runtimeRequest,
@@ -4600,6 +4639,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             if (pending.expirationFiber !== null) yield* Fiber.interrupt(pending.expirationFiber);
             if (pending.method === "confirm" && requestInput.decision === "acceptForSession") {
               sessionApprovals.add(pending.approvalKey);
+              for (const rule of pending.toolGuardRules) toolGuardSessionRules.add(rule);
             }
             const resolvedAt = yield* DateTime.now;
             pending.runtimeRequest = {

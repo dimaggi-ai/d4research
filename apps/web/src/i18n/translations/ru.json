@@ -7199,7 +7199,6 @@
   "74b2e8912f6dff91": "Обновите сервер d4research этого окружения, чтобы использовать боковые чаты.",
   "04c97ae61f290b83": "Боковые чаты доступны после первого сообщения.",
   "48b6684ebd5e0190": "Доступно после настройки рабочего дерева треда.",
-  "22080a2a1d15aa83": "Roll back this thread to the selected checkpoint?",
   "f8abce94738017ae": "Не удалось сжать контекст.",
   "b5c3bd0f05b3cde3": "Чат сейчас не готов принимать ввод.",
   "a4207f6bc2774754": [
@@ -24105,5 +24104,6 @@
   "5704af6e54bddf60": "Входит в состав d4research. Скачивать ничего не нужно.",
   "4cbeefb1f6d8a5ac": "Import theme",
   "df1fb90eb9a77fbf": "Scheduled tasks",
-  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment."
+  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment.",
+  "26ea1bc60a71e117": "Ждут вашего ответа"
 }

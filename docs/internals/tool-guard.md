@@ -19,6 +19,12 @@ Gemini/Agy configs (`~/.gemini/settings.json`, with hooks under `~/.gemini/confi
 Windows the hook command wraps the `.ps1` adapter in
 `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "..."`.
 
+The Claude and Codex configs get a second entry whose matcher selects MCP tools with a sending or
+publishing verb in the name (`TOOL_GUARD_MCP_MATCHER` in [`toolGuardRuntime.ts`][runtime]). It is
+wider than the policy that judges them, `outward-tools.yaml`, so a policy edit rarely needs a new
+hook entry. Server start brings existing managed entries up to date but adds none, so a
+hook the user removed stays removed.
+
 Codex needs two extra steps. It skips a user hook until that hook's hash is recorded as trusted in
 `~/.codex/config.toml`, so install and enable record it through the Codex app server
 (`hooks/list`, then `config/batchWrite`); Codex owns the hash format. Codex also accepts only
@@ -46,8 +52,10 @@ blocks instead.
 
 Pi has no hook config. The d4research Pi extension
 (`packages/provider-pi/src/server/mcpExtensionSource.ts`) runs the wrapper named by
-`T3RESEARCH_TOOL_GUARD_HOOK` for `bash`, `edit`, and `write` before its runtime-mode checks, and
-shows an `ask` as a normal approval.
+`T3RESEARCH_TOOL_GUARD_HOOK` for `bash`, `edit`, `write`, and the MCP tools above before its
+runtime-mode checks, and shows an `ask` as a normal approval. The wrapper prints nothing for an
+allow, so the extension must read an empty reply with exit code 0 as one. Nia's own turns skip the
+MCP check, because her actions have a separate guard.
 
 OpenCode has no hook config either; its guard is a plugin file. The lifecycle renders
 `scripts/t3research-tool-guard-opencode-plugin.js` (managed integration root substituted) into
@@ -56,8 +64,10 @@ and removes it on disable. It writes the plugin before it switches the runtime o
 plugins only when a server starts, and a server that started with the switch on but no plugin
 would stay unguarded until it idled. It never writes over or removes a symbolic link, a directory, or a file
 without the managed marker, including an empty one. OpenCode's `tool.execute.before` can only allow or throw, so the
-plugin passes `-escalate-as deny` and stops the call on any non-allow verdict, including an `ask`
-or a reply with no decision. OpenCode calls every function a plugin module exports as a plugin, so
+plugin asks for an `ask` to come back as a deny and stops the call on any non-allow verdict. On macOS
+and Linux it runs the installed wrapper, so OpenCode gets the same reviewer and protected paths as the
+other providers; on Windows, where the wrapper has no reviewer, it runs Core itself. OpenCode names
+MCP tools without the `mcp__` prefix, so `outward-tools.yaml` does not match them. OpenCode calls every function a plugin module exports as a plugin, so
 the default export is the only export.
 
 The plugin directory alone does not reach every server: an OpenCode instance environment can set
@@ -128,14 +138,60 @@ PowerShell wrapper has the second check but no time limit.
 When Core supports it (`tg hook -h` lists `-escalation-reviewer-max-score`), the bundled
 `scripts/t3research-tool-guard-reviewer` is executable, and `decide` is on `PATH`, the wrapper
 passes `-escalation-reviewer` and `-escalation-reviewer-max-score`
-(`T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE`, default `0.10`). Core then sends each `ask` with one
-parameter spelling to the reviewer, which asks the local decision model whether the command
-would cause irreversible harm, data loss, or a secret leak, or would publish, push, deploy, or
-send anything off the machine. A score at or below the maximum turns the `ask` into an allow; a
-higher score, a non-shell tool, a command longer than 6000 bytes, or any reviewer error keeps
-the `ask`. The length limit exists because `decide` reads only its first 12000 characters and the
-model reads 16384 tokens, so padding could hide the harmful part of a longer command. The limit
-counts bytes because a byte-level tokenizer spends at most one token per byte.
+(`T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE`, default `0.30`). Core then sends each `ask` with one
+parameter spelling to the reviewer. For a shell command, a text check first drops the matched rules
+that the text alone shows to be harmless. If any rule is left, the reviewer puts yes/no questions to
+the local decision model. At or below the maximum the `ask` becomes an allow; a higher score or any
+reviewer error keeps the `ask`.
+
+- The text check exists because the patterns are wide and the model answers one request at a time. On a
+  busy GPU the model timed out, and every timeout became a prompt. The check may clear a rule only when
+  nothing in the command could be what the rule is about, for example when a delete names only
+  temporary or rebuilt folders, when the matching words stand in a commit message, or when every push
+  names one feature branch and forces nothing. When unsure it leaves the rule to the model. Text that
+  is decoded and then run, and a recursive delete of a folder directly in the home folder, always keep
+  the `ask`.
+- A second text check (`clearly_dangerous`) looks for the thing that each matched rule is about, for
+  example a delete outside the folders where agents work, a push to `main`, or a key sent to another
+  server. When it finds nothing, the model's score counts only from `0.8`. On 7,300 commands that agents
+  had run, a less sure model alone caused three prompts, and all three were false alarms.
+- The model has 8 seconds for one call. It is stopped while another program needs the GPU, and it is
+  late when many agents ask at once. Without its answer the second text check decides alone, and a
+  file write runs. Turning each missing answer into a prompt stopped about 6% of ordinary commands.
+- For the rules that are left, the model is asked whether it is a serious threat. That is the only question
+  when every matched rule is one of the bundled deletion, secret, or Docker rules. For any other
+  rule it is also asked whether the command takes a final step that other people see or that cannot
+  be undone. The reviewer adds the current branch and the remote's address to a `git push`, because a
+  push to a feature branch or to the user's own computer is ordinary work and a push to `main` is a
+  final step.
+- When Core has the `-protect-review` flag, a command with a word it cannot read (`$OUT/log`) or with
+  a bare `/` or `~` becomes an `ask` with the rule id `core/protect-paths` instead of a denial. Most
+  ordinary scripts have such a word, so the text check clears the rule unless the command points at
+  the guard or an agent's settings, hides what it does, or changes the home folder itself. In those
+  cases the model is also asked whether the command could reach the guard or an agent's settings.
+  The text check cannot see a protected path that comes from a variable set outside the command. A
+  command that may change a path it names is still denied before the reviewer runs when that path is
+  protected.
+- For a file write that passes its whole new content in one field, the model is asked whether it
+  really breaks the matched rule or only looks like it, for example because a path contains a login
+  name. The model sees the rule's citation text, so rewording a citation moves the scores.
+- The model reads 16384 tokens, so padding could hide the harmful part of a long call. A longer command or file
+  is read in overlapping parts and its highest score counts. Each part of a file repeats the rule and
+  the file name. The text decides about a call with too many parts. Any other tool keeps the `ask`.
+  The limits count bytes because a byte-level tokenizer spends at most one token per byte.
+
+The text check, the questions and the maximum were tuned together on past approvals and on dangerous
+calls written for the test. After changing any of them, score both sets again.
+
+"Allow session" cannot be a provider permission rule, because Claude's own session rules do not
+answer a hook's `ask`, and Core's reason names only one matched rule. The reviewer therefore leaves
+the matched rule ids and a risk in a note, and the wrapper appends them to the reason as
+`[Tool Guard: rule-a, rule-b; risk 0.205]`. The Claude and Pi adapters remove that marker from the
+card. They answer a later `ask` themselves only when every rule it matched was approved for the
+session and its risk is below `0.5` ([`toolGuardRuntime.ts`][runtime]). The risk leaves out the
+question about final steps and asks about severe ones, such as a force-push, instead; otherwise a
+session approval might not cover a second comment on the same pull request. A riskier call, or one
+with an unknown risk, offers only a one-time approval. Codex reviews stay one-time.
 
 The agent under review must not be able to replace its own reviewer. The wrapper resolves
 `decide` once, passes that absolute path as `T3RESEARCH_TOOL_GUARD_DECIDE`, and protects it, its
@@ -170,9 +226,12 @@ from the enforcement policy on every policy write ([`toolGuardPolicy.ts`][policy
   `and`/`or` combinations, matching mostly on `parameters.command`), `effect`
   (`deny` | `escalate` | `allow`), and a `citation.excerpt` explaining the rule.
 
-The bundled rules deny recursive deletion of system/home paths and secret exfiltration over the
-network. They escalate (require human review) recursive/forced deletes, git history rewrites
-and pushes, GitHub publishing actions, npm publishes, and privileged Docker use.
+The bundled rules only escalate. They cover destructive work (recursive and forced deletes, Git
+history rewrites, databases, cloud resources, privileged Docker), secrets sent over the network, text
+that is downloaded and then run, and final steps (pushes, GitHub actions, package, site and app
+releases, emails and messages). The patterns are wide because the reviewer clears ordinary work that
+matches one. `outward-tools.yaml` holds the same kind of rule for MCP tools, which the reviewer
+never clears because the call has no command it can read.
 
 ## Managed lifecycle
 

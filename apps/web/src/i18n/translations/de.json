@@ -6572,7 +6572,6 @@
   "74b2e8912f6dff91": "Aktualisiere den T3-Code-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
-  "22080a2a1d15aa83": "Roll back this thread to the selected checkpoint?",
   "f8abce94738017ae": "Kontext konnte nicht komprimiert werden.",
   "b5c3bd0f05b3cde3": "Der Chat kann gerade keine Eingaben annehmen.",
   "a4207f6bc2774754": [
@@ -22624,5 +22623,6 @@
   "5704af6e54bddf60": "In d4research enthalten. Kein Download nötig.",
   "4cbeefb1f6d8a5ac": "Import theme",
   "df1fb90eb9a77fbf": "Scheduled tasks",
-  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment."
+  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment.",
+  "26ea1bc60a71e117": "Wartet auf dich"
 }

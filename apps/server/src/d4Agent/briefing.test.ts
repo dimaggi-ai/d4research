@@ -32,11 +32,17 @@ describe("chief-of-staff briefing", () => {
         thread({ threadId: "f", status: "completed", latestRunCompletedAt: now - 1000 }),
         thread({ threadId: "g", status: "completed", latestRunCompletedAt: now - 90_000_000 }),
         thread({ threadId: "h", status: "idle" }),
+        thread({
+          threadId: "i",
+          status: "completed",
+          latestRunCompletedAt: now,
+          verificationPending: true,
+        }),
       ],
     });
     assert.deepEqual(
       result.needsYou.map((e) => e.threadId),
-      ["a", "b", "c", "d"],
+      ["a", "b", "c", "d", "i"],
     );
     assert.deepEqual(
       result.running.map((e) => e.threadId),

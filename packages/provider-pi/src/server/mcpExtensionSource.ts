@@ -8,6 +8,7 @@ import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/serve
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@d4research/provider-core/server/runtimeInstructions";
 import { SKILL_TRAILING_PUNCTUATION } from "@d4research/shared/composerInlineTokens";
 import { SCRIPT_PUNCTUATION } from "@d4research/shared/markdownLinks";
+import { TOOL_GUARD_MCP_MATCHER } from "@d4research/shared/toolGuardRuntime";
 
 export const PI_T3_MCP_EXTENSION_FILENAME = "pi-t3-mcp-extension.ts";
 
@@ -133,8 +134,10 @@ const ANTHROPIC_FAST_MODE_MODELS = new Set(${JSON.stringify(PI_ANTHROPIC_FAST_MO
 const PI_SKILL_MENTION_PATTERN = new RegExp(${JSON.stringify(String.raw`(?<=(?:^|\s|${SCRIPT_PUNCTUATION.source})[*~]*)\p{Sc}((?:(?!${SCRIPT_PUNCTUATION.source})\S)+)`)}, "gu");
 const PI_SKILL_TRAILING_PUNCTUATION = new Set(${JSON.stringify([...SKILL_TRAILING_PUNCTUATION])});
 const PI_CURRENCY_NAME_PATTERN = /^[0-9][0-9_]*(?:[kKmMbBtT]|[eE][0-9]+)?$/;
+const TOOL_GUARD_MCP_TOOLS = new RegExp(${JSON.stringify(TOOL_GUARD_MCP_MATCHER)});
 const PROTOCOL = "2025-06-18";
-const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "ls"]);
+// glob is the oh-my-pi name for find; todo is its in-session checklist and touches no files.
+const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "glob", "ls", "todo"]);
 const FILE_CHANGE_TOOLS = new Set(${JSON.stringify(PI_FILE_CHANGE_TOOLS)});
 
 type RuntimeMode = "approval-required" | "auto-accept-edits" | "auto" | "full-access";
@@ -178,7 +181,9 @@ const TOOL_GUARD_TOOL_NAMES: Record<string, string> = { bash: "Bash", edit: "Edi
 // fails closed for these tools inside Core; a wrapper that cannot run fails closed here.
 function toolGuardDecision(toolName: string, input: unknown): Promise<ToolGuardDecision | undefined> {
   const hook = env("T3RESEARCH_TOOL_GUARD_HOOK");
-  const guardName = TOOL_GUARD_TOOL_NAMES[toolName];
+  // Nia's own actions have their cards, so only a normal thread's outward tools are checked here.
+  const guardName = TOOL_GUARD_TOOL_NAMES[toolName] ??
+    (env(TOOL_POLICY_ENV) !== "d4-agent" && TOOL_GUARD_MCP_TOOLS.test(toolName) ? toolName : undefined);
   if (env("T3RESEARCH_TOOL_GUARD_MODE") === undefined || hook === undefined || guardName === undefined) {
     return Promise.resolve(undefined);
   }
@@ -204,6 +209,11 @@ function toolGuardDecision(toolName: string, input: unknown): Promise<ToolGuardD
     });
     child.on("close", (code) => {
       clearTimeout(timer);
+      // The wrapper prints nothing for an allow, because Codex reports an explicit one as an error.
+      if (code === 0 && stdout.trim() === "") {
+        resolve({ decision: "allow", reason: "" });
+        return;
+      }
       try {
         const output = JSON.parse(stdout).hookSpecificOutput ?? {};
         const decision = output.permissionDecision;
@@ -787,6 +797,9 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // bridge as the credential owner: mcp.json overrides native registrations.
   const supportsExposure = "registerMcpServer" in pi && typeof pi.registerMcpServer === "function";
   const directTools = new Set(["orchestrator_capabilities", "delegate_task", "task_status"]);
+  // oh-my-pi runs other extension tools as bash commands. Pipeline calls must stay native tool
+  // calls: a recorded shell command counts as a possible edit and voids the watcher's test evidence.
+  const nativeTools = new Set(["research_delegate", "research_artifact_read"]);
   const ALIAS_PREFIX = "mcp__t3_code__";
   let deferOptionalTools = supportsExposure && !d4AgentOnly;
   const isDeferred = (name: string) => deferOptionalTools && !directTools.has(name);
@@ -834,6 +847,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
           ...(supportsExposure
             ? { exposure, prepareLoadout: () => ({ hiddenDeclarations: [ALIAS_PREFIX + name] }) }
             : {}),
+          ...(!supportsExposure && nativeTools.has(name) ? { loadMode: "essential" } : {}),
           async execute(_toolCallId, params, signal) {
             // Another extension may switch the public tool off after reconciliation.
             if (

@@ -384,7 +384,8 @@ export class ProviderAdapterEnsureThreadError extends Schema.TaggedError<Provide
   },
 ) {
   override get message(): string {
-    return `Failed to ensure ${this.driver} provider thread for app thread ${this.threadId}.`;
+    const reason = typeof this.cause === "string" ? ` ${this.cause}` : "";
+    return `Failed to ensure ${this.driver} provider thread for app thread ${this.threadId}.${reason}`;
   }
 }
 

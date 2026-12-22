@@ -265,9 +265,13 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
       await terminal.click();
       const drawer = chat.locator("[data-thread-terminal-drawer]");
       await drawer.waitFor();
+      // Terminal setup can move focus and dismiss a freshly reopened menu.
+      await drawer.getByRole("textbox", { name: "Terminal input", exact: true }).waitFor();
+      await terminal.waitFor({ state: "detached" });
       await chat.getByRole("button", { name: "More", exact: true }).click();
       await terminal.click();
       await drawer.waitFor({ state: "hidden" });
+      await terminal.waitFor({ state: "detached" });
       await chat.getByRole("button", { name: "More", exact: true }).click();
       await scheduledTasks.focus();
       await page.keyboard.press("Enter");

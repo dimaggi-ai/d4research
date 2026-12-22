@@ -38,6 +38,7 @@ import {
   type ModelSelection,
   type ServerProvider,
 } from "@d4research/contracts";
+import { latestNiaNotice } from "./d4AgentPresentation";
 
 const mocks = vi.hoisted(() => ({
   projection: null as OrchestrationV2ThreadProjection | null,
@@ -322,6 +323,17 @@ vi.mock("./useD4AgentState", () => ({
     refresh: mocks.refresh,
     isPending: mocks.statePending,
     error: null,
+  }),
+  useD4AgentIdentity: (_environmentId: EnvironmentId, enabled = true) => ({
+    data:
+      enabled && mocks.state && !mocks.statePending && !mocks.stateUnavailable
+        ? {
+            threadId: mocks.state.threadId,
+            projectId: mocks.state.projectId,
+            latestNoticeAt: latestNiaNotice(mocks.state),
+          }
+        : null,
+    refresh: mocks.refresh,
   }),
 }));
 // Home and thread routes now reach native-only dependencies: the Expo runtime (needs Metro's
@@ -1254,24 +1266,43 @@ it("highlights a new reply until visited and keeps task controls out of the comp
   expect(onOpenApprovals).toHaveBeenCalledOnce();
 });
 
-it("keeps the previous Nia chat on screen while a new session thread is still empty", async () => {
-  const previous = ThreadId.make("previous-nia");
-  mocks.state = { ...mocks.state!, chatThreadIds: [previous, threadId] };
-  mocks.projection = threadProjection(threadId, []);
-  await act(() => renderNiaRoute(threadId));
-  expect(shownThread()).toBe(previous);
-  mocks.projection = threadProjection(threadId, [
-    {
-      ...itemBase("d4-overview-post:1"),
-      type: "notification",
-      source: { kind: "system" },
-      outcome: "completed",
-      summary: "Overview",
-      detail: "Needs you",
-    },
-  ]);
-  await act(() => renderNiaRoute(threadId));
-  expect(shownThread()).toBe(threadId);
+it("shows the earlier conversation while a new Nia session is still empty", async () => {
+  const waitingNotice = {
+    ...itemBase("forgotten:1"),
+    type: "notification" as const,
+    source: { kind: "system" as const },
+    outcome: "completed" as const,
+    summary: "Waiting",
+    detail: "Waiting",
+  };
+  mocks.state = {
+    ...mocks.state!,
+    chatThreadIds: [ThreadId.make("previous-nia"), threadId],
+    transcript: [
+      {
+        id: "older-reply",
+        role: "assistant",
+        context: "Global",
+        text: "Said two sessions ago",
+        createdAt: "2020-01-01T00:00:00.000Z",
+        links: [],
+      },
+    ],
+    waitingThreads: [
+      {
+        threadId: ThreadId.make("disk"),
+        title: "Disk",
+        completedAt: "2026-10-26T12:30:00.000Z",
+      },
+    ],
+  };
+  for (const items of [[], [waitingNotice]]) {
+    mocks.projection = threadProjection(threadId, items);
+    await act(() => renderNiaRoute(threadId));
+    expect(shownThread()).toBe(threadId);
+    expect(container.textContent).toContain("Said two sessions ago");
+    expect(container.textContent).toContain("Waiting on you");
+  }
 });
 
 it("follows Nia's active session after context changes while retaining an explicit historical route", async () => {
@@ -1311,8 +1342,7 @@ it("shows the active Nia session after sending from an archived route", async ()
       .find((button) => button.textContent === "Send")!
       .click(),
   );
-  // The active session is still empty here, so its feed keeps the previous chat on screen.
-  expect(mocks.threadTarget).toHaveBeenCalledWith(environmentId, threadId);
+  expect(shownThread()).toBe(threadId);
   // The screen follows its feed to the end so the reply shows as it arrives.
   expect(mocks.composerSent).toHaveBeenCalledOnce();
 });
@@ -1422,6 +1452,25 @@ it("shows the rewrite without a review step and allows sending the original", as
     environmentId,
     input: { actionId: "rewrite", decision: "approve", sendOriginal: true },
   });
+});
+
+it("keeps the live waiting message inside the thread feed until the last thread clears", async () => {
+  const row = {
+    threadId: ThreadId.make("run:disk"),
+    title: "Fix Data Disk Errors",
+    completedAt: "2026-10-26T12:30:00.000Z",
+  };
+  mocks.state = { ...mocks.state!, waitingThreads: [row] };
+  await act(() => renderNiaRoute(threadId));
+  const message = container.querySelector("[data-item-id]");
+  expect(message?.textContent).toContain("Waiting on you");
+  expect(message?.textContent).toContain(
+    `[Fix Data Disk Errors](t3-thread://v2/${environmentId}/run:disk)`,
+  );
+  mocks.state = { ...mocks.state!, waitingThreads: [] };
+  await act(() => renderNiaRoute(threadId));
+  expect(container.textContent).not.toContain("Waiting on you");
+  expect(container.textContent).not.toContain(row.title);
 });
 
 it("sends an agent draft only on explicit submit and preserves the single-chat route", async () => {

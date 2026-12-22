@@ -12248,5 +12248,6 @@
   "d15d4ce9981708e9": "取消",
   "e0bfa9241bb5862f": "An agent here never gets more access there than its own mode here. Unless the link grants full access, threads it starts there cannot change that environment's own threads, projects or settings.",
   "29bc3175e6206071": "取消设置",
-  "d493907255bf9f03": "在本地工作"
+  "d493907255bf9f03": "在本地工作",
+  "26ea1bc60a71e117": "等待你处理"
 }

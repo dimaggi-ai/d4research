@@ -6401,7 +6401,6 @@
   "74b2e8912f6dff91": "Update this environment's d4research server to use side chats.",
   "04c97ae61f290b83": "Side chats start after the first message.",
   "48b6684ebd5e0190": "Available once the thread's worktree is set up.",
-  "22080a2a1d15aa83": "Roll back this thread to the selected checkpoint?",
   "f8abce94738017ae": "Failed to compact context.",
   "b5c3bd0f05b3cde3": "The chat isn't ready to accept input right now.",
   "a4207f6bc2774754": [
@@ -22293,5 +22292,6 @@
   "a4ec87bb91f9f2f3": "Coalescing runs the latest payload once when the window that starts at the first delivery closes. Empty keys run normally.",
   "ea5924b2896866c1": "Wait",
   "5704af6e54bddf60": "Included with d4research. No download needed.",
-  "4cbeefb1f6d8a5ac": "Import theme"
+  "4cbeefb1f6d8a5ac": "Import theme",
+  "26ea1bc60a71e117": "Waiting on you"
 }

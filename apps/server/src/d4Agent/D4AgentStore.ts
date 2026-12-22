@@ -1,4 +1,5 @@
 import { OverviewItem } from "./overview.ts";
+import { NanoWatch } from "./nanoWatch.ts";
 import {
   ChatAttachment,
   D4AgentActionRecord,
@@ -15,6 +16,7 @@ import {
   D4AgentTurnUsage,
   D4AgentSystemCheck,
   ProjectId,
+  RunId,
   ScheduledTaskId,
   ThreadId,
 } from "@d4research/contracts";
@@ -40,12 +42,30 @@ export const StoredSession = Schema.Struct({
 });
 export type StoredSession = typeof StoredSession.Type;
 export const StoredAgentThread = Schema.Struct({
+  nanoWatch: Schema.optionalKey(NanoWatch),
+  stallAlert: Schema.optionalKey(Schema.String),
   threadId: ThreadId,
   projectId: ProjectId,
   context: D4BrainContext,
   actionId: Schema.String,
-  // A single task settles after its worker reports a verified completion; a loop stays open.
+  // Older tasks have no approved checks. They remain available for manual review.
   mode: Schema.optionalKey(D4AgentTaskMode),
+  criteria: Schema.optionalKey(Schema.String),
+  verificationCwd: Schema.optionalKey(Schema.String),
+  assessment: Schema.optionalKey(
+    Schema.Struct({
+      runId: RunId,
+      claim: Schema.NullOr(Schema.Literals(["completed", "failed", "blocked", "needs-input"])),
+      verified: Schema.Boolean,
+      settlementRejected: Schema.optionalKey(Schema.Boolean),
+      checks: Schema.Array(
+        Schema.Struct({
+          status: Schema.Literals(["passed", "missing", "failed", "manual"]),
+          ordinal: Schema.optionalKey(Schema.Number),
+        }),
+      ),
+    }),
+  ),
   reportedAt: Schema.NullOr(IsoDateTime),
   archivedAt: Schema.NullOr(IsoDateTime),
   undoDisabled: Schema.Boolean,
@@ -99,6 +119,7 @@ export const StoredState = Schema.Struct({
         context: D4BrainContext,
         scopeHash: Schema.String,
         threadId: ThreadId,
+        runId: Schema.optionalKey(RunId),
         title: Schema.String,
         result: Schema.String,
       }),
@@ -108,8 +129,7 @@ export const StoredState = Schema.Struct({
   overviewHeartbeatAt: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
   overviewCtoCheckedAt: Schema.optionalKey(Schema.Number),
   overviewCollectedAt: Schema.optionalKey(Schema.Number),
-  // Thread id -> the idle run already reported as waiting on the user. Absent until the first
-  // check, which seeds old idle threads without posting them.
+  // Initial backlog to suppress. Older versions also recorded reminders they posted to chat.
   forgottenReported: Schema.optionalKey(
     Schema.Record(Schema.String, Schema.Struct({ runId: Schema.String, at: Schema.Number })),
   ),
@@ -147,6 +167,10 @@ export const StoredState = Schema.Struct({
         at: IsoDateTime,
       }),
     ),
+  ),
+  // Usage-limit failures and burning quota windows Nia already handled, each until it may repeat.
+  limitAlerts: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ key: Schema.String, until: Schema.Number })),
   ),
   // Scheduled tasks Nia created; it may cancel only these.
   scheduledTasks: Schema.optionalKey(

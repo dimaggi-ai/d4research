@@ -57,6 +57,7 @@
         // Manual research-product QA and fixture recorders, run by hand.
         "qa-*.{ts,mjs}",
         "evaluate-agent-monitor.ts",
+        "nano-watch-smoke.mjs",
       ],
       // The `t3` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],

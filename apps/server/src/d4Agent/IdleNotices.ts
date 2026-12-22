@@ -1,6 +1,7 @@
 import {
   isDelegatedAppThread,
   isListedThreadLineage,
+  type OrchestrationV2ThreadShell,
   type D4AgentSettings,
   type D4AgentTranscriptEntry,
 } from "@d4research/contracts";
@@ -13,13 +14,13 @@ import type { ThreadManagementService } from "../orchestration-v2/ThreadManageme
 import type { D4AgentStore } from "./D4AgentStore.ts";
 import * as Overview from "./overview.ts";
 import type { OverviewInbox } from "./OverviewInbox.ts";
-import type { OverviewThreads } from "./OverviewThreads.ts";
+import type { IdleRun, OverviewThreads } from "./OverviewThreads.ts";
 
 // A thread whose last run ended an hour ago with nothing after it waits on the user.
 const FORGOTTEN_IDLE_MS = 60 * 60_000;
 // Bookkeeping right after a run ends (checkpoint, settle, title) still bumps the thread.
 const FORGOTTEN_ACTIVITY_SLACK_MS = 5 * 60_000;
-// The first check after deploy posts only recent idle threads and records the rest silently.
+// Avoid surfacing an entire week's backlog on first use.
 const FORGOTTEN_SEED_POST_MS = 3 * 3_600_000;
 const FORGOTTEN_RETAIN_MS = 14 * 86_400_000;
 const ANNOUNCED_RETAIN_MS = 30 * 86_400_000;
@@ -46,7 +47,54 @@ export function noticeMessage(entry: D4AgentTranscriptEntry): { title: string; t
   };
 }
 
-// One visible line per idle run, written without the model and outside the heartbeat.
+function addressed(thread: OrchestrationV2ThreadShell, run: IdleRun) {
+  const completedAt = Date.parse(run.completedAt);
+  return (
+    (thread.lastVisitedAt != null && DateTime.toEpochMillis(thread.lastVisitedAt) >= completedAt) ||
+    (thread.latestUserMessageAt != null &&
+      DateTime.toEpochMillis(thread.latestUserMessageAt) > completedAt) ||
+    DateTime.toEpochMillis(thread.updatedAt) > completedAt + FORGOTTEN_ACTIVITY_SLACK_MS
+  );
+}
+
+/** The thread stopped after this run, and nothing in it or by the user has moved it on. */
+export function atRest(thread: OrchestrationV2ThreadShell, run: IdleRun, now: number) {
+  return (
+    thread.latestRunId === run.runId &&
+    thread.activeRunId === null &&
+    thread.pendingRuntimeRequest === null &&
+    !thread.pendingBackgroundTasks?.length &&
+    thread.settledAt === null &&
+    thread.settledOverride !== "settled" &&
+    thread.archivedAt === null &&
+    thread.deletedAt === null &&
+    (thread.snoozedUntil == null || DateTime.toEpochMillis(thread.snoozedUntil) <= now)
+  );
+}
+
+function waiting(thread: OrchestrationV2ThreadShell, run: IdleRun, now: number) {
+  return atRest(thread, run, now) && !addressed(thread, run);
+}
+
+// The minute scan discovers candidates. Check only those candidates against fresh shells on
+// each visible client refresh so opening a thread on either device clears it on both.
+export const waitingThreads = Effect.fn("D4Agent.waitingThreads")(
+  function* (
+    candidates: readonly IdleRun[],
+    threads: ThreadManagementService["Service"],
+    now: number,
+  ) {
+    const rows = [];
+    for (const run of candidates) {
+      const shell = yield* threads.getThreadShell(run.threadId);
+      if (shell && waiting(shell, run, now))
+        rows.push({ threadId: shell.id, title: shell.title, completedAt: run.completedAt });
+    }
+    return rows;
+  },
+  Effect.catch(() => Effect.succeed([])),
+);
+
 interface ForgottenServices {
   readonly store: D4AgentStore["Service"];
   readonly threads: ThreadManagementService["Service"];
@@ -58,7 +106,7 @@ interface ForgottenServices {
    */
   readonly excluded: Map<string, string>;
 }
-export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads")(
+export const scanWaitingThreads = Effect.fn("D4Agent.scanWaitingThreads")(
   function* (services: ForgottenServices, now: number) {
     const { store, threads, overviewThreads, excluded } = services;
     if (Option.isNone(overviewThreads)) return [];
@@ -79,18 +127,24 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
           idleRun.get(threadId) === entry.runId && now - entry.at < FORGOTTEN_RETAIN_MS,
       ),
     );
-    const createdAt = DateTime.formatIso(DateTime.makeUnsafe(now));
-    const lines: Array<D4AgentTranscriptEntry> = [];
+    const candidates = new Map<string, IdleRun>();
     for (const [threadId, runId] of excluded)
       if (idleRun.get(threadId) !== runId) excluded.delete(threadId);
     for (const run of idle) {
       if (
         own.has(run.threadId) ||
-        reported[run.threadId]?.runId === run.runId ||
+        candidates.has(run.threadId) ||
         excluded.get(run.threadId) === run.runId
       )
         continue;
-      // One shell per new candidate keeps the minute check off the full snapshot.
+      // Older servers recorded both the initial backlog and actual reminders. Only the
+      // initial backlog needs suppressing now. New reminders never need a stored marker.
+      const firstSeen = reported[run.threadId]?.at;
+      if (
+        firstSeen !== undefined &&
+        firstSeen - Date.parse(run.completedAt) >= FORGOTTEN_SEED_POST_MS
+      )
+        continue;
       const thread = yield* threads.getThreadShell(run.threadId);
       if (
         thread === null ||
@@ -105,48 +159,22 @@ export const reportForgottenThreads = Effect.fn("D4Agent.reportForgottenThreads"
         excluded.set(run.threadId, run.runId);
         continue;
       }
-      if (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > now)
+      if (!waiting(thread, run, now)) {
+        if (addressed(thread, run)) excluded.set(run.threadId, run.runId);
         continue;
-      const completedAt = Date.parse(run.completedAt);
-      const quietSince = completedAt + FORGOTTEN_ACTIVITY_SLACK_MS;
-      if (
-        thread.latestRunId !== run.runId ||
-        thread.activeRunId !== null ||
-        thread.pendingRuntimeRequest !== null ||
-        (thread.pendingBackgroundTasks?.length ?? 0) > 0
-      )
+      }
+      if (seeding && now - Date.parse(run.completedAt) >= FORGOTTEN_SEED_POST_MS) {
+        reported[thread.id] = { runId: run.runId, at: now };
         continue;
-      reported[thread.id] = { runId: run.runId, at: now };
-      // Activity after the run settles it for good: record it without a line.
-      if (
-        DateTime.toEpochMillis(thread.updatedAt) > quietSince ||
-        (thread.latestUserMessageAt !== null &&
-          DateTime.toEpochMillis(thread.latestUserMessageAt) > quietSince)
-      )
-        continue;
-      if (seeding && now - completedAt >= FORGOTTEN_SEED_POST_MS) continue;
-      const hours = Math.max(1, Math.floor((now - completedAt) / 3_600_000));
-      lines.push({
-        id: `forgotten:${thread.id}:${run.runId}`,
-        role: "system",
-        text: `Waiting on you: ${thread.title}. Finished ${hours} h ago, no activity since.`,
-        context: "Global",
-        createdAt,
-        links: [{ label: thread.title, threadId: thread.id, projectId: thread.projectId }],
-      });
+      }
+      candidates.set(thread.id, run);
     }
     const unchanged =
       Object.keys(previous).length === Object.keys(reported).length &&
       Object.entries(reported).every(([threadId, entry]) => previous[threadId] === entry);
-    if (!seeding && lines.length === 0 && unchanged) return [];
-    yield* store.update((value) => ({
-      ...value,
-      forgottenReported: reported,
-      ...(lines.length === 0
-        ? {}
-        : { transcript: [...(value.transcript ?? []), ...lines].slice(-TRANSCRIPT_LIMIT) }),
-    }));
-    return lines;
+    if (seeding || !unchanged)
+      yield* store.update((value) => ({ ...value, forgottenReported: reported }));
+    return [...candidates.values()];
   },
   Effect.catch(() =>
     Effect.logWarning("Nia forgotten-thread check will be retried").pipe(Effect.as([])),

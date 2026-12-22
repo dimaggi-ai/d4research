@@ -12,7 +12,7 @@ import {
 import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { primaryServerProvidersAtom } from "../../state/server";
-import { listDevScenarios } from "../../devPipeline";
+import { listDevScenarios, nanoWatchPrompt } from "@d4research/shared/devPipeline";
 import { ACCEPTED_PROMPT_FILE_SUFFIXES, mergePromptFiles } from "../../lib/promptFiles";
 import {
   deriveDirectiveSuggestions,
@@ -192,8 +192,14 @@ export function DevPipelinesSettingsPanel() {
     ? []
     : deriveDirectiveSuggestions(
         promptDraft.slice(0, promptCaret),
-        candidates,
-        pipeline.promptFiles,
+        pipeline.name === "nano-watch"
+          ? candidates.map((candidate) => ({
+              ...candidate,
+              cli: candidate.instanceId,
+              name: `${candidate.name} (${candidate.instanceId})`,
+            }))
+          : candidates,
+        pipeline.name === "nano-watch" ? [] : pipeline.promptFiles,
       );
 
   const setCurrentPipelinePromptLocal = (nextPrompt: string) => {
@@ -235,7 +241,10 @@ export function DevPipelinesSettingsPanel() {
       return;
     }
     const saved = await savePipelines(
-      [...pipelinesRef.current, { name, pipelinePrompt: "", promptFiles: [] }],
+      [
+        ...pipelinesRef.current,
+        { name, pipelinePrompt: name === "nano-watch" ? nanoWatchPrompt : "", promptFiles: [] },
+      ],
       name,
     );
     if (!saved) return;

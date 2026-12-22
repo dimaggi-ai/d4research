@@ -10,6 +10,7 @@ import * as D4AgentStore from "./d4Agent/D4AgentStore.ts";
 import * as D4AgentSystemProbe from "./d4Agent/SystemProbe.ts";
 import * as D4AgentPcCommand from "./d4Agent/PcCommand.ts";
 import * as D4AgentScopeReviewer from "./d4Agent/ScopeReviewer.ts";
+import * as DecisionService from "./decision/DecisionService.ts";
 import * as AgentMonitorReactor from "./orchestration-v2/AgentMonitorReactor.ts";
 import * as AlmanacService from "./almanac/AlmanacService.ts";
 import * as SharedEnvironments from "./connections/SharedEnvironments.ts";
@@ -865,6 +866,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         Layer.provide(D4OverviewThreads.layer),
         Layer.provide(D4AgentPcCommand.layer),
         Layer.provide(D4AgentScopeReviewer.layer),
+        Layer.provide(DecisionService.layer),
       ),
     ),
     Layer.provideMerge(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),

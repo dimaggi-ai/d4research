@@ -318,6 +318,20 @@ describe("Pi MCP tool results", () => {
 });
 
 describe("Pi MCP tool exposure", () => {
+  it("keeps pipeline tools as native calls in oh-my-pi", async () => {
+    const extraTools = ["research_delegate", "research_artifact_read"];
+    const loadModes = (bridge: Awaited<ReturnType<typeof loadMcpBridge>>) =>
+      bridge.tools
+        .filter((tool) => tool.loadMode !== undefined)
+        .map((tool) => [tool.name, tool.loadMode]);
+    // oh-my-pi has no registerMcpServer; without this mode it runs the tools as bash commands.
+    assert.deepEqual(loadModes(await loadMcpBridge({ modern: false, extraTools })), [
+      ["mcp__t3-code__research_delegate", "essential"],
+      ["mcp__t3-code__research_artifact_read", "essential"],
+    ]);
+    assert.deepEqual(loadModes(await loadMcpBridge({ modern: true, extraTools })), []);
+  });
+
   const discoveryContext = {
     model: { api: "anthropic-messages" },
     ui: { notify: () => undefined },
@@ -584,6 +598,8 @@ describe("Pi tool discovery permissions", () => {
       { name: "edit", sourceInfo: { source: "builtin", path: "<builtin:edit>" } },
       { name: "write", sourceInfo: { source: "builtin", path: "builtin:write" } },
       { name: "read", sourceInfo: { source: "builtin", path: "builtin:read" } },
+      { name: "glob", sourceInfo: { source: "builtin", path: "<builtin:glob>" } },
+      { name: "todo", sourceInfo: { source: "builtin", path: "<builtin:todo>" } },
     ];
     const handlers = await loadHooks([], [], {
       mode: "auto-accept-edits",
@@ -621,6 +637,8 @@ describe("Pi tool discovery permissions", () => {
     );
     assert.isUndefined(await hook({ toolName: "write", input: { path: "new/nested.ts" } }, ctx));
     assert.isUndefined(await hook({ toolName: "read", input: { path: existing } }, ctx));
+    assert.isUndefined(await hook({ toolName: "glob", input: { pattern: "**/*.ts" } }, ctx));
+    assert.isUndefined(await hook({ toolName: "todo", input: { op: "init" } }, ctx));
     assert.equal(confirmations, 0);
     assert.isTrue((await hook({ toolName: "edit", input: { path: unverified } }, ctx))?.block);
     assert.isTrue((await hook({ toolName: "write", input: {} }, ctx))?.block);
@@ -808,7 +826,8 @@ describe("Pi Tool Guard", () => {
         'case "$input" in',
         `  *"git push"*) echo '{"hookSpecificOutput":{"permissionDecision":"ask","permissionDecisionReason":"Push needs review."}}' ;;`,
         `  *"rm -rf"*) echo '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"Never."}}' ;;`,
-        `  *) echo '{"hookSpecificOutput":{"permissionDecision":"allow"}}' ;;`,
+        // The wrapper answers an allow with silence.
+        "  *) ;;",
         "esac",
       ].join("\n"),
       { mode: 0o755 },
@@ -838,18 +857,24 @@ describe("Pi Tool Guard", () => {
     assert.isUndefined(await toolCall({ toolName: "bash", input: { command: "git push" } }, ctx));
     assert.isUndefined(await toolCall({ toolName: "write", input: { path: "/tmp/x" } }, ctx));
     assert.isUndefined(await toolCall({ toolName: "read", input: { path: "/tmp/x" } }, ctx));
-    assert.equal(confirmations.length, 2);
+    // Tools that send or publish are checked too; tools that read are not.
+    const merge = { toolName: "mcp__t3-code__pull_request_merge", input: { title: "git push" } };
+    assert.isUndefined(await toolCall(merge, ctx));
+    const read = { toolName: "mcp__t3-code__t3_thread_read", input: { title: "git push" } };
+    assert.isUndefined(await toolCall(read, ctx));
+    assert.equal(confirmations.length, 3);
 
     const sent = (await NodeFSP.readFile(requests, "utf8"))
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line));
-    assert.deepEqual(sent.at(-1), {
+    assert.equal(sent.at(-1).tool_name, "mcp__t3-code__pull_request_merge");
+    assert.deepEqual(sent.at(-2), {
       hook_event_name: "PreToolUse",
       tool_name: "Write",
       tool_input: { path: "/tmp/x", file_path: "/tmp/x" },
     });
-    assert.equal(sent.length, 4);
+    assert.equal(sent.length, 5);
 
     const niaToolCall = await loadGuardedToolCall(hook, { T3_PI_TOOL_POLICY: "d4-agent" });
     const niaDenied = await niaToolCall({ toolName: "bash", input: { command: "rm -rf /" } }, ctx);
@@ -859,7 +884,7 @@ describe("Pi Tool Guard", () => {
       ctx,
     );
     assert.include(niaReviewed?.reason, "declined in T3 Code");
-    assert.equal(confirmations.length, 3);
+    assert.equal(confirmations.length, 4);
     const niaAllowed = await niaToolCall({ toolName: "write", input: { path: "/tmp/x" } }, ctx);
     assert.include(niaAllowed?.reason, "declined in T3 Code");
 

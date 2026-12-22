@@ -7,6 +7,7 @@ import {
   type EnvironmentId,
   MessageId,
   type OrchestrationV2ProjectedTurnItem,
+  type RunId,
   type ThreadId,
   TurnItemId,
 } from "@d4research/contracts";
@@ -19,7 +20,7 @@ export function niaTrackingNotices(state: Pick<D4AgentState, "brainContext" | "t
       (entry) =>
         entry.role === "system" &&
         entry.context === state.brainContext &&
-        /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
+        /^(?:action-created|report|archived|inbox):/.test(entry.id),
     )
     .reverse();
 }
@@ -103,9 +104,12 @@ function externalLink(link: D4AgentTranscriptEntry["links"][number]): string[] {
 
 // Nia's state is refetched on a timer. Reusing a row whose entry did not change keeps the feed
 // caches, which key on row identity, from rebuilding the whole history on every refetch.
-const earlierRows = new Map<string, { signature: string; row: OrchestrationV2ProjectedTurnItem }>();
+const transcriptRows = new Map<
+  string,
+  { signature: string; row: OrchestrationV2ProjectedTurnItem }
+>();
 
-function earlierRow(
+function transcriptRow(
   entry: D4AgentTranscriptEntry,
   environmentId: EnvironmentId,
   threadId: ThreadId,
@@ -120,7 +124,7 @@ function earlierRow(
   const text = links.length > 0 ? `${entry.text}\n\n${links.join("\n")}` : entry.text;
   const key = `${environmentId}\u0000${threadId}\u0000${entry.id}`;
   const signature = `${entry.role}\u0000${entry.createdAt}\u0000${entry.attachments?.length ?? 0}\u0000${text}`;
-  const cached = earlierRows.get(key);
+  const cached = transcriptRows.get(key);
   if (cached?.signature === signature) return cached.row;
   const id = TurnItemId.make(entry.id);
   const at = DateTime.makeUnsafe(entry.createdAt);
@@ -166,8 +170,8 @@ function earlierRow(
             streaming: false,
           },
   };
-  if (earlierRows.size >= 2_000) earlierRows.clear();
-  earlierRows.set(key, { signature, row });
+  if (transcriptRows.size >= 2_000) transcriptRows.clear();
+  transcriptRows.set(key, { signature, row });
   return row;
 }
 
@@ -200,5 +204,65 @@ export function prependNiaEarlierSessions(
   );
   return earlier.length === 0
     ? items
-    : [...earlier.map((entry) => earlierRow(entry, environmentId, threadId)), ...items];
+    : [...earlier.map((entry) => transcriptRow(entry, environmentId, threadId)), ...items];
+}
+
+/**
+ * The Nia chat: the conversation of this and earlier sessions, then the threads that wait for the
+ * user right now. That last row belongs only to the displayed feed; each poll replaces it under
+ * one ID, and it leaves with the last waiting thread. Other tracking updates are in History.
+ */
+export function niaChatItems(
+  items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  transcript: ReadonlyArray<D4AgentTranscriptEntry>,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  context: D4BrainContext | undefined,
+  earlierSessionsEnd: number | undefined,
+  waiting?: {
+    readonly threads: NonNullable<D4AgentState["waitingThreads"]>;
+    readonly title: string;
+    readonly relativeTime: (at: string) => string;
+    readonly activeRunId: RunId | null;
+  },
+): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
+  const conversation = niaConversationItems(items);
+  const rows =
+    context === undefined || earlierSessionsEnd === undefined
+      ? conversation
+      : prependNiaEarlierSessions(
+          conversation,
+          transcript,
+          environmentId,
+          threadId,
+          context,
+          earlierSessionsEnd,
+        );
+  if (!waiting?.threads.length) return rows;
+  const lines = waiting.threads.map(({ threadId, title, completedAt }) => {
+    const link = formatThreadLink({ environmentId, threadId }, title);
+    return `- ${link} · ${waiting.relativeTime(completedAt)}`;
+  });
+  const latest = waiting.threads.reduce((a, b) =>
+    Date.parse(a.completedAt) >= Date.parse(b.completedAt) ? a : b,
+  );
+  const row = transcriptRow(
+    {
+      id: `nia-waiting:${threadId}`,
+      role: "assistant",
+      context: "Global",
+      text: `**${waiting.title}**\n\n${lines.join("\n")}`,
+      createdAt: latest.completedAt,
+      links: [],
+    },
+    environmentId,
+    threadId,
+  );
+  // A running turn keeps the end of the chat for its own reply and activity.
+  const turnStart =
+    waiting.activeRunId === null
+      ? -1
+      : rows.findIndex(({ item }) => item.runId === waiting.activeRunId);
+  const at = turnStart === -1 ? rows.length : turnStart;
+  return [...rows.slice(0, at), row, ...rows.slice(at)];
 }

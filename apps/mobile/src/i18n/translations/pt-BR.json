@@ -13288,5 +13288,6 @@
   "d15d4ce9981708e9": "Cancelar",
   "e0bfa9241bb5862f": "An agent here never gets more access there than its own mode here. Unless the link grants full access, threads it starts there cannot change that environment's own threads, projects or settings.",
   "29bc3175e6206071": "Cancelar configuração",
-  "d493907255bf9f03": "Trabalhar localmente"
+  "d493907255bf9f03": "Trabalhar localmente",
+  "26ea1bc60a71e117": "Aguardando você"
 }

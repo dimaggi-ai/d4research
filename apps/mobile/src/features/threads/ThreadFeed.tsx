@@ -4887,13 +4887,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     historyLoading,
   ]);
   const terminalAssistantMessageIds = (() => {
-    const terminalIdsByTurn = new Map<RunId, string>();
+    const terminalIdsByReply = new Map<string, string>();
     for (const entry of props.feed) {
-      if (entry.type === "message" && entry.message.role === "assistant" && entry.message.runId) {
-        terminalIdsByTurn.set(entry.message.runId, entry.message.id);
-      }
+      if (entry.type !== "message" || entry.message.role !== "assistant") continue;
+      const { id, runId, projectedItem } = entry.message;
+      // A synthetic message was added to the feed on its own, so it is its own final reply.
+      const replyKey = runId ?? (projectedItem?.visibility === "synthetic" ? id : null);
+      if (replyKey) terminalIdsByReply.set(replyKey, id);
     }
-    return new Set(terminalIdsByTurn.values());
+    return new Set(terminalIdsByReply.values());
   })();
   // An interrupted run unfolds; a run that is no longer latest folds back.
   const [previousLatestRun, setPreviousLatestRun] = useState(props.latestRun);

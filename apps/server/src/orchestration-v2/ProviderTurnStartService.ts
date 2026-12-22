@@ -2204,6 +2204,8 @@ export const layer: Layer.Layer<
                 Effect.orElseSucceed(() => undefined),
               );
               return yield* buildResumeNote({
+                watched:
+                  taskScope?.status === "ok" && taskScope.record.pipelineId === "dev:nano-watch",
                 threadId: projection.thread.id,
                 currentRunId: run.id,
                 runs: projection.runs,

@@ -5556,6 +5556,140 @@ it.layer(layerSharedApplicationDataPlaneTest)("shared application data plane", (
 });
 
 it.layer(layerTest)("usage-limit recovery", (it) => {
+  it.effect("continues a limited run on another provider with the thread's context", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const events = yield* EventSink.EventSinkV2;
+      const threadId = ThreadId.make("limit-failover");
+      const projectId = ProjectId.make("limit-failover:project");
+      const switched = { instanceId: alternateInstanceId, model: "gpt-5.5" };
+      const now = yield* DateTime.now;
+      yield* seedProject({
+        projectId,
+        title: "Failover project",
+        workspaceRoot: process.cwd(),
+        defaultModelSelection: modelSelection,
+        createdAt: DateTime.formatIso(now),
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("limit-failover:create"),
+        threadId,
+        projectId,
+        title: "Limited thread",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("limit-failover:start"),
+        threadId,
+        messageId: MessageId.make("limit-failover:start"),
+        text: "Fix the parser.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const source = (yield* orchestrator.getThreadProjection(threadId)).runs[0]!;
+      yield* events.write({
+        events: [
+          {
+            id: EventId.make("limit-failover:error"),
+            type: "turn-item.updated",
+            threadId,
+            occurredAt: now,
+            payload: {
+              id: TurnItemId.make("limit-failover:error"),
+              type: "error",
+              threadId,
+              runId: source.id,
+              nodeId: source.rootNodeId,
+              providerThreadId: source.providerThreadId,
+              providerTurnId: null,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: 2,
+              status: "failed",
+              title: "Usage limit reached",
+              startedAt: now,
+              completedAt: now,
+              updatedAt: now,
+              failure: {
+                class: "usage_limit",
+                message: "Plan limit reached.",
+                code: "usageLimitExceeded",
+                retryable: null,
+                resetAt: DateTime.formatIso(DateTime.add(now, { days: 6 })),
+              },
+            },
+          },
+          {
+            id: EventId.make("limit-failover:failed"),
+            type: "run.updated",
+            threadId,
+            occurredAt: now,
+            payload: { ...source, status: "failed", completedAt: now },
+          },
+        ],
+      });
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const candidates = yield* projections.getLimitRecoveryCandidates({
+        now,
+        autoResume: true,
+        snooze: false,
+      });
+      assert.equal(candidates.find((entry) => entry.id === threadId)?.latestRunId, source.id);
+      // Auto-resume, on by default, records its plan first. Nia still has to see the thread.
+      yield* orchestrator.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make("limit-failover:arm"),
+        threadId,
+        limitRecovery: {
+          runId: source.id,
+          resetAt: DateTime.formatIso(DateTime.add(now, { days: 6 })),
+          autoResume: true,
+          snooze: false,
+        },
+      });
+      const waiting = (includeWaiting: boolean) =>
+        projections
+          .getLimitRecoveryCandidates({ now, autoResume: true, snooze: false, includeWaiting })
+          .pipe(Effect.map((entries) => entries.some((entry) => entry.id === threadId)));
+      assert.isFalse(yield* waiting(false));
+      assert.isTrue(yield* waiting(true));
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("limit-failover:continue"),
+        threadId,
+        messageId: MessageId.make("limit-failover:continue"),
+        modelSelection: switched,
+        text: "Continue where you left off.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "agent",
+        creationSource: "server",
+      });
+      const after = yield* orchestrator.getThreadProjection(threadId);
+      const continued = after.runs.at(-1);
+      assert.lengthOf(after.runs, 2);
+      assert.equal(continued?.status, "starting");
+      assert.equal(continued?.providerInstanceId, alternateInstanceId);
+      assert.deepEqual(continued?.modelSelection, switched);
+      assert.equal(after.thread.modelSelection.instanceId, alternateInstanceId);
+      const handoff = after.contextHandoffs.find((entry) => entry.targetRunId === continued?.id);
+      assert.isDefined(handoff);
+      assert.equal(
+        after.messages.find((entry) => entry.id === continued?.userMessageId)?.text,
+        "Continue where you left off.",
+      );
+    }),
+  );
   it.effect.each([
     "resume",
     "archive",

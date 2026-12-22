@@ -140,7 +140,7 @@ export function D4AgentControls({
           ))}
         <SettingsRow
           title="Permission level"
-          description="Read-only observes. Ask requires approval for each action. Act sets reminders and asks CTO questions when enabled for the selected context."
+          description="Read-only observes. Ask requires approval for each action. Act does what you ask without a card, and sends a thread back to work when it stops with steps left."
           control={
             <select
               aria-label="Agent permission level"
@@ -160,8 +160,10 @@ export function D4AgentControls({
           }
         >
           <p className="pb-3 text-xs text-muted-foreground">
-            Sending, starting threads, interrupting, answering, commands and schedules always
-            require your approval. Provider permission approvals remain manual.
+            In Act, Nia still asks before a desktop command or an answer that deletes or publishes
+            something, and before anything you did not ask for. Act needs Tool Guard: without it,
+            these actions wait for your approval and only threads without full access are sent back
+            to work.
           </p>
         </SettingsRow>
         {taskControls}
@@ -206,7 +208,7 @@ export function D4AgentControls({
                   <>
                     <SettingsRow
                       title="Permission level"
-                      description="Read-only observes. Ask requires approval for each action. Act may set reminders, propose memory, and ask CTO questions. Sending, threads, and commands always need your approval."
+                      description="Read-only observes. Ask requires approval for each action. Act does what you ask without a card, and sends a thread back to work when it stops with steps left."
                       control={
                         <select
                           aria-label="Agent permission level"
@@ -321,6 +323,32 @@ export function D4AgentControls({
                           <option value="off">Off</option>
                           <option value="0">On success</option>
                           <option value="24">24 hours</option>
+                        </select>
+                      }
+                    />
+                    <SettingsRow
+                      title="When a usage limit stops a thread"
+                      description="Continues it on a similar cloud model or the local one. Automatic needs Act and shares the thread's context without asking. With auto-resume on, it acts only when the reset is over an hour away."
+                      control={
+                        <select
+                          aria-label="When a usage limit stops a thread"
+                          className={selectClass}
+                          disabled={disabled}
+                          value={agent.limitFailover}
+                          onChange={(event) =>
+                            void writeAgent({
+                              limitFailover:
+                                event.target.value === "auto"
+                                  ? "auto"
+                                  : event.target.value === "off"
+                                    ? "off"
+                                    : "suggest",
+                            })
+                          }
+                        >
+                          <option value="off">Do nothing</option>
+                          <option value="suggest">Ask first</option>
+                          <option value="auto">Automatic</option>
                         </select>
                       }
                     />

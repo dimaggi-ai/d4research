@@ -50,6 +50,7 @@
     "test": "vp run -r test",
     "test:cached": "node scripts/test-cached.ts",
     "test:d4-features": "node scripts/d4-feature-suite.ts",
+    "test:guard-inbox": "node scripts/test-guard-inbox.mjs",
     "test:qa-bot": "node apps/web/e2e/qa-bot.mjs",
     "test:ui-regressions": "node apps/web/e2e/ui-regressions.e2e.mjs",
     "test:ui-regression-guards": "node apps/web/e2e/ui-regression-guards.e2e.mjs",

@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
-import { useD4AgentState } from "./useD4AgentState";
+import { useD4AgentIdentity, useD4AgentState } from "./useD4AgentState";
 import {
   agentOpenFailureMessage,
   agentUnavailableMessage,
@@ -22,7 +22,6 @@ import {
   actionHeading,
   approveLabel,
   launchTag,
-  latestNiaNotice,
 } from "./d4AgentPresentation";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
@@ -149,13 +148,13 @@ export function D4AgentEntry({
   const config = useEnvironmentServerConfig(environmentId);
   const connection = useEnvironmentConnectionState(environmentId);
   const connected = connection.data?.phase === "connected";
-  const state = useD4AgentState(
+  const identity = useD4AgentIdentity(
     environmentId,
     config?.settings.d4Agent.enabled === true,
     sidebarVisible,
   );
   const gt = useGT();
-  const threadId = config?.settings.d4Agent.enabled ? state.data?.threadId : null;
+  const threadId = config?.settings.d4Agent.enabled ? identity.data?.threadId : null;
   const selected = !!threadId && selectedThreadKey === scopedThreadKey(environmentId, threadId);
   const shell = useThreadShell(threadId ? { environmentId, threadId } : null);
   const visited = Date.parse(shell?.lastVisitedAt ?? "") || 0;
@@ -165,7 +164,7 @@ export function D4AgentEntry({
     shell && Date.parse(shell.updatedAt) > visited ? shell.id : null,
   );
   const rows = Option.getOrNull(detail.data)?.visibleTurnItems ?? [];
-  const notice = state.data && shell ? latestNiaNotice(state.data) : null;
+  const notice = shell ? (identity.data?.latestNoticeAt ?? null) : null;
   const unread =
     (notice !== null && Date.parse(notice) > visited) ||
     rows.some(
@@ -207,7 +206,7 @@ export function D4AgentEntry({
           (config.settings.d4Agent.enabled === true
             ? allowed
               ? !connected
-              : !state.data?.threadId
+              : !identity.data?.threadId
             : !connected)
         }
         className={cn(
@@ -221,10 +220,10 @@ export function D4AgentEntry({
             openSettings(navigation, "SettingsThreads");
             return;
           }
-          if (state.data?.threadId && !allowed) {
-            await waitForAgentThread(environmentId, state.data.threadId);
+          if (identity.data?.threadId && !allowed) {
+            await waitForAgentThread(environmentId, identity.data.threadId);
             linkTo(
-              `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(state.data.threadId)}`,
+              `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(identity.data.threadId)}`,
             );
             return;
           }
@@ -346,7 +345,11 @@ function D4AgentPanelContent({
   const notices = niaTrackingNotices(state);
   const overviews = (liveThread?.visibleTurnItems ?? [])
     .flatMap((row) =>
-      row.item.type === "notification" && row.item.source.kind === "system" ? [row.item] : [],
+      row.item.type === "notification" &&
+      isNiaSystemRow(row) &&
+      !row.item.id.startsWith("forgotten:")
+        ? [row.item]
+        : [],
     )
     .reverse();
   const hasHistory =

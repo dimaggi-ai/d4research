@@ -86,6 +86,7 @@ export function actionHeading(
   if (record.type === "switch-context") return { title: record.preview, detail: "" };
   if (launchTag(record.type) !== null)
     return { title: projectTitle ?? record.targetId, detail: record.preview };
+  if (record.type === "continue-on") return { title: "Switch model", detail: record.preview };
   return { title: `${record.type} · ${record.targetId}`, detail: record.preview };
 }
 
@@ -109,7 +110,7 @@ export function approveLabel(type: D4AgentActionSummary["type"]): string {
       ? "Send"
       : type === "archive"
         ? "Archive"
-        : type === "switch-context"
+        : type === "continue-on" || type === "switch-context"
           ? "Switch"
           : launchTag(type) !== null
             ? "Create thread"

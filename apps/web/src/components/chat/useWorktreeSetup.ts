@@ -2,12 +2,12 @@ import {
   pendingWorktreeSetupStage,
   WORKTREE_SETUP_STAGE_ORDER,
   type EnvironmentId,
-  type OrchestrationV2ThreadProjection,
   type RunId,
   type ScopedThreadRef,
   type ThreadId,
   type WorktreeSetupSnapshot,
 } from "@d4research/contracts";
+import type { ThreadStructure } from "@d4research/client-runtime/state/models";
 import { workspacePreparationRetryRunIds } from "@d4research/client-runtime/state/turn-item-presentation";
 import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -41,7 +41,7 @@ export function useWorktreeSetup(input: {
     | { readonly id: ThreadId; readonly worktreePath: string | null }
     | undefined;
   readonly threadRef: ScopedThreadRef | null;
-  readonly serverProjection: OrchestrationV2ThreadProjection | null;
+  readonly serverProjection: ThreadStructure | null;
   readonly activityRun: Thread["latestRun"] | null;
   readonly localPreparing: boolean;
   // A send that the server queues behind the setup run is not held here.

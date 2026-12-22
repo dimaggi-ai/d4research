@@ -110,7 +110,7 @@ import * as ProviderProcesses from "../../process/providerProcesses.ts";
 import * as SpawnWorker from "../../process/SpawnWorker.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { applyClaudePromptEffortPrefix } from "@d4research/shared/model";
-import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import { parseToolGuardReview, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { quoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import { compareSemverVersions } from "@d4research/shared/semver";
 import {
@@ -5140,6 +5140,7 @@ export function claudeApprovalPresentation(input: {
     Parameters<CanUseTool>[2],
     "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule"
   >;
+  readonly toolGuardReview?: ReturnType<typeof parseToolGuardReview>;
 }): {
   readonly summary?: string;
   readonly reason?: string;
@@ -5147,9 +5148,9 @@ export function claudeApprovalPresentation(input: {
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
 } {
   // The reason can carry terminal escapes from the CLI's own prompt renderer.
-  const reason = NodeUtil.stripVTControlCharacters(
-    input.callbackOptions.decisionReason ?? "",
-  ).trim();
+  const reason =
+    input.toolGuardReview?.reason ??
+    NodeUtil.stripVTControlCharacters(input.callbackOptions.decisionReason ?? "").trim();
   // Bypass auto-allows everything it can, so any ask that still reaches the
   // callback is one bypass refused. The SDK drops the CLI's decision_reason_type,
   // leaving the matched ask rule as the only way to tell the two causes apart.
@@ -5164,31 +5165,11 @@ export function claudeApprovalPresentation(input: {
     ...(summary === "" || summary === input.prompt ? {} : { summary }),
     ...(reason === "" || reason === input.prompt ? {} : { reason }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
-    ...(input.callbackOptions.suppressAlwaysAllowRule === true
+    ...(input.callbackOptions.suppressAlwaysAllowRule === true ||
+    input.toolGuardReview?.sessionRules.length === 0
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
       : {}),
   };
-}
-
-/**
- * Key for remembering an `acceptForSession` approval on a reason-backed `canUseTool`
- * escalation (such as a Tool Guard `PreToolUse` `ask`, which runs before Claude's own
- * session allow rules). Scoped to `(toolName, normalizedReason)` so granting one rule
- * never bypasses a different rule or a prompt without an explicit reason.
- */
-export function claudeToolApprovalSessionGrantKey(input: {
-  readonly toolName: string;
-  readonly callbackOptions: Pick<
-    Parameters<CanUseTool>[2],
-    "decisionReason" | "suppressAlwaysAllowRule"
-  >;
-}): string | undefined {
-  if (input.callbackOptions.suppressAlwaysAllowRule === true) return undefined;
-  const reason = NodeUtil.stripVTControlCharacters(
-    input.callbackOptions.decisionReason ?? "",
-  ).trim();
-  if (reason === "") return undefined;
-  return `${input.toolName}\u0000${reason}`;
 }
 
 export function permissionResultFromDecision(input: {
@@ -7047,7 +7028,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           new Map<string, PendingClaudeRuntimeRequest>(),
         );
         const mcpElicitationSessionGrants = yield* Ref.make(new Set<string>());
-        const toolApprovalSessionGrants = yield* Ref.make(new Set<string>());
+        const toolGuardSessionRules = yield* Ref.make(new Set<string>());
         // Background local_bash tasks can trigger wake turns on the query stream with no active provider turn.
         const lastTurnRouteByNativeThread = yield* Ref.make(
           new Map<
@@ -8598,6 +8579,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly updatedAt: DateTime.Utc;
           readonly presentation: ClaudeToolPresentation | undefined;
           readonly toolNonExecutionKind?: string;
+          readonly providerSucceeded?: boolean;
         }) => {
           const completedAt = input.status === "running" ? null : input.updatedAt;
           const nodeId = idAllocator.derive.nodeFromProviderItem({
@@ -8711,6 +8693,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   type: "command_execution",
                   input: commandInputFromClaudeTool(input.toolName, input.toolInput),
                   ...commandDescription(nativeToolInput),
+                  ...(input.context?.input.runtimePolicy.cwd
+                    ? { commandCwd: input.context.input.runtimePolicy.cwd }
+                    : {}),
+                  ...(input.providerSucceeded ? { providerSucceeded: true } : {}),
                   ...(outputText.length === 0 ? {} : { output: outputText }),
                 }
               : itemType === "file_change"
@@ -10448,10 +10434,25 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               input.context !== null &&
               (yield* Ref.get(interruptedTurns)).has(input.context.providerTurnId));
           yield* stopTaskOutputTail(toolCall.nativeItemId);
+          // Claude reports shell success without a numeric exit code. Background
+          // acknowledgements and unstructured results cannot prove completion.
+          const output = claudeNativeToolOutputValue(input.output);
           yield* emitToolCallArtifacts(
             buildToolCallArtifacts({
               context: input.context,
               nativeItemId: toolCall.nativeItemId,
+              providerSucceeded:
+                (toolCall.toolName === "Bash" || toolCall.toolName === "PowerShell") &&
+                !stopped &&
+                toolNonExecutionKind === undefined &&
+                !isClaudeToolResultError(input.toolResult) &&
+                toolCall.input.type === "record" &&
+                !toolCall.input.value.run_in_background &&
+                typeof output === "object" &&
+                output !== null &&
+                "interrupted" in output &&
+                output.interrupted === false &&
+                !("backgroundTaskId" in output && output.backgroundTaskId),
               toolName: toolCall.toolName,
               classification: toolCall.classification,
               toolInput: toolCall.input,
@@ -14750,25 +14751,21 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             } satisfies PermissionResult;
           }
 
-          const sessionGrantKey = claudeToolApprovalSessionGrantKey({
-            toolName,
-            callbackOptions,
-          });
-          if (
-            sessionGrantKey !== undefined &&
-            (yield* Ref.get(toolApprovalSessionGrants)).has(sessionGrantKey)
-          ) {
-            yield* Effect.logInfo("Auto-approved Claude tool escalation from session grant.", {
-              threadId: context.input.threadId,
-              toolName,
-              reason: safetyReason,
-            });
-            return {
-              behavior: "allow",
-              updatedInput: toolInput,
-              toolUseID: callbackOptions.toolUseID,
-              decisionClassification: "user_permanent",
-            } satisfies PermissionResult;
+          // Claude's session rules do not answer a hook's ask, so "Allow session" is kept here. A
+          // marker that is also in the tool input may be the agent's own text quoted in the reason.
+          const toolGuardReview = jsonStringifyForTool(toolInput).includes("[Tool Guard: ")
+            ? undefined
+            : parseToolGuardReview(safetyReason);
+          const sessionRules = toolGuardReview?.sessionRules ?? [];
+          if (sessionRules.length > 0 && context.input.runtimePolicy.interactionMode !== "plan") {
+            const allowedRules = yield* Ref.get(toolGuardSessionRules);
+            if (sessionRules.every((rule) => allowedRules.has(rule))) {
+              return {
+                behavior: "allow",
+                updatedInput: toolInput,
+                toolUseID: callbackOptions.toolUseID,
+              } satisfies PermissionResult;
+            }
           }
 
           const requestKind = providerRequestKindFromClaudeTool(toolName);
@@ -14792,6 +14789,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               prompt,
               ...(typeof inputDescription === "string" ? { description: inputDescription } : {}),
               callbackOptions,
+              toolGuardReview,
             }),
           });
           const decision = yield* Deferred.make<ClaudeApprovalResponse, never>();
@@ -14838,12 +14836,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ),
           );
           if (!(yield* Deferred.isDone(decision))) yield* cancelWithdrawnRequest(artifacts);
-          if (
-            resolvedDecision.decision === "acceptForSession" &&
-            sessionGrantKey !== undefined
-          ) {
-            yield* Ref.update(toolApprovalSessionGrants, (current) =>
-              new Set(current).add(sessionGrantKey),
+          if (resolvedDecision.decision === "acceptForSession" && sessionRules.length > 0) {
+            yield* Ref.update(
+              toolGuardSessionRules,
+              (allowed) => new Set([...allowed, ...sessionRules]),
             );
           }
 

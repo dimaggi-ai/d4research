@@ -16,6 +16,7 @@ import * as Option from "effect/Option";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as Catalog from "./PipelineCatalog.ts";
 import { projectActionInScope } from "./brainScope.ts";
+import { nanoPipeline, watchRoutes } from "./nanoWatch.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 
@@ -117,6 +118,23 @@ const make = Effect.gen(function* () {
     context: D4BrainContext,
   ) {
     const pipeline = yield* definition(action.pipelineId, action.projectId, context);
+    if (action.pipelineId === nanoPipeline) {
+      const routes = watchRoutes(pipeline.pipelinePrompt);
+      if (!routes)
+        return yield* new D4AgentError({
+          reason: "action-unavailable",
+          detail:
+            "Configure one account and model for worker, plan, review, tests, validate and recover. Keep advisory calls separate from the worker.",
+        });
+      if (
+        routes.get("worker") !==
+        `${action.modelSelection.instanceId}:${action.modelSelection.model}`
+      )
+        return yield* new D4AgentError({
+          reason: "action-unavailable",
+          detail: `Select ${routes.get("worker")} as the Nia task worker or change the nano-watch worker before requesting a new task.`,
+        });
+    }
     if (
       (action.type === "research" && pipeline.kind !== "research") ||
       pipeline.pipelinePrompt.trim().length === 0 ||

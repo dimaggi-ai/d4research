@@ -95,6 +95,9 @@ it.effect("retries a stale archive with a new receipt after the thread version c
     yield* TestClock.adjust("24 hours");
     yield* Effect.gen(function* () {
       const service = yield* Lifecycle.D4AgentThreadLifecycle;
+      assert.isFalse(
+        yield* service.archive({ ...record, verifiedRunId: RunId.make("earlier") }, 24),
+      );
       assert.equal((yield* Effect.result(service.archive(record, 24)))._tag, "Failure");
       assert.isTrue(yield* service.archive(record, 24));
       assert.notEqual(

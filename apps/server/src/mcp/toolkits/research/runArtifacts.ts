@@ -371,6 +371,7 @@ const RESUME_LISTED_ENTRY_LIMIT = 60;
  * ledger proves; it never claims a step ran when the ledger lacks it.
  */
 const formatResumeBlock = (input: {
+  readonly watched?: boolean;
   readonly runDirectory: string;
   readonly entries: ReadonlyArray<ResearchLedgerEntry>;
   readonly chainBudgetRunIds: ReadonlySet<string>;
@@ -410,7 +411,9 @@ const formatResumeBlock = (input: {
     }
   }
   lines.push(
-    "Continue from the next incomplete step. Do not repeat a delegation that succeeded above: read its full text with research_artifact_read({ artifact }). Delegations made before this turn still count against the run's budget.",
+    input.watched
+      ? "Nano watcher requires a fresh plan at visit 1, fresh tests and all approvals in this turn. Prior results are context only. Previous calls count against the inherited budget. Stop if exhausted."
+      : "Continue from the next incomplete step. Do not repeat a delegation that succeeded above: read its full text with research_artifact_read({ artifact }). Delegations made before this turn still count against the run's budget.",
     "--- END RESUME ---",
   );
   return lines.join("\n");
@@ -493,6 +496,7 @@ export const readRunArtifact = Effect.fn("runArtifacts.readRunArtifact")(functio
  * yields the note, minus the entries it could not read.
  */
 export const buildResumeNote = Effect.fn("runArtifacts.buildResumeNote")(function* (input: {
+  readonly watched?: boolean;
   readonly threadId: ThreadId;
   readonly currentRunId: string;
   readonly runs: ReadonlyArray<ResumeChainRun>;
@@ -517,6 +521,7 @@ export const buildResumeNote = Effect.fn("runArtifacts.buildResumeNote")(functio
           ),
         );
   return formatResumeBlock({
+    watched: input.watched === true,
     runDirectory: runDirectory ?? "",
     entries,
     chainBudgetRunIds: new Set(resume.chain.map((run) => budgetRunId(input.threadId, run.id))),

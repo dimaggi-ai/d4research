@@ -84,7 +84,10 @@ vi.mock("../../state/entities", () => ({
     },
   }),
 }));
-vi.mock("./useD4AgentState", () => ({ useD4AgentState: () => ({ data: null }) }));
+vi.mock("./useD4AgentState", () => ({
+  useD4AgentState: () => ({ data: null }),
+  useD4AgentIdentity: () => ({ data: null }),
+}));
 vi.mock("@react-navigation/native", () => ({
   useLinkTo: () => mocks.navigate,
   useNavigation: () => ({

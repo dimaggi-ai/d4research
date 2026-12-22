@@ -246,8 +246,7 @@ export const writesThreads = <P, A, E, R>(
       Effect.gen(function* () {
         const caller = yield* writingCaller;
         const owns = yield* D4AgentAccess.ownership;
-        const niaCaller =
-          caller.caller !== undefined && (yield* owns(caller.caller.id));
+        const niaCaller = caller.caller !== undefined && (yield* owns(caller.caller.id));
         for (const threadId of threads(params)) {
           const targetId = threadId ?? caller.scope.thread?.threadId;
           if (

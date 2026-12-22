@@ -76,6 +76,7 @@ export function actionTargetThread(
   return record.type === "send" ||
     record.type === "interrupt" ||
     record.type === "resume" ||
+    record.type === "continue-on" ||
     record.type === "answer" ||
     record.type === "archive" ||
     record.type === "auto-archive"
@@ -96,6 +97,8 @@ export function actionHeading(
     return { title: projectTitle ?? record.targetId, detail: record.preview };
   if (record.type === "pc") return { title: "Host command", detail: record.preview };
   if (record.type === "remind") return { title: "Reminder", detail: record.preview };
+  if (record.type === "continue-on")
+    return { title: threadTitle ?? record.targetId, detail: record.preview };
   if (record.type === "cancel-reminder") return { title: "Cancel reminder", detail: "" };
   return {
     title: `${record.type} · ${(actionTargetThread(record) && threadTitle) || record.targetId}`,
@@ -135,7 +138,7 @@ export function approveLabel(type: D4AgentActionSummary["type"]): string {
       ? "Send"
       : type === "archive"
         ? "Archive"
-        : type === "switch-context"
+        : type === "continue-on" || type === "switch-context"
           ? "Switch"
           : launchTag(type) !== null
             ? "Create thread"

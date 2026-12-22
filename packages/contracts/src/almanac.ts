@@ -38,6 +38,10 @@ export const AlmanacMemory = Schema.Struct({
   text: Schema.String,
   category: Schema.NullOr(Schema.String),
   replacedBy: Schema.NullOr(Schema.String),
+  /** A newer memory that may say something else; unlike `replacedBy`, nobody confirmed it. */
+  maybeReplacedBy: Schema.optionalKey(Schema.String),
+  /** The provider returned this match but does not expect it to answer the query. */
+  weak: Schema.optionalKey(Schema.Boolean),
 });
 export type AlmanacMemory = typeof AlmanacMemory.Type;
 
@@ -48,10 +52,15 @@ export const AlmanacPassage = Schema.Struct({
   date: Day,
   title: Schema.String,
   text: Schema.String,
+  weak: Schema.optionalKey(Schema.Boolean),
 });
 export type AlmanacPassage = typeof AlmanacPassage.Type;
 
-export const AlmanacCategory = Schema.Struct({ path: Schema.String, items: Schema.Int });
+export const AlmanacCategory = Schema.Struct({
+  path: Schema.String,
+  items: Schema.Int,
+  description: Schema.optionalKey(Schema.String),
+});
 export type AlmanacCategory = typeof AlmanacCategory.Type;
 
 export const AlmanacBrowseInput = Schema.Struct({

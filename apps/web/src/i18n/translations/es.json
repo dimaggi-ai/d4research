@@ -6520,7 +6520,6 @@
   "74b2e8912f6dff91": "Actualiza el servidor de d4research de este entorno para usar chats laterales.",
   "04c97ae61f290b83": "Los chats laterales empiezan después del primer mensaje.",
   "48b6684ebd5e0190": "Disponible cuando el worktree del hilo esté configurado.",
-  "22080a2a1d15aa83": "Roll back this thread to the selected checkpoint?",
   "f8abce94738017ae": "No se pudo compactar el contexto.",
   "b5c3bd0f05b3cde3": "El chat no está listo para aceptar entradas ahora mismo.",
   "a4207f6bc2774754": [
@@ -22584,5 +22583,6 @@
   "5704af6e54bddf60": "Incluido con d4research. No hace falta descargar nada.",
   "4cbeefb1f6d8a5ac": "Import theme",
   "df1fb90eb9a77fbf": "Scheduled tasks",
-  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment."
+  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment.",
+  "26ea1bc60a71e117": "Pendientes de ti"
 }

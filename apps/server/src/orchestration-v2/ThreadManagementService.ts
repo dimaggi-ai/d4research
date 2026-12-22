@@ -576,6 +576,7 @@ export interface ThreadManagementServiceShape {
     readonly runId: RunId;
   }) => Effect.Effect<void, ThreadManagementFailure>;
   readonly settleThread: (input: {
+    readonly expectedLatestRunId?: RunId;
     readonly threadId: ThreadId;
     readonly commandId: CommandId;
     readonly byOwnAgent: boolean;
@@ -1700,6 +1701,9 @@ const make = Effect.gen(function* () {
       type: "thread.settle",
       commandId: input.commandId,
       threadId: input.threadId,
+      ...(input.expectedLatestRunId !== undefined
+        ? { expectedLatestRunId: input.expectedLatestRunId }
+        : {}),
     });
     return { sequence: result.sequence };
   });

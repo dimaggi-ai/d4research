@@ -13,10 +13,14 @@ import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as ServerConfig from "./config.ts";
 import { ServerSettingsService } from "./serverSettings.ts";
 import { withCodexAppServerClient } from "./provider/CodexProvider.ts";
-import { setToolGuardRuntimeEnabled } from "@d4research/shared/toolGuardRuntime";
+import {
+  setToolGuardRuntimeEnabled,
+  TOOL_GUARD_MCP_MATCHER,
+} from "@d4research/shared/toolGuardRuntime";
 
 export const TOOL_GUARD_MANAGED_MARKER = "d4research-tool-guard-managed";
-const CODEX_HOOK_ARGS = "--escalate-as-deny";
+const codexHookArgs = (platform: NodeJS.Platform) =>
+  platform === "linux" ? "--escalate-as-deny --review-inbox" : "--escalate-as-deny";
 export const TOOL_GUARD_CORE_URL = "https://github.com/dimaggi-ai/tool-guard-core";
 
 export const ToolGuardLifecycleAction = [
@@ -87,25 +91,31 @@ function objectValue(value: unknown): JsonObject {
     : {};
 }
 
-export function addManagedHook(config: unknown, hookPath: string): JsonObject {
+const GUARDED_TOOL_MATCHER =
+  "Bash|Edit|MultiEdit|Write|NotebookEdit|run_command|write_to_file|replace_file_content|multi_replace_file_content";
+
+export function addManagedHook(
+  config: unknown,
+  hookPath: string,
+  matchers: ReadonlyArray<string> = [GUARDED_TOOL_MATCHER],
+): JsonObject {
   // Replace rather than keep an existing entry, so enabling picks up a changed command.
   const root = removeManagedHook(config);
   const hooks = { ...objectValue(root.hooks) };
   const existing = Array.isArray(hooks.PreToolUse) ? hooks.PreToolUse : [];
   hooks.PreToolUse = [
     ...existing,
-    {
-      matcher:
-        "Bash|Edit|MultiEdit|Write|NotebookEdit|run_command|write_to_file|replace_file_content|multi_replace_file_content",
+    ...matchers.map((matcher) => ({
+      matcher,
       hooks: [
         {
           type: "command",
           command: hookPath,
-          timeout: 30,
+          timeout: hookPath.endsWith(" --escalate-as-deny --review-inbox") ? 120 : 30,
           marker: TOOL_GUARD_MANAGED_MARKER,
         },
       ],
-    },
+    })),
   ];
   root.hooks = hooks;
   return root;
@@ -587,6 +597,59 @@ const decodeReplacedIntegrations = Schema.decodeUnknownOption(
   }),
 );
 
+const withManagedHook = (
+  current: JsonObject,
+  kind: ProviderHookTarget["kind"],
+  hookPath: string,
+  agyHookPath: string,
+  platform: NodeJS.Platform,
+) => {
+  if (kind === "antigravity") {
+    return addManagedHook(current, managedToolGuardCommand(agyHookPath, platform));
+  }
+  return addManagedHook(
+    current,
+    managedToolGuardCommand(hookPath, platform, kind === "codex" ? codexHookArgs(platform) : ""),
+    [GUARDED_TOOL_MATCHER, TOOL_GUARD_MCP_MATCHER],
+  );
+};
+
+const hasManagedHook = (config: JsonObject) =>
+  JSON.stringify(config).includes(TOOL_GUARD_MANAGED_MARKER);
+const sameJson = (left: JsonObject, right: JsonObject) =>
+  JSON.stringify(left) === JSON.stringify(right);
+
+/**
+ * Brings the entries this lifecycle wrote up to date, so a build that guards more tools covers an
+ * existing install without turning the guard off and on. A config without an entry stays as it is:
+ * the user removed it, and Settings reports it. Returns whether a Codex entry changed.
+ */
+const refreshManagedHooks = Effect.fn("refreshManagedHooks")(function* (
+  managed: ToolGuardManagedPaths,
+) {
+  const platform = yield* HostProcess.Platform;
+  const environment = yield* HostProcess.Environment;
+  const home = toolGuardHome(platform, environment);
+  if (!home) return false;
+  const changed = yield* Effect.forEach(yield* allProviderHookTargets(home), (target) =>
+    Effect.gen(function* () {
+      const current = yield* readJson(target.path);
+      if (!hasManagedHook(current)) return false;
+      const next = withManagedHook(current, target.kind, managed.hook, managed.agyHook, platform);
+      if (sameJson(next, current)) return false;
+      yield* writeJson(target.path, next);
+      return target.kind === "codex";
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning(`Tool Guard hook in ${target.path} could not be refreshed`, cause).pipe(
+          Effect.as(false),
+        ),
+      ),
+    ),
+  );
+  return changed.some(Boolean);
+});
+
 const setManagedHooksEnabled = Effect.fn("setManagedHooksEnabled")(function* (
   enabled: boolean,
   hookPath: string,
@@ -603,14 +666,8 @@ const setManagedHooksEnabled = Effect.fn("setManagedHooksEnabled")(function* (
       Effect.gen(function* () {
         if (!enabled && !(yield* fileSystem.exists(configPath))) return;
         const current = yield* readJson(configPath);
-        const providerHookCommand =
-          kind === "antigravity"
-            ? managedToolGuardCommand(agyHookPath, platform)
-            : kind === "codex"
-              ? managedToolGuardCommand(hookPath, platform, CODEX_HOOK_ARGS)
-              : managedToolGuardCommand(hookPath, platform);
         const next = enabled
-          ? addManagedHook(current, providerHookCommand)
+          ? withManagedHook(current, kind, hookPath, agyHookPath, platform)
           : removeManagedHook(current);
         yield* writeJson(configPath, next);
       }).pipe(
@@ -737,7 +794,7 @@ const trustManagedCodexHookIn = Effect.fn("trustManagedCodexHookIn")(function* (
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   if (!(yield* fileSystem.exists(path.join(codexHome, "config.toml")))) return null;
-  const command = managedToolGuardCommand(hookPath, platform, CODEX_HOOK_ARGS);
+  const command = managedToolGuardCommand(hookPath, platform, codexHookArgs(platform));
   return yield* Effect.gen(function* () {
     const { client } = yield* withCodexAppServerClient({
       binaryPath: "codex",
@@ -745,16 +802,21 @@ const trustManagedCodexHookIn = Effect.fn("trustManagedCodexHookIn")(function* (
       cwd: home,
     });
     const listed = yield* client.request("hooks/list", { cwds: [home] });
-    const hook = listed.data
+    const hooks = listed.data
       .flatMap((entry) => entry.hooks)
-      .find((candidate) => "command" in candidate && candidate.command === command);
-    if (!hook) return "Codex did not load the Tool Guard hook; Codex commands are not guarded.";
-    if (hook.trustStatus === "trusted") return null;
+      .filter((candidate) => "command" in candidate && candidate.command === command);
+    if (hooks.length === 0) {
+      return "Codex did not load the Tool Guard hook; Codex commands are not guarded.";
+    }
+    const untrusted = hooks.filter((hook) => hook.trustStatus !== "trusted");
+    if (untrusted.length === 0) return null;
     yield* client.request("config/batchWrite", {
       edits: [
         {
           keyPath: "hooks.state",
-          value: { [hook.key]: { trusted_hash: hook.currentHash } },
+          value: Object.fromEntries(
+            untrusted.map((hook) => [hook.key, { trusted_hash: hook.currentHash }]),
+          ),
           mergeStrategy: "upsert",
         },
       ],
@@ -973,6 +1035,10 @@ export const initializeToolGuardRuntime = Effect.fn("initializeToolGuardRuntime"
       // Re-renders the plugin, so an upgraded server's plugin replaces the one an older build wrote.
       const warning = yield* enableToolGuardRuntime(managed);
       if (warning) yield* Effect.logWarning(warning);
+      if (yield* refreshManagedHooks(managed)) {
+        const codexWarning = yield* trustManagedCodexHook(managed.hook);
+        if (codexWarning) yield* Effect.logWarning(codexWarning);
+      }
     } else setToolGuardRuntimeEnabled(false);
   },
   // A broken Tool Guard install must not stop the server; Settings reports its state.

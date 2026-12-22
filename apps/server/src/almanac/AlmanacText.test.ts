@@ -61,6 +61,22 @@ describe("Kumbuka reply parsing", () => {
     });
   });
 
+  it("reads what a topic is about and a page without text", () => {
+    const found = parseBrowse(
+      [
+        "Apple apps/ (3) namespace=d4",
+        "Apple apps/ (1) namespace=Global iOS builds (and TestFlight)",
+        `Global ${ID}@${REV} 0-0 Empty page - (no text)`,
+      ].join("\n"),
+    );
+    expect(found?.categories).toEqual([
+      { path: "Apple apps", items: 4, description: "iOS builds (and TestFlight)" },
+    ]);
+    expect(found?.passages.map(({ title, text }) => ({ title, text }))).toEqual([
+      { title: "Empty page", text: "" },
+    ]);
+  });
+
   it("refuses a browse line it cannot place", () => {
     expect(parseBrowse("HTTP 500 upstream")).toBeNull();
   });
@@ -91,6 +107,23 @@ describe("Kumbuka reply parsing", () => {
       indexingIncomplete: true,
     });
     expect(parseSearch("HTTP 500 upstream")).toBeNull();
+  });
+
+  it("takes the notices about a match out of its title and text", () => {
+    expect(
+      parseSearch(`Global ${ID}@${REV} 0-160 Triage > Steps [weak match] -\n## Steps`)?.passages[0],
+    ).toMatchObject({ title: "Triage > Steps", text: "## Steps", weak: true });
+    expect(
+      parseRecall(
+        [
+          `${ID} 2026-11-02 [Tea; namespace=d4] Likes tea [possibly replaced by ${OTHER}] [weak match]`,
+          `${ID} 2026-11-02 [Tea; namespace=d4] Says [weak match] in the middle`,
+        ].join("\n"),
+      )?.memories.map(({ text, weak, maybeReplacedBy }) => ({ text, weak, maybeReplacedBy })),
+    ).toEqual([
+      { text: "Likes tea", weak: true, maybeReplacedBy: OTHER },
+      { text: "Says [weak match] in the middle", weak: undefined, maybeReplacedBy: undefined },
+    ]);
   });
 
   it("keeps the whole hits of a reply that was cut at the size limit", () => {

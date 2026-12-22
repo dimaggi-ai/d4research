@@ -1,4 +1,5 @@
 import {
+  KeybindingCommand,
   KeybindingRule,
   KeybindingsConfigError,
   KeybindingShortcut,
@@ -264,11 +265,19 @@ export function migrateKeybindingsToProjectSlots(
   return changed ? migrated : null;
 }
 
-function invalidEntryIssue(index: number, detail: string): ServerConfigIssue {
+const isKeybindingCommand = Schema.is(KeybindingCommand);
+
+// The web shows this message as is, and a schema error would list every known command.
+function invalidEntryIssue(index: number, entry: unknown): ServerConfigIssue {
+  const command = Predicate.hasProperty(entry, "command") ? entry.command : undefined;
+  const reason =
+    typeof command === "string" && !isKeybindingCommand(command)
+      ? `this version of d4research has no command "${command}". Update d4research or remove the entry.`
+      : `check its key, command and "when" condition.`;
   return {
     kind: "keybindings.invalid-entry",
     index,
-    message: trimIssueMessage(detail),
+    message: `Shortcut ${index + 1} is ignored: ${reason}`,
   };
 }
 
@@ -417,7 +426,7 @@ const make = Effect.gen(function* () {
       const decodedRule = decodeKeybindingRuleExit(entry);
       if (decodedRule._tag === "Failure") {
         const detail = Cause.pretty(decodedRule.cause);
-        issues.push(invalidEntryIssue(index, detail));
+        issues.push(invalidEntryIssue(index, entry));
         yield* Effect.logWarning("ignoring invalid keybinding entry", {
           path: keybindingsConfigPath,
           index,
@@ -430,7 +439,7 @@ const make = Effect.gen(function* () {
       const resolvedRule = decodeResolvedKeybindingFromConfigExit(decodedRule.value);
       if (resolvedRule._tag === "Failure") {
         const detail = Cause.pretty(resolvedRule.cause);
-        issues.push(invalidEntryIssue(index, detail));
+        issues.push(invalidEntryIssue(index, entry));
         yield* Effect.logWarning("ignoring invalid keybinding entry", {
           path: keybindingsConfigPath,
           index,

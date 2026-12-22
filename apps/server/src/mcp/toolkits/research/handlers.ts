@@ -2,6 +2,18 @@ import * as Schema from "effect/Schema";
 // oxlint-disable effecttsgo/node-builtin-import -- Hash persisted request identity without retaining additional prompt content.
 import * as NodeCrypto from "node:crypto";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
+import { D4AgentStore } from "../../../d4Agent/D4AgentStore.ts";
+import { readGitProof, refreshWatchLimits, watchRouteChain } from "../../../d4Agent/nanoChecks.ts";
+import {
+  nanoPipeline,
+  watchRoutes,
+  watchEvidence,
+  hasPlanEvidence,
+  watchDecision,
+  reserveCloud,
+  finishCloud,
+  watchStatus,
+} from "../../../d4Agent/nanoWatch.ts";
 import { resolveNotesFolder } from "./notes.ts";
 import * as FileSystem from "effect/FileSystem";
 import * as Cause from "effect/Cause";
@@ -11,6 +23,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import {
+  RunId,
   canStartProviderTurn,
   type CanonicalRequestType,
   type ChatAttachment,
@@ -56,6 +69,7 @@ import {
   type ResearchArtifactReadInput,
   ResearchDelegateError,
   type ResearchDelegateInput,
+  type ResearchDelegateOutput,
   ResearchToolkit,
 } from "./tools.ts";
 
@@ -372,6 +386,7 @@ export interface BoundedDelegationRequest {
    * turn inherits budget from; absent when the turn is unknown.
    */
   readonly orchestratorRunId?: string;
+  readonly requireFresh?: boolean;
   /**
    * Pipeline delegations persist every outcome under `research-runs/`.
    * Inline `!provider:model` turns are one-off answers already in the
@@ -519,6 +534,7 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
               return inheritedBudget(entries, chain);
             }).pipe(Effect.orElseSucceed(() => undefined));
 
+      if (input.requireFresh) completedEvidence = undefined;
       if (completedEvidence) {
         const identified = yield* identifyRequest.pipe(
           Effect.as(true),
@@ -762,7 +778,7 @@ export const makeResearchDelegateHandler =
             new ResearchDelegateError({ detail: `Could not read settings: ${String(cause)}` }),
         ),
       );
-      yield* validateAgentTaskScope(
+      const scope = yield* validateAgentTaskScope(
         invocation.thread.threadId,
         settings.d4Agent,
         `${input.pipelineKind ?? "research"}:${input.scenario ?? ""}`,
@@ -797,11 +813,46 @@ export const makeResearchDelegateHandler =
           failureKind: "authorization",
         });
       }
+      const watched = scope?.pipelineId === nanoPipeline;
+      const scenarioPrompt = watched
+        ? (settings.dev.scenarios.find((s) => s.name === input.scenario)?.pipelinePrompt ?? "")
+        : "";
+      const approvedRoute =
+        !watched ||
+        (!input.fallbackTargets?.length &&
+          watchRoutes(scenarioPrompt)?.get(input.step) === input.target);
+      let chain: readonly string[] = [input.target];
+      let current = providers;
+      if (watched && approvedRoute) {
+        const policy = settings.pipelineTargetPolicy;
+        yield* refreshWatchLimits(
+          providerRegistry,
+          scenarioPrompt,
+          [[input.step, input.target]],
+          policy,
+        );
+        current = yield* providerRegistry.getProviders;
+        chain = watchRouteChain(
+          scenarioPrompt,
+          input.step,
+          input.target,
+          current,
+          policy,
+          yield* Clock.currentTimeMillis,
+        );
+      }
+      const selected = chain[0];
+      if (!selected || !approvedRoute)
+        return yield* new ResearchDelegateError({
+          detail:
+            "No eligible approved Nano route. Check the role, account readiness and subscription limits.",
+          failureKind: "authorization",
+        });
       const targetResolution = resolveDelegateTarget({
-        target: input.target,
+        target: selected,
         ...(input.fallbackTargets === undefined ? {} : { fallbackTargets: input.fallbackTargets }),
         policy: settings.pipelineTargetPolicy,
-        providers,
+        providers: current,
       });
       if (!targetResolution.ok) {
         return yield* new ResearchDelegateError({
@@ -841,30 +892,270 @@ export const makeResearchDelegateHandler =
         return { name: input.promptFileName, content: file.content };
       });
 
-      return yield* runBoundedDelegation({
-        orchestratorThreadId: invocation.thread.threadId,
-        // One orchestrator turn is one run. Without a turn id the provider
-        // session plus its issue time is the next-best run identity.
-        runId: `${String(invocation.thread.threadId)}:${String(
-          invocation.thread.turnId ??
-            `${invocation.thread.providerSessionId}:${invocation.issuedAt}`,
-        )}`,
-        requestedTarget: targetResolution.requestedTarget,
-        resolvedTarget: targetResolution.resolvedTarget,
-        substituted: targetResolution.substituted,
-        parsedTarget: targetResolution.parsedTarget,
-        prompt: input.prompt,
-        // The MCP tool takes a text prompt only; a pipeline step has no
-        // attachments of its own.
-        attachments: [],
-        resolvePromptFile,
-        step: input.step,
-        visit: input.visit,
-        ...(options?.pollDelay === undefined ? {} : { pollDelay: options.pollDelay }),
-        ...(invocation.thread.turnId == null
-          ? {}
-          : { orchestratorRunId: String(invocation.thread.turnId) }),
+      const reserveWatch = Effect.fn("ResearchDelegate.reserveWatch")(function* () {
+        if (scope?.pipelineId !== nanoPipeline) return null;
+        const { threadId, turnId } = invocation.thread;
+        let waiting = "";
+        const error = () =>
+          new ResearchDelegateError({
+            detail:
+              "Nano watcher requires the approved cloud target and next checkpoint in an active run." +
+              waiting,
+            failureKind: "authorization",
+          });
+        if (
+          !turnId ||
+          targetResolution.substituted ||
+          input.step === "worker" ||
+          targetResolution.resolvedTarget !== selected ||
+          input.promptFileName !== undefined
+        )
+          return yield* error();
+        const service = yield* Effect.serviceOption(D4AgentStore);
+        if (Option.isNone(service)) return yield* error();
+        const store = service.value;
+        const pending = yield* (yield* SecureRandom.SecureRandom).uuidV4();
+        const prior = (yield* store.get).agentThreads?.find((entry) => entry.threadId === threadId);
+        const reservation = reserveCloud(
+          prior?.nanoWatch,
+          turnId,
+          input.step,
+          pending,
+          input.visit,
+        );
+        if (prior?.nanoWatch?.runId === turnId)
+          waiting = ` The watcher is at step ${prior.nanoWatch.next}, visit ${(prior.nanoWatch.visits?.[prior.nanoWatch.next] ?? 0) + 1}.`;
+        if (!reservation || !prior) return yield* error();
+        const checkpoint = reservation.state;
+        let evidenceOrdinal = checkpoint.evidenceOrdinal;
+        let proof = checkpoint.gitProof;
+        if (["review", "tests", "validate"].includes(input.step)) {
+          if (!hasPlanEvidence(checkpoint, input.prompt))
+            return yield* new ResearchDelegateError({
+              detail: `Include exactly ${checkpoint.plan?.length ?? 0} rows, one Pn DONE | evidence row per approved item, in order and without repeats.${waiting} Correct the prompt and call it again. No recovery is needed.`,
+              failureKind: "authorization",
+            });
+          const records = yield* (yield* ProjectionStoreV2)
+            .getThreadRecords(threadId, ["turnItems", "runs", "nodes"], {
+              runIds: [RunId.make(turnId)],
+              turnItemRunId: RunId.make(turnId),
+              turnItemTypes: ["command_execution", "file_change"],
+            })
+            .pipe(Effect.mapError(error));
+          const root = records.runs.find((run) => String(run.id) === String(turnId))?.rootNodeId;
+          if (!root) return yield* error();
+          const nodes = new Set<string>([root]);
+          for (const node of records.nodes)
+            if (String(node.runId) === String(turnId) && node.rootNodeId === root)
+              nodes.add(node.id);
+          const shell = yield* (yield* ProjectionStoreV2)
+            .getThreadShell(threadId)
+            .pipe(Effect.mapError(error));
+          if (
+            !shell ||
+            shell.projectId !== scope.projectId ||
+            String(shell.activeRunId) !== String(turnId)
+          )
+            return yield* error();
+          const project = yield* (yield* ProjectStoreV2)
+            .getShell(shell.projectId)
+            .pipe(Effect.mapError(error));
+          const cwd =
+            shell.worktreePath ??
+            (Option.isSome(project) ? project.value.workspaceRoot : undefined);
+          const ordinal = watchEvidence(
+            records.turnItems,
+            turnId,
+            threadId,
+            checkpoint,
+            cwd,
+            nodes,
+            yield* Clock.currentTimeMillis,
+          );
+          if (
+            ordinal < 0 ||
+            // A newer clean run is fine after review: the Git proof below rejects changed files.
+            (input.step !== "review" &&
+              (evidenceOrdinal === undefined || ordinal < evidenceOrdinal)) ||
+            (input.step === "review" && evidenceOrdinal !== undefined && ordinal <= evidenceOrdinal)
+          )
+            return yield* new ResearchDelegateError({
+              detail: `The plan commands must be the last commands run, each with exit 0 and exactly as the plan writes them. Append nothing: "; echo $?" or a pipe hides the exit code. Another command or an edit after them voids the evidence.${waiting} This call did not use a visit. Run the commands again. If you edited a file after review passed, call recover first and repeat review.`,
+              failureKind: "authorization",
+            });
+          const current = cwd ? yield* readGitProof(cwd) : null;
+          if (!current || (input.step !== "review" && current !== proof))
+            return yield* new ResearchDelegateError({
+              detail:
+                "Git verification failed or workspace changed since review. Inspect git diff --check HEAD, then recover and retest.",
+              failureKind: "authorization",
+            });
+          proof = current;
+          evidenceOrdinal = ordinal;
+        }
+        const saved = yield* store
+          .update((state) => ({
+            ...state,
+            agentThreads: (state.agentThreads ?? []).map((entry) =>
+              entry.threadId === threadId &&
+              entry.pipelineHash === scope.pipelineHash &&
+              entry.pipelineId === nanoPipeline &&
+              !entry.undoDisabled &&
+              entry.nanoWatch?.runId === prior.nanoWatch?.runId &&
+              entry.nanoWatch?.calls === prior.nanoWatch?.calls &&
+              entry.nanoWatch?.pending === prior.nanoWatch?.pending
+                ? {
+                    ...entry,
+                    nanoWatch: {
+                      ...checkpoint,
+                      ...(proof && { gitProof: proof }),
+                      ...(evidenceOrdinal !== undefined && { evidenceOrdinal }),
+                    },
+                  }
+                : entry,
+            ),
+          }))
+          .pipe(Effect.mapError(error));
+        if (!saved.agentThreads?.some((entry) => entry.nanoWatch?.pending === pending))
+          return yield* error();
+        const decision =
+          input.step === "validate"
+            ? yield* watchDecision(checkpoint).pipe(
+                Effect.onInterrupt(() =>
+                  store
+                    .update((state) => ({
+                      ...state,
+                      agentThreads: (state.agentThreads ?? []).map((entry) =>
+                        entry.nanoWatch?.pending === pending
+                          ? { ...entry, nanoWatch: finishCloud(entry.nanoWatch, "", true, 0) }
+                          : entry,
+                      ),
+                    }))
+                    .pipe(Effect.ignore),
+                ),
+              )
+            : undefined;
+        return {
+          closing: reservation.closing,
+          instruction: (target: string) =>
+            [
+              reservation.instruction,
+              "Stage " + input.step + " visit " + input.visit + " on " + target,
+              proof &&
+                "Server Git fingerprint " +
+                  proof +
+                  ". Compare the supplied evidence against the plan. The fingerprint proves continuity only.",
+              ...(checkpoint.plan ?? []),
+              decision,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          finish: (text: string, truncated: boolean) =>
+            Clock.currentTimeMillis.pipe(
+              Effect.flatMap((at) =>
+                store
+                  .update((state) => ({
+                    ...state,
+                    agentThreads: (state.agentThreads ?? []).map((entry) =>
+                      entry.threadId === threadId && entry.nanoWatch?.pending === pending
+                        ? {
+                            ...entry,
+                            nanoWatch: finishCloud(
+                              { ...entry.nanoWatch, ...(decision && { decision }) },
+                              text,
+                              truncated,
+                              at,
+                            ),
+                          }
+                        : entry,
+                    ),
+                  }))
+                  .pipe(
+                    Effect.mapError(error),
+                    Effect.map((state) => {
+                      const after = state.agentThreads?.find(
+                        (entry) => entry.threadId === threadId,
+                      )?.nanoWatch;
+                      return after && after.runId === turnId && !after.pending
+                        ? watchStatus(checkpoint, after)
+                        : "Stopped. The watcher state is missing. Finish with Outcome: blocked.";
+                    }),
+                  ),
+              ),
+            ),
+        };
       });
+      const watch = yield* reserveWatch();
+      const attempt = (resolution: typeof targetResolution) =>
+        runBoundedDelegation({
+          requireFresh: watch !== null,
+          orchestratorThreadId: invocation.thread.threadId,
+          // One orchestrator turn is one run. Without a turn id the provider
+          // session plus its issue time is the next-best run identity.
+          runId: `${String(invocation.thread.threadId)}:${String(
+            invocation.thread.turnId ??
+              `${invocation.thread.providerSessionId}:${invocation.issuedAt}`,
+          )}`,
+          requestedTarget: watched ? input.target : resolution.requestedTarget,
+          resolvedTarget: resolution.resolvedTarget,
+          substituted: watched
+            ? resolution.resolvedTarget !== input.target
+            : resolution.substituted,
+          parsedTarget: resolution.parsedTarget,
+          prompt: watch
+            ? watch.instruction(resolution.resolvedTarget) +
+              "\n\n" +
+              input.prompt +
+              "\n\n" +
+              watch.closing
+            : input.prompt,
+          // The MCP tool takes a text prompt only; a pipeline step has no
+          // attachments of its own.
+          attachments: [],
+          resolvePromptFile,
+          step: input.step,
+          visit: input.visit,
+          ...(options?.pollDelay === undefined ? {} : { pollDelay: options.pollDelay }),
+          ...(invocation.thread.turnId == null
+            ? {}
+            : { orchestratorRunId: String(invocation.thread.turnId) }),
+        });
+      // A watched step moves to the next approved account when a call fails outright. A timeout
+      // stops the step, because every further account could wait just as long.
+      const attemptChain = (
+        resolution: typeof targetResolution,
+        rest: readonly string[],
+      ): ReturnType<typeof attempt> =>
+        attempt(resolution).pipe(
+          Effect.catchTags({
+            ResearchDelegateError: (error) => {
+              const [next, ...later] = rest;
+              if (
+                watch === null ||
+                next === undefined ||
+                !["start", "error", "empty"].includes(error.failureKind ?? "")
+              )
+                return Effect.fail(error);
+              const following = resolveDelegateTarget({
+                target: next,
+                policy: settings.pipelineTargetPolicy,
+                providers: current,
+              });
+              return following.ok ? attemptChain(following, later) : Effect.fail(error);
+            },
+          }),
+        );
+      return yield* attemptChain(targetResolution, chain.slice(1)).pipe(
+        Effect.flatMap((result) =>
+          watch
+            ? watch
+                .finish(result.text, result.truncated)
+                .pipe(Effect.map((watcher) => ({ ...result, watcher })))
+            : Effect.succeed<ResearchDelegateOutput>(result),
+        ),
+        Effect.tapError(() => watch?.finish("", true) ?? Effect.void),
+        Effect.onInterrupt(() => watch?.finish("", true).pipe(Effect.ignore) ?? Effect.void),
+      );
     });
 
 const researchArtifactReadHandler = Effect.fn("researchArtifactReadHandler")(

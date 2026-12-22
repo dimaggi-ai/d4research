@@ -34,6 +34,35 @@ export function sharedToolGuardEnvironment(): Readonly<Record<string, string>> {
   };
 }
 
+/** A riskier call asks again even when its rule was allowed for the session. */
+const TOOL_GUARD_SESSION_MAX_RISK = 0.5;
+const TOOL_GUARD_REVIEW_MARKER =
+  /\s*\[Tool Guard: ([\w./-]+(?:, [\w./-]+)*); risk (unknown|\d(?:\.\d+)?)\]$/;
+
+/**
+ * MCP tools whose name says they send, publish, change or delete something. The policy decides
+ * which of them ask; this only keeps the hook's delay off tools that read.
+ */
+export const TOOL_GUARD_MCP_MATCHER =
+  "^mcp__.+__.*(send|reply|forward|post|create|merge|close|review|respond|comment|issue|delete|update|push|publish|transfer|submit|release)";
+
+/**
+ * Reads the marker the hook wrapper puts at the end of a review prompt. `sessionRules` is what
+ * "Allow session" allows; it is empty when each such call needs its own answer.
+ */
+export function parseToolGuardReview(
+  prompt: string,
+): { readonly reason: string; readonly sessionRules: ReadonlyArray<string> } | undefined {
+  const marker = TOOL_GUARD_REVIEW_MARKER.exec(prompt);
+  if (marker === null) return undefined;
+  const [, rules = "", risk = ""] = marker;
+  return {
+    reason: prompt.slice(0, marker.index),
+    // "unknown" becomes NaN, which is never below the limit.
+    sessionRules: Number(risk) < TOOL_GUARD_SESSION_MAX_RISK ? rules.split(", ") : [],
+  };
+}
+
 export function toolGuardEnvironment(
   environment: NodeJS.ProcessEnv,
   runtimeMode: RuntimeMode,

@@ -14,6 +14,7 @@ import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import {
   AgySettings,
@@ -21,6 +22,7 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@d4research/contracts";
+import { bubblewrapPath } from "../advisorySandbox.ts";
 import { makeAgyAdapter, type AgyAdapterLiveOptions } from "./AgyAdapter.ts";
 
 const decodeSettings = Schema.decodeSync(AgySettings);
@@ -158,6 +160,68 @@ it.layer(NodeServices.layer)("AgyAdapter behaviour", (it) => {
       assert.equal(thread.turns.length, 1);
       assert.include(JSON.stringify(thread.turns[0]), "Hello world.");
     }).pipe(Effect.scoped),
+  );
+
+  it.effect.skipIf(bubblewrapPath === undefined)(
+    "keeps a read-only session from writing to disk",
+    () =>
+      Effect.gen(function* () {
+        const mock = yield* writeMock(
+          [
+            'import * as fs from "node:fs";',
+            "const attempt = (path) => {",
+            '  try { fs.writeFileSync(path, "x"); return "wrote"; } catch (error) { return error.code; }',
+            "};",
+            'const text = JSON.stringify({ project: attempt("written"), args: process.argv.slice(2), docker: fs.existsSync("/run/docker.sock") });',
+            "process.stdin.resume();",
+            'process.stdin.on("end", () => {',
+            `  console.log(JSON.stringify({ event: "result", result: { conversation_id: "c", status: "SUCCESS", response: text } }));`,
+            "});",
+          ].join("\n"),
+        );
+        const adapter = yield* makeAgyAdapter(
+          decodeSettings({
+            binaryPath: process.execPath,
+            launchArgs: `${mock.file} --dangerously-skip-permissions`,
+            defaultModel: "gemini-test",
+          }),
+        );
+        const threadId = ThreadId.make("agy-read-only");
+        yield* adapter.startSession({
+          threadId,
+          provider: ProviderDriverKind.make("agy"),
+          cwd: mock.dir,
+          runtimeMode: "full-access",
+          sandboxMode: "read-only",
+          resumeCursor: { schemaVersion: 1, conversationId: "old" },
+        });
+        const { ref, completed } = yield* collectEvents(adapter);
+        yield* adapter.sendTurn({ threadId, input: "review" });
+        yield* Deferred.await(completed);
+        const events = yield* Ref.get(ref);
+        const delta = events.find((event) => event.type === "content.delta")?.payload as {
+          delta: string;
+        };
+        const seen = JSON.parse(delta.delta) as {
+          project: string;
+          docker: boolean;
+          args: ReadonlyArray<string>;
+        };
+        assert.equal(seen.project, "EROFS");
+        assert.isFalse(seen.docker);
+        assert.include(seen.args, "--no-server");
+        assert.include(seen.args, "--sandbox");
+        assert.include(seen.args, "--new-project");
+        assert.notInclude(seen.args, "--dangerously-skip-permissions");
+        assert.isFalse(
+          yield* Effect.promise(() =>
+            NodeFSP.access(NodePath.join(mock.dir, "written")).then(
+              () => true,
+              () => false,
+            ),
+          ),
+        );
+      }).pipe(Effect.scoped),
   );
 
   it.effect("prefers the final result text over accumulated deltas", () =>
@@ -459,9 +523,6 @@ const EXIT_WITH_OPEN_PIPE_MOCK = [
   "});",
 ].join("\n");
 
-// These two drive a real child process against a real deadline, so they run on
-// the live clock — a TestClock never advances on its own while the process is
-// running, and the turn would simply hang.
 describe("AgyAdapter process lifecycle", () => {
   it.live("atomically rejects a second concurrent turn on the same adapter and thread", () =>
     Effect.gen(function* () {
@@ -498,32 +559,38 @@ describe("AgyAdapter process lifecycle", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  /**
-   * Regression: a turn that blew the server-side deadline never reached its
-   * teardown, so the child process leaked and `context.process` stayed set —
-   * wedging the session so every later turn was refused as "already has a turn
-   * in progress". A timed-out turn must leave the session reusable.
-   */
-  it.live("leaves the session usable after a turn times out", () =>
+  it.effect("accepts a final answer after two hours of work", () =>
     Effect.gen(function* () {
-      const hangingMock = yield* writeMock(HANGING_MOCK);
-      const { adapter, threadId } = yield* startAdapter(hangingMock.file, hangingMock.dir, {
-        turnTimeout: "150 millis",
-      });
-
-      const timedOut = yield* Effect.exit(
-        adapter.sendTurn({ threadId, input: "hang please", attachments: [] }),
+      const mock = yield* writeMock(
+        [
+          'import { watch } from "node:fs";',
+          "process.stdin.resume();",
+          'process.stdin.on("end", () => {',
+          '  const watcher = watch(".", (_, name) => {',
+          '    if (name !== "finish") return;',
+          "    watcher.close();",
+          `    console.log(${JSON.stringify(resultLine("SUCCESS", "working...done"))});`,
+          "  });",
+          `  console.log(${JSON.stringify(stepUpdate("working..."))});`,
+          "});",
+        ].join("\n"),
       );
-      assert.isTrue(Exit.isFailure(timedOut), "a hung turn must fail, not hang forever");
-
-      // The session must accept another turn rather than reporting a phantom
-      // in-flight turn forever.
-      const second = yield* Effect.exit(
-        adapter.sendTurn({ threadId, input: "are you there", attachments: [] }),
+      const { adapter, threadId } = yield* startAdapter(mock.file, mock.dir);
+      const events = yield* collectEvents(adapter);
+      const turn = yield* Effect.forkChild(
+        Effect.exit(adapter.sendTurn({ threadId, input: "long work", attachments: [] })),
       );
-      const refusedAsBusy =
-        Exit.isFailure(second) && JSON.stringify(second).includes("already has a turn in progress");
-      assert.isFalse(refusedAsBusy, "session stayed wedged after a timeout");
+      yield* Deferred.await(events.firstDelta);
+      yield* TestClock.adjust("2 hours");
+      yield* Effect.promise(() => NodeFSP.writeFile(NodePath.join(mock.dir, "finish"), ""));
+      assert.isTrue(Exit.isSuccess(yield* Fiber.join(turn)));
+      yield* Deferred.await(events.completed);
+      yield* Fiber.interrupt(events.fiber);
+      const seen = yield* Ref.get(events.ref);
+      const completed = seen.filter((event) => event.type === "turn.completed");
+      assert.lengthOf(completed, 1);
+      assert.include(completed[0]?.payload as object, { state: "completed" });
+      assert.equal((yield* adapter.listSessions())[0]?.status, "ready");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -531,13 +598,13 @@ describe("AgyAdapter process lifecycle", () => {
     Effect.gen(function* () {
       const mock = yield* writeMock(EXIT_WITH_OPEN_PIPE_MOCK);
       const { adapter, threadId } = yield* startAdapter(mock.file, mock.dir, {
-        turnTimeout: "150 millis",
+        drainTimeout: "150 millis",
       });
 
       const exit = yield* Effect.exit(
         adapter.sendTurn({ threadId, input: "exit with inherited pipes", attachments: [] }),
       );
-      assert.isTrue(Exit.isFailure(exit), "an open inherited pipe must hit the turn deadline");
+      assert.isTrue(Exit.isSuccess(exit), "an inherited pipe must preserve the parent's answer");
 
       const sessions = yield* adapter.listSessions();
       assert.equal(sessions[0]?.status, "ready");

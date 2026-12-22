@@ -122,7 +122,7 @@ const startAdapter = Effect.fn("startAdapter")(function* (
   return { adapter, threadId };
 });
 
-type AnyEvent = { type: string; threadId?: unknown; payload?: unknown };
+type AnyEvent = { type: string; threadId?: unknown; itemId?: unknown; payload?: unknown };
 
 const collectEvents = Effect.fn("collectEvents")(function* (adapter: {
   streamEvents: Stream.Stream<{ type: string }, never, never>;
@@ -137,6 +137,7 @@ const collectEvents = Effect.fn("collectEvents")(function* (adapter: {
           ...events,
           {
             type: event.type,
+            itemId: "itemId" in event ? event.itemId : undefined,
             threadId: "threadId" in event ? (event as { threadId: unknown }).threadId : undefined,
             payload: "payload" in event ? (event as { payload: unknown }).payload : undefined,
           },
@@ -255,12 +256,29 @@ it.layer(NodeServices.layer)("AgyAdapter stress", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("skips non-agent_response steps but still completes", () =>
+  it.effect("tracks tools separately from assistant text and ignores internal steps", () =>
     Effect.gen(function* () {
+      const tool = (state: string) =>
+        JSON.stringify({
+          event: "step_update",
+          step_update: {
+            conversation_id: "conv-1",
+            step_index: 4,
+            step_type: "tool",
+            state,
+            tool_name: "list_dir",
+            tool_info: { parameters: "private input", output: "private output" },
+            ...(state === "DONE" ? { duration_seconds: 1.25 } : {}),
+          },
+        });
       const mock = yield* writeMock((dir) =>
         recordingMock(dir, [
           initLine(),
           otherStep("user_input"),
+          tool("ACTIVE"),
+          tool("ACTIVE"),
+          tool("DONE"),
+          tool("DONE"),
           otherStep("tool"),
           otherStep("checkpoint"),
           stepUpdate("visible"),
@@ -270,10 +288,20 @@ it.layer(NodeServices.layer)("AgyAdapter stress", (it) => {
       const { adapter, threadId } = yield* startAdapter(mock.file, mock.dir);
       const events = yield* collectEvents(adapter);
       yield* adapter.sendTurn({ threadId, input: "go", attachments: [] });
-      yield* settle;
+      yield* Deferred.await(events.completed);
       yield* Fiber.interrupt(events.fiber);
       const seen = yield* Ref.get(events.ref);
       assert.deepStrictEqual(deltasOf(seen), ["visible"]);
+      const items = seen.filter((event) => event.type.startsWith("item."));
+      assert.deepStrictEqual(
+        items.map((event) => event.type),
+        ["item.started", "item.completed", "item.completed"],
+      );
+      assert.equal(items[0]?.itemId, items[1]?.itemId);
+      assert.notEqual(items[1]?.itemId, items[2]?.itemId);
+      assert.include(items[0]?.payload as object, { title: "list_dir", status: "inProgress" });
+      assert.include(items[1]?.payload as object, { status: "completed", detail: "1.25 s" });
+      assert.notInclude(JSON.stringify(items), "private");
       assert.equal(completionsOf(seen).length, 1);
     }).pipe(Effect.scoped),
   );
@@ -282,13 +310,25 @@ it.layer(NodeServices.layer)("AgyAdapter stress", (it) => {
     Effect.gen(function* () {
       // Regression: releaseTurn (onError) used to double-emit turn.completed on
       // the normal failed path.
-      const mock = yield* writeMock((dir) => recordingMock(dir, [resultLine("ERROR")], 1));
+      const active = JSON.stringify({
+        event: "step_update",
+        step_update: {
+          conversation_id: "conv-1",
+          step_index: 1,
+          step_type: "tool",
+          state: "ACTIVE",
+        },
+      });
+      const mock = yield* writeMock((dir) => recordingMock(dir, [active, resultLine("ERROR")], 1));
       const { adapter, threadId } = yield* startAdapter(mock.file, mock.dir);
       const events = yield* collectEvents(adapter);
       yield* Effect.exit(adapter.sendTurn({ threadId, input: "go", attachments: [] }));
-      yield* settle;
+      yield* Deferred.await(events.completed);
       yield* Fiber.interrupt(events.fiber);
-      const completions = completionsOf(yield* Ref.get(events.ref));
+      const seen = yield* Ref.get(events.ref);
+      const tool = seen.find((event) => event.type === "item.completed");
+      assert.include(tool?.payload as object, { status: "failed" });
+      const completions = completionsOf(seen);
       assert.equal(completions.length, 1, "one turn.started deserves exactly one turn.completed");
       assert.equal((completions[0]?.payload as { state: string } | undefined)?.state, "failed");
     }).pipe(Effect.scoped),

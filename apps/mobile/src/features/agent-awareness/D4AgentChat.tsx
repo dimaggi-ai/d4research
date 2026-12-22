@@ -1,12 +1,10 @@
-import {
-  prependNiaEarlierSessions,
-  niaConversationItems,
-} from "@d4research/client-runtime/d4-agent-timeline";
+import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
 import { useFocusEffect } from "@react-navigation/native";
+import { relativeTime } from "../../lib/time";
 import { isAppActive, subscribeAppActive } from "../../lib/appState";
 import {
   agentDraftMovedNotice,
@@ -251,26 +249,15 @@ function NiaThreadRoute({
   readonly threadId: ThreadId;
   readonly children: (shownThreadId: ThreadId) => ReactNode;
 }) {
-  // A session that closed while the user was away is replaced by a new, empty thread. The chat
-  // keeps showing the previous conversation until the new session has something of its own.
   const gt = useGT();
   const [activityOpen, setActivityOpen] = useState(false);
-  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
-  const chats = state.chatThreadIds ?? [];
-  const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
+  const detail = useEnvironmentThread(environmentId, threadId);
+  const projection = Option.getOrNull(detail.data);
+  const thread = projection?.thread;
   const shell = useThreadShell({ environmentId, threadId });
   const notice = threadId === state.threadId ? latestNiaNotice(state) : null;
   const unreadNotice =
     notice && Date.parse(notice) > (Date.parse(shell?.lastVisitedAt ?? "") || 0) ? notice : null;
-  const shown =
-    previous !== undefined &&
-    projection !== null &&
-    projection.visibleTurnItems.length === 0 &&
-    (!notice || Date.parse(notice) < DateTime.toEpochMillis(projection.thread.createdAt))
-      ? previous
-      : threadId;
-  const detail = useEnvironmentThread(environmentId, shown);
-  const thread = Option.getOrNull(detail.data)?.thread;
   const pending = state.actionLog.some((record) => record.status === "pending");
   const current = threadId === state.threadId;
   const showActivity =
@@ -298,40 +285,42 @@ function NiaThreadRoute({
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   useFocusEffect(
     useCallback(() => {
-      if (!thread || !unreadNotice || shown !== threadId) return;
+      if (!thread || !unreadNotice) return;
       const acknowledge = () => {
         void visit({ environmentId, input: { threadId, visitedAt: unreadNotice } });
       };
       if (isAppActive()) acknowledge();
       return subscribeAppActive(acknowledge);
-    }, [environmentId, threadId, shown, thread, unreadNotice, visit]),
+    }, [environmentId, threadId, thread, unreadNotice, visit]),
   );
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded. An
   // archived session opened by route is not the current context's, so it shows only itself.
   const earlierSessionsEnd =
-    shown === state.threadId && !detail.history.hasMoreHistory && thread
+    current && !detail.history.hasMoreHistory && thread
       ? DateTime.toEpochMillis(thread.createdAt)
       : undefined;
-  const context =
-    shown === state.threadId
-      ? state.brainContext
-      : state.openSessions?.find((session) => session.threadId === shown)?.context;
-  // The same rows as the web chat: earlier sessions above; system notices stay out, History lists them.
-  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => {
-    const conversation = niaConversationItems(items);
-    return earlierSessionsEnd === undefined || context === undefined
-      ? conversation
-      : prependNiaEarlierSessions(
-          conversation,
-          state.transcript ?? [],
-          environmentId,
-          shown,
-          context,
-          earlierSessionsEnd,
-        );
-  };
+  const context = current
+    ? state.brainContext
+    : state.openSessions?.find((session) => session.threadId === threadId)?.context;
+  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) =>
+    niaChatItems(
+      items,
+      state.transcript ?? [],
+      environmentId,
+      threadId,
+      context,
+      earlierSessionsEnd,
+      current && state.waitingThreads?.length
+        ? {
+            threads: state.waitingThreads,
+            title: gt`Waiting on you`,
+            relativeTime,
+            activeRunId: shell?.runtime?.activeRunId ?? null,
+          }
+        : undefined,
+    );
   return (
-    <ThreadSelectionParamsContext value={{ environmentId, threadId: shown }}>
+    <ThreadSelectionParamsContext value={{ environmentId, threadId }}>
       <ThreadFeedItemsMapContext value={mapFeedItems}>
         <ThreadScreenSlotsContext value={slots}>
           <NiaComposerContext
@@ -343,7 +332,7 @@ function NiaThreadRoute({
               ...(current ? { onOpenApprovals: () => setActivityOpen(true) } : {}),
             }}
           >
-            {children(shown)}
+            {children(threadId)}
             {activityOpen && current ? (
               <PickerSheet
                 title={gt`Activity`}
@@ -657,31 +646,30 @@ export function D4AgentComposer({
         {showsDictationLevel ? (
           <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
         ) : null}
-        {onOpenApprovals &&
-        state.actionLog.some((record) => record.status === "pending") ? (
-          (() => {
-            const pendingCount = state.actionLog.filter(
-              (record) => record.status === "pending",
-            ).length;
-            const label =
-              pendingCount === 1
-                ? "1 approval waiting for you"
-                : `${pendingCount} approvals waiting for you`;
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                className="flex-row items-center justify-between gap-2 rounded-2xl border border-border bg-panel px-3.5 py-2.5 active:opacity-80"
-                onPress={onOpenApprovals}
-              >
-                <Text className="flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
-                  {label}
-                </Text>
-                <Text className="text-sm font-medium text-primary-text">Review</Text>
-              </Pressable>
-            );
-          })()
-        ) : null}
+        {onOpenApprovals && state.actionLog.some((record) => record.status === "pending")
+          ? (() => {
+              const pendingCount = state.actionLog.filter(
+                (record) => record.status === "pending",
+              ).length;
+              const label =
+                pendingCount === 1
+                  ? "1 approval waiting for you"
+                  : `${pendingCount} approvals waiting for you`;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  className="flex-row items-center justify-between gap-2 rounded-2xl border border-border bg-panel px-3.5 py-2.5 active:opacity-80"
+                  onPress={onOpenApprovals}
+                >
+                  <Text className="flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
+                    {label}
+                  </Text>
+                  <Text className="text-sm font-medium text-primary-text">Review</Text>
+                </Pressable>
+              );
+            })()
+          : null}
         <ComposerSurface animateLayout={false} style={{ ...surfaceShape, overflow: "hidden" }}>
           {attachments.length ? (
             <View className="px-[14px] pb-2.5 pt-2">

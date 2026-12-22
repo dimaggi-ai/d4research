@@ -1472,6 +1472,53 @@ describe("PiAdapter", () => {
     }),
   );
 
+  // Result details as recorded from oh-my-pi RPC mode, which omits exitCode on success.
+  piTest(
+    "reports oh-my-pi shell status only when the final trace proves it",
+    Effect.gen(function* () {
+      const { fake, harness, thread } = yield* openPi();
+      yield* beginTurn(thread, fake);
+      const command = "node --test ok.test.js";
+      const trace = { v: 1, seq: 13, status: 0, script: command };
+      const cases: ReadonlyArray<{
+        readonly args?: Record<string, unknown>;
+        readonly details: Record<string, unknown>;
+        readonly isError?: boolean;
+        readonly exitCode?: number;
+        readonly monitor?: boolean;
+      }> = [
+        { details: { trace }, exitCode: 0 },
+        { details: { exitCode: 1, trace: { ...trace, status: 1 } }, isError: true, exitCode: 1 },
+        { details: {} },
+        { details: { trace: { v: 1, seq: 13, script: command } } },
+        { details: { trace: { ...trace, script: "echo hi" } } },
+        { details: { trace: { ...trace, v: 2 } } },
+        { details: { trace, timedOut: true } },
+        { details: { trace, outputIncomplete: true } },
+        { details: { trace, async: { state: "running" } }, exitCode: 0, monitor: true },
+        { args: { async: true }, details: { trace }, exitCode: 0, monitor: true },
+      ];
+      for (const [
+        index,
+        { args, details, isError = false, exitCode, monitor },
+      ] of cases.entries()) {
+        const fresh = afterEvents(harness);
+        yield* fake.emit({
+          type: "tool_execution_end",
+          toolCallId: `bash-${index}`,
+          toolName: "bash",
+          args: { command, cwd: "/repo", ...args },
+          result: { content: [{ type: "text", text: "tests 1" }], details },
+          isError,
+        });
+        const item = yield* awaitItem(harness, "command_execution", undefined, fresh);
+        assert.equal(item.exitCode, exitCode, `case ${index}`);
+        assert.equal(item.monitor, monitor, `case ${index}`);
+        assert.equal(item.commandCwd, "/repo");
+      }
+    }),
+  );
+
   piTest(
     "nests tools called through another tool under their caller",
     Effect.gen(function* () {

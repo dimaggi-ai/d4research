@@ -13,6 +13,9 @@ import * as Settings from "../serverSettings.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 
+import { nanoWatchPrompt } from "@d4research/shared/devPipeline";
+import preset from "../../../../docs/operations/nano-watch.json" with { type: "json" };
+
 const yb = ProjectId.make("yb");
 const dimaggi = ProjectId.make("dimaggi");
 const global = ProjectId.make("global");
@@ -69,6 +72,36 @@ const fixture = () => {
     layer: Pipelines.layer.pipe(Layer.provide(services)),
   };
 };
+
+it.effect("launches Nano watcher only with the configured worker", () =>
+  Effect.gen(function* () {
+    const f = fixture();
+    assert.equal(nanoWatchPrompt, preset.dev.upsertScenario.pipelinePrompt);
+    f.update({ ...initial, dev: { ...initial.dev, scenarios: [preset.dev.upsertScenario] } });
+    yield* Effect.gen(function* () {
+      const service = yield* Pipelines.D4AgentPipelines;
+      const action = {
+        type: "pipeline",
+        pipelineId: "dev:nano-watch",
+        projectId: global,
+        text: "Fix test",
+        modelSelection,
+      } as const;
+      assert.isTrue(yield* Effect.isFailure(service.prepare(action, "Global")));
+      const worker = {
+        instanceId: ProviderInstanceId.make("piStrata"),
+        model: "glimmer-local/muse-glimmer-1.5",
+      };
+      const prepared = yield* service.prepare({ ...action, modelSelection: worker }, "Global");
+      yield* service.execute({ actionId: "watch", context: "Global", prepared, ...root });
+      assert.equal(f.dispatch.mock.calls.length, 1);
+      assert.deepInclude(f.dispatch.mock.calls[0]?.[0], { modelSelection: worker });
+      assert.deepInclude(f.sendToThread.mock.calls[0]?.[0], {
+        text: "!dev:nano-watch\n\nFix test",
+      });
+    }).pipe(Effect.provide(f.layer));
+  }),
+);
 
 it.effect("work contexts list their own pipelines and Global lists every pipeline", () =>
   Effect.gen(function* () {

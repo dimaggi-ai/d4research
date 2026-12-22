@@ -11,6 +11,7 @@ interface RegisteredTool {
   readonly parameters: unknown;
   readonly outputSchema?: unknown;
   readonly exposure?: string;
+  readonly loadMode?: string;
   readonly promptSnippet?: string;
   readonly promptGuidelines?: ReadonlyArray<string>;
   readonly prepareLoadout?: (loadout: {
@@ -70,6 +71,7 @@ export async function loadMcpBridge(
     readonly toolPolicy?: string;
     readonly additionalInstructions?: string;
     readonly inputSchema?: Record<string, unknown>;
+    readonly extraTools?: ReadonlyArray<string>;
   } = {},
 ) {
   const handlers = new Map<string, AgentStartHook>();
@@ -104,6 +106,7 @@ export async function loadMcpBridge(
           { name: "d4_agent_action", description: "Request an action." },
           { name: "d4_agent_unrecognized", description: "Not an approved tool." },
         ]),
+    ...(options.extraTools ?? []).map((name) => ({ name, description: name })),
   ].map((tool) => ({
     ...tool,
     inputSchema: options.inputSchema ?? { type: "object", properties: {} },

@@ -2,18 +2,33 @@ import {
   type D4AgentTranscriptEntry,
   EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
+  RunId,
   ThreadId,
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {
+  niaChatItems,
   niaConversationItems,
   niaTrackingNotices,
   prependNiaEarlierSessions,
 } from "./d4-agent-timeline.ts";
+import { buildThreadFeed, deriveThreadFeedPresentation } from "./work-log/threadFeed.ts";
 
 const environmentId = EnvironmentId.make("local");
 const threadId = ThreadId.make("nia");
+const notice = (
+  id: string,
+  minute: number,
+  context: D4AgentTranscriptEntry["context"] = "Global",
+): D4AgentTranscriptEntry => ({
+  id,
+  role: "system",
+  context,
+  text: "Completed: Research.\nResearch result",
+  createdAt: `2026-07-28T10:${String(minute).padStart(2, "0")}:00.000Z`,
+  links: [{ label: "Research", threadId: ThreadId.make("research"), projectId: null }],
+});
 
 it("shows only the finished last reply of an Overview heartbeat turn, unless it is the silent marker", () => {
   const at = DateTime.makeUnsafe("2026-07-28T10:00:00.000Z");
@@ -152,9 +167,44 @@ it("lists the viewed context's tracking notices, newest first, in History", () =
       entry("report:assistant", "Global", "assistant"),
     ],
   });
-  expect(notices.map((notice) => notice.id)).toEqual([
-    "inbox:health:release",
-    "forgotten:research:run-1",
-    "report:a",
-  ]);
+  expect(notices.map((notice) => notice.id)).toEqual(["inbox:health:release", "report:a"]);
+});
+
+it("keeps earlier replies visible and the waiting list out of a running turn", () => {
+  const chat = (own: ReadonlyArray<OrchestrationV2ProjectedTurnItem>, activeRunId: RunId | null) =>
+    niaChatItems(
+      own,
+      [
+        { ...notice("question", 1), role: "user" },
+        { ...notice("answer", 2), role: "assistant" },
+        notice("report:done", 3),
+      ],
+      environmentId,
+      threadId,
+      "Global",
+      Date.parse("2026-07-28T10:10:00.000Z"),
+      {
+        threads: [
+          {
+            threadId: ThreadId.make("disk"),
+            title: "Disk",
+            completedAt: "2026-07-28T10:04:00.000Z",
+          },
+        ],
+        title: "Waiting on you",
+        relativeTime: () => "1h ago",
+        activeRunId,
+      },
+    );
+  const idle = chat([], null);
+  const shown = deriveThreadFeedPresentation(buildThreadFeed(idle), null, new Set());
+  expect(shown.map((entry) => entry.id)).toEqual(["question", "answer", "nia-waiting:nia"]);
+
+  const runId = RunId.make("run");
+  const reply = { ...idle[1]!, item: { ...idle[1]!.item, runId } };
+  expect(
+    chat([reply], runId)
+      .slice(-2)
+      .map((row) => row.item.id),
+  ).toEqual(["nia-waiting:nia", "answer"]);
 });

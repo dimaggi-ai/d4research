@@ -1,3 +1,4 @@
+import * as NodeOS from "node:os";
 import { tokenizeCliArgs } from "@d4research/shared/cliArgs";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
 import {
@@ -7,6 +8,7 @@ import {
   ProviderInstanceId,
   type ProviderRuntimeEvent,
   type ProviderSession,
+  RuntimeItemId,
   type ThreadId,
   TurnId,
   type TurnTokenUsage,
@@ -27,6 +29,7 @@ import {
   ProviderAdapterSessionNotFoundError,
   ProviderAdapterValidationError,
 } from "../Errors.ts";
+import { agyReadOnlyArgs, bubblewrapPath } from "../advisorySandbox.ts";
 import type { AgyAdapterShape } from "../Services/AgyAdapter.ts";
 import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { decodeAgyStreamLine } from "./AgyStream.ts";
@@ -83,6 +86,7 @@ interface AgyContext {
   turnReserved: boolean;
   turns: Array<{ id: TurnId; items: Array<unknown> }>;
   interrupted: boolean;
+  readonly readOnly: boolean;
 }
 
 function parseResumeCursor(value: unknown): string | undefined {
@@ -96,16 +100,9 @@ function parseResumeCursor(value: unknown): string | undefined {
 export interface AgyAdapterLiveOptions {
   readonly environment?: NodeJS.ProcessEnv;
   readonly instanceId?: ProviderInstanceId;
-  /**
-   * Hard server-side ceiling for one turn. Overridable so tests can exercise
-   * the timeout path without waiting the production duration.
-   */
-  readonly turnTimeout?: Duration.Input;
+  /** Only applies to inherited pipes after the CLI has exited. */
+  readonly drainTimeout?: Duration.Input;
 }
-
-// A hard net for agy wedging on its pipe, not a limit on real work: kept well
-// above legitimate drafting time and below the research delegate's own ceiling.
-const DEFAULT_TURN_TIMEOUT: Duration.Input = "20 minutes";
 
 export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
   (settings: AgySettings, options?: AgyAdapterLiveOptions) =>
@@ -160,6 +157,14 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
                 issue: "cwd is required and must be non-empty.",
               });
             }
+            const readOnly = input.sandboxMode === "read-only";
+            if (readOnly && bubblewrapPath === undefined) {
+              return yield* new ProviderAdapterValidationError({
+                provider: PROVIDER,
+                operation: "startSession",
+                issue: "Read-only Agy sessions need bubblewrap (bwrap) on Linux.",
+              });
+            }
             const existing = sessions.get(input.threadId);
             if (existing?.process) yield* existing.process.kill().pipe(Effect.ignore);
             const conversationId = parseResumeCursor(input.resumeCursor);
@@ -189,6 +194,7 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
               turnReserved: false,
               turns: [],
               interrupted: false,
+              readOnly,
             });
             yield* offer({
               type: "session.started",
@@ -216,7 +222,7 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
       );
 
       const sendTurn: AgyAdapterShape["sendTurn"] = (input) => {
-        // Release the owned process on timeout or stream failure so the next turn is not blocked.
+        // Release the owned process on interruption or stream failure.
         let releaseTurn: Effect.Effect<void> | undefined;
         // The normal path finalizes the turn itself (even on a failed result),
         // and `onError` would otherwise run releaseTurn again and emit a second
@@ -288,19 +294,24 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
 
           // Stdin avoids Linux MAX_ARG_STRLEN for research prompts; agy reads it without a --print value.
           const args = [
-            ...tokenizeCliArgs(settings.launchArgs),
+            ...tokenizeCliArgs(settings.launchArgs).filter(
+              (arg) => !context.readOnly || arg !== "--dangerously-skip-permissions",
+            ),
+            // A shared Agy server would run tools outside the read-only sandbox.
+            ...(context.readOnly ? ["--no-server"] : []),
             "--output-format",
             "stream-json",
             // At its own print timeout agy exits 0 with status SUCCESS and an empty
             // response, so every turn longer than it looked like an empty answer.
-            // 0 waits for the turn; DEFAULT_TURN_TIMEOUT stays the hard ceiling.
+            // 0 lets the CLI finish regardless of turn duration.
             "--print-timeout",
             "0",
             ...(model.trim().toLowerCase() === "default" ? [] : ["--model", model]),
-            ...(context.conversationId
+            // A read-only run keeps no conversation on disk, so there is none to resume.
+            ...(context.conversationId && !context.readOnly
               ? ["--conversation", context.conversationId]
               : ["--new-project"]),
-            ...(context.session.runtimeMode === "full-access"
+            ...(context.session.runtimeMode === "full-access" && !context.readOnly
               ? ["--dangerously-skip-permissions"]
               : ["--sandbox"]),
           ];
@@ -309,6 +320,42 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
           let tokenUsage: TurnTokenUsage | undefined;
           const stderrRef = yield* Ref.make("");
           const turnScope = yield* Scope.make();
+          const activeTools = new Map<number, string>();
+          const finishedTools = new Set<number>();
+          const publishTool = Effect.fn("AgyAdapter.publishTool")(function* (
+            index: number,
+            title: string,
+            status: "inProgress" | "completed" | "failed" | "declined",
+            seconds?: number | null,
+          ) {
+            if (finishedTools.has(index)) return;
+            if (status === "inProgress") {
+              if (activeTools.has(index)) return;
+              activeTools.set(index, title);
+            } else {
+              activeTools.delete(index);
+              finishedTools.add(index);
+            }
+            yield* offer({
+              type: status === "inProgress" ? "item.started" : "item.completed",
+              ...(yield* stamp),
+              provider: PROVIDER,
+              threadId: input.threadId,
+              turnId,
+              itemId: RuntimeItemId.make(`agy-tool-${index}`),
+              payload: {
+                itemType: "dynamic_tool_call",
+                title,
+                status,
+                ...(seconds != null && seconds >= 0 ? { detail: `${seconds} s` } : {}),
+              },
+            });
+          });
+          const closePendingTools = Effect.gen(function* () {
+            for (const [index, title] of activeTools) {
+              yield* publishTool(index, title, context.interrupted ? "declined" : "failed");
+            }
+          });
           releaseTurn = Effect.gen(function* () {
             if (turnSettled) return;
             turnSettled = true;
@@ -316,6 +363,7 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
             context.process = undefined;
             context.turnReserved = false;
             yield* Scope.close(turnScope, Exit.void).pipe(Effect.ignore);
+            yield* closePendingTools;
             const { activeTurnId: _abandonedTurnId, ...sessionWithoutTurn } = context.session;
             context.session = {
               ...sessionWithoutTurn,
@@ -342,14 +390,26 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
           const resolved = yield* resolveSpawnCommand(settings.binaryPath || "agy", args, {
             env: environment,
           });
+          const wrapper = context.readOnly ? bubblewrapPath : undefined;
+          const cwd = context.session.cwd ?? process.cwd();
           const handle = yield* spawner
             .spawn(
-              ChildProcess.make(resolved.command, resolved.args, {
-                cwd: context.session.cwd,
-                env: environment,
-                shell: resolved.shell,
-                stdin: Stream.succeed(new TextEncoder().encode(text)),
-              }),
+              ChildProcess.make(
+                wrapper ?? resolved.command,
+                wrapper === undefined
+                  ? resolved.args
+                  : [
+                      ...agyReadOnlyArgs(environment.HOME ?? NodeOS.homedir(), cwd),
+                      resolved.command,
+                      ...resolved.args,
+                    ],
+                {
+                  cwd: context.session.cwd,
+                  env: environment,
+                  shell: resolved.shell,
+                  stdin: Stream.succeed(new TextEncoder().encode(text)),
+                },
+              ),
             )
             .pipe(
               Effect.provideService(Scope.Scope, turnScope),
@@ -413,6 +473,23 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
               return;
             }
             const update = event.step_update;
+            if (update.step_type === "tool") {
+              const index = update.step_index;
+              const title = update.tool_name?.trim() || activeTools.get(index) || "Agy tool";
+              switch (update.state) {
+                case "ACTIVE":
+                  return yield* publishTool(index, title, "inProgress");
+                case "DONE":
+                  return yield* publishTool(index, title, "completed", update.duration_seconds);
+                case "ERROR":
+                case "FAILED":
+                  return yield* publishTool(index, title, "failed", update.duration_seconds);
+                case "CANCELLED":
+                  return yield* publishTool(index, title, "declined", update.duration_seconds);
+                default:
+                  return;
+              }
+            }
             if (update.step_type !== "agent_response" || !update.text_delta) return;
             responseText += update.text_delta;
             yield* offer({
@@ -456,43 +533,30 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
             Effect.forkIn(turnScope),
           );
           const exitCode = Number(
-            yield* Effect.gen(function* () {
-              const code = yield* handle.exitCode.pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new ProviderAdapterRequestError({
-                      provider: PROVIDER,
-                      method: "agy --print",
-                      detail: cause.message,
-                      cause,
-                    }),
-                ),
-              );
-              // A child/grandchild can keep inherited stdout or stderr open
-              // after the Agy parent exits. Draining both pipes is therefore part
-              // of the same bounded process lifecycle, not unbounded cleanup.
-              yield* Fiber.join(outputFiber);
-              yield* Fiber.join(stderrFiber);
-              return code;
-            }).pipe(
-              // `--print-timeout 5m` is only a hint to the CLI; agy is known to
-              // wedge on either process exit or inherited pipes, so enforce one
-              // hard server-side deadline around both exit and stream drains.
-              Effect.timeoutOrElse({
-                duration: options?.turnTimeout ?? DEFAULT_TURN_TIMEOUT,
-                orElse: () =>
-                  Effect.fail(
-                    new ProviderAdapterRequestError({
-                      provider: PROVIDER,
-                      method: "agy --print",
-                      detail: "Agy turn exceeded its server-side deadline; killing the process.",
-                    }),
-                  ),
-              }),
+            yield* handle.exitCode.pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapterRequestError({
+                    provider: PROVIDER,
+                    method: "agy --print",
+                    detail: cause.message,
+                    cause,
+                  }),
+              ),
             ),
+          );
+          // Descendants can inherit the pipes. Bound cleanup only after Agy exits,
+          // preserving a terminal result even if a descendant never closes its copy.
+          yield* Fiber.join(outputFiber).pipe(
+            Effect.andThen(Fiber.join(stderrFiber)),
+            Effect.timeoutOrElse({
+              duration: options?.drainTimeout ?? "5 seconds",
+              orElse: () => Effect.void,
+            }),
           );
           const stderr = yield* Ref.get(stderrRef);
           yield* Scope.close(turnScope, Exit.void);
+          yield* closePendingTools;
           context.process = undefined;
           context.turnReserved = false;
           const interrupted = context.interrupted;
@@ -502,7 +566,10 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
             ? /print timeout/i.test(stderr)
               ? `Agy stopped at its print timeout before answering: ${stderr.trim()}`
               : "Agy returned SUCCESS without assistant output."
-            : stderr.trim() || `Agy exited with code ${exitCode}.`;
+            : stderr.trim() ||
+              (exitCode === 0 && !resultStatus
+                ? "Agy exited without a terminal result."
+                : `Agy exited with code ${exitCode}.`);
           const completedAt = yield* nowIso;
           const { activeTurnId: _activeTurnId, ...sessionWithoutTurn } = context.session;
           context.session = {
@@ -607,7 +674,7 @@ export const makeAgyAdapter = Effect.fn("AgyAdapter.makeAgyAdapter")(
       return {
         provider: PROVIDER,
         // Print mode runs one `agy` process per turn and sendTurn resolves with
-        // its exit; the 20 minute ceiling above is the turn's only deadline.
+        // its exit.
         capabilities: { sessionModelSwitch: "in-session", turnSendResolvesAtCompletion: true },
         startSession,
         sendTurn,

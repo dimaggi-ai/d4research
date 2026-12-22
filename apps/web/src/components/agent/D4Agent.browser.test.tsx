@@ -290,6 +290,7 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useAnyEnvironmentHiding: () => false,
   useThreadRefs: () => [],
   useQuietThreadShell: () => null,
+  useAssistantMessageText: () => null,
   useThreadHistory: () => ({ hasMoreHistory: false }),
   useThreadShell: () =>
     mocks.routeShellMissing
@@ -618,6 +619,37 @@ async function setupNia() {
   container = screen.container as HTMLDivElement;
   return screen;
 }
+it("updates one inline waiting message and removes it when all threads are addressed", async () => {
+  await using _nia = await setupNia();
+  const first = {
+    threadId: ThreadId.make("disk"),
+    title: "Fix Data Disk Errors",
+    completedAt: "2026-10-26T12:30:00.000Z",
+  };
+  const second = { ...first, threadId: ThreadId.make("speed"), title: "Speed up the d4 app" };
+  const update = async (waitingThreads: NonNullable<D4AgentState["waitingThreads"]>) => {
+    mocks.state = { ...mocks.state!, waitingThreads };
+    await screen.rerender(
+      <ThreadRouteView target={{ kind: "server", threadRef: { environmentId, threadId } }} />,
+    );
+  };
+  await update([first, second]);
+  await vi.waitFor(() =>
+    expect(container.querySelector(".chat-markdown")?.textContent).toContain("Waiting on you"),
+  );
+  expect(container.querySelectorAll(".chat-markdown")).toHaveLength(1);
+  expect(container.textContent).toContain(
+    `[Fix Data Disk Errors](t3-thread://v2/${environmentId}/disk)`,
+  );
+  expect(container.textContent).not.toContain("Synthetic");
+  await update([second]);
+  expect(container.textContent).not.toContain(first.title);
+  expect(container.textContent).toContain(second.title);
+  await update([]);
+  expect(container.textContent).not.toContain("Waiting on you");
+  expect(container.textContent).not.toContain(second.title);
+});
+
 it("shows an unavailable model without sending a request or selecting a fallback", async () => {
   await using _nia = await setupNia();
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
@@ -1276,6 +1308,34 @@ it("inserts timeline text into Nia's composer through the shared composer handle
   await act(insert);
   expect(mocks.insertionResult).toBe(false);
   expect(niaDraftText()).toBe(original);
+});
+
+it("renders a Nia system update once through the same Markdown component as replies", async () => {
+  await using _nia = await setupNia();
+  mocks.state = {
+    ...mocks.state!,
+    transcript: [
+      {
+        id: "inbox:release",
+        role: "system",
+        context: "Global",
+        text: "**Release ready**",
+        createdAt: "2026-10-26T12:30:00.000Z",
+        links: [{ label: "Review changes", threadId: ThreadId.make("changes"), projectId: null }],
+      },
+    ],
+  };
+  await screen.rerender(
+    <ThreadRouteView target={{ kind: "server", threadRef: { environmentId, threadId } }} />,
+  );
+  await vi.waitFor(() =>
+    expect(container.querySelector(".chat-markdown")?.textContent).toContain("**Release ready**"),
+  );
+  expect(container.querySelector(".chat-markdown")?.textContent).toContain(
+    "[Review changes](t3-thread:",
+  );
+  expect(container.textContent?.split("Release ready")).toHaveLength(2);
+  expect(container.textContent).not.toContain("Synthetic");
 });
 
 it("renders html_render output and command work through the shared Nia route timeline", async () => {

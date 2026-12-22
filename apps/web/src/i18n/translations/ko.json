@@ -6080,7 +6080,6 @@
   "74b2e8912f6dff91": "사이드 채팅을 사용하려면 이 환경의 d4research 서버를 업데이트하세요.",
   "04c97ae61f290b83": "사이드 채팅은 첫 메시지 후에 시작됩니다.",
   "48b6684ebd5e0190": "스레드의 워크트리가 설정되면 사용할 수 있습니다.",
-  "22080a2a1d15aa83": "Roll back this thread to the selected checkpoint?",
   "f8abce94738017ae": "컨텍스트를 압축하지 못했습니다.",
   "b5c3bd0f05b3cde3": "지금은 채팅에서 입력을 받을 수 없습니다.",
   "a4207f6bc2774754": [
@@ -21409,5 +21408,6 @@
   "5704af6e54bddf60": "d4research에 포함되어 있습니다. 다운로드할 필요가 없습니다.",
   "4cbeefb1f6d8a5ac": "Import theme",
   "df1fb90eb9a77fbf": "Scheduled tasks",
-  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment."
+  "6d4371c58062a11d": "Create, edit, pause and run tasks on every connected environment.",
+  "26ea1bc60a71e117": "확인 대기 중"
 }

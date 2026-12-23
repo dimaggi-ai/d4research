@@ -857,6 +857,14 @@ describe("Pi Tool Guard", () => {
     });
     assert.equal(sent.length, 5);
 
+    const mainAgentToolCall = await loadGuardedToolCall(hook, { T3_PI_SUBAGENTS: "disabled" });
+    const subagentDenied = await mainAgentToolCall(
+      { toolName: "subagent", input: { task: "x" } },
+      ctx,
+    );
+    assert.include(subagentDenied?.reason, "not subagents");
+    assert.isUndefined(await toolCall({ toolName: "subagent", input: { task: "x" } }, ctx));
+
     const niaToolCall = await loadGuardedToolCall(hook, { T3_PI_TOOL_POLICY: "d4-agent" });
     const niaDenied = await niaToolCall({ toolName: "bash", input: { command: "rm -rf /" } }, ctx);
     assert.include(niaDenied?.reason, "Never.");

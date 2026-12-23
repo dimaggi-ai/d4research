@@ -811,13 +811,17 @@ export function openCodePermissionRules(
   disabledSkills: ReadonlyArray<string> = [],
 ): PermissionRuleset {
   // Skills the user switched off; the last matching rule wins, so
-  // these follow every allow below.
+  // these and the subagent rule follow every allow below.
   const skillRules = disabledSkills.map((name) => ({
     permission: "skill",
     pattern: name,
     action: "deny" as const,
   }));
-  return [...openCodeRuntimePermissionRules(runtimePolicy), ...skillRules];
+  const subagentRules: PermissionRuleset =
+    runtimePolicy.subagents === "disabled"
+      ? [{ permission: "task", pattern: "*", action: "deny" }]
+      : [];
+  return [...openCodeRuntimePermissionRules(runtimePolicy), ...subagentRules, ...skillRules];
 }
 
 function openCodeRuntimePermissionRules(

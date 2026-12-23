@@ -410,6 +410,22 @@ const launchesThread = ({ niaContext, projections }: NiaServices) =>
             message:
               "scratch:true picks its own project and folder; omit projectId and workspaceStrategy.",
           });
+        const launchedByNia =
+          caller !== undefined &&
+          Option.isSome(niaContext) &&
+          (yield* niaContext.value.owns(caller.id));
+        // Nia's own project is hidden from the thread list, so the user would never see work
+        // filed there.
+        if (
+          launchedByNia &&
+          input.scratch !== true &&
+          (input.projectId === undefined || input.projectId === caller.projectId)
+        )
+          return yield* new OrchestratorMcpFailure({
+            code: "target_required",
+            message:
+              "No thread was created. Pass projectId: call t3_project_list and use the project whose folder holds the work. If no project matches, pass scratch:true.",
+          });
         const projectId =
           input.scratch === true
             ? (yield* ManagedProjectFolders.ManagedProjectFolders.pipe(
@@ -617,10 +633,6 @@ const launchesThread = ({ niaContext, projections }: NiaServices) =>
         // Callers outside a thread, and Nia launches, start from the project's effective
         // defaults as the composer does; managed policy and provider capabilities still
         // cap their mode.
-        const launchedByNia =
-          caller !== undefined &&
-          Option.isSome(niaContext) &&
-          (yield* niaContext.value.owns(caller.id));
         const managedRuntimeModeCeiling = launchedByNia
           ? (yield* ServerSettings.ServerSettingsService).managedPolicy?.limits?.maxRuntimeMode
           : undefined;

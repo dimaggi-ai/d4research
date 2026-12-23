@@ -531,7 +531,8 @@ it.effect("a thread Nia launches starts at the configured default instead of Nia
             interactionMode: "default",
             activeRunId: RunId.make("run:caller"),
           }),
-          projectId: ProjectId.make("project:client-target"),
+          // Nia lives in its own project, never the one it launches work into.
+          projectId: ProjectId.make(caller.ownedByNia ? "project:nia" : "project:client-target"),
           providerInstanceId: ProviderInstanceId.make("claudeAgent"),
           modelSelection: {
             instanceId: ProviderInstanceId.make("claudeAgent"),
@@ -539,6 +540,16 @@ it.effect("a thread Nia launches starts at the configured default instead of Nia
           },
         },
       });
+      if (caller.ownedByNia)
+        for (const target of [{}, { projectId: "project:nia" }]) {
+          const refused = yield* call("t3_thread_launch", {
+            ...target,
+            title: "Fix",
+            message: "Fix the bug",
+          });
+          expect(JSON.stringify(refused)).toContain("t3_project_list");
+          expect(launched).toHaveLength(0);
+        }
       yield* call("t3_thread_launch", {
         projectId,
         title: "Fix",

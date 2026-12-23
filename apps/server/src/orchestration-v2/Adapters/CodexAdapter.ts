@@ -2068,6 +2068,13 @@ export function codexThreadRuntimeParams(input: {
             web_search: "disabled",
           }
         : {}),
+      ...(input.runtimePolicy?.subagents === "disabled"
+        ? {
+            "features.multi_agent": false,
+            "features.multi_agent_v2": false,
+            "agents.enabled": false,
+          }
+        : {}),
       ...(!input.backgroundCompaction
         ? {}
         : input.lateBackgroundCompaction && input.mcpServerNames?.defaultCompactLimit === true

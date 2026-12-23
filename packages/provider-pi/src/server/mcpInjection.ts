@@ -12,6 +12,7 @@ import {
   T3_PI_RUNTIME_MODE_ENV,
   T3_PI_MCP_EXTENSION_PATH_ENV,
   T3_PI_TOOL_POLICY_ENV,
+  T3_PI_SUBAGENTS_ENV,
   T3_PI_ADDITIONAL_INSTRUCTIONS_ENV,
 } from "./mcpExtensionSource.ts";
 import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
@@ -267,6 +268,7 @@ export function buildPiRpcLaunch(input: {
   readonly disableExtensions?: boolean;
   readonly disableTools?: boolean;
   readonly d4AgentOnly?: boolean;
+  readonly subagentsDisabled?: boolean;
   readonly additionalInstructions?: string;
   readonly selectedModel?: { readonly provider: string; readonly modelId: string } | null;
   readonly runtimeMode?: "approval-required" | "auto-accept-edits" | "auto" | "full-access";
@@ -343,6 +345,7 @@ export function buildPiRpcLaunch(input: {
   delete environment[T3_MCP_BROWSER_TOOLS_ENV];
   delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
   delete environment[T3_PI_TOOL_POLICY_ENV];
+  delete environment[T3_PI_SUBAGENTS_ENV];
   delete environment[T3_PI_RUNTIME_MODE_ENV];
   delete environment[T3_PI_ADDITIONAL_INSTRUCTIONS_ENV];
 
@@ -351,6 +354,9 @@ export function buildPiRpcLaunch(input: {
     env: {
       ...environment,
       ...(input.d4AgentOnly ? { [T3_PI_TOOL_POLICY_ENV]: "d4-agent" } : {}),
+      ...(hasT3Extension && input.subagentsDisabled === true
+        ? { [T3_PI_SUBAGENTS_ENV]: "disabled" }
+        : {}),
       ...(hasT3Extension && !input.d4AgentOnly && input.additionalInstructions !== undefined
         ? { [T3_PI_ADDITIONAL_INSTRUCTIONS_ENV]: input.additionalInstructions }
         : {}),

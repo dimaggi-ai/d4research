@@ -1,4 +1,4 @@
-import { D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
+import { D4_AGENT_TOOLS, NIA_SUBAGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import { canStartProviderTurn, type ServerProvider } from "@d4research/contracts/server";
@@ -251,12 +251,16 @@ export function isAllowedAgentMcpRequest(value: unknown, userTurn = false): bool
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const request = value as {
     method?: unknown;
-    params?: { name?: unknown; arguments?: { action?: unknown } };
+    params?: { name?: unknown; arguments?: { action?: unknown; name?: unknown } };
   };
   if (request.method === "tools/call") {
     const name = request.params?.name;
     if (typeof name !== "string") return false;
     if (!userTurn) return D4_AGENT_TOOLS.includes(name);
+    // tool_call carries the real tool's name, trimmed like the handler reads it.
+    const nested = request.params?.arguments?.name;
+    const called = name === "tool_call" && typeof nested === "string" ? nested.trim() : name;
+    if (NIA_SUBAGENT_TOOLS.includes(called)) return false;
     // A user message authorizes a conversation, not delivery of a drafted reply.
     // Only d4_agent_action binds the proposed text to the user's review card.
     if (

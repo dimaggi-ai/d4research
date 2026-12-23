@@ -15,7 +15,8 @@ const SYSTEMCTL_VERBS = new Set([
   "is-enabled",
   "show",
 ]);
-const SAFE_UNITS = /^[A-Za-z0-9@_.:-]+$/;
+// A leading "-" would be read as an option: -Hroot@host runs systemctl on another machine.
+const SAFE_UNITS = /^[A-Za-z0-9@_.:][A-Za-z0-9@_.:-]*$/;
 const SAFE_PROPERTY = /^[A-Za-z][A-Za-z0-9]+$/;
 const SAFE_COUNT = /^[1-9][0-9]{0,3}$/;
 const SAFE_DISK_PATHS = new Set(["/", "/tmp", "/data"]);

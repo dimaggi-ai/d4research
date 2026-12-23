@@ -73,6 +73,8 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   toolPolicy: Schema.optional(Schema.Literal("d4-agent")),
   /** User-added servers for Nia's session; only read with the d4-agent tool policy. */
   d4AgentMcpServers: Schema.optional(Schema.Array(D4AgentMcpServer)),
+  /** Nia is the main agent: its chat turns start threads, never provider-native subagents. */
+  subagents: Schema.optional(Schema.Literal("disabled")),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   cwd: Schema.NullOr(Schema.String),

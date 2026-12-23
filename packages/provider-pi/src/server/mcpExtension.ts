@@ -426,6 +426,7 @@ function createMcpClient(endpoint: string, token: string) {
 
 export default async function t3McpExtension(pi: ExtensionAPI) {
   const d4AgentOnly = env(piMcpConfig.TOOL_POLICY_ENV) === "d4-agent";
+  const subagentsDisabled = env(piMcpConfig.SUBAGENTS_ENV) === "disabled";
   // RPC has no trust prompt, so Pi skips an untrusted folder's protected resources. Session
   // replacement reruns this factory without project_trust, and T3 drops notices outside a turn,
   // so check each session's first turn. An explicit --no-approve is deliberate and stays quiet.
@@ -729,6 +730,9 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       if (!reviewed) {
         return { block: true, reason: `${event.toolName} was declined in Tool Guard review.` };
       }
+    }
+    if (subagentsDisabled && event.toolName === "subagent") {
+      return { block: true, reason: "Nia starts threads, not subagents. Use t3_thread_launch." };
     }
     // Server-side Nia action cards own approvals in all three permission modes.
     if (d4AgentOnly) {

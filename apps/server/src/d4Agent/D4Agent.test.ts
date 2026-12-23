@@ -251,6 +251,7 @@ const fixture = (
       >
     >([]);
     const lifecycleLimits = yield* Ref.make<ReadonlyArray<string | undefined>>([]);
+    const failSettlement = yield* Ref.make(false);
     const systemMessages = yield* Ref.make<
       ReadonlyArray<{ threadId: string; title: string; text: string }>
     >([]);
@@ -518,6 +519,8 @@ const fixture = (
                 assert.isFalse(input.byOwnAgent);
                 assert.strictEqual(input.action, "settle");
                 yield* Ref.update(dispatches, (value) => [...value, "thread.settle"]);
+                if (yield* Ref.get(failSettlement))
+                  return yield* Effect.fail({ reason: "fixture settlement failure" } as never);
                 const limit = yield* DispatchModeLimit;
                 yield* Ref.update(lifecycleLimits, (all) => [...all, limit?.runtimeMode]);
                 return { sequence: 1 };
@@ -685,6 +688,7 @@ const fixture = (
       refreshed,
       limitCandidates,
       lifecycleLimits,
+      failSettlement,
       systemMessages,
       inboxSnapshots,
       completedThreadRuns,
@@ -3387,11 +3391,13 @@ const finishedTask = (
 const singleTaskWithResult = (
   resultText: string,
   runStatus: "completed" | "interrupted" | "failed" = "completed",
+  checks: ReadonlyArray<number> = [0],
+  options: { readonly archiveAtOnce?: boolean; readonly backgroundTask?: boolean } = {},
 ) =>
   Effect.gen(function* () {
-    // Default settings: automatic archival is off.
     const f = yield* fixture("ask", true, undefined, "/isolated/d4-agent", true, {
       sessionIdleMinutes: null,
+      agentThreadArchiveHours: options.archiveAtOnce ? 0 : null,
     });
     yield* f.service.ensureThread();
     const threadId = ThreadId.make("d4-action:single");
@@ -3400,6 +3406,13 @@ const singleTaskWithResult = (
       ...target,
       id: threadId,
       title: "Fix the flaky test",
+      ...(options.backgroundTask
+        ? {
+            pendingBackgroundTasks: [
+              { id: "pending" },
+            ] as unknown as OrchestrationV2ThreadShell["pendingBackgroundTasks"],
+          }
+        : {}),
       createdBy: "agent" as const,
       latestRunId: runId,
     };
@@ -3420,21 +3433,19 @@ const singleTaskWithResult = (
           createdAt: now,
         },
       ] as unknown as typeof value.messages,
-      turnItems: [
-        {
-          type: "command_execution",
-          threadId,
-          runId,
-          nodeId: "root",
-          ordinal: 1,
-          status: "completed",
-          input: "vp test",
-          commandCwd: "/workspace",
-          exitCode: 0,
-          startedAt: now,
-          completedAt: now,
-        },
-      ] as unknown as typeof value.turnItems,
+      turnItems: checks.map((exitCode, ordinal) => ({
+        type: "command_execution",
+        threadId,
+        runId,
+        nodeId: "root",
+        ordinal,
+        status: "completed",
+        input: "vp test",
+        commandCwd: "/workspace",
+        exitCode,
+        startedAt: now,
+        completedAt: now,
+      })) as unknown as typeof value.turnItems,
     }));
     yield* Ref.update(f.state, (value) => ({
       ...value,
@@ -3459,7 +3470,7 @@ const singleTaskWithResult = (
     );
     const shell = (yield* Ref.get(f.shells)).find((entry) => entry.id === threadId)!;
     const followups = (yield* Ref.get(f.state)).taskFollowups ?? [];
-    return { dispatches: yield* Ref.get(f.dispatches), lines, shell, followups };
+    return { f, dispatches: yield* Ref.get(f.dispatches), lines, shell, followups };
   });
 
 it.effect("a single task settles after a verified completion and is not archived", () =>
@@ -3471,6 +3482,60 @@ it.effect("a single task settles after a verified completion and is not archived
     assert.notInclude(dispatches, "thread.archive");
     assert.isNull(shell.archivedAt);
     assert.isTrue(lines[0]?.text.startsWith("Completed and settled: Fix the flaky test."));
+  }),
+);
+
+it.effect("waits for background work and retries only settlement before posting success", () =>
+  Effect.gen(function* () {
+    const { f, lines, shell, dispatches } = yield* singleTaskWithResult(
+      "Passed.\nOutcome: completed",
+      "completed",
+      [0],
+      { backgroundTask: true },
+    );
+    assert.deepEqual(lines, []);
+    assert.notInclude(dispatches, "thread.settle");
+    yield* Ref.update(f.shells, (all) =>
+      all.map((t) => (t.id === shell.id ? { ...t, pendingBackgroundTasks: [] } : t)),
+    );
+    yield* Ref.set(f.failSettlement, true);
+    yield* f.service.tick;
+    assert.isNull((yield* Ref.get(f.state)).agentThreads?.[0]?.reportedAt);
+    yield* Ref.set(f.failSettlement, false);
+    yield* f.service.tick;
+    yield* f.service.tick;
+    const state = yield* Ref.get(f.state);
+    assert.equal(
+      state.transcript?.filter((line) => line.id === "report:single:single-run").length,
+      1,
+    );
+    assert.equal(
+      (yield* Ref.get(f.dispatches)).filter((type) => type === "thread.settle").length,
+      2,
+    );
+    assert.deepEqual(yield* Ref.get(f.sends), []);
+  }),
+);
+
+it.effect("unproven task claims stay open even with immediate archival enabled", () =>
+  Effect.gen(function* () {
+    for (const [result, checks] of [
+      ["Outcome: completed\nTests failed", [0]],
+      ["Tests passed.\nOutcome: completed", []],
+      ["Tests passed.\nOutcome: completed", [0, 1]],
+      ["Example:\n```\nOutcome: completed\n```", [0]],
+    ] as const) {
+      const { dispatches, lines, followups } = yield* singleTaskWithResult(
+        result,
+        "completed",
+        checks,
+        { archiveAtOnce: true },
+      );
+      assert.notInclude(dispatches, "thread.settle");
+      assert.notInclude(dispatches, "thread.archive");
+      assert.isFalse(lines[0]!.text.startsWith("Completed"));
+      assert.deepEqual(followups, []);
+    }
   }),
 );
 

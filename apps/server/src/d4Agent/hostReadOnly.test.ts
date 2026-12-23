@@ -41,6 +41,8 @@ const refused: ReadonlyArray<[string, RegExp]> = [
   ["cat ~/.local/state/nia-inbox/evolution-global.json", /outside the readable paths/],
   ["systemctl restart daily-selftest.service", /not in the read-only allowlist/],
   ["systemctl show daily-selftest.service --value --root=/tmp", /not in the read-only allowlist/],
+  ["systemctl show -Hroot@10.0.0.1", /not in the read-only allowlist/],
+  ["systemctl --user status -Mfoo", /not in the read-only allowlist/],
   ["env touch /tmp/nia-read-host", /not in the read-only allowlist/],
   ["printenv", /not in the read-only allowlist/],
   ["uptime | awk 'BEGIN {system(\"id\")}'", /pipeline|not in the read-only allowlist/],

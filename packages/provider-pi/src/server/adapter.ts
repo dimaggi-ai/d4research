@@ -538,6 +538,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             sessionPath,
             runtimeMode: input.runtimePolicy.runtimeMode,
             d4AgentOnly,
+            subagentsDisabled: input.runtimePolicy.subagents === "disabled",
             ...(input.runtimePolicy.additionalInstructions === undefined
               ? {}
               : { additionalInstructions: input.runtimePolicy.additionalInstructions }),

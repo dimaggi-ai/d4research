@@ -3405,7 +3405,8 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       question: "allow",
     });
     checkPerms(rOf("auto-accept-edits"), { edit: "allow", bash: "ask" });
-    checkPerms(full, { bash: "allow", edit: "allow" });
+    checkPerms(full, { bash: "allow", edit: "allow", task: "allow" });
+    checkPerms(rOf("full-access", { subagents: "disabled" }), { bash: "allow", task: "deny" });
     checkPerms(
       rOf("full-access", { approvalPolicy: { granular: { request_permissions: true } } }),
       { bash: "ask", read: "allow" },

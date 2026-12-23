@@ -1788,6 +1788,7 @@ export const layer: Layer.Layer<
               (Option.isSome(d4AgentContext) ? d4AgentContext.value.homeDirectory : undefined) ??
               resolvedPolicy.success.cwd,
             additionalInstructions: NIA_USER_INSTRUCTIONS,
+            subagents: "disabled" as const,
           }
         : d4AgentContextText === null
           ? resolvedPolicy.success

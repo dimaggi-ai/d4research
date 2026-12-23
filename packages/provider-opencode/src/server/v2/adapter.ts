@@ -351,7 +351,7 @@ type TurnTerminal =
 type Rule = Permission.Rule;
 type RulesPolicy = Pick<
   ProviderAdapter.ProviderAdapterRuntimePolicy,
-  "runtimeMode" | "interactionMode" | "workspace"
+  "runtimeMode" | "interactionMode" | "workspace" | "subagents"
 >;
 type NativeForm = EventOf<"form.created">["data"]["form"];
 
@@ -472,6 +472,7 @@ const sessionRules = (
   ...paths,
   ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
   ...(userTools.denyNativeScheduler ? nativeSchedulerDenials : []),
+  ...(policy.subagents === "disabled" ? [rule("subagent", "deny")] : []),
   // Skills the user switched off follow every allow, including saved grants.
   ...userTools.disabledSkills.map((name): Rule => ({
     action: "skill",

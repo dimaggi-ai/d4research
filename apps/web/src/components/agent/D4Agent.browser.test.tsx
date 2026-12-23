@@ -67,6 +67,7 @@ const mocks = vi.hoisted(() => ({
   shellCreatedAt: undefined as string | undefined,
   stateUnavailable: false,
   statePending: false,
+  unreachable: false,
   nativeRoute: vi.fn(),
   providers: [] as ServerProvider[],
   modelSelection: null as ModelSelection | null,
@@ -220,11 +221,13 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
                 },
               }
             : null
-          : value === "pending-requests"
-            ? mocks.pendingRequests
-            : value === "assistant-text"
-              ? null
-              : mocks.allowed;
+          : value === "unreachable"
+            ? mocks.unreachable
+            : value === "pending-requests"
+              ? mocks.pendingRequests
+              : value === "assistant-text"
+                ? null
+                : mocks.allowed;
     return select && value === "config" ? select(read) : read;
   },
 }));
@@ -250,6 +253,10 @@ vi.mock("../../state/server", async (importOriginal) => ({
     switchD4AgentContext: { permissionAtom: () => "permission", kind: "switch" },
     resolveD4AgentAction: { permissionAtom: () => "permission" },
   },
+}));
+vi.mock("../../state/presentation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/presentation")>()),
+  environmentUnreachableAtom: () => "unreachable",
 }));
 vi.mock("../../state/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/session")>()),
@@ -599,6 +606,7 @@ async function setupNia() {
   mocks.shellCreatedAt = undefined;
   mocks.stateUnavailable = false;
   mocks.statePending = false;
+  mocks.unreachable = false;
   mocks.nativeRoute.mockClear();
   mocks.providers = [];
   mocks.modelSelection = null;
@@ -1890,6 +1898,16 @@ it("reloads an idle-closed archived agent chat without mounting the native missi
   expect(container.textContent).not.toContain("Initialize Git");
   expect(mocks.nativeRoute).not.toHaveBeenCalled();
   expect(mocks.navigate).not.toHaveBeenCalled();
+
+  // Nia's state never answers for a machine this app does not know; the native page says why.
+  mocks.stateUnavailable = true;
+  mocks.unreachable = true;
+  await screen.rerender(
+    <D4AgentRoute environmentId={environmentId} threadId={threadId}>
+      <NativeMissingRoute />
+    </D4AgentRoute>,
+  );
+  expect(mocks.nativeRoute).toHaveBeenCalled();
 });
 
 it("opens an ordinary chat missing from the thread list without waiting for Nia", async () => {

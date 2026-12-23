@@ -369,12 +369,14 @@ import {
   ComposerCommandMenu,
   composerSuggestionOptionId,
 } from "./ComposerCommandMenu";
+import { CollapsedComposerStopAction, type ComposerStopHandle } from "./ComposerPrimaryActions";
+import { FileLinkOpenerContext } from "../files/fileLinkOpener";
+import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerControl, ComposerControlSeparator } from "./ComposerControl";
 import { ComposerPendingApprovalPanel } from "./ComposerPendingApprovalPanel";
 import { ComposerPendingPastedContexts } from "./ComposerPendingPastedContexts";
-import { CollapsedComposerStopAction, type ComposerStopHandle } from "./ComposerPrimaryActions";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { ComposerPlanFollowUpBanner } from "./ComposerPlanFollowUpBanner";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
@@ -6650,7 +6652,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (!paste.text) return true;
     }
     const remaining = importPastedComposerText(
-      { text: paste.text, context: clipboard.context },
+      { ...clipboard, text: paste.text },
       importContextFragment,
     );
     if (selection && (remaining || selection.start !== selection.end)) {
@@ -6852,7 +6854,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       trusted: event.isTrusted,
     });
     if (!routed.handled) {
-      if (!isLiteralPendingAnswer && routed.paste.context?.records.length) return;
+      if (!isLiteralPendingAnswer && routed.paste.hasCopiedContext) return;
       if (!foldPastedText(plainText, bypassAutoAttachment)) return;
     }
 
@@ -7190,17 +7192,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const text = readPastedPlainText(clipboardData);
         if (text.length === 0) return false;
         if (composerEditorRef.current?.pasteAtCodeBlockEnd(text)) return true;
-        if (routed.paste.context?.records.length) {
-          return insertComposerTextAtEndStable(text, { clipboardPaste: routed.paste });
-        }
         const promptLength = promptRef.current.length;
         if (
+          !routed.paste.hasCopiedContext &&
           foldPastedText(text, bypassAutoAttachment, { start: promptLength, end: promptLength })
         ) {
           focusComposer();
           return true;
         }
-        return insertComposerTextAtEndStable(routed.paste.text);
+        return insertComposerTextAtEndStable(routed.paste.text, { clipboardPaste: routed.paste });
       },
       citeAssistantText: (citation, sourceAnchor) =>
         insertComposerTextStable(
@@ -7637,29 +7637,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     </ComposerBanner.Actions>
                   </ComposerBanner.Row>
                 ) : !isComposerCollapsedMobile && pendingUserInputs.length > 0 ? (
-                  <ComposerPendingUserInputPanel
-                    pendingUserInputs={pendingUserInputs}
-                    cwd={gitCwd ?? undefined}
-                    threadRef={routeThreadRef}
-                    disabled={!canOperateThread}
-                    respondingRequestIds={
-                      activePendingIsResponding && activePendingUserInput
-                        ? [...respondingRequestIds, activePendingUserInput.requestId]
-                        : respondingRequestIds
-                    }
-                    answers={activePendingDraftAnswers}
-                    questionIndex={activePendingQuestionIndex}
-                    onToggleOption={onSelectActivePendingUserInputOption}
-                    onAdvance={onAdvanceActivePendingUserInput}
-                    onDismiss={onDismissActivePendingUserInput}
-                  />
-                ) : !isComposerCollapsedMobile && showPlanFollowUpPrompt && activeProposedPlan ? (
-                  <ComposerPlanFollowUpBanner
-                    key={activeProposedPlan.id}
-                    planTitle={proposedPlanTitle(activeProposedPlan.planMarkdown) ?? null}
-                  />
-                ) : isComposerCollapsedMobile && pendingUserInputs.length > 0 ? (
-                  <div data-chat-composer-collapsed-controls="true">
+                  <FileLinkOpenerContext value={openFileLinkFromChat}>
                     <ComposerPendingUserInputPanel
                       pendingUserInputs={pendingUserInputs}
                       cwd={gitCwd ?? undefined}
@@ -7676,6 +7654,32 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       onAdvance={onAdvanceActivePendingUserInput}
                       onDismiss={onDismissActivePendingUserInput}
                     />
+                  </FileLinkOpenerContext>
+                ) : !isComposerCollapsedMobile && showPlanFollowUpPrompt && activeProposedPlan ? (
+                  <ComposerPlanFollowUpBanner
+                    key={activeProposedPlan.id}
+                    planTitle={proposedPlanTitle(activeProposedPlan.planMarkdown) ?? null}
+                  />
+                ) : isComposerCollapsedMobile && pendingUserInputs.length > 0 ? (
+                  <div data-chat-composer-collapsed-controls="true">
+                    <FileLinkOpenerContext value={openFileLinkFromChat}>
+                      <ComposerPendingUserInputPanel
+                        pendingUserInputs={pendingUserInputs}
+                        cwd={gitCwd ?? undefined}
+                        threadRef={routeThreadRef}
+                        disabled={!canOperateThread}
+                        respondingRequestIds={
+                          activePendingIsResponding && activePendingUserInput
+                            ? [...respondingRequestIds, activePendingUserInput.requestId]
+                            : respondingRequestIds
+                        }
+                        answers={activePendingDraftAnswers}
+                        questionIndex={activePendingQuestionIndex}
+                        onToggleOption={onSelectActivePendingUserInputOption}
+                        onAdvance={onAdvanceActivePendingUserInput}
+                        onDismiss={onDismissActivePendingUserInput}
+                      />
+                    </FileLinkOpenerContext>
                     {!isChoiceOnlyPendingQuestion ||
                     activePendingProgress?.activeQuestion?.multiSelect ? (
                       <ComposerBanner.Body>

@@ -68,7 +68,7 @@ export const researchTurnDependenciesTestLayer = Layer.mergeAll(
   Layer.mock(InlineDelegationRunner)({
     run: () => Effect.die("Unexpected inline research delegation in provider fixture"),
   }),
-  Layer.mock(OrchestrationEventStore)({}),
+  Layer.mock(OrchestrationEventStore)({ eventLogId: "test-log", holdsCursor: () => true }),
 );
 
 const layerNoScriptRunner = Layer.succeed(

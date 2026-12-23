@@ -19,7 +19,7 @@ import {
   htmlRenderThemeMessage,
   htmlRenderHeightFollower,
   htmlRenderResult,
-  readHtmlRenderContentHeight,
+  readHtmlRenderContentSize,
   readHtmlRenderImageRequest,
   readHtmlRenderKeyDown,
   readHtmlRenderLinkRequest,
@@ -369,7 +369,10 @@ export function HtmlRenderDocument(props: {
   readonly frameRef?: React.RefObject<HTMLIFrameElement | null>;
   readonly className?: string;
   readonly threadRef?: ScopedThreadRef | undefined;
-  readonly onContentHeight?: (height: number) => void;
+  readonly onContentHeight?: (
+    displayHeight: number,
+    measured: { readonly width: number | undefined; readonly height: number },
+  ) => void;
   /** The page has reported in and finished loading, so it is not an error or cut page. */
   readonly onComplete?: () => void;
   readonly onUnhandledEscape?: () => void;
@@ -503,10 +506,10 @@ export function HtmlRenderDocument(props: {
   // focus by script, so this blocks opens on load, though not a page that waits for the
   // reader's next input.
   const onFrameMessage = useEffectEvent((frame: HTMLIFrameElement, event: MessageEvent) => {
-    const height = readHtmlRenderContentHeight(event.data);
-    if (height !== undefined) {
+    const size = readHtmlRenderContentSize(event.data);
+    if (size !== undefined) {
       report("hasHeight");
-      props.onContentHeight?.(followHeight(height, event.timeStamp));
+      props.onContentHeight?.(followHeight(size.height, event.timeStamp), size);
       return;
     }
     if (frame.ownerDocument.activeElement !== frame) return;

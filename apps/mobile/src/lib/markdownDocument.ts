@@ -17,7 +17,11 @@ import {
 } from "@d4research/shared/markdownNativeAutolinks";
 import { isWindowsAbsolutePath, isWindowsDrivePath } from "@d4research/shared/path";
 import { mathKind, mayContainMath, parseMarkdownWithMath } from "@d4research/shared/markdownMath";
-import { DIRECTION_MARK, hasRightToLeftLetter, textDirection } from "@d4research/shared/textDirection";
+import {
+  DIRECTION_MARK,
+  hasRightToLeftLetter,
+  textDirection,
+} from "@d4research/shared/textDirection";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkKeepWindowsProsePaths);
 export type MarkdownNode = Root | RootContent;
@@ -794,7 +798,7 @@ export function parseMarkdownDocument(markdown: string): Root {
 
 export function markdownForNativeRendering(
   markdown: string,
-  fileLink: RegExp,
+  fileLink: RegExp | undefined,
   documentChecks?: FileLinkChecks,
 ): string {
   return transformNativeMarkdown(

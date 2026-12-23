@@ -35,8 +35,14 @@ const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 
 // These tests read other packages without declaring dependencies.
 const TEST_ONLY_DEPS = {
-  // Evals import the server's source to test its real model-facing text.
-  "@d4research/evals": ["d4research"],
+  // Evals import the server's source to test its real model-facing text, and each client's search
+  // order to test where results land.
+  "@d4research/evals": [
+    "d4research",
+    "@d4research/client-runtime",
+    "@d4research/mobile",
+    "@d4research/web",
+  ],
   "@d4research/provider-pi": ["@d4research/client-runtime"],
   "@d4research/scripts": [
     "@d4research/desktop",

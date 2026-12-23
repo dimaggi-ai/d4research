@@ -13,11 +13,13 @@ import {
   PrimaryConnectionTarget,
   type PreparedConnection,
 } from "../connection/model.ts";
+import { errorI18nMessage } from "../errors/translatable.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import {
   downloadSpeechSynthesisModel,
   installEnvironmentSpeechModel,
   isSpeechModelBusyError,
+  linkEnvironmentSpeechModels,
   speechModelDownloadErrorDetail,
   startSpeechSynthesis,
   transcribeEnvironmentPcm,
@@ -165,6 +167,35 @@ describe("isSpeechModelBusyError", () => {
         ),
       );
       expect(isSpeechModelBusyError(error)).toBe(busy);
+    }),
+  );
+});
+
+describe("linkEnvironmentSpeechModels", () => {
+  it.effect("says when no file at the path matches a supported model", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        linkEnvironmentSpeechModels(SPEECH_PREPARED, "/models/other.gguf").pipe(
+          Effect.provide(
+            RpcHttp.layerRemoteHttpClient(() =>
+              Promise.resolve(
+                Response.json(
+                  {
+                    _tag: "EnvironmentRequestInvalidError",
+                    code: "invalid_request",
+                    reason: "speech_model_unmatched",
+                    traceId: "trace-1",
+                  },
+                  { status: 400 },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(errorI18nMessage(error)).toEqual([
+        "No file at that path matches a supported model variant that is not installed yet.",
+      ]);
     }),
   );
 });

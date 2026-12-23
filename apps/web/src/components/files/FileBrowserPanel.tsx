@@ -29,6 +29,7 @@ import { useTheme } from "~/hooks/useTheme";
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
+import { useFileCopy } from "./useFileCopy";
 import { useFileContextMenu } from "~/fileContextMenu";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -229,6 +230,7 @@ export default function FileBrowserPanel({
   const { resolvedTheme } = useTheme();
   const composerRef = useComposerHandleContext();
   const fileContextMenu = useFileContextMenu(environmentId);
+  const copyFile = useFileCopy(environmentId);
   const entriesQuery = useProjectEntriesQuery(environmentId, cwd, "", active);
   const [expandedDirectories, setExpandedDirectories] = useState<readonly string[]>([]);
   const [directoryListings, setDirectoryListings] = useState<
@@ -502,6 +504,7 @@ export default function FileBrowserPanel({
       const clicked = await api.contextMenu.show(
         [
           ...fileMenuItems,
+          ...(isFile && copyFile ? [{ id: "copy-file", label: gt`Copy file` }] : []),
           ...(isFile ? [{ id: "copy-mention", label: "Copy mention" }] : []),
           { id: "copy-absolute-path", label: "Copy absolute path" },
           ...(isFile ? [{ id: "add-to-chat", label: "Add to chat" }] : []),
@@ -520,6 +523,10 @@ export default function FileBrowserPanel({
           clicked as Parameters<typeof fileContextMenu.activate>[0],
           fileTarget,
         );
+        return;
+      }
+      if (clicked === "copy-file") {
+        copyFile?.(cwd, relativePath);
         return;
       }
       if (clicked === "copy-mention") {
@@ -570,6 +577,7 @@ export default function FileBrowserPanel({
     },
     [
       composerRef,
+      copyFile,
       cwd,
       deletePaths,
       environmentId,

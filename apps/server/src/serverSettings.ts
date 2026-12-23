@@ -683,6 +683,7 @@ const unreadableSettings = (
   ...managed.defaults,
   continueThreadsAfterServerUpdate: false,
   usageHistoryRetentionDays: "unlimited",
+  deleteOldToolCalls: false,
   enablePreviewTunnel: false,
   enableAgentBrowserAccess: false,
   defaultRuntimeMode: "approval-required",

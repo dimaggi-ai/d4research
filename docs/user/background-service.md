@@ -73,10 +73,27 @@ there only the timed choices are offered and a swipe hides the pill for an hour.
 ## Reclaim database space
 
 d4research removes superseded internal history on its own while it runs; your
-conversations are kept. Databases created before this shrank automatically
-still hold the freed space on disk until a one-time offline repair returns it
-and turns on automatic shrinking. Settings > Maintenance (web and desktop) or
-Settings > Maintenance (mobile) suggests the repair when at least 1 GiB can be
+conversations are kept.
+
+To keep a large database small, turn on **Settings > Labs > Delete old tool
+calls** on each machine. Once that machine's database passes 1 GiB, d4research
+permanently deletes tool calls, their output and reasoning from inactive threads:
+
+- **Subagents:** after 2 days without activity. The parent thread keeps the
+  prompt and the answer.
+- **Other threads:** after 30 days without activity.
+- **Compacted threads:** 2 days after a compaction, long tool input and output
+  from before it is deleted. The start and end of a long input stay, and commands
+  keep the last 2,000 characters of their output.
+
+Messages, answers, plans, failed steps, checkpoints, rendered pages, side chats
+and anything a live fork still shows are kept. Turning the setting off stops the
+deletion but does not bring anything back. The provider's own session files are
+not changed.
+
+Databases created before automatic shrinking was added still hold the freed
+space on disk until a one-time offline repair returns it. Settings > Maintenance
+(web, desktop and mobile) suggests the repair when at least 1 GiB can be
 reclaimed.
 
 When the desktop app or the background service runs d4research on that machine,

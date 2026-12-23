@@ -5,7 +5,11 @@ import * as Migrator from "effect/sql/Migrator";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { migrationManifest as migrationEntries, runMigrations } from "../Migrations.ts";
+import {
+  BUILD_MIGRATION_HEAD,
+  migrationManifest as migrationEntries,
+  runMigrations,
+} from "../Migrations.ts";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import OrchestrationV2 from "./055_OrchestrationV2.ts";
 
@@ -19,7 +23,7 @@ layer("055_OrchestrationV2", (it) => {
       // 37, 38, 45 and 46 stay reserved for migrations d4research shipped and retired.
       assert.deepStrictEqual(
         ids,
-        Array.from({ length: 198 }, (_, index) => index + 1).filter(
+        Array.from({ length: BUILD_MIGRATION_HEAD }, (_, index) => index + 1).filter(
           (id) => id !== 37 && id !== 38 && id !== 45 && id !== 46,
         ),
       );

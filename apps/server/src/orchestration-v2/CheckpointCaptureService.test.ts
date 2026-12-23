@@ -308,7 +308,11 @@ it.layer(layerProjectionStoreTest)("CheckpointCaptureServiceV2", (it) => {
           Effect.provide(
             Layer.mergeAll(
               IdAllocator.layer,
-              Layer.mock(OrchestrationEventStore)({ streamApplicationEvents: () => Stream.never }),
+              Layer.mock(OrchestrationEventStore)({
+                eventLogId: "test-log",
+                holdsCursor: () => true,
+                streamApplicationEvents: () => Stream.never,
+              }),
               Layer.mock(InlineDelegationRunner)({
                 run: () =>
                   Effect.succeed({

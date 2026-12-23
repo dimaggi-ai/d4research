@@ -142,7 +142,10 @@ it.effect("leaves ordinary turns untouched", () =>
           Layer.mergeAll(
             Layer.mock(EventSinkV2)({}),
             Layer.mock(InlineDelegationRunner)({}),
-            Layer.mock(OrchestrationEventStore)({}),
+            Layer.mock(OrchestrationEventStore)({
+              eventLogId: "test-log",
+              holdsCursor: () => true,
+            }),
             IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
           ),
         ),
@@ -188,7 +191,11 @@ it.effect.each([
               return Effect.succeed(answer);
             },
           }),
-          Layer.mock(OrchestrationEventStore)({ streamApplicationEvents: () => Stream.never }),
+          Layer.mock(OrchestrationEventStore)({
+            eventLogId: "test-log",
+            holdsCursor: () => true,
+            streamApplicationEvents: () => Stream.never,
+          }),
           Layer.mock(EventSinkV2)({
             writeIfRunCurrent: ({ events: next, effects: pending = [] }) => {
               effects.push(...pending);
@@ -246,7 +253,11 @@ it.effect("cancels adviser scope on interruption and persists a terminal tool re
               Effect.ensuring(Deferred.succeed(stopped, undefined)),
             ),
         }),
-        Layer.mock(OrchestrationEventStore)({ streamApplicationEvents: () => Stream.never }),
+        Layer.mock(OrchestrationEventStore)({
+          eventLogId: "test-log",
+          holdsCursor: () => true,
+          streamApplicationEvents: () => Stream.never,
+        }),
         Layer.mock(EventSinkV2)({
           writeIfRunCurrent: ({ events: next }) => {
             events.push(...next);

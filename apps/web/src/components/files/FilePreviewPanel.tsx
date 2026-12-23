@@ -205,6 +205,8 @@ import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import {
   filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
+  RENDER_MARKDOWN_IN_DIALOG_STORAGE_KEY,
+  RENDER_MARKDOWN_STORAGE_KEY,
   resolveFilePreviewPath,
   shouldShowFileExplorer,
   resolveSiblingLookupRoot,
@@ -249,6 +251,8 @@ interface FilePreviewPanelProps {
   keptDocumentPaths?: ReadonlyArray<string> | undefined;
   onAttachFile?: AttachPreviewFile | undefined;
   threadRef: ScopedThreadRef;
+  /** Shown over the chat to read one file: Markdown opens rendered and the explorer closed. */
+  dialog?: boolean;
   composerDraftTarget: ScopedThreadRef | DraftId;
   keybindings: ResolvedKeybindingsConfig;
   availableEditors: ReadonlyArray<EditorId>;
@@ -275,7 +279,6 @@ const MermaidFilePreview = lazy(() =>
   import("./MermaidFilePreview").then((module) => ({ default: module.MermaidFilePreview })),
 );
 
-const RENDER_MARKDOWN_STORAGE_KEY = "t3code.renderMarkdown";
 const RENDER_BROWSER_FILE_STORAGE_KEY = "t3code.renderBrowserFile";
 const RENDER_TABLE_STORAGE_KEY = "t3code.renderTable";
 type FilePostRender = <LAnnotation>(
@@ -1876,6 +1879,7 @@ function FilePreviewPanelContent({
   keptDocumentPaths,
   onAttachFile,
   threadRef,
+  dialog = false,
   composerDraftTarget,
   keybindings,
   availableEditors,
@@ -2056,7 +2060,10 @@ function FilePreviewPanelContent({
   const navigationRequestId = navigationLine ? navigationRequest?.requestId : null;
   const effectiveRevealLine = navigationLine ?? revealLine;
   const effectiveRevealRequestId = navigationRequestId ?? revealRequestId;
-  const explorerOpen = useExplorerViewStore((state) => state.open);
+  const sharedExplorerOpen = useExplorerViewStore((state) => state.open);
+  // The dialog shows one file, so its explorer starts closed and is not remembered.
+  const [dialogExplorerOpen, setDialogExplorerOpen] = useState(false);
+  const explorerOpen = dialog ? dialogExplorerOpen : sharedExplorerOpen;
   const explorerView = useExplorerViewStore((state) => state.view);
   const selectExplorerView = useExplorerViewStore((state) => state.setView);
   const [documentActionsSlot, setDocumentActionsSlot] = useState<HTMLElement | null>(null);
@@ -2065,14 +2072,17 @@ function FilePreviewPanelContent({
     explorerOpen,
     attachmentOpen: attachment !== undefined,
   });
-  const toggleExplorer = useExplorerViewStore((state) => state.toggleOpen);
+  const toggleSharedExplorer = useExplorerViewStore((state) => state.toggleOpen);
+  const toggleExplorer = dialog
+    ? () => setDialogExplorerOpen((current) => !current)
+    : toggleSharedExplorer;
   const [commitDiffPath, setCommitDiffPath] = useState<string | null>(null);
   if (explorerView !== "commit" && commitDiffPath !== null) setCommitDiffPath(null);
   // Reading markdown rendered is a preference, not a property of one file. Keeping
   // it on the panel meant a thread switch dropped it and forced source back.
   const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
-    RENDER_MARKDOWN_STORAGE_KEY,
-    false,
+    dialog ? RENDER_MARKDOWN_IN_DIALOG_STORAGE_KEY : RENDER_MARKDOWN_STORAGE_KEY,
+    dialog,
     Schema.Boolean,
   );
   const [renderBrowserFilePreferred, setRenderBrowserFilePreferred] = useLocalStorage(
@@ -2890,7 +2900,7 @@ function FilePreviewPanelContent({
                     : null,
                 );
                 // The local flag resets on remount; settle the stored reveal so the choice sticks.
-                if (pressed && requestedPath !== null && attachment === undefined) {
+                if (pressed && !dialog && requestedPath !== null && attachment === undefined) {
                   useRightPanelStore
                     .getState()
                     .settleFileReveal(threadRef, requestedPath, revealRequestId, activeCwd);

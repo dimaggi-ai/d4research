@@ -1,3 +1,4 @@
+import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
 import type { OrchestrationV2ThreadProjection as ThreadProjection } from "@d4research/contracts";
 import { toServerClock } from "@d4research/client-runtime/clock";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
@@ -1012,6 +1013,9 @@ export function getAntigravitySendBlockReason(
   resolve: MessageResolver = mSource,
 ): string | null {
   if (provider?.driver !== "antigravity") return null;
+  if (isProviderCheckPending(provider)) {
+    return resolve(msg`Checking ${{ name: "Antigravity" }}.`);
+  }
   if (!provider.installed) {
     return resolve(msg("Install Antigravity in provider settings before sending."));
   }
@@ -2043,7 +2047,9 @@ export function snapshotComposerSend(contents: ComposerSendContents) {
     messageText,
     /** What a failed send puts back in the composer: the reply returns above it, not in the text. */
     draftText: contents.replyTo
-      ? removeInlineContextReference(messageText, contents.replyTo.contextId).prompt.trimStart()
+      ? trimMessageText(
+          removeInlineContextReference(messageText, contents.replyTo.contextId).prompt,
+        )
       : messageText,
   };
 }

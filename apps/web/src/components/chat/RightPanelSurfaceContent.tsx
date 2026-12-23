@@ -30,6 +30,7 @@ import {
   PersistentThreadTerminalPanel,
   type PersistentThreadTerminalPanelProps,
 } from "../PersistentThreadTerminals";
+import { useFilePreviewDialogOpen } from "../files/FilePreviewDialog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
@@ -236,6 +237,7 @@ function FilePanel(
 ) {
   const { surface, files, threadRef, shown } = props;
   const attachment = surface.kind === "file" ? surface.attachment : undefined;
+  const interactive = !useFilePreviewDialogOpen(threadRef) && props.visible && shown;
   // A panel nobody sees does not refetch on every workspace change; it catches up when shown.
   const [workspaceMutationId, setWorkspaceMutationId] = useState(props.workspaceMutationId);
   if (shown && workspaceMutationId !== props.workspaceMutationId) {
@@ -243,7 +245,7 @@ function FilePanel(
   }
   return (
     <FilePreviewPanel
-      active={props.visible && shown}
+      active={interactive}
       environmentId={props.environmentId}
       primaryCwd={files.workspaceRoot ?? ""}
       projectRoot={files.projectRoot ?? files.workspaceRoot ?? ""}
@@ -256,7 +258,7 @@ function FilePanel(
       composerDraftTarget={props.composerDraftTarget}
       keybindings={props.keybindings}
       availableEditors={files.availableEditors}
-      openInShortcutEnabled={props.visible && shown}
+      openInShortcutEnabled={interactive}
       relativePath={surface.kind === "file" ? surface.relativePath : null}
       {...(attachment ? { attachment } : {})}
       keptDocumentPaths={props.keptDocumentPaths}

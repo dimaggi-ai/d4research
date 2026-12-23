@@ -399,6 +399,8 @@ import {
   usePreviewMiniPlayerStore,
 } from "../previewMiniPlayerStore";
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
+import { FilePreviewDialogHost, openFileLinkFromChat } from "./files/FilePreviewDialog";
+import { FileLinkOpenerContext } from "./files/fileLinkOpener";
 import { RightPanelTabs } from "./RightPanelTabs";
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
 import { useDeviceState } from "~/state/device";
@@ -10394,178 +10396,180 @@ function ChatViewContent(props: ChatViewProps) {
               }}
               className="relative flex min-h-0 flex-1 flex-col bg-background"
             >
-              <MessagesTimeline
-                turnNavigationRef={turnNavigationRef}
-                citationRequest={paintOnlyDisplayedTimeline ? null : citationRequest}
-                citationHistory={citationHistory}
-                {...(!paintOnlyDisplayedTimeline
-                  ? {
-                      onCiteAssistantText: citeAssistantTextStable,
-                      getShortcutContext: getShortcutContextStable,
-                      ...(sideChat.available && sideChatDisabledReason === null
-                        ? { onAskAssistantTextInSideChat: askInSideChatStable }
-                        : {}),
-                      ...(activeProject && !runsOutsideHostCheckout
-                        ? {
-                            onRunShellCommand:
-                              parentPanel?.runShellCommand ?? runShellCommandStable,
-                          }
-                        : {}),
-                    }
-                  : {})}
-                isWorking={!paintOnlyDisplayedTimeline && isWorking && !activeRunIsSilent}
-                runlessWorkActive={runlessWorkStartedAt !== null}
-                isCompacting={!paintOnlyDisplayedTimeline && isCompacting}
-                awaitingUser={
-                  paintOnlyDisplayedTimeline
-                    ? null
-                    : activePendingApproval !== null
-                      ? "approval"
-                      : activePendingUserInput !== null ||
-                          // A secret request has no runtime request; the shell carries it.
-                          activeThreadShell?.hasPendingUserInput === true
-                        ? "input"
-                        : null
-                }
-                activeTurnStartedAt={paintOnlyDisplayedTimeline ? null : activeWorkStartedAt}
-                toolCallVisibility={toolCallVisibility}
-                providerStartingLabel={
-                  !paintOnlyDisplayedTimeline &&
-                  !conversationOnly &&
-                  providerStartingRun?.providerStartingLabelMsg
-                    ? messages(providerStartingRun.providerStartingLabelMsg)
-                    : null
-                }
-                providerStarting={
-                  !paintOnlyDisplayedTimeline &&
-                  !conversationOnly &&
-                  providerStartingRun?.providerStartingLabelMsg
-                    ? (providerStartingRun.providerStarting ?? null)
-                    : null
-                }
-                worktreeSetup={paintOnlyDisplayedTimeline ? null : worktreeSetup}
-                onCancelWorktreeSetup={onCancelWorktreeSetupStable}
-                {...(paintOnlyDisplayedTimeline
-                  ? {}
-                  : {
-                      retryableWorkspacePreparationRunIds,
-                      onRetryWorkspacePreparation: onRetryWorkspacePreparationStable,
-                    })}
-                {...(draftId
-                  ? { onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocallyStable }
-                  : {})}
-                {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
-                isPreparingWorktree={!paintOnlyDisplayedTimeline && isPreparingWorktree}
-                footer={
-                  paintOnlyDisplayedTimeline ? null : pendingHandoff === null &&
-                    !hasQueuedTurns &&
-                    missingWorkspace === null ? (
-                    threadStatusLine
-                  ) : (
-                    <>
-                      {pendingHandoff === null ? null : (
-                        <div className="chat-content-lane">
-                          <HandoffRow
-                            environmentId={environmentId}
-                            endpoints={pendingHandoff}
-                            providers={providerStatuses}
-                            pending
+              <FileLinkOpenerContext value={openFileLinkFromChat}>
+                <MessagesTimeline
+                  turnNavigationRef={turnNavigationRef}
+                  citationRequest={paintOnlyDisplayedTimeline ? null : citationRequest}
+                  citationHistory={citationHistory}
+                  {...(!paintOnlyDisplayedTimeline
+                    ? {
+                        onCiteAssistantText: citeAssistantTextStable,
+                        getShortcutContext: getShortcutContextStable,
+                        ...(sideChat.available && sideChatDisabledReason === null
+                          ? { onAskAssistantTextInSideChat: askInSideChatStable }
+                          : {}),
+                        ...(activeProject && !runsOutsideHostCheckout
+                          ? {
+                              onRunShellCommand:
+                                parentPanel?.runShellCommand ?? runShellCommandStable,
+                            }
+                          : {}),
+                      }
+                    : {})}
+                  isWorking={!paintOnlyDisplayedTimeline && isWorking && !activeRunIsSilent}
+                  runlessWorkActive={runlessWorkStartedAt !== null}
+                  isCompacting={!paintOnlyDisplayedTimeline && isCompacting}
+                  awaitingUser={
+                    paintOnlyDisplayedTimeline
+                      ? null
+                      : activePendingApproval !== null
+                        ? "approval"
+                        : activePendingUserInput !== null ||
+                            // A secret request has no runtime request; the shell carries it.
+                            activeThreadShell?.hasPendingUserInput === true
+                          ? "input"
+                          : null
+                  }
+                  activeTurnStartedAt={paintOnlyDisplayedTimeline ? null : activeWorkStartedAt}
+                  toolCallVisibility={toolCallVisibility}
+                  providerStartingLabel={
+                    !paintOnlyDisplayedTimeline &&
+                    !conversationOnly &&
+                    providerStartingRun?.providerStartingLabelMsg
+                      ? messages(providerStartingRun.providerStartingLabelMsg)
+                      : null
+                  }
+                  providerStarting={
+                    !paintOnlyDisplayedTimeline &&
+                    !conversationOnly &&
+                    providerStartingRun?.providerStartingLabelMsg
+                      ? (providerStartingRun.providerStarting ?? null)
+                      : null
+                  }
+                  worktreeSetup={paintOnlyDisplayedTimeline ? null : worktreeSetup}
+                  onCancelWorktreeSetup={onCancelWorktreeSetupStable}
+                  {...(paintOnlyDisplayedTimeline
+                    ? {}
+                    : {
+                        retryableWorkspacePreparationRunIds,
+                        onRetryWorkspacePreparation: onRetryWorkspacePreparationStable,
+                      })}
+                  {...(draftId
+                    ? { onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocallyStable }
+                    : {})}
+                  {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
+                  isPreparingWorktree={!paintOnlyDisplayedTimeline && isPreparingWorktree}
+                  footer={
+                    paintOnlyDisplayedTimeline ? null : pendingHandoff === null &&
+                      !hasQueuedTurns &&
+                      missingWorkspace === null ? (
+                      threadStatusLine
+                    ) : (
+                      <>
+                        {pendingHandoff === null ? null : (
+                          <div className="chat-content-lane">
+                            <HandoffRow
+                              environmentId={environmentId}
+                              endpoints={pendingHandoff}
+                              providers={providerStatuses}
+                              pending
+                            />
+                          </div>
+                        )}
+                        {threadStatusLine}
+                        {hasQueuedTurns ? queuedRunsControl : null}
+                        {missingWorkspace !== null && activeThreadRef !== null ? (
+                          <MissingWorkspaceWarning
+                            thread={activeThreadRef}
+                            {...missingWorkspace}
+                            checking={workspaceRecovery.isPending}
+                            onCheck={workspaceRecovery.refresh}
                           />
-                        </div>
-                      )}
-                      {threadStatusLine}
-                      {hasQueuedTurns ? queuedRunsControl : null}
-                      {missingWorkspace !== null && activeThreadRef !== null ? (
-                        <MissingWorkspaceWarning
-                          thread={activeThreadRef}
-                          {...missingWorkspace}
-                          checking={workspaceRecovery.isPending}
-                          onCheck={workspaceRecovery.refresh}
-                        />
-                      ) : null}
-                    </>
-                  )
-                }
-                listRef={legendListRef}
-                timelineEntries={displayedTimeline.entries}
-                runs={paintOnlyDisplayedTimeline ? [] : (serverProjection?.runs ?? [])}
-                latestRun={paintOnlyDisplayedTimeline ? null : activeActivityRun}
-                runningRunId={paintOnlyDisplayedTimeline ? null : activeRunningTurnId}
-                turnDiffSummaries={
-                  paintOnlyDisplayedTimeline ? EMPTY_HELD_TURN_DIFF_SUMMARIES : turnDiffSummaries
-                }
-                activeThreadEnvironmentId={
-                  displayedThreadRef?.environmentId ?? activeThread.environmentId
-                }
-                routeThreadKey={displayedTimelineKey}
-                displayThreadKey={displayedTimelineKey}
-                pendingApprovals={pendingApprovals}
-                heldApprovalRequestIds={heldApprovalRequestIds}
-                respondingRequestIds={respondingRequestIds}
-                canOperateThread={canOperateThread}
-                onRespondToApproval={onRespondToApprovalStable}
-                onOpenThread={onOpenRelatedThreadStable}
-                subagentRequests={subagentRequests}
-                parentThreadLink={paintOnlyDisplayedTimeline ? null : timelineOriginLink}
-                onForkFromRun={
-                  paintOnlyDisplayedTimeline || !canForkInView
-                    ? async () => {}
-                    : onForkFromRunStable
-                }
-                threadStartCheckpointAvailable={hasThreadStartCheckpoint(
-                  serverProjection,
-                  serverThreadHistory.hasMoreHistory,
-                )}
-                availableRevertTurnCounts={deriveAvailableRevertTurnCounts(serverProjection)}
-                supportsConversationRollback={
-                  !paintOnlyDisplayedTimeline && supportsConversationRollback
-                }
-                onRevertToTurnCount={
-                  paintOnlyDisplayedTimeline ? noopHeldRevert : onRevertTimelineTurnStable
-                }
-                {...(!paintOnlyDisplayedTimeline
-                  ? {
-                      onUseArtifactTemplate: applyArtifactTemplateStable,
-                      onSendAppMessage: sendAppMessageStable,
-                    }
-                  : {})}
-                announceTurnStatus={!isProviderSubagent}
-                onReplyToResponse={replyToResponseStable}
-                onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
-                workflowOpening={workflowOpening}
-                isRevertingCheckpoint={isRevertingCheckpoint}
-                onImageExpand={onExpandTimelineImageStable}
-                onFileOpen={
-                  paintOnlyDisplayedTimeline ? noopHeldAttachment : openFileAttachmentStable
-                }
-                onFileDownload={
-                  paintOnlyDisplayedTimeline ? noopHeldAttachment : downloadFileAttachmentStable
-                }
-                markdownCwd={
-                  paintOnlyDisplayedTimeline
-                    ? (heldPaintContext?.markdownCwd ?? undefined)
-                    : (gitCwd ?? undefined)
-                }
-                resolvedTheme={resolvedTheme}
-                timestampFormat={timestampFormat}
-                workspaceRoot={
-                  paintOnlyDisplayedTimeline
-                    ? (heldPaintContext?.workspaceRoot ?? undefined)
-                    : activeWorkspaceRoot
-                }
-                skills={timelineSkills}
-                anchorMessageId={paintOnlyDisplayedTimeline ? null : timelineAnchorMessageId}
-                onAnchorReady={onTimelineAnchorReadyStable}
-                onAnchorSizeChanged={onTimelineAnchorSizeChangedStable}
-                contentInsetEndAdjustment={composerTimelineInset}
-                emptyPlaceholderInset={composerTimelineInset}
-                liveFollowEnabled={!paintOnlyDisplayedTimeline && timelineLiveFollowEnabled}
-                onIsAtEndChange={onIsAtEndChangeStable}
-                hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
-                {...(paintOnlyDisplayedTimeline || threadHistoryControls === undefined
-                  ? {}
-                  : { historyControls: threadHistoryControls })}
-              />
+                        ) : null}
+                      </>
+                    )
+                  }
+                  listRef={legendListRef}
+                  timelineEntries={displayedTimeline.entries}
+                  runs={paintOnlyDisplayedTimeline ? [] : (serverProjection?.runs ?? [])}
+                  latestRun={paintOnlyDisplayedTimeline ? null : activeActivityRun}
+                  runningRunId={paintOnlyDisplayedTimeline ? null : activeRunningTurnId}
+                  turnDiffSummaries={
+                    paintOnlyDisplayedTimeline ? EMPTY_HELD_TURN_DIFF_SUMMARIES : turnDiffSummaries
+                  }
+                  activeThreadEnvironmentId={
+                    displayedThreadRef?.environmentId ?? activeThread.environmentId
+                  }
+                  routeThreadKey={displayedTimelineKey}
+                  displayThreadKey={displayedTimelineKey}
+                  pendingApprovals={pendingApprovals}
+                  heldApprovalRequestIds={heldApprovalRequestIds}
+                  respondingRequestIds={respondingRequestIds}
+                  canOperateThread={canOperateThread}
+                  onRespondToApproval={onRespondToApprovalStable}
+                  onOpenThread={onOpenRelatedThreadStable}
+                  subagentRequests={subagentRequests}
+                  parentThreadLink={paintOnlyDisplayedTimeline ? null : timelineOriginLink}
+                  onForkFromRun={
+                    paintOnlyDisplayedTimeline || !canForkInView
+                      ? async () => {}
+                      : onForkFromRunStable
+                  }
+                  threadStartCheckpointAvailable={hasThreadStartCheckpoint(
+                    serverProjection,
+                    serverThreadHistory.hasMoreHistory,
+                  )}
+                  availableRevertTurnCounts={deriveAvailableRevertTurnCounts(serverProjection)}
+                  supportsConversationRollback={
+                    !paintOnlyDisplayedTimeline && supportsConversationRollback
+                  }
+                  onRevertToTurnCount={
+                    paintOnlyDisplayedTimeline ? noopHeldRevert : onRevertTimelineTurnStable
+                  }
+                  {...(!paintOnlyDisplayedTimeline
+                    ? {
+                        onUseArtifactTemplate: applyArtifactTemplateStable,
+                        onSendAppMessage: sendAppMessageStable,
+                      }
+                    : {})}
+                  announceTurnStatus={!isProviderSubagent}
+                  onReplyToResponse={replyToResponseStable}
+                  onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
+                  workflowOpening={workflowOpening}
+                  isRevertingCheckpoint={isRevertingCheckpoint}
+                  onImageExpand={onExpandTimelineImageStable}
+                  onFileOpen={
+                    paintOnlyDisplayedTimeline ? noopHeldAttachment : openFileAttachmentStable
+                  }
+                  onFileDownload={
+                    paintOnlyDisplayedTimeline ? noopHeldAttachment : downloadFileAttachmentStable
+                  }
+                  markdownCwd={
+                    paintOnlyDisplayedTimeline
+                      ? (heldPaintContext?.markdownCwd ?? undefined)
+                      : (gitCwd ?? undefined)
+                  }
+                  resolvedTheme={resolvedTheme}
+                  timestampFormat={timestampFormat}
+                  workspaceRoot={
+                    paintOnlyDisplayedTimeline
+                      ? (heldPaintContext?.workspaceRoot ?? undefined)
+                      : activeWorkspaceRoot
+                  }
+                  skills={timelineSkills}
+                  anchorMessageId={paintOnlyDisplayedTimeline ? null : timelineAnchorMessageId}
+                  onAnchorReady={onTimelineAnchorReadyStable}
+                  onAnchorSizeChanged={onTimelineAnchorSizeChangedStable}
+                  contentInsetEndAdjustment={composerTimelineInset}
+                  emptyPlaceholderInset={composerTimelineInset}
+                  liveFollowEnabled={!paintOnlyDisplayedTimeline && timelineLiveFollowEnabled}
+                  onIsAtEndChange={onIsAtEndChangeStable}
+                  hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
+                  {...(paintOnlyDisplayedTimeline || threadHistoryControls === undefined
+                    ? {}
+                    : { historyControls: threadHistoryControls })}
+                />
+              </FileLinkOpenerContext>
 
               {showScrollToBottom && !isThreadFindActive ? (
                 <ScrollToEndButton
@@ -11271,6 +11275,26 @@ function ChatViewContent(props: ChatViewProps) {
         onConfirm={onConfirmRevertStable}
       />
       {embedded ? null : <LinkPullRequestDialogHost />}
+      {/* A side chat's files open over its parent. A workflow step's thread has no parent chat. */}
+      {!activeThreadRef ||
+      (parentPanel && scopedThreadKey(parentPanel.hostRef) !== activeThreadKey) ? null : (
+        <FilePreviewDialogHost
+          threadRef={activeThreadRef}
+          panelOnThreadPage={embedded}
+          workspaceRoot={activeWorkspaceRoot}
+          projectRoot={activeProject?.workspaceRoot}
+          workspaceRoots={activeProject?.workspaceRoots}
+          workspaceSelections={activeThread?.workspaceSelections}
+          projectName={activeProject?.title ?? null}
+          projectId={activeProject?.id}
+          composerDraftTarget={composerDraftTarget}
+          keybindings={keybindings}
+          availableEditors={availableEditors}
+          pendingSurfaceIds={pendingFileSurfaceIds}
+          onPendingChange={handleFilePendingChangeStable}
+          workspaceMutationId={filesMutationId}
+        />
+      )}
       {embedded || backgroundThread || poppedOut ? null : (
         <ThreadHandoffFollower shell={activeThreadShell} />
       )}

@@ -369,6 +369,8 @@ const fixture = (
           }),
           Layer.succeed(Settings.ServerSettingsService, settings),
           Layer.mock(ApplicationEvents.OrchestrationEventStore)({
+            eventLogId: "test-log",
+            holdsCursor: () => true,
             latestApplicationSequence: Effect.gen(function* () {
               const currentShells = yield* Ref.get(shells);
               if (currentShells !== previousShells) {

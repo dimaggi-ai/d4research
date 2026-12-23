@@ -35,7 +35,7 @@ export const peerLinkListsAtom = environmentAtomList("peer-links:lists", (enviro
 );
 
 /** Whether `environmentId` offers links, so its threads may name another machine. */
-const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
+export const offersLinkedEnvironmentsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
     offersLinkedEnvironments(get(environmentPresentations.serverConfigsAtom).get(environmentId)),
   ).pipe(Atom.withLabel(`peer-links:offered:${environmentId}`)),

@@ -302,6 +302,17 @@ export function imagesToAttachBesidePastedText(input: {
   return input.files.filter(isPastedImageFile);
 }
 
+/**
+ * A browser's Copy Image puts only an <img> in text/html; a chat message (QQ, WeChat) puts its text
+ * beside the <img>; rich text sources (Word, Pages) put only the text there.
+ */
+export function clipboardHtmlImageContent(html: string): "only-image" | "image-and-text" | "none" {
+  if (html.length === 0) return "none";
+  const body = new DOMParser().parseFromString(html, "text/html").body;
+  if (body.querySelector("img") === null) return "none";
+  return (body.textContent ?? "").trim().length === 0 ? "only-image" : "image-and-text";
+}
+
 export function shouldHandleComposerAttachmentPaste(input: {
   readonly files: ReadonlyArray<File>;
   readonly plainText: string;
@@ -328,4 +339,22 @@ export function shouldHandleComposerAttachmentPaste(input: {
   const names = new Set(input.files.map((file) => file.name));
   if (lines.every((line) => names.has(line))) return true;
   return hasImage && input.htmlIsOnlyImage === true;
+}
+
+/**
+ * macOS Universal Clipboard fetches a photo from the phone on demand, so a first paste can offer
+ * only an image Chromium cannot read yet: an item with no file, or an empty file.
+ */
+export function clipboardImageNotReady(input: {
+  readonly types: ReadonlyArray<string>;
+  readonly files: ReadonlyArray<File>;
+  readonly folders: ReadonlyArray<File>;
+  readonly unreadyImages: number;
+}): boolean {
+  // Text, HTML and links beside the image paste as usual.
+  if (input.types.some((type) => type !== "Files") || input.folders.length > 0) return false;
+  if (input.files.length === 0) return input.unreadyImages > 0;
+  return input.files.every(
+    (file) => file.size === 0 && classifyComposerAttachmentFile(file) === "image",
+  );
 }

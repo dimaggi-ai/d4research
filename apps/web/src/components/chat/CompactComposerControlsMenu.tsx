@@ -4,12 +4,16 @@ import {
   RuntimeMode,
 } from "@d4research/contracts";
 import { useGT } from "gt-react";
-import { memo, type ReactNode, useRef } from "react";
+import { memo, type ReactNode, use, useRef } from "react";
 import { ComposerControl } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { EllipsisIcon } from "lucide-react";
 import { shouldExitPlanForDevPipelineSelection } from "../../devPipeline";
+import {
+  RuntimeModeLimitsTargetContext,
+  useProviderRuntimeModeLimits,
+} from "../../state/runtimeModeLimits";
 import {
   Menu,
   MenuPopup,
@@ -40,6 +44,12 @@ export function compactInteractionModeSelection(input: {
   };
 }
 
+/** Mounted only while the menu is open, so opening it asks again which modes the folder allows. */
+function RuntimeModeLimitsRecheck() {
+  useProviderRuntimeModeLimits(use(RuntimeModeLimitsTargetContext), "picker");
+  return null;
+}
+
 export const CompactComposerControlsMenu = memo(function CompactComposerControlsMenu(props: {
   interactionMode: ProviderInteractionMode;
   runtimeMode: RuntimeMode;
@@ -50,6 +60,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
   runtimeModeOptions: ReadonlyArray<{
     readonly mode: RuntimeMode;
     readonly label: string;
+    readonly disabledReason?: string;
   }>;
   showInteractionModeToggle: boolean;
   canStartResearch: boolean;
@@ -99,6 +110,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
         {props.compact ? null : <span>Workflows</span>}
       </MenuTrigger>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
+        <RuntimeModeLimitsRecheck />
         {props.traitsMenuContent ? (
           <>
             {props.traitsMenuContent}
@@ -214,8 +226,17 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
           }}
         >
           {props.runtimeModeOptions.map((option) => (
-            <MenuRadioItem disabled={props.disabled} key={option.mode} value={option.mode}>
+            <MenuRadioItem
+              disabled={props.disabled || option.disabledReason !== undefined}
+              key={option.mode}
+              value={option.mode}
+            >
               {option.label}
+              {option.disabledReason === undefined ? null : (
+                <span className="block max-w-64 text-muted-foreground text-xs leading-4">
+                  {option.disabledReason}
+                </span>
+              )}
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>

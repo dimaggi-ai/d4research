@@ -25,6 +25,7 @@ import {
 import { type M, mSource, msg, T, useMessages, type Msg } from "gt-react";
 import { memo } from "react";
 import { GaugeIcon } from "lucide-react";
+import type { EffortDisplay } from "@d4research/contracts/settings";
 import {
   Menu,
   MenuGroup,
@@ -40,6 +41,7 @@ import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { ComposerControl, ComposerControlIcon, type ComposerControlSize } from "./ComposerControl";
+import { EffortGlyph, resolveEffortGlyph } from "./EffortGlyph";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -515,11 +517,13 @@ export const TraitsPicker = memo(function TraitsPicker({
   size = "sm",
   hidden = false,
   disabled = false,
+  effortDisplay = "label",
   ...props
 }: TraitsPickerProps & {
   size?: ComposerControlSize;
   hidden?: boolean;
   disabled?: boolean;
+  effortDisplay?: EffortDisplay;
 }) {
   const [isMenuOpen, setIsMenuOpen] = useComposerMenuState(hidden || disabled);
   const traits = useTraitsSelection(props);
@@ -527,18 +531,59 @@ export const TraitsPicker = memo(function TraitsPicker({
   if (!traits.hasAnyControls) {
     return null;
   }
-  const { label: triggerLabel } = buildTraitsTriggerDisplay(
-    {
-      descriptors: traits.descriptors,
-      primarySelectDescriptorId: traits.primarySelectDescriptor?.id ?? null,
-      ultrathinkPromptControlled: traits.ultrathinkPromptControlled,
-      modelSelection:
-        props.instanceId && props.model
-          ? { instanceId: props.instanceId, model: props.model, options: props.modelOptions ?? [] }
-          : null,
-      reportedModelSelection: props.reportedModelSelection,
-    },
+  const displayInput = {
+    primarySelectDescriptorId: traits.primarySelectDescriptor?.id ?? null,
+    ultrathinkPromptControlled: traits.ultrathinkPromptControlled,
+    modelSelection:
+      props.instanceId && props.model
+        ? { instanceId: props.instanceId, model: props.model, options: props.modelOptions ?? [] }
+        : null,
+    reportedModelSelection: props.reportedModelSelection,
+  };
+  const { label: triggerLabel, speedIcon } = buildTraitsTriggerDisplay(
+    { ...displayInput, descriptors: traits.descriptors },
     resolve,
+  );
+  const reasoning =
+    effortDisplay === "bars" ? (traits.descriptors.find(isReasoningSelect) ?? null) : null;
+  const resolvedGlyph = reasoning
+    ? resolveEffortGlyph(
+        reasoning,
+        traits.ultrathinkPromptControlled && reasoning.id === traits.primarySelectDescriptor?.id
+          ? "ultrathink"
+          : getDescriptorStringValue(
+              reasoning,
+              displayInput.modelSelection,
+              displayInput.reportedModelSelection,
+            ),
+      )
+    : null;
+  // Levels outside the bar scale, such as Max, keep their name.
+  const glyph = resolvedGlyph?.special === null ? resolvedGlyph : null;
+  // The bars stand for the level and for normal speed; everything else is still spelled out.
+  const visibleLabel = glyph
+    ? buildTraitsTriggerDisplay(
+        {
+          ...displayInput,
+          descriptors: traits.descriptors.filter(
+            (descriptor) =>
+              descriptor !== reasoning &&
+              (speedIcon !== null ||
+                (descriptor.id !== "fastMode" &&
+                  !(
+                    descriptor.id === "serviceTier" &&
+                    descriptor.type === "select" &&
+                    getDescriptorStringValue(descriptor) === "default"
+                  ))),
+          ),
+        },
+        resolve,
+      ).label
+    : triggerLabel;
+  const icon = glyph ? (
+    <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} />
+  ) : (
+    <ComposerControlIcon icon={GaugeIcon} size={size} />
   );
   const isCodexStyle = props.provider === "codex";
 
@@ -573,15 +618,17 @@ export const TraitsPicker = memo(function TraitsPicker({
           <span
             className={cn("flex min-w-0 w-full items-center", size === "xs" ? "gap-1" : "gap-1.5")}
           >
-            <ComposerControlIcon icon={GaugeIcon} size={size} />
-            <span data-composer-control-label className="min-w-0 truncate">
-              {triggerLabel}
-            </span>
+            {icon}
+            {visibleLabel ? (
+              <span data-composer-control-label className="min-w-0 truncate">
+                {visibleLabel}
+              </span>
+            ) : null}
           </span>
         ) : (
           <>
-            <ComposerControlIcon icon={GaugeIcon} size={size} />
-            <span data-composer-control-label>{triggerLabel}</span>
+            {icon}
+            {visibleLabel ? <span data-composer-control-label>{visibleLabel}</span> : null}
           </>
         )}
       </SharedTooltipTrigger>

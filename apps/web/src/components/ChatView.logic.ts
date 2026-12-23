@@ -1,3 +1,5 @@
+import { deriveThreadTitleSeed } from "@d4research/client-runtime/operations";
+import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
 import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
 import type { OrchestrationV2ThreadProjection as ThreadProjection } from "@d4research/contracts";
 import { toServerClock } from "@d4research/client-runtime/clock";
@@ -97,10 +99,11 @@ import { environmentThreadShells, environmentThreadDetails } from "../state/thre
 import { waitForAtomValue } from "../state/waitForAtomValue";
 import {
   filterTerminalContextsWithText,
-  terminalContextDisplayLabel,
+  terminalContextDisplayLabels,
   type TerminalContextDraft,
 } from "../lib/terminalContext";
 import {
+  formatInlineContextReference,
   removeInlineContextReference,
   stripInlineContextReferences,
 } from "@d4research/client-runtime/composer-editor/inline-context-references";
@@ -2109,19 +2112,21 @@ export function optimisticMessageAttachments(
   );
 }
 
-/** Fallback title sources for a message with no text of its own. */
-export function sendTitleFallbackLabels(
-  snapshot: Pick<
-    ComposerSendSnapshot,
-    "terminalContexts" | "reviewComments" | "previewAnnotations"
-  >,
+export function deriveComposerSendTitle(
+  snapshot: ComposerSendSnapshot,
   resolve: MessageResolver = mSource,
 ) {
-  const terminalContext = snapshot.terminalContexts[0];
+  const terminalLabels = terminalContextDisplayLabels(snapshot.terminalContexts, resolve);
+  const text = replaceComposerContextReferences(snapshot.messageText, (reference) => {
+    const label = terminalLabels.get(reference.contextId);
+    return reference.kind === "terminal" && label !== undefined
+      ? formatInlineContextReference({ ...reference, label })
+      : reference.source;
+  });
   const reviewComment = snapshot.reviewComments[0];
   const previewAnnotation = snapshot.previewAnnotations[0];
-  return [
-    terminalContext ? terminalContextDisplayLabel(terminalContext, resolve) : undefined,
+  const fallbackLabels = [
+    terminalLabels.values().next().value,
     reviewComment
       ? resolve(
           msg({
@@ -2131,6 +2136,10 @@ export function sendTitleFallbackLabels(
       : undefined,
     previewAnnotation ? previewAnnotationContextLabel(previewAnnotation, resolve) : undefined,
   ];
+  return deriveThreadTitleSeed(
+    { text, attachments: snapshot.attachments, fallbackLabels },
+    resolve,
+  );
 }
 
 /**

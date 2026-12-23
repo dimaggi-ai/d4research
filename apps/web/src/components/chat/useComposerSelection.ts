@@ -60,6 +60,9 @@ interface ComposerSelectionInput {
     SetStateAction<Record<string, boolean>>
   >;
   readonly scheduleComposerFocus: () => void;
+  /** A pick that hands the thread to another session stays in the draft until a message is sent. */
+  readonly pickNeedsHandoff?: (selection: ModelSelection) => boolean;
+  readonly onModelPicked?: (selection: ModelSelection) => void;
 }
 
 /**
@@ -85,6 +88,8 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     setPendingServerThreadEnvModeEntry,
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus,
+    pickNeedsHandoff,
+    onModelPicked,
   } = input;
   const messages = useMessages();
   const navigate = useNavigate();
@@ -199,7 +204,9 @@ export function useComposerSelection(input: ComposerSelectionInput) {
         shownSelection.model === resolvedModel)
     ) {
       // Re-picking the shown model keeps its options and saves it again if that save failed.
-      if (resolvedModel && !isLocalDraftThread) applyThreadModelPick(composerDraftTarget);
+      if (resolvedModel && !isLocalDraftThread && !pickNeedsHandoff?.(shownSelection)) {
+        applyThreadModelPick(composerDraftTarget);
+      }
       if (options?.focusComposer !== false) scheduleComposerFocus();
       return;
     }
@@ -249,7 +256,10 @@ export function useComposerSelection(input: ComposerSelectionInput) {
       replaceOptions: true,
     });
     setStickyComposerModelSelection(nextModelSelection);
-    if (!isLocalDraftThread) applyThreadModelPick(composerDraftTarget);
+    onModelPicked?.(nextModelSelection);
+    if (!isLocalDraftThread && !pickNeedsHandoff?.(nextModelSelection)) {
+      applyThreadModelPick(composerDraftTarget);
+    }
     if (options?.focusComposer !== false) scheduleComposerFocus();
   };
   const onProviderModelSelectStable = useStableCallback(onProviderModelSelect);

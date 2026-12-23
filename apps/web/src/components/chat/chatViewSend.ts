@@ -3,17 +3,24 @@ import {
   type ComposerContextRecord,
   type EnvironmentId,
   type ModelSelection,
+  type OrchestrationMessageContext,
+  type ProviderInteractionMode,
   type ScopedThreadRef,
   type ThreadId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ResponseContextRecord,
 } from "@d4research/contracts";
+import {
+  wasBootstrapThreadDeleted,
+  wasBootstrapThreadNotCreated,
+} from "@d4research/client-runtime/errors";
 import { Atom } from "effect/reactivity";
-import { getMessages, msg, plural, part } from "gt-react";
+import { type M, getMessages, msg, plural, part } from "gt-react";
 import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
+import { readLocalApi } from "../../localApi";
 import {
   getUploadedAttachments,
   readAttachmentUpload,
@@ -21,8 +28,8 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import { type ChatMessage } from "../../types";
-import { randomUUID } from "~/lib/utils";
-import { toastManager } from "../ui/toast";
+import { newThreadId, randomUUID } from "~/lib/utils";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
@@ -31,12 +38,27 @@ import {
   useComposerDraftStore,
   DraftId,
 } from "../../composerDraftStore";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@d4research/shared/composerContextReferences";
+import { serializeLegacyContextMessage } from "@d4research/shared/composerContextLegacySend";
+import { createModelSelection } from "@d4research/shared/model";
+import type { ProviderInstanceEntry } from "../../providerInstances";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { environmentServerConfigsAtom } from "../../state/server";
+import {
+  environmentFileUploadLimit,
+  fileAttachmentCapabilityBlockReason,
+} from "./composerAttachmentFiles";
+import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
 import {
   cloneComposerImageForRetry,
   type ComposerSendSnapshot,
+  formatOutgoingPrompt,
+  getAntigravitySendBlockReason,
   readFileAsDataUrl,
   prepareRevertedMessageAttachments,
+  resolveComposerInteractionMode,
   waitForRevertedMessage,
+  withMessageContext,
 } from "../ChatView.logic";
 import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
@@ -84,6 +106,96 @@ export function draftSendState(routeKey: string) {
     draftSendStateByRouteKey.set(routeKey, state);
   }
   return state;
+}
+
+/**
+ * Starts one thread of a multiple-model send. A request that may have
+ * reached the server before failing is remembered by `retryKey`, so sending
+ * again cannot silently create a duplicate thread; its failure toast offers
+ * to open that thread or to allow the retry.
+ */
+export async function startFanoutThread(input: {
+  readonly retryKey: string;
+  readonly model: string;
+  readonly uncertainSubmissions: Map<string, ThreadId>;
+  readonly start: (threadId: ThreadId) => Promise<AtomCommandResult<unknown, unknown>>;
+  readonly openThread: (threadId: ThreadId) => void;
+}): Promise<boolean> {
+  const m = await getMessages();
+  const { retryKey, uncertainSubmissions } = input;
+  const uncertainThreadId = uncertainSubmissions.get(retryKey);
+  const targetThreadId = uncertainThreadId ?? newThreadId();
+  let requestMayHaveStarted = false;
+  try {
+    if (uncertainThreadId) {
+      throw new Error(
+        m(
+          msg(
+            "The previous request may have started. Open its thread to check before sending again.",
+          ),
+        ),
+      );
+    }
+    requestMayHaveStarted = true;
+    const result = await input.start(targetThreadId);
+    if (result._tag === "Failure") {
+      const error = squashAtomCommandFailure(result);
+      if (wasBootstrapThreadDeleted(error) || wasBootstrapThreadNotCreated(error)) {
+        requestMayHaveStarted = false;
+      }
+      throw error;
+    }
+    return true;
+  } catch (error) {
+    if (requestMayHaveStarted && !uncertainSubmissions.has(retryKey)) {
+      uncertainSubmissions.set(retryKey, targetThreadId);
+    }
+    const retainedThreadId = uncertainSubmissions.get(retryKey);
+    const failureToastId = toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: m(msg`Could not start ${{ model: input.model }}`),
+        description: error instanceof Error ? error.message : m(msg("Failed to send message.")),
+        ...(retainedThreadId
+          ? {
+              timeout: 0,
+              data: {
+                secondaryActionProps: {
+                  children: m(msg("Allow retry")),
+                  onClick: () => {
+                    void readLocalApi()
+                      ?.dialogs.confirm(
+                        m(
+                          msg(
+                            "The previous request may already be running. Check its thread first. Allow another send that could create a duplicate thread?",
+                          ),
+                        ),
+                      )
+                      .then(
+                        (confirmed) => {
+                          if (
+                            confirmed &&
+                            uncertainSubmissions.get(retryKey) === retainedThreadId
+                          ) {
+                            uncertainSubmissions.delete(retryKey);
+                            toastManager.close(failureToastId);
+                          }
+                        },
+                        () => undefined,
+                      );
+                  },
+                },
+              },
+              actionProps: {
+                children: m(msg("Open thread")),
+                onClick: () => input.openThread(retainedThreadId),
+              },
+            }
+          : {}),
+      }),
+    );
+    return false;
+  }
 }
 
 /**
@@ -356,6 +468,111 @@ export function restoreComposerDraft(
     ),
   );
   return images;
+}
+
+export interface MultipleModelTarget {
+  readonly selection: ModelSelection;
+  readonly text: string;
+  readonly interactionMode: ProviderInteractionMode;
+}
+
+/**
+ * The thread each selected model starts for a multiple-model send, in
+ * selection order, or why that model cannot take the message.
+ */
+export function resolveMultipleModelTargets(
+  input: {
+    readonly selections: ReadonlyArray<ModelSelection>;
+    readonly providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry>;
+    readonly messageText: string;
+    readonly planModeEnabled: boolean;
+    readonly interactionMode: ProviderInteractionMode;
+  },
+  m: M,
+): Array<MultipleModelTarget | { readonly error: string }> {
+  const { messageText, planModeEnabled } = input;
+  return input.selections.map((selection) => {
+    const provider = input.providerInstanceEntries.find(
+      (entry) => entry.instanceId === selection.instanceId,
+    );
+    if (!provider?.enabled || !provider.isAvailable || provider.status !== "ready") {
+      return { error: m(msg`Provider for ${{ model: selection.model }} is unavailable.`) };
+    }
+    const providerBlockReason = getAntigravitySendBlockReason(
+      provider.snapshot,
+      selection.model,
+      m,
+    );
+    if (providerBlockReason) return { error: providerBlockReason };
+    const providerState = getComposerProviderState({
+      provider: provider.driverKind,
+      model: selection.model,
+      models: provider.models,
+      modelOptions: selection.options,
+      promptInjectionState: getComposerPromptInjectionState(messageText),
+      planModeEnabled,
+    });
+    return {
+      selection: createModelSelection(
+        selection.instanceId,
+        selection.model,
+        providerState.modelOptionsForDispatch,
+      ),
+      text: formatOutgoingPrompt({
+        provider: provider.driverKind,
+        model: selection.model,
+        models: provider.models,
+        effort: providerState.promptEffort,
+        text: messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      }),
+      interactionMode: resolveComposerInteractionMode({
+        planModeEnabled,
+        provider: provider.snapshot,
+        interactionMode: input.interactionMode,
+      }).interactionMode,
+    };
+  });
+}
+
+/** What the environment's server takes now; a reconnect during a send can change it. */
+export function liveAttachmentCapabilities(
+  environmentId: EnvironmentId,
+  files: ReadonlyArray<ComposerFileAttachment>,
+  m: M,
+) {
+  const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId) ?? null;
+  const supportsAttachmentUploads = config?.environment.capabilities.attachmentUploads === true;
+  return {
+    supportsAttachmentUploads,
+    fileBlockReason: fileAttachmentCapabilityBlockReason(
+      {
+        files,
+        environmentId,
+        attachmentUploadsCapabilityKnown: config !== null,
+        supportsAttachmentUploads,
+        ...environmentFileUploadLimit(config, readPreparedConnection(environmentId)),
+      },
+      m,
+    ),
+  };
+}
+
+/**
+ * The text and context a turn carries, for the server as it is now. Servers from before inline
+ * context drop the records and forward the links as literal text, so theirs goes in the text.
+ */
+export function turnMessageBody(input: {
+  readonly environmentId: EnvironmentId;
+  readonly text: string;
+  readonly context: OrchestrationMessageContext | undefined;
+}): ReturnType<typeof withMessageContext> {
+  const { text, context } = input;
+  const supportsInlineMessageContext =
+    appAtomRegistry.get(environmentServerConfigsAtom).get(input.environmentId)?.environment
+      .capabilities.inlineMessageContext === true;
+  return context === undefined || supportsInlineMessageContext
+    ? withMessageContext({ text, context })
+    : { text: serializeLegacyContextMessage({ text, records: context.records }) };
 }
 
 /**

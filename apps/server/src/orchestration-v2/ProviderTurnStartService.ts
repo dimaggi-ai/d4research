@@ -151,7 +151,7 @@ import { buildResumeNote } from "../mcp/toolkits/research/runArtifacts.ts";
 import { OrchestrationEventStore } from "../persistence/OrchestrationEventStore.ts";
 import { expandProviderDevMessage, expandProviderResearchMessage } from "./PipelineMessage.ts";
 import { tryRunInlineResearchTurn } from "./InlineResearchTurn.ts";
-import { withPersistedSkillsContext } from "./ConfiguredSkills.ts";
+import { withPersistedSkillsContext, withSkillReferences } from "./ConfiguredSkills.ts";
 import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { setActiveMcpTurn } from "../mcp/McpSessionRegistry.ts";
@@ -2157,7 +2157,21 @@ export const layer: Layer.Layer<
           (candidate) => candidate.runId === followUp.id && candidate.reason === "steering_restart",
         );
       // Pipeline expansion and persisted skills context replace the stored text for the provider.
-      const expandedMessage = { ...providerMessage, text: providerMessageText };
+      const expandedMessage = {
+        ...providerMessage,
+        text:
+          d4AgentContextText !== null || slashCommand
+            ? providerMessageText
+            : yield* withSkillReferences({
+                text: providerMessageText,
+                providerInstanceId: run.providerInstanceId,
+                cwd: session.providerSession.cwd,
+              }).pipe(
+                Effect.provideService(ProviderRegistry, providerRegistry),
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+                Effect.provideService(Path.Path, path),
+              ),
+      };
       const promptMessage = withMessageReferences(expandedMessage, session, opensThread);
       // Keep the item ID in the handoff so the next turn knows the retry delivered it.
       const historyWithPromptReference = (

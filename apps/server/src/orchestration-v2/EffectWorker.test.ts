@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CheckpointId,
@@ -29,6 +30,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -92,6 +94,7 @@ function makeExecutorLayer(input: {
         ).pipe(
           Layer.provide(ProviderTurnControlService.layer),
           Layer.provide(McpAppModelContext.layer.pipe(Layer.provide(layerDatabase))),
+          Layer.provide(Layer.merge(NodeServices.layer, ProviderRegistry.layerEmpty)),
           Layer.provide(baseRuntime),
         )
       : Layer.succeed(

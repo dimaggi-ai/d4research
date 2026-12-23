@@ -65,7 +65,7 @@ export const D4_FEATURE_SUITES: ReadonlyArray<D4FeatureSuite> = [
       "packages/client-runtime/src/providerSkills.test.ts",
       "packages/client-runtime/src/state/skills.test.ts",
       "apps/server/src/skillsInventory.test.ts",
-      "apps/server/src/skillExpansion.test.ts",
+      "apps/server/src/orchestration-v2/ConfiguredSkills.test.ts",
       "apps/server/src/mcp/toolkits/skills/skills.test.ts",
       "apps/server/src/provider/Drivers/ClaudeSkills.test.ts",
       "apps/server/src/provider/Drivers/ClaudeSkillDispatch.test.ts",

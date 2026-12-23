@@ -1,5 +1,7 @@
 import type { ServerSettings } from "@d4research/contracts/settings";
 import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { SKILL_MENTION_PATTERN } from "@d4research/shared/composerInlineTokens";
 import {
   appendEnabledSkillsContext,
   mergeEnabledSkillNames,
@@ -7,6 +9,7 @@ import {
 } from "@d4research/shared/enabledSkillsContext";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import { readSkillsInventory, type SkillsInventoryRoot } from "../skillsInventory.ts";
 
 /** Preserve the accepted skill snapshot when a provider-bound prompt is expanded. */
@@ -73,3 +76,44 @@ export const appendConfiguredSkillsToMessage = Effect.fn("appendConfiguredSkills
     }).pipe(Effect.catchCause(() => Effect.succeed(input.text)));
   },
 );
+
+/**
+ * The `$` menu lists every skill in the environment for every provider. A provider that does not
+ * list a mentioned skill itself gets the path of its instructions; the stored message stays as sent.
+ */
+export const withSkillReferences = Effect.fn("withSkillReferences")(function* (input: {
+  readonly text: string;
+  readonly providerInstanceId: ProviderInstanceId;
+  readonly cwd: string;
+  readonly homeDir?: string;
+}) {
+  const mentioned = new Set(
+    [...input.text.matchAll(SKILL_MENTION_PATTERN)].flatMap((match) => match[2] ?? []),
+  );
+  if (mentioned.size === 0) return input.text;
+  const providers = yield* (yield* ProviderRegistry).getProviders;
+  const own = providers.find((provider) => provider.instanceId === input.providerInstanceId);
+  for (const skill of own?.skills ?? []) mentioned.delete(skill.name);
+  if (mentioned.size === 0) return input.text;
+  const inventory = yield* readSkillsInventory({
+    cwd: input.cwd,
+    ...(input.homeDir === undefined ? {} : { homeDir: input.homeDir }),
+  });
+  const skills = inventory
+    .filter((entry) => entry.kind === "skill")
+    .sort((left, right) => priority[left.root] - priority[right.root]);
+  const references = [...mentioned].flatMap((name) => {
+    const skill = skills.find((entry) => entry.name === name);
+    return skill === undefined
+      ? []
+      : [
+          `- ${JSON.stringify(name)}${skill.description ? `: ${skill.description}` : ""}\n  Instructions: ${JSON.stringify(skill.path)}`,
+        ];
+  });
+  return references.length === 0
+    ? input.text
+    : [
+        `${input.text}\n\nThe user attached these skills to this message. Read each listed SKILL.md before acting and apply its instructions:`,
+        ...references,
+      ].join("\n");
+});

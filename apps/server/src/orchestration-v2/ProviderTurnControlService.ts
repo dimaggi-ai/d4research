@@ -14,13 +14,18 @@ import { withMessageSenderNote } from "@d4research/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
+import { withSkillReferences } from "./ConfiguredSkills.ts";
+import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
 import * as EventSink from "./EventSink.ts";
 import { isLaunchCompletion, withMessageReferences } from "./NotificationMailbox.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -108,8 +113,11 @@ export const layer: Layer.Layer<
   ProviderTurnControlServiceV2,
   never,
   | EventSink.EventSinkV2
+  | FileSystem.FileSystem
   | McpAppModelContext.McpAppModelContext
+  | Path.Path
   | ProjectionStore.ProjectionStoreV2
+  | ProviderRegistry
   | ProviderSessionManager.ProviderSessionManagerV2
 > = Layer.effect(
   ProviderTurnControlServiceV2,
@@ -118,6 +126,9 @@ export const layer: Layer.Layer<
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
+    const skillServices = yield* Effect.context<
+      FileSystem.FileSystem | Path.Path | ProviderRegistry
+    >();
 
     const load = Effect.fn("ProviderTurnControlService.load")(function* (input: {
       readonly threadId: ThreadId;
@@ -432,6 +443,14 @@ export const layer: Layer.Layer<
             });
           }
           const message = withMessageReferences(storedMessage, loaded.session.value, false);
+          const { providerSession } = loaded.session.value;
+          const messageText = isSlashCommandMessage(storedMessage)
+            ? message.text
+            : yield* withSkillReferences({
+                text: message.text,
+                providerInstanceId: providerSession.providerInstanceId,
+                cwd: providerSession.cwd,
+              }).pipe(Effect.provideContext(skillServices));
           const appContext = yield* McpAppModelContext.forProvider(
             mcpAppModelContext,
             input.threadId,
@@ -452,7 +471,7 @@ export const layer: Layer.Layer<
                 text: withMessageSenderNote(
                   message,
                   projectComposerContextForProvider({
-                    text: message.text,
+                    text: messageText,
                     records: message.context?.records ?? [],
                   }),
                 ),

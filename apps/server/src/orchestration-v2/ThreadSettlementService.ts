@@ -57,6 +57,7 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
+import * as ThreadManagementService from "./ThreadManagementService.ts";
 
 type SettlementPullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt">;
 
@@ -866,8 +867,11 @@ export const make = Effect.gen(function* () {
         }),
       ),
     );
+  // A working run keeps its thread open, and its own end asks for a sweep.
+  const workingRuns = new Map<ThreadId, RunId>();
   const enqueueThread = (threadId: ThreadId) =>
     Effect.suspend(() => {
+      if (workingRuns.has(threadId)) return Effect.void;
       const state = threadSweepStates.get(threadId);
       if (state === "running") threadSweepStates.set(threadId, "rerun");
       if (state !== undefined) return Effect.void;
@@ -1162,7 +1166,13 @@ export const make = Effect.gen(function* () {
         return event.payload.status !== "starting" && event.payload.status !== "running"
           ? enqueueThread(event.threadId)
           : Effect.void;
+      case "run.created":
       case "run.updated":
+        if (ThreadManagementService.isActiveRun(event.payload)) {
+          workingRuns.set(event.threadId, event.payload.id);
+        } else if (workingRuns.get(event.threadId) === event.payload.id) {
+          workingRuns.delete(event.threadId);
+        }
         if (event.payload.status === "completed") {
           completedRunIds.set(event.threadId, event.payload.id);
         }

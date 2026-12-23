@@ -2,7 +2,7 @@
 // Turns "T3 Code" in the visible copy into "d4research" and moves each translation to its new key:
 // catalogs key a message by a hash of its English text. User guides also get the d4research
 // command, and triage gets our repository, so its agents read our source and file issues with us.
-// Server and provider text stays: agents read it, and some of it is matched later.
+// Other server and provider text stays: agents read it, and some of it is matched later.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -14,6 +14,27 @@ const SOURCES = [
   "apps/desktop/gnome-extension",
   "packages/client-runtime/src",
   "packages/shared/src",
+];
+// Server messages that people read in the app.
+const MESSAGES = [
+  "apps/server/src/auth/McpOAuth.ts",
+  "apps/server/src/cloud/selfUpdate.ts",
+  "apps/server/src/desktopUpdate/DesktopAppUpdate.ts",
+  "apps/server/src/mcp/McpSignInNotices.ts",
+  "apps/server/src/mcpApps/McpSignIn.ts",
+  "apps/server/src/orchestration-v2/Orchestrator.ts",
+  "apps/server/src/orchestration-v2/ProviderTurnStartService.ts",
+  "apps/server/src/orchestration-v2/UserFacingErrors.ts",
+  "apps/server/src/peer/handoff/ThreadHandoff.ts",
+  "apps/server/src/provider/AntigravityInstallation.ts",
+  "apps/server/src/provider/CodexAuthCallbackPage.ts",
+  "apps/server/src/provider/providerCompatibility.ts",
+  "apps/server/src/provider/providerMaintenanceRunner.ts",
+  "apps/server/src/provider/*Provider.ts",
+  "packages/provider-core/src/server/compatibility.ts",
+  "packages/provider-*/src/server/driver.ts",
+  "packages/provider-*/src/server/status.ts",
+  "packages/provider-*/src/server/usageLimits.ts",
 ];
 const GUIDES = "docs/user";
 const TRIAGE = [
@@ -27,8 +48,8 @@ const TRIAGE = [
 const CATALOGS = "src/i18n/translations";
 
 const COMMENT = /^\s*(\/\/|\*|\/\*|\{\/\*)/;
-// Folder names of earlier releases, kept so existing installs migrate.
-const LEGACY_NAME = /legacy: "T3 Code|const V1_PROFILE_NAMES =/;
+// Folder names of earlier releases, kept so existing installs migrate, and the name Codex knows us by.
+const LEGACY_NAME = /legacy: "T3 Code|const V1_PROFILE_NAMES =|const CODEX_CLIENT_NAME =/;
 
 // Guide lines that are about the upstream product itself.
 const UPSTREAM_NAME =
@@ -119,7 +140,7 @@ function main() {
       return true;
     }).length;
   const renamed = renameIn(
-    list(...SOURCES).filter(
+    list(...SOURCES, ...MESSAGES).filter(
       (file) => /\.(tsx?|jsx?|html)$/.test(file) && !/\.(test|spec)\./.test(file),
     ),
     brandSource,

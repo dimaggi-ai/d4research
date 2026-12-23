@@ -102,7 +102,7 @@ export const buildInitialJunieProviderSnapshot = Effect.fn("buildInitialJuniePro
             version: null,
             status: "warning",
             auth: { status: "unknown" },
-            message: "Junie is disabled in T3 Code settings.",
+            message: "Junie is disabled in d4research settings.",
           },
     });
   },

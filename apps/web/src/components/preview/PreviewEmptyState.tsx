@@ -75,6 +75,7 @@ export function PreviewEmptyState({
               {recents.map((entry) => (
                 <PreviewRecentUrlCard
                   key={entry.url}
+                  threadRef={threadRef}
                   entry={entry}
                   onOpen={() => onOpenUrl(entry.url)}
                   onRemove={() => onRemoveRecent(entry.url)}

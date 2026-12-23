@@ -1,19 +1,21 @@
 import { useGT } from "gt-react";
+import type { ScopedThreadRef } from "@d4research/contracts";
 import { X } from "lucide-react";
 
 import { isValidHistoryTimestamp, type BrowserHistoryEntry } from "~/browserHistoryStore";
 import { RelativeTime } from "~/components/RelativeTime";
 import { textDirection } from "~/textDirection";
 
-import { BrowserMockup } from "./BrowserMockup";
+import { PreviewFaviconIcon } from "./PreviewFaviconIcon";
 
 interface Props {
+  threadRef: ScopedThreadRef;
   entry: BrowserHistoryEntry;
   onOpen: () => void;
   onRemove: () => void;
 }
 
-export function PreviewRecentUrlCard({ entry, onOpen, onRemove }: Props) {
+export function PreviewRecentUrlCard({ threadRef, entry, onOpen, onRemove }: Props) {
   const gt = useGT();
   const parsed = new URL(entry.url);
   const path = parsed.pathname === "/" ? "" : parsed.pathname;
@@ -28,7 +30,7 @@ export function PreviewRecentUrlCard({ entry, onOpen, onRemove }: Props) {
         onClick={onOpen}
         className="flex w-full items-center gap-3 px-3 py-3 pr-10 text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <BrowserMockup className="size-7 shrink-0" />
+        <PreviewFaviconIcon threadRef={threadRef} url={entry.url} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span
             className="truncate text-sm font-medium text-foreground"

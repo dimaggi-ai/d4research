@@ -20,7 +20,7 @@ import {
 import { useState } from "react";
 import { Pressable } from "react-native";
 
-import { useScaledTextRole } from "../../features/settings/appearance/useScaledTextRole";
+import { useScaledTextRole } from "./useScaledTextRole";
 import { SymbolView } from "./AppSymbol";
 import { Button } from "./Button";
 import { MenuPopupItems } from "./MenuPopup.android";

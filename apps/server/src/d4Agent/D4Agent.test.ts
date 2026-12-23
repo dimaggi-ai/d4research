@@ -6788,14 +6788,19 @@ const forgottenLines = (f: Effect.Success<ReturnType<typeof fixture>>) =>
     ),
   );
 
-const stoppedFixture = (next: "continue" | "user", continuations = 0, worked = false) =>
+const stoppedFixture = (
+  next: "continue" | "user",
+  continuations = 0,
+  worked = false,
+  probability = 0.9,
+) =>
   Effect.gen(function* () {
     // Ten minutes before the fixture's clock.
     const f = yield* forgottenFixture("2026-10-26T13:50:00.000Z");
     yield* Ref.set(f.decisionAnswer, {
       type: "choice",
       choice: next,
-      probabilities: { [next]: 0.9 },
+      probabilities: { [next]: probability },
       confidence: 0.9,
     });
     yield* Ref.update(
@@ -6830,7 +6835,7 @@ it.effect("Act sends a thread that stopped with work left back to it, once per r
     assert.isEmpty(rest);
     assert.equal(message?.threadId, targetId);
     assert.equal(message?.commandId, "command:nia-continue:run-1");
-    const working = yield* stoppedFixture("continue", 9, true);
+    const working = yield* stoppedFixture("continue", 2, true);
     yield* working.service.tick;
     assert.equal((yield* Ref.get(working.messageDispatches)).length, 1);
     assert.equal(message?.createdBy, "agent");
@@ -6858,10 +6863,11 @@ it.effect("a stopped thread stays stopped when the user is there, or going on is
     const askMode = yield* stoppedFixture("continue");
     const { d4Agent } = yield* askMode.settings.getSettings;
     yield* askMode.settings.updateSettings({ d4Agent: { ...d4Agent, permissionMode: "ask" } });
-    // Its last automatic turn did no work, or it has had ten without the user.
+    // Its last automatic turn did no work, it has had three without the user, or the verdict is weak.
     const fruitless = yield* stoppedFixture("continue", 1);
-    const endless = yield* stoppedFixture("continue", 10, true);
-    for (const f of [visited, askMode, fruitless, endless]) {
+    const endless = yield* stoppedFixture("continue", 3, true);
+    const unsure = yield* stoppedFixture("continue", 0, true, 0.65);
+    for (const f of [visited, askMode, fruitless, endless, unsure]) {
       yield* f.service.tick;
       assert.isEmpty(yield* Ref.get(f.messageDispatches));
     }

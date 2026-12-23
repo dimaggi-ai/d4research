@@ -3148,6 +3148,8 @@ export const WsSubscribeServerConfigRpc = Rpc.make(WS_METHODS.subscribeServerCon
      * pointing at them by `optionProfileId`. A snapshot that uses it arrives as `compactSnapshot`.
      */
     modelCapabilityProfiles: Schema.optional(Schema.Boolean),
+    /** Send a skill list that several providers share once, in `providerSkillLists`. */
+    providerSkillLists: Schema.optional(Schema.Boolean),
     /** Send late open/endpoint discovery as `discoveryUpdated`; older clients reject the event type. */
     discoveryDeltas: Schema.optional(Schema.Boolean),
     /** Send checkedAt-only provider and usage-limit polls as `checkStampsUpdated`; older clients reject the event type. */

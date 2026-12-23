@@ -12,8 +12,10 @@ import {
   applyServerProviderDeltas,
   applyUsageLimitSourceCheckStamps,
   compactProviderModelCapabilities,
+  compactProviderSkillLists,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
+  expandProviderSkillLists,
   expandSnapshotUnchangedConfig,
   resolveEnvironmentMachineKind,
   type ServerConfig,
@@ -451,6 +453,18 @@ describe("model capability profiles", () => {
     // Nothing repeated leaves the list as an older client reads it.
     const single = providers.slice(0, 1);
     expect(compactProviderModelCapabilities(single)).toEqual({ providers: single });
+  });
+
+  it("send a skill list that several providers hold once and expand to the same providers", () => {
+    const shared = [{ name: "review", path: "/skills/review/SKILL.md", enabled: true }];
+    const own = [{ name: "deploy", path: "/skills/deploy/SKILL.md", enabled: true }];
+    const holders = [shared, own, shared, []].map((skills) => ({ ...providers[0]!, skills }));
+    const compact = compactProviderSkillLists(holders);
+    expect(compact.providerSkillLists).toEqual({ s0: shared });
+    expect(compact.providers.map((provider) => provider.skills)).toEqual([[], own, [], []]);
+    expect(expandProviderSkillLists(compact.providers, compact.providerSkillLists)).toEqual(
+      holders,
+    );
   });
 
   it("expand a delta that carries only some providers' models", () => {

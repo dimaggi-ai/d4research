@@ -37,6 +37,7 @@ export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
   providerCatalogDigests: true,
   providerStatusDeltas: true,
   modelCapabilityProfiles: true,
+  providerSkillLists: true,
 } satisfies ServerConfigSubscriptionOptions;
 
 const layerProvidedConnectionPlatform = ConnectionPlatform.layer.pipe(Layer.provide(Runtime.layer));

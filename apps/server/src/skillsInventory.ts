@@ -90,22 +90,47 @@ export function mergePortableSkillsIntoProviders(
   providers: ReadonlyArray<ServerProvider>,
   inventory: ReadonlyArray<SkillsInventoryEntry>,
 ): ReadonlyArray<ServerProvider> {
-  const portable = inventory
-    .filter((entry) => entry.kind === "skill" && entry.scope === "user")
-    .map((entry): ServerProviderSkill => ({
-      name: entry.name,
-      path: entry.path,
-      enabled: true,
-      scope: entry.scope,
-      ...(entry.description ? { description: entry.description } : {}),
-    }));
+  let merged = mergedSkillLists.get(inventory);
+  if (merged === undefined) {
+    const portable = inventory
+      .filter((entry) => entry.kind === "skill" && entry.scope === "user")
+      .map((entry): ServerProviderSkill => ({
+        name: entry.name,
+        path: entry.path,
+        enabled: true,
+        scope: entry.scope,
+        ...(entry.description ? { description: entry.description } : {}),
+      }));
+    merged = { portable: withPortableSkills([], portable), byNativeSkills: new WeakMap() };
+    mergedSkillLists.set(inventory, merged);
+  }
+  const { portable, byNativeSkills } = merged;
   return providers.map((provider) => {
-    const byName = new Map(provider.skills.map((skill) => [skill.name, skill]));
-    for (const skill of portable) {
-      if (!byName.has(skill.name)) byName.set(skill.name, skill);
+    if (provider.skills.length === 0) return { ...provider, skills: portable };
+    let skills = byNativeSkills.get(provider.skills);
+    if (skills === undefined) {
+      skills = withPortableSkills(provider.skills, portable);
+      byNativeSkills.set(provider.skills, skills);
     }
-    return { ...provider, skills: [...byName.values()] };
+    return { ...provider, skills };
   });
+}
+
+type SkillList = ReadonlyArray<ServerProviderSkill>;
+
+// The same input gives the same list object, which lets change checks, catalog digests, and
+// shared lists on the wire skip comparing hundreds of skills for every provider update.
+const mergedSkillLists = new WeakMap<
+  ReadonlyArray<SkillsInventoryEntry>,
+  { readonly portable: SkillList; readonly byNativeSkills: WeakMap<SkillList, SkillList> }
+>();
+
+function withPortableSkills(native: SkillList, portable: SkillList): SkillList {
+  const byName = new Map(native.map((skill) => [skill.name, skill]));
+  for (const skill of portable) {
+    if (!byName.has(skill.name)) byName.set(skill.name, skill);
+  }
+  return [...byName.values()];
 }
 
 const FIRST_HEADING_PATTERN = /^#{1,6}\s+(.+?)\s*$/m;

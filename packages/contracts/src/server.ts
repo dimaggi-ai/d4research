@@ -406,6 +406,8 @@ export const ServerProvider = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   skills: Schema.Array(ServerProviderSkill).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  /** Sent in place of `skills` to clients that ask for `providerSkillLists`. */
+  skillListId: Schema.optionalKey(Schema.String),
   workspaceSnapshots: Schema.optionalKey(Schema.Array(ServerProviderWorkspaceSnapshot)),
   /**
    * Set when the server rescanned a workspace after a session start and its skills or commands
@@ -625,6 +627,50 @@ export function expandProviderModelCapabilities<T extends ProviderWithModelCatal
     };
   });
   return anyProviderChanged ? expanded : providers;
+}
+
+/** Skill lists several providers share, by the `skillListId` those providers carry. */
+export const ProviderSkillLists = Schema.Record(Schema.String, Schema.Array(ServerProviderSkill));
+export type ProviderSkillLists = typeof ProviderSkillLists.Type;
+
+type ProviderWithSkills = {
+  readonly skills?: ReadonlyArray<ServerProviderSkill> | undefined;
+  readonly skillListId?: string | undefined;
+};
+
+/** Moves each skill list that several providers hold into one shared table. */
+export function compactProviderSkillLists<T extends ProviderWithSkills>(
+  providers: ReadonlyArray<T>,
+): { readonly providers: ReadonlyArray<T>; readonly providerSkillLists?: ProviderSkillLists } {
+  const holders = new Map<ReadonlyArray<ServerProviderSkill>, number>();
+  for (const { skills } of providers) {
+    if (skills !== undefined && skills.length > 0) {
+      holders.set(skills, (holders.get(skills) ?? 0) + 1);
+    }
+  }
+  const ids = new Map<ReadonlyArray<ServerProviderSkill>, string>();
+  for (const [skills, count] of holders) if (count > 1) ids.set(skills, `s${ids.size}`);
+  if (ids.size === 0) return { providers };
+  return {
+    providers: providers.map((provider) => {
+      const skillListId = provider.skills === undefined ? undefined : ids.get(provider.skills);
+      return skillListId === undefined ? provider : { ...provider, skills: [], skillListId };
+    }),
+    providerSkillLists: Object.fromEntries(Array.from(ids, ([skills, id]) => [id, skills])),
+  };
+}
+
+/** Restores the `skills` that `compactProviderSkillLists` moved out. */
+export function expandProviderSkillLists<T extends ProviderWithSkills>(
+  providers: ReadonlyArray<T>,
+  lists: ProviderSkillLists | undefined,
+): ReadonlyArray<T> {
+  if (lists === undefined) return providers;
+  return providers.map((provider) => {
+    const { skillListId, ...rest } = provider;
+    if (skillListId === undefined || !Object.hasOwn(lists, skillListId)) return provider;
+    return { ...rest, skills: lists[skillListId] } as T;
+  });
 }
 
 export const ServerProviderCheckStamp = Schema.Struct({
@@ -1231,6 +1277,7 @@ export const CompactServerConfig = ServerConfig.mapFields((fields) => ({
   settings: Schema.optionalKey(fields.settings),
   sparseSettings: Schema.optionalKey(SparseServerSettings),
   modelCapabilityProfiles: Schema.optionalKey(ModelCapabilityProfiles),
+  providerSkillLists: Schema.optionalKey(ProviderSkillLists),
   keybindingsOverridesOnly: Schema.optionalKey(Schema.Literal(true)),
 })).check(
   Schema.makeFilter((config) =>
@@ -1246,6 +1293,7 @@ export function expandCompactServerConfig(config: CompactServerConfig): ServerCo
     settings,
     sparseSettings,
     modelCapabilityProfiles,
+    providerSkillLists,
     keybindingsOverridesOnly: _keybindingsOverridesOnly,
     providers,
     ...rest
@@ -1257,7 +1305,10 @@ export function expandCompactServerConfig(config: CompactServerConfig): ServerCo
   }
   return {
     ...rest,
-    providers: expandProviderModelCapabilities(providers, modelCapabilityProfiles),
+    providers: expandProviderSkillLists(
+      expandProviderModelCapabilities(providers, modelCapabilityProfiles),
+      providerSkillLists,
+    ),
     settings: resolvedSettings,
   };
 }
@@ -1322,6 +1373,7 @@ export type ServerConfigKeybindingsUpdatedPayload =
 export const ServerConfigProviderStatusesPayload = Schema.Struct({
   providers: ServerProviders,
   modelCapabilityProfiles: Schema.optionalKey(ModelCapabilityProfiles),
+  providerSkillLists: Schema.optionalKey(ProviderSkillLists),
 });
 export type ServerConfigProviderStatusesPayload = typeof ServerConfigProviderStatusesPayload.Type;
 
@@ -1329,6 +1381,7 @@ export const ServerConfigProviderStatusDeltasPayload = Schema.Struct({
   /** Every provider in order, as `serverProviderDeltas` from the list this client last received. */
   providers: ForwardCompatibleArray(ServerProviderDelta),
   modelCapabilityProfiles: Schema.optionalKey(ModelCapabilityProfiles),
+  providerSkillLists: Schema.optionalKey(ProviderSkillLists),
 });
 export type ServerConfigProviderStatusDeltasPayload =
   typeof ServerConfigProviderStatusDeltasPayload.Type;

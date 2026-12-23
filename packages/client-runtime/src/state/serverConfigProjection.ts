@@ -5,6 +5,7 @@ import {
   applyUsageLimitSourceCheckStamps,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
+  expandProviderSkillLists,
   worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
@@ -146,7 +147,7 @@ function withHeldProviderCatalogs(
   });
 }
 
-/** Expands compact snapshots, keybinding overrides, capability profiles, and settings patches. */
+/** Expands compact snapshots, keybinding overrides, shared lists, and settings patches. */
 export function expandServerConfigStreamEvent(
   event: ServerConfigStreamEvent,
   currentConfig?: Pick<ServerConfig, "settings">,
@@ -175,21 +176,31 @@ export function expandServerConfigStreamEvent(
           }
         : event;
     case "providerStatuses": {
-      const { providers, modelCapabilityProfiles: profiles } = event.payload;
-      return profiles === undefined
+      const { providers, modelCapabilityProfiles, providerSkillLists } = event.payload;
+      return modelCapabilityProfiles === undefined && providerSkillLists === undefined
         ? event
         : {
             ...event,
-            payload: { providers: expandProviderModelCapabilities(providers, profiles) },
+            payload: {
+              providers: expandProviderSkillLists(
+                expandProviderModelCapabilities(providers, modelCapabilityProfiles),
+                providerSkillLists,
+              ),
+            },
           };
     }
     case "providerStatusDeltas": {
-      const { providers, modelCapabilityProfiles: profiles } = event.payload;
-      return profiles === undefined
+      const { providers, modelCapabilityProfiles, providerSkillLists } = event.payload;
+      return modelCapabilityProfiles === undefined && providerSkillLists === undefined
         ? event
         : {
             ...event,
-            payload: { providers: expandProviderModelCapabilities(providers, profiles) },
+            payload: {
+              providers: expandProviderSkillLists(
+                expandProviderModelCapabilities(providers, modelCapabilityProfiles),
+                providerSkillLists,
+              ),
+            },
           };
     }
     case "settingsPatched": {

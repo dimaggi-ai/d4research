@@ -128,8 +128,10 @@ import {
   type ServerDirectEndpoint,
   type ServerLifecycleStreamEvent,
   type ServerProvider,
+  type ServerProviderDelta,
   type ServerSettings as ContractServerSettings,
   compactProviderModelCapabilities,
+  compactProviderSkillLists,
   diffServerSettingsWire,
   encodeSparseServerSettings,
   serverConfigSnapshotDigest,
@@ -803,13 +805,31 @@ const compactKeybindingsResult = <T extends { readonly keybindings: ResolvedKeyb
     : { ...result, keybindings: extracted, overridesOnly: true as const };
 };
 
-// Runs outermost after discovery and provider deltas so internal comparisons stay uncompacted.
-const withCompactServerConfigStream = (options: {
-  readonly keybindingsOverridesOnly: boolean;
+interface ProviderCompaction {
   readonly modelCapabilityProfiles: boolean;
-  readonly sparseSettings: boolean;
-  readonly initialSettings?: ContractServerSettings;
-}) =>
+  readonly providerSkillLists: boolean;
+}
+
+const compactProviders = <T extends ServerProvider | ServerProviderDelta>(
+  providers: ReadonlyArray<T>,
+  options: ProviderCompaction,
+) => {
+  const models = options.modelCapabilityProfiles
+    ? compactProviderModelCapabilities(providers)
+    : { providers };
+  return options.providerSkillLists
+    ? { ...models, ...compactProviderSkillLists(models.providers) }
+    : models;
+};
+
+// Runs outermost after discovery and provider deltas so internal comparisons stay uncompacted.
+const withCompactServerConfigStream = (
+  options: ProviderCompaction & {
+    readonly keybindingsOverridesOnly: boolean;
+    readonly sparseSettings: boolean;
+    readonly initialSettings?: ContractServerSettings;
+  },
+) =>
   Stream.mapAccum(
     (): ContractServerSettings | undefined => options.initialSettings,
     (
@@ -824,12 +844,10 @@ const withCompactServerConfigStream = (options: {
             : event.config.keybindings;
           const keybindingsCompacted =
             options.keybindingsOverridesOnly && extractedKeybindings !== event.config.keybindings;
-          const compactedProviders = options.modelCapabilityProfiles
-            ? compactProviderModelCapabilities(event.config.providers)
-            : { providers: event.config.providers };
+          const compactedProviders = compactProviders(event.config.providers, options);
           if (
             !keybindingsCompacted &&
-            compactedProviders.modelCapabilityProfiles === undefined &&
+            compactedProviders.providers === event.config.providers &&
             !options.sparseSettings
           ) {
             return [nextSettings, [event]];
@@ -839,13 +857,10 @@ const withCompactServerConfigStream = (options: {
             ...restConfig,
             keybindings: extractedKeybindings,
             ...(keybindingsCompacted ? { keybindingsOverridesOnly: true as const } : {}),
-            providers: compactedProviders.providers,
+            ...compactedProviders,
             ...(options.sparseSettings
               ? { sparseSettings: encodeSparseServerSettings(settings) }
               : { settings }),
-            ...(compactedProviders.modelCapabilityProfiles === undefined
-              ? {}
-              : { modelCapabilityProfiles: compactedProviders.modelCapabilityProfiles }),
           };
           return [nextSettings, [{ version: 1, type: "compactSnapshot", config: compactConfig }]];
         }
@@ -870,44 +885,28 @@ const withCompactServerConfigStream = (options: {
             ],
           ];
         }
-        case "providerStatuses": {
-          if (!options.modelCapabilityProfiles) return [lastSentSettings, [event]];
-          const compacted = compactProviderModelCapabilities(event.payload.providers);
+        case "providerStatuses":
           return [
             lastSentSettings,
             [
-              compacted.modelCapabilityProfiles === undefined
-                ? event
-                : {
-                    version: 1,
-                    type: "providerStatuses",
-                    payload: {
-                      providers: compacted.providers,
-                      modelCapabilityProfiles: compacted.modelCapabilityProfiles,
-                    },
-                  },
+              {
+                version: 1,
+                type: "providerStatuses",
+                payload: compactProviders(event.payload.providers, options),
+              },
             ],
           ];
-        }
-        case "providerStatusDeltas": {
-          if (!options.modelCapabilityProfiles) return [lastSentSettings, [event]];
-          const compacted = compactProviderModelCapabilities(event.payload.providers);
+        case "providerStatusDeltas":
           return [
             lastSentSettings,
             [
-              compacted.modelCapabilityProfiles === undefined
-                ? event
-                : {
-                    version: 1,
-                    type: "providerStatusDeltas",
-                    payload: {
-                      providers: compacted.providers,
-                      modelCapabilityProfiles: compacted.modelCapabilityProfiles,
-                    },
-                  },
+              {
+                version: 1,
+                type: "providerStatusDeltas",
+                payload: compactProviders(event.payload.providers, options),
+              },
             ],
           ];
-        }
         case "settingsUpdated": {
           const nextSettings = event.payload.settings;
           if (!options.sparseSettings || lastSentSettings === undefined) {
@@ -2656,6 +2655,7 @@ export const layerServerConfigWsRpc = (options: {
                 input.keybindingsOverridesOnly === true &&
                 input.keybindingsDefaultsDigest === KEYBINDINGS_DEFAULTS_DIGEST;
               const modelCapabilityProfiles = input.modelCapabilityProfiles === true;
+              const providerSkillLists = input.providerSkillLists === true;
               const sparseSettings =
                 input.sparseSettings === true &&
                 input.settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST;
@@ -2878,11 +2878,15 @@ export const layerServerConfigWsRpc = (options: {
                     )
                   : updates,
               );
-              return keybindingsOverridesOnly || modelCapabilityProfiles || sparseSettings
+              return keybindingsOverridesOnly ||
+                modelCapabilityProfiles ||
+                providerSkillLists ||
+                sparseSettings
                 ? events.pipe(
                     withCompactServerConfigStream({
                       keybindingsOverridesOnly,
                       modelCapabilityProfiles,
+                      providerSkillLists,
                       sparseSettings,
                       ...(knownConfigMatched ? { initialSettings: initialConfig.settings } : {}),
                     }),

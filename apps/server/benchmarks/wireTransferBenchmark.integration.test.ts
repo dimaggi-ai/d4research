@@ -205,6 +205,7 @@ const CLIENT_SERVER_CONFIG_OPT_INS = {
   providerCatalogDigests: true,
   providerStatusDeltas: true,
   modelCapabilityProfiles: true,
+  providerSkillLists: true,
   discoveryDeltas: true,
   checkStampDeltas: true,
   d4AgentIdentity: true,

@@ -6,12 +6,15 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentPropsWithoutRef,
   type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
 
 import { getCommandPaletteOpener } from "../commandPaletteStore";
+import { isElectron } from "../env";
+import { cn } from "../lib/utils";
 import { useNativeTitlebarHeight } from "../lib/windowControlsOverlay";
 import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../lib/workspaceFocus";
 import { useCloseAppModal } from "./sidebar/mainAppLocation";
@@ -154,6 +157,20 @@ export function AppRouteModal({
 function blurFocusedWithin(container: HTMLElement | null) {
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && container?.contains(focused)) focused.blur();
+}
+
+/** From `md` up this bar is the window's title bar, so it keeps clear of the native buttons. */
+export function AppRouteModalHeader({ className, ...props }: ComponentPropsWithoutRef<"header">) {
+  return (
+    <header
+      className={cn(
+        "flex min-h-12 shrink-0 items-center border-b ps-5 pe-2 md:wco:pr-(--workspace-native-controls-inset)",
+        isElectron && "drag-region",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function AppRouteModalClose() {

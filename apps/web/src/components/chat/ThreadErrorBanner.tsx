@@ -37,7 +37,7 @@ export function copyAdminRequest() {
   );
 }
 
-function getThreadErrorBannerMessage(error: string): string {
+export function getThreadErrorBannerMessage(error: string): string {
   let payload: unknown;
   try {
     payload = JSON.parse(error);

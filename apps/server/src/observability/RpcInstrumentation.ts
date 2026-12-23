@@ -14,7 +14,6 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 
 // Trace queries and dashboards depend on these labels, including deviations from method prefixes.
 const RPC_AGGREGATES = {
-  [WS_METHODS.serverGetAccountLimits]: "server",
   [WS_METHODS.serverGetUsageLimitHistory]: "server",
   [WS_METHODS.projectsWatchEntries]: "projects",
   [WS_METHODS.projectsWatchFile]: "projects",

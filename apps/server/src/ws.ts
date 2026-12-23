@@ -365,7 +365,6 @@ import { requestUrl } from "./requestUrl.ts";
 import * as Apns from "./notifications/Apns.ts";
 import * as ProjectMemory from "./project/ProjectMemory.ts";
 import { ResumableSessionDiscovery } from "./sessions/ResumableSessionDiscovery.ts";
-import * as AccountLimitsService from "./usage/AccountLimitsService.ts";
 import { UsageLimitHistory } from "./usage/UsageLimitHistory.ts";
 import * as ThreadWorkspaces from "./workspace/ThreadWorkspaces.ts";
 import { listThreadNotes, readThreadNote } from "./mcp/toolkits/research/notes.ts";
@@ -1428,7 +1427,6 @@ const FORK_WS_RPC_TAGS = [
   WS_METHODS.projectsSearchCode,
   WS_METHODS.projectsWatchEntries,
   WS_METHODS.projectsWatchFile,
-  WS_METHODS.serverGetAccountLimits,
   WS_METHODS.vcsFetch,
 ] as const;
 const FORK_WS_RPC_TAG_SET = new Set<string>(FORK_WS_RPC_TAGS);
@@ -3498,7 +3496,6 @@ const layerWsRpc = (
         const threadWorkspaces = yield* ThreadWorkspaces.ThreadWorkspaces;
         const memorySql = sql;
         const resumableSessions = yield* ResumableSessionDiscovery;
-        const accountLimits = yield* AccountLimitsService.AccountLimitsService;
         const usageLimitHistory = yield* UsageLimitHistory;
         const gitVcsDriver = yield* GitVcsDriver.GitVcsDriver;
         const peerFiles = yield* PeerFiles.PeerFiles;
@@ -3849,7 +3846,6 @@ const layerWsRpc = (
                   }),
               ),
             ),
-          [WS_METHODS.serverGetAccountLimits]: (_input) => accountLimits.readSummary(),
           [WS_METHODS.vcsFetch]: (input) =>
             gitWorkflow
               .fetchCurrentBranch(input.cwd, ...(input.scope ? [{ scope: input.scope }] : []))

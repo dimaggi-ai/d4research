@@ -279,7 +279,6 @@ import * as AlmanacService from "./almanac/AlmanacService.ts";
 import * as SharedEnvironments from "./connections/SharedEnvironments.ts";
 import * as SharedEnvironmentHttp from "./connections/SharedEnvironmentHttp.ts";
 import * as ResumableSessionDiscovery from "./sessions/ResumableSessionDiscovery.ts";
-import * as AccountLimitsService from "./usage/AccountLimitsService.ts";
 import * as UsageLimitHistory from "./usage/UsageLimitHistory.ts";
 import * as UsageLimitHistoryCollector from "./usage/UsageLimitHistoryCollector.ts";
 import * as ActiveProviderLimitPolling from "./usage/ActiveProviderLimitPolling.ts";
@@ -886,7 +885,6 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provideMerge(Peers.layer.pipe(Layer.provideMerge(PeerFiles.layer))),
     Layer.provideMerge(ThreadWorkspaces.layer),
     Layer.provideMerge(ResumableSessionDiscovery.layer),
-    Layer.provideMerge(AccountLimitsService.layer),
     Layer.provideMerge(UsageLimitHistory.layer),
   )
   .pipe(

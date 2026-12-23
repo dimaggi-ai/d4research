@@ -46,7 +46,7 @@ import {
   useSidebarMobile,
 } from "../ui/sidebar";
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
-import { AccountLimitsHoverCard } from "../usage/AccountLimits";
+import { UsageLimitsHoverCard } from "../usage/UsageLimitsHoverCard";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
@@ -359,7 +359,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               icon={<ChartNoAxesColumnIcon />}
               label={gt`Usage`}
               onClick={handleUsageClick}
-              tooltipContent={<AccountLimitsHoverCard />}
+              tooltipContent={<UsageLimitsHoverCard />}
             />
           ) : null}
           <SidebarUtilityItem

@@ -613,18 +613,20 @@ const sampleLoad = Effect.fn("clientMetrics.sampleLoad")(function* (
         for (const task of list.getEntries()) load.long.push([task.startTime, task.duration]);
       }).observe({ type: 'longtask', buffered: true });
     })()`);
-    const pending = new Set<string>();
+    const pending = new Map<string, string>();
     let requests = 0;
     let scripts = 0;
     let bytes = 0;
     let failure: string | undefined;
     let lastRequest = performance.now();
-    cdp.on("Network.requestWillBeSent", ({ requestId, type }) => {
+    const recentRequests: string[] = [];
+    cdp.on("Network.requestWillBeSent", ({ requestId, type, request }) => {
       requests++;
       lastRequest = performance.now();
+      recentRequests.push(`${type} ${new URL(request.url).pathname.slice(0, 120)}`);
       if (type === "Script") {
         scripts++;
-        pending.add(requestId);
+        pending.set(requestId, new URL(request.url).pathname);
       }
     });
     cdp.on("Network.dataReceived", ({ requestId, dataLength }) => {
@@ -651,7 +653,11 @@ const sampleLoad = Effect.fn("clientMetrics.sampleLoad")(function* (
       }
       if (readyAt !== undefined) {
         if (pending.size === 0 && now - Math.max(lastRequest, readyAt) >= 1000) break;
-        if (now - readyAt >= 20_000) throw new Error("Page scripts did not settle within 20 s");
+        if (now - readyAt >= 20_000) {
+          throw new Error(
+            `Page scripts did not settle within 20 s: pending scripts ${[...pending.values()].join(", ") || "none"}; last requests ${recentRequests.slice(-8).join(", ")}`,
+          );
+        }
       } else if (now >= deadline) throw new Error(`Timed out waiting for ${selector}`);
       await page.waitForTimeout(100);
     }

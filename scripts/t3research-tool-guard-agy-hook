@@ -1,9 +1,10 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Antigravity protocol adapter for t3research-tool-guard-hook. Core reads Antigravity's own
 # payload, so file tools are evaluated as well as shell commands.
 set -u
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Runs no program from PATH, where the agent could have put its own.
+script_dir="${0%/*}"
 # A failed exec ends a non-interactive shell with no output, so the check comes first.
 if [ -x "$script_dir/t3research-tool-guard-hook" ]; then
   exec "$script_dir/t3research-tool-guard-hook" --antigravity

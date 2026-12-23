@@ -1,5 +1,21 @@
 # Fork Changes
 
+## Tool Guard hook hardening, December 22
+
+- Tool Guard denies every guarded call when Core is 0.8.1 or older. These versions answer an
+  option they do not know with an allow, so the guard looked enabled and checked nothing. Every
+  wrapper now passes its fail-closed option first, and the bash wrapper reads `tg hook -h` and
+  names the cause. d4research needs Core 0.9.0 or a build from source.
+- The bash hooks run only programs from system directories, not ones an agent put on `PATH`, and
+  they start on systems without `/bin/bash`.
+- `T3RESEARCH_TOOL_GUARD_TIMEOUT` is limited to 1 to 20 seconds. `timeout` reads 0 as no limit.
+- The bundled secrets rule also covers `export -p`, `/proc/self/environ`, `.netrc`,
+  `.aws/credentials`, SSH private keys used as input, `socat`, `sftp`, `openssl s_client`,
+  `/dev/tcp` and Python or Node network calls. It no longer matches `--env-file`. An existing
+  installation keeps its own policy; edit the rule in Settings or reinstall to get this version.
+- Validation: failing-first tests for the bash hooks, the OpenCode plugin and the rule. The hooks
+  were run against Core 0.8.1 and the 0.9.0 candidate on Linux, macOS (bash 3.2) and Windows.
+
 ## Exploratory testing fixes, December 9
 
 - Settings → Dev pipelines no longer re-renders without end when no pipeline is saved. The sync

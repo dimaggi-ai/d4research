@@ -844,7 +844,8 @@ describe("managed OpenCode plugin", () => {
     const allowed = await loadPlugin("enforcement", verdict("allow"));
     await expect(allowed.run!()).resolves.toBeUndefined();
     const argv = await allowed.argv();
-    expect(argv).toContain("-fail-closed");
+    // Core up to 0.8.1 allows a call with an unknown flag unless it read this one first.
+    expect(argv.slice(0, 2)).toEqual(["hook", "-fail-closed"]);
     expect(argv).toContain(NodePath.join(allowed.integrationRoot, "profiles", "local-coding"));
     for (const protectedPath of [
       allowed.integrationRoot,
@@ -906,6 +907,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
   const allow = JSON.stringify({
     hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" },
   });
+  const HELP = "-policy-dir -dialect -escalate-as -fail-closed-tools -fail-closed-groups";
 
   const runWrapper = async (options: {
     readonly script?: string;
@@ -917,6 +919,8 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     readonly exitCode?: number;
     /** Core never answers. */
     readonly stall?: boolean;
+    /** What `tg hook -h` prints. */
+    readonly help?: string;
     /** The only programs on PATH, to run the wrapper where some are not installed. */
     readonly tools?: ReadonlyArray<string>;
     readonly env?: NodeJS.ProcessEnv;
@@ -927,10 +931,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     const stub = NodePath.join(root, "tg");
     await NodeFSP.writeFile(
       stub,
-      `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\n${options.stall ? "exec sleep 20\n" : ""}printf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
+      `#!/bin/sh\nif [ "$2" = -h ]; then printf '%s' '${options.help ?? HELP}'; exit 0; fi\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\n${options.stall ? "exec sleep 20\n" : ""}printf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
       { mode: 0o755 },
     );
     let path = process.env.PATH;
+    let script = NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook");
     if (options.tools) {
       path = NodePath.join(root, "bin");
       await NodeFSP.mkdir(path);
@@ -941,6 +946,14 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
           .find((candidate) => NodeFS.existsSync(candidate));
         if (found) await NodeFSP.symlink(found, NodePath.join(path, tool));
       }
+      // The wrapper pins PATH to the system directories, so a copy pins this one instead.
+      const source = await NodeFSP.readFile(script, "utf8");
+      const pinned = source
+        .replace(/^PATH=.*$/m, `PATH="${path}"`)
+        .replace(/for bash in .*; do/, `for bash in "${path}/bash"; do`);
+      expect(pinned).not.toBe(source);
+      script = NodePath.join(root, "wrapper");
+      await NodeFSP.writeFile(script, pinned, { mode: 0o755 });
     }
     const environment: NodeJS.ProcessEnv = {
       PATH: path,
@@ -951,11 +964,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       ...options.env,
     };
     if (options.mode !== undefined) environment.T3RESEARCH_TOOL_GUARD_MODE = options.mode;
-    const result = NodeChildProcess.spawnSync(
-      NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook"),
-      [...(options.args ?? [])],
-      { input: options.input ?? LS, env: environment, encoding: "utf8", timeout: 10_000 },
-    );
+    const result = NodeChildProcess.spawnSync(script, [...(options.args ?? [])], {
+      input: options.input ?? LS,
+      env: environment,
+      encoding: "utf8",
+      timeout: 10_000,
+    });
     const read = (file: string) => NodeFSP.readFile(file, "utf8").catch(() => null);
     return {
       status: result.status,
@@ -963,6 +977,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       argv: (await read(argvLog))?.split("\n") ?? null,
       stdin: await read(stdinLog),
       home: environment.HOME!,
+      root,
     };
   };
   const decisionOf = (stdout: string): unknown => JSON.parse(stdout);
@@ -1023,22 +1038,82 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
 
   // Providers run the call when their own hook timeout stops the wrapper.
   it.each([
-    ["timeout", undefined],
+    ["timeout", "1", undefined],
+    // timeout(1) reads 0 as no limit.
+    ["timeout", "0", undefined],
     // macOS has no timeout(1).
-    ["perl", ["bash", "dirname", "mkdir", "cat", "sleep", "perl"]],
+    ["perl", "1", ["bash", "dirname", "mkdir", "cat", "sleep", "perl"]],
   ] as const)(
-    "denies a stalled Core before the provider gives up on the hook (%s)",
-    async (_limiter, tools) => {
+    "denies a stalled Core before the provider gives up on the hook (%s, limit %s)",
+    async (_limiter, limit, tools) => {
       const result = await runWrapper({
         mode: "enforcement",
         stall: true,
-        env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: "1" },
+        env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: limit },
         ...(tools ? { tools } : {}),
       });
       expect(result.stdin).toBe(LS);
       expect(result.stdout).toContain('"permissionDecision":"deny"');
     },
   );
+
+  // Core up to 0.8.1 answers an unknown flag with an allow.
+  it("passes only flags Core knows and denies when Core lacks a required one", async () => {
+    const current = await runWrapper({ mode: "enforcement" });
+    expect(current.argv?.slice(0, 2)).toEqual(["hook", "-fail-closed-tools"]);
+    expect(current.argv).toContain("-fail-closed-groups");
+    const noGroups = await runWrapper({ mode: "enforcement", help: "-policy-dir -dialect" });
+    expect([noGroups.stdout, noGroups.argv?.includes("-fail-closed-groups")]).toEqual(["", false]);
+    const old = await runWrapper({ mode: "enforcement", help: "-policy-dir -fail-closed-tools" });
+    expect(old.argv).toBeNull();
+    expect(decisionOf(old.stdout)).toMatchObject({
+      hookSpecificOutput: {
+        permissionDecision: "deny",
+        permissionDecisionReason: expect.stringContaining("too old"),
+      },
+    });
+  });
+
+  // NixOS has no /bin/bash, and a provider runs the call when its hook does not start.
+  it("denies when the system has no bash", async () => {
+    const claude = await runWrapper({ mode: "enforcement", tools: ["cat"] });
+    expect([claude.status, claude.argv]).toEqual([2, null]);
+    const agy = await runWrapper({
+      mode: "enforcement",
+      tools: ["cat"],
+      args: ["--antigravity"],
+    });
+    expect(decisionOf(agy.stdout)).toMatchObject({ decision: "deny" });
+  });
+
+  it("runs no program an agent put on PATH, and protects where Core is looked up", async () => {
+    const bin = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-path-"));
+    const ran = NodePath.join(bin, "ran");
+    for (const tool of ["bash", "cat", "timeout", "dirname", "mkdir"]) {
+      await NodeFSP.writeFile(NodePath.join(bin, tool), `#!/bin/sh\n: > '${ran}'\n`, {
+        mode: 0o755,
+      });
+    }
+    const reply = JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask" } });
+    const core = await runWrapper({ mode: "enforcement", reply });
+    const result = await runWrapper({
+      mode: "enforcement",
+      env: { PATH: `${bin}:${core.root}`, T3RESEARCH_TOOL_GUARD_BIN: "tg" },
+    });
+    expect(result.stdout).toBe(reply);
+    const agy = await runWrapper({
+      mode: "enforcement",
+      script: "t3research-tool-guard-agy-hook",
+      reply: '{"decision":"ask"}',
+      env: { PATH: bin },
+    });
+    expect(agy.stdout).toBe('{"decision":"ask"}');
+    expect(NodeFS.existsSync(ran)).toBe(false);
+    const argv = (await NodeFSP.readFile(NodePath.join(core.root, "argv"), "utf8")).split("\n");
+    for (const directory of [bin, core.root]) {
+      expect(argv[argv.indexOf(NodePath.join(directory, "tg")) - 1]).toBe("-protect-path");
+    }
+  });
 
   it("passes Antigravity's own payload to Core, so file tools are checked", async () => {
     const reply = JSON.stringify({ decision: "deny", reason: "protected" });

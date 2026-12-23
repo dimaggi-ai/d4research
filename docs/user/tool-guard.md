@@ -24,6 +24,10 @@ cd tool-guard-core
 make build
 ```
 
+d4research needs Core 0.9.0 or later. Core 0.8.1 and older lack options that d4research passes, so
+every guarded tool call is denied with a message to update Core. Until a 0.9.0 release is listed,
+build Core from source.
+
 The source build writes the executable under `bin/`. If it is not on `PATH`, set
 `T3RESEARCH_TOOL_GUARD_BIN` to its absolute path before starting d4research.
 

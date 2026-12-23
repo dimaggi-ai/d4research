@@ -22,7 +22,7 @@ function resolveOnPath(bin) {
     const candidate = NodePath.join(dir, bin);
     try {
       NodeFS.accessSync(candidate, NodeFS.constants.X_OK);
-      return candidate;
+      if (NodeFS.statSync(candidate).isFile()) return candidate;
     } catch {}
   }
   return bin;
@@ -111,6 +111,11 @@ function decide(cwd, toolName, args) {
   });
   const argv = [
     "hook",
+    // tg allows calls when it loaded no policy; a missing policy directory must
+    // not read as an approval. Shadow mode only records, so it never fails closed.
+    // First, because Core up to 0.8.1 stops at an unknown flag and then denies
+    // only when it has already read a fail-closed flag.
+    ...(SHADOW ? [] : ["-fail-closed"]),
     "-policy-dir",
     POLICIES,
     "-mode",
@@ -127,9 +132,6 @@ function decide(cwd, toolName, args) {
     AUDIT,
   ];
   for (const protectedPath of protectedPaths(cwd)) argv.push("-protect-path", protectedPath);
-  // tg allows calls when it loaded no policy; a missing policy directory must
-  // not read as an approval. Shadow mode only records, so it never fails closed.
-  if (!SHADOW) argv.push("-fail-closed");
   try {
     // tg opens the audit lock file without creating its directory.
     NodeFS.mkdirSync(NodePath.dirname(AUDIT), { recursive: true });

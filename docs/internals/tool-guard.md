@@ -34,7 +34,19 @@ Claude and Codex read an empty hook reply, or a non-zero exit other than 2, as a
 therefore used only for an allow: when Core is not found, exits non-zero, or prints nothing, the
 wrappers exit 0 with a deny. `-fail-closed-tools` replaces Core's default fail-closed set, so the
 list names Claude's shell and file tools (`MultiEdit` included), Codex's `apply_patch`, and Agy's
-`run_command` and file tools. Core's escalate-as-deny reason is
+`run_command` and file tools.
+
+Core 0.8.1 and older answer a flag they do not know with an explicit allow, unless they have
+already read a fail-closed flag. Every wrapper therefore passes its fail-closed flag first, right
+after `hook`. The wrappers need `-dialect`, which Core has from 0.9.0. The bash wrapper reads
+`tg hook -h` before the call, denies with a reason that says Core is too old when `-dialect` is
+missing, and passes `-fail-closed-groups` only when it is listed.
+
+The bash wrappers start through `/bin/sh`, because a provider runs the call when its hook cannot
+start and NixOS has no `/bin/bash`. The main one then runs itself with the bash in `/bin`,
+`/usr/bin`, or `/run/current-system/sw/bin`, denies when there is none, and sets `PATH` to system
+directories, so no program the agent put on `PATH` runs in the hook. The original `PATH` is used
+only to find `tg` and `decide`. Core's escalate-as-deny reason is
 rewritten to "Tool Guard review required; ask the user to run it." so the agent knows what to do.
 
 Grok has no managed entry of its own: it runs the hooks in `~/.claude/settings.json`, so it picks
@@ -91,7 +103,8 @@ When active, the wrapper runs `tg hook` with `-policy-dir`, `-mode`, an audit lo
 `<data-dir>/decisions.jsonl`, a `-protect-path` list, and
 `-fail-closed-tools` (the listed tools deny when the engine itself fails).
 The protected paths are the policy directory, the managed install directory (binary, wrappers,
-profiles, and audit log), an absolute `tg` binary path, the provider hook configs listed above,
+profiles, and audit log), an absolute `tg` binary path (in the bash wrapper also its link target
+and, when no path is set, `tg` in every `PATH` directory), the provider hook configs listed above,
 `~/.claude/settings.local.json`, `~/.claude/hooks`, `~/.codex/config.toml`,
 `~/.gemini/settings.json`, `~/.grok/settings.json`, `~/.grok/hooks`, the OpenCode config
 directories (`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), and in every project the `.opencode`
@@ -118,8 +131,8 @@ directory, and policy directory.
 
 A provider that gives up on a slow hook runs the tool, and Claude reads a reply with no
 `permissionDecision` as an allow. The bash wrapper therefore kills Core after 20 seconds
-(`T3RESEARCH_TOOL_GUARD_TIMEOUT`), which is below the 30 second hook timeout in the provider
-configs, and denies; it uses `timeout`, `gtimeout`, or a `perl` fallback, and runs Core unbounded
+(`T3RESEARCH_TOOL_GUARD_TIMEOUT`, 1 to 20), which is below the 30 second hook timeout in the
+provider configs, and denies; it uses `timeout`, `gtimeout`, or a `perl` fallback, and runs Core unbounded
 when none exists. It also denies any non-empty Core reply that carries no decision. The
 PowerShell wrapper has the second check but no time limit.
 
@@ -171,7 +184,10 @@ from the enforcement policy on every policy write ([`toolGuardPolicy.ts`][policy
   (`deny` | `escalate` | `allow`), and a `citation.excerpt` explaining the rule.
 
 The bundled rules deny recursive deletion of system/home paths and secret exfiltration over the
-network. They escalate (require human review) recursive/forced deletes, git history rewrites
+network. The secrets rule matches a shell command that names both a secret source (`env`, a bare
+`set`, a variable or file whose name marks it as a secret, an SSH private key used as input) and a
+program that sends data (`curl`, `wget`, `nc`, `ssh`, `scp` and similar). It compares text and does
+not follow the data, so it also denies a harmless command that names both. They escalate (require human review) recursive/forced deletes, git history rewrites
 and pushes, GitHub publishing actions, npm publishes, and privileged Docker use.
 
 ## Managed lifecycle

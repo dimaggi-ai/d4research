@@ -27,6 +27,7 @@ import {
   resolveResearchDirectives,
   type DirectiveSuggestion,
 } from "../../researchPipeline";
+import { readableTextFile } from "../../lib/pastedContext";
 import { ACCEPTED_PROMPT_FILE_SUFFIXES, mergePromptFiles } from "../../lib/promptFiles";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -121,7 +122,7 @@ export function ResearchSettingsPanel() {
 
   const attachFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const result = await mergePromptFiles(promptFiles, Array.from(files));
+    const result = await mergePromptFiles(promptFiles, Array.from(files, readableTextFile));
     setFileError(result.errors.length > 0 ? result.errors.join(" ") : null);
     updateScenario({ promptFiles: result.promptFiles });
   };

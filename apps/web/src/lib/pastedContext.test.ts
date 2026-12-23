@@ -9,6 +9,7 @@ import {
   makePastedContext,
   newPastedContextId,
   pastedTextLabel,
+  readableTextFile,
   readPastedContextFiles,
   shouldConvertPasteToContext,
 } from "./pastedContext";
@@ -233,6 +234,14 @@ describe("readPastedContextFiles", () => {
     ]);
     expect(result.rejectedNames).toEqual(["broken.md", "empty.md"]);
     expect(result.skippedCount).toBe(0);
+  });
+
+  it("reads a GBK file as the text its author wrote", async () => {
+    const gbk = new Uint8Array([0xd6, 0xd0, 0xce, 0xc4, 0x2c, 0x44, 0x6f, 0x6e, 0x65]);
+    const result = await readPastedContextFiles([
+      readableTextFile(new File([gbk], "status.csv", { type: "text/csv" })),
+    ]);
+    expect(result.contexts.map((entry) => entry.content)).toEqual(["中文,Done"]);
   });
 
   it("never reads past the available bounded capacity", async () => {

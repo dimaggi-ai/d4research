@@ -13,6 +13,7 @@ import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSet
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { primaryServerProvidersAtom } from "../../state/server";
 import { listDevScenarios, nanoWatchPrompt } from "@d4research/shared/devPipeline";
+import { readableTextFile } from "../../lib/pastedContext";
 import { ACCEPTED_PROMPT_FILE_SUFFIXES, mergePromptFiles } from "../../lib/promptFiles";
 import {
   deriveDirectiveSuggestions,
@@ -153,7 +154,10 @@ export function DevPipelinesSettingsPanel() {
     const pending = attachFilesQueueRef.current.then(async () => {
       const target = pipelinesRef.current.find((candidate) => candidate.name === targetName);
       if (!target) return;
-      const result = await mergePromptFiles(target.promptFiles, selectedFiles);
+      const result = await mergePromptFiles(
+        target.promptFiles,
+        selectedFiles.map(readableTextFile),
+      );
       const next = replaceNamedPipelinePromptFiles(
         pipelinesRef.current,
         targetName,

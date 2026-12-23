@@ -1,4 +1,5 @@
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts";
+import { decodeFilePreviewText } from "@d4research/shared/filePreview";
 
 /**
  * Large pastes become attachments so they do not bury the instruction.
@@ -121,6 +122,21 @@ export interface PastedContextFileReadResult {
   readonly contexts: ReadonlyArray<PastedContextDraft>;
   readonly rejectedNames: ReadonlyArray<string>;
   readonly skippedCount: number;
+}
+
+/** A picked file whose `text()` also reads the GBK, CP949 and UTF-16 files Windows tools save. */
+export function readableTextFile(file: File) {
+  return {
+    name: file.name,
+    text: async () => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      try {
+        return decodeFilePreviewText(bytes).text;
+      } catch {
+        return new TextDecoder().decode(bytes);
+      }
+    },
+  };
 }
 
 /** Reads a bounded batch independently so one unreadable file cannot reject the whole drop. */

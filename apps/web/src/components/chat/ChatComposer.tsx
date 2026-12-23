@@ -263,6 +263,7 @@ import {
   PASTED_CONTEXT_MAX_COUNT,
   type PastedContextDraft,
   pastedTextLabel,
+  readableTextFile,
   readPastedContextFiles,
   shouldConvertPasteToContext,
 } from "../../lib/pastedContext";
@@ -5156,7 +5157,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       pendingPastedContextReadsRef.current.set(targetKey, pending + reserved);
     }
     const completeOperation = async () => {
-      const result = await readPastedContextFiles(files, available);
+      const result = await readPastedContextFiles(files.map(readableTextFile), available);
       if (result.contexts.length > 0) {
         addComposerDraftPastedContexts(composerDraftTarget, result.contexts);
       }

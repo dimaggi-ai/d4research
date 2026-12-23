@@ -28,6 +28,7 @@ vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 import * as DesktopApp from "./DesktopApp.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
+import * as DesktopInstance from "./DesktopInstance.ts";
 import * as DesktopCustomFrontend from "./DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLegacyLocalStorage from "./DesktopLegacyLocalStorage.ts";
@@ -139,6 +140,9 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           register: () => Effect.void,
           relaunch: () => Effect.void,
         }),
+        Effect.provideService(DesktopInstance.DesktopInstance, {
+          configure: () => Effect.void,
+        } as DesktopInstance.DesktopInstance["Service"]),
         Effect.provideService(ElectronSafeStorage.ElectronSafeStorage, {
           selectedStorageBackend: Effect.succeedNone,
         } as unknown as ElectronSafeStorage.ElectronSafeStorage["Service"]),

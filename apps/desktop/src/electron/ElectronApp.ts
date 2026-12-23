@@ -50,6 +50,7 @@ export class ElectronApp extends Context.Service<
     readonly requestSingleInstanceLock: (
       additionalData: Record<string, unknown>,
     ) => Effect.Effect<boolean>;
+    readonly setAsDefaultProtocolClient: (scheme: string) => Effect.Effect<boolean>;
     readonly quit: Effect.Effect<void>;
     readonly exit: (code: number) => Effect.Effect<void>;
     readonly relaunch: (options: Electron.RelaunchOptions) => Effect.Effect<void>;
@@ -161,6 +162,11 @@ export const make = ElectronApp.of({
   requestSingleInstanceLock: Effect.fn("ElectronApp.requestSingleInstanceLock")(
     function (additionalData) {
       return Effect.sync(() => Electron.app.requestSingleInstanceLock(additionalData));
+    },
+  ),
+  setAsDefaultProtocolClient: Effect.fn("ElectronApp.setAsDefaultProtocolClient")(
+    function (scheme) {
+      return Effect.sync(() => Electron.app.setAsDefaultProtocolClient(scheme));
     },
   ),
   quit: Effect.sync(() => {

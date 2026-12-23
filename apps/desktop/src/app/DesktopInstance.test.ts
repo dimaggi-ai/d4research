@@ -67,6 +67,7 @@ const layerDesktopInstance = (
   const environment = DesktopEnvironment.DesktopEnvironment.of({
     stateDir,
     isDevelopment,
+    isPackaged: !isDevelopment,
     appVersion: "0.1.15",
     branding,
     displayName: branding.displayName,
@@ -83,6 +84,11 @@ const layerDesktopInstance = (
       Effect.sync(() => {
         events.push("requestSingleInstanceLock");
         return requestSingleInstanceLockMock(additionalData);
+      }),
+    setAsDefaultProtocolClient: (scheme: string) =>
+      Effect.sync(() => {
+        events.push(`setAsDefaultProtocolClient:${scheme}`);
+        return true;
       }),
     quit: Effect.sync(() => {
       events.push("quit");
@@ -124,22 +130,25 @@ describe("DesktopInstance", () => {
       isDevelopment: false,
       platform: "darwin" as const,
       userData: "/tmp/app-data/t3code-v2",
+      registered: [],
     },
     {
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
       userData: "/tmp/app-data/t3code-v2",
+      registered: ["setAsDefaultProtocolClient:t3code"],
     },
     {
       name: "development",
       isDevelopment: true,
       platform: "win32" as const,
       userData: "/tmp/app-data/t3code-dev",
+      registered: [],
     },
   ])(
     "takes the instance lock before startup can yield to the event loop ($name)",
-    ({ isDevelopment, platform, userData }) => {
+    ({ isDevelopment, platform, userData, registered }) => {
       const events: string[] = [];
       // oxlint-disable-next-line t3code/no-manual-effect-runtime-in-tests -- The assertion IS that the layer builds synchronously; it.effect would mask a regression to async.
       Effect.runSync(
@@ -153,6 +162,7 @@ describe("DesktopInstance", () => {
       assert.deepEqual(events, [
         `setPath:userData:${userData}`,
         "requestSingleInstanceLock",
+        ...registered,
         "on:second-instance",
         "on:open-url",
         "on:open-file",
@@ -355,6 +365,7 @@ describe("DesktopInstance", () => {
       reveal: () => Effect.void,
     } as unknown as ElectronWindow.ElectronWindow["Service"];
     const nightly = {
+      product: "d4research",
       stageLabel: "Nightly",
       execPath: NodePath.join(stateDirectory, "T3 Code (Nightly)"),
     };
@@ -362,7 +373,7 @@ describe("DesktopInstance", () => {
     return Effect.gen(function* () {
       const instance = yield* DesktopInstance.DesktopInstance;
       assert.deepEqual(requestSingleInstanceLockMock.mock.calls, [
-        [{ stageLabel: "Alpha", execPath: "/opt/T3-Alpha.AppImage" }],
+        [{ product: "d4research", stageLabel: "Alpha", execPath: "/opt/T3-Alpha.AppImage" }],
       ]);
       yield* instance.configure({ relaunch });
 
@@ -373,6 +384,12 @@ describe("DesktopInstance", () => {
         "/tmp",
         nightly,
       );
+      yield* Effect.yieldNow;
+      assert.equal(messages.length, 0);
+
+      // Neither does an official T3 Code install, which shares the lock and names no product.
+      const { product: _product, ...t3Code } = nightly;
+      listeners.get("second-instance")!({}, ["nightly"], "/tmp", t3Code);
       yield* Effect.yieldNow;
       assert.equal(messages.length, 0);
 

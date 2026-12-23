@@ -76,7 +76,8 @@ export function clearActiveHistoryLoading(
 
 type HistoryRowKey = (row: OrchestrationV2ProjectedTurnItem) => string;
 
-const projectedItemKey: HistoryRowKey = (row) => `${row.sourceThreadId}:${row.sourceItemId}`;
+// Both ids can contain colons, so a colon would let two different rows share a key.
+const projectedItemKey: HistoryRowKey = (row) => `${row.sourceThreadId}\0${row.sourceItemId}`;
 const sourceItemKey: HistoryRowKey = (row) => row.sourceItemId;
 
 function renumberVisible(

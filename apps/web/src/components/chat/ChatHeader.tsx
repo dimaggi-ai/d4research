@@ -96,9 +96,9 @@ function resolveRenameCommit(input: {
 const TITLE_MENU_OPEN_DELAY_MS = 500;
 
 // Room for the fixed titlebar controls that float over the header's right edge: up to five
-// 32px buttons (Files, Tasks, thread details, terminal, right panel) with their gaps.
+// 28px buttons with their gaps, or Files, thread details and More beside an open panel.
 export const chatHeaderControlsInset = (rightPanelOpen: boolean) =>
-  rightPanelOpen ? "pr-10" : "pr-48";
+  rightPanelOpen ? "pr-26" : "pr-48";
 export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,

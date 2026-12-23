@@ -7135,7 +7135,7 @@ export default function ChatView(props: ChatViewProps) {
               {isElectron && rightPanelControlsAtRoot ? (
                 <span
                   aria-hidden
-                  className="pointer-events-none fixed top-[var(--workspace-fixed-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+                  className="pointer-events-none fixed top-[var(--workspace-fixed-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-40 [-webkit-app-region:no-drag]"
                 />
               ) : null}
               {!rightPanelControlsAtRoot && !rightPanelControlsInPanel && !rightPanelHidden

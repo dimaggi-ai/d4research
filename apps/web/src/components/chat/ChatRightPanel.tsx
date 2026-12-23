@@ -53,6 +53,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
       <RightPanelTabs
         {...tabs}
         mode="inline"
+        hasChatControls
         maximized={maximized}
         inlineSize={inlineSize}
         previewSessions={previewState.sessions}

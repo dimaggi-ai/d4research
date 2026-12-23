@@ -2294,3 +2294,7 @@ export function isThreadEnvironmentLocked(input: {
 }): boolean {
   return input.messageCount > 0 || input.hasRuntime || input.activeProviderThreadId !== null;
 }
+
+export function pickedModelSelectionInput(modelSelection: ModelSelection | undefined) {
+  return modelSelection === undefined ? {} : { modelSelection };
+}

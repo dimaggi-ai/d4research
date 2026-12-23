@@ -54,11 +54,13 @@ import {
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
 import { useUiStateStore } from "../../uiStateStore";
-import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
+import type { ChatMessage, SessionPhase } from "../../types";
 import { AlarmClockIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
+import { pickedModelSelectionInput } from "../ChatView.logic";
+import { pickedTurnModelSelection } from "@d4research/shared/model";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { getClientSettings } from "../../hooks/useSettings";
 import { eventDocument, useOwnerWindow } from "../../lib/ownerWindow";
@@ -140,6 +142,8 @@ interface ThreadLifecycleInput {
   readonly activeProjectCwd: string | null;
   readonly serverConfig: EnvironmentServerConfig | null;
   readonly runtimeMode: RuntimeMode;
+  readonly phase: SessionPhase;
+  readonly isLocalDraftThread: boolean;
   readonly isWorking: boolean;
   /** Also true while the server prepares, starts, or queues a run this client did not send. */
   readonly runIsLive: boolean;
@@ -194,6 +198,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     activeProjectCwd,
     serverConfig,
     runtimeMode,
+    phase,
+    isLocalDraftThread,
     isWorking,
     runIsLive,
     pendingBackgroundTasks,
@@ -600,7 +606,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     messages,
   );
 
-  const sendStandaloneCommand = async (text: string, failureMessage: string) => {
+  const sendStandaloneCommand = async (
+    text: string,
+    failureMessage: string,
+    dispatchMode?: "auto" | "queue",
+  ) => {
     if (!activeThread || !clientSettingsHydrated || sendInFlightRef.current) return;
     const context = composerRef.current?.getSendContext();
     if (!context?.providerAvailable) return;
@@ -621,6 +631,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         createdAt,
         updatedAt: createdAt,
         streaming: false,
+        ...(phase !== "running" || dispatchMode === undefined
+          ? {}
+          : {
+              inputIntent: dispatchMode === "queue" ? ("queued_turn" as const) : ("steer" as const),
+            }),
       },
     ]);
     scrollToEnd();
@@ -630,7 +645,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       createdAt,
       ...(localCheckoutBranchMismatch ? { branch: localCheckoutBranchMismatch.currentBranch } : {}),
       runtimeMode,
-      interactionMode: DEFAULT_INTERACTION_MODE,
+      interactionMode: context.interactionMode,
     });
     const result =
       settingsResult._tag === "Failure"
@@ -640,10 +655,18 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
             input: {
               threadId,
               message: { messageId, role: "user", text, attachments: [] },
-              modelSelection: context.selectedModelSelection,
+              ...pickedModelSelectionInput(
+                isLocalDraftThread
+                  ? context.selectedModelSelection
+                  : pickedTurnModelSelection(
+                      context.selectedModelSelection,
+                      activeThread.modelSelection,
+                    ),
+              ),
               runtimeMode,
-              interactionMode: DEFAULT_INTERACTION_MODE,
+              interactionMode: context.interactionMode,
               createdAt,
+              ...(dispatchMode === undefined ? {} : { dispatchMode }),
             },
           });
     if (result._tag === "Failure") {

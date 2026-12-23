@@ -175,6 +175,11 @@ export function invalidatePendingSubmit(targetKey: string) {
   heldSends.get(targetKey)?.({ status: "cancelled" });
 }
 
+/** Whether a send from the target's draft is waiting on its images to finish preparing. */
+export function useComposerSendHeld(targetKey: string): boolean {
+  return useHeldSendStore((state) => state.targetKeys[targetKey] === true);
+}
+
 export function cancelHeldComposerSend(targetKey: string): void {
   heldSends.get(targetKey)?.({ status: "cancelled" });
 }

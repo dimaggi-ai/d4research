@@ -167,12 +167,6 @@ import { matchComposerModelItems } from "./composerModelMentions";
 import { Kbd } from "../ui/kbd";
 import { DISCONNECTED_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import {
-  type ComposerListEdit,
-  listContinuationForEnter,
-  listIndentForTab,
-  listOutdentForTab,
-} from "@d4research/client-runtime/composer-editor/list-continuation";
-import {
   deriveComposerSendState,
   getAntigravitySendBlockReason,
   resolveComposerInteractionMode,
@@ -455,18 +449,12 @@ import {
 } from "../../providerInstances";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@d4research/contracts/settings";
-import {
-  isVideoAttachment,
-  type ChatMessage,
-  type SessionPhase,
-  type Thread,
-  type ThreadShell,
-} from "../../types";
-import {
-  buildComposerPromptHistoryEntries,
-  stepComposerPromptHistory,
-  type ComposerPromptHistoryPosition,
-} from "./composerPromptHistory";
+import { isVideoAttachment, type SessionPhase, type Thread, type ThreadShell } from "../../types";
+import { composerRequiresModifier } from "@d4research/client-runtime/composer-shortcut-context";
+import { Spinner } from "../ui/spinner";
+import { composerCommandKeyHandler } from "./composerCommandKey";
+import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
+import type { ComposerPromptHistory, ComposerPromptHistoryPosition } from "./composerPromptHistory";
 import type {
   LatestProposedPlanState,
   PendingApproval,
@@ -512,7 +500,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { readEnvironmentScope } from "../../state/session";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
+  cancelHeldComposerSend,
   countPreparingComposerImages,
+  invalidatePendingSubmit,
+  useComposerSendHeld,
   usePreparingComposerImages,
   useSubmitAfterPreparingImages,
 } from "./preparingComposerImages";
@@ -1063,9 +1054,6 @@ const SECRET_COMMAND_DESCRIPTION = msg("Add a key or password, kept out of chat"
 const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
 
 /** Reads and disarms a paste-as-text deadline: the shortcut applies to one paste only. */
-const continueListForEnter = (value: string, start: number, end: number) =>
-  start === end ? listContinuationForEnter(value, start) : null;
-
 function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
   const armed = Date.now() <= deadline.current;
   deadline.current = 0;
@@ -1176,6 +1164,7 @@ const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(
   showPlanFollowUpPrompt: boolean;
   promptHasText: boolean;
   isSendBusy: boolean;
+  isSendHeld: boolean;
   sendDisabledReason: string | null;
   isConnecting: boolean;
   isEnvironmentUnavailable: boolean;
@@ -1226,6 +1215,7 @@ const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryActions(
         showPlanFollowUpPrompt={props.showPlanFollowUpPrompt}
         promptHasText={props.promptHasText}
         isSendBusy={props.isSendBusy}
+        isSendHeld={props.isSendHeld}
         sendDisabledReason={props.sendDisabledReason}
         isConnecting={props.isConnecting}
         isEnvironmentUnavailable={props.isEnvironmentUnavailable}
@@ -1377,7 +1367,8 @@ export interface ChatComposerProps {
   activeThread: Thread | undefined;
   activeThreadShell: ThreadShell | null;
   /** Reads the thread's messages when recall needs them; the timeline changes with every update. */
-  readPromptHistoryMessages: () => ReadonlyArray<ChatMessage>;
+  readPromptHistory: () => ComposerPromptHistory;
+  onSteerNextQueuedMessage: () => boolean;
   isServerThread: boolean;
   isLocalDraftThread: boolean;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
@@ -1751,7 +1742,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadId,
     activeThreadEnvironmentId: _activeThreadEnvironmentId,
     activeThread,
-    readPromptHistoryMessages,
+    readPromptHistory,
+    onSteerNextQueuedMessage,
     isServerThread: _isServerThread,
     isLocalDraftThread: _isLocalDraftThread,
     activeThreadRuns,
@@ -2020,6 +2012,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // A message send waits for these itself; an answer waits in the composer below.
   const messageHasPreparingImages =
     questionAttachmentTarget === null && allPreparingComposerImages.length > 0;
+  const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
+  const cancelHeldSend = () => cancelHeldComposerSend(composerDraftTargetKey);
+  const changeMultipleModelSelections = (next: ReadonlyArray<ModelSelection> | null) => {
+    cancelHeldSend();
+    setMultipleModelSelections(next);
+  };
   const nonPersistedComposerImageIds = attachmentDraft.nonPersistedImageIds;
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   const openPrLink = useOpenPrLink(routeThreadRef);
@@ -2502,6 +2500,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     targetKey: string;
     position: ComposerPromptHistoryPosition;
   } | null>(null);
+  const pendingPromptHistoryRef = useRef<{ targetKey: string } | null>(null);
   const [composerHighlightedSearchKey, setComposerHighlightedSearchKey] = useState<string | null>(
     null,
   );
@@ -3161,17 +3160,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const collapsedComposerPrimaryActionDisabled =
     phase === "running" ||
     isSendBusy ||
+    composerSendHeld ||
     isSendDisabled ||
     isConnecting ||
     noProviderAvailable ||
     projectSelectionRequired ||
     environmentUnavailable !== null ||
     (!hasMessageToSend && !showResumeAction);
-  const collapsedComposerPrimaryActionLabel = showResumeAction
-    ? gt`Resume thread`
-    : props.resumeCompactionTokens !== null && !props.keepFullHistory
-      ? gt`Open composer to compact and send`
-      : gt`Send message`;
+  const collapsedComposerPrimaryActionLabel = composerSendHeld
+    ? gt`Sending when ready`
+    : showResumeAction
+      ? gt`Resume thread`
+      : props.resumeCompactionTokens !== null && !props.keepFullHistory
+        ? gt`Open composer to compact and send`
+        : gt`Send message`;
   const showMobilePendingAnswerActions =
     isMobileViewport && !isComposerCollapsedMobile && pendingPrimaryAction !== null;
 
@@ -3953,7 +3955,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const skipDictationPostProcessing = useStableCallback(() => speechInput.skipPostProcessing());
   const openAttachmentPicker = useStableCallback(() => attachmentInputRef.current?.click());
   const selectInstanceModel = useStableCallback((instanceId: ProviderInstanceId, model: string) => {
-    setMultipleModelSelections(null);
+    changeMultipleModelSelections(null);
     onProviderModelSelect(instanceId, model);
   });
   // A compact footer gives the dictation capsule the whole row beside the send button.
@@ -4298,14 +4300,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (
       dispatchMode?: ComposerDispatchMode,
       submissionIntent?: ComposerSubmissionIntent,
-      options?: { readonly afterDictation?: boolean },
+      options?: {
+        readonly afterDictation?: boolean;
+        readonly fromShortcut?: boolean;
+        readonly ctrlEnter?: boolean;
+      },
     ) => void
   >(() => {});
   const submitComposer = (
     event?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
     submissionIntent?: ComposerSubmissionIntent,
-    options?: { readonly afterDictation?: boolean },
+    options?: {
+      readonly afterDictation?: boolean;
+      readonly fromShortcut?: boolean;
+      readonly ctrlEnter?: boolean;
+    },
   ) => {
     if (voiceInputActive && !options?.afterDictation) {
       event?.preventDefault();
@@ -4384,24 +4394,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       event?.preventDefault();
       return false;
     }
-    // Sending now would leave a still-compressing image out of the turn, so wait for it.
-    if (
-      activeThreadId &&
-      submitAfterPreparingImages(() => submitComposerRef.current(dispatchMode, submissionIntent))
-    ) {
+    if (composerSendHeld) {
       event?.preventDefault();
       return false;
     }
-    // A send while a pasted image is still compressing would strand that image:
-    // the turn snapshot wouldn't include it, and it would surface in the *next*
-    // draft instead.
-    if (activeThreadId && countPreparingComposerImages(attachmentTargetKey) > 0) {
+    // Sending now would leave a still-compressing image out of the answer, so wait for it.
+    if (
+      activeThreadId &&
+      questionAttachmentTarget &&
+      submitAfterPreparingImages(() => submitComposerRef.current(dispatchMode, submissionIntent))
+    ) {
       event?.preventDefault();
-      toastManager.add({
-        type: "info",
-        title: "Still compressing a pasted image.",
-        description: "Send again once its thumbnail appears.",
-      });
       return false;
     }
     if (pendingDraftWork.has(attachmentTargetKey)) {
@@ -4412,6 +4415,25 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         description: gt`Send again once its chip resolves.`,
       });
       return false;
+    }
+    if (
+      options?.fromShortcut &&
+      // Send-and-next shares Mod+Shift+Enter with the queue shortcut when sending needs a modifier,
+      // and migrated non-Mac configs keep composer Mod+Enter after prepended Ctrl+Enter.
+      ((submissionIntent === "next" &&
+        (composerRequiresModifier(settings.sendShortcut, promptRef.current) ||
+          (options.ctrlEnter === true && !isMacPlatform(navigator.platform)))) ||
+        (submissionIntent === "alternate" &&
+          (dispatchMode === "steer" ||
+            (options.ctrlEnter === true && !isMacPlatform(navigator.platform))))) &&
+      !activePendingProgress &&
+      !isEditingQueuedMessage &&
+      promptRef.current.trim().length === 0 &&
+      !composerDraftHasUserContent(getComposerDraft(composerDraftTarget)) &&
+      countPreparingComposerImages(attachmentTargetKey) === 0 &&
+      onSteerNextQueuedMessage()
+    ) {
+      return true;
     }
     // An empty draft has nothing to send; Enter does what the Resume thread button does.
     if (showResumeAction && !activePendingProgress && promptRef.current.trim().length === 0) {
@@ -4614,59 +4636,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const expandMobileComposerStable = useStableCallback(expandMobileComposer);
 
-  // The composer persists across threads. A recall from thread A must not
-  // be treated as active in thread B, where the text-match fallback could
-  // otherwise turn B's own draft into a browsing position.
-  const promptHistoryTargetKey = composerTargetKey(composerDraftTarget);
-
-  const replacePromptFromHistory = (nextPrompt: string) => {
-    promptRef.current = nextPrompt;
-    setComposerDraftPrompt(composerDraftTarget, nextPrompt);
-    setComposerCursor(collapseExpandedComposerCursor(nextPrompt, nextPrompt.length));
-    setComposerTrigger(null);
-    setComposerHighlightedItemId(null);
-  };
-
-  const navigatePromptHistory = (
-    direction: "backward" | "forward",
-    event: KeyboardEvent,
-  ): boolean => {
-    if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || event.isComposing) {
-      return false;
-    }
-    if (isComposerApprovalState || pendingUserInputs.length > 0) return false;
-    if (
-      composerImagesRef.current.length > 0 ||
-      composerFilesRef.current.length > 0 ||
-      composerTerminalContextsRef.current.length > 0 ||
-      composerPreviewAnnotations.length > 0 ||
-      composerReviewComments.length > 0
-    ) {
-      return false;
-    }
-    const recalled = promptHistoryPositionRef.current;
-    const position = recalled?.targetKey === promptHistoryTargetKey ? recalled.position : null;
-    if (position === null && promptRef.current.length > 0) {
-      return false;
-    }
-    const editor = composerEditorRef.current;
-    if (!editor?.isCaretOnVisualEdge(direction === "backward" ? "start" : "end")) {
-      return false;
-    }
-    const step = stepComposerPromptHistory({
-      direction,
-      entries: buildComposerPromptHistoryEntries(readPromptHistoryMessages()),
-      position,
-      currentPrompt: promptRef.current,
-    });
-    if (!step) return false;
-    promptHistoryPositionRef.current = step.position
-      ? { targetKey: promptHistoryTargetKey, position: step.position }
-      : null;
-    replacePromptFromHistory(step.prompt);
-    return true;
-  };
-
   const { suggestion: promptSuggestion, dismiss: dismissPromptSuggestion } = usePromptSuggestion(
     environmentId,
     activeThread,
@@ -4688,114 +4657,71 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? promptSuggestion
       : null;
 
-  const applyListEdit = (
-    event: KeyboardEvent,
-    listEdit: (value: string, start: number, end: number) => ComposerListEdit | null,
-  ): boolean => {
-    if (!settings.composerRichTextEnabled || isLiteralPendingAnswer || event.isComposing) {
-      return false;
-    }
-    const selection = composerEditorRef.current?.readSelectionRange();
-    const snapshot = readComposerSnapshot();
-    if (!selection || snapshot.value !== promptRef.current) return false;
-    const edit = listEdit(snapshot.value, selection.start, selection.end);
-    return (
-      edit !== null &&
-      applyPromptReplacement(edit.start, edit.end, edit.replacement, {
-        expandedCursorAfterReplace: edit.cursorAfter,
-      })
-    );
-  };
+  const canRecallPromptHistory = useStableCallback(
+    (targetKey: string, edge: "start" | "end") =>
+      composerDraftTargetKey === targetKey &&
+      !isComposerApprovalState &&
+      pendingUserInputs.length === 0 &&
+      composerImagesRef.current.length === 0 &&
+      composerFilesRef.current.length === 0 &&
+      composerTerminalContextsRef.current.length === 0 &&
+      composerPreviewAnnotations.length === 0 &&
+      composerReviewComments.length === 0 &&
+      composerEditorRef.current?.isCaretOnVisualEdge(edge) === true,
+  );
 
-  const onComposerCommandKey = (key: string, event: KeyboardEvent, isTaskItem = false) => {
-    const submissionIntent = composerSubmissionIntentForKey({
-      event,
+  const onComposerCommandKey = (key: string, event: KeyboardEvent, isTaskItem?: boolean) => {
+    if (key === "Escape" && composerSendHeld && !event.isComposing) {
+      cancelHeldSend();
+      return true;
+    }
+    return composerCommandKeyHandler({
       keybindings,
+      getShortcutContext,
+      sendShortcut: settings.sendShortcut,
+      composerRichTextEnabled: settings.composerRichTextEnabled,
+      routeKind,
+      phase,
+      canSteer,
+      followUpBehavior: settings.followUpBehavior === "wait" ? "queue" : settings.followUpBehavior,
       isSoftwareKeyboardOpen,
       hasSoftwareKeyboard,
-      isDraftThread: routeKind === "draft",
-      isRunning: phase === "running",
-      context: getShortcutContext(event.target),
-      sendShortcut: settings.sendShortcut,
-      prompt: promptRef.current,
-    });
-    if (
-      key === "Tab" &&
-      submissionIntent === null &&
-      (event.ctrlKey || event.metaKey || event.altKey)
-    ) {
-      return false;
-    }
-    if (key === "Tab" && event.shiftKey && submissionIntent === null) {
-      if (applyListEdit(event, listOutdentForTab)) return true;
-      if (!planModeUiEnabled) return false;
-      toggleInteractionMode();
-      return true;
-    }
-    const { trigger } = resolveActiveComposerTrigger();
-    const menuIsActive = !isLiteralPendingAnswer && (composerMenuOpen || trigger !== null);
-    if (key === "Escape") {
-      if (event.isComposing || event.keyCode === 229) return false;
-      if (!menuIsActive) {
-        if (offeredPromptSuggestion === null || promptRef.current.length > 0) return false;
-        dismissPromptSuggestion();
-        return true;
-      }
-      dismissComposerTrigger(trigger);
-      return true;
-    }
-    if (menuIsActive && (submissionIntent === null || submissionIntent === "foreground")) {
-      const currentItems = composerMenuItemsRef.current;
-      const selectedItem = activeComposerMenuItemRef.current ?? currentItems[0];
-      if (key === "ArrowDown" && currentItems.length > 0) {
-        nudgeComposerMenuHighlight("ArrowDown");
-        return true;
-      }
-      if (key === "ArrowUp" && currentItems.length > 0) {
-        nudgeComposerMenuHighlight("ArrowUp");
-        return true;
-      }
-      if ((key === "Enter" || key === "Tab") && selectedItem) {
-        onSelectComposerItem(selectedItem);
-        return true;
-      }
-    }
-    if (
-      key === "Tab" &&
-      !event.shiftKey &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.isComposing &&
-      event.keyCode !== 229 &&
-      !menuIsActive &&
-      offeredPromptSuggestion !== null &&
-      promptRef.current.length === 0
-    ) {
-      return applyPromptReplacement(0, 0, offeredPromptSuggestion);
-    }
-    if ((key === "ArrowUp" || key === "ArrowDown") && submissionIntent === null) {
-      return navigatePromptHistory(key === "ArrowUp" ? "backward" : "forward", event);
-    }
-    if (submissionIntent) {
-      submitComposer(
-        undefined,
-        resolveComposerDispatchMode({
-          running: phase === "running",
-          alternateModifier: submissionIntent === "alternate",
-          activeTurnDefault:
-            settings.followUpBehavior === "wait" ? "queue" : settings.followUpBehavior,
-          canSteer,
+      isLiteralPendingAnswer,
+      readPromptHistory,
+      canRecallPromptHistory,
+      pendingPromptHistoryRef,
+      promptHistoryPositionRef,
+      composerDraftTarget,
+      promptRef,
+      composerEditorRef,
+      composerMenuItemsRef,
+      activeComposerMenuItemRef,
+      setComposerDraftPrompt,
+      setComposerDraftThreadContexts,
+      setComposerDraftEnvironmentContexts,
+      setComposerCursor,
+      setComposerTrigger,
+      setComposerHighlightedItemId,
+      dismissComposerTrigger,
+      nudgeComposerMenuHighlight,
+      onSelectComposerItem,
+      resolveActiveComposerTrigger,
+      readComposerSnapshot,
+      applyPromptReplacement,
+      submitComposer: (submitEvent, mode, intent) =>
+        submitComposer(submitEvent, mode, intent, {
+          fromShortcut: true,
+          ctrlEnter:
+            event.key === "Enter" &&
+            event.ctrlKey &&
+            !event.metaKey &&
+            !event.shiftKey &&
+            !event.altKey,
         }),
-        submissionIntent,
-      );
-      return true;
-    }
-    if (key === "Enter" && isTaskItem) return false;
-    if (key === "Enter" || (key === "Tab" && !event.shiftKey)) {
-      return applyListEdit(event, key === "Enter" ? continueListForEnter : listIndentForTab);
-    }
-    return false;
+      promptSuggestion: offeredPromptSuggestion,
+      dismissPromptSuggestion,
+      toggleInteractionMode: planModeUiEnabled ? toggleInteractionMode : null,
+    })(key, event, isTaskItem);
   };
 
   const {
@@ -4933,8 +4859,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const shelfItems = hasBlockingComposerTopDrawer
     ? bannerItems.filter(
         (item) =>
-          (item.group === "environment" || item.group === undefined) &&
-          (item.variant === "error" || item.variant === "warning"),
+          item.id === HELD_COMPOSER_SEND_BANNER_ID ||
+          ((item.group === "environment" || item.group === undefined) &&
+            (item.variant === "error" || item.variant === "warning")),
       )
     : bannerItems;
 
@@ -5043,9 +4970,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   ? current.filter((selection) => !matchesModel(selection))
                   : [...current, createModelSelection(instanceId, model)];
                 if (next.length > 1) {
-                  setMultipleModelSelections(next);
+                  changeMultipleModelSelections(next);
                 } else {
-                  setMultipleModelSelections(null);
+                  changeMultipleModelSelections(null);
                   const remaining = next[0] ?? selectedModelSelection;
                   onProviderModelSelect(remaining.instanceId, remaining.model, {
                     focusComposer: false,
@@ -5489,6 +5416,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     draftKey: string,
   ) => {
     let insertedCount = 0;
+    cancelHeldComposerSend(draftKey);
     for (const folder of folders) {
       const path = folder.path === null ? null : await resolveBackendPath(folder.path, target);
       // ChatView is reused across threads, so a slow conversion must not land in the next draft.
@@ -5957,6 +5885,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           },
         }),
       );
+      if (importResult._tag === "Failure" || !importResult.value)
+        invalidatePendingSubmit(targetKey);
       if (importResult._tag === "Failure" && isActive()) {
         const error = squashAtomCommandFailure(importResult);
         toastManager.add({
@@ -6527,6 +6457,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     <form
       ref={composerFormRef}
       onSubmit={submitComposerStable}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          composerSendHeld &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          cancelHeldSend();
+        }
+      }}
       onFocusCapture={(event) => {
         const activeElement = event.target;
         if (
@@ -6867,6 +6808,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     className="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64"
                     disabled={collapsedComposerPrimaryActionDisabled}
                     aria-label={collapsedComposerPrimaryActionLabel}
+                    aria-busy={composerSendHeld || isSendBusy || undefined}
                     onPointerDown={(event) => event.preventDefault()}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -6876,7 +6818,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       else submitComposer();
                     }}
                   >
-                    {showResumeAction ? (
+                    {composerSendHeld || isSendBusy ? (
+                      <Spinner size="sm" aria-hidden="true" />
+                    ) : showResumeAction ? (
                       <PlayIcon className="size-4 fill-current" aria-hidden="true" />
                     ) : (
                       <svg
@@ -6977,7 +6921,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 {composerAttachmentFileList}
               </div>
 
-              <div className="relative">
+              <div
+                className={cn(
+                  "relative transition-opacity duration-150",
+                  composerSendHeld && "opacity-65",
+                )}
+              >
                 {!isComposerCollapsedMobile &&
                   !isComposerApprovalState &&
                   pendingUserInputs.length === 0 &&
@@ -7254,6 +7203,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     promptHasText={prompt.trim().length > 0 || voiceInputActive}
                     voiceInputActive={voiceInputActive}
                     isSendBusy={isSendBusy}
+                    isSendHeld={composerSendHeld}
                     sendDisabledReason={primaryActionSendDisabledReason}
                     isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}
                     isConnecting={isConnecting}

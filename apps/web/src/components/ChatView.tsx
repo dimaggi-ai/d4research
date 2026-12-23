@@ -114,7 +114,15 @@ import {
   multipleModelSendBlock,
   referencedThreadContexts,
 } from "./chat/composerSend.logic";
-import { watchComposerSendEdits } from "./chat/preparingComposerImages";
+import {
+  cancelHeldComposerSend,
+  countPreparingComposerImages,
+  holdComposerSend,
+  useComposerSendHeld,
+  watchComposerSendEdits,
+} from "./chat/preparingComposerImages";
+import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
+import { createPromptHistoryReader } from "./chat/promptHistoryReader";
 import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
 import { planAdvanceToNextThread } from "../advanceToNextThread";
 import { draftSendGroup } from "../lib/draftThreadGroup";
@@ -3781,10 +3789,15 @@ export default function ChatView(props: ChatViewProps) {
       }) as const,
   );
   const timelineEntries = isServerThread ? serverTimelineEntries : draftTimelineEntries;
+  const readPromptHistory = createPromptHistoryReader({
+    threadRef: isServerThread ? routeThreadDetailRef : null,
+    entries: timelineEntries,
+    renderedRows: serverVisibleTurnItems,
+  });
+  const readPromptHistoryStable = useStableCallback(readPromptHistory);
   const timelineMessages = timelineEntries.flatMap((entry) =>
     entry.kind === "message" ? [entry.message] : [],
   );
-  const readPromptHistoryMessages = useStableCallback(() => timelineMessages);
   const displayedTimelineKey = activeThreadKey ?? routeThreadKey;
   const displayedThreadRef = parseScopedThreadKey(displayedTimelineKey);
   const {
@@ -6085,7 +6098,15 @@ export default function ChatView(props: ChatViewProps) {
     activePendingApproval === null && pendingUserInputs.length === 0 && !queuedRunEdit.isEditing;
   const freshSessionCommandAvailable = freshSessionAvailable && canRunThreadCommand;
   const composerDraftTargetKey = composerTargetKey(composerDraftTarget);
-  const toggleKeepFullHistory = () => setKeepFullHistory(routeThreadKey, !keepFullHistory);
+  const composerSendHeld = useComposerSendHeld(composerDraftTargetKey);
+  const cancelHeldSendStable = useStableCallback(() => {
+    cancelHeldComposerSend(composerDraftTargetKey);
+    focusComposerStable();
+  });
+  const toggleKeepFullHistory = () => {
+    cancelHeldComposerSend(composerDraftTargetKey);
+    setKeepFullHistory(routeThreadKey, !keepFullHistory);
+  };
   const toggleKeepFullHistoryStable = useStableCallback(toggleKeepFullHistory);
   const armFreshSessionStable = useStableCallback(() => armFreshSession(routeThreadKey));
   const handleRestoreThreadBranch = () => {
@@ -6152,6 +6173,14 @@ export default function ChatView(props: ChatViewProps) {
         ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), messages)]
         : [];
 
+    const heldSendItems = composerSendHeld
+      ? [
+          heldComposerSendBannerItem(
+            { draftTarget: composerDraftTarget, onCancel: cancelHeldSendStable },
+            messages,
+          ),
+        ]
+      : [];
     const limitRecoveryItems = limitRecoveryBanner === null ? [] : [limitRecoveryBanner];
 
     const stagedHandoffItems =
@@ -6171,6 +6200,7 @@ export default function ChatView(props: ChatViewProps) {
         ...usageLimitsItems,
         ...projectCloneItems,
         ...freshSessionItems,
+        ...heldSendItems,
         ...systemComposerBannerItems,
         ...handoffItems,
         ...backgroundWorkItems,
@@ -6184,6 +6214,7 @@ export default function ChatView(props: ChatViewProps) {
       ...usageLimitsItems,
       ...projectCloneItems,
       ...freshSessionItems,
+      ...heldSendItems,
       ...systemComposerBannerItems,
       ...handoffItems,
       ...backgroundWorkItems,
@@ -6316,6 +6347,9 @@ export default function ChatView(props: ChatViewProps) {
     (({ event }) => {
       if (!event.repeat) composerRef.current?.openControl(command);
     }) satisfies ChatShortcutHandler;
+  const steerNextQueuedMessage = (repeat = false) =>
+    routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
+  const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
   const turnNavigationRef = useRef<TimelineTurnNavigation>(null);
   const findStepRef = useChatShortcuts({
     enabled: activeThreadId !== null && !backgroundThread,
@@ -6460,9 +6494,7 @@ export default function ChatView(props: ChatViewProps) {
         ) {
           return false;
         }
-        return (
-          routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(event.repeat) === true
-        );
+        return steerNextQueuedMessage(event.repeat);
       },
       "thread.editQueuedMessage": ({ event }) =>
         routeKind !== "draft" &&
@@ -6979,7 +7011,8 @@ export default function ChatView(props: ChatViewProps) {
       const niaReplyTo = niaDraft?.replyTo ?? null;
       if (
         directAnnotation ||
-        (niaDraft && composerDraftHasNonPromptContent({ ...niaDraft, replyTo: null }))
+        (niaDraft && composerDraftHasNonPromptContent({ ...niaDraft, replyTo: null })) ||
+        countPreparingComposerImages(composerTargetKey(composerDraftTarget)) > 0
       ) {
         setThreadError(
           activeThread.id,
@@ -7048,10 +7081,11 @@ export default function ChatView(props: ChatViewProps) {
       });
       return;
     }
-    const sendCtx = detachedOverride
+    // Read before any wait; the composer on screen may belong to another thread after it.
+    let sendCtx = detachedOverride
       ? detachedOverride.sendContext
       : composerRef.current?.getSendContext();
-    const promptAtSend = commandText;
+    let promptAtSend = commandText;
     // `/side` beats an open question and a plan follow-up, which would send the text to main.
     const sideChatCommand =
       sendCtx && !directAnnotation && !queuedRunEdit.isEditing
@@ -7069,6 +7103,31 @@ export default function ChatView(props: ChatViewProps) {
         }),
       );
       return;
+    }
+    const startsSideChat =
+      sideChat.available && sideChatCommand !== null && sideChatDisabledReason === null;
+    const answersQuestion = answeringQuestion && !startsSideChat;
+    const heldForImages =
+      directAnnotation || answersQuestion ? null : holdComposerSend(composerDraftTarget);
+    if (heldForImages) {
+      if ((await heldForImages).status === "cancelled") return;
+      const draftAfterHold = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+      if (!draftAfterHold) return;
+      // A dictation sent after leaving the thread carries its transcript outside the draft.
+      promptAtSend = detachedOverride ? detachedOverride.prompt : draftAfterHold.prompt;
+      if (sendCtx) {
+        sendCtx = {
+          ...sendCtx,
+          prompt: promptAtSend,
+          images: draftAfterHold.images,
+          files: draftAfterHold.files,
+          terminalContexts: draftAfterHold.terminalContexts,
+          previewAnnotations: draftAfterHold.previewAnnotations,
+          reviewComments: draftAfterHold.reviewComments,
+          threadContexts: draftAfterHold.threadContexts,
+          environmentContexts: draftAfterHold.environmentContexts,
+        };
+      }
     }
     if (sideChat.available && sendCtx && sideChatCommand && sideChatDisabledReason === null) {
       const replyTo =
@@ -7799,6 +7858,7 @@ export default function ChatView(props: ChatViewProps) {
     }
 
     if (
+      currentRouteThreadKeyRef.current === routeThreadKey &&
       multipleModelSelections === null &&
       shouldDockDraftHeroForSubmission({ isDraftHeroState, activeThreadKey, submissionIntent }) &&
       activeThreadKey
@@ -7842,7 +7902,7 @@ export default function ChatView(props: ChatViewProps) {
     }
     if (sendQueuesBehindSetup) {
       setSetupQueueSendThreadKey(activeThreadKey);
-    } else {
+    } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
       beginLocalDispatch({
         preparingWorktree: multipleModelSelections !== null || prepareWorktree,
         submissionIntent:
@@ -7948,7 +8008,7 @@ export default function ChatView(props: ChatViewProps) {
         );
       }
       sendInFlightRef.current = false;
-      resetLocalDispatch();
+      if (currentRouteThreadKeyRef.current === routeThreadKey) resetLocalDispatch();
       return;
     }
     if (multipleModelSelections !== null) {
@@ -9058,6 +9118,7 @@ export default function ChatView(props: ChatViewProps) {
   const onProviderModelSelectStable = useStableCallback(onProviderModelSelect);
   const onEnvModeChange = (mode: DraftThreadEnvMode) => {
     if (multipleModelSelections !== null) return;
+    cancelHeldComposerSend(composerDraftTargetKey);
     if (canOverrideServerThreadEnvMode) {
       if (activeThread) setPendingServerThreadEnvModeEntry({ threadId: activeThread.id, mode });
       scheduleComposerFocus();
@@ -9346,6 +9407,7 @@ export default function ChatView(props: ChatViewProps) {
     workLocallyResendReady,
   ]);
   const onStartFromOriginChange = (nextStartFromOrigin: boolean) => {
+    cancelHeldComposerSend(composerDraftTargetKey);
     if (canOverrideServerThreadEnvMode && activeThread) {
       setPendingServerThreadStartFromOriginByThreadId((current) =>
         current[activeThread.id] === nextStartFromOrigin
@@ -10186,7 +10248,8 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadEnvironmentId={activeThread?.environmentId}
                                 activeThread={activeThread}
                                 activeThreadShell={activeThreadShell}
-                                readPromptHistoryMessages={readPromptHistoryMessages}
+                                readPromptHistory={readPromptHistoryStable}
+                                onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 isServerThread={isServerThread}
                                 isLocalDraftThread={isLocalDraftThread}
                                 forceExpandedOnMobile={

@@ -48,10 +48,10 @@ Select **Cancel** during **Push** or **Commit & push** to stop the action. This 
 
 ## Let the agent manage a thread's checkout
 
-Ask the agent to work on a new branch, use a worktree, or use an independent multiwork copy.
-The agent can inspect available branches and copies, create a checkout, and select it for the
-current thread. New threads receive brief guidance to prefer a fresh task branch and worktree
-for implementation, while respecting your project notes and explicit choices.
+Ask the agent to work on a new branch or in a worktree. The agent can inspect the available branches
+and worktrees, create a checkout, and select it for the current thread. New threads receive brief
+guidance to prefer a fresh task branch and worktree for implementation, while respecting your
+project notes and explicit choices.
 
 The Files panel and branch selector follow the agent's selection. During the current turn the
 agent must use the returned directory explicitly; its next turn starts there automatically.
@@ -70,11 +70,11 @@ seven days with no newer activity. It checks when the server starts and then hou
 build files in eligible worktrees are removed too. Branches and conversation history remain;
 resuming the thread recreates its checkout from the saved branch.
 
-Cleanup skips worktrees with uncommitted changes, active shared threads, running agents or
-terminal commands, and Git locks. Idle sessions and terminal tabs in an eligible worktree are
-closed. Configured project directories, worktrees outside d4research's managed directory, and independent
-multiwork clones are retained. Adjust the rules in **Settings → Worktrees → Cleanup**; see
-[Storage cleanup](./project-settings.md#storage-cleanup).
+Cleanup skips worktrees with uncommitted changes, active shared threads, running agents or terminal
+commands, and Git locks. Idle sessions and terminal tabs in an eligible worktree are closed.
+Configured project directories, worktrees outside d4research's managed directory, and separate
+clones are kept. Adjust the rules in **Settings → Worktrees → Cleanup**; see [Storage
+cleanup](./project-settings.md#storage-cleanup).
 
 ## Keep branches in step with the remote
 
@@ -95,7 +95,7 @@ Open the branch picker in the composer toolbar to see where every branch stands:
 A turn's diff shows only that turn's own edits, commits, and conflict fixes—excluding unrelated files brought in by a pull, merge, or rebase. Use the branch comparison to view everything changed against your base branch.
 
 - **Commits view** (web/desktop): Switch the Diff pane source picker to **Commits** to inspect the latest 100 local commits one by one.
-- **Commit links**: Links to local commits open in the Diff pane (follows **Settings → Diffs → Open pull requests in d4research**; `Cmd/Ctrl+Click` opens in browser).
+- **Commit links**: Links to local commits open in the Diff pane (follows **Settings → Diffs & pull requests → Open pull requests in d4research**; `Cmd/Ctrl+Click` opens in browser).
 - **Multi-repo projects**: Use the repository picker in the Diff pane and expand per-repo rows in thread details. See [Projects with several repositories](./multi-repo-projects.md).
 
 ## Create, review, and merge pull requests

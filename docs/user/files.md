@@ -6,11 +6,10 @@ the tree.
 
 ## Switching workspaces
 
-Use the workspace menu above the file tree to browse a live Git worktree or an existing multiwork
-copy of the same repository. Multiwork copies come from the configured multiwork directory. The
-menu orders worktrees by latest branch commit, newest first, and shows each branch with its absolute
-path. Switching here changes only the Files panel; it does not move the thread or check out another
-branch for the agent.
+Use the workspace menu above the file tree to browse another live Git worktree of the same
+repository. The menu orders worktrees by latest branch commit, newest first, and shows each branch
+with its absolute path. Switching here changes only the Files panel; it does not move the thread or
+check out another branch for the agent.
 
 ## Selecting
 

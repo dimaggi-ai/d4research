@@ -9,12 +9,9 @@ V2 is designed around the real provider behavior observed in the Codex app-serve
 ## Documents
 
 - [Core Graph And Data Model](./core-graph-and-data-model.md)
-- [Entity IDs And Correlation](./entity-ids-and-correlation.md)
 - [Feature Lifecycles](./feature-lifecycles.md)
-- [Thread Lineage And Context Transfer](./thread-lineage-and-context-transfer.md)
 - [Provider Switching And Context Handoff](./provider-switching-and-context.md)
 - [Orchestrator MCP Server](./orchestrator-mcp-server.md)
-- [Provider Capability System](./provider-capability-system.md)
 - [Testing Strategy](./testing-strategy.md)
 
 ## Primary Goals

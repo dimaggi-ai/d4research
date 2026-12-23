@@ -15,7 +15,7 @@ Desktop artifacts are cut on a maintainer machine rather than in CI, so when the
 ### Requirements
 
 - Git clone access to [dimaggi-ai/d4research](https://github.com/dimaggi-ai/d4research)
-- Node.js `26.13.1` (see `package.json` engines)
+- Node.js `26.15.1` (see `package.json` engines)
 - At least one provider CLI installed and authenticated (see [Providers](#supported-providers))
 
 ### Setup
@@ -89,7 +89,7 @@ The fork retains these parts of the upstream T3 Code platform:
 - **Background service** -- Run headless on Linux as a systemd service
 - **Keyboard-driven** -- Configurable keybindings with chord support
 - **Provider instances** -- Multiple accounts per provider driver with separate auth and config
-- **Settings** -- General, appearance, keybindings, providers, source control, connections, and beta feature panels
+- **Settings** -- General, appearance, keybindings, providers, source control, environments, and experimental features (Labs)
 
 ## d4research Additions
 
@@ -126,11 +126,9 @@ Research pipelines can orchestrate from Claude, Codex, Cursor, Grok, Muse, or Op
 
 ### Same-Thread Provider Handoff
 
-Switch models mid-conversation without losing context or leaving the thread. This is a product invariant, not an implementation detail: a handoff replaces the provider-native session but never creates a second thread, changes the thread ID or route, forks the transcript, or switches branch or worktree.
+Switch models mid-conversation without leaving the thread. A handoff replaces the provider's own session but never creates a second thread, changes the thread ID or route, forks the transcript, or switches branch or worktree.
 
-The client summarizes a bounded transcript and must prove the handoff context reached local Memo **before** anything else changes. Only then does it stop the old session, update the thread's model selection, and start the receiving provider on the same thread. If both memory writes fail, the switch is abandoned with the original provider still selected — the receiving model never starts against a visible history it cannot recover. The receiving turn is explicitly context-synchronization only: acknowledge and wait, do not resume prior work.
-
-**Context compression** optionally compacts the transcript before handing off. The local backend uses the resident bonsai2 model as a judge: messages the next agent needs verbatim (decisions, paths, errors, open tasks) are kept as written, background is summarized, and filler is dropped. Configure the model, input/output character caps, and a custom summary prompt in **Settings → General → Handoff**. The compressed summary goes in the prompt to save tokens while the full transcript goes to Memo to preserve accuracy. Compression never hard-fails a handoff; unavailable local memory does. Research handoffs skip compression by default so evidence crosses verbatim.
+Your next message makes the switch: the server passes a selection of the earlier conversation to the new provider, which then answers that message. **Settings → General → Handoff** offers three modes. **Bounded history** keeps the original request and recent messages, **Direct** sends the history uncut when it fits the model, and **Smart compaction** lets local models decide what stays verbatim and what is summarized. See [Context in portable handoffs](./docs/user/portable-handoffs.md).
 
 ### Skills
 
@@ -140,29 +138,15 @@ Select skills at two scopes: **global** in **Settings → Skills** (every turn i
 
 Install a skill from a Git repository and it is shared with compatible coding CLIs automatically. Installing the whole Agy plugin package is a separate opt-in, because a plugin can carry executable hooks and MCP servers on top of the instructions.
 
-### Local Shared Memory
+### Almanac Memory
 
-Providers exchange durable findings through a local shared-memory connector. Handoff context, evidence, file paths, commands, and uncertainty survive across provider switches and sessions. The default backend is a built-in SQLite store (FTS5 keyword search) inside the server itself — zero external dependencies. An external Memo REST server can be selected instead via the `memo-rest` backend in settings.
-
-When shared-memory injection is on, each delegate also receives a bounded set of local matches for
-its request **verbatim** — no summarization between what one model learned and what the next one
-reads. Raw composer-attachment chunks are excluded from that automatic path; agents retrieve those
-only through the exact chunk tokens carried by the turn that attached them.
+[Almanac](./docs/user/research-workflows.md#almanac) is an optional knowledge service for past conversations, documents, and short memories. Connect it in **Settings → Memory**, and agents from every provider can search it, read sources, and save findings. It runs where you run it; d4research does not include it.
 
 ### Managed Tool Guard
 
-Install, enable, disable, and uninstall [Dimaggi Tool Guard Core](https://github.com/dimaggi-ai/tool-guard-core) per environment from Settings. Four permission modes:
+Install, enable, disable, and uninstall [Dimaggi Tool Guard Core](https://github.com/dimaggi-ai/tool-guard-core) per environment in **Settings → Tool Guard**. While it is on, its rules apply in every access mode, including **Full access**. A matching rule blocks a command or asks you to review it first.
 
-| Mode                  | Behavior                                                      |
-| --------------------- | ------------------------------------------------------------- |
-| **Supervised**        | Ask before commands and file changes (enforcement)            |
-| **Auto-accept edits** | Allow routine edits, ask before riskier actions (enforcement) |
-| **Auto**              | Allow routine work, escalate risky actions (enforcement)      |
-| **Full access**       | Audit-only shadow mode, no blocking                           |
-
-Provider-native permissions remain the default. Tool Guard is opt-in and environment-scoped.
-
-**Policy editor** (new) -- View and edit enforcement rules directly from Settings > General > Agent permissions > Manage Policies. Add, modify, or remove rules with per-rule effect selection (deny/escalate/allow), regex pattern matching, and scope configuration.
+Provider-native permissions remain the default. Tool Guard is opt-in and environment-scoped. The same page has a rule editor: add, change, or remove rules, choose the effect (deny, escalate, or allow), and set the regex pattern and scope.
 
 ### Voice Workflows
 
@@ -176,17 +160,7 @@ the dedicated Usage page and thread context meter. Requires the local `sysmon` s
 
 ### Composer Additions
 
-Beyond the upstream composer, d4research adds pipeline triggers with autocomplete (`!research:`, `!dev:`), the Skills control for per-chat selections, and pasted-context capture: a paste or dropped text file over ~2,000 characters becomes an attachment chip (up to 8) you can review and remove, instead of burying your actual instruction under a wall of log. Small attachments travel directly with the turn; larger ones use the local Memo path below.
-
-Large text attachments do not have to fit inside one provider request. When the composed message approaches the 120,000-character input ceiling, d4research first commits the complete document to the environment's local Memo as independently searchable 16,000-character chunks (up to 2,000,000 characters per document). The turn carries only a compact head/tail preview and exact `memory_search` tokens, so an agent can retrieve the pieces it needs without reloading the whole file into context. A manifest is written last, making successful retries idempotent and incomplete writes non-authoritative.
-
-Memo must confirm the write before the draft can be cleared. Normal sends clear optimistically during dispatch and restore the draft if the server rejects the turn start; queued sends clear after the Memo-backed request enters the local queue. If memory is disabled, unavailable, or times out, the draft remains intact and Send is released for a retry instead of requiring a page reload. Providers with the injected d4research MCP toolkit can fetch chunks during the turn; Agy and externally managed OpenCode currently receive the preview only, while the full local copy remains available after a same-thread handoff to a capable provider.
-
-Memo-backed attachments use durable local storage. With the built-in SQLite backend, **Settings →
-Connections → Stored composer documents** lists complete and interrupted writes and can permanently
-delete one document's Memo rows. Deletion never rewrites the authoritative chat transcript. The
-external Memo REST contract cannot enumerate or delete these rows, so d4research reports that
-limitation explicitly and leaves retention management to that service.
+Beyond the upstream composer, d4research adds pipeline triggers with autocomplete (`!research:`, `!dev:`), the Skills control for per-chat selections, and pasted-text cards: on web and desktop, a paste of 2,000 to 90,000 characters becomes a card (up to 8 per message) that you can review and remove, instead of burying your instruction under a wall of log. A longer paste is attached as a text file, which the agent can read in parts.
 
 ---
 
@@ -194,16 +168,16 @@ limitation explicitly and leaves retention management to that service.
 
 Install and authenticate each CLI before starting sessions. See [provider setup docs](./docs/user/install.md) for details.
 
-| Provider                                  | CLI            | Notes                   |
-| ----------------------------------------- | -------------- | ----------------------- |
-| [Codex](./docs/user/providers-codex.md)   | `codex`        | OpenAI Codex CLI        |
-| [Claude](./docs/user/providers-claude.md) | `claude`       | Anthropic Claude Code   |
-| Cursor                                    | `cursor-agent` | Cursor agent mode       |
-| Grok                                      | `grok`         | xAI Grok CLI            |
-| [Junie](./docs/user/providers-junie.md)   | `junie`        | JetBrains Junie CLI     |
-| [Muse](./docs/user/providers-muse.md)     | `muse`         | Meta Muse Code CLI      |
-| OpenCode                                  | `opencode`     | OpenCode CLI            |
-| Agy                                       | `agy`          | Google Agy (Gemini) CLI |
+| Provider                                  | CLI            | Notes                  |
+| ----------------------------------------- | -------------- | ---------------------- |
+| [Codex](./docs/user/providers-codex.md)   | `codex`        | OpenAI Codex CLI       |
+| [Claude](./docs/user/providers-claude.md) | `claude`       | Anthropic Claude Code  |
+| Cursor                                    | `cursor-agent` | Cursor agent mode      |
+| Grok                                      | `grok`         | xAI Grok CLI           |
+| [Junie](./docs/user/providers-junie.md)   | `junie`        | JetBrains Junie CLI    |
+| [Muse](./docs/user/providers-muse.md)     | `muse`         | Meta Muse Code CLI     |
+| OpenCode                                  | `opencode`     | OpenCode CLI           |
+| Agy                                       | `agy`          | Google Antigravity CLI |
 
 Multiple instances of the same provider can run with separate auth via Settings > Providers.
 
@@ -238,7 +212,7 @@ docs/           User guides, internals, and runbooks
 - [Permission modes](./docs/user/permission-modes.md)
 - [Remote access](./docs/user/remote-access.md)
 - [Background service](./docs/user/background-service.md)
-- [Architecture overview](./docs/internals/overview.md)
+- [Architecture overview](./docs/internals/01_architecture.md)
 - [d4research scope](./docs/internals/d4research.md)
 - [Docker QA stack](./docs/operations/docker-qa.md)
 - [Keyboard shortcuts](./docs/user/keybindings.md)
@@ -249,7 +223,7 @@ docs/           User guides, internals, and runbooks
 - [Keeping app and server in sync](./docs/user/updating.md)
 - [Source control integrations](./docs/user/source-control.md)
 - Multiple accounts: [Codex](./docs/user/providers-codex.md) · [Claude](./docs/user/providers-claude.md)
-- Linux: [run T3 Code as a background service](./docs/user/background-service.md)
+- Linux: [run d4research as a background service](./docs/user/background-service.md)
 - [FAQ](./docs/user/faq.md)
 
 ## Contributing

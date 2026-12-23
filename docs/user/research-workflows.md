@@ -102,10 +102,7 @@ Prompt file contents are inlined **server-side** into the delegated request, so 
 own context never carries the file bodies. A file is readable only by the scenario it is attached
 to: a run of `audit` cannot inline a file you attached to `blog`, and a delegation that names a
 prompt file without naming its scenario is refused rather than answered from whichever scenario
-happens to hold that name. When shared-memory injection is on, each delegate also
-receives the top local-memory matches for its request **verbatim** — no summarization between what
-one model learned and what the next one reads. Research handoffs skip context compression by
-default for the same reason.
+happens to hold that name.
 
 ### Tracing
 
@@ -164,74 +161,13 @@ switch is not consumed by a delegation; it waits for the next normal message.
 
 ## Provider handoff
 
-Choose a different model while a provider session is active. d4research keeps the same thread and
-transfers context to the new provider.
+Choose a different model in a chat that has already started, and d4research keeps the same thread and
+passes earlier context to the new provider with your next message. Chat skills stay selected, because
+they belong to the thread. Switching between models of one provider that supports it is a plain model
+change and needs no handoff.
 
-### When handoff triggers
-
-A handoff is required when all of these are true:
-
-- A provider session has already started
-- The provider instance changed, the model change requires a new thread, or the provider driver
-  changed
-
-Switching models within the same provider (when the provider supports in-session model switching)
-does not trigger a handoff — it's a simple model swap.
-
-### Lifecycle
-
-```
-1. Build transcript     buildProviderHandoffTranscript(messages, maxChars)
-                        → tail-truncated plain text of the conversation
-2. Prepare context      POST /api/handoff/prepare
-                        → optional compression or deterministic truncation
-3. Attach context       append <handoff_context> to the user's pending message
-4. Update model         thread metadata updated to the target model selection
-5. Start receiving turn the user's instruction and context run as one turn on
-                        the same thread; no acknowledgement-only turn
-6. Rollback on failure  model selection reverted if the session transition fails
-```
-
-### What the receiving provider sees
-
-The handoff prompt tells the receiving provider:
-
-- Which thread and source provider it is continuing from
-- That the visible transcript is the authoritative conversation history
-- That shared memory is available through `almanac_recall` and `almanac_search`
-- Which global and chat skills are active, so the receiving provider keeps them active
-- A compact summary of the conversation so far
-- That it must act on the user's instruction outside the handoff block and not resume unrelated
-  prior work
-
-The merged global and chat skill names are included in the attached handoff block.
-Chat selections are keyed by the same durable thread id, so a provider switch does not change their
-scope. The receiving turn gets the normal per-turn skill references after compression, so
-compression cannot silently remove either preference.
-
-### Context compression (optional)
-
-When enabled in **Settings → General → Handoff → Context compression**, the transcript is sent
-through a chosen provider to produce a dense summary before handoff. This saves tokens on the
-receiving side.
-
-| Setting                   | Default   | Description                                                     |
-| ------------------------- | --------- | --------------------------------------------------------------- |
-| **Enabled**               | off       | Master toggle                                                   |
-| **Provider instance**     | —         | Which provider runs the compression (e.g. a local Ollama model) |
-| **Model**                 | —         | Model within that provider                                      |
-| **Max input characters**  | 6 000     | How much transcript to send to the compressor                   |
-| **Max output characters** | 2 000     | Max length of the compressed summary                            |
-| **Custom prompt**         | _(empty)_ | Override the default compression system prompt                  |
-
-The prepared summary goes in the handoff prompt. See
-[handoff-compression.md](../internals/handoff-compression.md) for implementation details.
-
-### Fallback behavior
-
-If compression is disabled, not configured, or returns an error, the handoff falls back to a
-structured transcript. Provider-backed compression has a 30-second total budget, so an exhausted
-provider cannot hold the switch open.
+[Context in portable handoffs](./portable-handoffs.md) explains what transfers and how to choose
+between bounded, direct, and smart handoffs.
 
 ## Decisions
 
@@ -258,31 +194,14 @@ Every agent can search Almanac with `almanac_search`, read sources with `almanac
 short memories with `almanac_recall`. Agents with write access can also use `almanac_remember`,
 `almanac_update`, and `almanac_forget`.
 
-Text an agent retrieves from Almanac is sent to that agent's provider.
-Do not store secrets in the brain. Files larger than 1 MiB and unsafe paths are refused.
-Review details larger than 256 KiB show an incomplete preview. You can reject the proposal
-on either client, or supply the full replacement file on web before accepting it.
+Text an agent retrieves from Almanac is sent to that agent's provider. Do not store secrets in it.
 
 ## Boundaries
 
 - Deep Research executes the pipeline you wrote; it does not create an unbounded autonomous swarm.
 - Delegations are real, bounded, budgeted calls; the orchestrator may not claim one ran unless it did, and delegates cannot delegate further.
 - Provider-native authentication and permission behavior still apply.
-- Research threads appear as normal threads in the sidebar. The pipeline brief is composed
-  client-side; delegation runs through the server's `research_delegate` tool with server-enforced
-  budgets.
+- Research threads appear as normal threads in the sidebar.
 - Tool Guard is separate and opt-in. See [Tool Guard](./tool-guard.md).
 - Voice conversation requires the d2 local voice gateway. It is an environment integration, not a
   hosted service bundled with a generic checkout.
-
-## Files
-
-| File                                            | Role                                                        |
-| ----------------------------------------------- | ----------------------------------------------------------- |
-| `packages/shared/src/researchPipeline.ts`       | Tag detection, directive parsing, orchestrator brief        |
-| `apps/server/src/mcp/toolkits/research/`        | `research_delegate` tool, delegation budgets                |
-| `apps/web/src/providerHandoff.ts`               | Handoff transcript, prompt, memory, compression client      |
-| `apps/web/src/components/ChatView.tsx`          | `onProviderHandoff` orchestration, `onStartDeepResearch`    |
-| `apps/web/src/components/chat/ChatComposer.tsx` | Workflows menu and composer integration                     |
-| `apps/server/src/handoffCompression.ts`         | Server-side compression via provider adapters               |
-| `apps/server/src/http.ts`                       | `/api/handoff/compress` and `/api/memory/handoff` endpoints |

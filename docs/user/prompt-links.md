@@ -1,6 +1,6 @@
 # Prompt links
 
-A prompt link opens T3 Code with a prefilled draft—useful for sharing prompts or adding one-click fixes in pull request comments.
+A prompt link opens d4research with a prefilled draft—useful for sharing prompts or adding one-click fixes in pull request comments.
 
 Links **never** auto-send or change your permission mode, branch, or worktree. They only open a draft for you to review and send.
 
@@ -26,7 +26,7 @@ https://app.t3.codes/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
 
 ## How links open
 
-Opening a link on `app.t3.codes` asks whether to use the desktop/mobile app, the current browser, or the download page (**Remember my choice** skips this next time). If links always open the app, clear **Remember my choice** on that page to be asked again.
+Copied links start with `https://app.t3.codes`, the address the d4research desktop and mobile apps recognize. Click one inside d4research and it opens there. In a normal browser that address is T3 Code's own web app, which is not connected to your d4research server. For a link that opens in a browser, use your server's address instead, for example `https://machine.tailnet.ts.net/new?prompt=…`.
 
 - **No `repo`**: Opens a no-project draft on your last-used machine.
 - **`repo`**: Opens in your most recent project for that repo (or offers **Clone** / **Use without project**).
@@ -34,10 +34,10 @@ Opening a link on `app.t3.codes` asks whether to use the desktop/mobile app, the
 - **`pr`**: Opens the thread linked to that PR, or prepares a new worktree draft on the PR branch after you confirm checkout.
 - **Thread prompt link** (`https://app.t3.codes/<environment>/<thread>?prompt=…`): Prefills that thread's composer (asks before overwriting an existing draft).
 
-`repo` and `pr` URLs work on any source control host T3 Code supports, such as GitLab or Bitbucket Cloud. Links to other hosts are refused, and a repository off GitHub is always shown with its host.
+`repo` and `pr` URLs work on any source control host d4research supports, such as GitLab or Bitbucket Cloud. Links to other hosts are refused, and a repository off GitHub is always shown with its host.
 
-T3 Code strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
+d4research strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
 
 ## Share a thread
 
-**Copy thread** copies a link (`https://app.t3.codes/threads/<environment>/<thread>`) that opens in T3 Code on desktop, web, or mobile and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.
+**Copy thread** copies a link (`https://app.t3.codes/threads/<environment>/<thread>`) that opens when you click it inside d4research and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.

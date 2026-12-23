@@ -15,7 +15,7 @@ the desktop app, a browser, or the mobile app.
 5. Run `d4research policy show` on the machine to
    [check what the server loaded](#check-what-the-server-loaded).
 
-The desktop app includes the `t3` command; see [The `t3` command](./install.md#the-t3-command).
+The desktop app includes the `d4research` command; see [Desktop command](./install.md#desktop-command).
 
 ## Write a policy
 
@@ -97,8 +97,8 @@ Set-ItemProperty -Path HKLM:\SOFTWARE\Policies\T3Tools\T3Code -Name Policy -Valu
 Deploy a pointer once, then change the policy by replacing one file on a web server:
 
 1. Create a signing key: `openssl genpkey -algorithm ed25519 -out key.pem`, then `openssl pkey -in key.pem -pubout`. Keep `key.pem` private.
-2. Sign the policy and publish the result at an `https` URL that needs no sign-in and does not redirect: `t3 policy sign policy.json --key key.pem --url https://it.example.com/t3.jwt > t3.jwt`.
-3. Deploy this pointer in any location above, except the Windows GPO template: use the registry `Policy` value or the policy file there. It cannot hold `settings` or `limits` of its own. `t3 policy check` on the pointer confirms that the published policy works.
+2. Sign the policy and publish the result at an `https` URL that needs no sign-in and does not redirect: `d4research policy sign policy.json --key key.pem --url https://it.example.com/t3.jwt > t3.jwt`.
+3. Deploy this pointer in any location above, except the Windows GPO template: use the registry `Policy` value or the policy file there. It cannot hold `settings` or `limits` of its own. `d4research policy check` on the pointer confirms that the published policy works.
 
 ```json
 {
@@ -111,13 +111,13 @@ Deploy a pointer once, then change the policy by replacing one file on a web ser
 }
 ```
 
-T3 Code downloads the policy every time it starts. If it cannot download or use it, it applies the last copy that worked. With no such copy, it **refuses to start**, so make sure each machine can reach the URL the first time.
+d4research downloads the policy every time it starts. If it cannot download or use it, it applies the last copy that worked. With no such copy, it **refuses to start**, so make sure each machine can reach the URL the first time.
 
 To start without restrictions in that case instead, add `"required": false` to `remote`. Do not use this when the policy is a security control: the saved copy is in the user's home folder, so a user who deletes it and blocks the URL gets around the policy.
 
-T3 Code also accepts any earlier policy you signed for the same URL. To retire one, sign with a new key and remove the old key from the pointer.
+d4research also accepts any earlier policy you signed for the same URL. To retire one, sign with a new key and remove the old key from the pointer.
 
-To change the signing key, deploy both public keys in `publicKeys`, publish a policy signed with the new key, then remove the old one. Versions without remote policy support refuse to start with a pointer, so update T3 Code first.
+To change the signing key, deploy both public keys in `publicKeys`, publish a policy signed with the new key, then remove the old one. Versions without remote policy support refuse to start with a pointer, so update d4research first.
 
 ## Check what the server loaded
 
@@ -244,13 +244,13 @@ d4research can place under the limit. Users still choose which ACP Registry agen
 The limit decides which modes d4research asks the provider for. It is not a sandbox; see
 [What a policy does not cover](#what-a-policy-does-not-cover).
 
-### Clients and T3 Connect
+### Clients
 
 `clients` lists how the server may run:
 
 - `desktop`: as the desktop app's own server.
 - `local-browser`: as a server only browsers on this machine reach, such as `d4research serve`.
-- `remote`: reachable from phones, other computers, and app.t3.codes over the network.
+- `remote`: reachable from phones and other computers over the network.
 
 `remote` controls whether the server is reachable from the network. A server reachable from the network also accepts browsers on this machine, and the two local kinds differ in how d4research was started. On machines with the
 desktop app, keep `desktop` in the list, or the app cannot start.
@@ -311,7 +311,7 @@ that routes Claude through Amazon Bedrock or a base URL for a company gateway. `
 `launchArgs` work only for providers that have those settings. With `"locked": true`, users cannot
 change the fields you set. With `"locked": false`, the fields fill in only what the user left
 empty. A `codex` entry that is locked, or any `codex` entry under `maxRuntimeMode`, also rules out
-[Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), since that runtime would skip
+[Connect a ChatGPT account](./providers-codex.md#connect-a-chatgpt-account), since that runtime would skip
 your fields. In the same way, an `opencode` entry that is locked or under `maxRuntimeMode` rules out a server URL, so OpenCode starts the binary you set.
 
 ### Updates

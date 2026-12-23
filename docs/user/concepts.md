@@ -48,19 +48,18 @@ model, session, and history untouched.
 A handoff changes the provider/model attached to the same thread. The visible transcript remains
 authoritative.
 
-Choosing another provider in a chat that has already started only _stages_ the switch — nothing runs
-yet, and the composer tells you the next message will hand off. That next message is the handoff:
-d4research attaches a bounded transcript to what you wrote, and the new provider answers your
-instruction. Automatic handoffs do not wait for compression. You can switch chats after sending;
-an accepted turn continues on its original thread. The context travels in the saved message.
+Choosing another provider in a chat that has already started runs nothing yet. Your next message
+makes the switch: the server passes the earlier conversation to the new provider, which then answers
+your message. While the previous provider's session is still open, the composer shows the pending
+switch and a **Cancel switch** button. You can open another chat after sending; the turn continues in
+its original thread.
 
-The attached context keeps the original task and recent messages, up to 60,000 characters, with
-less space available for very long instructions. Omitted history is marked. A failed or disconnected
-send is not a completed handoff; check the original thread for the sent message or error.
+Long conversations transfer as a selection that keeps the original request and recent messages. See
+[Context in portable handoffs](./portable-handoffs.md) for the limits and the available modes.
 
-In the thread, a handed-off message carries a compact **Handed off to …** row above your normal
-message bubble; expand it to read the context that travelled with it. Handoffs from older versions
-of d4research were a separate machine-written turn, and those still fold away behind the same row.
+The thread shows a **Context handoff** row with the previous and the new model. Messages from older
+versions of d4research can carry a **Handed off to …** row instead; expand it to read the context that
+was sent with them.
 
 ## Almanac
 

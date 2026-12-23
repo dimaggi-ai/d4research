@@ -6,7 +6,7 @@ downloads, and mobile-store apps install T3 Code, not d4research.
 ## Requirements
 
 - Git access to `dimaggi-ai/d4research`
-- Node.js `26.13.1`
+- Node.js `26.15.1`
 - At least one supported provider CLI installed and authenticated on the server machine
 
 ## Start d4research
@@ -36,8 +36,8 @@ is only the usual development default and shifts when occupied.
    whose model list contains the model you intend to use. Follow the remediation shown beside a
    provider that is installed but not authenticated, reachable, or model-ready.
 2. Add the cloned d4research directory as a project and open a new thread.
-3. Open **Settings → Connections**. Keep the built-in local shared-memory backend enabled for
-   provider handoffs and large-document storage.
+3. Optional: open **Settings → Memory** to connect [Almanac](./research-workflows.md#almanac), the
+   shared memory for agents. Everything else, including provider switches, works without it.
 4. Open the composer's **Workflows** menu. It contains Chat/Plan, named Dev pipelines, named
    Research scenarios, and the shared target policy.
 5. Run the [starter research scenario](./starter-research.md), then export the result from the

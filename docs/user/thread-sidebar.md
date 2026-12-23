@@ -10,7 +10,7 @@ The app remembers your choices on this device. New environments appear by defaul
 
 ## Start a thread
 
-- **Web and desktop**: **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
+- **Web and desktop**: **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, pick it from the branch toolbar under the composer.
 - **Mobile**: **New thread** uses the current, filtered, or last-opened project. Disable **Settings → General → Use last project** to pick every time.
 - **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
 
@@ -179,12 +179,12 @@ VM, a desktop, a laptop, a Mac mini, or a Mac Studio. In a separately served web
 where every environment is remote, each row wears its machine so you can tell them apart at a
 glance. The same icon appears wherever an environment is named: the thread tooltip, the command
 palette, the "Run on" picker, the pull request server filter, the provider settings device tabs,
-and the environment lists under **Settings → Connections**. On mobile it appears in the thread
+and the environment lists under **Settings → Environments**. On mobile it appears in the thread
 lists, the archive, the new-task environment picker, and the Environments and storage settings.
 
 Servers pick the icon themselves from the hardware they run on. A Mac reports its model, a Linux
 machine reports its chassis type and whether it is a virtual machine, and anything without a usable
-signal shows a generic server. To override it, open **Settings → Connections** and choose an icon
+signal shows a generic server. To override it, open **Settings → Sharing & access** and choose an icon
 for that environment; **Automatic** goes back to what the server detected. The choice is stored on
 that server, so every device that connects to it sees the same icon.
 

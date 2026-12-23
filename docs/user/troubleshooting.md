@@ -26,9 +26,9 @@ responsive.
 
 ## A Handoff Fails
 
-A provider handoff does not depend on a memory service. The receiving message carries the
-size-bounded visible-thread transcript, or a compressed summary, directly. A failed send leaves
-the draft in the composer; check the provider's status and send again.
+A provider handoff does not depend on a memory service. d4research selects the earlier
+conversation from the saved thread and passes it to the new provider with your message. A failed
+send leaves the draft in the composer; check the provider's status and send again.
 
 ## The Browser Disconnects or a Request Times Out
 

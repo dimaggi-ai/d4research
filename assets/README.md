@@ -59,7 +59,7 @@ Android artwork is instead rendered from the same Icon Composer SVG sources by
 - `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the shared
   transparent wordmark, sized to stay inside the safe zone for both the adaptive foreground and
   Android's monochrome themed icon
-- `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
-  artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
+
+d4research uses a solid background color for each variant, set in `apps/mobile/app.config.ts`.
 
 Rerun the export after changing a layer SVG.

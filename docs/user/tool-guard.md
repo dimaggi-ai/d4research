@@ -29,7 +29,7 @@ The source build writes the executable under `bin/`. If it is not on `PATH`, set
 
 ## Manage the d4research integration
 
-1. Open **Settings → General → Agent permissions**.
+1. Open **Settings → Tool Guard**.
 2. Under **d4research Tool Guard**, select **Install**.
 
 After installation, the same settings section provides **Enable**, **Disable**, and **Uninstall**.

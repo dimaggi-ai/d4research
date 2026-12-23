@@ -1,8 +1,8 @@
 # Remote architecture
 
 Each connection joins a client to one environment over HTTP and WebSocket. Direct access, Tailscale,
-SSH, and T3 Connect change how the client reaches the server; they do not introduce a different
-execution model.
+and SSH change how the client reaches the server; they do not introduce a different execution
+model.
 
 ## Identity is independent of the route
 
@@ -45,12 +45,16 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.
 
-## Hosted web is a client
+## Each server serves its own web client
 
-The hosted web app stores its connection catalog in the browser and connects directly to each
-environment without proxying traffic. A [hosted pairing URL](../../apps/web/src/hostedPairing.ts)
-puts the backend target in the query and the pairing secret in the URL fragment so the secret never
-reaches the hosted origin, then strips it from history.
+d4research runs no hosted web app. Pairing links open `/pair` on the server that issued them, with
+the secret in the URL fragment so it never reaches a proxy or an access log. A build that sets
+`VITE_HOSTED_APP_URL` gets [hosted pairing URLs](../../apps/web/src/hostedPairing.ts) instead: the
+query names the backend and the fragment still holds the secret. Never set it to an app another
+project runs, because that app would receive the secret.
+
+Copied thread and prompt links still start with `https://app.t3.codes`. Inside d4research they are
+identifiers, matched by path. A browser outside the app opens the upstream site.
 
 ## Desktop previews tunnel loopback
 

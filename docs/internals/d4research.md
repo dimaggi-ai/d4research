@@ -31,28 +31,17 @@ Prompt files attached to a scenario are inlined server-side into the delegated r
 
 A prompt whose first token is a bare `!provider:model` directive — with a task after it — is an **inline delegation**: that one turn is answered by the named target instead of the thread's provider. Parse order is load-bearing, because `!research:blog` and `!dev:review` are directive-shaped: `parseDevTrigger`, then `parseResearchTrigger`, then `parseInlineDelegateTrigger`, which additionally refuses `research`, `dev`, and `deep-research` as provider names. A bare trigger with no task is not a delegation.
 
-`parseInlineDelegateTrigger` owns the whole peel — leading whitespace and the client-side `Ultrathink:` effort marker — so composers, timelines, and the server cannot disagree about what parses. `mightBeInlineDelegateTrigger` is its cheap gate for callers that re-derive per render. Nothing else re-implements the peel.
+`parseInlineDelegateTrigger` owns the whole peel (leading whitespace and the client-side `Ultrathink:` effort marker), so composers, timelines, and the server cannot disagree about what parses. `mightBeInlineDelegateTrigger` is its cheap gate for callers that re-derive per render.
 
-`ProviderCommandReactor` diverts at the same point it detects a pipeline kind, before any expansion. The thread's provider is never consulted: no session is started, no model selection changes, and the persisted user message stays the compact trigger. Resolution reuses `resolveResearchDirective` against the live provider snapshots, then re-checks readiness with `exact` target policy — inline delegation authors no scenario, so `resolveAuthoredPipelineFallbackTargets` legitimately returns nothing and no fallback may be synthesized. An unresolvable directive terminates the turn in a visible error state; nothing stays running.
+`ProviderTurnStartService` offers a starting run to [`tryRunInlineResearchTurn`](../../apps/server/src/orchestration-v2/InlineResearchTurn.ts) before it opens a provider session. No session starts on the visible thread, its provider and model selection stay as they were, and the persisted user message stays the compact trigger. Nia's own chat does not delegate this way. The target must be ready exactly as named: inline delegation authors no scenario, so no fallback may be substituted. A target that cannot be resolved, or a message that carries a `<handoff_context>` block, ends the run with a visible error.
 
-The divert refuses before opening a turn if a delegation is already running in the thread (one per thread; the registry reserves the slot synchronously so two concurrent turn-start fibers cannot orphan each other) or if the message carries a `<handoff_context>` block (impossible from a correct client, and the carried context would be labeled for a provider that is not answering).
+The run uses ordinary records, not a new lifecycle: a `dynamic_tool` item with the `researchDelegate` ledger, an assistant message with the answer, and the `checkpoint.capture` effect that every completed turn requests. The checkpoint matters even though the delegate changes no files, because a restore keeps only turns that have one. Attribution lives in the ledger and the clients' badge; no machine text is added to the answer.
 
-The **delegate turn** is a normal turn shape assembled from existing commands, not a new lifecycle:
+`InlineDelegationRunner` runs the same bounded delegation as the MCP `research_delegate` tool and charges the same budget service, under the step name `inline`. Mixing the two entry points cannot double a thread's ceiling. The delegate runs in a temporary provider session outside the thread and gets no MCP credential, so it has no delegation tool. That is the structural guarantee against recursion.
 
-1. `thread.session.set` → `running` with a synthetic `activeTurnId` of `inline-delegate:<messageId>`, which is what makes the projector publish a running `latestTurn` and the clients show their ordinary working indicator. The record keeps the thread's existing `providerName`, or `null` when the thread never had a session — `providerName === null` is the pre-existing "no native session was ever established" marker, and the client's handoff-staging predicate reads it so a delegate-only thread never stages a pointless handoff.
-2. A `tool.started` activity carrying the same MCP tool-call payload shape a pipeline's `research_delegate` call emits, so `projectResearchDelegate` derives the compact `data.researchDelegate` ledger unchanged.
-3. `runBoundedDelegation` — the execution core shared with the MCP handler — charges the budget under run id `<threadId>:<turnId>` and synthetic step `inline`, then starts an **adapter-local** delegate session. That locality is the structural non-recursion guarantee, inherited as-is: no MCP credential is minted for the delegate, so it has no delegation tool. The turn's attachments ride along on `sendTurn`, exactly as a normal turn delivers them.
-4. On success, a `tool.completed` activity with the ledger, then `thread.message.assistant.delta` + `thread.message.assistant.complete` on the synthetic turn — the same commands adapters author assistant output with. Attribution lives in the ledger and the clients' badge; no machine text is prepended to the answer body.
-5. `thread.session.set` → `ready` when the thread had a session, `stopped` when it did not (or `error` with the typed `failureKind`, or `stopped` on interrupt), which settles the turn.
-6. A placeholder `thread.turn.diff.complete` records the turn boundary. The delegate changes no files, so this is not about the diff: revert retention keeps only turns carrying a checkpoint, and an assistant message is never rescued by the user-message fallback — a delegate turn without one loses its answer to any later revert. `CheckpointReactor` replaces the placeholder with a real git ref, exactly as it does for provider-reported diffs.
+Stopping the run interrupts the delegation. Every write is conditional on the run still being current, so a late answer cannot land on a run that has already ended.
 
-Every settle dispatch retries on transient engine failure, and a force-settle fallback clears the turn even when the richer rows cannot be written. Nothing may stay "running": restart reconciliation recognizes an `inline-delegate:*` `activeTurnId` and settles it as an interrupted delegation with a failed ledger row, instead of reporting a provider session that never existed.
-
-Cancellation interrupts the delegation fiber; the delegation's own `ensuring` cleanup stops the delegate session, and the fiber's `onExit` finalizer settles the turn. `providerService.interruptTurn` is deliberately not called — there is no thread session to interrupt.
-
-On the client, a send whose prompt parses as a delegation skips `applyStagedProviderHandoff` entirely and omits `modelSelection` from both `thread.turn.start` and the settings persist: a delegation must not consume a staged handoff, and it must not change the thread's model for an answer it did not write. The staged pick survives for the next normal send, and the banner says so.
-
-The budget `Ref` is provided once at the server runtime layer and merged, so the MCP `research_delegate` tool and the reactor share one accounting map. Mixing the two entry points cannot double a thread's ceiling.
+On the client, a send that parses as a delegation skips the staged handoff and leaves the thread's model selection alone. The staged pick survives for the next normal send, and the banner says so.
 
 Prompt-file resolution is deferred behind the charge (`resolvePromptFile`), not moved in front of it: "every `research_delegate` call burns budget" is the loop guard that stops a model retrying an invalid prompt-file argument for free.
 
@@ -60,9 +49,9 @@ Prompt-file resolution is deferred behind the charge (`resolvePromptFile`), not 
 
 An active chat can move to another model without creating a new thread. This is a permanent product invariant, not an implementation preference: a handoff may replace the provider-native session, but it must never create another d4research thread, change the thread ID or route, fork the visible transcript, branch, or worktree, or present the receiving provider as a separate chat. Any proposed change that does so is a regression.
 
-On the next send, the client attaches a size-bounded transcript of the visible thread, or a compressed summary when one was prepared, to the user's message in a `<handoff_context>` block. One turn-start command carries the target model, the instruction, and that context on the same thread ID. No memory write sits on this path, so an exhausted or unreachable provider cannot block the switch.
+On the next send, the client passes only the message and the target model, on the same thread ID. The server selects the history for the new provider and delivers it with that turn; see [Handoff modes and compaction](./handoff-compression.md). No memory write sits on this path, so an unavailable memory store cannot block the switch.
 
-The visible transcript remains authoritative. Almanac is the only memory store: agents read and write it through the `almanac_*` MCP tools, and the handoff block tells the receiving provider to use `almanac_recall` or `almanac_search` when it needs shared memory.
+The visible transcript remains authoritative. Almanac is the only memory store: agents read and write it through the `almanac_*` MCP tools.
 
 ### Oversized composer text
 
@@ -87,19 +76,19 @@ The voice conversation flow calls local transcription, summarization, and speech
 
 ## Inherited foundation
 
-The fork keeps T3 Code's Node WebSocket server, typed contracts, provider adapters, event-sourced commands/events/projectors, receipt-driven side effects, checkpoints, and web/desktop/mobile clients. It also preserves compatibility-facing names like the `t3` CLI and `T3CODE_HOME` to avoid breaking users or protocols.
+The fork keeps T3 Code's Node WebSocket server, typed contracts, provider adapters, event-sourced commands/events/projectors, receipt-driven side effects, checkpoints, and web/desktop/mobile clients. It also preserves compatibility-facing names like `T3CODE_HOME`, the `t3code://` scheme and the `~/.t3` folder to avoid breaking users or protocols. The command is `d4research`; only the launcher that the archive install scripts create is still named `t3`.
 
 Research changes must continue to account for:
 
 - web, desktop, and mobile surfaces where the feature is applicable;
-- local, remote, relay, and tunnel connections;
+- local, remote, Tailscale, and SSH connections;
 - Codex, Claude, Cursor, Grok, OpenCode, Junie, and other configured adapters;
 - reversible UI states and typed wire contracts;
 - performance on long threads and remote connections.
 
 ## Current boundaries
 
-- The repository is public and normally installed from source. Desktop builds are cut on a maintainer machine and attached to GitHub releases; there is no `d4research` npm package.
+- The repository is public and installed from source. The `v0.1.0` GitHub release is source-only, and no `d4research` npm package is published.
 - A pipeline executes the scenario the user wrote. It does not guarantee delegation: a pipeline with no `!provider:model` directives runs entirely on the orchestrating model, and a step may resolve in fewer visits than its budget allows.
 - Provider handoff carries its context in the receiving message. It does not depend on a memory service.
 - Almanac is optional. Without a configured Almanac command, agents have no shared memory store. Providers without the injected d4research MCP toolkit cannot use the `almanac_*` tools.

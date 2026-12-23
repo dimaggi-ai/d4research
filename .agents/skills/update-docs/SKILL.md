@@ -15,10 +15,10 @@ be verified against current source — never copy forward stale prose.
 - `docs/architecture/` — cross-cutting design docs.
 - `docs/internals/` — subsystem internals (providers, tool-guard, handoff
   compression, connection runtime, workspace layout, CI, scripts…).
-- `docs/internals/product-contracts.md` — **generated spec** of the contracts
-  package: one section per module in `packages/contracts/src/*.ts` (skip
-  `*.test.ts`), stating what the module governs, its key exported
-  schemas/unions, and which sides consume it (server / web / desktop / mobile).
+- `docs/internals/product-contracts.md` — summary of the core modules in the
+  contracts package: what each one governs, its key exported schemas/unions,
+  and which sides consume it (server / web / desktop / mobile). It is not a
+  full catalog.
 - `docs/operations/` — release, observability, QA.
 - `docs/user/` — user-facing guides (install, providers, tool guard,
   permission modes, keybindings…).
@@ -28,19 +28,20 @@ be verified against current source — never copy forward stale prose.
 1. **Diff-driven survey.** `git log --oneline -60` and `git diff --stat
    <last-docs-commit>..HEAD` to find what changed since docs were last touched
    (find it with `git log --oneline -20 -- docs/`). Read the touched
-   subsystems' source, not just commit messages.
-2. **Contracts spec.** Enumerate `packages/contracts/src/*.ts` and compare
-   against the section list in `docs/internals/product-contracts.md`. Add
-   sections for new modules, delete sections for removed ones, and update key
+   subsystems' source as well as the commit messages.
+2. **Contracts summary.** Check each section of
+   `docs/internals/product-contracts.md` against its module in
+   `packages/contracts/src`. Delete sections for removed modules and update key
    exports (schemas, unions, method maps like `WS_METHODS` /
-   `ORCHESTRATION_WS_METHODS`) where they changed. Note cross-module
+   `ORCHESTRATION_V2_WS_METHODS`) where they changed. Add a section only for a
+   module that other parts of the system are built on. Note cross-module
    relationships (rpc.ts aggregation, environmentHttp.ts HTTP mirror,
    baseSchemas.ts branded IDs).
 3. **Verify stale claims.** For each doc that names counts, defaults, paths,
    env vars, model lists, or port numbers, grep the source for the current
    value (e.g. built-in driver list in
    `apps/server/src/provider/builtInDrivers.ts`, tool-guard mode mapping in
-   `apps/server/src/provider/toolGuardRuntime.ts`, handoff defaults in
+   `packages/shared/src/toolGuardRuntime.ts`, handoff defaults in
    `packages/contracts/src/settings.ts`). Fix in place.
 4. **Coverage check.** Confirm docs exist for: provider adapter system + each
    built-in driver, tool guard (modes, managed lifecycle, external hooks,

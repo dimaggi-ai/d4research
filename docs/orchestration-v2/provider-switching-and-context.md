@@ -2,7 +2,7 @@
 
 Provider switching is a first-class V2 feature. An app thread may contain runs from multiple providers while preserving each provider's native conversation handles and the app's canonical conversation history.
 
-This document describes the provider-switching specialization of the broader [Thread Lineage And Context Transfer](./thread-lineage-and-context-transfer.md) model. Provider switching is a context transfer where the source and target app thread are usually the same thread. Forking, merge-back, and subagents use the same source-point/resolution concepts with different product lifecycles.
+This document describes the provider-switching specialization of the broader thread lineage and context transfer model. Provider switching is a context transfer where the source and target app thread are usually the same thread. Forking, merge-back, and subagents use the same source-point/resolution concepts with different product lifecycles.
 
 The recommendations below use summary-oriented terminology from the target design. The current
 portable delivery path selects intact saved messages within a budget and supplies references for

@@ -25,6 +25,11 @@ clients read declared capabilities, never provider names.
   `ProviderHost` rather than `apps/server`. Client definitions (`./client`) must stay browser- and
   React Native-safe.
 
+- **Agy and Junie use a bridge.** Their adapters keep the older interface behind
+  [LegacyAdapterV2](../../apps/server/src/provider/Layers/LegacyAdapterV2.ts), which declares no
+  rollback, native fork, snapshot, or subagent control. New providers implement `ProviderAdapter`
+  directly.
+
 ## Choose the integration shape
 
 The generic ACP integration excludes per-agent branches, private vendor RPC or HTTP calls, and
@@ -48,6 +53,10 @@ and permission claims match what the protocol can enforce.
   not fake a mode by auto-answering approvals in T3. Unoffered stored modes fall back to Supervised.
   Pass native approval and question option IDs through unchanged, and ensure every request can be
   declined.
+- **Read-only research needs an enforced sandbox.** Some provider CLIs accept a read-only request
+  and still write. [advisorySandbox](../../apps/server/src/provider/advisorySandbox.ts) lists them,
+  and research advisers and handoff compression refuse them. Agy qualifies on Linux when Bubblewrap
+  can mount the disk read-only.
 - **Hide plan mode unless it produces proposed-plan cards.**
 - **Startup phases come from real signals.** An adapter reports the step a starting turn is on as
   `startupPhase` on its provider session, and only when the protocol says so: a notification or an

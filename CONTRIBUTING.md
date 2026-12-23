@@ -3,8 +3,8 @@
 T3 Code is a project built by and for the community of agentic devs pushing the absolute limits of
 modern AI tools.
 
-See the [development runbook](docs/operations/development.md) for checkout, development, and testing.
-See the [release runbook](docs/operations/release.md) for desktop packaging.
+See the [development runbook](docs/operations/00_development.md) for checkout, development, and testing.
+See the [release runbook](docs/operations/03_release.md) for desktop packaging.
 
 T3 Code is built and maintained by a small team with a clear vision. We are explicitly NOT INTERESTED
 in new feature addition PRs from people outside of said team, with a small
@@ -47,8 +47,7 @@ Help us find things we can close.
 A +1 on an existing PR is ALWAYS better than another PR. Search the open PRs before you start. If one
 covers your bug, react to it, test it, and comment with what you saw.
 
-Report bugs in issues. Put feature requests in
-[Ideas discussions](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
+Report bugs and request features in [issues](https://github.com/dimaggi-ai/d4research/issues).
 
 ## Rules for a PR
 

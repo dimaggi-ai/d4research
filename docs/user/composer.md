@@ -5,7 +5,7 @@ Use the composer to send prompts, attach files, reference threads or pull reques
 ## Limits and large pastes
 
 - **Message length**: Up to 120,000 characters.
-- **Large pastes**: Pasting 32 KiB+ of text (or any paste that would exceed the message limit) turns it into a text-file attachment so it doesn't bloat the prompt. Use `Cmd+Shift+V` (Apple) or `Ctrl+Shift+V` (Windows/Linux) to paste inline instead.
+- **Large pastes**: On web and desktop, pasting 2,000 to 90,000 characters creates a card that you can review or remove, up to 8 per message. Longer pastes become a text-file attachment. On mobile, pastes of 32 KiB or more become a text-file attachment. Use `Cmd+Shift+V` (Apple) or `Ctrl+Shift+V` (Windows/Linux) to paste inline instead.
 
 ## Formatting
 
@@ -333,7 +333,7 @@ When a preview asks for a file password, enter it and select **Unlock**. d4resea
 Select an image or video attachment or link to preview it.
 
 - **Web and desktop**: Right-click media to save it or copy its path/URL.
-- **Desktop**: Right-click media or any file link and choose **Copy file** to paste the file itself into Finder, Explorer, or another app. A file on a remote environment is downloaded first. On Linux with Wayland, return to T3 Code if you switched away during the download; the copy finishes then.
+- **Desktop**: Right-click media or any file link and choose **Copy file** to paste the file itself into Finder, Explorer, or another app. A file on a remote environment is downloaded first. On Linux with Wayland, return to d4research if you switched away during the download; the copy finishes then.
 - **Mobile**: Long-press a thumbnail and choose **Save or share**.
 
 File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.

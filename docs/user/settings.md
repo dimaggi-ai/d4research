@@ -1,25 +1,43 @@
 # Settings
 
-Settings open from the sidebar. A search box at the top of the settings sidebar
-(`apps/web/src/components/settings/settingsSearch.ts`) finds individual controls across every page
-and jumps straight to them.
+Open Settings from the sidebar. The search box at the top of the settings list finds a single
+control on any page and takes you to it.
 
-| Page               | What it configures                                                                                                                                                                                                                                                                            |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **General**        | Thread defaults (new-thread behavior, start-from-origin, add-project location), assistant output delivery, confirmations, auto-open task panel, provider update checks, text generation model, **Handoff → Context compression**, and the d4research Tool Guard lifecycle (Agent permissions) |
-| **Appearance**     | Theme, glass opacity, environment identification, fonts (interface, prompt, code, terminal — size and family), font smoothing, word wrap, project grouping, time format, diff whitespace                                                                                                      |
-| **Keybindings**    | Rebindable commands, including thread and model-picker jump keys; see [Keyboard shortcuts](./keybindings.md)                                                                                                                                                                                  |
-| **Providers**      | Provider instances: driver, binary path, config directory, environment variables (with sensitive values stored server-side), accent colors, models, the Ollama preset for Claude, enable/disable, auth status, and update checks                                                              |
-| **Source control** | GitHub / GitLab / Azure DevOps integrations and PR/MR writing preferences; see [Source control](./source-control.md)                                                                                                                                                                          |
-| **Connections**    | Remote environments, pairing, version-skew warnings, and server updates                                                                                                                                                                                                                       |
-| **Tool Guard**     | The active Tool Guard policy: rule cards, and a full rule editor once the managed integration is installed; see [Tool Guard](./tool-guard.md)                                                                                                                                                 |
-| **Beta**           | Experimental toggles (for example Sidebar v2)                                                                                                                                                                                                                                                 |
-| **Archived**       | Archived threads                                                                                                                                                                                                                                                                              |
+| Page                        | What you can change                                                                                                                                               |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **General**                 | [Nia](#nia), provider handoff, [decisions](./research-workflows.md#decisions), project list order, language, time format, thread notifications, and confirmations |
+| **Appearance**              | Themes, contrast, glass opacity, chat width, sidebar rows, fonts, math, animations, and environment identification                                                |
+| **Chat**                    | Tool calls in chat, where threads open, send shortcut, follow-up behavior, and where links and subagents open                                                     |
+| **Diffs & pull requests**   | Diff colors, layout, whitespace, and whether pull requests open in d4research                                                                                     |
+| **Keybindings**             | Shortcuts for every command; see [Keybindings](./keybindings.md)                                                                                                  |
+| **Voice**                   | Dictation, read aloud, microphone, language, and dictionaries; see [Voice input](./voice-input.md)                                                                |
+| **SnapShots**               | Window capture and its shortcut; see [SnapShots](./snap-shot.md)                                                                                                  |
+| **Providers**               | Provider accounts, models, text generators, and automatic CLI updates                                                                                             |
+| **Tools**                   | MCP servers and saved tool approvals; see [MCP servers and skills](./tools.md)                                                                                    |
+| **Threads**                 | Default and fallback models, permissions, snooze, auto-settle, resuming after usage limits, and thread titles                                                     |
+| **Browser**                 | Agent browser access, profiles, viewport, recording, and where links open                                                                                         |
+| **Devices**                 | Simulators, emulators, and phones agents can use; see [Devices](./devices.md)                                                                                     |
+| **Scheduled tasks**         | Tasks that run on a schedule                                                                                                                                      |
+| **Research**                | Research pipelines and their models                                                                                                                               |
+| **Memory**                  | [Almanac](./research-workflows.md#almanac) and other shared memory                                                                                                |
+| **Dev pipelines**           | Named development pipelines                                                                                                                                       |
+| **Skills**                  | Skills available to agents                                                                                                                                        |
+| **Tool Guard**              | Installing [Tool Guard](./tool-guard.md) and editing its policy                                                                                                   |
+| **Projects**                | Project overview, actions, repositories, and overrides; see [project overrides](./project-settings.md)                                                            |
+| **Source control & issues** | Git hosts, issue trackers, merge method, and how commits and pull requests are written                                                                            |
+| **Worktrees**               | Location, cleanup, branch names, and submodules                                                                                                                   |
+| **Environments**            | Connected machines, linked environments, and load balancing                                                                                                       |
+| **Sharing & access**        | Network access, Tailscale HTTPS, pairing links, and authorized clients; see [Remote access](./remote-access.md)                                                   |
+| **Secrets**                 | Secret providers; see [Secrets](./secrets.md)                                                                                                                     |
+| **Maintenance**             | Disk cleanup, keep awake, background activity, continuing threads after restarts, and diagnostics                                                                 |
+| **Labs**                    | Features that are still being tried out                                                                                                                           |
+| **About**                   | Version, the `d4research` command, and the [Welcome page](./welcome-page.md)                                                                                      |
+| **Archive**                 | Archived threads                                                                                                                                                  |
 
-Settings live on the server (`ServerSettings` in `packages/contracts/src/settings.ts`) so they
-track the environment: every client connected to that same server sees the same configuration.
-Sensitive provider environment variables stay as server secrets and never return to clients after
-saving.
+Settings that affect agents, such as providers, threads, and Nia, are stored on the environment, so
+every client connected to it sees the same values. Appearance and some chat and voice settings are
+stored on each device. Values you mark as sensitive in a provider's environment variables stay on
+the server and are never sent back to a client.
 
 ## Nia
 
@@ -38,7 +56,7 @@ exceed the threshold while still working; a stuck report is evidence to inspect,
 not proof that the provider has failed. Existing problems are visible when you
 enable monitoring, but do not generate a new alert.
 
-Enable **agent chat**, choose a provider and model, and use the **Nia**
+Turn on **Enable Nia**, choose a **Chat model**, and use the **Nia**
 entry in the sidebar or home screen to open its conversation. Ask what is running,
 what needs you, or ask it to
 read a particular thread. Model options, including reasoning effort when offered,
@@ -52,7 +70,7 @@ reasoning effort. These choices are shared with Settings. You can attach images 
 files when the connected server supports attachments. Use the microphone to start a
 voice conversation. While Nia is running, choose **Queue** to send your next message
 after its current turn or **Steer** to update the current turn. The model for the tasks Nia
-starts is under **Tasks**.
+starts is **Task model**, in the same place.
 
 Nia shows the conversation for the selected context: your messages, Nia's replies, and the
 threads that wait for you. Reminders, task updates, and earlier actions are under **Activity**.
@@ -78,7 +96,7 @@ direct chat runs with full access and no provider approval prompts unless the en
 runtime limit restricts it. DeepSeek uses Nia's restricted manager tools and approval cards for
 direct chat. Direct chat runs from the home directory of the account
 running the connected server. Codex, Claude, Pi, and OpenCode can use their provider tools and
-the full T3 Code toolkit there; system-created overview and follow-up turns remain restricted.
+the full d4research toolkit there; system-created overview and follow-up turns remain restricted.
 
 **Ask** queues every managed action for your approval.
 
@@ -190,13 +208,13 @@ work project only after you approve a switch to that project's context. To remov
 mapping, choose **Unmapped** in its context setting.
 Notifications outside the Nia conversation keep their existing behavior.
 
-CTO tools are available only in Dimaggi sessions. Enable **CTO agents** to use them. The default
-**CTO base URL** is `http://127.0.0.1:9093` on the environment's host. Status,
+CTO tools are available only in Dimaggi sessions. Switch on **CTO** under **MCP servers** to use
+them. The default **CTO base URL**, under its **Setup**, is `http://127.0.0.1:9093` on the environment's host. Status,
 brief, and task-list reads are available at every permission level. CTO questions
 require Ask approval or Act mode. Only one question can run at a time. Nia
 can continue while it waits, and the answer appears in the same session. If you
 change context or start a new session before it arrives, a preview stays in the
-action log. Disabling Nia or **CTO agents** cancels the request. Task execution, task changes,
+action log. Disabling Nia or the **CTO** server cancels the request. Task execution, task changes,
 direction saves, and service operations are unavailable through these tools.
 
 **Heartbeat** is off by default. Choose 15, 30, or 60 minutes to have Nia review new or
@@ -216,9 +234,9 @@ Local producers can provide mail highlights and other snapshots through the over
 Each source needs an explicit context mapping in the environment's `overviewSources` setting;
 unmapped sources are ignored. Enabling heartbeat does not configure mail collection.
 
-Enable **System probes** to check failed user and system services, disk usage, pending OS
-updates, doctor results (`/var/lib/system-doctor/status.json`), and server health. Choose the disk warning percentage. These checks
-run on the environment's host, including when agent chat is off. Updates are checked at most
+Switch on **Host** under **MCP servers** to check failed user and system services, disk usage, pending OS
+updates, doctor results (`/var/lib/system-doctor/status.json`), and server health. Choose the disk warning percentage under its **Setup**. These checks
+run on the environment's host, including when Nia's chat is off. Updates are checked at most
 once every six hours; Nia does not install them. Missing or failed probes report unknown status,
 and missing doctor results or results older than 26 hours are reported as stale.
 

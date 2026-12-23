@@ -9,7 +9,7 @@ Confirm four things:
 1. The d4research server is connected.
 2. **Settings → Providers** shows at least one enabled provider as ready, with a model listed.
 3. Your project contains the checked-in sample corpus at [`docs/user/samples/kitten-fluffiness.md`](./samples/kitten-fluffiness.md).
-4. Local shared memory is enabled in **Settings → Connections** if you want to include a document that would exceed a provider request limit.
+4. Local shared memory is enabled in **Settings → Memory** if you want to include a document that would exceed a provider request limit.
 
 ## Run the deterministic sample
 
@@ -32,7 +32,7 @@ The starter is provider-independent. It does not name a second model, so **Deleg
 
 ## Export the result
 
-On web or desktop, use **Export thread as Markdown** in the thread header. The file contains the latest assistant result, the authoritative visible conversation, current provider/model identifiers, the latest turn state, and recorded research/provider lifecycle events.
+On web or desktop, use **Export Markdown** in the thread header. The file contains the latest assistant result, the authoritative visible conversation, current provider/model identifiers, the latest turn state, and recorded research/provider lifecycle events.
 
 Mobile renders the result and run state but does not currently offer the Markdown download action. Export from a connected web or desktop client without creating another thread.
 

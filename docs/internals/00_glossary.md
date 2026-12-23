@@ -40,3 +40,11 @@ Shared vocabulary across T3 Code. Architecture and lifecycle constraints belong 
 | Runtime mode      | The thread's permission policy. See [permission modes](../user/permission-modes.md).                         |
 | Interaction mode  | How the agent approaches the task, such as planning. Separate from permission policy.                        |
 | Checkpoint        | A saved workspace state used for diffs and restore, stored as a hidden Git ref.                              |
+
+## Research and handoff
+
+| Term              | Meaning                                                                                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider handoff  | Replacing the provider session attached to a thread without replacing the thread. Carried context is attached to the receiving message. See [handoff compression](./handoff-compression.md).                                                      |
+| Staged handoff    | A model pick from another provider in a started chat, held in the composer draft. Nothing runs until the next send, which switches providers and carries the context.                                                                             |
+| Inline delegation | A turn whose prompt opens with a `!provider:model` directive. That target answers it without changing the thread's provider, model selection, or history. See [InlineResearchTurn](../../apps/server/src/orchestration-v2/InlineResearchTurn.ts). |

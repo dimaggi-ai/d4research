@@ -13,12 +13,12 @@ When you switch providers mid-thread, continue after a portable restart, or fork
 
 ## Choose a handoff mode
 
-In **Settings → Handoff → Automatic handoff**, choose how provider switches transfer context:
+In **Settings → General → Handoff → Automatic handoff** on web or desktop, choose how provider switches transfer context:
 
 - **Bounded history** keeps the default selection described above.
-- **Direct (no compaction)** transfers the covered historical text intact. If it exceeds the
-  transfer allowance, the handoff fails instead of shortening it. Provider reasoning, native
-  tool state, and attachments still do not transfer.
+- **Direct (no compaction)** transfers the covered historical text intact when it fits the new
+  model's context window. History that does not fit goes through smart compaction. Provider
+  reasoning, native tool state, and attachments still do not transfer.
 - **Smart compaction** uses local models to judge context against your current request. It keeps
   essential messages verbatim where space allows, summarizes useful background, and drops filler.
   Your visible thread stays unchanged, and retrieval references remain available.
@@ -37,6 +37,6 @@ in your current request. Short histories that fit the output limit need no model
 If the target session doesn't have enough context room, d4research automatically starts a fresh provider session with a bounded history selection and sends your request—no manual `/compact` needed. If your request and attachments alone exceed the model's window, shorten the message or choose a larger-context model.
 
 - **History budget**: Operators can set `T3CODE_CONTEXT_HANDOFF_TOKEN_CAP` (default `16000`, range `1024`–`64000`) to adjust the initial history allowance. Direct mode bypasses this allowance while keeping the transfer ceiling and model capacity checks. Imported history has a separate 64,000-byte ceiling.
-- **Fallback estimates**: When a model doesn't report capacity, d4research assumes a 128,000-token window, reserves at least 16,000 tokens (or 25%) for instructions/tools/work, and conservatively estimates 1 token per UTF-8 byte, 8,192 tokens per image, and 4,096 tokens per other attachment.
+- **Fallback estimates**: When a model doesn't report capacity, d4research assumes a 128,000-token window, reserves at least 16,000 tokens (or 25%) for instructions/tools/work, and estimates 1 token per 4 UTF-8 bytes of history, 8,192 tokens per image, and 4,096 tokens per other attachment.
 - **Model changes**: Changing models or context-window options keeps reported usage for the same native conversation, while refreshing model-specific limits and discarding stale compaction thresholds.
 - Running background work stays intact during recovery—let it finish or stop it before retrying a handoff.

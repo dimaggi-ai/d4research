@@ -42,7 +42,7 @@ Customize `project.jump.1` through `project.jump.9` and `project.assign.1` throu
 - `mod+shift+c`: Copies the open PR's URL (or copies a thread chip link when no PR is open).
 - `mod+shift+k`: Copies the open PR's `#number`.
 
-Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybindings**.
+Remap under **Copy Link: Right Panel or Thread** and **Pull Request: Copy Number** in **Settings → Keybindings**.
 
 ## Find
 

@@ -46,13 +46,19 @@ running half-upgraded. See `packages/client-runtime/src/connection/compatibility
 
 `effect_sql_migrations` records `migration_id` and `name`, but the migrator compares ids only:
 rows at or below the recorded maximum are skipped without checking names. A database that ran a
-local or fork migration under an id this build later assigns to a different migration therefore
-never receives this build's migration at that id. After repairing supported V2 preview ledgers,
-[`runMigrations`](../../apps/server/src/persistence/Migrations.ts) rejects history that would skip a
-requested migration at id 59 or later without its expected name. Earlier name clashes remain
-warnings for compatibility with site-local migrations. There is no safe id range for a fork inside
-this ledger: any id at or below a future upstream id masks it forever, so fork schema changes belong
-in a separate migration table or outside the migrator entirely.
+fork migration under an id this build assigns to a different migration would therefore never receive
+this build's migration at that id.
+
+[`runMigrations`](../../apps/server/src/persistence/Migrations.ts) prevents that before it runs
+anything. When every recorded name is known but the ids differ, as in databases written by upstream
+T3 Code, `reconcileForkMigrationHistory` rewrites the ledger to this build's ids. V2 migrations
+start at id 62; from there on, an unknown name or a migration that would be skipped stops startup
+with an error. Clashes at earlier ids are only logged, because older databases can hold site-local
+migrations there.
+
+An id range cannot be reserved for a fork: any id at or below a future upstream id masks it. When an
+upstream merge brings migrations, renumber them after the fork's highest id and keep their names,
+because reconciliation matches on names.
 
 ## Recovery
 

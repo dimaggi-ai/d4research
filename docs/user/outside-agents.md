@@ -37,7 +37,7 @@ The page names the agent and where its access goes:
   Approval gives that service the access you select; only approve a service you trust.
 
 Only approve a sign-in you just started. To approve, enter a pairing code from
-**Settings → Connections** or from `d4research auth pairing create` on the host. A
+**Settings → Sharing & access** or from `d4research auth pairing create` on the host. A
 browser already signed in to the environment with permission to manage access
 can approve without a code.
 

@@ -71,7 +71,7 @@ consistently when regenerating the native project and building JavaScript.
 ## macOS
 
 The existing Electron desktop app remains a separate product and release path
-described in [release.md](release.md). This iOS archive is not a macOS Electron
+described in [03_release.md](./03_release.md). This iOS archive is not a macOS Electron
 archive. Enabling the iOS app on Apple Silicon Macs provides the mobile remote
 client, not the desktop app's local agent host. A native macOS TestFlight release
 of Electron requires MAS packaging, sandbox-compatible entitlements, and

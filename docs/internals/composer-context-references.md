@@ -173,7 +173,7 @@ remain only for files no chip references.
 Every copy path writes the canonical Markdown as `text/plain` and, when the selection holds
 chips, a structured fragment under `web application/x-t3-context-fragment+json`
 (`ComposerContextClipboardFragment`: version, source environment/thread/message, records; no
-bytes, no URLs). Composer copy and cut add it through a Lexical command listener; transcript
+bytes, no URLs). Composer copy and cut add it in the editor's own clipboard handler; transcript
 selection copy adds it from an `onCopyCapture` on the user message body while chips re-emit their
 links through `data-markdown-copy`; the whole-message button writes both through `ClipboardItem`
 and falls back to plain text.

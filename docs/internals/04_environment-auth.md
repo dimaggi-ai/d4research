@@ -11,10 +11,11 @@ The environment issues its own sessions and enforces their capabilities. See
   returns a credential to the caller requires `access:write` and every scope that credential
   carries: a pairing link, an MCP sign-in approval, a link code from a linked environment, and a
   guest link (which reads a thread). Revoking is not capped by the caller's scopes.
-- **Why the default grant includes management scopes.** `terminal:operate` and
-  `orchestration:operate` already grant OS-user execution (which can invoke `t3 auth session issue`),
-  so withholding access management from the default grant would not be a real boundary.
-  Narrower clients receive explicit scopes.
+- **Ordinary pairing leaves out access management.** A paired client gets
+  [`AuthStandardClientScopes`](../../packages/contracts/src/auth.ts), without `access:read` or
+  `access:write`. The desktop bootstrap and administrative credentials from the command line include
+  both. This limits what a client offers. It is not a security boundary: `terminal:operate` and
+  `orchestration:operate` already run commands as the OS user, who can issue a new session.
 - **No recoverable secrets in read models.** Only the creation response returns a raw pairing
   credential; access listings expose metadata only.
 - **DPoP binding.** Browser cookies, bearer tokens, and DPoP tokens share the scoped session model.
@@ -45,7 +46,8 @@ The environment issues its own sessions and enforces their capabilities. See
 - **Guest links are not sessions.** [GuestShareService](../../apps/server/src/guest/GuestShareService.ts)
   issues HMAC tokens bound to one share in the thread projection—never `SessionStore` rows—so no
   RPC, WebSocket, or MCP route can accept one. Closing, replacing, or archiving the share revokes
-  every token.
+  every token. Sharing needs a public address from the hosted relay, which d4research removed, so no
+  client offers it.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or

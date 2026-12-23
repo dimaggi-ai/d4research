@@ -1,5 +1,10 @@
 # Server updates
 
+d4research has no published update channel. The launcher protocol below describes how a running
+server changes versions, not a release service. Maintainers deploy with the
+[local deployment runbook](../operations/local-deployment.md). Never offer an upstream T3 Code
+release as a d4research update.
+
 ## Launcher ownership and compatibility
 
 A [stable launcher](../../apps/server/src/serviceLauncher.ts) owns the runtime selected by systemd,
@@ -63,6 +68,21 @@ restarts never depend on npm cache eviction or a moving tag.
    through service restarts in case the old version cannot open the restore. Mark it `.retained`
    only after recording the outcome.
    The next valid update request reclaims it even if a reinstall cleared the update record.
+
+## Desktop SSH fork payloads
+
+macOS desktop packages carry a self-contained CLI archive. Its SHA-256 fingerprint is the
+`serverBuildId`, because a fork can change without changing its version. Desktop SSH stages that
+archive under `runtime/forks` and never looks for it in the public release feed.
+
+- A reconnect reuses a healthy running server and leaves its runner file alone. Activation is an
+  explicit update action.
+- Only a matching default-home environment and its recorded PID and port can be replaced. systemd
+  and launchd services and external servers keep their owners.
+- The updater keeps the old runner and a SQLite snapshot of the stopped server, and restores both
+  if the trial never becomes ready.
+- The desktop verifies the descriptor, and the renderer waits for the requested build. A transport
+  reconnect alone does not prove the update.
 
 ## Client acknowledgement
 

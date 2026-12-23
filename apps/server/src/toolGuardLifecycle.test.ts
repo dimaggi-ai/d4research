@@ -952,6 +952,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       { mode: 0o755 },
     );
     let path = process.env.PATH;
+    let script = NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook");
     if (options.tools) {
       path = NodePath.join(root, "bin");
       await NodeFSP.mkdir(path);
@@ -962,6 +963,13 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
           .find((candidate) => NodeFS.existsSync(candidate));
         if (found) await NodeFSP.symlink(found, NodePath.join(path, tool));
       }
+      // The wrapper searches the system directories only, so a copy searches this one instead.
+      const source = await NodeFSP.readFile(script, "utf8");
+      const limited = source.replace(/^PATH=.*$/m, `PATH="${path}"`);
+      expect(limited).not.toBe(source);
+      script = NodePath.join(root, "scripts", NodePath.basename(script));
+      await NodeFSP.mkdir(NodePath.dirname(script));
+      await NodeFSP.writeFile(script, limited, { mode: 0o755 });
     }
     const environment: NodeJS.ProcessEnv = {
       PATH: path,
@@ -972,11 +980,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       ...options.env,
     };
     if (options.mode !== undefined) environment.T3RESEARCH_TOOL_GUARD_MODE = options.mode;
-    const result = NodeChildProcess.spawnSync(
-      NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook"),
-      [...(options.args ?? [])],
-      { input: options.input ?? LS, env: environment, encoding: "utf8", timeout: 10_000 },
-    );
+    const result = NodeChildProcess.spawnSync(script, [...(options.args ?? [])], {
+      input: options.input ?? LS,
+      env: environment,
+      encoding: "utf8",
+      timeout: 10_000,
+    });
     const read = (file: string) => NodeFSP.readFile(file, "utf8").catch(() => null);
     return {
       status: result.status,
@@ -1060,6 +1069,31 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       expect(result.stdout).toContain('"permissionDecision":"deny"');
     },
   );
+
+  it("never runs a program planted in the caller's PATH", async () => {
+    const planted = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-planted-"));
+    const ran = NodePath.join(planted, "ran");
+    for (const tool of ["bash", "dirname", "mkdir", "timeout", "cat", "jq", "readlink"])
+      await NodeFSP.writeFile(
+        NodePath.join(planted, tool),
+        `#!/bin/sh\necho ${tool} >> '${ran}'\n`,
+        { mode: 0o755 },
+      );
+    const result = await runWrapper({
+      mode: "enforcement",
+      env: { PATH: `${planted}${NodePath.delimiter}${process.env.PATH ?? ""}` },
+    });
+    expect(result.stdin).toBe(LS);
+    expect(NodeFS.existsSync(ran)).toBe(false);
+  });
+
+  it("asks a Core that supports groups to fail closed for tools the list does not name", async () => {
+    const groups = "-fail-closed-groups";
+    expect((await runWrapper({ mode: "enforcement" })).argv).not.toContain(groups);
+    // The stub answers `hook -h` with the same reply.
+    const { argv } = await runWrapper({ mode: "enforcement", reply: `${groups} list` });
+    expect(argv?.[argv.indexOf(groups) + 1]).toBe("shell,filesystem_writes,network_egress");
+  });
 
   it("passes Antigravity's own payload to Core, so file tools are checked", async () => {
     const reply = JSON.stringify({ decision: "deny", reason: "protected" });

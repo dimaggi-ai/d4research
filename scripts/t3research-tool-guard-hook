@@ -1,6 +1,11 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Marker used by the T3Research status endpoint: t3research-tool-guard-hook
 set -u -o pipefail
+
+# A directory the agent can write to must not supply bash, timeout, jq or cat. The caller's PATH
+# only finds Core and decide, which are then used and protected by their full paths.
+orig_path="${PATH:-/usr/local/bin:/usr/bin:/bin}"
+PATH="/usr/local/bin:/usr/bin:/bin"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "$script_dir/.." && pwd)"
@@ -39,9 +44,13 @@ fi
 data_dir="${T3RESEARCH_TOOL_GUARD_DATA_DIR:-$default_data_dir}"
 
 guard_bin="${T3RESEARCH_TOOL_GUARD_BIN:-tg}"
+case "$guard_bin" in
+  /*) ;;
+  *) guard_bin="$(PATH="$orig_path" type -P "$guard_bin")" ;;
+esac
 # A hook that prints nothing is an allow to Claude and Codex, so a Core that cannot run
 # has to deny instead.
-if ! command -v "$guard_bin" >/dev/null 2>&1; then
+if [ ! -f "$guard_bin" ] || [ ! -x "$guard_bin" ]; then
   decide deny "Tool Guard Core was not found, so this call was denied. Install Core or disable Tool Guard in d4research Settings."
 fi
 
@@ -74,7 +83,10 @@ for candidate in timeout gtimeout perl; do
   fi
 done
 core_seconds="${T3RESEARCH_TOOL_GUARD_TIMEOUT:-20}"
-case "$core_seconds" in '' | *[!0-9]*) core_seconds=20 ;; esac
+case "$core_seconds" in '' | *[!0-9]* | ???*) core_seconds=20 ;; esac
+# 0 would run Core without a limit, and more than 20 could outlast the provider's own.
+if [ "$core_seconds" -lt 1 ]; then core_seconds=1; fi
+if [ "$core_seconds" -gt 20 ]; then core_seconds=20; fi
 limited() {
   local seconds="$1"
   shift
@@ -173,6 +185,13 @@ if [ "$probe_seconds" -gt 5 ]; then
 fi
 hook_help="$(limited "$probe_seconds" "$guard_bin" hook -h </dev/null 2>&1 || true)"
 
+# When Core cannot check a call it denies the tools named in -fail-closed-tools. The groups add
+# every other tool that runs commands, writes files or uses the network.
+group_args=()
+case "$hook_help" in
+  *-fail-closed-groups*) group_args=(-fail-closed-groups shell,filesystem_writes,network_egress) ;;
+esac
+
 # Rotate decisions.jsonl before a single huge file slows down per-call chain checks or gets
 # truncated mid-write. Default 10 MiB; set T3RESEARCH_TOOL_GUARD_AUDIT_ROTATE_BYTES=0 to disable.
 audit_rotate_args=()
@@ -193,7 +212,7 @@ fi
 # pipefail, `| grep -q` closes the pipe early, Core dies of SIGPIPE and the call loses its review.
 review_args=()
 reviewer="$script_dir/t3research-tool-guard-reviewer"
-decide_bin="$(type -P decide)"
+decide_bin="$(PATH="$orig_path" type -P decide)"
 if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   [ -n "$decide_bin" ] &&
   [[ "$hook_help" == *-escalation-reviewer-max-score* ]]; then
@@ -211,7 +230,7 @@ if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   protect_args+=(-protect-path "$decide_bin")
   decide_target="$(readlink -f "$decide_bin" 2>/dev/null)"
   [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
-  IFS=: read -ra path_dirs <<<"${PATH:-}"
+  IFS=: read -ra path_dirs <<<"$orig_path"
   # Only a directory searched before the one that holds decide can shadow it. Protecting a decide in
   # every later one refused each command that names /usr/bin, /bin or ~/go.
   for dir in "${path_dirs[@]}"; do
@@ -231,6 +250,7 @@ guard() {
     "${protect_args[@]}" \
     ${review_args[@]+"${review_args[@]}"} \
     -fail-closed-tools "$fail_closed_tools" \
+    ${group_args[@]+"${group_args[@]}"} \
     "$@"
 }
 # This list replaces Core's default fail-closed set, so it names Antigravity's native shell and
@@ -363,4 +383,5 @@ if [ "$status" -ne 0 ] || ! [[ "$output" =~ $decision_pattern ]]; then
 fi
 # The agent reads this reason, so a blocked review rule tells it what to do next.
 escalated="Escalation returned as a denial (-escalate-as deny): "
-printf '%s\n' "${output//"$escalated"/"Tool Guard review required; ask the user to run it. "}"
+review_required="Tool Guard review required; ask the user to run it. "
+printf '%s\n' "${output//"$escalated"/$review_required}"

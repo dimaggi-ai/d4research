@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Antigravity protocol adapter for t3research-tool-guard-hook. Core reads Antigravity's own
 # payload, so file tools are evaluated as well as shell commands.
 set -u

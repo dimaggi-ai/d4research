@@ -40,8 +40,14 @@ Claude and Codex read an empty hook reply, or a non-zero exit other than 2, as a
 therefore used only for an allow: when Core is not found, exits non-zero, or prints nothing, the
 wrappers exit 0 with a deny. `-fail-closed-tools` replaces Core's default fail-closed set, so the
 list names Claude's shell and file tools (`MultiEdit` included), Codex's `apply_patch`, and Agy's
-`run_command` and file tools. Core's escalate-as-deny reason is
-rewritten to "Tool Guard review required; ask the user to run it." so the agent knows what to do.
+`run_command` and file tools. When Core supports `-fail-closed-groups`, the wrapper also names the
+shell, file-write and network groups, so a tool missing from the list is denied too. Core's
+escalate-as-deny reason is rewritten to "Tool Guard review required; ask the user to run it." so the
+agent knows what to do.
+
+The wrapper runs its own helpers (`timeout`, `jq`, `cat`) from the system directories only. The
+session's `PATH` can name a directory the agent writes to, so it is used only to find Core and
+`decide`.
 
 Grok has no managed entry of its own: it runs the hooks in `~/.claude/settings.json`, so it picks
 up the Claude entry. It sends `toolName`/`toolInput` instead of Claude's `tool_name`/`tool_input`,

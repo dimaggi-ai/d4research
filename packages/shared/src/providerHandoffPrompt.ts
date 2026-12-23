@@ -1,6 +1,5 @@
-// Keep builders and parsers together so compact display matches sent context.
-// The full message stays authoritative. Retain legacy context-only parsing
-// for threads created before combined instruction-and-context turns.
+// Saved messages can carry this block. New ones do not: the server transfers the history itself.
+// The builders stay beside the parsers so tests cover the exact text old messages hold.
 
 export interface ProviderHandoffPromptInput {
   readonly sourceThreadId: string;

@@ -112,7 +112,9 @@ you delete it. Add `--all` to include names that were already unused or missing
 before the merge.
 
 `rename` also runs `release-ops/brand-copy.mjs`, which changes "T3 Code" to
-"d4research" in the visible copy and moves each translation to its new key.
+"d4research" in the visible copy and moves each translation to its new key. In
+`docs/user` it also changes `t3 <command>` to `d4research <command>`. The triage prompt, its playbook and the bug
+report templates keep pointing at the d4research repository, so agents don't file our bugs upstream.
 
 Upstream lands several hundred commits a day. Merge often, because conflicts
 grow with the gap.

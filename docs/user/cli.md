@@ -1,54 +1,58 @@
-# CLI reference (`t3`)
+# Command reference (`d4research`)
 
-The `t3` command runs and manages T3 Code servers, background services, remote access, threads, workflows, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
+The `d4research` command starts servers, sets up other devices, and controls threads from a terminal. Run `d4research --help`, or add `--help` to any command, for every option.
 
-See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL https://t3.codes/install.sh | sh`, `irm https://t3.codes/install.ps1 | iex`, or `npx d4research@latest`).
+To get the command, see [Desktop command](./install.md#desktop-command). From a source checkout, use `node apps/server/src/bin.ts` in its place.
 
-## Running and connecting
+Some builds install the command as `t3`, and the examples in `--help` use that name. Both names run the same commands. The `npx t3` package on npm is T3 Code, a different product.
 
-| Command                  | Description                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).                                              |
-| `t3 serve`               | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                     |
-| `t3 app [path]`          | Open a directory as a project/thread in the running desktop app.                                                                 |
-| `t3 up`                  | Interactive setup for remote access (T3 Connect and/or LAN) plus background service (`--connect`, `--lan`, `--no-lan`, `--yes`). |
-| `t3 connect`             | Manage T3 Connect (`t3 connect`, `--for <email>`, `request`, `status`, `login`, `logout`, `link`, `unlink`).                     |
-| `t3 status`              | Show how other devices can reach this host (`--json`).                                                                           |
-| `t3 pair`                | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                    |
+## Start and connect
+
+| Command | What it does |
+| --- | --- |
+| `d4research [path]` | Start a server in this terminal and open the web app, optionally in a project folder. |
+| `d4research serve [path]` | Start a server without opening a browser and print pairing details. Common options are `--lan`, `--tailscale-serve`, `--host`, `--port`, and `--base-dir`. |
+| `d4research app [path]` | Open a folder as a project in the running desktop app. |
+| `d4research up` | Choose how other devices reach this machine and set up the background service. `--lan` and `--no-lan` answer the access question. `--yes` asks nothing. |
+| `d4research status` | Show the service and remote access settings. `--json` prints them for scripts. |
+| `d4research pair` | Print a one-time pairing link and QR code. Links last 5 minutes unless you set `--ttl`. `--tailscale` pairs over your tailnet, and `--scope` limits access. |
+
+T3 Connect is not part of d4research, so `d4research up --connect` does nothing useful here. See [Remote access](./remote-access.md) for the supported routes.
 
 ## Background service and updates
 
-| Command               | Description                                                                                                                                         |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 update [version]` | Update `t3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                    |
-| `t3 install`          | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                              |
-| `t3 uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                        |
+| Command | What it does |
+| --- | --- |
+| `d4research service` | `install`, `status`, `restart`, or `uninstall` the background service. `protect` keeps the server alive when agents run a Linux host out of memory. See [Background service](./background-service.md). |
+| `d4research update [version]` | Download another version and switch this machine to it. d4research has no public update channel yet, so read [Keeping d4research in sync](./updating.md) first. |
+| `d4research install` | Install the running version as a command. This does not install the background service. |
+| `d4research uninstall` | Remove the command, the background service, and downloaded versions. Your data stays. |
 
 ## Threads, projects, and workflows
 
-| Command       | Description                                                                                                                                                                                                                |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-t3-thread). |
-| `t3 project`  | Manage projects on the host (e.g. `t3 project add <path> --track <folder>`).                                                                                                                                               |
-| `t3 workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                     |
+| Command | What it does |
+| --- | --- |
+| `d4research thread` | `list`, `start`, `send`, `show`, or `configure` threads on the running server. See [Scripts on the host](./outside-agents.md#scripts-on-the-host). |
+| `d4research project` | `add`, `remove`, or `rename` projects. |
+| `d4research workflow` | Start, inspect, and steer workflow runs. See [Workflows](./workflows.md). |
+| `d4research usage` | Read `limits`, `tokens`, or `cost` as JSON from the running server. Cost is an estimate at API prices, not what your subscription charges. |
 
-## Environments, auth, themes, and policy
+## Environment, access, and appearance
 
-| Command          | Description                                                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 environment` | Name this environment on every device (`t3 environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
-| `t3 auth`        | Manage pairing codes, sessions, and T3 Connect device approvals (`pairing create`, `session list/revoke/issue`, `connect-device list/approve/revoke`).                                |
-| `t3 theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                   |
-| `t3 policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                               |
+| Command | What it does |
+| --- | --- |
+| `d4research environment` | `name` this environment, or `link`, `list`, and `unlink` other environments so agents here can work there. |
+| `d4research auth` | Manage one-time `pairing` codes and signed-in `session` entries. |
+| `d4research apns` | Set up Apple push notifications for this environment with your own signing key, send a test, or turn them off. |
+| `d4research theme` | `set`, `show`, or `clear` the environment's theme. See [Environment themes](./appearance.md#environment-themes). |
+| `d4research policy` | Check, show, sign, and create templates for a [managed policy](./managed-policy.md). |
 
-## Diagnostics and maintenance
+## Diagnose problems
 
-| Command            | Description                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `t3 doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
-| `t3 browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
-| `t3 browser open`  | Open a URL in the thread's built-in browser or the default browser; Linux terminals use it as `BROWSER`.   |
-| `t3 trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
-| `t3 triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the T3 triage playbook.                    |
-| `t3 feedback`      | Send or inspect agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |
+| Command | What it does |
+| --- | --- |
+| `d4research doctor` | Inspect the data folder and offer repairs. `--dry-run` only shows them, and `--fix` applies the recommended ones. It pauses the background service while it works. |
+| `d4research triage` | Investigate a problem with Claude Code, Codex, or Antigravity in your terminal. See [Triage](./triage.md). |
+| `d4research trace summary` | Summarize errors and slow operations from the server's local trace file. |
+| `d4research browser` | `setup` prepares a Linux host for the built-in browser. `open <url>` opens a page in the browser of the thread whose terminal runs it. |
+| `d4research feedback` | Save a feedback report on this machine, or `list` the saved reports. |

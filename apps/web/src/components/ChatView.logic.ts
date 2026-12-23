@@ -133,11 +133,7 @@ import { waitForAtomValue } from "../state/waitForAtomValue";
 import { isDevPipelinePrompt } from "../devPipeline";
 import { extractMarkdownLinkHrefs } from "@d4research/shared/markdownLinks";
 import { resolveMarkdownFileLinkMeta } from "../markdown-links";
-import {
-  buildImmediateProviderHandoffMessage,
-  isProviderHandoffCandidate,
-  shouldHandoffModelSelection,
-} from "../providerHandoff";
+import { isProviderHandoffCandidate, shouldHandoffModelSelection } from "../providerHandoff";
 import { isDeepResearchPrompt } from "../researchPipeline";
 
 export function formatOutgoingPrompt(params: {
@@ -1292,8 +1288,7 @@ export function getStartedThreadModelChangeBlockReason(
 /**
  * Whether an outgoing model selection would hand off, and whether its target can
  * actually receive one. `unavailable` exists so the dispatch can refuse: a
- * required handoff whose target is unhealthy must abort, never downgrade to a
- * plain send that switches the provider-native session without carrying context.
+ * switch to an unhealthy target must abort before it becomes the thread's provider.
  */
 export type ProviderHandoffResolution =
   | { readonly kind: "none" }
@@ -1320,14 +1315,14 @@ export function resolveProviderHandoff(input: {
   const currentInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
   // A session record with no provider name was never a native session:
   // an inline delegation synthesizes one purely to say "this thread is
-  // busy". Handing off from a provider that never ran would stage a
-  // pointless context bridge, so it does not count as started.
+  // busy". There is no history to hand off from a provider that never
+  // ran, so it does not count as started.
   const hasStartedSession = thread.runtime !== null && thread.runtime.providerName !== null;
   const driverKind =
     providers.find((snapshot) => snapshot.instanceId === nextModelSelection.instanceId)?.driver ??
     null;
   // Derive required handoff from the outgoing selection, independently of target health.
-  // A sibling instance must still carry handoff context before switching sessions.
+  // A sibling instance starts its own session, so it needs the handoff too.
   const requiresHandoff = shouldHandoffModelSelection({
     hasStartedSession,
     currentInstanceId,
@@ -1362,42 +1357,13 @@ export function resolveProviderHandoff(input: {
 }
 
 /**
- * Wraps an outgoing message in the handoff its resolution requires. Returns
- * null when no handoff applies and `error` when the send must abort: an
- * unavailable target, or a message too long to carry the context.
+ * Why a send must abort instead of switching provider, or null when it may go out. The switch itself
+ * needs nothing in the message: the server transfers the saved history to the receiving provider.
  */
-export function applyProviderHandoffToMessage(input: {
-  readonly resolution: ProviderHandoffResolution;
-  readonly composedText: string;
-  readonly thread: { readonly id: ThreadId; readonly title: string };
-  readonly messages: ReadonlyArray<{ readonly role: string; readonly text: string }>;
-  readonly projectTitle: string | undefined;
-  readonly enabledSkills: ReadonlyArray<string>;
-}): { readonly text: string } | { readonly error: string } | null {
-  const { resolution } = input;
-  if (resolution.kind === "none") return null;
-  if (resolution.kind === "unavailable") {
-    return { error: `${resolution.displayName} is not available to receive a handoff.` };
-  }
-  try {
-    const text = buildImmediateProviderHandoffMessage({
-      promptText: input.composedText,
-      messages: input.messages,
-      context: {
-        sourceThreadId: input.thread.id,
-        sourceThreadTitle: input.thread.title,
-        targetInstanceId: String(resolution.target.instanceId),
-        targetModel: resolution.target.model,
-        targetLabel: resolution.displayName,
-        project: input.projectTitle,
-        enabledSkills: input.enabledSkills,
-      },
-    });
-    const lengthError = outgoingMessageLengthError(text);
-    return lengthError !== null ? { error: lengthError } : { text };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "The provider handoff failed." };
-  }
+export function providerHandoffError(resolution: ProviderHandoffResolution): string | null {
+  return resolution.kind === "unavailable"
+    ? `${resolution.displayName} is not available to receive a handoff.`
+    : null;
 }
 
 export async function waitForStartedServerThread(

@@ -66,7 +66,7 @@ import {
   deriveThreadPipelineKind,
   NO_PROVIDER_HANDOFF,
   outgoingMessageLengthError,
-  applyProviderHandoffToMessage,
+  providerHandoffError,
   resolveProviderHandoff,
   type ProviderHandoffResolution,
 } from "./ChatView.logic";
@@ -643,7 +643,6 @@ import { environmentPresentations } from "../state/presentation";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import PlanSidebar from "./PlanSidebar";
-import { mergeEnabledSkillNames } from "@d4research/shared/enabledSkillsContext";
 import { researchActivitiesFromTurnItems } from "../researchTimeline";
 import { listDevScenarios, providerDriverSupportsPipelineOrchestration } from "../devPipeline";
 import { lazyWithReload } from "../lazyWithReload";
@@ -4393,7 +4392,7 @@ export default function ChatView(props: ChatViewProps) {
     setThreadError,
   });
 
-  // Export and handoff need the replies, which this view does not follow while they stream.
+  // Export needs the replies, which this view does not follow while they stream.
   const readDisplayMessages = () => {
     if (routeThreadDetailRef === null) return [];
     const liveTurnItems = appAtomRegistry.get(
@@ -4423,21 +4422,6 @@ export default function ChatView(props: ChatViewProps) {
     pipelineKind !== null && phase === "running" ? routeThreadDetailRef : null,
     selectResearchDelegations,
   );
-  const applyStagedProviderHandoff = (selection: ModelSelection, text: string) =>
-    activeThread
-      ? applyProviderHandoffToMessage({
-          resolution: resolveProviderHandoffForSelection(selection),
-          composedText: text,
-          thread: activeThread,
-          messages: readDisplayMessages(),
-          projectTitle: activeProject?.title,
-          enabledSkills: mergeEnabledSkillNames(
-            settings.skills.enabledByDefault,
-            settings.skills.enabledByThread[routeThreadRef.threadId] ?? [],
-          ),
-        })
-      : null;
-
   // After a wait the composer can show another draft: another thread's, a question's answer, or a
   // queued message opened for an edit. Then only the store takes the prompt.
   const writeToEditor = (
@@ -5405,23 +5389,22 @@ export default function ChatView(props: ChatViewProps) {
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const composedOutgoingText = formatOutgoingPrompt({
+    const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,
       models: ctxSelectedProviderModels,
       effort: ctxSelectedPromptEffort,
       text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
     });
-    const sendIsInlineDelegate = parseInlineDelegateTrigger(composedOutgoingText) !== null;
-    const handoffForSend =
+    const sendIsInlineDelegate = parseInlineDelegateTrigger(outgoingMessageText) !== null;
+    const handoffError =
       sendIsInlineDelegate || launchResearchInNewThread
         ? null
-        : applyStagedProviderHandoff(ctxSelectedModelSelection, composedOutgoingText);
-    if (handoffForSend !== null && "error" in handoffForSend) {
-      setThreadError(threadIdForSend, handoffForSend.error);
+        : providerHandoffError(resolveProviderHandoffForSelection(ctxSelectedModelSelection));
+    if (handoffError !== null) {
+      setThreadError(threadIdForSend, handoffError);
       return;
     }
-    const outgoingMessageText = handoffForSend?.text ?? composedOutgoingText;
     const outgoingLengthError = outgoingMessageLengthError(outgoingMessageText);
     if (outgoingLengthError !== null) {
       setThreadError(threadIdForSend, outgoingLengthError);
@@ -6285,22 +6268,21 @@ export default function ChatView(props: ChatViewProps) {
     const threadIdForSend = activeThread.id;
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
-    const composedFollowUpText = formatOutgoingPrompt({
+    const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,
       models: ctxSelectedProviderModels,
       effort: ctxSelectedPromptEffort,
       text: trimmed,
     });
-    const followUpIsInlineDelegate = parseInlineDelegateTrigger(composedFollowUpText) !== null;
-    const handoffForFollowUp = followUpIsInlineDelegate
+    const followUpIsInlineDelegate = parseInlineDelegateTrigger(outgoingMessageText) !== null;
+    const handoffError = followUpIsInlineDelegate
       ? null
-      : applyStagedProviderHandoff(ctxSelectedModelSelection, composedFollowUpText);
-    if (handoffForFollowUp !== null && "error" in handoffForFollowUp) {
-      setThreadError(threadIdForSend, handoffForFollowUp.error);
+      : providerHandoffError(resolveProviderHandoffForSelection(ctxSelectedModelSelection));
+    if (handoffError !== null) {
+      setThreadError(threadIdForSend, handoffError);
       return false;
     }
-    const outgoingMessageText = handoffForFollowUp?.text ?? composedFollowUpText;
 
     sendInFlightRef.current = true;
     beginLocalDispatch({ preparingWorktree: false });

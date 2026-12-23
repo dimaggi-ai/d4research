@@ -44,7 +44,7 @@ run a headless server from the CLI, or have the desktop app launch d4research ov
 
 If you are already running the desktop app and want to make it reachable from other devices:
 
-1. Open **Settings** → **Connections**.
+1. Open **Settings** → **Sharing & access**.
 2. Under **This environment**, toggle **Network access** on. This will restart the app and run the backend on all network interfaces.
 3. The settings panel will show the default reachable endpoint, with a `+N` control when more endpoints are available. Expand it to inspect alternatives such as loopback, LAN, private-network, or HTTPS endpoints.
 4. Use **Create Link** to generate a pairing link you can share with another device.
@@ -59,7 +59,7 @@ available. You can set another endpoint as the default from the expanded endpoin
 - Non-loopback HTTP endpoints are useful for direct LAN pairing.
 - Loopback-only endpoints are not useful for another device unless that device is the same machine.
 
-If the copied link points directly at `http://192.168.x.y:3773`, open it from a client that can reach that LAN address. If it points at `https://client.example.com/pair?...`, the hosted web app will save the environment and connect directly to the backend URL in the link.
+If the copied link points directly at `http://192.168.x.y:3773`, open it from a client that can reach that LAN address. The link opens the web app served by that same server. Only a build configured with its own web client address creates links such as `https://client.example.com/pair?...`. That client saves the environment and connects directly to the backend in the link.
 
 In the mobile app's **Add Environment** form, a numeric IP address without a scheme uses HTTP. Include `https://` explicitly when the backend is served over HTTPS.
 
@@ -75,7 +75,7 @@ Depending on your Tailscale setup, this may include:
 
 The Tailscale HTTPS endpoint uses the clean MagicDNS URL, such as
 `https://machine.tailnet.ts.net/`, and is off until you opt in. Turn on **Enable Tailscale HTTPS**
-on the **Tailscale HTTPS** row in **Settings** → **Connections**. The desktop app restarts the
+on the **Tailscale HTTPS** row in **Settings** → **Sharing & access**. The desktop app restarts the
 backend with the same server-side behavior as `d4research serve --tailscale-serve`, then the server asks
 Tailscale Serve to proxy HTTPS traffic to the local backend. Turn the same switch off to stop it.
 
@@ -207,12 +207,12 @@ From there, connect from another device in either of these ways:
 - scan the QR code on your phone
 - in the desktop app, enter the full pairing URL
 - in the desktop app, enter the host and token separately
-- in the hosted web app, open a hosted pairing URL when the backend is reachable over HTTPS
+- in any browser that can reach the server, open the pairing URL
 
 Run `node apps/server/src/bin.ts serve --help` for the full flag reference. It supports the same
 general startup options as the normal server command, including an optional `cwd` argument.
 
-For hosted web pairing over Tailscale HTTPS, opt in to Tailscale Serve:
+To pair over HTTPS on your tailnet, opt in to Tailscale Serve:
 
 ```bash
 node apps/server/src/bin.ts serve --tailscale-serve
@@ -232,7 +232,7 @@ the environment the project lives on. Every saved environment is offered, not on
 
 Use this when you want the desktop app to start or reuse d4research on another machine over SSH.
 
-1. Open **Settings** → **Connections**.
+1. Open **Settings** → **Environments**.
 2. Under **Remote Environments**, choose **Add environment**.
 3. Select the SSH launch flow.
 4. Enter the SSH target, such as `user@example.com`.
@@ -292,12 +292,12 @@ running is left alone.
 
 Each desktop app keeps one session on the host for its SSH connection and reuses
 it when it reconnects. Revoke sessions you no longer use in **Settings →
-Connections** on the host, or on a headless host with `d4research auth session list` and
+Sharing & access** on the host, or on a headless host with `d4research auth session list` and
 `d4research auth session revoke <id>`. A desktop that can still sign in over SSH pairs
 again on its next connect.
 
-For Antigravity's Google callback on a remote host, see
-[remote sign-in](./providers-antigravity.md#sign-in-from-a-remote-device).
+For Antigravity's Google callback on a remote host, see its
+[sign-in methods](./providers-antigravity.md#sign-in-methods).
 
 With mise, asdf, fnm, or nodenv, make sure the tool's shim directory is installed and resolves to a Node version satisfying the range above without an interactive shell.
 
@@ -362,7 +362,7 @@ start.
 ## Updating a Remote Server
 
 When the d4research web or desktop app and a remote server use different versions, a warning appears in
-the conversation and in **Settings** → **Connections**. Follow the action shown there: d4research may
+the conversation and in **Settings** → **Environments**. Follow the action shown there: d4research may
 be able to update and reconnect the server for you, or it may ask you to update the desktop app or
 run a copied command on the server machine.
 
@@ -384,8 +384,9 @@ Instead:
 
 After pairing, future access is session-based. You do not need to keep reusing the original token unless you are pairing a new device.
 
-## Hosted Web App Pairing
+## Pair with a separately hosted web client
 
+Every d4research server serves its own web app, so most people can skip this section.
 A separately hosted d4research web client can save a remote backend in browser local storage.
 Use a client built from the same d4research release as the server; the upstream T3 Code
 web app is a separate distribution. With your client hosted at `https://client.example.com`,

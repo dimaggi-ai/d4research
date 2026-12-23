@@ -1,3 +1,4 @@
+import { runIsSilent } from "@d4research/client-runtime/d4-agent-timeline";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -6,7 +7,7 @@ import { resolveThreadOrigin } from "@d4research/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useThreadPopoutStore } from "../threadPopoutStore";
-import { resolveIdleCompaction } from "@d4research/contracts/settings";
+import { resolveIdleCompaction, type ToolCallVisibility } from "@d4research/contracts/settings";
 import { canResumeThread } from "@d4research/client-runtime/state/thread-execution";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
 import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
@@ -1023,10 +1024,13 @@ type ChatViewProps = {
   timelineHandle?: RefObject<ChatViewTimelineHandle | null>;
   /** Hide workspace panels. A custom header may still expose the terminal drawer. */
   conversationOnly?: boolean;
+  /** Used here instead of the "Tool calls in chat" preference. */
+  toolCallVisibility?: ToolCallVisibility | undefined;
   /** When something other than a finished run last asked for the user's attention here. */
   noticeAt?: string | null | undefined;
   mapTimelineItems?: (
     items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+    activeRunId: RunId | null,
   ) => ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
 } & (
   | {
@@ -1580,6 +1584,7 @@ function ChatViewContent(props: ChatViewProps) {
     composerHandle,
     timelineHandle,
     conversationOnly = false,
+    toolCallVisibility,
     mapTimelineItems,
     noticeAt,
   } = props;
@@ -2247,6 +2252,7 @@ function ChatViewContent(props: ChatViewProps) {
   const activeLatestRun = isServerThread ? serverLatestRun : (activeThread?.latestRun ?? null);
   const activeActivityRun = isServerThread ? serverActivityRun : (activeThread?.latestRun ?? null);
   const activeRuntime = isServerThread ? serverRuntime : (activeThread?.runtime ?? null);
+  const activeRunningTurnId = activeRuntime?.activeRunId ?? null;
   const hasHeldQueuedRuns =
     isServerThread &&
     serverProjection?.runs.some((run) => run.status === "queued" && run.queueHeld === true) ===
@@ -3821,8 +3827,11 @@ function ChatViewContent(props: ChatViewProps) {
           { ...codexFeedbackMessage(submission, "assistant", messages), runId: null },
         ],
   );
+  const timelineItems =
+    mapTimelineItems?.(serverVisibleTurnItems, activeRunningTurnId) ?? serverVisibleTurnItems;
+  const activeRunIsSilent = runIsSilent(serverVisibleTurnItems, timelineItems, activeRunningTurnId);
   const serverTimelineEntries = useIncrementalTimelineEntries(activeThreadKey, {
-    visibleTurnItems: mapTimelineItems?.(serverVisibleTurnItems) ?? serverVisibleTurnItems,
+    visibleTurnItems: timelineItems,
     optimisticMessages: optimisticUserMessages,
     anchoredMessages: anchoredTimelineMessages,
     attachmentUrlById: timelineAttachmentUrlById,
@@ -4824,7 +4833,6 @@ function ChatViewContent(props: ChatViewProps) {
         visiblePullRequests.map((link) => [link.host, link.repository, link.number]).sort(),
       )
     : linkedThreadPullRequestKey;
-  const activeRunningTurnId = activeRuntime?.activeRunId ?? null;
   const { eligible: projectedSubagents, rolledBackOnlyChildThreadIds } =
     partitionProjectionSubagents(serverProjection);
   const subagentsOwnerRef = isServerThread && !embedded ? activeThreadRef : null;
@@ -10403,7 +10411,7 @@ function ChatViewContent(props: ChatViewProps) {
                         : {}),
                     }
                   : {})}
-                isWorking={!paintOnlyDisplayedTimeline && isWorking}
+                isWorking={!paintOnlyDisplayedTimeline && isWorking && !activeRunIsSilent}
                 runlessWorkActive={runlessWorkStartedAt !== null}
                 isCompacting={!paintOnlyDisplayedTimeline && isCompacting}
                 awaitingUser={
@@ -10418,13 +10426,18 @@ function ChatViewContent(props: ChatViewProps) {
                         : null
                 }
                 activeTurnStartedAt={paintOnlyDisplayedTimeline ? null : activeWorkStartedAt}
+                toolCallVisibility={toolCallVisibility}
                 providerStartingLabel={
-                  !paintOnlyDisplayedTimeline && providerStartingRun?.providerStartingLabelMsg
+                  !paintOnlyDisplayedTimeline &&
+                  !conversationOnly &&
+                  providerStartingRun?.providerStartingLabelMsg
                     ? messages(providerStartingRun.providerStartingLabelMsg)
                     : null
                 }
                 providerStarting={
-                  !paintOnlyDisplayedTimeline && providerStartingRun?.providerStartingLabelMsg
+                  !paintOnlyDisplayedTimeline &&
+                  !conversationOnly &&
+                  providerStartingRun?.providerStartingLabelMsg
                     ? (providerStartingRun.providerStarting ?? null)
                     : null
                 }

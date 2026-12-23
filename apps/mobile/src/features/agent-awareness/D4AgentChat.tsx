@@ -24,6 +24,7 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type OrchestrationV2ProjectedTurnItem,
+  type RunId,
   type ThreadId,
 } from "@d4research/contracts";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
@@ -81,6 +82,8 @@ import { formatModelSelectionLabel } from "@d4research/client-runtime/state/prov
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
 import { D4AgentPanel } from "./D4Agent";
 import { ModelPickerSheet, PickerSheet } from "../settings/PickerSheet";
+import { SettingsSection } from "../settings/components/SettingsSection";
+import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -232,8 +235,6 @@ export function D4AgentRoute({
   );
 }
 
-const NIA_SLOTS: ThreadScreenSlots = { title: "Nia", Composer: NiaComposerSlot };
-
 function NiaThreadRoute({
   environmentId,
   state,
@@ -248,6 +249,7 @@ function NiaThreadRoute({
   const gt = useGT();
   const m = useMessages();
   const [activityOpen, setActivityOpen] = useState(false);
+  const [toolCallsShown, setToolCallsShown] = useState(false);
   const detail = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(detail.data);
   const thread = projection?.thread;
@@ -257,28 +259,22 @@ function NiaThreadRoute({
     notice && Date.parse(notice) > (Date.parse(shell?.lastVisitedAt ?? "") || 0) ? notice : null;
   const pending = state.actionLog.some((record) => record.status === "pending");
   const current = threadId === state.threadId;
-  const showActivity =
-    current &&
-    (pending ||
-      state.actionLog.length > 0 ||
-      !!state.reminders?.length ||
-      !!notice ||
-      !state.modelAvailable ||
-      projection?.visibleTurnItems.some(
-        ({ item }) => item.type === "notification" && item.source.kind === "system",
-      ));
-  const slots: ThreadScreenSlots = showActivity
-    ? {
-        ...NIA_SLOTS,
-        actions: [
-          {
-            icon: pending ? "bell.badge" : "clock",
-            accessibilityLabel: pending ? gt`Updates` : gt`Activity`,
-            onPress: () => setActivityOpen(true),
-          },
-        ],
-      }
-    : NIA_SLOTS;
+  const slots: ThreadScreenSlots = {
+    title: "Nia",
+    Composer: NiaComposerSlot,
+    ...(toolCallsShown ? {} : { toolCallVisibility: "zen" }),
+    ...(current
+      ? {
+          actions: [
+            {
+              icon: pending ? "bell.badge" : "clock",
+              accessibilityLabel: pending ? gt`Updates` : gt`Activity`,
+              onPress: () => setActivityOpen(true),
+            },
+          ],
+        }
+      : {}),
+  };
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   useFocusEffect(
     useCallback(() => {
@@ -299,7 +295,10 @@ function NiaThreadRoute({
   const context = current
     ? state.brainContext
     : state.openSessions?.find((session) => session.threadId === threadId)?.context;
-  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) =>
+  const mapFeedItems = (
+    items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+    activeRunId: RunId | null,
+  ) =>
     niaChatItems(
       items,
       state.transcript ?? [],
@@ -307,7 +306,7 @@ function NiaThreadRoute({
       threadId,
       context,
       earlierSessionsEnd,
-      shell?.runtime?.activeRunId ?? null,
+      activeRunId,
       current && state.waitingThreads?.length
         ? {
             threads: state.waitingThreads,
@@ -340,9 +339,16 @@ function NiaThreadRoute({
                 <D4AgentPanel
                   environmentId={environmentId}
                   threadId={threadId}
-                  showHistory
                   onNavigate={() => setActivityOpen(false)}
                 />
+                <SettingsSection>
+                  <SettingsSwitchRow
+                    icon="hammer"
+                    label={gt`Tool calls in chat`}
+                    value={toolCallsShown}
+                    onValueChange={setToolCallsShown}
+                  />
+                </SettingsSection>
               </PickerSheet>
             ) : null}
           </NiaComposerContext>

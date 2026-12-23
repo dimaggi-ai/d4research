@@ -106,6 +106,16 @@ export function niaConversationItems(
   );
 }
 
+/** Whether a run works without a word in the chat, as Nia's own check-ins do until they reply. */
+export function runIsSilent(
+  rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  shown: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  runId: RunId | null,
+): boolean {
+  const ofRun = ({ item }: OrchestrationV2ProjectedTurnItem) => item.runId === runId;
+  return runId !== null && rows.some(ofRun) && !shown.some(ofRun);
+}
+
 // The chat renders Markdown links as new-tab anchors; the server accepts only http(s) URLs.
 function externalLink(link: D4AgentTranscriptEntry["links"][number]): string[] {
   if (link.url === undefined || !/^https?:\/\//i.test(link.url)) return [];

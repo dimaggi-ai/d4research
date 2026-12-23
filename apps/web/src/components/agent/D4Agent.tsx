@@ -38,7 +38,9 @@ import {
   type ThreadId,
 } from "@d4research/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { HistoryIcon } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { useEnvironment, useEnvironments } from "../../state/environments";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useProject, useThreadShell, useQuietThreadShell } from "../../state/entities";
@@ -48,6 +50,11 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { SheetHeader, SheetTitle } from "../ui/sheet";
+import { RightPanelSheet } from "../RightPanelSheet";
+import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
+import { useClientSettings } from "../../hooks/useSettings";
+import { formatDayAwareTimestamp, formatUpcomingTimestamp } from "../../timestampFormat";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -215,7 +222,47 @@ export function D4AgentEntry({
     </SidebarMenuItem>
   );
 }
-type AgentPanelLayout = (parts: { approvals: ReactNode; details: ReactNode }) => ReactNode;
+type AgentPanelLayout = (parts: { approvals: ReactNode; activity: ReactNode }) => ReactNode;
+
+/** Reminders and past updates, opened from the title bar so the chat holds only the conversation. */
+function NiaActivitySheet({ children }: { children: ReactNode }) {
+  const gt = useGT();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        ref={trigger}
+        className="[-webkit-app-region:no-drag]"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={gt`Activity`}
+        onClick={() => setOpen(true)}
+      >
+        <HistoryIcon className="size-4" />
+      </Button>
+      <RightPanelSheet
+        finalFocus={trigger}
+        animationDurationMs={180}
+        open={open}
+        onClose={() => setOpen(false)}
+        showCloseButton
+        belowTitlebar
+      >
+        <SheetHeader>
+          <SheetTitle>
+            <T>Activity</T>
+          </SheetTitle>
+        </SheetHeader>
+        {open ? (
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 [overflow-wrap:anywhere]">
+            {children}
+          </div>
+        ) : null}
+      </RightPanelSheet>
+    </>
+  );
+}
 
 export function D4AgentPanel({
   environmentId,
@@ -256,6 +303,9 @@ function D4AgentPanelContent({
   render?: AgentPanelLayout | undefined;
   available: boolean;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const query = useD4AgentState(environmentId);
   const resolve = useAtomCommand(serverEnvironment.resolveD4AgentAction);
   const allowed = useAtomValue(
@@ -263,7 +313,6 @@ function D4AgentPanelContent({
   );
   const [busy, setBusy] = useState<string | null>(null);
   const resolving = useRef(false);
-  const disclosureGroup = useId();
   const [decisionState, setDecisionState] = useState<{
     id: string;
     message: string;
@@ -271,45 +320,52 @@ function D4AgentPanelContent({
   } | null>(null);
   const state = query.data;
   if (!available || !state || state.threadId !== threadId)
-    return render ? render({ approvals: null, details: null }) : null;
+    return render ? render({ approvals: null, activity: null }) : null;
   const pendingActions = state.actionLog.filter((record) => record.status === "pending").length;
   const updates = niaTrackingNotices(state).slice(0, 20);
-  const details = (
-    <div className="relative flex min-w-0 flex-wrap items-center gap-3 py-2 text-xs empty:hidden">
-      {(state.reminders ?? []).length > 0 ? (
-        <details name={disclosureGroup}>
-          <summary className="cursor-pointer rounded-full border border-border/60 bg-background px-2.5 py-1 text-muted-foreground shadow-sm hover:border-border hover:text-foreground">
-            Reminders · {state.reminders?.length}
-          </summary>
-          <ul className="absolute bottom-full left-0 z-30 mb-1 max-h-[40dvh] w-full max-w-sm space-y-1 overflow-y-auto rounded-md border bg-popover p-2 shadow-md [overflow-wrap:anywhere]">
-            {state.reminders?.map((reminder) => (
-              <li key={reminder.id}>
-                <span className="text-muted-foreground">
-                  {new Date(reminder.at).toLocaleString()}
-                </span>{" "}
-                {reminder.text}
-              </li>
+  const reminders = state.reminders ?? [];
+  const resolvedActions = state.actionLog
+    .filter((record) => record.status !== "pending")
+    .slice(0, 20);
+  const activity =
+    reminders.length + updates.length + resolvedActions.length > 0 ? (
+      <NiaActivitySheet>
+        {reminders.length > 0 ? (
+          <SettingsSection title={gt`Reminders`}>
+            {reminders.map((reminder) => (
+              <SettingsRow
+                key={reminder.id}
+                title={reminder.text}
+                description={formatUpcomingTimestamp(
+                  reminder.at,
+                  timestampFormat,
+                  undefined,
+                  undefined,
+                  messages,
+                )}
+              />
             ))}
-          </ul>
-        </details>
-      ) : null}
-      {updates.length > 0 || state.actionLog.some((record) => record.status !== "pending") ? (
-        <details name={disclosureGroup}>
-          <summary className="cursor-pointer rounded-full border border-border/60 bg-background px-2.5 py-1 text-muted-foreground shadow-sm hover:border-border hover:text-foreground">
-            History
-          </summary>
-          <div className="absolute bottom-full left-0 z-30 mb-1 max-h-[40dvh] w-full max-w-lg overflow-y-auto rounded-md border bg-popover px-3 py-1 shadow-md divide-y divide-border/60">
+          </SettingsSection>
+        ) : null}
+        {updates.length > 0 || resolvedActions.length > 0 ? (
+          <SettingsSection title={gt`History`}>
             {updates.map((update) => (
-              <div key={update.id} className="space-y-1 py-2 [overflow-wrap:anywhere]">
-                <time dateTime={update.createdAt} className="text-muted-foreground">
-                  {new Date(update.createdAt).toLocaleString()}
-                </time>
-                <p className="whitespace-pre-wrap">{update.text}</p>
+              <SettingsRow
+                key={update.id}
+                title={<span className="whitespace-pre-wrap">{update.text}</span>}
+                description={formatDayAwareTimestamp(
+                  update.createdAt,
+                  timestampFormat,
+                  undefined,
+                  undefined,
+                  messages,
+                )}
+              >
                 {update.links.map((link) =>
                   link.threadId === null ? null : (
                     <Link
                       key={link.threadId}
-                      className="block underline"
+                      className="block text-sm underline"
                       to="/$environmentId/$threadId"
                       params={{ environmentId, threadId: link.threadId }}
                     >
@@ -317,26 +373,26 @@ function D4AgentPanelContent({
                     </Link>
                   ),
                 )}
-              </div>
+              </SettingsRow>
             ))}
-            {state.actionLog
-              .filter((record) => record.status !== "pending")
-              .slice(0, 20)
-              .map((record) => (
-                <AgentActionRecord
-                  key={record.id}
-                  environmentId={environmentId}
-                  record={record}
-                  allowed={allowed}
-                  busy={busy !== null}
-                  onResolve={async () => undefined}
-                />
-              ))}
-          </div>
-        </details>
-      ) : null}
-    </div>
-  );
+            {resolvedActions.length > 0 ? (
+              <div className="divide-y divide-border/60 px-4 text-sm">
+                {resolvedActions.map((record) => (
+                  <AgentActionRecord
+                    key={record.id}
+                    environmentId={environmentId}
+                    record={record}
+                    allowed={allowed}
+                    busy={busy !== null}
+                    onResolve={async () => undefined}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </SettingsSection>
+        ) : null}
+      </NiaActivitySheet>
+    ) : null;
   const hasApprovals =
     pendingActions > 0 || !state.modelAvailable || decisionState?.error || query.error;
   const approvals = hasApprovals ? (
@@ -413,11 +469,11 @@ function D4AgentPanelContent({
     </section>
   ) : null;
   return render ? (
-    render({ approvals, details })
+    render({ approvals, activity })
   ) : (
     <div className="shrink-0 border-b text-sm">
       {approvals}
-      {details}
+      {activity}
     </div>
   );
 }

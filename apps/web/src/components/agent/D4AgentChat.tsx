@@ -124,6 +124,7 @@ export function D4AgentChat({
   const composerHandle = useRef<ChatViewComposerHandle>(null);
   const timelineHandle = useRef<ChatViewTimelineHandle>(null);
   const routineDraft = useNiaRoutineDraft(environmentId, state);
+  const [toolCallsShown, setToolCallsShown] = useState(false);
   const conversationContext =
     conversationThreadId === state.threadId
       ? state.brainContext
@@ -150,7 +151,7 @@ export function D4AgentChat({
     <D4AgentPanel
       environmentId={environmentId}
       threadId={state.threadId}
-      render={({ approvals, details }) => {
+      render={({ approvals, activity: activitySheet }) => {
         const header = (onToggleTerminal?: () => void) => (
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <WorkspaceBreadcrumb ariaLabel="Active thread">
@@ -162,26 +163,27 @@ export function D4AgentChat({
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
             <NiaTasksSheet draft={routineDraft} environmentId={environmentId} state={state} />
-            <div className="ml-auto shrink-0">
-              <ChatActionsMenu onToggleTerminal={onToggleTerminal} />
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {activitySheet}
+              <ChatActionsMenu
+                onToggleTerminal={onToggleTerminal}
+                toolCalls={{ shown: toolCallsShown, onChange: setToolCallsShown }}
+              />
             </div>
           </div>
         );
         const composer = (
-          <>
-            {details}
-            <D4AgentComposer
-              key={environmentId}
-              ref={composerHandle}
-              environmentId={environmentId}
-              state={state}
-              active={activity.tone === "working"}
-              refresh={refresh}
-              banner={approvals}
-              onSending={() => timelineHandle.current?.followNewTurn()}
-              onSent={(visibleId) => setSelection((current) => ({ ...current, visibleId }))}
-            />
-          </>
+          <D4AgentComposer
+            key={environmentId}
+            ref={composerHandle}
+            environmentId={environmentId}
+            state={state}
+            active={activity.tone === "working"}
+            refresh={refresh}
+            banner={approvals}
+            onSending={() => timelineHandle.current?.followNewTurn()}
+            onSent={(visibleId) => setSelection((current) => ({ ...current, visibleId }))}
+          />
         );
         return (
           <ChatViewComposerSlot composer={composer}>
@@ -200,10 +202,11 @@ export function D4AgentChat({
                     composerHandle={composerHandle}
                     timelineHandle={timelineHandle}
                     conversationOnly
+                    toolCallVisibility={toolCallsShown ? undefined : "zen"}
                     noticeAt={
                       conversationThreadId === state.threadId ? identity.data?.latestNoticeAt : null
                     }
-                    mapTimelineItems={(rows) =>
+                    mapTimelineItems={(rows, activeRunId) =>
                       niaChatItems(
                         rows,
                         state.transcript ?? [],
@@ -211,7 +214,7 @@ export function D4AgentChat({
                         conversationThreadId,
                         conversationContext,
                         earlierSessionsEnd,
-                        agentShell?.runtime?.activeRunId ?? null,
+                        activeRunId,
                         conversationThreadId === state.threadId && state.waitingThreads?.length
                           ? {
                               threads: state.waitingThreads,

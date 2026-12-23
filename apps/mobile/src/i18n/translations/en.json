@@ -1410,6 +1410,8 @@
   "c6cf90f7bf8cd51f": "Worktree submodules",
   "ce7cbc4e256df670": "Server and provider updates",
   "474db3fce8eb73f9": "Updates",
+  "64e05c99a5b244fa": "Reminders",
+  "297f415036fbc412": "History",
   "09f80834666668e9": "Check provider updates",
   "a3835242b9d3f31e": "Check installed provider CLIs for newer versions and fetch model catalog updates. When off, new models may not appear.",
   "c215cdcdd8d10f69": "Continue after restart",

@@ -470,6 +470,7 @@ function ProjectedChatView({
   composer,
   composerHandle,
   mapTimelineItems,
+  toolCallVisibility,
 }: ComponentProps<typeof import("../ChatView").default>) {
   const listRef = useRef<LegendListRef | null>(null);
   return (
@@ -487,11 +488,12 @@ function ProjectedChatView({
         <MessagesTimeline
           timelineEntries={deriveTimelineEntriesFromVisibleTurnItems({
             visibleTurnItems:
-              mapTimelineItems?.(mocks.turnItemsByThread[threadId] ?? []) ??
+              mapTimelineItems?.(mocks.turnItemsByThread[threadId] ?? [], null) ??
               mocks.turnItemsByThread[threadId] ??
               [],
             optimisticMessages: [],
           })}
+          toolCallVisibility={toolCallVisibility}
           isWorking={mocks.running}
           listRef={listRef}
           latestRun={null}
@@ -624,6 +626,19 @@ async function setupNia() {
   container = screen.container as HTMLDivElement;
   return screen;
 }
+async function openActivity() {
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('button[aria-label="Activity"]')!.click(),
+  );
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+}
+
+function menuItem(label: string) {
+  return [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
+    (item) => item.textContent === label,
+  );
+}
+
 it("updates one inline waiting message and removes it when all threads are addressed", async () => {
   await using _nia = await setupNia();
   const first = {
@@ -819,11 +834,9 @@ it("archives a thread from one card and restores it with Undo archive", async ()
   await screen.rerender(
     <D4AgentPanel key="archived" environmentId={environmentId} threadId={threadId} />,
   );
+  await openActivity();
   await act(async () =>
-    container.querySelector<HTMLDetailsElement>("details")!.setAttribute("open", ""),
-  );
-  await act(async () =>
-    [...container.querySelectorAll("button")]
+    [...document.body.querySelectorAll("button")]
       .find((button) => button.textContent === "Undo archive")!
       .click(),
   );
@@ -1028,18 +1041,20 @@ it("loads full details for a completed automatic action only when reviewed", asy
     resolvedAt: "2026-10-24T12:00:01.000Z",
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  await act(async () => container.querySelector("summary")!.click());
-  expect(container.textContent).toContain("target-completed");
-  expect(container.textContent).not.toContain("Complete automatic message");
-  const review = [...container.querySelectorAll("button")].find(
+  await openActivity();
+  expect(document.body.textContent).toContain("target-completed");
+  expect(document.body.textContent).not.toContain("Complete automatic message");
+  const review = [...document.body.querySelectorAll("button")].find(
     (button) => button.textContent === "Review action",
   )!;
   await act(async () => review.click());
-  expect(container.textContent).toContain(
+  expect(document.body.textContent).toContain(
     "Complete automatic message beyond the truncated preview.",
   );
   expect(
-    [...container.querySelectorAll("button")].some((button) => button.textContent === "Approve"),
+    [...document.body.querySelectorAll("button")].some(
+      (button) => button.textContent === "Approve",
+    ),
   ).toBe(false);
 });
 
@@ -1096,13 +1111,13 @@ it("shows the complete CTO request and persisted result when reviewed", async ()
     resolvedAt: "2026-10-24T00:00:01.000Z",
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  await act(async () => container.querySelector("summary")!.click());
-  const review = [...container.querySelectorAll("button")].find(
+  await openActivity();
+  const review = [...document.body.querySelectorAll("button")].find(
     (button) => button.textContent === "Review action",
   )!;
   await act(async () => review.click());
-  expect(container.textContent).toContain("Review complete context request");
-  expect(container.textContent).toContain("Persisted CTO answer");
+  expect(document.body.textContent).toContain("Review complete context request");
+  expect(document.body.textContent).toContain("Persisted CTO answer");
 });
 
 it("refreshes an open CTO result after completion without collapsing its details", async () => {
@@ -1135,12 +1150,12 @@ it("refreshes an open CTO result after completion without collapsing its details
     result: "Asked, answer will be posted.",
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  await act(async () => container.querySelector("summary")!.click());
-  const review = [...container.querySelectorAll("button")].find(
+  await openActivity();
+  const review = [...document.body.querySelectorAll("button")].find(
     (item) => item.textContent === "Review action",
   )!;
   await act(async () => review.click());
-  expect(container.textContent).toContain("Asked, answer will be posted.");
+  expect(document.body.textContent).toContain("Asked, answer will be posted.");
   mocks.refresh.mockClear();
   const completedAt = "2026-10-24T12:00:20.000Z";
   mocks.state = {
@@ -1155,10 +1170,10 @@ it("refreshes an open CTO result after completion without collapsing its details
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
   expect(mocks.refresh).toHaveBeenCalledOnce();
-  expect(container.textContent).toContain("Hide action details");
-  expect(container.textContent).toContain("Action log only: First line\nSecond line");
-  expect(container.textContent).not.toContain("First line\\nSecond line");
-  expect(container.textContent).toContain("Review slow question");
+  expect(document.body.textContent).toContain("Hide action details");
+  expect(document.body.textContent).toContain("Action log only: First line\nSecond line");
+  expect(document.body.textContent).not.toContain("First line\\nSecond line");
+  expect(document.body.textContent).toContain("Review slow question");
 });
 
 it("renders the selected Nia thread's projected history instead of the side transcript", async () => {
@@ -1364,6 +1379,15 @@ it("renders html_render output and command work through the shared Nia route tim
   await vi.waitFor(() =>
     expect(container.querySelector('iframe[title="Nia chart"]')).not.toBeNull(),
   );
+  const showWork = async () => {
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="More"]')!.click(),
+    );
+    await vi.waitFor(() => expect(menuItem("Tool calls in chat")).toBeDefined());
+    await act(async () => menuItem("Tool calls in chat")!.click());
+  };
+  expect(container.textContent).not.toContain("Worked for");
+  await showWork();
   const fold = [...container.querySelectorAll<HTMLElement>("button, [role=button]")].find(
     (button) => button.textContent?.startsWith("Worked for"),
   );
@@ -1376,22 +1400,13 @@ it("renders html_render output and command work through the shared Nia route tim
   await act(() => work!.click());
   expect(container.textContent).toContain("Test failed");
   expect(niaEditor()).toBeDefined();
-  const history = [...container.querySelectorAll("summary")].find(
-    (item) => item.textContent === "History",
-  );
-  expect(history).toBeDefined();
-  const reminders = [...container.querySelectorAll("summary")].find((item) =>
-    item.textContent?.startsWith("Reminders"),
-  )!;
-  await act(async () => reminders.click());
-  expect(reminders.closest("details")!.open).toBe(true);
-  await act(async () => history!.click());
-  expect(reminders.closest("details")!.open).toBe(false);
-  const details = history!.closest("details")!;
-  expect(details.textContent).toContain("Research completed");
-  expect(details.textContent).not.toContain("Other context archive");
-  expect(details.querySelector("a")?.getAttribute("href")).toBe(`/${environmentId}/research`);
-  expect(container.textContent?.split("Research completed")).toHaveLength(2);
+  await openActivity();
+  const activity = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(activity.textContent).toContain("Reminders");
+  expect(activity.textContent).toContain("Research completed");
+  expect(activity.textContent).not.toContain("Other context archive");
+  expect(activity.querySelector("a")?.getAttribute("href")).toBe(`/${environmentId}/research`);
+  expect(container.textContent).not.toContain("Research completed");
   expect(container.textContent).toContain("Nia");
 });
 
@@ -1526,11 +1541,6 @@ it("sends an agent draft only on explicit submit and preserves the single-chat r
   );
   await act(async () => writeNiaDraft("Research the question"));
   expect(mocks.send).not.toHaveBeenCalled();
-  // With no saved task model, the picker shows the task default and there is no way to clear it.
-  expect(container.textContent).not.toContain("No task model");
-  expect(container.querySelector('button[aria-label="Nia task model"]')?.textContent).not.toContain(
-    "Choose task model",
-  );
   await act(async () =>
     [...container.querySelectorAll("button")]
       .find(
@@ -1552,52 +1562,6 @@ it("sends an agent draft only on explicit submit and preserves the single-chat r
   });
   expect(niaDraftText()).toBe("");
   expect(mocks.navigate).not.toHaveBeenCalled();
-});
-
-it("saves the picked task model on the server without changing Nia's chat model", async () => {
-  await using _nia = await setupNia();
-  const manager = {
-    instanceId: ProviderInstanceId.make("manager-instance"),
-    model: "manager-model",
-  };
-  mocks.modelSelection = manager;
-  mocks.providers = [
-    {
-      instanceId: manager.instanceId,
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      installed: true,
-      version: "1.0.0",
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: "2026-10-28T00:00:00.000Z",
-      models: [{ slug: manager.model, name: "Manager", isCustom: false, capabilities: null }],
-      skills: [],
-      slashCommands: [],
-    },
-  ];
-  await screen.rerender(
-    <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-  );
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Nia task model"]')!.click(),
-  );
-  // Every client reads the task model from the server, so picking one saves it there.
-  expect(mocks.updateSettings).toHaveBeenCalledWith({
-    environmentId,
-    input: {
-      patch: {
-        d4Agent: expect.objectContaining({
-          modelSelection: manager,
-          taskModelSelection: {
-            instanceId: ProviderInstanceId.make("worker-explicit"),
-            model: "worker-model",
-          },
-        }),
-      },
-    },
-  });
-  expect(mocks.send).not.toHaveBeenCalled();
 });
 
 it("sends the human-edited rewrite only after explicit Send", async () => {
@@ -1779,13 +1743,14 @@ it("shows the immutable worker options and schedule before approval and in histo
   };
   mocks.detail = { ...mocks.detail, status: "executed", resolvedAt: createdAt };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
+  await openActivity();
   await act(async () =>
-    [...container.querySelectorAll("button")]
+    [...document.querySelectorAll("button")]
       .find((item) => item.textContent === "Review action")!
       .click(),
   );
-  expect(container.textContent).toContain("Task model option · reasoningEffort: high");
-  expect(container.textContent).toContain("Schedule · Mon, Wed at 09:30 (server time)");
+  expect(document.body.textContent).toContain("Task model option · reasoningEffort: high");
+  expect(document.body.textContent).toContain("Schedule · Mon, Wed at 09:30 (server time)");
 });
 
 it("restores an automatically archived thread only after Undo archive", async () => {
@@ -1807,8 +1772,9 @@ it("restores an automatically archived thread only after Undo archive", async ()
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
   expect(mocks.undo).not.toHaveBeenCalled();
+  await openActivity();
   await act(async () =>
-    [...container.querySelectorAll("button")]
+    [...document.querySelectorAll("button")]
       .find((item) => item.textContent === "Undo archive")!
       .click(),
   );
@@ -2448,11 +2414,8 @@ it("asks before creating a thread and then links the thread it created", async (
     ],
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  const history = [...container.querySelectorAll("summary")].find(
-    (item) => item.textContent === "History",
-  )!;
-  await act(async () => history.click());
-  const link = [...container.querySelectorAll("a")].find(
+  await openActivity();
+  const link = [...document.querySelectorAll("a")].find(
     (item) => item.textContent === "Open thread",
   );
   expect(link?.getAttribute("href")).toBe(`/${environmentId}/d4-action:start-1`);

@@ -1408,6 +1408,8 @@
   "c6cf90f7bf8cd51f": "Podmoduły worktree",
   "ce7cbc4e256df670": "Aktualizacje serwera i dostawców",
   "474db3fce8eb73f9": "Aktualizacje",
+  "64e05c99a5b244fa": "Przypomnienia",
+  "297f415036fbc412": "Historia",
   "09f80834666668e9": "Sprawdzaj aktualizacje dostawców",
   "a3835242b9d3f31e": "Sprawdzaj nowsze wersje zainstalowanych CLI dostawców i pobieraj aktualizacje katalogu modeli. Gdy wyłączone, nowe modele mogą się nie pojawiać.",
   "c215cdcdd8d10f69": "Kontynuuj po ponownym uruchomieniu",

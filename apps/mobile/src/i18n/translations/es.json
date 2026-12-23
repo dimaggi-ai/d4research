@@ -1408,6 +1408,8 @@
   "c6cf90f7bf8cd51f": "Submódulos de worktrees",
   "ce7cbc4e256df670": "Actualizaciones del servidor y los proveedores",
   "474db3fce8eb73f9": "Actualizaciones",
+  "64e05c99a5b244fa": "Recordatorios",
+  "297f415036fbc412": "Historial",
   "09f80834666668e9": "Buscar actualizaciones de proveedores",
   "a3835242b9d3f31e": "Busca versiones más recientes de las CLI de proveedores instaladas y descarga las actualizaciones del catálogo de modelos. Si está desactivado, puede que no aparezcan modelos nuevos.",
   "c215cdcdd8d10f69": "Continuar tras reiniciar",

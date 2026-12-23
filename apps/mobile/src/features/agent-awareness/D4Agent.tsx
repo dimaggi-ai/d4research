@@ -282,13 +282,10 @@ export function D4AgentEntry({
 export function D4AgentPanel({
   environmentId,
   threadId,
-  showHistory,
   onNavigate,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  /** Set when the screen's app bar owns the History button; the panel then shows no button. */
-  showHistory?: boolean;
   onNavigate?: (() => void) | undefined;
 }) {
   const config = useEnvironmentServerConfig(environmentId);
@@ -301,7 +298,6 @@ export function D4AgentPanel({
     <D4AgentPanelContent
       environmentId={environmentId}
       threadId={threadId}
-      showHistory={showHistory}
       onNavigate={onNavigate}
     />
   ) : null;
@@ -309,14 +305,13 @@ export function D4AgentPanel({
 function D4AgentPanelContent({
   environmentId,
   threadId,
-  showHistory: controlledHistory,
   onNavigate,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  showHistory: boolean | undefined;
   onNavigate?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   const query = useD4AgentState(environmentId);
   const resolve = useAtomCommand(serverEnvironment.resolveD4AgentAction);
   const allowed = useAtomValue(
@@ -329,9 +324,6 @@ function D4AgentPanelContent({
     message: string;
     error: boolean;
   } | null>(null);
-  const [ownHistory, setShowHistory] = useState(false);
-  const showHistory = controlledHistory ?? ownHistory;
-  const [showReminders, setShowReminders] = useState(false);
   const liveThread = useQuietThreadStructure({ environmentId, threadId })?.projection;
   const navigate = useLinkTo();
   const linkTo = (path: string) => {
@@ -350,57 +342,18 @@ function D4AgentPanelContent({
         : [],
     )
     .reverse();
-  const hasHistory =
+  const reminders = state.reminders ?? [];
+  const settled = state.actionLog.filter((record) => record.status !== "pending");
+  const hasContent =
+    reminders.length > 0 ||
+    state.actionLog.length > 0 ||
     notices.length > 0 ||
     overviews.length > 0 ||
-    state.actionLog.some((record) => record.status !== "pending");
-  const historyButton = controlledHistory === undefined && hasHistory;
-  const hasContent =
-    (state.reminders ?? []).length > 0 ||
-    state.actionLog.some((record) => record.status === "pending") ||
-    historyButton ||
-    (hasHistory && showHistory) ||
     !state.modelAvailable ||
     Boolean(query.error || decisionState?.error);
   if (!hasContent) return null;
   return (
     <View className="gap-3 px-4 py-2">
-      {(state.reminders ?? []).length > 0 || historyButton ? (
-        <View className="flex-row flex-wrap items-center gap-2">
-          {(state.reminders ?? []).length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showReminders }}
-              className="self-start rounded-full border border-border px-3 py-2"
-              onPress={() => setShowReminders(!showReminders)}
-            >
-              <Text className="text-sm text-primary-text">
-                Reminders · {state.reminders?.length}
-              </Text>
-            </Pressable>
-          ) : null}
-          {historyButton ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showHistory }}
-              className="self-start rounded-full border border-border px-3 py-2"
-              onPress={() => setShowHistory(!showHistory)}
-            >
-              <Text className="text-sm text-primary-text">History</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-      {showReminders
-        ? state.reminders?.map((reminder) => (
-            <Text key={reminder.id} className="text-sm text-foreground">
-              <Text className="text-foreground-muted">
-                {new Date(reminder.at).toLocaleString()}
-              </Text>{" "}
-              {reminder.text}
-            </Text>
-          ))
-        : null}
       {!state.modelAvailable ? (
         <Text className="text-sm text-foreground-muted">
           {agentUnavailableMessage(state.unavailableReason)}
@@ -458,23 +411,36 @@ function D4AgentPanelContent({
           {decisionState.message}
         </Text>
       ) : null}
-      {showHistory
-        ? state.actionLog
-            .filter((record) => record.status !== "pending")
-            .slice(0, 20)
-            .map((record) => (
-              <AgentActionRecord
-                onNavigate={onNavigate}
-                key={record.id}
-                environmentId={environmentId}
-                record={record}
-                allowed={allowed}
-                busy={busy}
-                onResolve={async () => undefined}
-              />
-            ))
-        : null}
-      {showHistory && notices.length > 0 ? (
+      {reminders.length > 0 ? (
+        <View className="gap-2">
+          <Text className={EYEBROW}>{gt`Reminders`}</Text>
+          {reminders.map((reminder) => (
+            <View key={reminder.id} className={ROW_CARD}>
+              <Text className={LABEL}>{new Date(reminder.at).toLocaleString()}</Text>
+              <Text selectable className={BODY}>
+                {reminder.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {settled.length > 0 ? (
+        <View className="gap-2">
+          <Text className={EYEBROW}>{gt`History`}</Text>
+          {settled.slice(0, 20).map((record) => (
+            <AgentActionRecord
+              onNavigate={onNavigate}
+              key={record.id}
+              environmentId={environmentId}
+              record={record}
+              allowed={allowed}
+              busy={busy}
+              onResolve={async () => undefined}
+            />
+          ))}
+        </View>
+      ) : null}
+      {notices.length > 0 ? (
         <View className="gap-2">
           <Text className={EYEBROW}>Task updates</Text>
           {notices.slice(0, 20).map((notice) => (
@@ -503,7 +469,7 @@ function D4AgentPanelContent({
           ))}
         </View>
       ) : null}
-      {showHistory && overviews.length > 0 ? (
+      {overviews.length > 0 ? (
         <View className="gap-2">
           <Text className={EYEBROW}>Overview</Text>
           {overviews.slice(0, 10).map((item) => (

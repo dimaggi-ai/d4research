@@ -7,7 +7,7 @@ import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import type { SettingsScopeSearch } from "../settings/settingsScope";
 import { Button } from "../ui/button";
 import { SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Menu, MenuCheckboxItem, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 
 const ScheduledTasksSettings = lazy(() =>
   import("../settings/ScheduledTasksSettings").then((module) => ({
@@ -58,10 +58,12 @@ function ScheduledTasksSheet({
 
 export function ChatActionsMenu({
   threadTasks,
+  toolCalls,
   onToggleTerminal,
 }: {
   onToggleTerminal?: (() => void) | undefined;
   threadTasks?: { label: string; onToggle: () => void } | undefined;
+  toolCalls?: { shown: boolean; onChange: (shown: boolean) => void } | undefined;
 }) {
   const gt = useGT();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -99,6 +101,15 @@ export function ChatActionsMenu({
             <CalendarClockIcon />
             {gt`Scheduled tasks`}
           </MenuItem>
+          {toolCalls ? (
+            <MenuCheckboxItem
+              variant="switch"
+              checked={toolCalls.shown}
+              onCheckedChange={toolCalls.onChange}
+            >
+              {gt`Tool calls in chat`}
+            </MenuCheckboxItem>
+          ) : null}
         </MenuPopup>
       </Menu>
       <ScheduledTasksSheet trigger={trigger} open={open} onClose={() => setOpen(false)} />

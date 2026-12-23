@@ -1,6 +1,7 @@
 import type { ProviderInteractionMode } from "@d4research/contracts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { runIsSilent } from "@d4research/client-runtime/d4-agent-timeline";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@d4research/client-runtime/state/composer-dispatch";
 import { watchShownPage } from "./threadForkNavigation";
@@ -207,6 +208,7 @@ import type { PendingUserInputDraftAnswer } from "@d4research/client-runtime/sta
 import type { RunStopPresentation } from "@d4research/client-runtime/state/thread-execution";
 import {
   buildThreadFeed,
+  threadFeedRunIsUnsettled,
   createThreadFeedCache,
   threadFeedEntryMatchesSource,
   type PendingApproval,
@@ -487,6 +489,17 @@ const EMPTY_TIMELINE_SEQUENCE_ATOM = Atom.make(0).pipe(
   Atom.withLabel("mobile-thread-timeline-sequence:empty"),
 );
 
+function withoutProviderStartup(run: ThreadDetailScreenProps["activityRun"]) {
+  if (run?.providerStartingLabel === undefined) return run;
+  const {
+    providerStarting: _driver,
+    providerStartingLabel: _label,
+    providerStartingLabelMsg: _labelMsg,
+    ...started
+  } = run;
+  return started;
+}
+
 /**
  * Isolated sibling that owns `isolatedTimelineVisibleTurnItemsAtom` and `buildThreadFeed` so
  * tool updates stay inside the timeline instead of cascading through `ThreadDetailScreen`,
@@ -522,17 +535,19 @@ function ThreadTimelineFeed(
     !projectedMessages?.some((message) => message.id === pendingCreationMessage.messageId)
       ? [pendingThreadCreationMessage(pendingCreationMessage)]
       : [];
-  const baseFeed = buildThreadFeed(
-    mapFeedItems === null ? timelineVisibleTurnItems : mapFeedItems(timelineVisibleTurnItems),
-    {
-      anchoredMessages: pendingCreation,
-      attempts: structure?.projection.attempts,
-      nodes: structure?.projection.nodes,
-      cache: feedCache,
-      resolve,
-      locale,
-    },
-  );
+  const { latestRun } = feedProps;
+  const activeRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
+  const feedItems =
+    mapFeedItems?.(timelineVisibleTurnItems, activeRunId) ?? timelineVisibleTurnItems;
+  const activeRunIsSilent = runIsSilent(timelineVisibleTurnItems, feedItems, activeRunId);
+  const baseFeed = buildThreadFeed(feedItems, {
+    anchoredMessages: pendingCreation,
+    attempts: structure?.projection.attempts,
+    nodes: structure?.projection.nodes,
+    cache: feedCache,
+    resolve,
+    locale,
+  });
   const pendingAcknowledgments = selectPendingAcknowledgedMessages(acknowledgedMessages, {
     threadKey,
     queuedMessages: feedProps.queuedMessages.filter((message) => message.creation === undefined),
@@ -544,7 +559,13 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
-  return <ThreadFeed {...feedProps} feed={feed} />;
+  return (
+    <ThreadFeed
+      {...feedProps}
+      feed={feed}
+      activeWorkStartedAt={activeRunIsSilent ? null : feedProps.activeWorkStartedAt}
+    />
+  );
 }
 
 // Anchors, the submitted message, follow state and pending scrolls belong to
@@ -673,9 +694,11 @@ function ThreadDetailBody(
     useAtomValue(threadComposerErrorsAtom)[selectedThreadKey]?.message ?? null,
   );
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const toolCallVisibility = AsyncResult.isSuccess(preferences)
-    ? (preferences.value.toolCallVisibility ?? "showAll")
-    : "showAll";
+  const slots = use(ThreadScreenSlotsContext);
+  const toolCallVisibility =
+    slots?.toolCallVisibility ??
+    (AsyncResult.isSuccess(preferences) ? preferences.value.toolCallVisibility : undefined) ??
+    "showAll";
   const openAtLastUserMessage = AsyncResult.isSuccess(preferences)
     ? preferences.value.openThreadsAtLastUserMessage === true
     : false;
@@ -686,7 +709,6 @@ function ThreadDetailBody(
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
-  const slots = use(ThreadScreenSlotsContext);
   const insertQuoteRef = useRef<((quote: string) => boolean) | null>(null);
   const editingRunId = props.queuedRunEdit?.runId ?? null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the composer editor on the next animation frame when a queued run edit starts
@@ -1873,7 +1895,7 @@ function ThreadDetailBody(
     contentPresentation: props.contentPresentation,
     syncing: props.syncing,
     threadTitle: props.selectedThread.title,
-    latestRun: props.activityRun,
+    latestRun: slots === null ? props.activityRun : withoutProviderStartup(props.activityRun),
     activeWorkStartedAt: props.activeWorkStartedAt,
     runlessWorkActive: props.runlessWorkActive ?? false,
     listRef,

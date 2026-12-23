@@ -1,5 +1,6 @@
 import type { AppBarAction } from "../../components/ui/AppBar.types";
-import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
+import type { OrchestrationV2ProjectedTurnItem, RunId } from "@d4research/contracts";
+import type { ToolCallVisibility } from "@d4research/contracts/settings";
 import { createContext, type ComponentType } from "react";
 
 export interface ThreadComposerSlotProps {
@@ -24,12 +25,15 @@ export interface ThreadScreenSlots {
   readonly title: string;
   readonly actions?: ReadonlyArray<AppBarAction>;
   readonly Composer: ComponentType<ThreadComposerSlotProps>;
+  /** Used here instead of the "Tool calls in chat" preference. */
+  readonly toolCallVisibility?: ToolCallVisibility;
 }
 
 export const ThreadScreenSlotsContext = createContext<ThreadScreenSlots | null>(null);
 
 type ThreadFeedItemsMap = (
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  activeRunId: RunId | null,
 ) => ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
 
 /** Rewrites the selected thread's rows before they become the feed. */

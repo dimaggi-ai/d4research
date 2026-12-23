@@ -1408,6 +1408,8 @@
   "c6cf90f7bf8cd51f": "Sous-modules des worktrees",
   "ce7cbc4e256df670": "Mises à jour du serveur et des fournisseurs",
   "474db3fce8eb73f9": "Mises à jour",
+  "64e05c99a5b244fa": "Rappels",
+  "297f415036fbc412": "Historique",
   "09f80834666668e9": "Vérifier les mises à jour des fournisseurs",
   "a3835242b9d3f31e": "Vérifie si des versions plus récentes des CLI de fournisseurs installées sont disponibles et récupère les mises à jour du catalogue de modèles. Désactivé, les nouveaux modèles peuvent ne pas apparaître.",
   "c215cdcdd8d10f69": "Poursuivre après un redémarrage",

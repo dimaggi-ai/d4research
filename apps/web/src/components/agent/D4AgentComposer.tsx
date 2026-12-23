@@ -180,21 +180,15 @@ export function D4AgentComposer({
   // Both models are server settings, so every client shows and changes the same ones. Never fall
   // back to Nia's picker default: the task model has its own default.
   const taskSelection = settings ? resolveD4AgentTaskModelSelection(settings.d4Agent) : null;
-  const allEntries = settings ? providerInstanceEntriesFor(providers, settings, null) : [];
-  const entries = allEntries.filter((entry) => supportsD4AgentDriver(entry.driverKind));
+  const entries = settings
+    ? providerInstanceEntriesFor(providers, settings, null).filter((entry) =>
+        supportsD4AgentDriver(entry.driverKind),
+      )
+    : [];
   const entry = entries.find((candidate) => candidate.instanceId === selection?.instanceId);
   const modelOptions =
     settings && selection
       ? getCustomModelOptionsByInstance(settings, providers, selection.instanceId, selection.model)
-      : new Map();
-  const taskModelOptions =
-    settings && taskSelection
-      ? getCustomModelOptionsByInstance(
-          settings,
-          providers,
-          taskSelection.instanceId,
-          taskSelection.model,
-        )
       : new Map();
   const uploadLimit = environmentFileUploadLimit(
     config,
@@ -233,15 +227,13 @@ export function D4AgentComposer({
     };
   }, []);
 
-  const saveSelection = async (
-    patch: { modelSelection: ModelSelection } | { taskModelSelection: ModelSelection },
-  ) => {
+  const saveModel = async (modelSelection: ModelSelection) => {
     if (!settings || !canConfigure || saving) return;
     setSaving(true);
     await (async () => {
       const result = await updateSettings({
         environmentId,
-        input: { patch: { d4Agent: { ...settings.d4Agent, ...patch } } },
+        input: { patch: { d4Agent: { ...settings.d4Agent, modelSelection } } },
       });
       if (result._tag === "Failure") setError("Could not save Nia settings.");
     })()
@@ -632,8 +624,8 @@ export function D4AgentComposer({
                 }}
               />
             </div>
-            <ComposerFooter.Root className="max-sm:flex-wrap">
-              <ComposerFooter.Controls className="max-sm:basis-full">
+            <ComposerFooter.Root>
+              <ComposerFooter.Controls>
                 <ComposerControl
                   aria-label="Attach files"
                   disabled={disabled || preparing || !capability.supportsAttachmentUploads}
@@ -653,9 +645,7 @@ export function D4AgentComposer({
                     triggerClassName="min-w-32 flex-1 text-start"
                     disabled={!canConfigure || saving || sending}
                     onInstanceModelChange={(instanceId, model) =>
-                      void saveSelection({
-                        modelSelection: createModelSelection(instanceId, model),
-                      })
+                      void saveModel(createModelSelection(instanceId, model))
                     }
                   />
                 ) : null}
@@ -673,34 +663,12 @@ export function D4AgentComposer({
                     }}
                     modelOptions={selection.options}
                     onModelOptionsChange={(options) =>
-                      void saveSelection({
-                        modelSelection: createModelSelection(
-                          selection.instanceId,
-                          selection.model,
-                          options,
-                        ),
-                      })
+                      void saveModel(
+                        createModelSelection(selection.instanceId, selection.model, options),
+                      )
                     }
                     allowPromptInjectedEffort={false}
                     disabled={!canConfigure || saving || sending}
-                  />
-                ) : null}
-                {taskSelection ? (
-                  <ProviderModelPicker
-                    environmentId={environmentId}
-                    activeInstanceId={taskSelection.instanceId}
-                    model={taskSelection.model}
-                    lockedProvider={null}
-                    instanceEntries={allEntries}
-                    modelOptionsByInstance={taskModelOptions}
-                    triggerAriaLabel="Nia task model"
-                    triggerClassName="min-w-32 flex-1 text-start"
-                    disabled={!canConfigure || saving || sending}
-                    onInstanceModelChange={(instanceId, model) =>
-                      void saveSelection({
-                        taskModelSelection: createModelSelection(instanceId, model),
-                      })
-                    }
                   />
                 ) : null}
               </ComposerFooter.Controls>

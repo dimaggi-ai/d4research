@@ -975,7 +975,7 @@ function ThreadScreenProbe({ shownThreadId }: { shownThreadId: ThreadId | null }
   return (
     <div data-shown={shownThreadId} data-selected={String(selection?.threadId)}>
       <h1>{slots.title}</h1>
-      {(mapFeedItems === null ? rows : mapFeedItems(rows)).map((row) => (
+      {(mapFeedItems === null ? rows : mapFeedItems(rows, null)).map((row) => (
         <div key={row.item.id} data-item-id={row.item.id}>
           {row.item.type === "assistant_message" || row.item.type === "user_message"
             ? row.item.text
@@ -1108,10 +1108,6 @@ it("refreshes an open CTO result after completion without collapsing its details
     result: "Asked, answer will be posted.",
   };
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  const log = [...container.querySelectorAll("button")].find(
-    (item) => item.textContent === "History",
-  )!;
-  await act(async () => log.click());
   const review = [...container.querySelectorAll("button")].find(
     (item) => item.textContent === "Review action",
   )!;
@@ -1236,11 +1232,6 @@ it("keeps current-context reports in History and out of the chat feed", async ()
   expect(container.textContent).not.toContain("Other context report");
   expect(container.textContent).not.toContain("Duplicate state reply");
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  await act(async () =>
-    [...container.querySelectorAll("button")]
-      .find((item) => item.textContent === "History")!
-      .click(),
-  );
   expect(container.textContent).toContain("Research report is ready");
   expect(container.textContent).not.toContain("Other context report");
   expect(container.textContent).not.toContain("Duplicate state reply");
@@ -1868,11 +1859,6 @@ it("shows the immutable worker options and schedule before approval and in histo
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
   await act(async () =>
     [...container.querySelectorAll("button")]
-      .find((item) => item.textContent === "History")!
-      .click(),
-  );
-  await act(async () =>
-    [...container.querySelectorAll("button")]
       .find((item) => item.textContent === "Review action")!
       .click(),
   );
@@ -1897,11 +1883,6 @@ it("restores an automatically archived thread only after Undo archive", async ()
     ],
   };
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  await act(async () =>
-    [...container.querySelectorAll("button")]
-      .find((item) => item.textContent === "History")!
-      .click(),
-  );
   expect(mocks.undo).not.toHaveBeenCalled();
   await act(async () =>
     [...container.querySelectorAll("button")]
@@ -2491,10 +2472,11 @@ it("asks before creating a thread and then links the thread it created", async (
     ],
   };
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  for (const label of ["History", "Open thread"])
-    await act(async () =>
-      [...container.querySelectorAll("button")].find((item) => item.textContent === label)!.click(),
-    );
+  await act(async () =>
+    [...container.querySelectorAll("button")]
+      .find((item) => item.textContent === "Open thread")!
+      .click(),
+  );
   expect(mocks.navigate).toHaveBeenCalledWith(
     `/threads/${environmentId}/${encodeURIComponent("d4-action:start-1")}`,
   );

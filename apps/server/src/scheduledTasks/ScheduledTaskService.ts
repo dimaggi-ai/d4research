@@ -1857,7 +1857,6 @@ export const layer = Layer.effect(
             lastRunInProgress: threadId !== null,
             runCount: scheduleSource.runCount + 1,
           };
-          if (current === null) return { recorded: completed, written: false };
           // startedAtIso in the guard ensures this writes only to the row this
           // run marked as running — a task deleted mid-run and recreated with
           // the same id (idempotent commandId replay) must not be stamped.
@@ -1873,6 +1872,8 @@ export const layer = Layer.effect(
             disable: movedOff,
             pendingOutcome: threadId === null ? null : { threadId, messageId },
           });
+          // No task row is left to update, but a failed start still closes its history entry.
+          if (current === null) return { recorded: completed, written: yield* completion };
           let written = false;
           if (webhook === undefined) written = yield* completion;
           else {

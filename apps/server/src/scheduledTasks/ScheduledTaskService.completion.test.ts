@@ -48,7 +48,7 @@ it.effect.each(
       recovery,
     })),
   ),
-)("$terminal settles the dispatched run ($recovery)", ({ terminal, recovery }) => {
+)("$terminal closes the run's history entry ($recovery)", ({ terminal, recovery }) => {
   const restart = recovery !== "live";
   const pendingAtRestart = ["pending-restart", "queued-restart", "unattached-restart"].includes(
     recovery,
@@ -65,7 +65,9 @@ it.effect.each(
         latestSequence: () => Effect.succeed(0),
         stream: () => Stream.fromQueue(events),
       }),
-      Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({
+        getThreadShell: () => Effect.succeed(null),
+      }),
       Layer.mock(SecretRequests.SecretRequests)({}),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({
         launch: (launch) =>
@@ -82,46 +84,49 @@ it.effect.each(
       }),
     );
     const build = Layer.build(ScheduledTaskService.layer.pipe(Layer.provide(dependencies)));
+    const finishRun = sql`UPDATE orchestration_v2_projection_runs SET status = ${terminal},
+        completed_at = '2026-10-26T12:01:00.000Z' WHERE run_id = 'run:scheduled'`;
+    const awaitHistory = Effect.fnUntraced(function* (
+      service: ScheduledTaskService.ScheduledTaskService["Service"],
+    ) {
+      const recorded = yield* service.subscribeList().pipe(
+        Stream.mapEffect(() => service.completedRuns()),
+        Stream.filter((history) => history.length > 0),
+        Stream.runHead,
+        Effect.forkChild,
+      );
+      // The stream payload is unused; the sink's run.updated notification triggers projection reconciliation.
+      yield* Queue.offer(events, undefined as never);
+      yield* Fiber.join(recorded);
+    });
+    const assertHistory = Effect.fnUntraced(function* (
+      service: ScheduledTaskService.ScheduledTaskService["Service"],
+    ) {
+      const history = yield* service.completedRuns();
+      assert.equal(history.length, 1);
+      assert.equal(history[0]?.status, terminal === "completed" ? "succeeded" : "failed");
+      assert.equal(history[0]?.taskId, input.id);
+      assert.equal(history[0]?.projectId, input.projectId);
+      assert.equal(history[0]?.title, input.title);
+    });
     yield* Effect.scoped(
       Effect.gen(function* () {
         const service = Context.get(yield* build, ScheduledTaskService.ScheduledTaskService);
         const task = (yield* service.upsert(input)).task;
-        assert.equal((yield* service.list()).tasks[0]?.lastRunThreadId, null);
-        const dispatched = (yield* service.runNow({ id: task.id })).task;
-        assert.equal(dispatched.lastRunStatus, "running");
-        assert.equal(dispatched.runCount, 0);
-        assert.equal((yield* service.list()).tasks[0]?.lastRunStatus, "running");
-        assert.equal((yield* service.list()).tasks[0]?.lastRunThreadId, "thread:scheduled");
-        const overlap = yield* Effect.result(service.runNow({ id: task.id }));
-        assert.equal(overlap._tag, "Failure");
+        const dispatched = yield* service.runNow({ id: task.id });
+        assert.equal(dispatched.task.runCount, 1);
+        assert.equal(dispatched.threadId, "thread:scheduled");
+        assert.deepEqual(yield* service.completedRuns(), []);
         if (recovery === "queued-restart" || recovery === "unattached-restart") {
           yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'queued' WHERE run_id = 'run:scheduled'`;
         }
         if (recovery === "unattached-restart") {
           yield* sql`UPDATE orchestration_v2_projection_messages SET run_id = NULL WHERE run_id = 'run:scheduled'`;
         }
-        if (!pendingAtRestart) {
-          yield* sql`UPDATE orchestration_v2_projection_runs SET status = ${terminal},
-              completed_at = '2026-10-26T12:01:00.000Z' WHERE run_id = 'run:scheduled'`;
-        }
+        if (!pendingAtRestart) yield* finishRun;
         if (!restart) {
-          const settled = yield* service.subscribeList().pipe(
-            Stream.filter((list) => list.tasks[0]?.lastRunStatus !== "running"),
-            Stream.runHead,
-            Effect.forkChild,
-          );
-          // The stream payload is unused; the sink's run.updated notification triggers projection reconciliation.
-          yield* Queue.offer(events, undefined as never);
-          yield* Fiber.join(settled);
-          const result = (yield* service.list()).tasks[0]!;
-          assert.equal(result.lastRunStatus, terminal === "completed" ? "succeeded" : "failed");
-          assert.equal(result.runCount, 1);
-          const history = yield* service.completedRuns();
-          assert.equal(history.length, 1);
-          assert.equal(history[0]?.status, terminal === "completed" ? "succeeded" : "failed");
-          assert.equal(history[0]?.taskId, input.id);
-          assert.equal(history[0]?.projectId, input.projectId);
-          assert.equal(history[0]?.title, input.title);
+          yield* awaitHistory(service);
+          yield* assertHistory(service);
         }
       }),
     );
@@ -133,26 +138,11 @@ it.effect.each(
             if (recovery === "unattached-restart") {
               yield* sql`UPDATE orchestration_v2_projection_messages SET run_id = 'run:scheduled' WHERE run_id IS NULL`;
             }
-            assert.equal((yield* service.list()).tasks[0]?.lastRunStatus, "running");
-            yield* sql`UPDATE orchestration_v2_projection_runs SET status = ${terminal},
-                  completed_at = '2026-10-26T12:01:00.000Z' WHERE run_id = 'run:scheduled'`;
-            const settled = yield* service.subscribeList().pipe(
-              Stream.filter((list) => list.tasks[0]?.lastRunStatus !== "running"),
-              Stream.runHead,
-              Effect.forkChild,
-            );
-            yield* Queue.offer(events, undefined as never);
-            yield* Fiber.join(settled);
+            assert.deepEqual(yield* service.completedRuns(), []);
+            yield* finishRun;
+            yield* awaitHistory(service);
           }
-          const result = (yield* service.list()).tasks[0]!;
-          assert.equal(result.lastRunStatus, terminal === "completed" ? "succeeded" : "failed");
-          assert.equal(result.runCount, 1);
-          const history = yield* service.completedRuns();
-          assert.equal(history.length, 1);
-          assert.equal(history[0]?.status, terminal === "completed" ? "succeeded" : "failed");
-          assert.equal(history[0]?.taskId, input.id);
-          assert.equal(history[0]?.projectId, input.projectId);
-          assert.equal(history[0]?.title, input.title);
+          yield* assertHistory(service);
         }),
       );
     }

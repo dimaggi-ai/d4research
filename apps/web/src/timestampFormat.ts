@@ -1,4 +1,3 @@
-import type { RelativeTimeParts } from "@d4research/client-runtime/relative-time";
 import { type TimestampFormat } from "@d4research/contracts/settings";
 import { mSource, getLocale, msg } from "gt-react";
 
@@ -399,28 +398,4 @@ export function formatTimestamp(isoDate: string, timestampFormat: TimestampForma
   const date = parseTimestampDate(isoDate);
   if (!date) return "";
   return getTimestampFormatter(timestampFormat, true).format(date);
-}
-
-export function formatRelativeTimeUntilLabel(isoDate: string): string {
-  const relative = formatRelativeTimeUntil(isoDate);
-  if (!relative) return "";
-  return relative.suffix ? `${relative.value} ${relative.suffix}` : relative.value;
-}
-
-function formatRelativeTimeUntil(
-  isoDate: string,
-): Pick<RelativeTimeParts, "value" | "suffix"> | null {
-  const date = parseTimestampDate(isoDate);
-  if (!date) return null;
-  const diffMs = date.getTime() - Date.now();
-  if (diffMs <= 0) return { value: "Expired", suffix: null };
-  const seconds = Math.floor(diffMs / 1000);
-  if (seconds < 5) return { value: "Soon", suffix: null };
-  if (seconds < 60) return { value: `${seconds}s`, suffix: "left" };
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return { value: `${minutes}m`, suffix: "left" };
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return { value: `${hours}h`, suffix: "left" };
-  const days = Math.floor(hours / 24);
-  return { value: `${days}d`, suffix: "left" };
 }

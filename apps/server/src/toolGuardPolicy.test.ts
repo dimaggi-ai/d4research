@@ -119,6 +119,8 @@ describe("Tool Guard policy storage", () => {
         "(set -e; curl -s localhost:3000)",
         "cat > a.md <<'E'\nRun `export` first.\nE\ncurl -s localhost:3000",
         "cat > a.py <<'E'\nx = declare(1)\nE\ncurl -s localhost:3000",
+        "base64 -d k.b64 >~/.ssh/id_rsa && ssh host uptime",
+        "cat > a.ts <<'E'\nif (settings.ssh !== undefined) run()\nE\ncurl -s localhost:3000",
         'export "PORT=3000"; curl -s localhost:3000',
         'while read -r l; do export "$l"; done < settings.conf; curl -s localhost:3000',
         "export 'A=b' && rsync -a dist/ host:/srv",

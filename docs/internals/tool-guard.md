@@ -111,8 +111,8 @@ When active, the wrapper runs `tg hook` with `-policy-dir`, `-mode`, an audit lo
 `-fail-closed-tools` (the listed tools deny when the engine itself fails).
 The protected paths are the policy directory, the managed install directory (binary, wrappers,
 profiles, and audit log), an absolute `tg` binary path (in the bash wrapper and the OpenCode plugin
-also its link target, and in the bash wrapper `tg` in every `PATH` directory when no path is set),
-the provider hook configs listed above,
+also its link target, and `tg` in every `PATH` directory when no path is set), the provider hook
+configs listed above,
 `~/.claude/settings.local.json`, `~/.claude/hooks`, `~/.codex/config.toml`,
 `~/.gemini/settings.json`, `~/.grok/settings.json`, `~/.grok/hooks`, the OpenCode config
 directories (`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), and in every project the `.opencode`

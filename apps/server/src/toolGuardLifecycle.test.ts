@@ -915,7 +915,9 @@ describe("managed OpenCode plugin", () => {
     await plugin.run!();
     const argv = await plugin.argv();
     for (const dir of process.env.PATH!.split(NodePath.delimiter).filter(NodePath.isAbsolute)) {
-      expect(argv[argv.indexOf(NodePath.join(dir, "tg")) - 1]).toBe("-protect-path");
+      for (const name of ["tg", "tg.exe", "decide.exe"]) {
+        expect(argv[argv.indexOf(NodePath.join(dir, name)) - 1]).toBe("-protect-path");
+      }
     }
   });
 

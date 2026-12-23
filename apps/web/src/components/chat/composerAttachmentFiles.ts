@@ -151,6 +151,25 @@ export function composerImageDedupKey(
   return `${composerImageSignature(image)}\u0000${composerImageFingerprint(image.file)}`;
 }
 
+// Compression changes an image's bytes, so a compressed image answers for the file it came from.
+const composerImageSourceKeys = new WeakMap<File, string>();
+
+/** A pasted image's name, type and size: a guess, before its bytes are read, that the draft has it. */
+export function composerImageSourceKey(file: File): string {
+  return (
+    composerImageSourceKeys.get(file) ??
+    composerImageSignature({
+      mimeType: file.type,
+      sizeBytes: file.size,
+      name: file.name || "image",
+    })
+  );
+}
+
+export function rememberComposerImageSource(source: File, prepared: File): void {
+  if (prepared !== source) composerImageSourceKeys.set(prepared, composerImageSourceKey(source));
+}
+
 function isDngFile(file: Pick<File, "name" | "type">): boolean {
   const mimeType = file.type.split(";", 1)[0]?.trim().toLowerCase();
   return (
@@ -215,7 +234,7 @@ export function composerOtherFilesForPresentation(
 }
 
 /** A file the environment already stores does not upload again, so a smaller route limit skips it. */
-function fileFitsUploadLimit(
+export function fileFitsUploadLimit(
   file: Pick<ComposerFileAttachment, "sizeBytes" | "uploadedAttachmentId" | "uploadEnvironmentId">,
   maxFileAttachmentBytes: number | null,
   environmentId: EnvironmentId,

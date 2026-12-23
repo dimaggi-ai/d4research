@@ -15,11 +15,8 @@
     "./server/CursorUsageAccounts": "./src/server/CursorUsageAccounts.ts",
     "./server/CursorSdk": "./src/server/CursorSdk.ts"
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
-    "@cursor/sdk": "1.5.5",
+    "@cursor/sdk": "1.7.0",
     "@d4research/contracts": "workspace:*",
     "@d4research/provider-core": "workspace:*",
     "@d4research/shared": "workspace:*",

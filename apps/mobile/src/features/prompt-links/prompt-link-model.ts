@@ -2,7 +2,7 @@ import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-export const PROMPT_LINK_PARAM_KEYS = ["prompt", "repo", "pr", "provider", "model"] as const;
+const PROMPT_LINK_PARAM_KEYS = ["prompt", "repo", "pr", "provider", "model"] as const;
 
 type RouteParams = Readonly<Record<string, unknown>> | undefined;
 
@@ -19,8 +19,12 @@ export function promptLinkSearchFromParams(
   return search.size > 0 ? search.toString() : null;
 }
 
-export function clearedPromptLinkParams(keys: ReadonlyArray<string> = PROMPT_LINK_PARAM_KEYS) {
-  return Object.fromEntries(keys.map((key) => [key, undefined]));
+export function withoutPromptLinkParams(params: object | undefined): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).filter(
+      ([key]) => !(PROMPT_LINK_PARAM_KEYS as ReadonlyArray<string>).includes(key),
+    ),
+  );
 }
 
 export function promptLinkNotice(

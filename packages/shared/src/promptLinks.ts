@@ -146,7 +146,7 @@ function englishPromptLinkError(error: PromptLinkError): string {
   }
 }
 
-function readPrompt(
+export function readPrompt(
   params: URLSearchParams,
 ): PromptLinkResult<LinkedPrompt | null, PromptLinkError> {
   const raw = params.get("prompt");

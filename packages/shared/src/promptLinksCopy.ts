@@ -16,7 +16,7 @@ export interface PromptLinkFormatOptions {
   readonly locale?: string | undefined;
 }
 
-function promptLinkErrorMessage(
+export function promptLinkErrorMessage(
   error: PromptLinkError,
   resolve: M,
   options?: PromptLinkFormatOptions,

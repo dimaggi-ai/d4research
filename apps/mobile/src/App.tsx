@@ -85,6 +85,14 @@ import {
   recordWorkspaceSelections,
   settingsLinkPage,
 } from "./features/layout/workspace/workspace-selection-store";
+import {
+  resolvePendingNewTaskPromptLink,
+  takeNewTaskPromptLink,
+} from "./features/prompt-links/newTaskPromptLink";
+import {
+  resolvePendingThreadPromptLink,
+  takeThreadPromptLink,
+} from "./features/prompt-links/threadPromptLink";
 import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
 import {
   pairingFormLinkAction,
@@ -140,6 +148,8 @@ const appLinking = {
       getStateFromPath(path, options),
       (state) => restoreDraftLinkState(state, path),
       (state) => restoreSettingsLinkState(state, settingsLinkPage()),
+      takeThreadPromptLink,
+      takeNewTaskPromptLink,
       withoutPairingTarget,
       startDevAutoConnect,
       takeScheduledTaskNewLink,
@@ -151,6 +161,8 @@ const Navigation = createStaticNavigation(RootStack);
 function handleNavigationStateChange(state: NavigationState | undefined) {
   recordWorkspaceSelections(state);
   presentPendingIncomingShare();
+  resolvePendingNewTaskPromptLink(state);
+  resolvePendingThreadPromptLink(state);
   if (!state) return;
   if (state.routes[state.index]?.name !== "Home") settleLaunchSplashHomeRows();
   pruneNewTaskFlowStates(state);

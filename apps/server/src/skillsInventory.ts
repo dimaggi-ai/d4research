@@ -18,7 +18,11 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import type { ServerProvider, ServerProviderSkill } from "@d4research/contracts";
 
-import { collectSkillDirectories, parseSkillFrontmatter } from "./provider/Drivers/ClaudeSkills.ts";
+import {
+  collectSkillDirectories,
+  parseSkillFrontmatter,
+  SKILL_READ_CONCURRENCY,
+} from "./provider/Drivers/ClaudeSkills.ts";
 import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";
 
 export type SkillsInventoryRoot =
@@ -160,14 +164,10 @@ const scanSkillsRoot = Effect.fn("scanSkillsRoot")(function* (
   rootDirectory: string,
 ): Effect.fn.Return<ReadonlyArray<ScannedSkill>, never, FileSystem.FileSystem | Path.Path> {
   const skillDirectories = yield* collectSkillDirectories(rootDirectory);
-  const scanned: Array<ScannedSkill> = [];
-  for (const skillDirectory of skillDirectories) {
-    const skill = yield* readSkillDirectory(skillDirectory);
-    if (skill) {
-      scanned.push(skill);
-    }
-  }
-  return scanned;
+  const scanned = yield* Effect.forEach(skillDirectories, readSkillDirectory, {
+    concurrency: SKILL_READ_CONCURRENCY,
+  });
+  return scanned.filter((skill) => skill !== undefined);
 });
 
 /**

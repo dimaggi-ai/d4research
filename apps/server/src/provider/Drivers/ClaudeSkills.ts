@@ -1087,6 +1087,7 @@ export const discoverClaudeSkills = Effect.fn("discoverClaudeSkills")(function* 
 });
 
 const SKILL_SCAN_MAX_DEPTH = 3;
+export const SKILL_READ_CONCURRENCY = 16;
 
 // Stop descending at a skill root: nested SKILL.md files are fixtures. Skip hidden
 // directories and node_modules, enforce SKILL_SCAN_MAX_DEPTH and sort deterministically.
@@ -1103,24 +1104,19 @@ export const collectSkillDirectories = Effect.fn("collectSkillDirectories")(func
     .readDirectory(directory)
     .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
 
-  const found: Array<string> = [];
-  for (const entry of [...entries].sort()) {
-    if (entry.startsWith(".") || entry === "node_modules") {
-      continue;
-    }
-    const entryPath = path.join(directory, entry);
-    const info = yield* fileSystem.stat(entryPath).pipe(Effect.orElseSucceed(() => undefined));
-    if (info?.type !== "Directory") {
-      continue;
-    }
-    const hasSkillManifest = yield* fileSystem
-      .exists(path.join(entryPath, "SKILL.md"))
-      .pipe(Effect.orElseSucceed(() => false));
-    if (hasSkillManifest) {
-      found.push(entryPath);
-      continue;
-    }
-    found.push(...(yield* collectSkillDirectories(entryPath, depth - 1)));
-  }
-  return found;
+  const found = yield* Effect.forEach(
+    [...entries].sort(),
+    Effect.fnUntraced(function* (entry) {
+      if (entry.startsWith(".") || entry === "node_modules") return [];
+      const entryPath = path.join(directory, entry);
+      const info = yield* fileSystem.stat(entryPath).pipe(Effect.orElseSucceed(() => undefined));
+      if (info?.type !== "Directory") return [];
+      const hasSkillManifest = yield* fileSystem
+        .exists(path.join(entryPath, "SKILL.md"))
+        .pipe(Effect.orElseSucceed(() => false));
+      return hasSkillManifest ? [entryPath] : yield* collectSkillDirectories(entryPath, depth - 1);
+    }),
+    { concurrency: SKILL_READ_CONCURRENCY },
+  );
+  return found.flat();
 });

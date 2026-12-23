@@ -61,6 +61,7 @@ const mocks = vi.hoisted(() => ({
   identityMissing: false,
   identityPending: false,
   routeShellMissing: false,
+  unlistedProjectId: null as ProjectId | null,
   route: {} as { environmentId?: string; threadId?: string },
   visitedAt: null as string | null,
   shellCreatedAt: undefined as string | undefined,
@@ -130,7 +131,12 @@ vi.mock("../../state/threads", async (importOriginal) => ({
     interruptTurn: { kind: "interrupt" },
     respondToApproval: { kind: "respond-approval" },
   },
-  useEnvironmentThread: () => ({ data: Option.none() }),
+  useEnvironmentThread: () => ({
+    data:
+      mocks.unlistedProjectId === null
+        ? Option.none()
+        : Option.some({ thread: { projectId: mocks.unlistedProjectId } }),
+  }),
 }));
 vi.mock("../../state/use-orchestration-command", () => ({
   useOrchestrationCommand: () => mocks.interrupt,
@@ -587,6 +593,7 @@ async function setupNia() {
   mocks.identityMissing = false;
   mocks.identityPending = false;
   mocks.routeShellMissing = false;
+  mocks.unlistedProjectId = null;
   mocks.route = {};
   mocks.visitedAt = null;
   mocks.shellCreatedAt = undefined;
@@ -1883,6 +1890,22 @@ it("reloads an idle-closed archived agent chat without mounting the native missi
   expect(container.textContent).not.toContain("Initialize Git");
   expect(mocks.nativeRoute).not.toHaveBeenCalled();
   expect(mocks.navigate).not.toHaveBeenCalled();
+});
+
+it("opens an ordinary chat missing from the thread list without waiting for Nia", async () => {
+  await using _nia = await setupNia();
+  mocks.state = { ...mocks.state!, projectId: ProjectId.make("agent-project") };
+  mocks.routeShellMissing = true;
+  mocks.unlistedProjectId = ProjectId.make("ordinary-project");
+  mocks.statePending = true;
+  mocks.stateQuery.mockClear();
+  await screen.rerender(
+    <D4AgentRoute environmentId={environmentId} threadId={ThreadId.make("ordinary")}>
+      <p>Ordinary chat</p>
+    </D4AgentRoute>,
+  );
+  expect(container.textContent).toBe("Ordinary chat");
+  expect(mocks.stateQuery).not.toHaveBeenCalledWith(true);
 });
 
 it("keeps the actual web route on an archived idle-closed agent conversation after reload", async () => {

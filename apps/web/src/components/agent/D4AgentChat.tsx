@@ -4,11 +4,13 @@ import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
 import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import * as Option from "effect/Option";
 import { useRef, useState, type ReactNode } from "react";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";
 import { useThreadHistory, useQuietThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentThread } from "../../state/threads";
 import ChatView, { type ChatViewComposerHandle, type ChatViewTimelineHandle } from "../ChatView";
 import { D4AgentPanel } from "./D4Agent";
 import { useD4AgentState } from "./useD4AgentState";
@@ -46,24 +48,39 @@ export function D4AgentRoute({
   const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
+  // Read while the shell has no row, so the thread loads alongside the shell instead of after it.
+  const unlistedDetail = useEnvironmentThread(
+    shell === null ? environmentId : null,
+    shell === null ? threadId : null,
+  );
+  const projectId =
+    shell === null
+      ? (Option.getOrNull(unlistedDetail.data)?.thread.projectId ?? null)
+      : shell.projectId;
   const isAgentProject =
     environmentId !== null &&
     threadId !== null &&
     identity.data !== null &&
-    (identity.data.threadId === threadId || shell?.projectId === identity.data.projectId);
-  const resolveArchivedRoute = environmentId !== null && threadId !== null && shell === null;
+    (identity.data.threadId === threadId || projectId === identity.data.projectId);
+  // Without an identity, only Nia's state still lists the chats she closed.
+  const resolveArchivedRoute =
+    environmentId !== null &&
+    threadId !== null &&
+    shell === null &&
+    (identity.data === null || projectId === null);
   const query = useD4AgentState(environmentId, isAgentProject || resolveArchivedRoute);
   const state = query.data;
   const isAgentRoute =
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
   // Ordinary chats never wait on Nia's identity: when that request did not settle, every route
   // stayed on this placeholder.
-  if ((isAgentProject && !state) || (resolveArchivedRoute && !state && query.error === null))
+  if (isAgentProject && !state)
     return (
       <p role="status" className="p-4 text-sm text-muted-foreground">
         Loading Nia…
       </p>
     );
+  if (resolveArchivedRoute && !state && query.error === null) return null;
   return isAgentRoute && state && environmentId !== null ? (
     <D4AgentChat
       environmentId={environmentId}

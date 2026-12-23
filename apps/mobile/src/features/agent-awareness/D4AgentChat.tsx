@@ -45,6 +45,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { resolveComposerSendPresentation } from "../threads/composerSendPresentation";
 import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
+import { LoadingScreen } from "../../components/LoadingScreen";
 import {
   INLINE_EDITOR_MIN_WIDTH,
   useCompactComposerEditor,
@@ -161,18 +162,33 @@ export function D4AgentRoute({
   threadId: ThreadId | null;
   children: (shownThreadId: ThreadId | null) => ReactNode;
 }) {
+  const gt = useGT();
   const identity = useEnvironmentQuery(
     environmentId === null ? null : serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
   );
   const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
+  // Read while the shell has no row, so the thread loads alongside the shell instead of after it.
+  const unlistedDetail = useEnvironmentThread(
+    shell === null ? environmentId : null,
+    shell === null ? threadId : null,
+  );
+  const projectId =
+    shell === null
+      ? (Option.getOrNull(unlistedDetail.data)?.thread.projectId ?? null)
+      : shell.projectId;
   const isAgentProject =
     environmentId !== null &&
     threadId !== null &&
     identity.data !== null &&
-    (identity.data.threadId === threadId || shell?.projectId === identity.data.projectId);
-  const resolveArchivedRoute = environmentId !== null && threadId !== null && shell === null;
+    (identity.data.threadId === threadId || projectId === identity.data.projectId);
+  // Without an identity, only Nia's state still lists the chats she closed.
+  const resolveArchivedRoute =
+    environmentId !== null &&
+    threadId !== null &&
+    shell === null &&
+    (identity.data === null || projectId === null);
   const query = useD4AgentState(environmentId, isAgentProject || resolveArchivedRoute);
   const state = query.data;
   const [viewed, setViewed] = useState({
@@ -206,12 +222,14 @@ export function D4AgentRoute({
   }
   const isAgentRoute =
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
-  if ((isAgentProject && !state) || (resolveArchivedRoute && !state && query.error === null))
+  if (isAgentProject && !state)
     return (
       <View className="flex-1 justify-center bg-screen p-4">
         <Text className="text-sm text-foreground-muted">Loading Nia…</Text>
       </View>
     );
+  if (resolveArchivedRoute && !state && query.error === null)
+    return <LoadingScreen message={gt`Opening thread…`} messagePlacement="above-spinner" />;
   return isAgentRoute && state && environmentId !== null && viewed.threadId !== null ? (
     <NiaThreadRoute
       environmentId={environmentId}

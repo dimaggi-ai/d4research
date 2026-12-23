@@ -6,8 +6,6 @@ import type { RecentThreadShortcut } from "../../persistence/imperative";
 import {
   activeThreadRef,
   buildShortcutActions,
-  MAX_RECENT_THREAD_SHORTCUTS,
-  NEW_TASK_SHORTCUT_ID,
   shortcutHref,
   withRecentThreadShortcut,
 } from "./appShortcuts";
@@ -34,7 +32,7 @@ describe("withRecentThreadShortcut", () => {
   it("caps the list at the shortcut budget", () => {
     const current = [thread("a"), thread("b"), thread("c")];
     const next = withRecentThreadShortcut(current, thread("d"));
-    expect(next).toHaveLength(MAX_RECENT_THREAD_SHORTCUTS);
+    expect(next).toHaveLength(3);
     expect(next[0]?.threadId).toBe("thread-d");
     expect(next.map((entry) => entry.threadId)).not.toContain("thread-c");
   });
@@ -61,7 +59,7 @@ describe("withRecentThreadShortcut", () => {
 describe("buildShortcutActions", () => {
   it("leads with the static new-task action", () => {
     const actions = buildShortcutActions([thread("a")], mSource);
-    expect(actions[0]?.id).toBe(NEW_TASK_SHORTCUT_ID);
+    expect(actions[0]?.id).toBe("new-task");
     expect(actions[0]?.params?.href).toBe("/new");
     expect(actions).toHaveLength(2);
   });

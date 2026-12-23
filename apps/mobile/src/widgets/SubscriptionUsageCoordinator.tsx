@@ -7,7 +7,6 @@ import { Platform } from "react-native";
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "../state/presentation";
 import { publishSubscriptionUsage } from "./publishSubscriptionUsage";
-import { useSubscriptionUsage } from "./useSubscriptionUsage";
 import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
 import { useSubscriptionUsageWidgetInstalled } from "./subscriptionUsageWidgetPresence";
 import type { MessageResolver } from "../i18n/messages";
@@ -45,7 +44,6 @@ function SubscriptionUsagePublisher({
 }) {
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const snapshot = useAtomValue(snapshotAtom(locale, resolve));
-  useSubscriptionUsage(catalog.isReady);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes subscription usage to the native home screen widget
   useEffect(() => {
     if (!catalog.isReady) return;

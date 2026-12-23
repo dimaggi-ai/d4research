@@ -1,15 +1,16 @@
-import { useAtomValue } from "@effect/atom-react";
-import { useEffect, useMemo } from "react";
-import { AppState } from "react-native";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentId } from "@d4research/contracts";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 
+import { environmentCatalog } from "../connection/catalog";
+import { isAppActive, subscribeAppState } from "../lib/appState";
+import { appAtomRegistry } from "../state/atom-registry";
 import { environmentPresentations } from "../state/presentation";
 import { serverEnvironment } from "../state/server";
-import { useAtomCommand } from "../state/use-atom-command";
 import { environmentShell } from "../state/shell";
-import { createWidgetRefresher, WIDGET_REFRESH_INTERVAL } from "./subscriptionUsageSnapshot";
+import { installGatedSubscriptionUsageRefresh } from "./subscriptionUsageWidgetGate";
+import { subscriptionUsageWidgetPresence } from "./subscriptionUsageWidgetPresence";
 
 // A shell that failed never goes live, and its environment still needs fresh quotas.
 const shellSettledAtom = Atom.family((environmentId: EnvironmentId) =>
@@ -32,32 +33,28 @@ const refreshableEnvironmentsAtom = Atom.make((get) =>
     .map(([environmentId]) => environmentId),
 );
 
-export function useSubscriptionUsage(enabled = true) {
-  const connected = useAtomValue(refreshableEnvironmentsAtom);
-  const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
-    reportFailure: false,
-  });
-  const refresh = useMemo(
-    () =>
-      createWidgetRefresher(
-        (environmentId: Parameters<typeof refreshProviders>[0]["environmentId"]) =>
-          refreshProviders({ environmentId, input: { limitsOnly: true } }),
+/**
+ * App-lifetime worker that keeps provider quotas fresh for the usage widget:
+ * on resume, on every connection change, and on a fixed interval while active
+ * and a SubscriptionUsage home-screen widget is installed.
+ */
+export function installSubscriptionUsageRefresh(): () => void {
+  return installGatedSubscriptionUsageRefresh({
+    isAppActive,
+    isCatalogReady: () => appAtomRegistry.get(environmentCatalog.catalogValueAtom).isReady,
+    getRefreshableEnvironments: () => appAtomRegistry.get(refreshableEnvironmentsAtom),
+    refreshEnvironment: (environmentId: EnvironmentId) =>
+      runAtomCommand(
+        appAtomRegistry,
+        serverEnvironment.refreshProviders,
+        { environmentId, input: { limitsOnly: true } },
+        { label: serverEnvironment.refreshProviders.label, reportFailure: false },
       ),
-    [refreshProviders],
-  );
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Refresh widget usage on native app activation and release the refresh timer on unmount.
-  useEffect(() => {
-    const update = () => {
-      if (!enabled || AppState.currentState !== "active") return;
-      void refresh(connected, Date.now());
-    };
-    update();
-    const subscription = AppState.addEventListener("change", update);
-    const timer = setInterval(update, WIDGET_REFRESH_INTERVAL);
-    return () => {
-      subscription.remove();
-      clearInterval(timer);
-    };
-  }, [enabled, connected, refresh]);
+    subscribeCatalog: (onChange) =>
+      appAtomRegistry.subscribe(environmentCatalog.catalogValueAtom, onChange),
+    subscribeEnvironments: (onChange) =>
+      appAtomRegistry.subscribe(refreshableEnvironmentsAtom, onChange, { immediate: true }),
+    subscribeAppState,
+    widgetPresence: subscriptionUsageWidgetPresence,
+  });
 }

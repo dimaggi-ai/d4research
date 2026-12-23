@@ -4,8 +4,6 @@ import { SystemMonitorNotifications } from "./features/agent-awareness/SystemMon
 import { SettingsDecisionsRouteScreen } from "./features/settings/SettingsDecisionsRouteScreen";
 import { SettingsMemoryRouteScreen } from "./features/settings/SettingsMemoryRouteScreen";
 import { LocalDevelopmentScreen } from "./features/local-development/LocalDevelopmentScreen";
-import { useAgentNotificationNavigation } from "./features/agent-awareness/notificationNavigation";
-import { useAppShortcuts } from "./features/shortcuts/useAppShortcuts";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -512,8 +510,6 @@ function RootStackLayout(props: {
   readonly state: NavigationState;
 }) {
   const pathname = rootPathnameFromState(props.state);
-  useAgentNotificationNavigation(workspaceLocationFromState(props.state).pathname);
-  useAppShortcuts(props.state);
   const workspaceLocation = workspaceLocationFromState(props.state);
   const settingsOpen = settingsOpenIn(
     props.state.routes

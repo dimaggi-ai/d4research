@@ -3,7 +3,7 @@ import * as Notifications from "expo-notifications";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { consumeAndroidLaunchIntent } from "../../native/androidLaunchIntent";
-import { installAgentNotificationResponseRouting } from "./notificationNavigation";
+import { installAgentNotificationNavigation } from "./notificationNavigation";
 import { consumeLastAgentNotificationResponse } from "./notificationResponseConsumer";
 
 import {
@@ -19,7 +19,6 @@ vi.mock("expo-notifications", () => ({
   getLastNotificationResponseAsync: vi.fn(),
   clearLastNotificationResponseAsync: vi.fn(),
 }));
-vi.mock("@react-navigation/native", () => ({ useLinkTo: vi.fn() }));
 vi.mock("../../lib/rootNavigation", () => ({
   whenRootNavigationReady: (callback: () => void) => {
     readyQueue.push(callback);
@@ -220,7 +219,7 @@ describe("routeAgentNotificationResponseOnce", () => {
   });
 });
 
-describe("installAgentNotificationResponseRouting", () => {
+describe("installAgentNotificationNavigation", () => {
   const flushReady = () => {
     for (const callback of readyQueue.splice(0)) callback();
   };
@@ -240,7 +239,7 @@ describe("installAgentNotificationResponseRouting", () => {
       });
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       const navigate = vi.fn();
-      const dispose = installAgentNotificationResponseRouting(navigate);
+      const dispose = installAgentNotificationNavigation(navigate);
 
       try {
         await getLastResponse.mock.results[0]!.value;
@@ -288,7 +287,7 @@ describe("installAgentNotificationResponseRouting", () => {
     consumeLaunchIntent.mockReset().mockResolvedValue(true);
 
     const navigate = vi.fn();
-    const disposeAfterClear = installAgentNotificationResponseRouting(navigate);
+    const disposeAfterClear = installAgentNotificationNavigation(navigate);
     await getLastResponse.mock.results[0]!.value;
     await clearLastResponse.mock.results[0]!.value;
     await Promise.resolve();
@@ -308,7 +307,7 @@ describe("installAgentNotificationResponseRouting", () => {
     );
     consumeLaunchIntent.mockReset().mockResolvedValue(true);
 
-    const disposeDuringClear = installAgentNotificationResponseRouting(navigate);
+    const disposeDuringClear = installAgentNotificationNavigation(navigate);
     await getLastResponse.mock.results[0]!.value;
     disposeDuringClear();
     resolveClear();

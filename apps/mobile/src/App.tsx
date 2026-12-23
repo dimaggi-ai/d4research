@@ -1,16 +1,20 @@
-import { PermissionUpdateNotice } from "./features/connection/PermissionUpdateNotice";
+import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
+import { useLocale } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import {
+  CommonActions,
+  createPathConfigForStaticNavigation,
   createStaticNavigation,
   getActionFromState,
   getStateFromPath,
+  type NavigationAction,
   type NavigationState,
 } from "@react-navigation/native";
 import { pipe } from "effect/Function";
@@ -30,11 +34,11 @@ import {
 } from "./features/sharing/IncomingShareProvider";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
-import { installAppearanceRuntime } from "./features/settings/appearance/AppearancePreferencesProvider";
 import {
   attachRootNavigation,
-  rootNavigationRef,
   flushRootNavigationQueue,
+  linkToRootPath,
+  rootNavigationRef,
 } from "./lib/rootNavigation";
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
@@ -54,19 +58,40 @@ import { environmentCatalog } from "./connection/catalog";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import {
   AppearancePreferencesProvider,
+  installAppearanceRuntime,
   useAppearancePreferences,
 } from "./features/settings/appearance/AppearancePreferencesProvider";
 import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
-import { RootStack } from "./Stack";
+import {
+  installAgentNotificationNavigation,
+  setAgentNotificationPathname,
+} from "./features/agent-awareness/notificationNavigation";
+import {
+  installAppShortcuts,
+  recordAppShortcutNavigationState,
+  republishAppShortcuts,
+} from "./features/shortcuts/appShortcutsRuntime";
+import { installAppUpdateChecks } from "./features/updates/app-updates";
+import { RootStack, workspaceLocationFromState } from "./Stack";
 import { appAtomRegistry } from "./state/atom-registry";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
-import { consumeInitialAppURL, restoreDraftLinkState, shouldHandleAppLink } from "./lib/appLinking";
+import {
+  consumeInitialAppURL,
+  restoreDraftLinkState,
+  shouldHandleAppLink,
+  takeCachedAndroidNotificationPath,
+} from "./lib/appLinking";
+import {
+  disposeOnFoundationReplace,
+  type FoundationHotModule,
+} from "./lib/foundation-fast-refresh";
 import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { markLaunchSplashHidden } from "./lib/launch-splash";
 import { perfProbe } from "./features/development/perf-probe-hooks";
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
-import { useUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
+import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
+import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
 import {
   launchSplashHomeRowsPending,
@@ -109,6 +134,26 @@ if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
   prepareNativeShowcaseCapture();
 }
 
+void hydrateWorkspaceSelections();
+
+const linkingConfig = {
+  initialRouteName: "Home",
+  screens: createPathConfigForStaticNavigation(RootStack, { initialRouteName: "Home" }) ?? {},
+} as const;
+
+function getAppStateFromPath(path: string, options: Parameters<typeof getStateFromPath>[1]) {
+  return pipe(
+    getStateFromPath(path, options),
+    (state) => restoreDraftLinkState(state, path),
+    (state) => restoreSettingsLinkState(state, settingsLinkPage()),
+    takeThreadPromptLink,
+    takeNewTaskPromptLink,
+    withoutPairingTarget,
+    startDevAutoConnect,
+    takeScheduledTaskNewLink,
+  );
+}
+
 const appLinking = {
   prefixes: [
     Linking.createURL("/"),
@@ -118,7 +163,16 @@ const appLinking = {
     DEFAULT_HOSTED_APP_URL,
   ],
   config: { initialRouteName: "Home" },
-  filter: shouldHandleAppLink,
+  filter: (url: string) => shouldHandleAppLink(url, false),
+  ...(Platform.OS === "android" && {
+    subscribe(listener: (url: string) => void) {
+      const subscription = Linking.addEventListener("url", ({ url }) => {
+        if (rootNavigationRef.isReady()) takeCachedAndroidNotificationPath(Linking, url);
+        listener(url);
+      });
+      return () => subscription.remove();
+    },
+  }),
   getInitialURL: async () =>
     (await consumeInitialAppURL({
       getInitialURL: () => Linking.getInitialURL(),
@@ -143,18 +197,18 @@ const appLinking = {
       getActionFromState(state, options)
     );
   },
-  getStateFromPath: (path: string, options: Parameters<typeof getStateFromPath>[1]) =>
-    pipe(
-      getStateFromPath(path, options),
-      (state) => restoreDraftLinkState(state, path),
-      (state) => restoreSettingsLinkState(state, settingsLinkPage()),
-      takeThreadPromptLink,
-      takeNewTaskPromptLink,
-      withoutPairingTarget,
-      startDevAutoConnect,
-      takeScheduledTaskNewLink,
-    ),
+  getStateFromPath: getAppStateFromPath,
 };
+
+function appLinkAction(href: string): NavigationAction {
+  const state = getAppStateFromPath(href, linkingConfig);
+  if (!state) throw new Error(`Failed to parse the href to a navigation state (${href}).`);
+  return appLinking.getActionFromState(state, linkingConfig) ?? CommonActions.reset(state);
+}
+
+function linkToAppPath(href: string): void {
+  linkToRootPath(href, appLinkAction);
+}
 
 const Navigation = createStaticNavigation(RootStack);
 
@@ -165,10 +219,24 @@ function handleNavigationStateChange(state: NavigationState | undefined) {
   resolvePendingThreadPromptLink(state);
   if (!state) return;
   if (state.routes[state.index]?.name !== "Home") settleLaunchSplashHomeRows();
+  setAgentNotificationPathname(workspaceLocationFromState(state).pathname);
+  recordAppShortcutNavigationState(state);
   pruneNewTaskFlowStates(state);
   pruneNewTaskBranchCheckouts(state);
   pruneIncomingShareImports(state);
 }
+
+function handleNavigationReady(): void {
+  handleNavigationStateChange(rootNavigationRef.getRootState());
+  flushRootNavigationQueue();
+  if (Platform.OS === "android") {
+    // Expo caches a tap even when the URL event arrives before navigation mounts.
+    const path = takeCachedAndroidNotificationPath(Linking);
+    if (path) linkToAppPath(path);
+  }
+}
+
+declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
 /** Counts returns from the background, not Control Center or the app switcher. */
 function installForegroundReturns(): () => void {
@@ -181,6 +249,40 @@ function installForegroundReturns(): () => void {
   });
   return () => subscription.remove();
 }
+
+const appServiceDisposers = [
+  installUiRuntimeMemoryWarningGc(),
+  installForegroundReturns(),
+  subscribeComposerDraftModelReconciliation({
+    registry: appAtomRegistry,
+    threadShellAtom: environmentThreadShells.threadShellAtom,
+    threadRefsAtom: environmentThreadShells.threadRefsAtom,
+    shellStateAtom: environmentShell.stateAtom,
+    pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
+  }),
+  subscribeMovedThreadDrafts({
+    registry: appAtomRegistry,
+    draftKeysAtom: unsentComposerDraftKeysAtom,
+    threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+    threadRefsAtom: environmentThreadShells.threadRefsAtom,
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    move: (from, to) => moveComposerDraftContent(scopedThreadKey(from), scopedThreadKey(to)),
+  }),
+  installAppearanceRuntime(),
+  installAgentThreadRowLayout(),
+  installSubscriptionUsageRefresh(),
+  installPermissionUpdateNotice(),
+  installThreadOutboxDelivery(),
+  installIdleThreadPages(),
+  installComposerAttachmentUploads(),
+  startIncomingShareInbox(),
+  installAgentNotificationNavigation(linkToAppPath),
+  installAppShortcuts(linkToAppPath),
+  installAppUpdateChecks(),
+];
+disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () => {
+  for (const dispose of appServiceDisposers) dispose();
+});
 
 const SPLASH_WAIT_MS = 1_500;
 
@@ -221,38 +323,19 @@ function SplashScreenCoordinator() {
   return null;
 }
 
-export default function App() {
-  useUiRuntimeMemoryWarningGc();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Install application subscriptions and native share, upload, and appearance runtimes until unmount.
+function QuickActionsLanguage() {
+  const locale = useLocale();
+  const publishedLocale = useRef<string | undefined>(undefined);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the launcher keeps quick action titles from the last publish, so a language switch republishes them
   useEffect(() => {
-    void hydrateWorkspaceSelections();
-    const cleanup = [
-      installForegroundReturns(),
-      subscribeComposerDraftModelReconciliation({
-        registry: appAtomRegistry,
-        threadShellAtom: environmentThreadShells.threadShellAtom,
-        threadRefsAtom: environmentThreadShells.threadRefsAtom,
-        shellStateAtom: environmentShell.stateAtom,
-        pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
-      }),
-      subscribeMovedThreadDrafts({
-        registry: appAtomRegistry,
-        draftKeysAtom: unsentComposerDraftKeysAtom,
-        threadShellAtom: environmentThreadShells.quietThreadShellAtom,
-        threadRefsAtom: environmentThreadShells.threadRefsAtom,
-        catalogValueAtom: environmentCatalog.catalogValueAtom,
-        move: (from, to) => moveComposerDraftContent(scopedThreadKey(from), scopedThreadKey(to)),
-      }),
-      startIncomingShareInbox(),
-      installThreadOutboxDelivery(),
-      installIdleThreadPages(),
-      installComposerAttachmentUploads(),
-      installAppearanceRuntime(),
-      installAgentThreadRowLayout(),
-    ];
-    return () => cleanup.forEach((dispose) => dispose());
-  }, []);
+    if (Platform.OS !== "android" || publishedLocale.current === locale) return;
+    publishedLocale.current = locale;
+    republishAppShortcuts();
+  }, [locale]);
+  return null;
+}
 
+export default function App() {
   return (
     <RegistryContext.Provider value={appAtomRegistry}>
       <AppearancePreferencesProvider>
@@ -279,8 +362,8 @@ function AppContent() {
   return (
     <>
       <SplashScreenCoordinator />
+      <QuickActionsLanguage />
       <SubscriptionUsageCoordinator />
-      <PermissionUpdateNotice />
       <GestureHandlerRootView
         className="flex-1"
         onTouchStartCapture={perfProbe?.touchStart}
@@ -296,10 +379,7 @@ function AppContent() {
               <NativeLayoutMetricsProvider>
                 <Navigation
                   ref={attachRootNavigation}
-                  onReady={() => {
-                    handleNavigationStateChange(rootNavigationRef.getRootState());
-                    flushRootNavigationQueue();
-                  }}
+                  onReady={handleNavigationReady}
                   onStateChange={handleNavigationStateChange}
                   linking={appLinking}
                   theme={navigationTheme}

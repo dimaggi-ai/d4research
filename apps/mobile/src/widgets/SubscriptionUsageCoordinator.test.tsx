@@ -39,9 +39,6 @@ vi.mock("../state/presentation", async () => {
   };
 });
 
-// The fork's quota polling reaches the live server runtime; this test covers widget presence only.
-vi.mock("./useSubscriptionUsage", () => ({ useSubscriptionUsage: () => {} }));
-
 vi.mock("./publishSubscriptionUsage", () => ({
   publishSubscriptionUsage: async (snapshot: unknown) => {
     harness.published.push(snapshot);

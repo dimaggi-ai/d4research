@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { AppState } from "react-native";
 import { scheduleOnUI } from "react-native-worklets";
 
@@ -23,9 +22,4 @@ export function installUiRuntimeMemoryWarningGc(): () => void {
     warning.remove();
     leave.remove();
   };
-}
-
-export function useUiRuntimeMemoryWarningGc() {
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Subscribe the native memory-warning listener and release it when this runtime unmounts.
-  useEffect(() => installUiRuntimeMemoryWarningGc(), []);
 }

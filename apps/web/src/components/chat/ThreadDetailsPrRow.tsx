@@ -1,5 +1,5 @@
-import { resolvePullRequestDetailChecks } from "@t3tools/client-runtime/pull-request-checks";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { resolvePullRequestDetailChecks } from "@d4research/client-runtime/pull-request-checks";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../pullRequest/changeRequestTerm";
 import { T, useGT, useMessages, Var, select, plural, part as gtPart } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
@@ -7,9 +7,9 @@ import { PullRequestChangeBreakdownRows } from "../pullRequest/PullRequestChange
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { preloadPullRequestDetailPanel } from "./rightPanelSurfacePreload";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { selectEnvironmentQueryData } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
+import { selectEnvironmentQueryData } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
+import type { EnvironmentId, ProjectId, PullRequestRef } from "@d4research/contracts";
 import {
   ArrowUpRightIcon,
   EyeIcon,
@@ -43,7 +43,7 @@ import {
   resolvePullRequestMergeMethod,
   resolveThreadPanelPullRequestAction,
 } from "../pullRequest/pullRequestDetail.logic";
-import { allowedPullRequestMergeMethods } from "@t3tools/client-runtime/pull-request-actions";
+import { allowedPullRequestMergeMethods } from "@d4research/client-runtime/pull-request-actions";
 import { PullRequestChecksPopover } from "../pullRequest/PullRequestChecksPopover";
 import {
   pullRequestChecksState,

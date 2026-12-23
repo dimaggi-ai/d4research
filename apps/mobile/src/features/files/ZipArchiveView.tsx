@@ -3,38 +3,38 @@ import {
   downloadWithRetry,
   filePreviewResponseSize,
   readFilePreviewSize,
-} from "@t3tools/client-runtime/file-preview";
+} from "@d4research/client-runtime/file-preview";
 import { FilePasswordPrompt } from "./FilePasswordPrompt";
 import {
   markedTextEnglish,
   type MarkedText,
   errorDisplayMessage,
   Marked,
-} from "@t3tools/client-runtime/errors";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+} from "@d4research/client-runtime/errors";
+import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
   ARCHIVE_ENTRY_MAX_BYTES,
   ARCHIVE_MAX_BYTES,
   boundedZip,
-} from "@t3tools/client-runtime/zip/bounded-zip";
-import { isZipError } from "@t3tools/client-runtime/zip/error";
-import { zipErrorText } from "@t3tools/client-runtime/zip/error-messages";
+} from "@d4research/client-runtime/zip/bounded-zip";
+import { isZipError } from "@d4research/client-runtime/zip/error";
+import { zipErrorText } from "@d4research/client-runtime/zip/error-messages";
 import {
   buildZipTree,
   flattenZipTree,
   zipFolderLabel,
   type ZipEntry,
   type ZipTreeRow,
-} from "@t3tools/client-runtime/zip/tree";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
+} from "@d4research/client-runtime/zip/tree";
+import type { EnvironmentId } from "@d4research/contracts";
+import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
 import {
   decodeFilePreviewText,
   isFilePreviewDecodeError,
   filePreviewKind,
   hostPreviewMimeTypeFromExtension,
-} from "@t3tools/shared/filePreview";
+} from "@d4research/shared/filePreview";
 import { LegendList } from "@legendapp/list/react-native";
 import * as Schema from "effect/Schema";
 import { fetch } from "expo/fetch";

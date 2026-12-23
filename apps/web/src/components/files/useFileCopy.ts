@@ -1,6 +1,6 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { DesktopCopyFileInput, EnvironmentId } from "@t3tools/contracts";
-import { fileBasename, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import type { DesktopCopyFileInput, EnvironmentId } from "@d4research/contracts";
+import { fileBasename, resolveWorkspaceFilePath } from "@d4research/shared/path";
 import { type M, msg, useMessages } from "gt-react";
 
 import { readHostEnvironmentId } from "~/state/primaryEnvironment";

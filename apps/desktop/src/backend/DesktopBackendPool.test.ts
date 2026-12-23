@@ -1,5 +1,5 @@
-import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@t3tools/contracts";
-import * as NetService from "@t3tools/shared/Net";
+import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@d4research/contracts";
+import * as NetService from "@d4research/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

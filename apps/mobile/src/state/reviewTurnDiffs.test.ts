@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
 
 import { buildReviewParsedDiff, reviewTurnDiffsBySectionId } from "../features/review/reviewModel";
-import { reviewTurnDiffText } from "@t3tools/client-runtime/state/thread-repositories";
+import { reviewTurnDiffText } from "@d4research/client-runtime/state/thread-repositories";
 import { lastReviewTurnDiffsAtom, recordReviewTurnDiffAnswer } from "./reviewTurnDiffs";
 
 const environmentId = EnvironmentId.make("env-1");

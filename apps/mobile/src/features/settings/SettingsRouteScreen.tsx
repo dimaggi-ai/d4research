@@ -20,8 +20,8 @@ import { useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
-import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
-import { hasToolsSettings } from "@t3tools/client-runtime/tools-settings";
+import { deriveProjectGroupLabel } from "@d4research/client-runtime/state/project-grouping";
+import { hasToolsSettings } from "@d4research/client-runtime/tools-settings";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { hasCloudPublicConfig } from "../cloud/publicConfig";

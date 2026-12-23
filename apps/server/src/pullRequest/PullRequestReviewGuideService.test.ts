@@ -16,13 +16,13 @@ import {
   type PullRequestActivity,
   type PullRequestRef,
   type RepositoryIdentity,
-} from "@t3tools/contracts";
-import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
+} from "@d4research/contracts";
+import * as TextGenerationOperations from "@d4research/provider-core/server/textGenerationOperations";
 import type {
   ProviderChangeRequestDetail,
   ProviderChangeRequestStack,
-} from "@t3tools/source-control-core/server/PullRequestProvider";
-import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
+} from "@d4research/source-control-core/server/PullRequestProvider";
+import { fakePullRequestProvider } from "@d4research/source-control-testing/fakeSourceControlDriver";
 
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";

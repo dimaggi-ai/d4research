@@ -1,10 +1,10 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { AuthClientPresentationMetadata, EnvironmentId } from "@t3tools/contracts";
+} from "@d4research/client-runtime/state/runtime";
+import type { AuthClientPresentationMetadata, EnvironmentId } from "@d4research/contracts";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 
@@ -18,7 +18,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { copyText, showAlert } from "../../ui/uikit.ts";
 
-const CLI_COMMAND = "npx t3 triage";
+const CLI_COMMAND = "npx d4research triage";
 
 function nitroClientMetadata(): AuthClientPresentationMetadata {
   const build = t3Platform().getAppBuild();

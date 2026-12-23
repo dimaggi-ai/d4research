@@ -1,6 +1,6 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
-import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
+import { serverUpdateFailureText } from "@d4research/client-runtime/state/server";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtom, useAtomValue } from "@effect/atom-react";
@@ -10,10 +10,10 @@ import {
   AuthOrchestrationReadScope,
   type EnvironmentId,
   type ServerProvider,
-} from "@t3tools/contracts";
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { managedUpdatesDenial } from "@t3tools/client-runtime/contract-labels";
-import { sessionPermissionsUnavailableMessage } from "@t3tools/shared/authScopeOptions";
+} from "@d4research/contracts";
+import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import { managedUpdatesDenial } from "@d4research/client-runtime/contract-labels";
+import { sessionPermissionsUnavailableMessage } from "@d4research/shared/authScopeOptions";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import { AsyncResult } from "effect/reactivity";

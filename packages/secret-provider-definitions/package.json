@@ -1,12 +1,12 @@
 {
-  "name": "@t3tools/secret-provider-definitions",
+  "name": "@d4research/secret-provider-definitions",
   "private": true,
   "type": "module",
   "exports": {
     "./registry": "./src/registry.ts"
   },
   "dependencies": {
-    "@t3tools/secret-provider-core": "workspace:*",
-    "@t3tools/secret-provider-onepassword": "workspace:*"
+    "@d4research/secret-provider-core": "workspace:*",
+    "@d4research/secret-provider-onepassword": "workspace:*"
   }
 }

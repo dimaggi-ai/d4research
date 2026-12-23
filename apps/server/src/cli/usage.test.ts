@@ -17,8 +17,8 @@ import {
   UsageTokenTotals,
   ServerConfig,
   type UsageSummary,
-} from "@t3tools/contracts";
-import * as NetService from "@t3tools/shared/Net";
+} from "@d4research/contracts";
+import * as NetService from "@d4research/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -1,7 +1,7 @@
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@t3tools/client-runtime/state/pull-requests";
-import { scopedProjectKey } from "@t3tools/client-runtime/environment";
+import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@d4research/client-runtime/state/pull-requests";
+import { scopedProjectKey } from "@d4research/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
@@ -10,7 +10,7 @@ import {
   SourceControlProviderKind,
   ThreadId,
   type PullRequestDetailView,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { ToastProvider } from "~/components/ui/toast";
@@ -30,7 +30,7 @@ const { command, executeQuery, newThread, permissions, prepareThread, reads, sho
   }),
 );
 
-vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
+vi.mock(import("@d4research/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   executeAtomQuery: ((...args: unknown[]) => executeQuery(...args)) as never,
 }));

@@ -1,4 +1,4 @@
-import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
+import { graphemePrefixByCodePoints } from "@d4research/shared/graphemes";
 
 import {
   type McpServerConfig,
@@ -8,7 +8,7 @@ import {
   type ProjectId,
   type SecretRef,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Environment from "../../../environment/ServerEnvironment.ts";

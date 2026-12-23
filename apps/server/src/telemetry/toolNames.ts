@@ -1,4 +1,4 @@
-import { resolveT3McpToolId, T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
+import { resolveT3McpToolId, T3_MCP_TOOL_NAMES } from "@d4research/shared/t3McpToolPresentation";
 
 /**
  * Provider tools that reach T3 Code as a generic tool call. A tool with its own kind, such as a

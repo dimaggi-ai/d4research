@@ -1,8 +1,8 @@
 // T3 ingest retains events and deduplicates retries by UUID.
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveTelemetryStatus } from "@t3tools/shared/otelEnvironment";
-import { hashTelemetryId } from "@t3tools/shared/telemetryId";
-import { scrubErrorTag, scrubModelId } from "@t3tools/shared/telemetryScrub";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { resolveTelemetryStatus } from "@d4research/shared/otelEnvironment";
+import { hashTelemetryId } from "@d4research/shared/telemetryId";
+import { scrubErrorTag, scrubModelId } from "@d4research/shared/telemetryScrub";
 import {
   type ClientOs,
   isTelemetryTierBelow,
@@ -12,7 +12,7 @@ import {
   type ServerTelemetryStatus,
   TelemetryLockedError,
   type TelemetryTier,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -197,7 +197,7 @@ export class AnalyticsService extends Context.Service<
       observedBy: "server" | "client",
     ) => Effect.Effect<void, never, Scope.Scope>;
   }
->()("t3/telemetry/AnalyticsService") {}
+>()("d4research/telemetry/AnalyticsService") {}
 
 function serverOsFromNodePlatform(platform: string): ClientOs {
   switch (platform) {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
+import * as TestSourceControlHost from "@d4research/source-control-testing/TestSourceControlHost";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";

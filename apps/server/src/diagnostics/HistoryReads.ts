@@ -3,9 +3,9 @@ import type {
   OrchestrationV2TurnItem,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import { makeAsyncRotatingFileSink } from "@t3tools/shared/logging";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+} from "@d4research/contracts";
+import { makeAsyncRotatingFileSink } from "@d4research/shared/logging";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -51,7 +51,7 @@ type Observe = (
       ]
 ) => void;
 
-export class HistoryReads extends Context.Reference<Observe | null>("t3/diagnostics/HistoryReads", {
+export class HistoryReads extends Context.Reference<Observe | null>("d4research/diagnostics/HistoryReads", {
   defaultValue: () => null,
 }) {}
 

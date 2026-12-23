@@ -3,7 +3,7 @@ import {
   ServerPrepareTriageError,
   type ServerPrepareTriageInput,
   type ServerPrepareTriageResult,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -39,7 +39,7 @@ export class TriageService extends Context.Service<
     /** Waits for the background removal of earlier builds' clones. */
     readonly drain: Effect.Effect<void>;
   }
->()("t3/triage/TriageService") {}
+>()("d4research/triage/TriageService") {}
 
 const describeClient = (client: AuthClientPresentationMetadata) =>
   [

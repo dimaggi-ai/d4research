@@ -1,6 +1,6 @@
 import { Platform } from "nitro-ui-core";
 import { msg } from "gt-i18n";
-import { plainTypedText } from "@t3tools/client-runtime/typed-text";
+import { plainTypedText } from "@d4research/client-runtime/typed-text";
 import { useRef, useState, type ReactNode } from "react";
 import { type RefreshControl, Text, TextInput, View } from "nitro-ui-renderer";
 

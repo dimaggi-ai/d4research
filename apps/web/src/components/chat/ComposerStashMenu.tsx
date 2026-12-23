@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import { composerModelMentionsToPlainText } from "@t3tools/client-runtime/composer-model-mentions";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { composerModelMentionsToPlainText } from "@d4research/client-runtime/composer-model-mentions";
+import type { EnvironmentId } from "@d4research/contracts";
+import { graphemePrefix } from "@d4research/shared/graphemes";
 import { mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BookmarkIcon, FileIcon, FileTextIcon } from "lucide-react";
 import { memo, useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
-import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
-import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import { assistantCitationsToPlainText } from "@d4research/shared/assistantCitations";
+import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
+import { composerFileLinksToPlainText } from "@d4research/shared/composerInlineTokens";
 
 import { RelativeTime } from "../RelativeTime";
 import type { MessageResolver } from "~/i18n/messages";

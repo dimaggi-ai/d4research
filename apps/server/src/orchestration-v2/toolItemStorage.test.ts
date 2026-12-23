@@ -1,8 +1,8 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
-import { ThreadId, TurnItemId } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts";
+import { ThreadId, TurnItemId } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
+import { compactDynamicToolOutput } from "@d4research/shared/toolOutput";
 
 import { makeDynamicToolItem } from "../../testkit/PersistenceFixtures.ts";
 import { capToolItemForStorage } from "./toolItemStorage.ts";

@@ -1,10 +1,10 @@
-import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { resolveCheckoutBranch } from "@d4research/client-runtime/checkout-branch";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts";
 import {
   buildMenuItems,
   type GitActionMenuItem,
   getGitActionDisabledReason,
-} from "@t3tools/client-runtime/state/vcs";
+} from "@d4research/client-runtime/state/vcs";
 import { msg, plural, part, select } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

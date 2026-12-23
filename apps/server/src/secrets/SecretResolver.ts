@@ -1,5 +1,5 @@
-import * as SecretResolverCore from "@t3tools/secret-provider-core/server/SecretResolver";
-import type { ServerSettings } from "@t3tools/contracts";
+import * as SecretResolverCore from "@d4research/secret-provider-core/server/SecretResolver";
+import type { ServerSettings } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 

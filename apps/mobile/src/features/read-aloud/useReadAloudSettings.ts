@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { DEFAULT_READ_ALOUD_SETTINGS } from "@t3tools/contracts";
+import { DEFAULT_READ_ALOUD_SETTINGS } from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { mobilePreferencesAtom } from "../../state/preferences";
 

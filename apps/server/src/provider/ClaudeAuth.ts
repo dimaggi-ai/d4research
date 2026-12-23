@@ -2,12 +2,12 @@ import {
   type ProviderAuthMethod,
   type ProviderInstanceId,
   ProviderSetupError,
-} from "@t3tools/contracts";
-import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
-import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
-import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+} from "@d4research/contracts";
+import type { ProviderAuthController } from "@d4research/provider-core/server/auth";
+import { collectUint8StreamText } from "@d4research/provider-core/server/collectStreamText";
+import * as ProviderAuthFlow from "@d4research/provider-core/server/providerAuthFlow";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { resolveSpawnCommand } from "@d4research/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

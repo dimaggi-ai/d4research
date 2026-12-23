@@ -1,23 +1,23 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { thrownErrorMessage } from "@d4research/client-runtime/errors";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
+import { formatFilePathForClipboard } from "@d4research/client-runtime/media-actions";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import {
   resolveThreadReferenceCopyTarget,
   threadChipCopyTarget,
   type ThreadReferenceCopyTarget,
-} from "@t3tools/client-runtime/thread-reference";
+} from "@d4research/client-runtime/thread-reference";
 import type {
   ComposerContextClipboardFragment,
   EnvironmentId,
   ScopedThreadRef,
   ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+} from "@d4research/shared/composerContextClipboard";
+import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
 import { mSource, getMessages, msg, select } from "gt-react";
 
 import { changeRequestTermKind } from "../components/pullRequest/changeRequestTerm";

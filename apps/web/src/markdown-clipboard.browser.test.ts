@@ -8,7 +8,7 @@ import {
   serializeTableElementToCsv,
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
-} from "@t3tools/shared/markdownClipboard";
+} from "@d4research/shared/markdownClipboard";
 import { markdownTree, wordsHast } from "./markdown/wordsHast";
 
 describe("restoring pasted Markdown links", () => {

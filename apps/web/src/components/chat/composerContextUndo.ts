@@ -4,7 +4,7 @@ import type {
   EnvironmentContextRecord,
   PreviewAnnotationPayload,
   ThreadContextRecord,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useEffect, useState } from "react";
 
 import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";
@@ -14,7 +14,7 @@ import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
   getOrCreateComposerDraftPayloads,
   markComposerDraftMounted,
-} from "@t3tools/client-runtime/composer-editor/draft-history-cache";
+} from "@d4research/client-runtime/composer-editor/draft-history-cache";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 
 interface RetainedPreviewAnnotation {

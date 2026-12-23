@@ -4,7 +4,7 @@ import type * as AcpSchema from "effect-acp/compat";
 import {
   acpUnfinishedStopMessage,
   type AcpSubagentSessionEvent,
-} from "@t3tools/provider-acp/server/adapter";
+} from "@d4research/provider-acp/server/adapter";
 
 const decodeChildState = Schema.decodeUnknownOption(
   Schema.Struct({

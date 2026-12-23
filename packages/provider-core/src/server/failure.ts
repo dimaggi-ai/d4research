@@ -1,4 +1,4 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@d4research/shared/graphemes";
 
 import {
   GoogleAccountVerificationUrl,
@@ -13,7 +13,7 @@ import {
   type RunId,
   type ThreadId,
   type TurnItemId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";

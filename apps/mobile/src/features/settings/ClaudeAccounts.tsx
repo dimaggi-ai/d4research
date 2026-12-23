@@ -1,17 +1,17 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
 import { useMessages, useGT } from "gt-react-native";
 import type { MenuAction } from "@react-native-menu/menu";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import {
   isManagedSettingPath,
   type ProviderInstanceId,
   type ProviderInstanceMutation,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";
 

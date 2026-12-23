@@ -7,8 +7,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as SourceControlHost from "@d4research/source-control-core/server/SourceControlHost";
 
 import { parseGitLabAuthStatusHosts } from "./gitLabAuthStatus.ts";
 
@@ -38,7 +38,7 @@ export class GitLabCredentials extends Context.Service<
     /** Drops the held token after GitLab refused it, so the next read asks `glab` again. */
     readonly invalidate: (host: string) => Effect.Effect<void>;
   }
->()("@t3tools/source-control-gitlab/server/GitLabCredentials") {}
+>()("@d4research/source-control-gitlab/server/GitLabCredentials") {}
 
 /** @public */
 export const make = Effect.gen(function* () {

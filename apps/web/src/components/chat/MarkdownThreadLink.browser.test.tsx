@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { Profiler } from "react";
@@ -123,7 +123,7 @@ vi.mock(import("../../state/presentation"), async (importOriginal) => {
     },
   };
 });
-vi.mock(import("@t3tools/client-runtime/state/peerLinks"), async (importOriginal) => {
+vi.mock(import("@d4research/client-runtime/state/peerLinks"), async (importOriginal) => {
   const { AsyncResult: EffectAsyncResult, Atom: EffectAtom } = await import("effect/reactivity");
   const actual = await importOriginal();
   const linkedLinksAtom = EffectAtom.make<

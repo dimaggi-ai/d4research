@@ -3,7 +3,7 @@ import {
   applyTerminalAttachStreamEvent,
   INITIAL_TERMINAL_OUTPUT_CURSOR,
   nextTerminalAttachSeedState,
-} from "@t3tools/client-runtime/state/terminal";
+} from "@d4research/client-runtime/state/terminal";
 import { synchronizeTerminalSession } from "../../components/ThreadTerminalDrawer";
 import { webGhosttyHost } from "./host";
 
@@ -11,8 +11,8 @@ import {
   GhosttyTerminalCore,
   type GhosttyCell,
   type GhosttyRow,
-} from "@t3tools/terminal-ghostty/core";
-import { extractTerminalLinks } from "@t3tools/terminal-ghostty/links";
+} from "@d4research/terminal-ghostty/core";
+import { extractTerminalLinks } from "@d4research/terminal-ghostty/links";
 import {
   advanceTerminalSelectionClickSequence,
   applyTerminalCopyEvent,
@@ -22,16 +22,16 @@ import {
   terminalWheelDeltaRows,
   GhosttyTerminalSurface,
   type GhosttyTerminalSurfaceOptions,
-} from "@t3tools/terminal-ghostty/surface";
+} from "@d4research/terminal-ghostty/surface";
 
-vi.mock("@t3tools/terminal-ghostty/vendor/ghostty-vt.wasm?url", async () => ({
-  default: (await import("@t3tools/terminal-ghostty/vendor/ghostty-vt.wasm?inline")).default,
+vi.mock("@d4research/terminal-ghostty/vendor/ghostty-vt.wasm?url", async () => ({
+  default: (await import("@d4research/terminal-ghostty/vendor/ghostty-vt.wasm?inline")).default,
 }));
-vi.mock("@t3tools/terminal-ghostty/vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
-  default: (await import("@t3tools/terminal-ghostty/vendor/ghostty-write-pty.wasm?inline")).default,
+vi.mock("@d4research/terminal-ghostty/vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
+  default: (await import("@d4research/terminal-ghostty/vendor/ghostty-write-pty.wasm?inline")).default,
 }));
-vi.mock("@t3tools/terminal-ghostty/links", async (importOriginal) => {
-  const links = await importOriginal<typeof import("@t3tools/terminal-ghostty/links")>();
+vi.mock("@d4research/terminal-ghostty/links", async (importOriginal) => {
+  const links = await importOriginal<typeof import("@d4research/terminal-ghostty/links")>();
   return { ...links, extractTerminalLinks: vi.fn(links.extractTerminalLinks) };
 });
 

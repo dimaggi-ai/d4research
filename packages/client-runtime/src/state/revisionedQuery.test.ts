@@ -1,4 +1,4 @@
-import { VcsStatusResult } from "@t3tools/contracts";
+import { VcsStatusResult } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it } from "vite-plus/test";

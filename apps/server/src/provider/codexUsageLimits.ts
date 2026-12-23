@@ -3,13 +3,13 @@ import type {
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import type * as CodexErrors from "effect-codex-app-server/errors";
 
-import { clampPercent, makeUsageLimits } from "@t3tools/provider-core/server/usageLimits";
-import { planUsageWindows } from "@t3tools/shared/usageLimits";
+import { clampPercent, makeUsageLimits } from "@d4research/provider-core/server/usageLimits";
+import { planUsageWindows } from "@d4research/shared/usageLimits";
 
 interface CodexRateLimitWindow {
   readonly usedPercent: number;

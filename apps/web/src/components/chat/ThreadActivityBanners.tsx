@@ -5,21 +5,21 @@ import type {
   OrchestrationV2ProviderSession,
   ProviderDriverKind,
   ThreadId,
-} from "@t3tools/contracts";
-import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
+} from "@d4research/contracts";
+import type { EnvironmentThreadShell, ThreadStructure } from "@d4research/client-runtime/state/shell";
 import {
   sideThreadOpenIntentOf,
   type SideThreadOpenIntent,
-} from "@t3tools/client-runtime/side-thread";
+} from "@d4research/client-runtime/side-thread";
 import {
   compactBackgroundWorkLabels,
   presentPendingBackgroundWork,
   presentProviderGoal,
   providerGoalControls,
   type RunStopPresentation,
-} from "@t3tools/client-runtime/state/thread-execution";
-import { childThreadInputsTitle } from "@t3tools/client-runtime/state/threads";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+} from "@d4research/client-runtime/state/thread-execution";
+import { childThreadInputsTitle } from "@d4research/client-runtime/state/threads";
+import { commandDisplayText } from "@d4research/client-runtime/work-log/command-label";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, T, Var } from "gt-react";
 import {

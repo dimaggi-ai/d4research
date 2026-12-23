@@ -1,10 +1,10 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as SourceControlHost from "@d4research/source-control-core/server/SourceControlHost";
 import {
   type HostAccountChoice,
   hostAccountsFor,
   readSourceControlHostSettings,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@d4research/source-control-core/shared/definition";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";

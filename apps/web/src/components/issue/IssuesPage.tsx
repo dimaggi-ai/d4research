@@ -9,10 +9,10 @@ import {
   issueTrackerKey,
   createIssuePageRereader,
   type HeldIssuePage,
-} from "@t3tools/client-runtime/issue-list";
-import { issueTrackerDetailText } from "@t3tools/client-runtime/state/issue-trackers";
-import { issueEntryKey } from "@t3tools/client-runtime/state/issues";
-import { leftOutEnvironmentIds } from "@t3tools/client-runtime/state/workspace";
+} from "@d4research/client-runtime/issue-list";
+import { issueTrackerDetailText } from "@d4research/client-runtime/state/issue-trackers";
+import { issueEntryKey } from "@d4research/client-runtime/state/issues";
+import { leftOutEnvironmentIds } from "@d4research/client-runtime/state/workspace";
 import type {
   EnvironmentId,
   IssueInvolvement,
@@ -23,7 +23,7 @@ import type {
   IssueTrackerKind,
   IssueTrackerSummary,
   ProjectId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
@@ -116,7 +116,7 @@ import {
   type RightPanelSurface,
 } from "~/rightPanelStore";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { useProjects } from "~/state/entities";
 import { useEnvironments, useIssuesSupported } from "~/state/environments";
 import { issueEnvironment, useIssueList } from "~/state/issues";

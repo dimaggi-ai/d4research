@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ScheduledTaskId } from "@t3tools/contracts";
+import { ProviderInstanceId, ScheduledTaskId } from "@d4research/contracts";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 

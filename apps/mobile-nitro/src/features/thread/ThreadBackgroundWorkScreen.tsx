@@ -1,27 +1,27 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import type {
   EnvironmentThreadShell,
   ThreadStructureTurnItem,
-} from "@t3tools/client-runtime/state/models";
+} from "@d4research/client-runtime/state/models";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { subagentCardDetail } from "@t3tools/client-runtime/state/subagent-display";
+} from "@d4research/client-runtime/state/runtime";
+import { subagentCardDetail } from "@d4research/client-runtime/state/subagent-display";
 import {
   BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
   type PendingBackgroundWorkItem,
   presentPendingBackgroundWork,
   splitPendingBackgroundWork,
-} from "@t3tools/client-runtime/state/thread-execution";
+} from "@d4research/client-runtime/state/thread-execution";
 import {
   type SubagentThreadTarget,
   subagentThreadTarget,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import { pullRequestAuthorPriority } from "@t3tools/client-runtime/thread-pull-requests";
-import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
+} from "@d4research/client-runtime/state/thread-subagents";
+import { pullRequestAuthorPriority } from "@d4research/client-runtime/thread-pull-requests";
+import { commandDisplayText } from "@d4research/client-runtime/work-log/command-label";
 import {
   type EnvironmentId,
   isOrchestrationV2WorkActive,
@@ -29,14 +29,14 @@ import {
   type ThreadId,
   type ThreadPullRequestLink,
   type TurnItemId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   isPullRequestWatchTask,
   type PendingBackgroundWorkTask,
   pullRequestWatchTaskId,
-} from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";
+} from "@d4research/shared/orchestrationV2PendingBackgroundWork";
+import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
+import { terminalOutputPlainText } from "@d4research/shared/terminalOutput";
 import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";

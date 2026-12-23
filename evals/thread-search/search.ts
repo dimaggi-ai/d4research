@@ -8,14 +8,14 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   foldSearchQuery,
   isMessageWordMatch,
   PALETTE_MESSAGE_LIMIT,
   rankMessageMatches,
   type ThreadSearchSubject,
-} from "@t3tools/shared/paletteSearch";
+} from "@d4research/shared/paletteSearch";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

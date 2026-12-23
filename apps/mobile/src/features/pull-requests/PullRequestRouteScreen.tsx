@@ -2,8 +2,8 @@ import {
   isFileDiffCollapsed,
   withFileDiffFold,
   type FileDiffFoldChoices,
-} from "@t3tools/client-runtime/pull-request-diff-fold";
-import { updatedAgo } from "@t3tools/client-runtime/relative-time";
+} from "@d4research/client-runtime/pull-request-diff-fold";
+import { updatedAgo } from "@d4research/client-runtime/relative-time";
 import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
@@ -11,20 +11,20 @@ import {
   pullRequestLinkCommit,
   resolvePullRequestAnchorRange,
   resolvePullRequestReviewAnchor,
-} from "@t3tools/shared/pullRequestAnchor";
-import { pullRequestArtifactDocument } from "@t3tools/shared/pullRequestArtifact";
+} from "@d4research/shared/pullRequestAnchor";
+import { pullRequestArtifactDocument } from "@d4research/shared/pullRequestArtifact";
 import { WebView } from "react-native-webview";
 import { T, useGT, useMessages, useLocale, plural, part, select } from "gt-react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { Chip } from "../../components/ui/Chip";
 import { pullRequestTabOffset } from "./pullRequestTabScroll";
-import { guideFocusedRows, type GuideDiffFocus } from "@t3tools/client-runtime/review-guide-tour";
+import { guideFocusedRows, type GuideDiffFocus } from "@d4research/client-runtime/review-guide-tour";
 import { PullRequestGuideContent } from "./guide/PullRequestGuideScreen";
 import { useReviewGuidesEnabled } from "./guide/useReviewGuide";
 import {
   filterPullRequestActivity,
   type ActivityFilter,
-} from "@t3tools/client-runtime/pull-request-activity-filter";
+} from "@d4research/client-runtime/pull-request-activity-filter";
 import { PullRequestActivityFilters } from "./PullRequestActivityFilters";
 import { usePullRequestActivityFilter } from "./usePullRequestActivityFilter";
 import type { LegendListRef } from "@legendapp/list/react-native";
@@ -36,7 +36,7 @@ import {
   PR_ROW_EXIT,
   PR_POSITION_LAYOUT,
 } from "./pullRequestAnimations";
-import { canPerformPullRequestAction } from "@t3tools/client-runtime/pull-request-actions";
+import { canPerformPullRequestAction } from "@d4research/client-runtime/pull-request-actions";
 import { openOnProviderLabel, PR_ACTION_ICONS, pullRequestActionLabel } from "./pullRequestActions";
 import * as Clipboard from "expo-clipboard";
 import { Button } from "../../components/ui/Button";
@@ -52,7 +52,7 @@ import {
   pullRequestDiffInitialPosition,
 } from "./pullRequestDiffDebug";
 import { usePullRequestDiffHighlightFiles } from "./usePullRequestDiffHighlightFiles";
-import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
+import { isTestChangedFile } from "@d4research/shared/changedFileKind";
 import {
   useFocusEffect,
   useNavigation,
@@ -65,16 +65,16 @@ import {
   pullRequestArtifactPage,
   type PullRequestArtifactPage,
   type PullRequestArtifactSelection,
-} from "@t3tools/client-runtime/state/pull-requests";
+} from "@d4research/client-runtime/state/pull-requests";
 import { AsyncResult } from "effect/reactivity";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
   pullRequestReviewKey,
   reviewDraftReplacement,
-} from "@t3tools/client-runtime/pull-request-review-drafts";
-import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { workflowRunsAboutPullRequest } from "@t3tools/client-runtime/workflows";
+} from "@d4research/client-runtime/pull-request-review-drafts";
+import { pullRequestReferenceHostTarget } from "@d4research/client-runtime/change-request-links";
+import { scopeProjectRef } from "@d4research/client-runtime/environment";
+import { workflowRunsAboutPullRequest } from "@d4research/client-runtime/workflows";
 import {
   EnvironmentId,
   ProjectId,
@@ -82,7 +82,7 @@ import {
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestSummary,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";
@@ -165,7 +165,7 @@ import { subscribePullRequestFileJump } from "./pullRequestFileJump";
 import {
   pullRequestAuthenticationSettingsProvider,
   sourceControlClients,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 

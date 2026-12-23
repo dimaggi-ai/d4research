@@ -2,7 +2,7 @@ import {
   SOURCE_CONTROL_MEDIA_ASSET,
   type AssetResource,
   type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import { sourceControlClients } from "../sourceControlClients.ts";
 

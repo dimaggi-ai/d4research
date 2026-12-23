@@ -1,8 +1,8 @@
 // Full-only health events: a server update's result, a server or desktop window that died, and a
 // summary of slow operations. None is sent per request: each one is a single event or a count.
 
-import { sendingTelemetryTier, type ServerSelfUpdateOutcome } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { sendingTelemetryTier, type ServerSelfUpdateOutcome } from "@d4research/contracts";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -112,7 +112,7 @@ export class HealthTelemetry extends Context.Service<
     /** Reports the result of a server update, once. */
     readonly updateSettled: (outcome: ServerSelfUpdateOutcome) => Effect.Effect<void>;
   }
->()("t3/telemetry/HealthTelemetry") {}
+>()("d4research/telemetry/HealthTelemetry") {}
 
 const make = Effect.gen(function* () {
   const analytics = yield* AnalyticsService.AnalyticsService;

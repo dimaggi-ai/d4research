@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { threadLinkRefs } from "@t3tools/shared/threadLinks";
+import { offersLinkedEnvironments } from "@d4research/client-runtime/link-request";
+import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { threadLinkRefs } from "@d4research/shared/threadLinks";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useMemo } from "react";
@@ -25,7 +25,7 @@ import {
   type ThreadLinkTitle,
 } from "./threadLinkChips.logic.ts";
 
-export { hasThreadLinks } from "@t3tools/shared/threadLinks";
+export { hasThreadLinks } from "@d4research/shared/threadLinks";
 
 const decodeThreadKey = Schema.decodeUnknownSync(Schema.Tuple([EnvironmentId, ThreadId]));
 const decodeTitlesKey = Schema.decodeUnknownSync(Schema.Array(Schema.String));

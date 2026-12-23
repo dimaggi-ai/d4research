@@ -1,6 +1,6 @@
 import * as NodeModule from "node:module";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 
@@ -15,7 +15,7 @@ const requireForFfi = NodeModule.createRequire(import.meta.url);
 
 /** Lazily loads `ffi-rs` and opens kernel32 on first use; returns null if unavailable. */
 export const NativeBinding = Context.Reference<typeof import("ffi-rs") | null>(
-  "t3/background/windowsKeepAwake/NativeBinding",
+  "d4research/background/windowsKeepAwake/NativeBinding",
   {
     defaultValue: () => {
       try {

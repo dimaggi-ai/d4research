@@ -1,4 +1,4 @@
-import type { EnvironmentTheme } from "@t3tools/contracts";
+import type { EnvironmentTheme } from "@d4research/contracts";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -24,7 +24,7 @@ import {
   THEME_BLACK_FOREGROUND,
   THEME_WHITE_FOREGROUND,
   type ThemeRgbColor,
-} from "@t3tools/shared/themeColors";
+} from "@d4research/shared/themeColors";
 import {
   getThemeColorsForMode,
   getThemeModes,
@@ -40,7 +40,7 @@ import {
   renameTheme as renameSharedTheme,
   THEME_FILE_VERSION,
   type ThemeFile,
-} from "@t3tools/shared/themeFile";
+} from "@d4research/shared/themeFile";
 import {
   BUILT_IN_THEMES,
   EMBER_THEME,
@@ -57,7 +57,7 @@ import {
   type ThemeDefinition,
   type ThemeSyntax,
   type ThemeVariants,
-} from "@t3tools/shared/themePalettes";
+} from "@d4research/shared/themePalettes";
 import {
   CONTEXT_CHIP_ACCENTS,
   contextChipColorVariable,
@@ -68,7 +68,7 @@ import {
   markedTextEnglish,
   translatableError,
   type MarkedText,
-} from "@t3tools/client-runtime/errors";
+} from "@d4research/client-runtime/errors";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
@@ -83,20 +83,20 @@ export {
   themeColorToHex,
   toCanonicalThemeColor,
   updateThemeColorFamily,
-} from "@t3tools/shared/themeColors";
+} from "@d4research/shared/themeColors";
 export {
   getThemeColorsForMode,
   getThemeModes,
   themeIdFromName,
   THEME_FILE_VERSION,
   withInstalledThemeId,
-} from "@t3tools/shared/themeFile";
+} from "@d4research/shared/themeFile";
 export type {
   ThemeCollection,
   ThemeColorOverrides,
   ThemeFile,
   ThemeVariantOverrides,
-} from "@t3tools/shared/themeFile";
+} from "@d4research/shared/themeFile";
 
 const T3_CHAT_THEME_ID = "t3-chat" as const;
 const GROVE_THEME_ID = "grove" as const;

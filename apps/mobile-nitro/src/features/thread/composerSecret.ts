@@ -3,9 +3,9 @@ import {
   pastedSecretReferenceFiles,
   type pastedSecretsInEdit,
   uniquePastedSecretName,
-} from "@t3tools/client-runtime/secret-request";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+} from "@d4research/client-runtime/secret-request";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { msg } from "gt-i18n";
 
 import { m as mNow } from "../../i18n/messages.ts";

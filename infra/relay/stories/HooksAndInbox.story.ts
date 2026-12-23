@@ -2,14 +2,14 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   RELAY_CLOUD_MINT_KEYS_PATH,
   RelayHookDeliveryProofPayload,
-} from "@t3tools/contracts/relay";
+} from "@d4research/contracts/relay";
 import {
   readRelayJwtKeyId,
   RELAY_HOOK_DELIVERY_HEADER,
   RELAY_HOOK_DELIVERY_TYP,
   relayMintKeyFromPem,
   verifyRelayJwt,
-} from "@t3tools/shared/relayJwt";
+} from "@d4research/shared/relayJwt";
 import * as Effect from "effect/Effect";
 
 import * as HookForwarder from "../src/hooks/HookForwarder.ts";

@@ -5,7 +5,7 @@ import {
   type OrchestrationV2ThreadShell,
   type Project,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 
 import {

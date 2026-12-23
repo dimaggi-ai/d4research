@@ -5,7 +5,7 @@ import {
   type PullRequestComment,
   type SourceControlProviderKind,
   type PullRequestConversationThread,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 export interface ActivityFilter {
   readonly kind: "all" | "comments" | "commits";

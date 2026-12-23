@@ -5,7 +5,7 @@ import {
   OrchestrationV2ShellStreamItem,
   ThreadId,
   type OrchestrationV2Command,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

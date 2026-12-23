@@ -2,7 +2,7 @@ import {
   parseScopedThreadKey,
   scopedThreadKey,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+} from "@d4research/client-runtime/environment";
 import type {
   DeviceServiceState,
   EnvironmentId,
@@ -10,7 +10,7 @@ import type {
   ScopedThreadRef,
   ServerConfig,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult, type Atom, type AtomRegistry } from "effect/reactivity";
 
 import { getClientSettings } from "../../hooks/useSettings";

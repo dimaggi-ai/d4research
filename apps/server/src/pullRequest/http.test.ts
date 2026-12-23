@@ -8,8 +8,8 @@ import {
   ProjectId,
   PullRequestDiffResult,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
-import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
+} from "@d4research/contracts";
+import { fakePullRequestProvider } from "@d4research/source-control-testing/fakeSourceControlDriver";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

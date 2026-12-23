@@ -1,6 +1,6 @@
 import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
-import type { ProjectIconColor, ThreadGroup } from "@t3tools/contracts";
-import { foldSearchText } from "@t3tools/shared/path";
+import type { ProjectIconColor, ThreadGroup } from "@d4research/contracts";
+import { foldSearchText } from "@d4research/shared/path";
 import {
   legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,

@@ -1,7 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthSettingsWriteScope, type EnvironmentId, sessionGrantsScope } from "@d4research/contracts";
+import { AuthSettingsWriteScope, sessionGrantsScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { ChevronDownIcon, PlusIcon, RotateCcwIcon, XIcon } from "lucide-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { useRef, useState } from "react";
 

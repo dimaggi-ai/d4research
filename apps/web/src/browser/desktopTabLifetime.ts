@@ -1,6 +1,6 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import type { ScopedThreadRef } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 
 import { previewBridge } from "~/components/preview/previewBridge";
 import { appAtomRegistry } from "~/rpc/atomRegistry";

@@ -54,11 +54,9 @@ import {
   MOBILE_DEFAULT_STORED_LAYOUT,
   type SidebarRowLayout,
 } from "@d4research/client-runtime/thread-row-layout";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ThreadGroup,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import type { ThreadGroup } from "@d4research/contracts/orchestrationV2";
 import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 import { findSearchTokenRanges, splitSearchText } from "@d4research/shared/paletteSearch";
 import { msg, type Msg } from "gt-i18n";

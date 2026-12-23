@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { EnvironmentId, ProjectId, RuntimeMode } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;

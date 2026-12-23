@@ -2,7 +2,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { it as effectIt } from "@effect/vitest";
 import * as NodeNet from "node:net";
 import type * as NodeOS from "node:os";

@@ -1,4 +1,4 @@
-import type { ProviderOptionDescriptor } from "@d4research/contracts";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
 import { DEFAULT_VARIANT_CHOICE_ID } from "@d4research/shared/model";
 import { ZapIcon } from "lucide-react";
 

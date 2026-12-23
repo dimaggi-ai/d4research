@@ -1,6 +1,6 @@
 import { safeErrorLogAttributes } from "@d4research/client-runtime/errors";
 import { Persistence } from "@d4research/client-runtime/platform";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

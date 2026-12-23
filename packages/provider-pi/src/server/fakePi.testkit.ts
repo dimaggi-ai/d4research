@@ -1,4 +1,4 @@
-import { ProviderInstanceId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Cause from "effect/Cause";

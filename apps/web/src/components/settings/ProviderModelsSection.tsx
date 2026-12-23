@@ -1,11 +1,8 @@
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, StarIcon, XIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { memo, useEffect, useId, useRef, useState } from "react";
-import {
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import { ProviderDriverKind, type ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import { isReasoningControl } from "@d4research/client-runtime/model-traits";
 import { type CustomModelDefinition, normalizeCustomModelSlug } from "@d4research/shared/model";
 import { foldSearchText } from "@d4research/shared/path";

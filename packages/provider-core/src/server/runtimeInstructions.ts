@@ -1,4 +1,4 @@
-import type { AgentFeedbackMode } from "@d4research/contracts";
+import type { AgentFeedbackMode } from "@d4research/contracts/settings";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 

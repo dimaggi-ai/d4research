@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2GetNativeChildWorkResult,
   OrchestrationV2NativeChildWork,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { T, useGT } from "gt-react-native";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

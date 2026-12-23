@@ -8,8 +8,8 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId } from "@d4research/contracts";
-import type { AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { getMessages, msg } from "gt-react";
 import { useContext } from "react";
 

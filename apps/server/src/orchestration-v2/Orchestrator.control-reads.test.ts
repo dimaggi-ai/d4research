@@ -6,12 +6,8 @@ import {
   MessageId,
   EventId,
   NodeId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Run,
   PlanId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
@@ -20,7 +16,12 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Run,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

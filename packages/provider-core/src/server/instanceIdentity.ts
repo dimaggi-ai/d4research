@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ServerProvider } from "@d4research/contracts";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 
 import type { ProviderInstance } from "@d4research/provider-core/server/driver";
 import type { ServerProviderDraft } from "@d4research/provider-core/server/snapshotProbe";

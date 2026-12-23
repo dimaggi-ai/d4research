@@ -1,15 +1,11 @@
 import { projectEntryPath, projectPanelPath } from "@d4research/client-runtime/project-entry-path";
 import { msg } from "gt-i18n";
-import type {
-  EnvironmentId,
-  ProjectEntry,
-  ProjectListEntriesResult,
-  ScopedThreadRef,
-  ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ProjectEntry, ProjectListEntriesResult } from "@d4research/contracts/project";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import { fileBasename } from "@d4research/shared/path";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

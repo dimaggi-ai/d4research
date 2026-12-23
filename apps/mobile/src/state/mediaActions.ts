@@ -11,12 +11,12 @@ import {
 } from "@d4research/client-runtime/media-actions";
 import {
   AuthFilesystemReadScope,
-  type EnvironmentId,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";

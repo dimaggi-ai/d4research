@@ -19,16 +19,14 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
-import {
-  HttpBody,
-  HttpClient,
-  HttpClientRequest,
-  HttpClientResponse,
-  HttpPlatform,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpPlatform from "effect/http/HttpPlatform";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import {
   injectMcpAppCsp,
@@ -37,7 +35,8 @@ import {
   injectMcpAppThemeBootstrap,
   MCP_APP_MAX_HTML_BYTES,
 } from "@d4research/shared/mcpApp";
-import { AuthOrchestrationOperateScope, ORCHESTRATION_PROTOCOL_HEADER } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import { ORCHESTRATION_PROTOCOL_HEADER } from "@d4research/contracts/environment";
 import { layerOtlpSerialization } from "@d4research/shared/observability";
 import {
   DESKTOP_READINESS_PROOF_PATH,

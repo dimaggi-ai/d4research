@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { revisionedQuery } from "@d4research/client-runtime/state/revisionedQuery";
-import type { EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import * as Equal from "effect/Equal";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useId, useState } from "react";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";

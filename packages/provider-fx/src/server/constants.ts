@@ -1,9 +1,7 @@
-import {
-  ProviderDriverKind,
-  type OrchestrationV2ProviderCapabilities,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-} from "@d4research/contracts";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { OrchestrationV2ProviderCapabilities } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@d4research/provider-acp/server/capabilities";
 
 export const FX_DRIVER_KIND = ProviderDriverKind.make("fx");

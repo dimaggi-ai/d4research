@@ -7,8 +7,9 @@ import {
   type WorktreeRepositoryChoice,
   worktreeRepositoryChoices,
 } from "@d4research/client-runtime/state/thread-repositories";
-import { AuthFilesystemReadScope } from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AuthFilesystemReadScope } from "@d4research/contracts/auth";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 
 import { useMessages } from "../../i18n/messages.ts";

@@ -1,14 +1,15 @@
+import { CommandId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2WorkActive,
   type OrchestrationV2TurnItem,
-  type PullRequestSummary,
-  type ThreadId,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
-  type ThreadPullRequestStack,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@d4research/contracts/pullRequest";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+  ThreadPullRequestStack,
+} from "@d4research/contracts/threadPullRequest";
 import { canonicalizeGitCafePullRequestUrl } from "@d4research/source-control-definitions/registry";
 import { makeDrainableWorker } from "@d4research/shared/DrainableWorker";
 import * as KeyedLock from "@d4research/shared/KeyedLock";

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE } from "@d4research/contracts";
+import { PREVIEW_STREAM_UNAVAILABLE_CLOSE_CODE } from "@d4research/contracts/preview";
 
 import { createPreviewStreamClient, type PreviewStreamControl } from "./serverBrowserStream.ts";
 

@@ -5,7 +5,7 @@ import {
   uniquePastedSecretName,
 } from "@d4research/client-runtime/secret-request";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 
 import { m as mNow } from "../../i18n/messages.ts";

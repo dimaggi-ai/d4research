@@ -1,4 +1,7 @@
-import { SourceControlProviderKind } from "@d4research/contracts";
+import {
+  SourceControlProviderKind,
+  SourceControlProviderError,
+} from "@d4research/contracts/sourceControl";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -7,7 +10,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
-import { SourceControlProviderError } from "@d4research/contracts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as SourceControlHost from "@d4research/source-control-core/server/SourceControlHost";
 import * as ForgejoCli from "./ForgejoCli.ts";

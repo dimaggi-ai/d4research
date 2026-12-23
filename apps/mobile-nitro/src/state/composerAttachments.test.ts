@@ -1,19 +1,20 @@
 import type { EditQueuedRunInput } from "@d4research/client-runtime/operations";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  ChatAttachmentId,
-  ComposerContextId,
   MessageId,
-  ProviderInstanceId,
   RunId,
   EnvironmentId,
   ProjectId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ChatAttachmentId } from "@d4research/contracts/chatAttachment";
+import { ComposerContextId } from "@d4research/contracts/composerContext";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
 import {
@@ -43,6 +44,7 @@ const { registry, phaseAtoms, configAtoms, runAttachmentUploadCycle, uploadCache
 );
 
 vi.mock("app-t3uikit", () => ({ T3UIKit: vi.fn() }));
+vi.mock("nitro-ui-core", () => ({ Platform: { OS: "ios" } }));
 vi.mock("./preferences.ts", () => ({
   readPreferences: () => ({ resizeImageAttachments: true }),
 }));

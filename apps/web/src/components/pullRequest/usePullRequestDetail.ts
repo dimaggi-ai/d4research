@@ -1,14 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolvePullRequestDetailChecks } from "@d4research/client-runtime/pull-request-checks";
 import { pullRequestPendingEditsFor } from "@d4research/client-runtime/state/pull-requests";
-import {
-  AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type PullRequestActivity,
-  type PullRequestListEntry,
-  type PullRequestRef,
-  type ProjectId,
-} from "@d4research/contracts";
+import { AuthSourceControlWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type {
+  PullRequestActivity,
+  PullRequestListEntry,
+  PullRequestRef,
+} from "@d4research/contracts/pullRequest";
 import { useState } from "react";
 
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";

@@ -1,4 +1,5 @@
-import { EnvironmentId, SOURCE_CONTROL_MEDIA_ASSET, ThreadId } from "@d4research/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET } from "@d4research/contracts/assets";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { decodeDataImageUri, decodeInlineSvgDataUrl } from "../../ui/dataImageUri.ts";

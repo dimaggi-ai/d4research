@@ -9,23 +9,21 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+} from "@d4research/contracts/auth";
+import type { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { GitStackedAction, VcsStatusResult } from "@d4research/contracts/git";
+import {
   SourceControlProviderKind,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
+  type SourceControlCloneProtocol,
+  type SourceControlProviderDiscoveryItem,
+  type SourceControlPublishRepositoryResult,
+  type SourceControlRepositoryVisibility,
+} from "@d4research/contracts/sourceControl";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import type {
-  GitStackedAction,
-  SourceControlCloneProtocol,
-  SourceControlProviderDiscoveryItem,
-  SourceControlPublishRepositoryResult,
-  SourceControlRepositoryVisibility,
-  VcsStatusResult,
-} from "@d4research/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { memo, useEffect, useEffectEvent, useId, useRef, useState } from "react";

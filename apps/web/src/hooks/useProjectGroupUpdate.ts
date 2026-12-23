@@ -1,12 +1,13 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { AuthOrchestrationOperateScope, type ProjectIconOverride } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { ProjectIconOverride } from "@d4research/contracts/project";
 import {
   isAtomCommandInterrupted,
   mapAtomCommandResult,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { type M, useMessages, msg } from "gt-react";
 

@@ -1,12 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  ChatAttachmentId,
-  ChatFileAttachment,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  type ThreadId,
-} from "@d4research/contracts";
+import { ScheduledTaskId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import { ChatAttachmentId, ChatFileAttachment } from "@d4research/contracts/chatAttachment";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import type { ProviderEventBuilder } from "../testkit/story/ProviderEvents.ts";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import * as Effect from "effect/Effect";

@@ -2,9 +2,9 @@ import {
   isSecretReference,
   secretReferencesInSettings,
   SettingsSecretUnresolvedError,
-  type SettingsSecretValue,
   withSettingsSecrets,
-} from "@d4research/contracts";
+  type SettingsSecretValue,
+} from "@d4research/contracts/settingsSecretValue";
 import type * as SecretResolver from "@d4research/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";

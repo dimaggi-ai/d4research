@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import {
   pullRequestLinkProject,
   resolveLinkPullRequestInput,
@@ -23,7 +24,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { textDirection } from "~/textDirection";
 import { threadPopoutWindow } from "~/threadPopoutStore";
 import { registerChatOverlay } from "../chat/threadOverlayRetention";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Button } from "../ui/button";
 import {
   Dialog,

@@ -1,4 +1,7 @@
-import type { ThreadPullRequestKey, ThreadPullRequestLink } from "@d4research/contracts";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+} from "@d4research/contracts/threadPullRequest";
 
 import { foldPullRequestCompletionSearch } from "./pullRequestComposerTrigger.ts";
 import { visibleThreadPullRequests } from "./threadPullRequests.ts";

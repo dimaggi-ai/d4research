@@ -1,4 +1,6 @@
-import type { ModelSelection, ProviderInstanceId, RuntimeMode } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { createModelSelection } from "@d4research/shared/model";
 import { T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, memo, use, useId, useRef, useState } from "react";

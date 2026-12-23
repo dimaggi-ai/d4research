@@ -9,9 +9,9 @@ import {
   presentConnectionDiagnosis,
   type EnvironmentPresentation,
 } from "@d4research/client-runtime/connection";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import Constants from "expo-constants";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 

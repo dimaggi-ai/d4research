@@ -3,15 +3,14 @@ import {
   DEFAULT_PR_LIST_CONTROLS,
   filterPullRequestList,
 } from "@d4research/client-runtime/pull-request-list";
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestActivity,
-  type PullRequestComment,
-  type PullRequestListEntry,
-  type PullRequestListResult,
-  SourceControlProviderKind,
-} from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type {
+  PullRequestActivity,
+  PullRequestComment,
+  PullRequestListEntry,
+  PullRequestListResult,
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { mSource } from "gt-i18n";
 
 import {

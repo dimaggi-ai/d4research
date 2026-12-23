@@ -5,7 +5,7 @@ import {
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
   SpeechSynthesisError,
   type SpeechSynthesisRequest,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
 import type * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -1,11 +1,11 @@
 import { RegistryContext } from "@effect/atom-react";
+import { AuthStandardClientScopes } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthStandardClientScopes,
-  EnvironmentId,
   managedCapabilityDenial,
   type ManagedPolicySummary,
-} from "@d4research/contracts";
-import type { Atom } from "effect/reactivity";
+} from "@d4research/contracts/managedPolicy";
+import type * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -73,7 +73,7 @@ const renderHeader = (environmentId: EnvironmentId) =>
       <AuthorizedClientsHeaderAction
         environmentId={environmentId}
         onPairingLinkCreated={() => {}}
-        clientSessions={null}
+        canRevokeOthers
         isRevokingOtherClients={false}
         onRevokeOtherClients={() => {}}
         delegatableScopes={[]}
@@ -101,7 +101,7 @@ describe("AuthorizedClientsHeaderAction", () => {
         <AuthorizedClientsHeaderAction
           environmentId={localId}
           onPairingLinkCreated={() => {}}
-          clientSessions={null}
+          canRevokeOthers
           isRevokingOtherClients={false}
           onRevokeOtherClients={() => {}}
           delegatableScopes={[...AuthStandardClientScopes]}
@@ -132,6 +132,7 @@ describe("PairingClientsList", () => {
 
   const list = (options: { endpointUrl: string | null; shareOpen: boolean }) => (
     <PairingClientsList
+      environmentId={localId}
       servedByEnvironment={false}
       endpointUrl={options.endpointUrl}
       endpoints={[]}

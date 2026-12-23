@@ -19,11 +19,11 @@ import {
   hostAccountsFor,
   readSourceControlHostSettings,
 } from "@d4research/source-control-core/shared/definition";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import {
   requireSettingsSecretLiteral,
-  type ServerSettings,
   type SettingsSecretUnresolvedError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settingsSecretValue";
 
 import * as GitHubClient from "../shared/definition.ts";
 import { makeGhProcess } from "./gitHubCliProcess.ts";

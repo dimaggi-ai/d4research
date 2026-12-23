@@ -7,7 +7,8 @@ import {
   type ConnectMcpApprovalCall,
   ConnectMcpApprovalUnavailableError,
 } from "@d4research/client-runtime/state/connectMcpApproval";
-import { type AuthMcpApprovalDetails, EnvironmentId } from "@d4research/contracts";
+import type { AuthMcpApprovalDetails } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { getMessages, msg, T, useGT } from "gt-react";

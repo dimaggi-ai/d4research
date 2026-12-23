@@ -13,7 +13,8 @@ import {
   type WorkflowRunNode,
   withWorkflowRun,
 } from "@d4research/client-runtime/workflows";
-import { EnvironmentId, type WorkflowQuestion } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { WorkflowQuestion } from "@d4research/contracts/workflow";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { T, Var, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

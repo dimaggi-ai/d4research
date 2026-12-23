@@ -16,42 +16,35 @@ import {
   AuthEnvironmentScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+  type AuthAccessStreamEvent,
+} from "@d4research/contracts/auth";
+import {
   AuthSessionId,
-  CALM_HOST_PRESSURE,
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
   NodeId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
-  ORCHESTRATION_V2_WS_METHODS,
-  OrchestrationV2ThreadFamily,
   EnvironmentId,
   EventId,
-  GitManagerError,
   MessageId,
   ProjectId,
   ThreadId,
   TurnItemId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
-  WS_METHODS,
-  WsRpcGroup,
-  WsServerRefreshProvidersRpc,
-  WsSubscribeServerConfigRpc,
+} from "@d4research/contracts/baseSchemas";
+import {
+  ORCHESTRATION_PROTOCOL_VERSION,
+  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
+} from "@d4research/contracts/environment";
+import { GitManagerError } from "@d4research/contracts/git";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2ThreadFamily,
   isListedThreadLineage,
   OrchestrationV2ThreadStreamItem,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
-  ServerConfigStreamEvent,
-  ServerSettingsUpdateResult,
-  applyServerProviderDeltas,
-  applyServerSettingsWirePatch,
-  expandCompactServerConfig,
-  expandProviderModelCapabilities,
-  serverConfigSnapshotDigest,
-  type AuthAccessStreamEvent,
   type OrchestrationV2AppThread,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
@@ -61,12 +54,30 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
-  type OrchestrationProjectShell,
-  type ProviderOptionDescriptor,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { UsageLimitSourceSnapshot } from "@d4research/contracts/providerUsageLimits";
+import { CALM_HOST_PRESSURE } from "@d4research/contracts/resourceTelemetry";
+import {
+  WS_METHODS,
+  WsRpcGroup,
+  WsServerRefreshProvidersRpc,
+  WsSubscribeServerConfigRpc,
+} from "@d4research/contracts/rpc";
+import {
+  ServerConfigStreamEvent,
+  applyServerProviderDeltas,
+  expandCompactServerConfig,
+  expandProviderModelCapabilities,
+  serverConfigSnapshotDigest,
   type ServerProvider,
-  UsageLimitSourceId,
-  type UsageLimitSourceSnapshot,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
+import {
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  ServerSettingsUpdateResult,
+  applyServerSettingsWirePatch,
+} from "@d4research/contracts/settings";
+import { UsageLimitSourceId } from "@d4research/contracts/usageLimitSourceId";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,
@@ -85,10 +96,16 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { Headers, HttpRouter, HttpServer } from "effect/http";
+import * as Headers from "effect/http/Headers";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
 import * as Context from "effect/Context";
 import * as Ws from "./ws.ts";
-import { type Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
+import type * as Rpc from "effect/rpc/Rpc";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcMessage from "effect/rpc/RpcMessage";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as SqlClient from "effect/sql/SqlClient";
 import {

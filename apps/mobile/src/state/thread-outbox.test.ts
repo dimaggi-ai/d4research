@@ -2,18 +2,18 @@ import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@d4research/client-runtime/connection";
 import { isTransportConnectionErrorMessage } from "@d4research/client-runtime/errors";
 import { EnvironmentRpcUnavailableError } from "@d4research/client-runtime/rpc";
+import { EnvironmentAuthorizationError } from "@d4research/contracts/auth";
 import {
   CommandId,
-  EnvironmentAuthorizationError,
   EnvironmentId,
   MessageId,
-  OrchestrationDispatchCommandError,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@d4research/contracts/orchestrationDispatch";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { mSource } from "gt-react-native";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 import { onTestFinished, vi } from "vite-plus/test";

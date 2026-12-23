@@ -1,18 +1,15 @@
 import {
   AcpRegistryOperationError,
-  CommandId,
-  ThreadId,
   type AcpRegistryDeleteSessionInput,
   type AcpRegistryDeleteSessionResult,
   type AcpRegistryImportSessionInput,
   type AcpRegistryImportSessionResult,
   type AcpRegistryListSessionsInput,
   type AcpRegistryListSessionsResult,
-  type Project,
-  type ProjectId,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/acpRegistry";
+import { CommandId, ThreadId, type ProjectId } from "@d4research/contracts/baseSchemas";
+import type { Project } from "@d4research/contracts/project";
+import type { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as AcpRegistryRuntimeCoordinator from "@d4research/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";

@@ -1,6 +1,7 @@
-import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import type { AtomCommandResult } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({

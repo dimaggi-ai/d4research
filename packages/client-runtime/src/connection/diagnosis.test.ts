@@ -1,8 +1,8 @@
+import { EnvironmentScopeRequiredError } from "@d4research/contracts/environmentConnectHttp";
 import {
   EnvironmentAuthInvalidError,
   EnvironmentInternalError,
-  EnvironmentScopeRequiredError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
 import {
   RelayEnvironmentEndpointUnavailableError,
   type RelayProtectedError,

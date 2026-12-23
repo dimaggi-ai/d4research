@@ -1,4 +1,4 @@
-import { PreviewAutomationControlReason } from "@d4research/contracts";
+import { PreviewAutomationControlReason } from "@d4research/contracts/previewAutomation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

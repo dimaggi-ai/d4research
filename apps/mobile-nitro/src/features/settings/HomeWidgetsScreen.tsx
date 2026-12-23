@@ -5,9 +5,10 @@ import {
   runAtomCommand,
   atomCommandFailureMessage,
 } from "@d4research/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type HomeWidget } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { HomeWidget } from "@d4research/contracts/homeWidget";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

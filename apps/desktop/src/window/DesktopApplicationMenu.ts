@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { desktopDownloadPage } from "@d4research/shared/cliRelease";
-import type { DesktopUpdateChannel } from "@d4research/contracts";
+import type { DesktopUpdateChannel } from "@d4research/contracts/ipc";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 

@@ -28,12 +28,9 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
-import {
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type RuntimeRequestId,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
 import {
   type PendingThreadRequests,
   type ThreadUserInputQuestion,
@@ -47,8 +44,7 @@ import {
   unsentCustomAnswers,
   userInputDraftKey,
 } from "@d4research/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
@@ -429,7 +425,7 @@ export function useSelectedThreadRequests() {
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     const attachmentsByQuestionId = new Map<
       string,
-      import("@d4research/contracts").UserInputAttachments[string]
+      import("@d4research/contracts/providerPolicy").UserInputAttachments[string]
     >();
     for (const question of activePendingUserInput.questions) {
       const key = questionAttachmentDraftKey(

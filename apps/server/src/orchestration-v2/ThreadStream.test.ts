@@ -7,15 +7,15 @@ import {
   EventId,
   MessageId,
   NodeId,
-  OrchestrationV2ThreadStreamItem,
   PlanId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   ThreadId,
   TurnItemId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ContextHandoff,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
@@ -23,7 +23,8 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

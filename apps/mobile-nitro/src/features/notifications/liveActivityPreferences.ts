@@ -4,19 +4,18 @@ import { findErrorTraceId } from "@d4research/client-runtime/errors";
 import { ManagedRelay, relayRequestFailureDetail } from "@d4research/client-runtime/relay";
 import { executeConnectedEnvironmentHttpRequest } from "@d4research/client-runtime/state/environmentHttpAuth";
 import { createEnvironmentCommand } from "@d4research/client-runtime/state/runtime";
+import { AuthRelayConfigureScope, AuthRelayWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthRelayConfigureScope,
-  AuthRelayWriteScope,
-  EnvironmentCloudEndpointUnavailableError,
   EnvironmentHttpBadRequestError,
   EnvironmentHttpConflictError,
   EnvironmentHttpForbiddenError,
   EnvironmentHttpInternalServerError,
   EnvironmentHttpUnauthorizedError,
-  type EnvironmentId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentConnectHttp";
+import { EnvironmentCloudEndpointUnavailableError } from "@d4research/contracts/environmentHttp";
 import { RelayOkResponse, type RelayManagedEndpointProviderKind } from "@d4research/contracts/relay";
-import type { HttpClientResponse } from "effect/http";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

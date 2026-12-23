@@ -6,19 +6,18 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
-  ChatFileAttachment,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationV2TurnItem,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunId,
-  type RuntimeMode,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ChatFileAttachment } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import type * as AcpSessionRuntime from "@d4research/provider-acp/server/AcpSessionRuntime";
 import { makeAcpAdapter, type AcpAdapterFlavor } from "@d4research/provider-acp/server/adapter";
 import {

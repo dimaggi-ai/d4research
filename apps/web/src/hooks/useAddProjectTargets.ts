@@ -1,6 +1,7 @@
 import { canCreateProjectInEnvironment } from "@d4research/client-runtime/operations/projects";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import { AuthSourceControlWriteScope, resolveEnvironmentMachineKind } from "@d4research/contracts";
+import { AuthSourceControlWriteScope } from "@d4research/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import { useEnvironments } from "../state/environments";

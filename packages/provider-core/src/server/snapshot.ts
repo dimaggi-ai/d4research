@@ -1,8 +1,6 @@
-import type {
-  ProviderUsageLimitsUpdate,
-  ServerProvider,
-  ServerSettingsError,
-} from "@d4research/contracts";
+import type { ProviderUsageLimitsUpdate } from "@d4research/contracts/providerUsageLimits";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ServerSettingsError } from "@d4research/contracts/settings";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 import type { ProviderMaintenanceCapabilities } from "./maintenance.ts";

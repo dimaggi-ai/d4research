@@ -1,18 +1,19 @@
+import type { GuestMessageId } from "@d4research/contracts/baseSchemas";
 import {
   GUEST_ATTACHMENT_ROUTE,
   GUEST_MEDIA_ROUTE,
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
   GUEST_SHARE_PARAM,
-  GuestStreamEvent,
-  type GuestMessageId,
-  type GuestShareView,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2TurnItem,
   type ThreadGuestMessage,
-} from "@d4research/contracts";
+} from "@d4research/contracts/guestShare";
+import { GuestStreamEvent, type GuestShareView } from "@d4research/contracts/guestStream";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
 import { imageMimeType } from "@d4research/shared/image";
 import { mSource, msg } from "gt-react";
 

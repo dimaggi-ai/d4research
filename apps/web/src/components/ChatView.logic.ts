@@ -4,11 +4,43 @@ import { deriveThreadTitleSeed } from "@d4research/client-runtime/operations";
 import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
+import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@d4research/contracts/assets";
+import {
+  type RunAttemptId,
+  type CommandId,
+  type EnvironmentId,
+  type MessageId,
+  type ProviderThreadId,
+  type ThreadId,
+  type RunId,
+  ProjectId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type ChatFileAttachment,
+} from "@d4research/contracts/chatAttachment";
+import type {
+  OrchestrationMessageContext,
+  ThreadContextRecord,
+  EnvironmentContextRecord,
+  ResponseContextRecord,
+} from "@d4research/contracts/composerContext";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   findProviderHandoffAtRewindBoundary,
   type OrchestrationV2ProviderTurn,
-  type RunAttemptId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import {
+  isProviderDriverKind,
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ThreadLinkedPullRequest } from "@d4research/contracts/threadPullRequest";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@d4research/client-runtime/state/thread-repositories";
 import { COMPACT_COMMAND_PATTERN } from "@d4research/client-runtime/state/context-window";
@@ -32,34 +64,6 @@ import type {
   ThreadStructure,
   ThreadStructureRuntime,
 } from "@d4research/client-runtime/state/shell";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type AssetCreateUrlInput,
-  type AssetCreateUrlResult,
-  type ChatFileAttachment,
-  type CommandId,
-  type EnvironmentId,
-  isProviderDriverKind,
-  ProjectId,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderThreadId,
-  type ServerProvider,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type EnvironmentContextRecord,
-  type ResponseContextRecord,
-  type ThreadId,
-  type ThreadLinkedPullRequest,
-  type RunId,
-  type WorktreeSetupSnapshot,
-} from "@d4research/contracts";
 import { worktreeSetupAgentStarted } from "@d4research/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
 import { resolveAssetUrl } from "@d4research/client-runtime/state/assets";

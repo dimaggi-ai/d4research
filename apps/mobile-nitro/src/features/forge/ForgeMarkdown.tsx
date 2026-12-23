@@ -11,7 +11,7 @@ import {
   resolveChangeRequestMediaUrl,
   resolveRelativeArtifactLink,
 } from "@d4research/client-runtime/pull-request-references";
-import type { EnvironmentId, ProjectId } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import { normalizeMarkdownLinkDestination } from "@d4research/shared/markdownLinks";
 import { msg } from "gt-i18n";
 import {

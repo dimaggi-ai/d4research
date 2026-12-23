@@ -1,9 +1,9 @@
-import {
-  type AuthClientPresentationMetadata,
-  type DesktopSshEnvironmentBootstrap,
-  type DesktopSshEnvironmentTarget,
-  EnvironmentId,
-} from "@d4research/contracts";
+import type { AuthClientPresentationMetadata } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  DesktopSshEnvironmentBootstrap,
+  DesktopSshEnvironmentTarget,
+} from "@d4research/contracts/ipc";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";

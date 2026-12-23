@@ -1,6 +1,7 @@
-import { PullRequestContextMetadata } from "@d4research/contracts";
+import { PullRequestContextMetadata } from "@d4research/contracts/composerContext";
 import { serializeComposerFileLink } from "@d4research/shared/composerTrigger";
-import { Option, Schema } from "effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 export const COMPOSER_MENTION_DRAG_TYPE = "application/x-t3code-composer-mention";
 

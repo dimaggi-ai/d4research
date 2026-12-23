@@ -1,4 +1,6 @@
-import { CustomModelSetting, makeProviderSettingsSchema, TrimmedString } from "@d4research/contracts";
+import { TrimmedString } from "@d4research/contracts/baseSchemas";
+import { CustomModelSetting } from "@d4research/contracts/model";
+import { makeProviderSettingsSchema } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

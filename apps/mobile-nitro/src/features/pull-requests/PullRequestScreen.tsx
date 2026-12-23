@@ -26,21 +26,22 @@ import {
 import { executeAtomQuery, runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { workflowRunsAboutPullRequest } from "@d4research/client-runtime/workflows";
 import { pullRequestArtifactDocument } from "@d4research/shared/pullRequestArtifact";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestActivity,
   PullRequestComment,
   PullRequestCommit,
   PullRequestConversationThread,
   PullRequestDetail,
   PullRequestListEntry,
-  PullRequestReviewGuideStop,
   PullRequestStack,
   PullRequestSummary,
-  SourceControlProviderKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
+import type { PullRequestReviewGuideStop } from "@d4research/contracts/pullRequestReviewGuide";
+import type { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import {
   createContext,
   memo,

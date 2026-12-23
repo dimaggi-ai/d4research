@@ -2,7 +2,7 @@ import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Dialog from "./Dialog";
 import { requireNativeModule } from "expo";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, msg } from "gt-react-native";
 import { useEffect, useEffectEvent, useId } from "react";
 

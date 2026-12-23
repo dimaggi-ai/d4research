@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import { threadRuntimeCanArchive } from "./models.ts";
 import type { EnvironmentThreadShell } from "./shell.ts";

@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type AgentSessionProjectCandidate } from "@d4research/contracts";
+import type { AgentSessionProjectCandidate } from "@d4research/contracts/agentSessions";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

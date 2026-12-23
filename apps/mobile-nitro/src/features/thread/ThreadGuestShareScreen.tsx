@@ -6,7 +6,9 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId, ScopedThreadRef, ThreadGuestShare } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ThreadGuestShare } from "@d4research/contracts/guestShare";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 import { useEffect, useState } from "react";

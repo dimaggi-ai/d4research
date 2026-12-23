@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { type M, useMessages, T, useGT, select } from "gt-react";

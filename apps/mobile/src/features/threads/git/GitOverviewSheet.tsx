@@ -7,7 +7,7 @@ import {
   requiresDefaultBranchConfirmation,
 } from "@d4research/client-runtime/state/vcs";
 import type { ThreadRepositorySection } from "@d4research/client-runtime/state/thread-repositories";
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { resolveCheckoutBranch } from "@d4research/client-runtime/checkout-branch";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";

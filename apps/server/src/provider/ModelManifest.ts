@@ -1,8 +1,6 @@
-import {
-  ModelCapabilities,
-  TrimmedNonEmptyString,
-  type ProviderDriverKind,
-} from "@d4research/contracts";
+import { TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
+import { ModelCapabilities } from "@d4research/contracts/model";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -12,7 +10,8 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";
 import { ServerConfig } from "../config.ts";

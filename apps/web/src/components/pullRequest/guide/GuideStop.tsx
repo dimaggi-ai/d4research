@@ -2,7 +2,7 @@ import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
 import type {
   PullRequestReviewGuideAttention,
   PullRequestReviewGuideStop,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequestReviewGuide";
 import {
   ArrowRightIcon,
   ChevronDownIcon,

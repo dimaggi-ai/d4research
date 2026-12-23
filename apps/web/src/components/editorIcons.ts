@@ -1,4 +1,4 @@
-import type { EditorId } from "@d4research/contracts";
+import type { EditorId } from "@d4research/contracts/editor";
 import { FolderClosedIcon } from "lucide-react";
 
 import { isMacPlatform, isWindowsPlatform } from "~/lib/utils";

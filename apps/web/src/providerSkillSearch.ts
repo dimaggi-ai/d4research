@@ -1,5 +1,5 @@
 import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
-import type { ServerProviderSkill } from "@d4research/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import {
   dedupeProviderSkillsByName,
   isProviderSkillUserInvocable,

@@ -1,4 +1,5 @@
-import type { EnvironmentId, EnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, ServerIcon } from "lucide-react";
 import { useId, useState } from "react";

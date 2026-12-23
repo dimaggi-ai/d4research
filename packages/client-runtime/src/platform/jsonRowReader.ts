@@ -3,10 +3,9 @@ import {
   NonBlankString,
   NonNegativeInt,
   PositiveInt,
-  ProviderDriverKind,
   TrimmedNonEmptyString,
-  isProviderDriverKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, isProviderDriverKind } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";

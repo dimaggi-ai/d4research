@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { EnvironmentId, ProviderDriverKind, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 
 import { composerTargetKey, useComposerDraftStore } from "../../composerDraftStore";

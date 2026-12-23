@@ -1,4 +1,4 @@
-import type { HostPressureAgent } from "@d4research/contracts";
+import type { HostPressureAgent } from "@d4research/contracts/resourceTelemetry";
 import { formatBytes } from "@d4research/shared/formatBytes";
 import { msg, part, plural } from "gt-i18n";
 

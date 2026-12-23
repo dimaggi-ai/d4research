@@ -6,8 +6,8 @@ import {
   offersLinkedEnvironments,
 } from "@d4research/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@d4research/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

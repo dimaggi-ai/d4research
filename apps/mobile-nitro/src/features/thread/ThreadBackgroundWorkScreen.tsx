@@ -22,14 +22,10 @@ import {
 } from "@d4research/client-runtime/state/thread-subagents";
 import { pullRequestAuthorPriority } from "@d4research/client-runtime/thread-pull-requests";
 import { commandDisplayText } from "@d4research/client-runtime/work-log/command-label";
-import {
-  type EnvironmentId,
-  isOrchestrationV2WorkActive,
-  type ScopedThreadRef,
-  type ThreadId,
-  type ThreadPullRequestLink,
-  type TurnItemId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestrationV2";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import {
   isPullRequestWatchTask,
   type PendingBackgroundWorkTask,
@@ -38,7 +34,7 @@ import {
 import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
 import { terminalOutputPlainText } from "@d4research/shared/terminalOutput";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

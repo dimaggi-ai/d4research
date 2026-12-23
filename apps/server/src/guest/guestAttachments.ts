@@ -1,7 +1,7 @@
 import {
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/guestShare";
 import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import { imageMimeType } from "@d4research/shared/image";
 import { markdownDestinationHostPath } from "@d4research/shared/markdownLinks";

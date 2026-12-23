@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { isWindowsAbsolutePath } from "@d4research/shared/path";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";

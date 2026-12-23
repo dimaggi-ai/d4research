@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useMessages, useGT } from "gt-react";
 
 import { downloadMedia } from "../media/mediaContent";

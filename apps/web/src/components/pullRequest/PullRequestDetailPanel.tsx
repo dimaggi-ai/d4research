@@ -18,19 +18,20 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestAction,
-  type PullRequestDetail,
-  type PullRequestMergeMethod,
-  type PullRequestListEntry,
-  type PullRequestUpdateMethod,
-  type PullRequestRef,
-  type PullRequestReviewGuideStop,
-  type PullRequestSummary,
-  resolveEnvironmentMachineKind,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type {
+  PullRequestAction,
+  PullRequestDetail,
+  PullRequestMergeMethod,
+  PullRequestListEntry,
+  PullRequestUpdateMethod,
+  PullRequestRef,
+  PullRequestSummary,
+} from "@d4research/contracts/pullRequest";
+import type { PullRequestReviewGuideStop } from "@d4research/contracts/pullRequestReviewGuide";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import {
   ArrowDownUpIcon,
   ArrowLeftIcon,

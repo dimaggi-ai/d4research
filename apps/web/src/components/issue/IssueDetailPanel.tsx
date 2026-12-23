@@ -15,8 +15,9 @@ import {
 } from "@d4research/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@d4research/client-runtime/pull-request-selection";
 import { executeAtomQuery, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type {
-  EnvironmentId,
   IssueAssigneeCandidate,
   IssueComment,
   IssueDetail,
@@ -27,9 +28,8 @@ import type {
   IssueListEntry,
   IssueReaction,
   IssueRef,
-  PullRequestRef,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
+import type { PullRequestRef } from "@d4research/contracts/pullRequest";
 import { formatCount } from "@d4research/shared/usageFormat";
 import {
   CheckIcon,

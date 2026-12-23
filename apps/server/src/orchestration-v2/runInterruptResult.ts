@@ -4,7 +4,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
   RUN_STOPPED_BY_PROVIDER_REASON,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import type * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 

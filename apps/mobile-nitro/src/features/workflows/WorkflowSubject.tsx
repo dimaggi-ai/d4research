@@ -4,7 +4,8 @@ import {
   workflowReferencePullRequest,
   workflowReferenceThreadId,
 } from "@d4research/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunSubject } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { WorkflowRunSubject } from "@d4research/contracts/workflow";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 
 import { openUrl } from "../../platform/native.ts";

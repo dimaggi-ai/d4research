@@ -8,7 +8,9 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
 import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";

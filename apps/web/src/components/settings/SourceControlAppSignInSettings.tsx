@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import type { EnvironmentId, SourceControlSignInPrompt } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SourceControlSignInPrompt } from "@d4research/contracts/sourceControl";
 import {
   readHostCredentialSettings,
   type SourceControlAppSignIn,

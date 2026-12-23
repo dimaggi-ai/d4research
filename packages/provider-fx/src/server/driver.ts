@@ -1,4 +1,4 @@
-import { TextGenerationError } from "@d4research/contracts";
+import { TextGenerationError } from "@d4research/contracts/git";
 import { FxSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import type * as SecureRandom from "effect/crypto/SecureRandom";

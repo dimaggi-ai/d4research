@@ -1,16 +1,13 @@
 import { resolveModelShortName } from "@d4research/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@d4research/client-runtime/state/provider-instance-display";
-import {
-  isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveReportedProviderEnabled,
-  type ModelCapabilities,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderOptionSelection,
-  type RuntimeMode,
-  type ServerConfig,
-} from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@d4research/contracts/managedPolicy";
+import type { ModelCapabilities, ProviderOptionSelection } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { isProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import type { ServerConfig } from "@d4research/contracts/server";
+import { resolveReportedProviderEnabled } from "@d4research/contracts/settings";
 import { getProviderOptionDescriptors } from "@d4research/shared/model";
 
 export type ModelOption = {

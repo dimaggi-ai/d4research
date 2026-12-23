@@ -7,20 +7,19 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
-  type OrchestrationV2ServerCommand,
-  SecretProviderId,
-  SecretProviderKind,
   SecretRef,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { SecretProviderId } from "@d4research/contracts/secretReference";
+import { SecretProviderKind } from "@d4research/contracts/settings";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import { defineSecretProviderDriver } from "@d4research/secret-provider-core/server/driver";
 import * as SecretResolver from "@d4research/secret-provider-core/server/SecretResolver";

@@ -3,7 +3,7 @@ import {
   BearerConnectionProfile,
   BearerConnectionTarget,
 } from "@d4research/client-runtime/connection";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 

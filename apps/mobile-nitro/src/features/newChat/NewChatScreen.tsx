@@ -6,13 +6,11 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import {
-  AuthFilesystemReadScope,
-  type OrchestrationMessageContext,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
+import { AuthFilesystemReadScope } from "@d4research/contracts/auth";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { truncate } from "@d4research/shared/String";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, select } from "gt-i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";

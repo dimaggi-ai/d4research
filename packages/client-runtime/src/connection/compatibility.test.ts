@@ -1,8 +1,8 @@
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

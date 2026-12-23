@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Effect from "effect/Effect";

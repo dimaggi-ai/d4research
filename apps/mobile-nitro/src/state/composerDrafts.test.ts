@@ -2,15 +2,16 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   formatComposerContextReference,
   threadContextRecord,
 } from "@d4research/shared/composerContextReferences";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
 const { writeCacheFile, removeCacheFiles, environmentClears, unreadableDraft } = vi.hoisted(() => ({

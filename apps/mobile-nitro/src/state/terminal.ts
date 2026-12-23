@@ -7,15 +7,12 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@d4research/client-runtime/state/terminal";
-import {
-  AuthTerminalOperateScope,
-  AuthTerminalReadScope,
-  type EnvironmentId,
-  type TerminalAttachInput,
-  ThreadId,
-} from "@d4research/contracts";
+import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@d4research/contracts/auth";
+import { type EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@d4research/contracts/terminal";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useMemo } from "react";
 

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { requireNativeModule, requireNativeView } from "expo";
 import { useRef, type Ref } from "react";
 import {

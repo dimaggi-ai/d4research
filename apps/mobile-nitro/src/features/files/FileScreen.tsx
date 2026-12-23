@@ -1,6 +1,8 @@
 import { projectEntryPath } from "@d4research/client-runtime/project-entry-path";
 import { useAtomValue } from "@effect/atom-react";
-import { ProjectReadFileError, type AssetResource, type ScopedThreadRef } from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { ProjectReadFileError } from "@d4research/contracts/project";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
 import { filePreviewKind, isWorkspaceImagePreviewPath } from "@d4research/shared/filePreview";
 import {
@@ -17,7 +19,8 @@ import {
 } from "@d4research/shared/reviewCommentFormat";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, plural } from "gt-i18n";
 import { useEffect, useMemo, useState } from "react";
 import { Platform } from "nitro-ui-core";

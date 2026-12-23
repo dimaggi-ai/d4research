@@ -12,10 +12,13 @@ import { normalizeThreadPullRequestKey } from "@d4research/client-runtime/thread
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type PullRequestDetail,
-  type PullRequestLinkedThreadsResult,
-} from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@d4research/contracts/auth";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@d4research/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 

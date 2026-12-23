@@ -1,11 +1,10 @@
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   isListedThreadLineage,
-  type EnvironmentId,
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
-  type Project,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { Project } from "@d4research/contracts/project";
 import * as DateTime from "effect/DateTime";
 
 import {

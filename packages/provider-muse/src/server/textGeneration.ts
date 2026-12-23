@@ -1,10 +1,10 @@
+import { TextGenerationError } from "@d4research/contracts/git";
 import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   MUSE_DEFAULT_MODEL,
-  type ModelSelection,
-  type ServerProviderModel,
-  TextGenerationError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import type { MuseSettings } from "../settings.ts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@d4research/shared/git";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";

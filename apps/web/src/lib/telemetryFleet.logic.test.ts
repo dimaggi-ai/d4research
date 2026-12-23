@@ -1,10 +1,8 @@
-import {
-  EnvironmentId,
-  type ServerSetTelemetryTierInput,
-  type ServerTelemetryStatus,
-  type TelemetryTier,
-} from "@d4research/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerSetTelemetryTierInput, ServerTelemetryStatus } from "@d4research/contracts/server";
+import type { TelemetryTier } from "@d4research/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

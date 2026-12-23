@@ -4,7 +4,7 @@ import {
   withWorkflowRun,
   workflowResultLines,
 } from "@d4research/client-runtime/workflows";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { ScrollView, View } from "react-native";

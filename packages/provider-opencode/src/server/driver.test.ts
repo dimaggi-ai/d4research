@@ -6,12 +6,9 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-} from "@d4research/contracts";
+import { ProviderSessionId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import type { OpenCodeSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Deferred from "effect/Deferred";

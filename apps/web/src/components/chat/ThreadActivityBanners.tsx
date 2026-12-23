@@ -1,11 +1,10 @@
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderGoal,
   OrchestrationV2ProviderSession,
-  ProviderDriverKind,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import type { EnvironmentThreadShell, ThreadStructure } from "@d4research/client-runtime/state/shell";
 import {
   sideThreadOpenIntentOf,

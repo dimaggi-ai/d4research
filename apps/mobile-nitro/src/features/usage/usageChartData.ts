@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@d4research/contracts";
+import type { UsageProviderKind } from "@d4research/contracts/usage";
 import type { DailyTotals } from "@d4research/shared/usageMerge";
 
 import { PROVIDER_ORDER } from "./usageProviders.ts";

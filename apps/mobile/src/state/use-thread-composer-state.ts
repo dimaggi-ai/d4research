@@ -2,7 +2,20 @@ import { useComposerAttachmentActions } from "./use-composer-attachment-actions"
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Effect from "effect/Effect";
 import * as Dialog from "../components/ui/Dialog";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import {
+  CommandId,
+  MessageId,
+  type EnvironmentId,
+  type ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  type RuntimeMode,
+} from "@d4research/contracts/providerPolicy";
 import { readEnvironmentScope } from "./session";
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@d4research/client-runtime/state/context-window";
@@ -31,18 +44,6 @@ import {
   threadRuntimeHasInterruptibleRun,
 } from "@d4research/client-runtime/state/thread-execution";
 import { useEffect, useMemo, useRef, useState } from "react";
-
-import {
-  CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  MessageId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
 
 import {
   parseCodexFeedbackCommand,
@@ -116,8 +117,8 @@ import {
   resolveComposerDispatchMode,
   type ActiveTurnComposerAction,
 } from "@d4research/client-runtime/state/composer-dispatch";
-import { Atom } from "effect/reactivity";
-import { AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { prepareTurnAttachments } from "../lib/attachmentUpload";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR } from "../lib/followUpBehavior";

@@ -1,11 +1,7 @@
 import * as MacPermissions from "../permissions/MacPermissions.ts";
 import { assert, it } from "@effect/vitest";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  DesktopPendingSnapShot,
-  type ClientSettings,
-  type DesktopSnapShotEvent,
-} from "@d4research/contracts";
+import { DesktopPendingSnapShot, type DesktopSnapShotEvent } from "@d4research/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@d4research/contracts/settings";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

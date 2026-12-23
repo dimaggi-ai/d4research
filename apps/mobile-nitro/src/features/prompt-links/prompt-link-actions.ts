@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { buildNewThreadLink, type LinkedPrompt } from "@d4research/shared/promptLinks";
 import { msg } from "gt-i18n";
 

@@ -89,6 +89,7 @@ const DESKTOP_LAUNCH = [
 const OWN_TEST_JOB = new Set(["t3", "@d4research/web", "@d4research/monorepo"]);
 // Packages whose `test` task lives in vite.config.ts (for Vite+ caching) rather than package.json scripts.
 const VITE_TASK_TEST_PACKAGES = new Set([
+  "@d4research/client-runtime",
   "@d4research/contracts",
   "@d4research/desktop",
   "@d4research/evals",

@@ -18,18 +18,17 @@ import {
   type ThreadTurnSubagents,
 } from "@d4research/client-runtime/state/thread-subagents";
 import { threadFamilyRead } from "@d4research/client-runtime/state/threads";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
 import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadShell,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, part, plural } from "gt-i18n";
 import { useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

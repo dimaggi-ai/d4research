@@ -7,7 +7,7 @@ import {
   scheduledTaskBaseBranches,
   scheduledTaskWorktreeBaseRef,
 } from "@d4research/client-runtime/scheduled-task-worktree";
-import { trimAsciiWhitespace } from "@d4research/contracts";
+import { trimAsciiWhitespace } from "@d4research/contracts/baseSchemas";
 import { sanitizeNewRefName } from "@d4research/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";

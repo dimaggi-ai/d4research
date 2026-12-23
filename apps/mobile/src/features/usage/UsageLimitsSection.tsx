@@ -3,15 +3,15 @@ import { environmentIdsKey, resetCreditFailureText } from "@d4research/client-ru
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@d4research/client-runtime/state/provider-instance-display";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type ProviderConsumeResetCreditOutcome,
-  type ProviderConsumeResetCreditInput,
-  type ServerProvider,
-  type ServerProviderResetCredits,
-  type ServerProviderUsageWindow,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  ProviderConsumeResetCreditOutcome,
+  ProviderConsumeResetCreditInput,
+  ServerProviderResetCredits,
+  ServerProviderUsageWindow,
+} from "@d4research/contracts/providerUsageLimits";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   type ResetCreditChoice,
   paceOf,
@@ -23,7 +23,7 @@ import {
 import { formatDuration, limitsNotice, resetCreditChoices } from "@d4research/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { type ReactNode, use, useContext, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 

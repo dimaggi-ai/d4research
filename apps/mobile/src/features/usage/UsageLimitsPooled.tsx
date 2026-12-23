@@ -1,7 +1,7 @@
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { providerClients } from "@d4research/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@d4research/client-runtime/state/provider-instance-display";
 import {

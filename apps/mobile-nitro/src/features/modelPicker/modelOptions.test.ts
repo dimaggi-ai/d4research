@@ -1,4 +1,5 @@
-import type { ModelSelection, ServerConfig } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildModelOptions, groupByProvider } from "./modelOptions.ts";

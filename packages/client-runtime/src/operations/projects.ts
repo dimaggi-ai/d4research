@@ -1,16 +1,14 @@
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
-import type {
-  CommandId,
-  EnvironmentId,
-  ProjectMutation,
-  ProjectTrackedFolder,
-  ProjectId,
-  ServerConfig,
-  ServerSettings,
-  SourceControlDiscoveryResult,
-  SourceControlRepositoryInfo,
-} from "@d4research/contracts";
-import { FilesystemBrowseError, SourceControlProviderKind } from "@d4research/contracts";
+import type { CommandId, EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { FilesystemBrowseError } from "@d4research/contracts/filesystem";
+import type { ProjectMutation, ProjectTrackedFolder } from "@d4research/contracts/project";
+import type { ServerConfig } from "@d4research/contracts/server";
+import type { ServerSettings } from "@d4research/contracts/settings";
+import {
+  type SourceControlDiscoveryResult,
+  type SourceControlRepositoryInfo,
+  SourceControlProviderKind,
+} from "@d4research/contracts/sourceControl";
 import {
   cloneUrlProtocol,
   cloneUrlRepositoryPath,

@@ -1,5 +1,6 @@
 import { serviceTierSpeed } from "@d4research/client-runtime/model-traits";
-import type { ProviderDriverKind, ProviderOptionDescriptor } from "@d4research/contracts";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { getProviderOptionCurrentValue } from "@d4research/shared/model";
 import { mSource, msg, T } from "gt-react";
 import { ZapIcon } from "lucide-react";

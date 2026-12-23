@@ -1,11 +1,10 @@
-import {
-  type CustomModelSetting,
-  type ModelCapabilities,
-  type ModelSelection,
-  ProviderDriverKind,
-  type ServerProviderModel,
-  type ServerProviderUpdateRequiredModel,
-} from "@d4research/contracts";
+import type { CustomModelSetting, ModelCapabilities } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type {
+  ServerProviderModel,
+  ServerProviderUpdateRequiredModel,
+} from "@d4research/contracts/server";
 import type { ModelInfo as ClaudeModelInfo } from "@anthropic-ai/claude-agent-sdk";
 import * as Option from "effect/Option";
 import {

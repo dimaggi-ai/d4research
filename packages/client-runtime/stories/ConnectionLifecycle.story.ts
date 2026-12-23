@@ -1,4 +1,4 @@
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@d4research/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@d4research/contracts/environment";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

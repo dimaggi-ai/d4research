@@ -13,17 +13,16 @@ import {
 } from "@d4research/client-runtime/host-pressure-dismissals";
 import { hostReportsMoveBlockers, threadCanMoveNow } from "@d4research/client-runtime/state/peerLinks";
 import { isAtomCommandInterrupted, runAtomCommand } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId, RunId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   HOST_PRESSURE_KINDS,
+  hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
-  type RunId,
-  hostPressureRanking,
-} from "@d4research/contracts";
+} from "@d4research/contracts/resourceTelemetry";
 import { formatBytes } from "@d4research/shared/formatBytes";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { createContext, use, useEffect, useState, useSyncExternalStore } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
@@ -53,7 +52,7 @@ import { hostPressureAgentUsage } from "./hostPressureAgentUsage.ts";
 
 export type OpenThread = (target: {
   readonly environmentId: EnvironmentId;
-  readonly threadId: import("@d4research/contracts").ThreadId;
+  readonly threadId: import("@d4research/contracts/baseSchemas").ThreadId;
   readonly title?: string;
 }) => void;
 

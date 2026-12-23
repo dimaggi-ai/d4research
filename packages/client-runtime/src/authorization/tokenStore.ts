@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { RelayManagedEndpoint } from "@d4research/contracts/relay";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";

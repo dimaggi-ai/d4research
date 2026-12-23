@@ -1,20 +1,21 @@
 import { APP_DISPLAY_NAME } from "~/branding";
 import { useBroadcastModeEnabled } from "~/hooks/useBroadcastMode";
+import { GuestMessageId } from "@d4research/contracts/baseSchemas";
 import {
   GUEST_MESSAGE_MAX_LENGTH,
   GUEST_HISTORY_ROUTE,
   GUEST_NAME_MAX_LENGTH,
   GUEST_ROUTE_PREFIX,
   GUEST_SHARE_PARAM,
-  GuestMessageId,
   type GuestRedeemRequest,
-  type GuestShareView,
-  type GuestThreadModel,
-  OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadProjection,
   type ThreadGuestMessage,
   type ThreadGuestMessageStatus,
-} from "@d4research/contracts";
+} from "@d4research/contracts/guestShare";
+import type { GuestShareView, GuestThreadModel } from "@d4research/contracts/guestStream";
+import {
+  OrchestrationV2ThreadHistoryPage,
+  type OrchestrationV2ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";

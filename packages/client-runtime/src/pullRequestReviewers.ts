@@ -4,7 +4,7 @@ import type {
   PullRequestComment,
   PullRequestReviewerCandidate,
   PullRequestReviewerCandidateList,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 
 /** A host's current approver list takes precedence over commit dates in reviewer summaries. */

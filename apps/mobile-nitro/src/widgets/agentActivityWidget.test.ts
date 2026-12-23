@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { RelayAgentActivityAggregateState } from "@d4research/contracts/relay";
 import { describe, expect, it } from "vite-plus/test";
 import {

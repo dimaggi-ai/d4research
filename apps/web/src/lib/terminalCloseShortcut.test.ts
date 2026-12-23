@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ResolvedKeybindingsConfig } from "@d4research/contracts";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
 
 import {
   preventRepeatedTerminalCloseShortcut,

@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
-import { ProviderInstanceId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 
 describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
   const story = Story.make({ name: "thread-fork", threadGroupsEnabled: true });

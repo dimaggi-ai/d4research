@@ -1,12 +1,12 @@
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
-import {
-  type ClaudeSettings,
-  type ModelCapabilities,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-  type ServerProviderResetCredits,
-} from "@d4research/contracts";
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import type { ServerProviderResetCredits } from "@d4research/contracts/providerUsageLimits";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderSlashCommand,
+} from "@d4research/contracts/server";
+import type { ClaudeSettings } from "@d4research/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -18,7 +18,8 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { createModelCapabilities } from "@d4research/shared/model";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { parseCliArgs } from "@d4research/shared/cliArgs";

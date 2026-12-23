@@ -26,20 +26,18 @@ import {
 } from "../ChatView.logic";
 import { isUsageLimitsCommand } from "@d4research/shared/usageLimits";
 import { isSkillReloadCommand } from "@d4research/client-runtime/providerSkills";
-import {
-  AuthOrchestrationOperateScope,
-  type ComposerContextRecord,
-  DEFAULT_MODEL,
-  type EnvironmentId,
-  type ModelSelection,
-  type PreviewAnnotationPayload,
-  type ResponseContextRecord,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type ThreadId,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  ComposerContextRecord,
+  ResponseContextRecord,
+  ThreadContextRecord,
+} from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
+import { DEFAULT_MODEL } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { wasBootstrapThreadDeleted, wasLaunchThreadIdTaken } from "@d4research/client-runtime/errors";
 import {
   declinePendingApprovals,

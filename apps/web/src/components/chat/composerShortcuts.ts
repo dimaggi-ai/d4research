@@ -1,4 +1,4 @@
-import type { KeybindingCommand } from "@d4research/contracts";
+import type { KeybindingCommand } from "@d4research/contracts/keybindings";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import { closeOpenPopups } from "../ui/open-popups";

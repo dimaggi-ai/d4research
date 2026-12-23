@@ -29,17 +29,17 @@ import {
   type AddProjectRemoteSource,
   type AddProjectRemoteSourceReadiness,
 } from "@d4research/client-runtime/operations/projects";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef, EnvironmentMachineKind } from "@d4research/contracts/environment";
+import type { FilesystemBrowseEntry } from "@d4research/contracts/filesystem";
 import {
-  type ScopedThreadRef,
-  type EnvironmentId,
-  type ProjectId,
-  type EnvironmentMachineKind,
-  type FilesystemBrowseEntry,
   type KeybindingCommand,
-  type SourceControlDiscoveryResult,
-  type SourceControlRepositoryInfo,
   THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/keybindings";
+import type {
+  SourceControlDiscoveryResult,
+  SourceControlRepositoryInfo,
+} from "@d4research/contracts/sourceControl";
 import { filterFilesystemBrowseEntries } from "@d4research/client-runtime/state/filesystem";
 import { type ReactNode } from "react";
 import { mSource, msg } from "gt-react";

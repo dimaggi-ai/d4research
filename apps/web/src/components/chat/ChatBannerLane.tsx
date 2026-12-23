@@ -1,10 +1,7 @@
-import type {
-  EnvironmentId,
-  OrchestrationV2ProviderFailureClass,
-  ProviderInstanceId,
-  ServerProvider,
-  ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProviderFailureClass } from "@d4research/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import type { Dispatch, SetStateAction } from "react";
 import {
   dismissProviderStatusBannerForSession,

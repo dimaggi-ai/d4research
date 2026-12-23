@@ -11,11 +11,9 @@ import {
   type ThreadPendingUserInput,
 } from "@d4research/client-runtime/state/thread-requests";
 import { buildPendingUserInputAnswers } from "@d4research/client-runtime/state/pending-user-input";
-import {
-  AuthSettingsWriteScope,
-  type ProviderApprovalOption,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ProviderApprovalOption } from "@d4research/contracts/providerPolicy";
 import { msg, plural, part as gtPart } from "gt-i18n";
 import { isLiquidGlassSupported } from "nitro-ui-glass";
 import { useState } from "react";

@@ -1,13 +1,12 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
-  type ComposerContextId,
-  EnvironmentId,
-  type OrchestrationMessageContext,
   ReviewCommentContextRecord,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@d4research/contracts";
+  type ComposerContextId,
+  type OrchestrationMessageContext,
+} from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import {
   formatComposerContextReference,
   reidentifyComposerContext,
@@ -17,7 +16,7 @@ import {
   relocateReviewComment,
   type ReviewCommentTarget,
 } from "@d4research/shared/reviewCommentFormat";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 
 import { clearWhenEnvironmentRemoved } from "../connection/environmentOwnedData.ts";

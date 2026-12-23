@@ -1,14 +1,30 @@
 import { useAuth } from "@clerk/react";
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  AgentSessionProjectCandidate,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ScopedProjectRef,
-  ServerConfig,
-  ServerProvider,
-} from "@d4research/contracts";
+import {
+  type AgentSessionProjectCandidate,
+  AgentSessionSource,
+} from "@d4research/contracts/agentSessions";
+import {
+  AuthProvidersManageScope,
+  AuthRelayReadScope,
+  AuthRelayWriteScope,
+  AuthTerminalOperateScope,
+  AuthOrchestrationOperateScope,
+} from "@d4research/contracts/auth";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  CommandId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import { isManagedDriverAllowed } from "@d4research/contracts/managedPolicy";
+import {
+  type ProviderInstanceId,
+  ProviderDriverKind,
+  withProviderUsageAccess,
+} from "@d4research/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@d4research/contracts/server";
 import { vendorCliInstallCommand } from "@d4research/shared/vendorCliInstall";
 import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
 import { resolveProviderInstanceDisplayName as agentName } from "@d4research/client-runtime/state/provider-instance-display";
@@ -16,23 +32,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  AgentSessionSource,
-  AuthProvidersManageScope,
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
-  AuthTerminalOperateScope,
-  CommandId,
-  AuthOrchestrationOperateScope,
-  isManagedDriverAllowed,
-  ProviderDriverKind,
-  ThreadId,
-  withProviderUsageAccess,
-} from "@d4research/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -72,7 +75,6 @@ import {
   groupWelcomeAgents,
   isBrokenVersion,
   isFirstClassAgentDriver,
-  turnedOnInstance,
   welcomeAgentState,
   welcomeOffersPhone,
 } from "../../onboarding/welcomePage.logic";
@@ -90,11 +92,7 @@ import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
 import { readProjects, useProjects, waitForProject } from "../../state/entities";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
-import {
-  managedInstanceLocks,
-  managedTelemetryOffMessage,
-  useManagedPolicy,
-} from "../../state/managedPolicy";
+import { managedTelemetryOffMessage, useManagedPolicy } from "../../state/managedPolicy";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProjectScans } from "../../onboarding/useProjectScans";
 import { projectEnvironment } from "../../state/projects";
@@ -107,7 +105,11 @@ import {
 import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { getProviderSummary } from "../settings/providerStatus";
+import {
+  managedInstanceLocks,
+  withProviderEnabled,
+} from "@d4research/client-runtime/provider-instance-settings";
+import { getProviderSummary } from "@d4research/client-runtime/provider-status";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";
 import { useTelemetryLockedOffMessage } from "../settings/TelemetrySettings";
@@ -666,7 +668,7 @@ function AgentsSection({
       instanceId: provider.instanceId,
       instance: setUp
         ? setUpInstance(instance, setupModeLocked(provider))
-        : turnedOnInstance(instance),
+        : withProviderEnabled(instance, true),
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {

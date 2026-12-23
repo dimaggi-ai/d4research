@@ -1,4 +1,4 @@
-import type { AgentFeedbackMode } from "@d4research/contracts";
+import type { AgentFeedbackMode } from "@d4research/contracts/settings";
 import type { V2AdditionalContextEntry } from "effect-codex-app-server/schema";
 import { buildRuntimeInstructions } from "@d4research/provider-core/server/runtimeInstructions";
 

@@ -1,12 +1,12 @@
-import {
-  trimAsciiWhitespace,
-  type BranchNamingOptions,
-  type VcsRef,
-  type VcsStatusLocalResult,
-  type VcsStatusRemoteResult,
-  type VcsStatusResult,
-  type VcsStatusStreamEvent,
-} from "@d4research/contracts";
+import { trimAsciiWhitespace } from "@d4research/contracts/baseSchemas";
+import type {
+  VcsRef,
+  VcsStatusLocalResult,
+  VcsStatusRemoteResult,
+  VcsStatusResult,
+  VcsStatusStreamEvent,
+} from "@d4research/contracts/git";
+import type { BranchNamingOptions } from "@d4research/contracts/settings";
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 

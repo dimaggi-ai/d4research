@@ -19,8 +19,8 @@ import type {
   IssueLinkedPullRequest,
   IssueState,
   IssueTemplate,
-  PullRequestState,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
+import type { PullRequestState } from "@d4research/contracts/pullRequest";
 import { decodeJsonResult } from "@d4research/shared/schemaJson";
 import type { TrackerIssueSummary } from "@d4research/source-control-core/server/IssueTracker";
 

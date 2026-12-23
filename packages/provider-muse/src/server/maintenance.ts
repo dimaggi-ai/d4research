@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { compareSemverVersions } from "@d4research/shared/semver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

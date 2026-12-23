@@ -10,7 +10,9 @@ import {
 } from "@d4research/client-runtime/state/shell";
 import { makeThreadProjectionFixture } from "./test-fixtures";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   scopedProjectKey,
   scopedThreadKey,
@@ -18,24 +20,22 @@ import {
   scopeThreadRef,
 } from "@d4research/client-runtime/environment";
 import { DEFAULT_UNIFIED_SETTINGS } from "@d4research/contracts/settings";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
+import { DEFAULT_MODEL_BY_PROVIDER, type ProviderOptionSelection } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2ThreadShell,
+  OrchestrationV2ShellSnapshot,
+} from "@d4research/contracts/orchestrationV2";
 import {
   defaultInstanceIdForDriver,
-  DEFAULT_MODEL_BY_PROVIDER,
-  EnvironmentId,
-  ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2ShellSnapshot,
-  type ModelSelection,
-  type PreviewAnnotationPayload,
-  type ProviderOptionSelection,
-  type ScopedThreadRef,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { createModelSelection } from "@d4research/shared/model";
 
 const CODEX_INSTANCE = ProviderInstanceId.make("codex");

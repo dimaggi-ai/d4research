@@ -2,13 +2,12 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import type { InteractionUpdate, RunResult, SteerAckOutcome } from "@cursor/sdk";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ProviderSessionId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   ProviderReplayEntry,
-  ProviderSessionId,
-  ThreadId,
-  type ModelSelection,
   type ProviderReplayTranscript,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

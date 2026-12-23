@@ -1,4 +1,5 @@
-import type { DeviceServiceState, EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { DeviceServiceState } from "@d4research/contracts/device";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";

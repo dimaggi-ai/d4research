@@ -1,4 +1,6 @@
-import type { ModelSelection, ProjectId, ServerProvider } from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerProvider } from "@d4research/contracts/server";
 import type { UnifiedSettings } from "@d4research/contracts/settings";
 import { mSource, msg } from "gt-react";
 

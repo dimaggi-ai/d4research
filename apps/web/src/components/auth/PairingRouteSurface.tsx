@@ -1,5 +1,5 @@
 import { Alert, AlertDescription } from "../ui/alert";
-import type { AuthSessionState } from "@d4research/contracts";
+import type { AuthSessionState } from "@d4research/contracts/auth";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";

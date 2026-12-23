@@ -1,8 +1,8 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type { LinkedPrompt } from "@d4research/shared/promptLinks";
 import { parseThreadLinkPrompt } from "@d4research/shared/promptLinksCopy";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";

@@ -1,4 +1,6 @@
-import type { RunId, ScopedThreadRef, ThreadLinkedPullRequest } from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ThreadLinkedPullRequest } from "@d4research/contracts/threadPullRequest";
 import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
 import { sideThreadComposer, sideThreadKindOf } from "@d4research/client-runtime/side-thread";
 import { useEffect, useRef } from "react";

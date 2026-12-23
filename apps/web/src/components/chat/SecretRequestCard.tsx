@@ -1,4 +1,4 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -19,13 +19,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
+import type { SecretProviderId } from "@d4research/contracts/secretReference";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { hasFeatureFlag } from "@d4research/client-runtime/state/server";
 import { T, useGT, useMessages } from "gt-react";
@@ -226,7 +224,7 @@ function PendingSecretRequestForm(props: {
     }
     setValues(typed);
     if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => secretRequestFailureMessage(failure, messages),
         setError,

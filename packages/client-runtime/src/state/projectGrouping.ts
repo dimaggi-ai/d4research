@@ -1,12 +1,11 @@
 import { scopedProjectKey, scopeProjectRef } from "../environment/scoped.ts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   repositoryGroupingDisplayNameOf,
   repositoryGroupingKeyOf,
-  type EnvironmentId,
   type ScopedProjectRef,
-  type SidebarProjectGroupingMode,
-} from "@d4research/contracts";
-import type { ClientSettings } from "@d4research/contracts/settings";
+} from "@d4research/contracts/environment";
+import type { SidebarProjectGroupingMode, ClientSettings } from "@d4research/contracts/settings";
 import { isUncPath } from "@d4research/shared/path";
 
 import type { EnvironmentProject } from "./models.ts";

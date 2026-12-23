@@ -1,5 +1,5 @@
 import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
-import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { Profiler, type DragEvent as ReactDragEvent } from "react";
 import { expect, it, vi } from "vite-plus/test";
 

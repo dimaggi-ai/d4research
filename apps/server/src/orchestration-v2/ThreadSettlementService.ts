@@ -6,16 +6,14 @@ import {
 import { resolveProjectScripts, settleProjectScript } from "@d4research/shared/projectScripts";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { visibleThreadPullRequests } from "@d4research/shared/threadPullRequests";
+import { CommandId, type RunId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
-  type RunId,
-  type ThreadId,
-  type ThreadPullRequestSnapshot,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ThreadPullRequestSnapshot } from "@d4research/contracts/threadPullRequest";
 import { makeDrainableWorker } from "@d4research/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -324,7 +322,9 @@ class ThreadSettlementServiceV2 extends Context.Service<
   }
 >()("d4research/orchestration-v2/ThreadSettlementService/ThreadSettlementServiceV2") {}
 
-function autoSettlementConfigured(settings: import("@d4research/contracts").ServerSettings): boolean {
+function autoSettlementConfigured(
+  settings: import("@d4research/contracts/settings").ServerSettings,
+): boolean {
   if (settings.sidebarAutoSettleOnMerge || settings.sidebarAutoSettleAfterDays !== null) {
     return true;
   }
@@ -335,7 +335,9 @@ function autoSettlementConfigured(settings: import("@d4research/contracts").Serv
   );
 }
 
-function autoSettlementSettingsKey(settings: import("@d4research/contracts").ServerSettings): string {
+function autoSettlementSettingsKey(
+  settings: import("@d4research/contracts/settings").ServerSettings,
+): string {
   return JSON.stringify([
     settings.sidebarAutoSettleOnMerge,
     settings.sidebarAutoSettleAfterDays,

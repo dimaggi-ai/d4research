@@ -7,13 +7,15 @@ import {
   revisionedQuery,
   workingTreeStatusRevision,
 } from "@d4research/client-runtime/state/revisionedQuery";
-import type { EnvironmentId, ScopedThreadRef, ThreadId, VcsStatusResult } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { VcsStatusResult } from "@d4research/contracts/git";
 import {
   buildReviewCommentTarget,
   formatReviewSelectedRangeLabel,
   getSelectedReviewCommentLines,
 } from "@d4research/shared/reviewCommentFormat";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, plural, part } from "gt-i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";

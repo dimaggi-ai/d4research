@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@d4research/contracts";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { resolveModelShortName } from "@d4research/client-runtime/provider-clients";
 
 export type ModelEsque = {

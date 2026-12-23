@@ -1,9 +1,5 @@
-import type {
-  CodexMcpToolApproval,
-  EnvironmentId,
-  ProjectId,
-  ServerSettings,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { CodexMcpToolApproval, ServerSettings } from "@d4research/contracts/settings";
 import { msg } from "gt-i18n";
 import type { ProjectGroup } from "./projectGrouping.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";

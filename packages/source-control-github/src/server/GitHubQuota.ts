@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@d4research/contracts";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

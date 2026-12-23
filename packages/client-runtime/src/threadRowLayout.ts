@@ -9,7 +9,7 @@ import {
   type SidebarRowLine,
   type StoredSidebarRowLayout,
 } from "@d4research/shared/sidebarRowLayout";
-import type { ServerSettings } from "@d4research/contracts";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { msg } from "gt-i18n";
 
 export type {

@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@d4research/contracts/chatAttachment";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
 import { findVoiceDecoder } from "@d4research/shared/m4a";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { MAX_SOCKET_ACK_WINDOW } from "@d4research/shared/socketFrameParts";

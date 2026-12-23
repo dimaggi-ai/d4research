@@ -8,12 +8,12 @@ import {
   hasSavedBearerRoute,
   type EnvironmentConnectionPhase,
 } from "@d4research/client-runtime/connection";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ExecutionEnvironmentDescriptor,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  EnvironmentMachineKind,
+  ExecutionEnvironmentDescriptor,
+} from "@d4research/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { Pressable, type TextLayoutEvent, View } from "react-native";

@@ -13,8 +13,8 @@ import {
 import { issueTrackerDetailText } from "@d4research/client-runtime/state/issue-trackers";
 import { issueEntryKey } from "@d4research/client-runtime/state/issues";
 import { leftOutEnvironmentIds } from "@d4research/client-runtime/state/workspace";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueInvolvement,
   IssueListCursors,
   IssueListInput,
@@ -22,8 +22,7 @@ import type {
   IssueListState,
   IssueTrackerKind,
   IssueTrackerSummary,
-  ProjectId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
@@ -37,7 +36,7 @@ import {
   UserCheckIcon,
   UsersIcon,
 } from "lucide-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   Fragment,

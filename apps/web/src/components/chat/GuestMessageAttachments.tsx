@@ -1,4 +1,4 @@
-import type { ChatAttachment } from "@d4research/contracts";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import { useGT, useMessages } from "gt-react";
 import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";

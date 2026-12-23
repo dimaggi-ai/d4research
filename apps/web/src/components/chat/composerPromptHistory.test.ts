@@ -1,4 +1,4 @@
-import { ScheduledTaskId } from "@d4research/contracts";
+import { ScheduledTaskId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

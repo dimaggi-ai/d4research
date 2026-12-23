@@ -1,6 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
 import type { SendUserTurnOptions } from "@muse-code/sdk";
-import { ModelCapabilities, ServerProviderModel } from "@d4research/contracts";
+import { ModelCapabilities } from "@d4research/contracts/model";
+import { ServerProviderModel } from "@d4research/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import { createModelCapabilities, getProviderOptionDescriptors } from "@d4research/shared/model";
 import * as HostProcess from "@d4research/shared/HostProcess";

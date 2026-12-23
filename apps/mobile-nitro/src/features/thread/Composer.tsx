@@ -25,16 +25,18 @@ import {
   wouldTextPasteExceedLimit,
   PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES,
 } from "@d4research/client-runtime/text-paste";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import {
-  type AssistantCitation,
-  AuthOrchestrationOperateScope,
   type ChatAttachment,
-  type ComposerContextRecord,
-  type OrchestrationMessageContext,
-  type OrchestrationV2PromptSuggestion,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
+import type {
+  ComposerContextRecord,
+  OrchestrationMessageContext,
+} from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2PromptSuggestion } from "@d4research/contracts/orchestrationV2";
 import {
   collectAssistantCitations,
   serializeAssistantCitation,
@@ -64,7 +66,7 @@ import { isUsageLimitsCommand } from "@d4research/shared/usageLimits";
 import { trimMessageText } from "@d4research/shared/model";
 import { msg } from "gt-i18n";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   memo,
   type RefObject,

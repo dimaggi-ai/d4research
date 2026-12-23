@@ -9,11 +9,12 @@ import { resolveThreadAlertKinds } from "@d4research/client-runtime/state/thread
 import { isShownUnderParent } from "@d4research/client-runtime/state/threads";
 import type { AnyRouter } from "@tanstack/react-router";
 import { parseThreadKey, threadKey } from "@d4research/client-runtime/state/entities";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
 import { monitorHoldsWakeCompletion } from "@d4research/shared/orchestrationV2PendingBackgroundWork";
 import type { ClientSettings } from "@d4research/contracts/settings";
 import * as Option from "effect/Option";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   CircleAlertIcon,
   CircleCheckIcon,

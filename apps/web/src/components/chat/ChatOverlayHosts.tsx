@@ -1,14 +1,10 @@
-import type {
-  EnvironmentId,
-  MessageId,
-  OrchestrationV2ThreadProjection,
-  ScopedThreadRef,
-  ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import { rewindFileRestore } from "@d4research/client-runtime/state/thread-repositories";
 import { useAtomValue } from "@effect/atom-react";
 import { T, Var } from "gt-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useRightPanelStore } from "~/rightPanelStore";

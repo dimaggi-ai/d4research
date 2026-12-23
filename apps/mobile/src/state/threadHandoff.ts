@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@d4research/client-runtime/link-request";
 import { createThreadHandoffEnvironmentAtoms } from "@d4research/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentServerConfigsAtom } from "./server";

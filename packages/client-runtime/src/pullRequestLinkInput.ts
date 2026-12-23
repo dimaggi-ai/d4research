@@ -1,4 +1,4 @@
-import type { RepositoryIdentity } from "@d4research/contracts";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
 import { canonicalizeGitCafePullRequestUrl } from "@d4research/source-control-definitions/registry";
 
 import { sourceControlClients, type ChangeRequestTerminology } from "./sourceControlClients.ts";

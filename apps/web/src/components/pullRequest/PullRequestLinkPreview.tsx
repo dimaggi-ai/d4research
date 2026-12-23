@@ -2,7 +2,8 @@ import type { PreviewCard as PreviewCardPrimitive } from "@base-ui/react/preview
 import { isAtomCommandInterrupted } from "@d4research/client-runtime/state/runtime";
 import { T, useMessages, Var } from "gt-react";
 import { parsePullRequestAnchor, pullRequestLinkCommit } from "@d4research/shared/pullRequestAnchor";
-import type { EnvironmentId, PullRequestRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestRef } from "@d4research/contracts/pullRequest";
 import {
   cloneElement,
   useRef,

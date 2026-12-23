@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 
+import { trimAsciiWhitespace } from "@d4research/contracts/baseSchemas";
 import {
   GitManagerError,
   GitCommandError,
@@ -15,7 +16,6 @@ import {
   type VcsListRefsInput,
   type VcsListRefsResult,
   type GitManagerServiceError,
-  type VcsError,
   type GitPreparePullRequestThreadInput,
   type GitPreparePullRequestThreadResult,
   type GitPullRequestRefInput,
@@ -27,9 +27,9 @@ import {
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
   type VcsStatusResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/git";
+import type { VcsError } from "@d4research/contracts/vcs";
 
-import { trimAsciiWhitespace } from "@d4research/contracts";
 import * as GitManager from "./GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";

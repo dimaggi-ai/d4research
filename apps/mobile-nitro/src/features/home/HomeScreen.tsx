@@ -72,12 +72,9 @@ import {
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
 } from "@d4research/client-runtime/thread-row-layout";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ProjectId,
-  THREAD_JUMP_KEYBINDING_COMMANDS,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@d4research/contracts/keybindings";
 import { foldSearchQuery, rankMessageMatches } from "@d4research/shared/paletteSearch";
 import { msg } from "gt-i18n";
 import {

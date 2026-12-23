@@ -6,8 +6,11 @@ import {
   reconcileThreadPullRequestSnapshots,
 } from "@d4research/client-runtime/state/pull-requests";
 import { threadPullRequestKeyOf } from "@d4research/client-runtime/thread-pull-requests";
-import type { EnvironmentId, PullRequestSummary, ThreadPullRequestLink } from "@d4research/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestSummary } from "@d4research/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useCallback } from "react";
 
 import { appAtomRegistry } from "./registry.ts";

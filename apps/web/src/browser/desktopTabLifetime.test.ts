@@ -1,5 +1,6 @@
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, ThreadId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { closeDevTools, closeTab, createTab, stopBrowserRecording } = vi.hoisted(() => ({

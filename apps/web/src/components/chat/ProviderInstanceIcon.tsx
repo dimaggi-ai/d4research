@@ -8,7 +8,7 @@ import {
   providerInstanceTabMetrics,
 } from "@d4research/client-runtime/state/provider-instance-display";
 
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import {
   AnthropicIcon,
   AntigravityIcon,

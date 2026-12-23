@@ -1,12 +1,12 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   PullRequestInvolvement,
   PullRequestListFilters,
   PullRequestListState,
   resolvePullRequestAuthorFilter,
-  type EnvironmentId,
   type PullRequestListEntry,
   type PullRequestListResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 import * as Schema from "effect/Schema";
 

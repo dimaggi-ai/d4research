@@ -1,8 +1,6 @@
-import {
-  AuthPreviewOperateScope,
-  type BrowserLinkTarget,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { AuthPreviewOperateScope } from "@d4research/contracts/auth";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { BrowserLinkTarget } from "@d4research/contracts/settings";
 
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
 import { readEnvironmentScope } from "~/state/session";

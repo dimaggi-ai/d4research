@@ -6,14 +6,11 @@ import { useLoadBalancedEnvironment } from "../../hooks/useLoadBalancedEnvironme
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useScratchProject } from "../../hooks/useScratchProject";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import {
-  type EnvironmentId,
-  type ProviderDriverKind,
-  ProviderInstanceId,
-  resolveReportedProviderEnabled,
-  type ScopedProjectRef,
-  type ThreadContextRecord,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@d4research/contracts/composerContext";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import { type ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { resolveReportedProviderEnabled } from "@d4research/contracts/settings";
 import {
   scopedThreadKey,
   scopeProjectRef,

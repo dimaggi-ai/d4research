@@ -13,16 +13,16 @@ import {
 } from "@d4research/client-runtime/provider-instance-ids";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import type { ProviderClientDefinition } from "@d4research/provider-core/client";
+import type { AcpRegistrySearchAgent } from "@d4research/contracts/acpRegistry";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@d4research/contracts/managedPolicy";
 import {
-  type AcpRegistrySearchAgent,
-  AuthProvidersManageScope,
   ProviderInstanceId,
   ProviderDriverKind,
-  type EnvironmentId,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
-  isManagedDriverAllowed,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
 
 import {
   useEnvironmentSettings,
@@ -31,7 +31,8 @@ import {
 
 import { cn } from "../../lib/utils";
 import { normalizeProviderAccentColor } from "../../providerInstances";
-import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
+import { managedInstanceLocks } from "@d4research/client-runtime/provider-instance-settings";
+import { useManagedPolicy } from "../../state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -44,7 +45,8 @@ import { providerClients } from "./providerDriverMeta";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./settingsLayout";
-import { ProviderSettingsForm, deriveProviderSettingsFields } from "./ProviderSettingsForm";
+import { deriveProviderSettingsFields } from "@d4research/client-runtime/provider-settings-form";
+import { ProviderSettingsForm } from "./ProviderSettingsForm";
 import { WizardPanel, WizardPopup, WizardHeader, WizardFooter } from "../ui/wizard";
 import {
   ADD_PROVIDER_WIZARD_STEPS,

@@ -1,14 +1,13 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
-  type EnvironmentTheme,
-  type ServerConfig,
-  type ServerConfigStreamEvent,
-  type ServerLifecycleLegacyThreadMigrationPayload,
-  type ServerLifecycleWelcomePayload,
-  type ServerProvider,
-  type ServerSettings,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  EnvironmentTheme,
+  ServerConfig,
+  ServerConfigStreamEvent,
+  ServerLifecycleLegacyThreadMigrationPayload,
+  ServerLifecycleWelcomePayload,
+  ServerProvider,
+} from "@d4research/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@d4research/contracts/settings";
 import {
   AVAILABLE_CONNECTION_STATE,
   presentConnectionState,
@@ -19,7 +18,8 @@ import { createOutdatedServerUpdateCommand } from "@d4research/client-runtime/st
 import { createEnvironmentServerConfigsAtom } from "@d4research/client-runtime/state/shell";
 import { mergeWithDefaultKeybindings } from "@d4research/shared/keybindings";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { isConnectedWithConfig } from "../components/settings/scopedSettings";
 import { environmentCatalog } from "../connection/catalog";

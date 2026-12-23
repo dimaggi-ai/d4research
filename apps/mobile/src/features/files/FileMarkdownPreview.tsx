@@ -1,5 +1,5 @@
 import { settlePromise } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { resolveMobileMarkdownMediaSource } from "../../lib/markdownMediaSource";
 import { getBrowseDirectoryPath } from "@d4research/client-runtime/state/projects";
 import { maskMarkdownFrontmatter } from "@d4research/shared/markdownFrontmatter";

@@ -1,5 +1,5 @@
 import { deadlineAfter } from "@d4research/client-runtime/clock";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useState } from "react";
 
 import { useDeadlinePassed } from "./useDeadline";

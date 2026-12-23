@@ -1,4 +1,5 @@
-import { EnvironmentThemeFile, ServerSettingsError } from "@d4research/contracts";
+import { EnvironmentThemeFile } from "@d4research/contracts/server";
+import { ServerSettingsError } from "@d4research/contracts/settings";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

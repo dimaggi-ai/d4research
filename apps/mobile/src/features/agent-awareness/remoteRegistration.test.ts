@@ -10,10 +10,10 @@ import * as Deferred from "effect/Deferred";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { ManagedRelay } from "@d4research/client-runtime/relay";
 
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { RelayAgentActivityAggregateState } from "@d4research/contracts/relay";
 import { verifyDpopProof } from "@d4research/shared/dpop";
 import * as Dpop from "../cloud/dpop";

@@ -1,9 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  settingsSecretLiteral,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProviderModel } from "@d4research/contracts/server";
+import { settingsSecretLiteral } from "@d4research/contracts/settingsSecretValue";
 import { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";

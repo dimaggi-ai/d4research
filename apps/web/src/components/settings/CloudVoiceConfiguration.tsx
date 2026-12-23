@@ -15,22 +15,27 @@ import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
+} from "@d4research/contracts/auth";
+import type { SecretProviderId } from "@d4research/contracts/secretReference";
+import type { VoiceTranscriptionDestination } from "@d4research/contracts/settings";
+import {
+  isSecretReference,
+  type SettingsSecretValue,
+} from "@d4research/contracts/settingsSecretValue";
+import {
   CloudSpeechApiKey,
   DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   CLOUD_SPEECH_LABELS,
   CLOUD_SPEECH_PROVIDER_NAMES,
-  isSecretReference,
   type CloudSpeechModel,
   type CloudSpeechProvider,
-  type SecretProviderId,
-  type SettingsSecretValue,
-  type VoiceTranscriptionDestination,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { HttpClient } from "effect/http";
-import { Atom, AsyncResult } from "effect/reactivity";
+import type * as HttpClient from "effect/http/HttpClient";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useId, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {

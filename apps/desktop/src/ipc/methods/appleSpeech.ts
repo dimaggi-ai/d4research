@@ -1,7 +1,7 @@
 import {
   DesktopAppleSpeechResultSchema,
   DesktopAppleSpeechTranscribeInputSchema,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

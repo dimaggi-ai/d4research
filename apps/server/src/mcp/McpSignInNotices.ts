@@ -1,4 +1,4 @@
-import { CommandId, type ThreadId } from "@d4research/contracts";
+import { CommandId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

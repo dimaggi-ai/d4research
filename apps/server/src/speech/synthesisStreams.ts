@@ -1,13 +1,13 @@
 import {
   SPEECH_SYNTHESIS_AUDIO_PATH,
   SpeechSynthesisError,
-  type ServerSettingsError,
   type SpeechSynthesisLevel,
   type SpeechSynthesisProvider,
   type SpeechSynthesisRequest,
   type SpeechSynthesisTimings,
   type SpeechSynthesisWord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
+import type { ServerSettingsError } from "@d4research/contracts/settings";
 import type * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -21,7 +21,9 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as CloudSpeech from "./CloudSpeech.ts";
 import * as LocalSpeechSynthesis from "./LocalSpeechSynthesis.ts";

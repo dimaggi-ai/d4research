@@ -1,8 +1,6 @@
-import type {
-  ModelSelection,
-  OrchestrationV2ThreadShell,
-  ServerProvider,
-} from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { scrubModelId } from "@d4research/shared/telemetryScrub";
 
 import { BUNDLED_MODEL_MANIFEST } from "../provider/ModelManifest.ts";

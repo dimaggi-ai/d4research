@@ -1,7 +1,9 @@
 import { pullRequestReferenceHostTarget } from "@d4research/client-runtime/change-request-links";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
-import { EnvironmentId, ProjectId, type ScopedThreadRef } from "@d4research/contracts";
-import { AsyncResult, type AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   readPullRequestDetailSnapshot,

@@ -1,13 +1,12 @@
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import {
   isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveReportedProviderEnabled,
   type ManagedPolicySummary,
-  type ModelSelection,
-  type ProjectId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@d4research/contracts";
+} from "@d4research/contracts/managedPolicy";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { isProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { resolveReportedProviderEnabled, type ServerSettings } from "@d4research/contracts/settings";
 import { normalizeSelectionOptions } from "@d4research/shared/model";
 import {
   resolveProjectSettings,

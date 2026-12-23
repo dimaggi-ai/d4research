@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
-import { OrchestrationWorkflowFileError } from "@d4research/contracts";
+import { OrchestrationWorkflowFileError } from "@d4research/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { routineSpan } from "@d4research/shared/observability";

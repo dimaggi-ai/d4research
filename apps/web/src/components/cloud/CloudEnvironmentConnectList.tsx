@@ -17,11 +17,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  resolveEnvironmentMachineKind,
-  type ServerConfig,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@d4research/contracts/server";
 import type {
   RelayClientEnvironmentRecord,
   RelayEnvironmentStatusResponse,

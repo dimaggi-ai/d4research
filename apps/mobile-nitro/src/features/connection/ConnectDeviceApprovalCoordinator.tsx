@@ -8,9 +8,9 @@ import {
   AuthAccessWriteScope,
   type AuthConnectDevice,
   type AuthPairingLink,
-  type EnvironmentId,
-} from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
 import { Fragment, useEffect, useRef } from "react";
 

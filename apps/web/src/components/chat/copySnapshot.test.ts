@@ -1,4 +1,5 @@
-import { ComposerContextId, EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ComposerContextId } from "@d4research/contracts/composerContext";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextClipboardHtml,

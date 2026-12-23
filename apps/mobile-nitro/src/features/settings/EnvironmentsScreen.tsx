@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { hasRelayRoute } from "@d4research/client-runtime/connection";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { Fragment, useState } from "react";
 import { useNavigation } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";

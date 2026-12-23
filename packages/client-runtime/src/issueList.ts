@@ -1,5 +1,5 @@
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueListCursors,
   IssueListEntry,
   IssueListProjectError,
@@ -7,9 +7,8 @@ import type {
   IssueListSort,
   IssueScopeRef,
   IssueTrackerSummary,
-  ProjectId,
-  SourceControlProviderKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
+import type { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 
 import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import { pullRequestFilterProjects } from "./pullRequestProjectFilter.ts";

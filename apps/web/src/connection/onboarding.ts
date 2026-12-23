@@ -3,7 +3,8 @@ import {
   createAtomCommandScheduler,
   createRuntimeCommand,
 } from "@d4research/client-runtime/state/runtime";
-import type { DesktopSshEnvironmentTarget, EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { DesktopSshEnvironmentTarget } from "@d4research/contracts/ipc";
 import * as Effect from "effect/Effect";
 
 import { connectionAtomRuntime } from "./runtime";

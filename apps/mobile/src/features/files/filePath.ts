@@ -1,4 +1,4 @@
-import type { FilesystemEntryMetadata } from "@d4research/contracts";
+import type { FilesystemEntryMetadata } from "@d4research/contracts/filesystem";
 import { filePreviewDelimiter } from "@d4research/shared/delimitedPreview";
 import {
   joinPath,

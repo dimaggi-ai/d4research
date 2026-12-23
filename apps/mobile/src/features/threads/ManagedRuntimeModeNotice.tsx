@@ -2,8 +2,8 @@ import { managedRuntimeModeDenial } from "@d4research/client-runtime/contract-la
 import {
   clampManagedRuntimeMode,
   type ManagedPolicySummary,
-  type RuntimeMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/managedPolicy";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 

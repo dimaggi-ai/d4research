@@ -1,12 +1,11 @@
-import {
-  CommandId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  type PullRequestSummary,
-  type ThreadId,
-  type ThreadLinkedPullRequest,
-} from "@d4research/contracts";
+import { CommandId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@d4research/contracts/pullRequest";
+import type { ThreadLinkedPullRequest } from "@d4research/contracts/threadPullRequest";
 import { makeDrainableWorker } from "@d4research/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

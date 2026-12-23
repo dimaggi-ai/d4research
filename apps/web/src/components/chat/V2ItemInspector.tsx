@@ -1,12 +1,12 @@
 import { T, Var, useGT, useMessages } from "gt-react";
 import { providerErrorPresentation } from "@d4research/client-runtime/work-log/presentation";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type {
-  EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import {
   fileReadExcerpt,
   fileSearchFailureText,

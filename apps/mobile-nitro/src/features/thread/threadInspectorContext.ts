@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { createContext, useContext } from "react";
 
 export type ThreadInspectorPreviewTarget =

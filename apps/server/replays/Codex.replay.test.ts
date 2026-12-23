@@ -4,7 +4,7 @@ import * as Tracer from "effect/Tracer";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 
-import type { ProviderReplayTranscript } from "@d4research/contracts";
+import type { ProviderReplayTranscript } from "@d4research/contracts/orchestrationV2";
 import { materializeReplayTranscriptWorkspace } from "@d4research/provider-testing/replayTranscript";
 import { CodexOrchestratorReplayHarness } from "../src/orchestration-v2/Adapters/CodexAdapter.testkit.ts";
 import {

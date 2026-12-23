@@ -1,13 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type AttachmentCreateUploadUrlInput,
-  type AttachmentCreateUploadUrlResult,
-  type AttachmentDeleteInput,
-} from "@d4research/contracts";
+import type {
+  AttachmentCreateUploadUrlInput,
+  AttachmentCreateUploadUrlResult,
+  AttachmentDeleteInput,
+} from "@d4research/contracts/assets";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { AtomCommand } from "./runtime.ts";
 import { previewFileMimeType, runAttachmentUploadCycle } from "./attachments.ts";

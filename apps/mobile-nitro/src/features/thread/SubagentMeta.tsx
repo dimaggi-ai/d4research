@@ -9,18 +9,17 @@ import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/sh
 import { resolveSubagentMetadata } from "@d4research/client-runtime/state/subagent-display";
 import { isActiveSubagentStatus } from "@d4research/client-runtime/state/subagentRuntime";
 import { formatSubagentEffort } from "@d4research/client-runtime/state/thread-execution";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
 import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
   OrchestrationV2Subagent,
   OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  ServerConfig,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type ComponentProps, useMemo } from "react";
 import { Text, View } from "nitro-ui-renderer";

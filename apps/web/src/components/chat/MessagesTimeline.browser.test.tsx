@@ -5,21 +5,19 @@ import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
-  ComposerContextId,
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   TurnItemId,
   ScheduledTaskId,
   ThreadId,
-  type OrchestrationV2Subagent,
-  type ResponseContextRecord,
-  DEFAULT_CLIENT_SETTINGS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ComposerContextId, type ResponseContextRecord } from "@d4research/contracts/composerContext";
+import type { OrchestrationV2Subagent } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import { type LegendListRef } from "@legendapp/list/react";
 import {
   createRef,
@@ -31,7 +29,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import * as DateTime from "effect/DateTime";
-import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import "~/index.css";

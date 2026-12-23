@@ -9,25 +9,24 @@ import {
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
 } from "@d4research/client-runtime/state/thread-outbox";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
   CommandId,
   EnvironmentId,
   MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
   ProjectId,
-  ProviderInteractionMode,
-  RuntimeMode,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

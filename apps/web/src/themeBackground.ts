@@ -1,6 +1,6 @@
 import { resolveAssetUrl } from "@d4research/client-runtime/state/assets";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";

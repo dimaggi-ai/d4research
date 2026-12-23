@@ -3,7 +3,7 @@ import {
   chunkTerminalWrite,
   terminalWritePhase,
   type TerminalWriteInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/terminal";
 
 // v0.1.12 ignores plainWrite, so it holds no paste. Its RPC decoder rejects empty
 // data with this exact string defect before the terminal handler runs.

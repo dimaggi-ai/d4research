@@ -5,22 +5,21 @@ import {
   type SpeechSynthesisRequest,
   type SpeechSynthesisCatalog,
   type SpeechSynthesisWord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
+import type { SecretReference } from "@d4research/contracts/secretReference";
+import type { ServerSettingsError } from "@d4research/contracts/settings";
+import { SettingsSecretValue, isSecretReference } from "@d4research/contracts/settingsSecretValue";
 import {
   CloudSpeechApiKey,
   CloudSpeechError,
   CloudSpeechModel,
   CloudSpeechModelId,
-  SettingsSecretValue,
-  isSecretReference,
-  type SecretReference,
-  type ServerSettingsError,
+  EnvironmentSpeechTranscriptionResult,
   type CloudSpeechKeys,
   type CloudSpeechProvider,
-  EnvironmentSpeechTranscriptionResult,
   type SpeechAudioEncoding,
   type SpeechTranscriptionOptions,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import * as SecretResolver from "@d4research/secret-provider-core/server/SecretResolver";
 import { splitReadAloudSpans } from "@d4research/shared/read-aloud";
 import {
@@ -36,7 +35,10 @@ import * as Stream from "effect/Stream";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { isEncodableFormat, MAX_SYNTHESIS_BYTES, streamingMp3Encoder } from "./synthesisAudio.ts";
 import * as ServerSettings from "../serverSettings.ts";

@@ -5,7 +5,7 @@ import {
   groupIconNames,
   groupIconSvg,
 } from "@d4research/client-runtime/thread-group-editor";
-import { ProjectIconColor, type ProjectIconOverride } from "@d4research/contracts";
+import { ProjectIconColor, type ProjectIconOverride } from "@d4research/contracts/project";
 import { PROJECT_ICON_COLORS } from "@d4research/shared/mobileTheme";
 import { msg } from "gt-i18n";
 import { useNavigation, useRoute } from "nitro-ui-navigation";

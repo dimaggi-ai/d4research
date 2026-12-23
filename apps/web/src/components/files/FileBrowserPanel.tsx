@@ -7,7 +7,9 @@ import type {
   ContextMenuItem as TreeContextMenuItem,
   ContextMenuOpenContext as TreeContextMenuOpenContext,
 } from "@pierre/trees";
-import type { ContextMenuSource, EnvironmentId, ProjectEntry } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { FileTree, useFileTree, useFileTreeSearch, useFileTreeSelector } from "@pierre/trees/react";
 import { settlePromise } from "@d4research/client-runtime/state/runtime";
 import { serializeComposerFileLink } from "@d4research/shared/composerTrigger";

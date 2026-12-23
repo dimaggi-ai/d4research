@@ -1,12 +1,10 @@
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { remapComposerContextAttachments } from "@d4research/shared/composerContextReferences";
 import { appendUserInputAttachmentPaths } from "../provider/userInputAttachments.ts";
-import {
-  AuthProvidersManageScope,
-  type ChatAttachment,
-  type CommandId,
-  type OrchestrationV2Command,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { CommandId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { OrchestrationV2Command } from "@d4research/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
@@ -157,7 +155,8 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     yield* AttachmentClaims.validateAttachmentLimits(Object.values(incomingByQuestionId).flat());
     const claimedPaths: string[] = [];
     const prepared = yield* Effect.gen(function* () {
-      const attachmentsByQuestionId: import("@d4research/contracts").UserInputAttachments = {};
+      const attachmentsByQuestionId: import("@d4research/contracts/providerPolicy").UserInputAttachments =
+        {};
       for (const [questionId, attachments] of Object.entries(incomingByQuestionId)) {
         const claimed = yield* AttachmentClaims.claimPendingAttachments({
           threadId: command.threadId,

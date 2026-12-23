@@ -1,12 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { isProviderCheckoutInvestigationCapable } from "@d4research/contracts/server";
 import {
-  isProviderCheckoutInvestigationCapable,
-  type ProviderInstanceId,
   type ServerSettings,
   type SourceControlWritingStyleMode,
-} from "@d4research/contracts";
-import { DEFAULT_UNIFIED_SETTINGS } from "@d4research/contracts/settings";
+  DEFAULT_UNIFIED_SETTINGS,
+} from "@d4research/contracts/settings";
 import { createModelSelection, pickModelSelection } from "@d4research/shared/model";
 import {
   resolveReviewGuideModelSelection,

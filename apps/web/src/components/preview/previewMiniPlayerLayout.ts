@@ -1,4 +1,5 @@
-import type { DevicePlatform, PreviewViewportSetting } from "@d4research/contracts";
+import type { DevicePlatform } from "@d4research/contracts/device";
+import type { PreviewViewportSetting } from "@d4research/contracts/preview";
 
 import type { BrowserSurfaceContentPresentation } from "~/browser/browserSurfaceStore";
 import {

@@ -9,14 +9,11 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import {
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
-  PROJECT_TRACKED_FOLDERS_MAX,
-  type ProjectTrackedFolder,
-  type WorkspaceFolderState,
-} from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AuthFilesystemReadScope, AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import { PROJECT_TRACKED_FOLDERS_MAX, type ProjectTrackedFolder } from "@d4research/contracts/project";
+import type { WorkspaceFolderState } from "@d4research/contracts/workspaceFolders";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
 import { Text } from "nitro-ui-renderer";

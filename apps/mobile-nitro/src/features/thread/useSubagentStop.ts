@@ -4,14 +4,13 @@ import {
   resolveOverviewSubagentStopTarget,
   type OverviewSubagentStopTarget,
 } from "@d4research/client-runtime/state/thread-subagents";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";

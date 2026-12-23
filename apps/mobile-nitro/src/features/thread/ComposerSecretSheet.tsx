@@ -15,15 +15,12 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { hasFeatureFlag } from "@d4research/client-runtime/state/server";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type SecretProviderId,
-  type ServerSettings,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { SecretProviderId } from "@d4research/contracts/secretReference";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { type SecureTextFieldView, T3UIKit } from "app-t3uikit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { renderRoot, Text, TextInput, View, ViewController } from "nitro-ui-renderer";

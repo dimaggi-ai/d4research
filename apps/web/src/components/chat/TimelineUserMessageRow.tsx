@@ -8,13 +8,13 @@ import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
-  type EnvironmentMachineKind,
-  isThreadMoveMessage,
   type MessageId,
-  type OrchestrationV2LinkedSender,
   type ScheduledTaskId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import type { OrchestrationV2LinkedSender } from "@d4research/contracts/orchestrationV2";
+import { isThreadMoveMessage } from "@d4research/contracts/orchestratorMcp";
 import { messageSenderReference, threadReferenceRef } from "@d4research/client-runtime/thread-origin";
 import {
   resolveUserMessageDelivery,

@@ -29,17 +29,16 @@ import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
-  TerminalProcessChangedError,
-  type TerminalWriteInput,
-  type ContextMenuItem,
-  type ProviderInstanceId,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ContextMenuItem } from "@d4research/contracts/ipc";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { TerminalProcessChangedError, type TerminalWriteInput } from "@d4research/contracts/terminal";
 import { getTerminalLabel } from "@d4research/shared/terminalLabelsCopy";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,

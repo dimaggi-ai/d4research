@@ -7,12 +7,10 @@ import { formatFilePathForClipboard } from "@d4research/client-runtime/media-act
 import { resolveWorkspaceFilePath } from "@d4research/shared/path";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
-import {
-  type DeviceServiceState,
-  type ScopedThreadRef,
-  type PreviewSessionSnapshot,
-  type ServerSettings,
-} from "@d4research/contracts";
+import type { DeviceServiceState } from "@d4research/contracts/device";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { sideThreadComposer, sideThreadKindOf } from "@d4research/client-runtime/side-thread";
 import { readThreadShell } from "../../state/entities";

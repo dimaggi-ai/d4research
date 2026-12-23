@@ -1,9 +1,7 @@
-import {
-  ProjectId,
-  type PullRequestRef,
-  type RepositoryIdentity,
-  type ThreadPullRequestKey,
-} from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
+import type { PullRequestRef } from "@d4research/contracts/pullRequest";
+import type { ThreadPullRequestKey } from "@d4research/contracts/threadPullRequest";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { normalizeThreadPullRequestKey } from "../sourceControl/threadPullRequests.ts";
 

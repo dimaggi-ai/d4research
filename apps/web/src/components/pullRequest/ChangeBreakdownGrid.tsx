@@ -1,5 +1,5 @@
 import { formatDiffCount } from "@d4research/client-runtime/diff-count";
-import type { PullRequestChangeBreakdown } from "@d4research/contracts";
+import type { PullRequestChangeBreakdown } from "@d4research/contracts/pullRequest";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 
 const KIND_LABELS = {

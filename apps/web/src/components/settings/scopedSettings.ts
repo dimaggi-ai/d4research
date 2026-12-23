@@ -1,20 +1,19 @@
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
   ClientSettingsSchema,
-  type ClientSettingsPatch,
-  type EnvironmentId,
   globalIdleCompaction,
   idleCompactionPatch,
   isNullableProjectSettingsOverride,
   readsIdleCompactionModes,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type ProjectId,
+  ServerSettings,
+  type ClientSettingsPatch,
   type ProjectScopedServerSettingKey,
   type ProjectSettingsOverrides,
-  ServerSettings,
-  type T3ProjectFile,
   type ServerSettingsPatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
+import type { T3ProjectFile } from "@d4research/contracts/t3ProjectFile";
 import type { EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 import { isSettingsConfigPending } from "@d4research/client-runtime/state/shared-settings";
 import { resolveServerBackgroundActivitySettings } from "@d4research/shared/backgroundActivitySettings";
@@ -27,7 +26,7 @@ import {
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import * as Equal from "effect/Equal";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, mSource, getMessages, msg } from "gt-react";
 
 import { resolveVersionMismatch } from "../../versionSkew";

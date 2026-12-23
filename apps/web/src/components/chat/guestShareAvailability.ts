@@ -1,6 +1,6 @@
 import { managedCapabilityDenial } from "@d4research/client-runtime/contract-labels";
-import type { EnvironmentId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentPresentations } from "~/state/presentation";
 import { serverEnvironment } from "~/state/server";

@@ -12,7 +12,8 @@ import {
   type PreviewStreamInput,
   type PreviewStreamSelectMenu,
 } from "@d4research/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PreviewStreamHostSetup } from "@d4research/contracts/preview";
 import {
   useEffectEvent,
   useImperativeHandle,

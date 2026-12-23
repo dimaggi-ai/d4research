@@ -1,18 +1,21 @@
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import { VcsListRefsInput, VcsListRefsResult } from "@d4research/contracts/git";
 import {
-  WorktreeMcpFailure,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  VcsListRefsInput,
-  VcsListRefsResult,
+} from "@d4research/contracts/orchestratorMcp";
+import {
+  WorktreeMcpFailure,
   WorktreeMcpHandoffInput,
   WorktreeMcpHandoffResult,
   WorktreeMcpStatusResult,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/worktreeMcp";
 import * as Schema from "effect/Schema";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as WorktreeMcpService from "../../WorktreeMcpService.ts";

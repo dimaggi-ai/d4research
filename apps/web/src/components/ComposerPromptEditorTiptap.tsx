@@ -44,9 +44,9 @@ import {
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   type AssistantCitation,
-  type ComposerContextClipboardFragment,
-  type ServerProviderSkill,
-} from "@d4research/contracts";
+} from "@d4research/contracts/assistantCitations";
+import type { ComposerContextClipboardFragment } from "@d4research/contracts/composerContextClipboard";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

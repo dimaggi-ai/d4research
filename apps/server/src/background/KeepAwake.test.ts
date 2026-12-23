@@ -2,12 +2,12 @@ import {
   EventId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   RunAttemptId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";

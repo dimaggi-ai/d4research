@@ -1,14 +1,15 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
-  EnvironmentId,
   IssueTrackerKind,
-  ProjectId,
   type IssueDetail,
   type IssueListInput,
   type IssueListResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import type { WorkspaceEnvironment } from "@d4research/client-runtime/state/workspace";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import { Profiler } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

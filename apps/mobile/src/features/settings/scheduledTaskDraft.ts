@@ -1,15 +1,15 @@
-import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@d4research/contracts";
-import type {
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ScheduledTask,
-  ScheduledTaskThreadMode,
-  ScheduledTaskSendMode,
-  ScheduledTaskUpsertSchedule,
-  ScheduledTaskWebhookSignature,
-  ThreadId,
-} from "@d4research/contracts";
+import type { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import {
+  isWebhookDedupeTemplate,
+  scheduledTaskThreadMode,
+  type ScheduledTask,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskSendMode,
+  type ScheduledTaskUpsertSchedule,
+  type ScheduledTaskWebhookSignature,
+} from "@d4research/contracts/scheduledTask";
 
 import {
   parseMaxDeliveryAge,

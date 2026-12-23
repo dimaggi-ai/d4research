@@ -1,10 +1,5 @@
-import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  isProviderDriverKind,
-  ProviderDriverKind,
-} from "@d4research/contracts";
+import { isProviderDriverKind, ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@d4research/contracts/settings";
 import { acpRegistryClient } from "@d4research/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@d4research/provider-core/client";
 import { modelShortName } from "@d4research/provider-core/modelShortName";

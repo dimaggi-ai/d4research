@@ -1,4 +1,4 @@
-import type { HtmlPreviewTheme } from "@d4research/contracts";
+import type { HtmlPreviewTheme } from "@d4research/contracts/preview";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

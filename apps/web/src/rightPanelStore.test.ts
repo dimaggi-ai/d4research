@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";

@@ -1,11 +1,11 @@
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import type {
-  ProviderInstanceId,
-  ServerSettings,
   UsageProviderKind,
   UsageReadError,
   UsageSource,
   UsageTokenTotals,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 import type * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 

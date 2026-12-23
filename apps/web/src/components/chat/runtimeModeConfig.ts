@@ -2,11 +2,9 @@ import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,
 } from "@d4research/client-runtime/contract-labels";
-import type {
-  ManagedPolicySummary,
-  ProviderRuntimeModeLimit,
-  RuntimeMode,
-} from "@d4research/contracts";
+import type { ManagedPolicySummary } from "@d4research/contracts/managedPolicy";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@d4research/contracts/server";
 import { mSource, msg, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import {

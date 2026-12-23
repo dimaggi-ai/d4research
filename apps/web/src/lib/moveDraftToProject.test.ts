@@ -9,7 +9,8 @@ import {
   selectProjectGroupingSettings,
 } from "@d4research/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { createModelSelection } from "@d4research/shared/model";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 

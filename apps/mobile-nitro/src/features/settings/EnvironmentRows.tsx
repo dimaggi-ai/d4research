@@ -13,11 +13,9 @@ import {
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { Discovery, relayOfflineReasonMessage } from "@d4research/client-runtime/relay";
 import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import * as Option from "effect/Option";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";

@@ -7,14 +7,14 @@ import {
   resolveReviewCommentSectionTitle,
 } from "@d4research/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import type {
-  ChatAttachment,
   ComposerContextId,
   EnvironmentContextRecord,
-  EnvironmentId,
-  PreviewAnnotationPayload,
   ThreadContextRecord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
 import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@d4research/shared/video";

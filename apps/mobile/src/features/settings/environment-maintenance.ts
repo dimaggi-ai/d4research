@@ -2,9 +2,9 @@ import {
   AuthEnvironmentMaintainScope,
   sessionGrantsScope,
   type AuthSessionState,
-  type ExecutionEnvironmentCapabilities,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { ExecutionEnvironmentCapabilities } from "@d4research/contracts/environment";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   CLI_RELEASES_PAGE_URL,
   cliReleaseChannelOf,

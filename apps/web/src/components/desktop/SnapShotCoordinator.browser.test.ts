@@ -1,12 +1,10 @@
 import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
-import {
-  type DesktopBridge,
-  type DesktopSnapShotEvent,
-  type DesktopSnapShotId,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-} from "@d4research/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  DesktopBridge,
+  DesktopSnapShotEvent,
+  DesktopSnapShotId,
+} from "@d4research/contracts/ipc";
 import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

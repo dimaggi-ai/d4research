@@ -4,12 +4,12 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
 import {
   IssueTrackerAccountId,
   IssueTrackerKind,
   IssueTrackerProjectBinding,
-  ProjectId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 
 import {
   PersistenceDecodeError,

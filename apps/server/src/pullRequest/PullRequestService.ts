@@ -17,12 +17,14 @@ import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
 import {
   PullRequestOperationError,
   PullRequestUnavailableError,
   resolvePullRequestAuthorFilter,
-  type OrchestrationProjectShell,
-  type ProjectId,
+  PullRequestStack,
+  PullRequestSummary,
   type PullRequestAction,
   type PullRequestActionInput,
   type PullRequestActivity,
@@ -72,17 +74,17 @@ import {
   type PullRequestSetFilesViewedInput,
   type PullRequestState,
   type PullRequestSubmitReviewInput,
-  PullRequestStack,
-  PullRequestSummary,
   type PullRequestThreadReplyInput,
   type PullRequestThreadResolutionInput,
   type PullRequestThreadCommentsInput,
   type PullRequestThreadCommentsResult,
   type PullRequestUpdateInput,
+} from "@d4research/contracts/pullRequest";
+import {
   type SourceControlProviderInfo,
   SourceControlProviderKind,
-  type ThreadPullRequestKey,
-} from "@d4research/contracts";
+} from "@d4research/contracts/sourceControl";
+import type { ThreadPullRequestKey } from "@d4research/contracts/threadPullRequest";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -539,6 +541,9 @@ function repositoryReadError(
 ): string {
   if (error?.reason === "rate-limited" && error.retryAt !== undefined) {
     return `Reads of ${repository} are paused due to a rate limit. ${SourceControlRateLimit.retryHint(error.retryAt)}`;
+  }
+  if (error?.reason === "rate-limited") {
+    return `${repository} could not be read due to a rate limit. Try again later.`;
   }
   return error?.accessHint === undefined
     ? `${repository} could not be read.`

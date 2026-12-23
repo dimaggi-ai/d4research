@@ -65,20 +65,22 @@ import {
 } from "../../session-logic";
 import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
 import {
+  type MessageId,
+  type RunAttemptId,
+  type RuntimeRequestId,
+  type ThreadId,
+  type TurnItemId,
+  RunId,
+} from "@d4research/contracts/baseSchemas";
+import {
   idleCompactionOf,
   isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
-  type MessageId,
   type OrchestrationV2IdleCompaction,
   type OrchestrationV2ThreadReference,
-  type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
-  type RunAttemptId,
-  type RuntimeRequestId,
-  RunId,
-  type ThreadId,
-  type TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import type { ThreadRunSummary } from "@d4research/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@d4research/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@d4research/contracts/settings";

@@ -1,18 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PreviewEvent } from "@d4research/contracts/preview";
+import type { ReviewDiffPreviewInput, ReviewDiffPreviewResult } from "@d4research/contracts/review";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import type { ServerConfig } from "@d4research/contracts/server";
 import {
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
-  EnvironmentId,
-  type ReviewDiffPreviewInput,
-  type ReviewDiffPreviewResult,
-  type PreviewEvent,
-  type ServerConfig,
   type TerminalAttachInput,
   type TerminalAttachStreamEvent,
   type TerminalMetadataStreamEvent,
   type TerminalSummary,
-  WS_METHODS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/terminal";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -26,7 +25,9 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import {
   AVAILABLE_CONNECTION_STATE,

@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import { closingTerminalIds, holdTerminalIdWhileClosing } from "./closingTerminals";

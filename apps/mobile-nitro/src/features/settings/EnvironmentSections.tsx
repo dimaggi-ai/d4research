@@ -25,9 +25,9 @@ import {
   AuthEnvironmentMaintainScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as Option from "effect/Option";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";

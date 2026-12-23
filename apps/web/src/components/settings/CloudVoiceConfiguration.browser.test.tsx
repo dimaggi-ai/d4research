@@ -1,9 +1,9 @@
 import { PrimaryConnectionTarget } from "@d4research/client-runtime/connection";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   DEFAULT_READ_ALOUD_SETTINGS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
-  EnvironmentId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

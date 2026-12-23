@@ -1,12 +1,9 @@
 import { useMessages, msg, plural, part } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";

@@ -1,5 +1,5 @@
 import { speechLanguageLabel } from "@d4research/client-runtime/speech-model-search";
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@d4research/contracts";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@d4research/contracts/speech";
 import { T, useLocale, Var } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";

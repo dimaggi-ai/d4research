@@ -1,12 +1,12 @@
 // Agent steps in a linked environment: the same three operations, as that environment's T3 tools.
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   OrchestratorMcpFailure,
   OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadReadResult,
   OrchestratorMcpThreadSendResult,
   OrchestratorMcpThreadWaitResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestratorMcp";
 import {
   fileBasename,
   isWindowsDrivePath,

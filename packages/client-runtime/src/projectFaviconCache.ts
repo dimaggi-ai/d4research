@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { mediaMimeType } from "@d4research/shared/mediaPreview";
 import {
   getProjectFaviconCacheKey,

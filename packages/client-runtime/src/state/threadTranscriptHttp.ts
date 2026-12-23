@@ -1,4 +1,4 @@
-import type { ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 

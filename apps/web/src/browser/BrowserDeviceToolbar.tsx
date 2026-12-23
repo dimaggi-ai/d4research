@@ -3,7 +3,7 @@ import {
   PREVIEW_VIEWPORT_MAX_DIMENSION,
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
-} from "@d4research/contracts";
+} from "@d4research/contracts/preview";
 import { PREVIEW_VIEWPORT_PRESETS, resolvePreviewViewport } from "@d4research/shared/previewViewport";
 import { Link2, Unlink2, X } from "lucide-react";
 import { useState } from "react";

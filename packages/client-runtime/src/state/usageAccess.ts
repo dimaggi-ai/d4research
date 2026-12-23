@@ -1,11 +1,10 @@
 import {
   AuthDiagnosticsReadScope,
   sessionGrantsScope,
-  type ServerConfig,
   type SessionGrantInput,
-  type UsageAccessRequest,
-  type UsageSummary,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { ServerConfig } from "@d4research/contracts/server";
+import type { UsageAccessRequest, UsageSummary } from "@d4research/contracts/usage";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { mSource, msg } from "gt-i18n";

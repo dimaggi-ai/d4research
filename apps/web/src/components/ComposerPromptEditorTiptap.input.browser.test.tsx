@@ -12,7 +12,8 @@ import {
   getOrCreateComposerDraftPayloads,
 } from "@d4research/client-runtime/composer-editor/draft-history-cache";
 
-import { EnvironmentId, MessageId, type ServerProviderSkill, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
 import { collectComposerContextReferences } from "@d4research/shared/composerContextReferences";
 import type { Editor } from "@tiptap/core";

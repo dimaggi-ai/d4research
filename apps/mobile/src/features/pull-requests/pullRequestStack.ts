@@ -3,7 +3,7 @@ import {
   pullRequestStackMergeScope,
 } from "@d4research/client-runtime/pull-request-stack";
 import type { ChangeRequestTerminology } from "@d4research/client-runtime/source-control-clients";
-import type { PullRequestStack } from "@d4research/contracts";
+import type { PullRequestStack } from "@d4research/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

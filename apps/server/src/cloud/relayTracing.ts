@@ -1,4 +1,5 @@
-import type { ManagedPolicySummary, TelemetryTier } from "@d4research/contracts";
+import type { ManagedPolicySummary } from "@d4research/contracts/managedPolicy";
+import type { TelemetryTier } from "@d4research/contracts/settings";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import {
   nodeProcessRuntimeAttributes,

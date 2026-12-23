@@ -2,13 +2,10 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
 import type { DraftId } from "~/composerDraftStore";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import {
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ResolvedKeybindingsConfig,
-  type ScopedProjectRef,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedProjectRef } from "@d4research/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@d4research/client-runtime/environment";
 import { isScratchProject } from "@d4research/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";

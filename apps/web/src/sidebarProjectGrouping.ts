@@ -1,8 +1,6 @@
-import type {
-  EnvironmentId,
-  ScopedProjectRef,
-  SidebarProjectGroupingMode,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import type { SidebarProjectGroupingMode } from "@d4research/contracts/settings";
 import {
   buildProjectGroups,
   derivePhysicalProjectKey,

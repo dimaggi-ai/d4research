@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS } from "@d4research/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@d4research/contracts/orchestrationV2";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";

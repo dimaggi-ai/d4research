@@ -1,4 +1,5 @@
-import { managedCapabilityDenial, type ServerConfig } from "@d4research/contracts";
+import { managedCapabilityDenial } from "@d4research/contracts/managedPolicy";
+import type { ServerConfig } from "@d4research/contracts/server";
 
 /**
  * Whether an environment offers "Share with guest": the user may create links there, and its

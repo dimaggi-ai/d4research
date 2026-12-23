@@ -1,8 +1,8 @@
+import type { ServerSettings } from "@d4research/contracts/settings";
 import {
   requireSettingsSecretLiteral,
-  type ServerSettings,
   type SettingsSecretUnresolvedError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settingsSecretValue";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { normalizeHost } from "@d4research/source-control-core/server/pullRequestUtils";
 import * as SourceControlHost from "@d4research/source-control-core/server/SourceControlHost";

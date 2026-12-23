@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 
 import type { DetailRoutes } from "../../routes.ts";

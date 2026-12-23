@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@d4research/contracts/settings";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import { describe, expect, it } from "vite-plus/test";
 

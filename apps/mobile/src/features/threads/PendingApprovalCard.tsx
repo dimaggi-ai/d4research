@@ -1,11 +1,10 @@
 import { Button } from "../../components/ui/Button";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type RuntimeRequestId,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@d4research/contracts/baseSchemas";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@d4research/contracts/providerPolicy";
 import {
   type ApprovalTextPart,
   approvalTextParts,

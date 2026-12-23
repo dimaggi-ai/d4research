@@ -13,7 +13,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { BACKGROUND_WORK_TOOLTIP } from "./threadDetailsPanelStyles";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { scopeThreadRef, scopeProjectRef } from "@d4research/client-runtime/environment";
 import { environmentThreadDetails } from "../../state/threads";
 import {
@@ -37,21 +37,18 @@ import {
   formatSubagentDisplayTitle,
   subagentCardDetail,
 } from "@d4research/client-runtime/state/subagent-display";
-import {
-  ProviderDriverKind,
-  type OrchestrationV2ModelSwitch,
-  type OrchestrationV2Notification,
-  type OrchestrationV2ThreadReference,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2RemoteTaskChild,
-  type OrchestrationV2Subagent,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ThreadId,
-  type EnvironmentId,
-  type NodeId,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import type { ThreadId, EnvironmentId, NodeId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type {
+  OrchestrationV2ModelSwitch,
+  OrchestrationV2Notification,
+  OrchestrationV2ThreadReference,
+  OrchestrationV2TurnItem,
+  OrchestrationV2RemoteTaskChild,
+  OrchestrationV2Subagent,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, type ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import type { TimestampFormat } from "@d4research/contracts/settings";
 import {
   BotIcon,

@@ -1,26 +1,27 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  type ThreadPullRequestLink,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2Run,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
   EventId,
   MessageId,
   PlanId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   NodeId,
   ProviderThreadId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2Run,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 
 import {

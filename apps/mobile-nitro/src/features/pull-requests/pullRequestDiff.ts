@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { PullRequestDetail } from "@d4research/contracts";
+import type { PullRequestDetail } from "@d4research/contracts/pullRequest";
 import { isTestChangedFile } from "@d4research/shared/changedFileKind";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useCallback, useMemo, useState } from "react";
 
 import { useLocale, useMessages } from "../../i18n/messages.ts";

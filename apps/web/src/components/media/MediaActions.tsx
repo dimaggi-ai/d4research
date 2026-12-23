@@ -11,16 +11,15 @@ import {
 import { resolveAssetUrl } from "@d4research/client-runtime/state/assets";
 import { previewFileMimeType } from "@d4research/client-runtime/state/attachments";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import type { AssetResource } from "@d4research/contracts/assets";
 import {
   AuthFilesystemReadScope,
-  type AssetResource,
-  type ContextMenuItem,
-  type EnvironmentId,
   sessionGrantsScope,
   type SessionGrantInput,
-  type ContextMenuSource,
-} from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts/ipc";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, msg } from "gt-react";
 import { useRef, useState, type ReactElement } from "react";
 

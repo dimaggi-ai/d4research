@@ -6,23 +6,29 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import { expect, vi } from "vite-plus/test";
 import {
-  AuthSessionId,
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
-  CloudSpeechError,
+} from "@d4research/contracts/auth";
+import { AuthSessionId } from "@d4research/contracts/baseSchemas";
+import {
   EnvironmentInternalError,
-  SpeechSynthesisError,
-  EMPTY_SPEECH_SYNTHESIS_CATALOG,
-  type SpeechSynthesisCatalog,
-  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  SPEECH_SYNTHESIS_MAX_TEXT,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
-  type EnvironmentSpeechModel,
   EnvironmentVoiceHttpApi,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
+import {
+  SpeechSynthesisError,
+  EMPTY_SPEECH_SYNTHESIS_CATALOG,
+  SPEECH_SYNTHESIS_MAX_TEXT,
+  type SpeechSynthesisCatalog,
+} from "@d4research/contracts/readAloud";
+import {
+  CloudSpeechError,
+  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
+  type EnvironmentSpeechModel,
+} from "@d4research/contracts/speech";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";

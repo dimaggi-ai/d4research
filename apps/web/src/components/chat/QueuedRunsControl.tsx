@@ -18,15 +18,10 @@ import {
   replaceComposerContextReferences,
 } from "@d4research/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@d4research/shared/composerInlineTokens";
-import {
-  parseGoalCommand,
-  type ChatAttachment as ContractChatAttachment,
-  type EnvironmentId,
-  type KeybindingShortcut,
-  type MessageId,
-  type RunId,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, MessageId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment as ContractChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { KeybindingShortcut } from "@d4research/contracts/keybindings";
+import { parseGoalCommand } from "@d4research/contracts/orchestrationV2";
 import { resolveUserMessagePresentation } from "@d4research/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import {

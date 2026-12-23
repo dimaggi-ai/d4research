@@ -2,12 +2,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { resolveV2ItemSupport } from "@d4research/client-runtime/state/item-support";
 import { isAtomCommandInterrupted, runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { canForkProjectedAssistantItem } from "@d4research/client-runtime/state/thread-workflows";
-import {
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
-  type RunId,
-  ThreadId,
-} from "@d4research/contracts";
+import { type RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { memo, useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

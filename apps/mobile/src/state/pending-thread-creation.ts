@@ -3,7 +3,7 @@ import type { LocalThreadMessage } from "@d4research/client-runtime/work-log/thr
 import { threadKey } from "@d4research/client-runtime/state/entities";
 import { asLaunchingThread } from "@d4research/client-runtime/state/thread-inbox";
 import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@d4research/client-runtime/state/thread-outbox";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";

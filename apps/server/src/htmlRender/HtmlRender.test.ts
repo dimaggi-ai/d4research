@@ -1,7 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- plain local servers stand in for LAN services.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { symlinksSupported } from "@d4research/shared/testing/symlinks";

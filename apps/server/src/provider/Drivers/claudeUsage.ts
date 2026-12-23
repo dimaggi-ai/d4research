@@ -1,4 +1,4 @@
-import type { ClaudeSettings } from "@d4research/contracts";
+import type { ClaudeSettings } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";

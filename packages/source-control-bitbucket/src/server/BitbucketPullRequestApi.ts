@@ -21,7 +21,7 @@ import type {
   PullRequestReviewThread,
   PullRequestReviewVerdict,
   PullRequestReviewerCandidateList,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 
 import * as BitbucketApi from "./BitbucketApi.ts";
 import { parseDiffFileRevisions } from "@d4research/source-control-core/server/diffFileRevisions";

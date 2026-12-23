@@ -1,6 +1,6 @@
 import { Button } from "../../components/ui/Button";
 import { QuestionAttachments } from "./QuestionAttachments";
-import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { ThreadUserInputQuestion } from "@d4research/client-runtime/state/thread-requests";
 import {
   markdownFieldsDirection,

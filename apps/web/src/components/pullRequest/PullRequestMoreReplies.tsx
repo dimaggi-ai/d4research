@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { T, useGT, plural, part } from "gt-react";
 
 import { useOpenLink } from "~/browser/useOpenLink";

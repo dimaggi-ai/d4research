@@ -1,5 +1,5 @@
 import { searchIconNames } from "@d4research/client-runtime/icon-search";
-import { ProjectMonogramText } from "@d4research/contracts";
+import { ProjectMonogramText } from "@d4research/contracts/project";
 import { countProjectMonogramGraphemes } from "@d4research/shared/projectMonogram";
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-react";

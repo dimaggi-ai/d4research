@@ -1,5 +1,5 @@
 import { Discovery } from "@d4research/client-runtime/relay";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 

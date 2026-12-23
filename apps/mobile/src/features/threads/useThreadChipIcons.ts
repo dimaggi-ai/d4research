@@ -4,11 +4,14 @@ import {
   buildHomeProjectScopes,
   homeProjectIconFallbacksByKey,
 } from "@d4research/client-runtime/state/home-project-scopes";
-import type { ComposerContextRecord, EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type { FaviconColorScheme } from "@d4research/shared/projectFaviconColorScheme";
 import { parseThreadLinkHref } from "@d4research/shared/threadLinks";
 import * as Equal from "effect/Equal";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { threadChipTargets, type ThreadChipTarget } from "../../lib/enrichedLinkPresentation";

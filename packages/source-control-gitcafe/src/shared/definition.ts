@@ -1,8 +1,6 @@
-import {
-  makeProviderSettingsSchema,
-  SettingsSecretValue,
-  SourceControlProviderKind,
-} from "@d4research/contracts";
+import { makeProviderSettingsSchema } from "@d4research/contracts/settings";
+import { SettingsSecretValue } from "@d4research/contracts/settingsSecretValue";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import {

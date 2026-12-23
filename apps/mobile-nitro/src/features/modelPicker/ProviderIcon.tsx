@@ -4,7 +4,7 @@ import {
   providerInstanceInitials,
   providerInstanceTabMetrics,
 } from "@d4research/client-runtime/state/provider-instance-display";
-import { resolveOfficialAcpRegistryIconUrl } from "@d4research/contracts";
+import { resolveOfficialAcpRegistryIconUrl } from "@d4research/contracts/acpRegistry";
 import { memo } from "react";
 import { Image, type ImageStyleProps, Text, View } from "nitro-ui-renderer";
 

@@ -1,7 +1,8 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { parsePullRequestAnchor } from "@d4research/shared/pullRequestAnchor";
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { type MouseEvent } from "react";

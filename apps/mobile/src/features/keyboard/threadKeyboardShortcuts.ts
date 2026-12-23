@@ -3,7 +3,7 @@ import {
   createThreadJumpHints,
   threadJumpHintLabels,
 } from "@d4research/client-runtime/thread-jump-hints";
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@d4research/contracts";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@d4research/contracts/keybindings";
 import { useSyncExternalStore } from "react";
 
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";

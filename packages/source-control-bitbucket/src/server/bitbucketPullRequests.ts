@@ -2,7 +2,7 @@ import { trimOptionalString } from "@d4research/source-control-core/server/pullR
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@d4research/contracts";
+import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
 
 export interface NormalizedBitbucketPullRequestRecord {
   readonly number: number;

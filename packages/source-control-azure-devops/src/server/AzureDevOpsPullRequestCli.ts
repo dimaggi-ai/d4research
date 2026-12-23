@@ -12,7 +12,7 @@ import type {
   PullRequestLabel,
   PullRequestListState,
   PullRequestMergeMethod,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 
 import { sortChecks } from "@d4research/source-control-core/server/pullRequestChecks";
 

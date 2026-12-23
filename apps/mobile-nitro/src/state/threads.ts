@@ -24,19 +24,20 @@ import {
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/models";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
-  type ChatAttachment,
   type EnvironmentId,
-  MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
   type ProjectId,
-  type RuntimeMode,
   type ThreadId,
-} from "@d4research/contracts";
+  MessageId,
+} from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
 import { draftModelPickMatchesThread, modelSelectionsEqual } from "@d4research/shared/model";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { createForegroundReturnTracker } from "../connection/appStateWakeups.ts";
 import { connectionAtomRuntime } from "../connection/runtime.ts";

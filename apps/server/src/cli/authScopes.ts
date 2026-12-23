@@ -1,5 +1,5 @@
-import { AuthGrantScope } from "@d4research/contracts";
-import { Flag } from "effect/cli";
+import { AuthGrantScope } from "@d4research/contracts/auth";
+import * as Flag from "effect/cli/Flag";
 
 export const authScopesFlag = (defaults: ReadonlyArray<AuthGrantScope>) =>
   Flag.Literals("scope", AuthGrantScope.literals).pipe(

@@ -2,7 +2,7 @@ import {
   workflowMemberCachedLabel,
   type RuntimeSubagent,
 } from "@d4research/client-runtime/state/subagentRuntime";
-import { isOrchestrationV2WorkActive } from "@d4research/contracts";
+import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
 import { msg, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";

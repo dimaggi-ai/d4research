@@ -1,4 +1,4 @@
-import type { DesktopPreviewPointerEvent } from "@d4research/contracts";
+import type { DesktopPreviewPointerEvent } from "@d4research/contracts/ipc";
 import { create } from "zustand";
 
 interface BrowserPointerStoreState {

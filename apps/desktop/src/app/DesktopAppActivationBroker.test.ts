@@ -1,4 +1,5 @@
-import { ProjectId, ThreadId, type DesktopAppActivationRequest } from "@d4research/contracts";
+import { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { DesktopAppActivationRequest } from "@d4research/contracts/desktopAppActivation";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DesktopAppActivationBroker } from "./DesktopAppActivationBroker.ts";

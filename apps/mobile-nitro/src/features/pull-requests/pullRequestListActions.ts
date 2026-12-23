@@ -2,8 +2,8 @@ import { resolveChangeRequestLinkTarget } from "@d4research/client-runtime/chang
 import { parsePullRequestReference } from "@d4research/client-runtime/pull-request-link-input";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { executeAtomQuery, runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, select } from "gt-i18n";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 

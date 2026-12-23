@@ -1,5 +1,6 @@
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
-import type { ContextMenuSource } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { assistantCitationsToPlainText } from "@d4research/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
@@ -14,7 +15,6 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { useShallow } from "zustand/react/shallow";
 import { terminalContextDisplayLabels } from "~/lib/terminalContext";
 import { cn } from "~/lib/utils";

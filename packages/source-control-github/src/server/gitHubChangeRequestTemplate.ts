@@ -1,4 +1,4 @@
-import type { GitCommandError } from "@d4research/contracts";
+import type { GitCommandError } from "@d4research/contracts/git";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

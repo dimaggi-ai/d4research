@@ -4,11 +4,8 @@ import {
   RelayConnectionTarget,
   type PreparedConnection,
 } from "@d4research/client-runtime/connection";
-import {
-  EnvironmentId,
-  type EnvironmentSpeechModel,
-  type EnvironmentSpeechStatus,
-} from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@d4research/contracts/speech";
 import { useState } from "react";
 import type { VoiceInputState } from "@d4research/client-runtime/voice-input";
 import { expect, it, vi } from "vite-plus/test";

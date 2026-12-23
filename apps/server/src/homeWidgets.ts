@@ -1,14 +1,13 @@
+import { HomeWidgetId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   HomeWidget,
   HomeWidgetContent,
+  HomeWidgetError,
   type HomeWidgetApplyEditsInput,
   type HomeWidgetApplyEditsResult,
   type HomeWidgetElement,
-  HomeWidgetError,
-  HomeWidgetId,
   type HomeWidgetListResult,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/homeWidget";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

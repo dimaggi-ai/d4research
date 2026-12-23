@@ -3,11 +3,9 @@ import {
   resolveSideThreadOpenTarget,
   type SideThreadOpenIntent,
 } from "@d4research/client-runtime/side-thread";
-import type {
-  OrchestrationV2ThreadShell,
-  ScopedThreadRef,
-  SideThreadOpenTarget,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
+import type { SideThreadOpenTarget } from "@d4research/contracts/settings";
 
 import type { ToolCallDiffTarget } from "../diffPanelStore";
 import type { LinkedThreadTarget } from "@d4research/client-runtime/linked-thread";

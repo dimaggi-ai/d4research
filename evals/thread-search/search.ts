@@ -6,9 +6,9 @@ import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   foldSearchQuery,
   isMessageWordMatch,

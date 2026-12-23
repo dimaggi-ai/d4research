@@ -1,4 +1,5 @@
-import { CommandId, ProviderInstanceId, ThreadId } from "@d4research/contracts";
+import { CommandId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { writeFakeCli } from "@d4research/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";

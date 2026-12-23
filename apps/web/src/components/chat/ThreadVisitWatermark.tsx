@@ -3,8 +3,8 @@ import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@d4research/client-runtime/state/entities";
 import { threadWokeAt } from "@d4research/client-runtime/state/thread-settled";
 import { createThreadVisitTracker } from "@d4research/client-runtime/state/thread-visits";
-import { type ScopedThreadRef } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadHtmlPreviewTheme } from "../../hooks/useHtmlRenderTheme";

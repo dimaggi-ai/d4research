@@ -1,9 +1,9 @@
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   isCompactionCommandMessage,
-  type ModelSelection,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@d4research/shared/model";
 import { runRanAfter } from "@d4research/shared/orchestrationV2ThreadError";
 

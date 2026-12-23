@@ -9,12 +9,10 @@ import {
   projectSubdirectory,
 } from "@d4research/client-runtime/operations/projects";
 import { resolvePastedPath } from "@d4research/shared/path";
-import {
-  type EnvironmentId,
-  type ProjectIgnoredFile,
-  type ScopedProjectRef,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import type { ProjectIgnoredFile } from "@d4research/contracts/project";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import {
   type CloneProtocol,
   cloneUrlForProtocol,

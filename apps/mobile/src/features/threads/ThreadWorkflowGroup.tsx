@@ -8,7 +8,8 @@ import {
   type SubagentWorkflowGroup,
 } from "@d4research/client-runtime/state/subagentRuntime";
 import type { ThreadSubagentOverviewRow } from "@d4research/client-runtime/state/thread-subagents";
-import { ThreadId, type EnvironmentId, type OrchestrationV2Subagent } from "@d4research/contracts";
+import { ThreadId, type EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@d4research/contracts/orchestrationV2";
 import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
 import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";

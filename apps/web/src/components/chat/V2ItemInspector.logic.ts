@@ -1,4 +1,7 @@
-import type { OrchestrationV2FileChangeDetail, OrchestrationV2TurnItem } from "@d4research/contracts";
+import type {
+  OrchestrationV2FileChangeDetail,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
 import { turnItemHasDetail } from "@d4research/client-runtime/work-log/item-detail";
 import { isHostPath, resolveWorkspaceFilePath } from "@d4research/shared/path";
 import { collectToolFilePaths } from "@d4research/shared/toolActivity";

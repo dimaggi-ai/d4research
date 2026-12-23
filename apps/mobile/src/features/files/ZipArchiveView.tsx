@@ -27,7 +27,7 @@ import {
   type ZipEntry,
   type ZipTreeRow,
 } from "@d4research/client-runtime/zip/tree";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
 import {
   decodeFilePreviewText,

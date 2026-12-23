@@ -7,7 +7,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import { environmentCatalog } from "./environments.ts";
 import { readPreferences } from "./preferences.ts";

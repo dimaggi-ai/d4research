@@ -33,7 +33,7 @@ import type {
   ProjectSearchContentsInput,
   ProjectSearchContentsResult,
   ProjectSearchEntriesResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import { PROJECT_FAVICON_EXTENSIONS, isProjectFaviconPath } from "@d4research/shared/projectFavicon";

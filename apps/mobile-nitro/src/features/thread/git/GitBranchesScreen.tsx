@@ -1,9 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveCheckoutBranch } from "@d4research/client-runtime/checkout-branch";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import { trimAsciiWhitespace, type VcsRef } from "@d4research/contracts";
+import { trimAsciiWhitespace } from "@d4research/contracts/baseSchemas";
+import type { VcsRef } from "@d4research/contracts/git";
 import { sanitizeFeatureBranchName } from "@d4research/shared/git";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useEffect, useMemo, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

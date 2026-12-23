@@ -1,4 +1,4 @@
-import type { ScopedProjectRef } from "@d4research/contracts";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@d4research/shared/usageLimits";
 

@@ -1,4 +1,5 @@
-import type { EnvironmentId, UsageLimitsReport } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@d4research/contracts/providerUsageLimits";
 import type { TimestampFormat } from "@d4research/contracts/settings";
 import { limitsNotice } from "@d4research/shared/usageLimitsCopy";
 import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";

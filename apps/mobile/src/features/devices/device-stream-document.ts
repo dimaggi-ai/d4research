@@ -1,6 +1,6 @@
 import type { DeviceHubAccess } from "@d4research/client-runtime/device/hub-access";
 import { isMarked } from "@d4research/client-runtime/errors";
-import type { DevicePlatform } from "@d4research/contracts";
+import type { DevicePlatform } from "@d4research/contracts/device";
 import type { PlatformOSType } from "react-native";
 
 export interface DeviceStreamConfiguration {

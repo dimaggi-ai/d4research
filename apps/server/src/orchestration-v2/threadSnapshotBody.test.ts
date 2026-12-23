@@ -1,19 +1,20 @@
 import { assert, it } from "@effect/vitest";
 import {
-  EnvironmentHttpApi,
   EventId,
   MessageId,
   NodeId,
-  type OrchestrationV2ThreadDetailSnapshot,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
+import type {
+  OrchestrationV2ThreadDetailSnapshot,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";

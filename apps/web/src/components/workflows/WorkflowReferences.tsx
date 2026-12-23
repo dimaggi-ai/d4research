@@ -3,7 +3,8 @@ import {
   workflowReferenceLabel,
   workflowReferencePullRequest,
 } from "@d4research/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunReference, WorkflowRunSubject } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { WorkflowRunReference, WorkflowRunSubject } from "@d4research/contracts/workflow";
 import { useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { CircleCheckIcon, CircleDotIcon, ExternalLinkIcon, LinkIcon } from "lucide-react";

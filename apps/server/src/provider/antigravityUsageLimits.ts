@@ -1,9 +1,9 @@
-import {
-  ProviderDriverKind,
-  type AntigravitySettings,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-} from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@d4research/contracts/providerUsageLimits";
+import type { AntigravitySettings } from "@d4research/contracts/settings";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { compareSemverVersions } from "@d4research/shared/semver";
 import { resolveSpawnCommand } from "@d4research/shared/shell";

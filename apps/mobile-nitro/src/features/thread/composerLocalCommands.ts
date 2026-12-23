@@ -23,21 +23,17 @@ import {
   sideChatHasStarted,
   sideChatTurnKey,
 } from "@d4research/client-runtime/unconfirmed-side-chat-fork";
-import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  CommandId,
-  MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import { CommandId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { stripAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
 import { orchestrationV2WorktreePending } from "@d4research/shared/orchestrationV2ThreadError";
 import { hasProviderUsageLimits } from "@d4research/shared/usageLimits";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useNavigation } from "nitro-ui-navigation";
 import { msg } from "gt-i18n";
 

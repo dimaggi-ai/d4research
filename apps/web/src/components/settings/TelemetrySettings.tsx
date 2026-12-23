@@ -11,7 +11,7 @@ import {
   type TelemetryChangeResult,
   type TelemetryHost,
 } from "~/lib/telemetryFleet.logic";
-import type { TelemetryTier } from "@d4research/contracts";
+import type { TelemetryTier } from "@d4research/contracts/settings";
 import { T, useGT, useMessages } from "gt-react";
 import { useState, useSyncExternalStore } from "react";
 

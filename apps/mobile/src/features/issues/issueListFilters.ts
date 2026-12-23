@@ -1,5 +1,5 @@
 import type { IssueListFilters, IssueProjectFilter } from "@d4research/client-runtime/issue-list";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 export { issueSearchQuery, unofferedIssueFilters } from "@d4research/client-runtime/issue-list";
 

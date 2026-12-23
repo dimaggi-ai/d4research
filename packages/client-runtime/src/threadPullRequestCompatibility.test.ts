@@ -1,5 +1,5 @@
-import type { ExecutionEnvironmentCapabilities } from "@d4research/contracts";
-import { ThreadId } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@d4research/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import { planThreadPullRequestMutation } from "./threadPullRequestCompatibility.ts";
 

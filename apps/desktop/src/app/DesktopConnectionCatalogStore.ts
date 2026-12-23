@@ -13,7 +13,7 @@ import {
   ConnectionCatalogDocument as RuntimeConnectionCatalogDocument,
   type ConnectionCatalogDocument as RuntimeConnectionCatalogDocumentType,
 } from "@d4research/client-runtime/platform";
-import type { PersistedSavedEnvironmentRecord } from "@d4research/contracts";
+import type { PersistedSavedEnvironmentRecord } from "@d4research/contracts/ipc";
 import { fromLenientJson } from "@d4research/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

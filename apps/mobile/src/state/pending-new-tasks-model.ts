@@ -1,5 +1,5 @@
 import type { EnvironmentShellStatus } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId, MessageId, ProjectId } from "@d4research/contracts";
+import type { EnvironmentId, MessageId, ProjectId } from "@d4research/contracts/baseSchemas";
 
 import { mSource } from "gt-react-native";
 import type { MessageResolver } from "../i18n/messages";

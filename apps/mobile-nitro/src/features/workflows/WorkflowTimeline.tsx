@@ -11,7 +11,7 @@ import {
   type WorkflowFeedRow,
   type WorkflowRunNode,
 } from "@d4research/client-runtime/workflows";
-import type { WorkflowQuestion } from "@d4research/contracts";
+import type { WorkflowQuestion } from "@d4research/contracts/workflow";
 import { themeColorWithAlpha } from "@d4research/shared/mobileTheme";
 import { msg, plural, part } from "gt-i18n";
 import type { ReactNode } from "react";

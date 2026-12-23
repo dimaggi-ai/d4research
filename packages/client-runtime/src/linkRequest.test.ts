@@ -1,4 +1,5 @@
-import { EnvironmentId, type ServerConfig, ThreadId, TurnItemId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
 import type { RelayEnvironmentStatusResponse } from "@d4research/contracts/relay";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";

@@ -9,12 +9,10 @@ import {
 import { safeErrorLogAttributes } from "@d4research/client-runtime/errors";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import type { EnvironmentThreadStructure } from "@d4research/client-runtime/state/shell";
-import {
-  CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  type ReviewBranchCommitsResult,
-  type ScopedThreadRef,
-  type RunId,
-} from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import { CHECKPOINT_DIFF_TRUNCATED_MARKER } from "@d4research/contracts/checkpointDiff";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ReviewBranchCommitsResult } from "@d4research/contracts/review";
 import {
   ArrowRightIcon,
   CheckIcon,

@@ -1,4 +1,6 @@
-import { EnvironmentId, ProviderDriverKind, type AcpRegistrySearchAgent } from "@d4research/contracts";
+import type { AcpRegistrySearchAgent } from "@d4research/contracts/acpRegistry";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 

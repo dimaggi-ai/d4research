@@ -25,14 +25,14 @@ import {
   type ThreadSubagentOverviewRow,
 } from "@d4research/client-runtime/state/thread-subagents";
 import { subagentRequest, threadFamilyRead } from "@d4research/client-runtime/state/threads";
-import {
-  AuthOrchestrationOperateScope,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  type ServerProvider,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type {
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
 import { LegendList } from "@legendapp/list/react";
 import { useNavigate } from "@tanstack/react-router";

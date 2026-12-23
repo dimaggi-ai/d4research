@@ -1,12 +1,8 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProjectScript,
-  type ProjectScriptIcon,
-  type ResolvedKeybindingsConfig,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { ProjectScript, ProjectScriptIcon } from "@d4research/contracts/project";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

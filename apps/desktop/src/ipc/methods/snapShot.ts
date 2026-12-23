@@ -6,11 +6,11 @@ import {
   DesktopSnapShotShortcutAvailability,
   DesktopSnapShotState,
   DesktopSnapShotSetupAction,
-  SnapShotShortcut,
   DesktopCaptureConfigRequest,
   DesktopCaptureConfigPreview,
   DesktopCaptureConfigApplied,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
+import { SnapShotShortcut } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

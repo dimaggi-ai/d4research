@@ -1,12 +1,9 @@
+import { CommandId, EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
-  EnvironmentId,
   OrchestrationV2ThreadShellJson,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
   type OrchestrationV2ShellSnapshot,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

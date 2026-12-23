@@ -10,28 +10,29 @@ import {
 } from "./ProviderTextDeltaCoalescer.ts";
 import {
   CheckpointId,
-  CodexSettings,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
   NodeId,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2RuntimeRequest,
-  type ProviderApprovalDecision,
-  ProviderInstanceId,
   ProviderSessionId,
-  ProviderSetupError,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
-  ServerSettingsError,
   ThreadId,
   TurnItemId,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RuntimeRequest,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
+import type { ServerProviderModel } from "@d4research/contracts/server";
+import { CodexSettings, ServerSettingsError } from "@d4research/contracts/settings";
 import { assert, describe, it } from "@effect/vitest";
 import * as CodexError from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
@@ -50,7 +51,7 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 import * as AdapterHarness from "@d4research/provider-testing/adapterHarness";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";

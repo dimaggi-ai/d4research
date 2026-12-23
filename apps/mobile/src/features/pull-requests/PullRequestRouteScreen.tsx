@@ -66,7 +66,7 @@ import {
   type PullRequestArtifactPage,
   type PullRequestArtifactSelection,
 } from "@d4research/client-runtime/state/pull-requests";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
   pullRequestReviewKey,
@@ -75,14 +75,13 @@ import {
 import { pullRequestReferenceHostTarget } from "@d4research/client-runtime/change-request-links";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { workflowRunsAboutPullRequest } from "@d4research/client-runtime/workflows";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ProjectId,
   pullRequestConversationThreads,
   type PullRequestDetail,
   type PullRequestListEntry,
   type PullRequestSummary,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { PullRequestOverviewLoading } from "./PullRequestOverviewLoading";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestStatus } from "./pullRequestStatus";

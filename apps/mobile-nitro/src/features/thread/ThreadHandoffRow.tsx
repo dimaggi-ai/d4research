@@ -11,15 +11,14 @@ import {
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
 } from "@d4research/client-runtime/state/provider-instance-display";
-import {
-  type EnvironmentId,
-  type OrchestrationV2ModelSwitch,
-  type OrchestrationV2ProjectedTurnItem,
-  type ProviderInstanceId,
-  resolveEnvironmentMachineKind,
-  type ServerProvider,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ModelSwitch,
+  OrchestrationV2ProjectedTurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { resolveEnvironmentMachineKind, type ServerProvider } from "@d4research/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type ReactNode, useMemo } from "react";
 import { Text, View } from "nitro-ui-renderer";

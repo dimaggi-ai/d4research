@@ -2,17 +2,19 @@ import {
   AuthMcpClientAccess,
   AuthMcpRegistrationError,
   AuthMcpTokenError,
-  EnvironmentHttpApi,
-  EnvironmentId,
-  type ExecutionEnvironmentCapabilities,
-  managedCapabilityDenial,
   MCP_PEER_LINK_SOFTWARE_ID,
+} from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@d4research/contracts/environment";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
+import { managedCapabilityDenial } from "@d4research/contracts/managedPolicy";
+import {
   type PeerLink,
   type PeerLinkCreateInput,
-  PeerLinkError,
   type PeerLinkName,
   type PeerLinkSummary,
-} from "@d4research/contracts";
+  PeerLinkError,
+} from "@d4research/contracts/peerLink";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

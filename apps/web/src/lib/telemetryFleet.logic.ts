@@ -4,19 +4,25 @@
 
 import {
   AuthSettingsWriteScope,
+  sessionGrantsScope,
   type AuthSessionState,
-  type EnvironmentId,
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  ServerConfig,
+  ServerSetTelemetryTierInput,
+  ServerTelemetryStatus,
+} from "@d4research/contracts/server";
+import {
   isTelemetryTierBelow,
   lowerTelemetryTier,
-  type ServerConfig,
-  type ServerSetTelemetryTierInput,
-  type ServerTelemetryStatus,
-  sessionGrantsScope,
   type TelemetryTier,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { msg } from "gt-react";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentPresentation } from "@d4research/client-runtime/connection";
 import { type AtomCommand, runAtomCommand } from "@d4research/client-runtime/state/runtime";

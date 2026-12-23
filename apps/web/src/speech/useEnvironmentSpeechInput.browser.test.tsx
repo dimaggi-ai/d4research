@@ -4,16 +4,14 @@ import { page } from "vite-plus/test/browser";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  type EnvironmentSpeechModel,
-  type ProjectId,
-  type SpeechCustomWords,
-  type SpeechPostProcessingOptions,
-  type SpeechTranscriptionOptions,
-} from "@d4research/contracts";
+import { EnvironmentId, type ProjectId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import type {
+  EnvironmentSpeechModel,
+  SpeechCustomWords,
+  SpeechPostProcessingOptions,
+  SpeechTranscriptionOptions,
+} from "@d4research/contracts/speech";
 
 import { act, render, stubGlobal } from "../../test/render";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";

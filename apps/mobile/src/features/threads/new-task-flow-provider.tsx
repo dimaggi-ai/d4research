@@ -10,24 +10,19 @@ import type { MessageResolver } from "../../i18n/messages";
 import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerProvider,
-} from "@d4research/contracts";
+import { type EnvironmentId, CommandId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@d4research/contracts/environment";
+import type { ProviderOptionSelection } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
-  CommandId,
+  type RuntimeMode,
   DEFAULT_PROVIDER_INTERACTION_MODE,
-  MessageId,
-  repositoryGroupingKeyOf,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { threadContextsOutsideEnvironment } from "@d4research/shared/composerContextReferences";
 import { isTriagePrompt, replaceTriagePlaybookLink } from "@d4research/shared/triagePrompt";
 import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 
 import { useProjects, useServerConfigs, useThreadShells } from "../../state/entities";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
@@ -352,7 +347,7 @@ export function NewTaskFlowProvider(
     projects.some((project) => project.environmentId === selectedEnvironmentIdOverride)
       ? selectedEnvironmentIdOverride
       : (projects[0]?.environmentId ?? null));
-  const projectsForEnvironment = pipe(
+  const projectsForEnvironment = Function.pipe(
     projects,
     Arr.filter((project) => project.environmentId === selectedEnvironmentId),
   );
@@ -431,7 +426,7 @@ export function NewTaskFlowProvider(
   });
   const branchesLoading = branchState.isPending && branchState.data === null;
   const allBranchRefs = branchState.refs;
-  const availableBranches = pipe(
+  const availableBranches = Function.pipe(
     allBranchRefs,
     Arr.filter((branch) => !branch.isRemote),
   );

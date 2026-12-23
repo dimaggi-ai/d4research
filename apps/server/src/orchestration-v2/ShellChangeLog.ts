@@ -1,4 +1,5 @@
-import type { ApplicationStoredEvent, ThreadId } from "@d4research/contracts";
+import type { ApplicationStoredEvent } from "@d4research/contracts/applicationEvent";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 
 import {
   isSubagentTranscriptEvent,

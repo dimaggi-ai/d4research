@@ -3,21 +3,23 @@ import { managedRuntimeModeDenial } from "@d4research/client-runtime/contract-la
 import { deriveThreadTitleSeed } from "@d4research/client-runtime/operations";
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
   ProjectId,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ServerConfig,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  type RuntimeMode,
+} from "@d4research/contracts/providerPolicy";
+import type { ServerConfig } from "@d4research/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@d4research/shared/usageLimits";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import { buildModelOptions, findModelOption } from "../features/modelPicker/modelOptions.ts";

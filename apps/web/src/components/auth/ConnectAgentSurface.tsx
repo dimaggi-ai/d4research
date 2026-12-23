@@ -4,9 +4,9 @@ import {
   AuthMcpApprovalError,
   AuthMcpClientAccess,
   AuthMcpAuthorizationRequest,
-  isRuntimeModeAbove,
   parseMcpApprovalCode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { isRuntimeModeAbove } from "@d4research/contracts/providerPolicy";
 import { managedRuntimeModeCeilingMessage } from "@d4research/client-runtime/contract-labels";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { isLoopbackHost } from "@d4research/shared/preview";

@@ -8,17 +8,19 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type ProviderOptionSelection,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ProviderOptionSelection } from "@d4research/contracts/model";
+import type {
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import {

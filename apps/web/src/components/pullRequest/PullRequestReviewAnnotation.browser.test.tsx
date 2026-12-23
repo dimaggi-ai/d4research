@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type PullRequestReviewThread } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestReviewThread } from "@d4research/contracts/pullRequest";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

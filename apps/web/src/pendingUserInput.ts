@@ -1,11 +1,11 @@
 import type {
   PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
   ReviewCommentContextRecord,
   TerminalContextRecord,
   ThreadContextRecord,
-  UserInputQuestion,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
+import type { UserInputQuestion } from "@d4research/contracts/providerRuntime";
 import {
   projectComposerContextForProvider,
   replaceComposerContextReferences,

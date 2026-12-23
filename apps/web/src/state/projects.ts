@@ -9,7 +9,7 @@ import {
   sameProjects,
   type ProjectGroupingSettings,
 } from "@d4research/client-runtime/state/project-grouping";
-import { WS_METHODS } from "@d4research/contracts";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -17,7 +17,8 @@ import { environmentShell, environmentSnapshotAtom, expectsPrimaryEnvironment } 
 import { parseScopedProjectKey } from "@d4research/client-runtime/environment";
 import { AVAILABLE_CONNECTION_STATE } from "@d4research/client-runtime/connection";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 

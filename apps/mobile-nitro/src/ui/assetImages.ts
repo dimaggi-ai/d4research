@@ -1,6 +1,7 @@
 import { assetImageCacheKey } from "@d4research/client-runtime/state/asset-image-cache-key";
 import type { AssetUrlState } from "@d4research/client-runtime/state/assets";
-import type { AssetResource, EnvironmentId } from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { ImageLoader } from "nitro-ui-renderer/hybrids";
 import { useLayoutEffect } from "react";
 

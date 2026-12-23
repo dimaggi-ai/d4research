@@ -1,4 +1,5 @@
-import type { DeviceServiceState, ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { DeviceServiceState } from "@d4research/contracts/device";
 
 /** Host identity is part of the selection because Android serials repeat across hosts. */
 export function threadDevicePreviews(state: DeviceServiceState | null, threadId: ThreadId) {

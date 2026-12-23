@@ -6,13 +6,12 @@ import {
   atomCommandFailureMessage,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  EnvironmentId,
-  ThreadId,
-  type WorkflowQuestion,
-  type WorkflowRun,
-  type WorkflowRunReference,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  WorkflowQuestion,
+  WorkflowRun,
+  WorkflowRunReference,
+} from "@d4research/contracts/workflow";
 import { formatModelSlugName } from "@d4research/shared/model";
 import { formatDuration } from "@d4research/shared/orchestrationTimingCopy";
 import {

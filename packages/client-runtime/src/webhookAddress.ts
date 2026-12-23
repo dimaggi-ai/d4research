@@ -1,4 +1,4 @@
-import type { ScheduledTaskWebhookEndpoint } from "@d4research/contracts";
+import type { ScheduledTaskWebhookEndpoint } from "@d4research/contracts/scheduledTask";
 import { isLocalLoopbackHost } from "@d4research/shared/hostClassification";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

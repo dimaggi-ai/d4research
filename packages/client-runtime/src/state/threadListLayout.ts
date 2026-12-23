@@ -11,12 +11,14 @@ import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
 } from "./threadGroups.ts";
-import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
 import {
+  type ThreadGroup,
   sameThreadGroup,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 import { foldSearchQuery } from "@d4research/shared/paletteSearch";
 import * as Schema from "effect/Schema";

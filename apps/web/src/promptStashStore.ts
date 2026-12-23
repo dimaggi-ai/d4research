@@ -1,4 +1,5 @@
-import { ComposerContextRecord, EnvironmentId, ForwardCompatibleArray } from "@d4research/contracts";
+import { EnvironmentId, ForwardCompatibleArray } from "@d4research/contracts/baseSchemas";
+import { ComposerContextRecord } from "@d4research/contracts/composerContext";
 import {
   collectComposerContextReferences,
   toKindScopedComposerContextId,

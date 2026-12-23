@@ -1,11 +1,11 @@
 import {
   type ComposerContextId,
-  ComposerContextRecord,
   type ElementContextRecord,
   type PreviewAnnotationContextRecord,
-  ReviewCommentContextRecord,
   type TerminalContextRecord,
-} from "@d4research/contracts";
+  ComposerContextRecord,
+  ReviewCommentContextRecord,
+} from "@d4research/contracts/composerContext";
 import * as Schema from "effect/Schema";
 
 import {

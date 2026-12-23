@@ -2,7 +2,7 @@ import {
   clerkFrontendApiHostnameFromPublishableKey,
   relayClerkTokenOptions,
 } from "@d4research/shared/relayAuth";
-import type { TelemetryTier } from "@d4research/contracts";
+import type { TelemetryTier } from "@d4research/contracts/settings";
 import { makeConsent } from "@d4research/shared/relayTracing";
 import { normalizeSecureRelayUrl } from "@d4research/shared/relayUrl";
 import * as Schema from "effect/Schema";

@@ -1,9 +1,9 @@
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import {
-  type ChatAttachment,
   isCompactionCommandMessage,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { assistantCitationsToPlainText } from "@d4research/shared/assistantCitations";
 import { isAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
 import { voiceMessageDuration } from "@d4research/shared/speech";

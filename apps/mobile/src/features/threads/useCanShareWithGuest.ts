@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { canShareWithGuest } from "@d4research/client-runtime/state/guest-share";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 

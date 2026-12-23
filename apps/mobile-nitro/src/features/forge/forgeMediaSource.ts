@@ -1,10 +1,7 @@
 import { withHttpsScheme } from "@d4research/client-runtime/pull-request-references";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-} from "@d4research/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import type { AssetUrlState } from "../../state/assets.ts";
 

@@ -1,18 +1,17 @@
+import { type EnvironmentId, TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import {
-  type EnvironmentId,
   isProviderWorkspaceSnapshotPending,
-  ProviderInstanceId,
   type ServerConfig,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfigStreamEvent,
   type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerLifecycleReadyPayload,
   type ServerLifecycleWelcomePayload,
   type ServerSelfUpdateOutcome,
   type ServerProviderWorkspaceSnapshot,
-  TrimmedNonEmptyString,
-  WS_METHODS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
+import { SERVER_SETTINGS_DEFAULTS_DIGEST } from "@d4research/contracts/settings";
 import { KEYBINDINGS_DEFAULTS_DIGEST } from "@d4research/shared/keybindings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

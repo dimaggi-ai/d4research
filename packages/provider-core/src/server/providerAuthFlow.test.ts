@@ -2,13 +2,13 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import { assert, it } from "@effect/vitest";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
-  ProviderInstanceId,
   ProviderSetupError,
   type ProviderAuthInteraction,
   type ProviderAuthResponse,
   type ProviderAuthState,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerSetup";
 import * as Fiber from "effect/Fiber";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";

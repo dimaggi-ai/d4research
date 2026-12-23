@@ -1,19 +1,18 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import {
   AcpRegistryOperationError,
+  type AcpRegistryConfigurableProvider,
+  type AcpRegistrySession,
+} from "@d4research/contracts/acpRegistry";
+import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { useEnvironmentScope, readEnvironmentScope } from "~/state/session";
-import type {
-  AcpRegistryConfigurableProvider,
-  AcpRegistrySession,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@d4research/contracts";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

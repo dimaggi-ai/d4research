@@ -2,7 +2,7 @@ import type {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadStreamItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { boundedSnapshotProjection } from "@d4research/shared/orchestrationV2BoundedSnapshot";
 
 import {

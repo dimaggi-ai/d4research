@@ -1,9 +1,9 @@
+import type { ExecutionEnvironmentPlatformOs } from "@d4research/contracts/environment";
 import {
   chunkTerminalWrite,
   terminalWritePhase,
-  type ExecutionEnvironmentPlatformOs,
   type TerminalWriteInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/terminal";
 
 export type PendingModifier = "ctrl" | "meta";
 export type HostPlatform = "mac" | "linux" | "windows" | "unknown";

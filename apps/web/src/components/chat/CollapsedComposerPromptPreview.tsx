@@ -1,6 +1,6 @@
 import "../../composer-markdown-math";
 import { isProviderSkillUserInvocable } from "@d4research/client-runtime/providerSkills";
-import type { ServerProviderSkill } from "@d4research/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import { assistantCitationLabel } from "@d4research/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
 import { voiceMessageDuration } from "@d4research/shared/speech";

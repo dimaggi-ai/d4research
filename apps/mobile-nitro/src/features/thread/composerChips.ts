@@ -4,7 +4,7 @@ import {
 } from "@d4research/client-runtime/composer-model-mentions";
 import { pastedSecretReferenceFiles } from "@d4research/client-runtime/secret-request";
 import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
-import type { ComposerContextRecord } from "@d4research/contracts";
+import type { ComposerContextRecord } from "@d4research/contracts/composerContext";
 import {
   assistantCitationLabel,
   collectAssistantCitations,

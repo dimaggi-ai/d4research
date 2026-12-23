@@ -1,5 +1,7 @@
 import { resolveManagedCodexHomeLayout } from "./CodexManagedHome.ts";
-import { CodexSettings, ProviderSetupError, type ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
+import { CodexSettings } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ModelSelection,
-  type ServerConfig,
-  type ServerSettings,
-} from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerConfig } from "@d4research/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@d4research/contracts/settings";
 
 import {
   buildModelOptions,

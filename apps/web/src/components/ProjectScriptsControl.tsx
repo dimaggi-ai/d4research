@@ -1,11 +1,9 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProjectScript,
-  type T3ProjectFileScript,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectScript } from "@d4research/contracts/project";
+import type { T3ProjectFileScript } from "@d4research/contracts/t3ProjectFile";
 import { useAtomValue } from "@effect/atom-react";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import {

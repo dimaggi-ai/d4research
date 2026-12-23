@@ -1,15 +1,14 @@
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { UsageLimitSourceSnapshot } from "@d4research/contracts/providerUsageLimits";
 import {
   applyServerProviderCheckStamps,
   applyUsageLimitSourceCheckStamps,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   serverProviderCheckStamps,
-  UsageLimitSourceId,
   usageLimitSourceCheckStamps,
   type ServerProvider,
-  type UsageLimitSourceSnapshot,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
+import { UsageLimitSourceId } from "@d4research/contracts/usageLimitSourceId";
 import { describe, expect, it } from "vite-plus/test";
 import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
 

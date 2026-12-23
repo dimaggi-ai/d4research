@@ -1,9 +1,9 @@
+import type { MessageId } from "@d4research/contracts/baseSchemas";
 import type {
-  MessageId,
   OrchestrationV2ConversationMessage,
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 // Stored queue positions only order runs within one of these lanes; nothing keeps them comparable

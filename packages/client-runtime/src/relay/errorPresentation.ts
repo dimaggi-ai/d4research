@@ -1,4 +1,4 @@
-import type { DpopFailureReason } from "@d4research/contracts";
+import type { DpopFailureReason } from "@d4research/contracts/baseSchemas";
 import {
   T3CHAT_PLAN_TUNNEL_LIMITS,
   type RelayEnvironmentStatusResponse,

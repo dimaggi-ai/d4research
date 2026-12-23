@@ -2,10 +2,10 @@ import { mediaFileReference, mediaUrlReference } from "@d4research/client-runtim
 import type {
   AssetImageDimensions,
   AssetResource,
-  EnvironmentId,
-  ScopedThreadRef,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@d4research/contracts";
+} from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import {
   isWindowsAbsolutePath,
   normalizeProjectPathForComparison,

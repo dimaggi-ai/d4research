@@ -1,4 +1,4 @@
-import type { UsageSource } from "@d4research/contracts";
+import type { UsageSource } from "@d4research/contracts/usage";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 

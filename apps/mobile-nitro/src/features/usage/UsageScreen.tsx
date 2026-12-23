@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toggleUsageProvider } from "@d4research/client-runtime/state/usage";
 import { usageProgress } from "@d4research/client-runtime/state/usage-progress";
-import { type EnvironmentId, type UsageProviderKind } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { UsageProviderKind } from "@d4research/contracts/usage";
 import {
   enumerateDays,
   enumerateHourStarts,

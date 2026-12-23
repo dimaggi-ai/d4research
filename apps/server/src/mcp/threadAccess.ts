@@ -2,20 +2,21 @@ import type {
   ProjectionRecordField,
   ProjectionRecordFilter,
 } from "../orchestration-v2/ProjectionStore.ts";
+import { CommandId, EnvironmentId, ThreadId, type ProjectId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
-  EnvironmentId,
   isProviderNativeSubagentThread,
-  isRuntimeModeAbove,
+  type OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import {
   OrchestratorMcpFailure,
   orchestratorMcpReadOnlySubagentSend,
-  type ProjectId,
-  type ProviderInstanceId,
+} from "@d4research/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import {
+  isRuntimeModeAbove,
   type ProviderInteractionMode,
   type RuntimeMode,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
 import {
   hasThreadLinks,
   parseThreadLinkHref,

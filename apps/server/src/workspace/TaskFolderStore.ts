@@ -1,4 +1,9 @@
-import { ProjectId, TaskFolder, TaskFolderError, TaskFolderRepository } from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import {
+  TaskFolder,
+  TaskFolderError,
+  TaskFolderRepository,
+} from "@d4research/contracts/workspaceFolders";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

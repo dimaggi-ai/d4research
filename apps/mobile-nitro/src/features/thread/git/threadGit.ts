@@ -14,15 +14,18 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type GitRunStackedActionResult,
-  type ScopedThreadRef,
-  type VcsListRefsInput,
-  type VcsRef,
-  type VcsStatusResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type {
+  GitRunStackedActionResult,
+  VcsListRefsInput,
+  VcsRef,
+  VcsStatusResult,
+} from "@d4research/contracts/git";
 import { resolveAutoFeatureBranchName, sanitizeFeatureBranchName } from "@d4research/shared/git";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, select } from "gt-i18n";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 

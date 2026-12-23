@@ -6,12 +6,14 @@ import {
   translatableMessage,
   translatableError,
 } from "@d4research/client-runtime/errors";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as Dialog from "../components/ui/Dialog";
 import { msg, useMessages } from "gt-react-native";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
-import type { AssetResource, EnvironmentId } from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { downloadWithRetry, readFilePreviewResponse } from "@d4research/client-runtime/file-preview";
 import {
   isFilePreviewDecodeError,

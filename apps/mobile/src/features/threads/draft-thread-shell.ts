@@ -1,12 +1,7 @@
 import { presentThreadShell } from "@d4research/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ThreadId,
-  ProjectId,
-  ModelSelection,
-  RuntimeMode,
-  ProviderInteractionMode,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode, ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg } from "gt-react-native";
 

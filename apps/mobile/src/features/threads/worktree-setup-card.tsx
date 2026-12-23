@@ -6,7 +6,7 @@ import {
   WORKTREE_SETUP_STAGE_ORDER,
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
-} from "@d4research/contracts";
+} from "@d4research/contracts/worktreeSetup";
 import { worktreeSetupAgentStarted } from "@d4research/client-runtime/worktree-setup";
 import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
 import { Platform, Pressable, ScrollView, View } from "react-native";

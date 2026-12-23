@@ -2,7 +2,8 @@ import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@d4research/client-runtime/state/thread-execution";
-import { isOrchestrationV2WorkActive, type EnvironmentId, type ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestrationV2";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { MaskedView, Text, View } from "nitro-ui-renderer";

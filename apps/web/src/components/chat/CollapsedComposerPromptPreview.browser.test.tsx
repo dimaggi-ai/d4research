@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
 import { expect, it } from "vite-plus/test";
 

@@ -1,7 +1,7 @@
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewRecordingInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 
 import {
   DEFAULT_RECORDING_INPUT_OPTIONS,

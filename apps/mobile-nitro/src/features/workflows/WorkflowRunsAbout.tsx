@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { readWorkflowQuestion, workflowRunState } from "@d4research/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsAboutInput } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { WorkflowRunsAboutInput } from "@d4research/contracts/workflow";
 import * as Equal from "effect/Equal";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";

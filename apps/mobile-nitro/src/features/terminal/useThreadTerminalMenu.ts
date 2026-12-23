@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthTerminalOperateScope,
-  AuthTerminalReadScope,
-  type ProjectScript,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@d4research/contracts/auth";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ProjectScript } from "@d4research/contracts/project";
 import {
   projectScriptCwd,
   projectScriptRuntimeEnv,

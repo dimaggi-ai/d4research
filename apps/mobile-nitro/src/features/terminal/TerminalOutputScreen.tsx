@@ -3,7 +3,7 @@ import {
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
   ComposerContextId,
   type ComposerContextRecord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
 import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
 import { msg } from "gt-i18n";
 import { useState } from "react";

@@ -7,8 +7,10 @@ import {
   resolveQuickAction,
   vcsActionLabelText,
 } from "@d4research/client-runtime/state/vcs";
-import { AuthSourceControlWriteScope, type VcsStatusResult } from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AuthSourceControlWriteScope } from "@d4research/contracts/auth";
+import type { VcsStatusResult } from "@d4research/contracts/git";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 

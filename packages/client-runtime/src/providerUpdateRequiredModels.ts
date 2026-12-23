@@ -1,4 +1,5 @@
-import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@d4research/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { foldSearchText } from "@d4research/shared/path";
 import { compareSemverVersions, parseSemver } from "@d4research/shared/semver";
 import { mSource, msg, select, part } from "gt-i18n";

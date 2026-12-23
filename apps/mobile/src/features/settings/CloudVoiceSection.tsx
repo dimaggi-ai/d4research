@@ -10,23 +10,24 @@ import {
   configuredSecretSources,
   secretRequestReference,
 } from "@d4research/client-runtime/secret-request";
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { SecretProviderId } from "@d4research/contracts/secretReference";
+import type { VoiceTranscriptionDestination } from "@d4research/contracts/settings";
 import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
+  isSecretReference,
+  type SettingsSecretValue,
+} from "@d4research/contracts/settingsSecretValue";
+import {
   CLOUD_SPEECH_LABELS,
   CLOUD_SPEECH_PROVIDER_NAMES,
   CloudSpeechProvider,
   CloudSpeechApiKey,
   DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   type CloudSpeechModelId,
-  isSecretReference,
   type CloudSpeechModel,
-  type SecretProviderId,
-  type SettingsSecretValue,
-  type VoiceTranscriptionDestination,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactNode, useState } from "react";
 import { ScrollView, TextInput, View } from "react-native";
 import { Sheet } from "../../components/ui/Sheet";

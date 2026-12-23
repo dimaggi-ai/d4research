@@ -36,14 +36,12 @@ import {
   isSecretRequestActivityGroup,
   type ThreadFeedEntry,
 } from "@d4research/client-runtime/work-log/thread-feed";
-import {
-  type AgentFeedbackPreview,
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@d4research/contracts";
+import type { AgentFeedbackPreview } from "@d4research/contracts/agentFeedback";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
+import type { SecretProviderId } from "@d4research/contracts/secretReference";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { msg } from "gt-i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";

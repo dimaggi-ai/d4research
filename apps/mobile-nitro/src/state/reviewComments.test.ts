@@ -1,11 +1,10 @@
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-  EnvironmentId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
 import type { ReviewCommentTarget } from "@d4research/shared/reviewCommentFormat";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
 const storage = vi.hoisted(() => {

@@ -1,4 +1,5 @@
-import type { SecretReference, SecretSourceCheckResult } from "@d4research/contracts";
+import type { SecretReference } from "@d4research/contracts/secretReference";
+import type { SecretSourceCheckResult } from "@d4research/contracts/settingsSecretValue";
 import * as SecretResolver from "@d4research/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

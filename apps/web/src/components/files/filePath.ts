@@ -1,5 +1,5 @@
 import { projectEntryPath, projectPanelPath } from "@d4research/client-runtime/project-entry-path";
-import type { ProjectEntry } from "@d4research/contracts";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { isWindowsAbsolutePath, isHostPath } from "@d4research/shared/path";
 
 export interface FileBreadcrumb {

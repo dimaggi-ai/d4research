@@ -3,8 +3,8 @@ import {
   isLocalEditorFileUrl,
   REMOTE_CAPABLE_EDITOR_IDS,
   remoteSchemeForEditor,
-  type SystemSettingsPane,
-} from "@d4research/contracts";
+} from "@d4research/contracts/editor";
+import type { SystemSettingsPane } from "@d4research/contracts/ipc";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

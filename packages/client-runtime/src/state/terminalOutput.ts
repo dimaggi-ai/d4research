@@ -2,10 +2,10 @@ import {
   retainTerminalSnapshotHistory,
   skipTerminalSnapshotContinuation,
   TERMINAL_SEQUENCE_GROUND,
-  type TerminalSessionSnapshot,
   terminalSequenceEnd,
   terminalSequenceStateAfter,
-} from "@d4research/contracts";
+  type TerminalSessionSnapshot,
+} from "@d4research/contracts/terminal";
 
 export interface TerminalOutputChunk {
   readonly startOffset: number;

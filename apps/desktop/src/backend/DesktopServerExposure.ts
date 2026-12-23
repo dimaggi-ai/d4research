@@ -5,11 +5,13 @@ import {
 import { isBenchmarkingAddressHost } from "@d4research/shared/hostClassification";
 import {
   DesktopServerExposureModeSchema,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointProvider,
   type DesktopServerExposureMode,
   type DesktopServerExposureState,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
+import type {
+  AdvertisedEndpoint,
+  AdvertisedEndpointProvider,
+} from "@d4research/contracts/remoteAccess";
 import { isTailscaleIpv4Address, readTailscaleStatus } from "@d4research/tailscale";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

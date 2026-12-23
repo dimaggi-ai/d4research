@@ -1,4 +1,4 @@
-import type { PullRequestChangeBreakdown } from "@d4research/contracts";
+import type { PullRequestChangeBreakdown } from "@d4research/contracts/pullRequest";
 
 export type ChangedFileKind = keyof NonNullable<PullRequestChangeBreakdown>;
 

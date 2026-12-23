@@ -16,14 +16,10 @@ import {
   sideChatHasStarted,
   sideChatTurnKey,
 } from "@d4research/client-runtime/unconfirmed-side-chat-fork";
-import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { CommandId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import * as SecureStore from "expo-secure-store";
 import { useMessages, msg, useGT } from "gt-react-native";
 

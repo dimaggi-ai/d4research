@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechStatus } from "@d4research/contracts";
+import type { EnvironmentSpeechStatus } from "@d4research/contracts/speech";
 import { speechLanguageLabel } from "@d4research/client-runtime/speech-model-search";
 import { effectiveSpeechLanguage } from "@d4research/shared/speech";
 import { useGT, useLocale } from "gt-react";

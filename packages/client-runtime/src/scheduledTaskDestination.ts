@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { filterSearchableThreads, threadTitleMatchesQuery } from "./state/threadSearch.ts";

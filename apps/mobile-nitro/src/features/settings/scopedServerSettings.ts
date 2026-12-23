@@ -3,18 +3,17 @@ import type {
   EnvironmentServerConfig,
 } from "@d4research/client-runtime/connection";
 import { supportsSharedSettingsSync } from "@d4research/client-runtime/state/shared-settings";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { isManagedSettingPath } from "@d4research/contracts/managedPolicy";
 import {
-  isManagedSettingPath,
   isNullableProjectSettingsOverride,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,

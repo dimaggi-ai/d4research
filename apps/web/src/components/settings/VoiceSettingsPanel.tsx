@@ -17,23 +17,21 @@ import {
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "@d4research/client-runtime/voice-input";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { VoiceShortcutMode } from "@d4research/contracts/settings";
 import {
-  AuthFilesystemReadScope,
-  AuthSettingsWriteScope,
   CLOUD_SPEECH_LABELS,
   CloudSpeechProvider,
   DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
   DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
-  type EnvironmentId,
   type EnvironmentSpeechModel,
   type EnvironmentSpeechStatus,
-  type ProjectId,
   type SpeechAcceleration,
   type SpeechBenchmarkTier,
   type SpeechCustomWords,
   type SpeechModelUnloadTimeout,
-  type VoiceShortcutMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import * as Option from "effect/Option";
 import { createModelSelection, pickModelSelection } from "@d4research/shared/model";
 import { resolveSpeechPostProcessingModelSelection } from "@d4research/shared/serverSettings";

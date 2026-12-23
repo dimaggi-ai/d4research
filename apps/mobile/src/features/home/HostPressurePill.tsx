@@ -13,17 +13,16 @@ import {
 } from "@d4research/client-runtime/host-pressure-dismissals";
 import { hostReportsMoveBlockers, threadCanMoveNow } from "@d4research/client-runtime/state/peerLinks";
 import { isAtomCommandInterrupted } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId, RunId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   HOST_PRESSURE_KINDS,
+  hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
-  type RunId,
-  hostPressureRanking,
-} from "@d4research/contracts";
+} from "@d4research/contracts/resourceTelemetry";
 import { formatBytes } from "@d4research/shared/formatBytes";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { createContext, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";

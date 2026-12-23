@@ -4,14 +4,18 @@ import {
   RelayConnectionTarget,
   type EnvironmentConnectionPhase,
 } from "@d4research/client-runtime/connection";
-import { EnvironmentId, type KeybindingRule, type ServerConfig } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { KeybindingRule } from "@d4research/contracts/keybindings";
+import type { ServerConfig } from "@d4research/contracts/server";
 import {
   DEFAULT_KEYBINDINGS,
   DEFAULT_RESOLVED_KEYBINDINGS,
   compileResolvedKeybindingsConfig,
   extractKeybindingOverrides,
 } from "@d4research/shared/keybindings";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

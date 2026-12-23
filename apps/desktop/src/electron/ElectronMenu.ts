@@ -1,4 +1,4 @@
-import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts/ipc";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

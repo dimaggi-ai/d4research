@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import type { DesktopUpdateCheckResult, DesktopUpdateState } from "@d4research/contracts";
+import type { DesktopUpdateCheckResult, DesktopUpdateState } from "@d4research/contracts/ipc";
 import * as Electron from "electron";
 import { vi } from "vite-plus/test";
 

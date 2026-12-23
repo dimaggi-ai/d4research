@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useAuth } from "@clerk/react";
 import { findErrorTraceId, thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { AuthRelayReadScope, AuthRelayWriteScope, type EnvironmentId } from "@d4research/contracts";
+import { AuthRelayReadScope, AuthRelayWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { ManagedRelay } from "@d4research/client-runtime/relay";
 import {
   isAtomCommandInterrupted,

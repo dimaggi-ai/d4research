@@ -18,7 +18,10 @@ import {
   makeCopilotSubagentRouting,
 } from "./copilotAcp.ts";
 import { prefersHttpMcpTransport } from "./mcpTransport.ts";
-import { defaultInstanceIdForDriver, ProviderDriverKind } from "@d4research/contracts";
+import {
+  defaultInstanceIdForDriver,
+  ProviderDriverKind,
+} from "@d4research/contracts/providerInstance";
 import { readCustomModelEntries } from "@d4research/shared/model";
 import type { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";

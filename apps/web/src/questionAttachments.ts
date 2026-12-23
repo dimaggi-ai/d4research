@@ -10,14 +10,10 @@ import {
   resolvedQuestionDraftKeys,
   userInputDraftKey,
 } from "@d4research/client-runtime/state/thread-requests";
-import {
-  type EnvironmentId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type RuntimeRequestId,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { ThreadContextRecord } from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { create } from "zustand";
 import { movePendingKeys, pendingKeyOwners } from "./components/chat/pendingKeys";
 import {

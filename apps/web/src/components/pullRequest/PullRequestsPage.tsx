@@ -7,7 +7,8 @@ import {
   resetPullRequestHosts,
   type PullRequestHostRead,
 } from "@d4research/client-runtime/pull-request-list-merge";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import {
   pullRequestAuthenticationSettingsProvider,
   sourceControlClients,
@@ -24,10 +25,8 @@ import { usePullRequestCloseBatch } from "~/components/pullRequest/usePullReques
 import { SidebarPointerSensor } from "~/components/Sidebar.pointer";
 import { resolveSidebarSweepKeys } from "~/components/Sidebar.logic";
 import { sortProjectsByGroupOrder } from "@d4research/client-runtime/state/project-grouping";
-import { resolveEnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ProjectId,
   PullRequestAction,
   PullRequestInvolvement,
   PullRequestListCursors,
@@ -35,7 +34,8 @@ import type {
   PullRequestListResult,
   PullRequestListState,
   PullRequestSummary,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowDownUpIcon, LayersIcon, Plug2Icon } from "lucide-react";
@@ -1401,6 +1401,7 @@ export function PullRequestsPage() {
             search.host !== undefined
           }
           searching={typedQuery.length > 0 && (!querySettled || showingCarried)}
+          searchErrors={answered?.errors ?? []}
           canLoadMore={listData?.truncated === true && (canContinue || pageSize < MAX_PAGE_SIZE)}
           loadingMore={loadingMore}
           onClearQuery={() => updateListScope({ q: undefined })}

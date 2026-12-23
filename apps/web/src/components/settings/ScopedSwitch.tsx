@@ -1,4 +1,4 @@
-import type { ServerSettings } from "@d4research/contracts";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import type { ComponentProps } from "react";
 
 import { Switch } from "../ui/switch";

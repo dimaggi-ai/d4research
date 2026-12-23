@@ -1,7 +1,13 @@
 import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import { EnvironmentId, ProjectId, ScheduledTaskId, ThreadId } from "@d4research/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

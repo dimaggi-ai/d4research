@@ -1,4 +1,5 @@
-import type { EnvironmentId, PullRequestAction } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestAction } from "@d4research/contracts/pullRequest";
 import { type EnvironmentPullRequestEntry } from "@d4research/client-runtime/pull-request-list-merge";
 import { EyeIcon, LayersIcon, PenLineIcon, UsersIcon, type LucideIcon } from "lucide-react";
 import { useMessages } from "gt-react";

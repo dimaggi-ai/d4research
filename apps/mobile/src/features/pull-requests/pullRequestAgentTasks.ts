@@ -1,7 +1,10 @@
 import type { PullRequestAgentTask } from "@d4research/client-runtime/pull-request-agent-tasks";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import type { MenuAction } from "@react-native-menu/menu";
-import type { PullRequestDetail, PullRequestLinkedThreadsResult } from "@d4research/contracts";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@d4research/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

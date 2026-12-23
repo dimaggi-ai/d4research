@@ -1,18 +1,17 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { ModelSelection, ProjectId, ProviderInstanceId } from "@d4research/contracts";
-import {
-  isProviderAvailable,
-  isProviderTextGenerationCapable,
-  resolveProjectProviderInstanceEnabled,
-} from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import { TextGenerationError } from "@d4research/contracts/git";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { isProviderAvailable, isProviderTextGenerationCapable } from "@d4research/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@d4research/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import { fallbackTextGenerationModelSelection } from "@d4research/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@d4research/provider-core/server/textGeneration";
-import { TextGenerationError } from "@d4research/contracts";
 
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";

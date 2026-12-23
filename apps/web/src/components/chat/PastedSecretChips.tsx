@@ -2,7 +2,7 @@ import {
   pastedSecretNameProblem,
   secretRequestPrivacyNote,
 } from "@d4research/client-runtime/secret-request";
-import type { SecretReference } from "@d4research/contracts";
+import type { SecretReference } from "@d4research/contracts/secretReference";
 import { T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,

@@ -1,7 +1,7 @@
 import type {
   EnvironmentCloudLinkStateResult,
   EnvironmentConnectReachability,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
 import type { Discovery } from "@d4research/client-runtime/relay";
 import type { RelayManagedEndpoint } from "@d4research/contracts/relay";
 

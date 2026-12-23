@@ -1,10 +1,6 @@
-import {
-  isListedThreadLineage,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@d4research/contracts/environment";
+import { isListedThreadLineage } from "@d4research/contracts/orchestrationV2";
 import { foldSearchQuery, rankSearchItems, scoreThreadSearch } from "@d4research/shared/paletteSearch";
 import { fileBasename } from "@d4research/shared/path";
 

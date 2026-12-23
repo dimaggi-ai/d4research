@@ -1,10 +1,6 @@
-import {
-  MessageId,
-  type PullRequestCheck,
-  PullRequestComment,
-  ThreadId,
-  ThreadPullRequestWatch,
-} from "@d4research/contracts";
+import { MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { type PullRequestCheck, PullRequestComment } from "@d4research/contracts/pullRequest";
+import { ThreadPullRequestWatch } from "@d4research/contracts/threadPullRequest";
 import { assert, describe, it } from "@effect/vitest";
 import { offerablePromptSuggestion } from "@d4research/provider-core/server/promptSuggestion";
 

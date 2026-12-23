@@ -9,7 +9,7 @@ import {
   type ProcessExit,
   type SpawnedMspConnection,
 } from "@muse-code/sdk";
-import type { RuntimeMode } from "@d4research/contracts";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { envTrampoline, supportsEnvChdir } from "@d4research/shared/envTrampoline";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { SpawnExecutableResolution } from "@d4research/shared/shell";

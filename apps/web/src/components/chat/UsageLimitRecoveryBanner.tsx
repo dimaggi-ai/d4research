@@ -1,11 +1,11 @@
 import { mSource, useMessages, T, msg, useGT } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import type { MessageResolver } from "~/i18n/messages";
-import {
-  type OrchestrationV2LimitRecovery,
-  type OrchestrationV2LimitRecoveryUpdate,
-  type RunId,
-} from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2LimitRecovery,
+  OrchestrationV2LimitRecoveryUpdate,
+} from "@d4research/contracts/orchestrationV2";
 import { type TimestampFormat } from "@d4research/contracts/settings";
 import { deadlineStore } from "@d4research/client-runtime/clock";
 import { limitRecoveryOwnsSnooze } from "@d4research/client-runtime/state/thread-execution";

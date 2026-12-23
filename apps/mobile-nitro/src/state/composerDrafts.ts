@@ -1,16 +1,18 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  COMPOSER_CONTEXT_MAX_RECORDS,
   ForwardCompatibleArray,
-  type ComposerContextRecord,
   EnvironmentId,
-  ModelSelection,
-  OrchestrationMessageContext,
   ProjectId,
-  type RunId,
-  RuntimeMode,
   ThreadId,
-} from "@d4research/contracts";
+  type RunId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  COMPOSER_CONTEXT_MAX_RECORDS,
+  OrchestrationMessageContext,
+  type ComposerContextRecord,
+} from "@d4research/contracts/composerContext";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
+import { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import {
   mergeSavedDraftAttachments,
   readSavedDrafts,
@@ -21,7 +23,7 @@ import {
   replaceComposerContextReferences,
 } from "@d4research/shared/composerContextReferences";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 
 import { t3Platform } from "../platform/native.ts";

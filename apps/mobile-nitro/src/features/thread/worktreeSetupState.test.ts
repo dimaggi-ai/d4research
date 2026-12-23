@@ -1,5 +1,6 @@
 import type { ThreadFeedEntry } from "@d4research/client-runtime/work-log/thread-feed";
-import { ThreadId, type WorktreeSetupSnapshot } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

@@ -6,7 +6,7 @@ import {
   createEnvironmentSnapshotAtom,
 } from "@d4research/client-runtime/state/shell";
 import { createMcpFailuresAtom } from "@d4research/client-runtime/tools-settings";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

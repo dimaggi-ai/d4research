@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import type { PullRequestListInput, PullRequestListResult, ProjectId } from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestListInput, PullRequestListResult } from "@d4research/contracts/pullRequest";
 import { expect } from "e2e";
 
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";

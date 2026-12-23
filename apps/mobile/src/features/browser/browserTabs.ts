@@ -1,4 +1,4 @@
-import type { PreviewSessionSnapshot } from "@d4research/contracts";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
 import { isLoopbackHost } from "@d4research/shared/preview";
 import { mSource, msg } from "gt-react-native";
 

@@ -1,15 +1,14 @@
 import { act, render } from "../../../test/render";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { ProjectScript } from "@d4research/contracts/project";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  type ProjectScript,
-  type ResolvedKeybindingsConfig,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { NewProjectScriptInput } from "../projectScriptEditor";

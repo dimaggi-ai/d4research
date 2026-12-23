@@ -18,7 +18,7 @@ import * as Schema from "effect/Schema";
 import {
   DesktopBackendBootstrap,
   type DesktopBackendBootstrap as DesktopBackendBootstrapValue,
-} from "@d4research/contracts";
+} from "@d4research/contracts/desktopBootstrap";
 import * as NetService from "@d4research/shared/Net";
 import { DEFAULT_SIGNAL_EXPORT } from "@d4research/shared/observability";
 import * as OtelEnvironment from "@d4research/shared/otelEnvironment";

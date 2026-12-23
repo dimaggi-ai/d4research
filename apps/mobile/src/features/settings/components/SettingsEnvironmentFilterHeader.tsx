@@ -1,5 +1,5 @@
 import { useGT, plural, part } from "gt-react-native";
-import { resolveEnvironmentMachineKind } from "@d4research/contracts";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 
 import type { AppBarMenu } from "../../../components/ui/AppBar.types";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMachineSymbol";

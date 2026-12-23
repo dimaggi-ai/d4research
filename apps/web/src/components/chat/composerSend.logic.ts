@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadContextRecord } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ThreadContextRecord } from "@d4research/contracts/composerContext";
 import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 import { collectInlineContextIds } from "@d4research/client-runtime/composer-editor/inline-context-references";

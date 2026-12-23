@@ -1,8 +1,8 @@
 import type {
   ProviderApprovalOption,
   ProviderUserInputAnswers,
-  UserInputQuestion,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
+import type { UserInputQuestion } from "@d4research/contracts/providerRuntime";
 import { isWorkspaceImagePreviewPath } from "@d4research/shared/filePreview";
 import { resolveT3McpToolId } from "@d4research/shared/t3McpToolPresentation";
 import {

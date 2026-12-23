@@ -1,4 +1,5 @@
-import { ProjectId, type ThreadPullRequestLink } from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import {
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,

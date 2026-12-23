@@ -1,16 +1,14 @@
+import { CommandId, ProjectId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import { isListedThreadLineage } from "@d4research/contracts/orchestrationV2";
 import {
-  CommandId,
-  isListedThreadLineage,
-  type OrchestrationProjectShell,
   PROJECT_TRACKED_FOLDERS_MAX,
-  ProjectId,
   type Project,
   type ProjectCreatePayload,
   type ProjectTrackedFolder,
   type ProjectUpdatePayload,
   type ProjectSnapshot,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import * as Clock from "effect/Clock";

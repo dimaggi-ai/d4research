@@ -1,12 +1,8 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import {
-  AuthAccessTokenType,
-  connectDeviceVerificationCode,
-  type ClientConnectionMethod,
-  EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+import { AuthAccessTokenType, connectDeviceVerificationCode } from "@d4research/contracts/auth";
+import { type ClientConnectionMethod, EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
 import { RelayEnvironmentConnectScope } from "@d4research/contracts/relay";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { withRelayClientTracing } from "@d4research/shared/relayTracing";

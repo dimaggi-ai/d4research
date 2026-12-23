@@ -3,7 +3,7 @@ import { T, msg, useGT, useMessages } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { type EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { type EnvironmentConnectionPresentation } from "@d4research/client-runtime/connection";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";

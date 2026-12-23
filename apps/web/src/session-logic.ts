@@ -1,22 +1,22 @@
 import type { ThreadStructure, ThreadStructureRuntime } from "@d4research/client-runtime/state/shell";
 import { mSource, msg, plural, part } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@d4research/client-runtime/state/models";
-import {
-  type AssetResource,
-  type OrchestrationV2Checkpoint,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2TurnItem,
-  type RunId,
-  type ToolActivitySurface,
-  type ToolActivityIcon,
-  type ToolActivitySource,
-  type ThreadId,
-  type TurnItemId,
-  type OrchestrationV2RunStatus,
-} from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { RunId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Checkpoint,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2TurnItem,
+  OrchestrationV2RunStatus,
+} from "@d4research/contracts/orchestrationV2";
+import type {
+  ToolActivitySurface,
+  ToolActivityIcon,
+  ToolActivitySource,
+} from "@d4research/contracts/providerRuntime";
 import { extractToolActivityPresentation } from "@d4research/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@d4research/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@d4research/shared/toolActivityCopy";
@@ -71,7 +71,7 @@ export type WorkLogToolLifecycleStatus =
   | "stopped";
 
 export interface WorkLogEntry {
-  readonly questionAnswer?: import("@d4research/contracts").UserInputAttachmentAnswerPayload;
+  readonly questionAnswer?: import("@d4research/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   readonly id: string;
   readonly createdAt: string;
   readonly runId?: RunId | null;

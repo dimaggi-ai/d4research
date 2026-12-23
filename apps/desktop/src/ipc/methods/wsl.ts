@@ -1,4 +1,4 @@
-import { DesktopWslStateSchema, type DesktopWslState } from "@d4research/contracts";
+import { DesktopWslStateSchema, type DesktopWslState } from "@d4research/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

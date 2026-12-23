@@ -8,13 +8,9 @@ import {
   issueTrackerSummary,
 } from "@d4research/client-runtime/state/issue-trackers";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  IssueTrackerConnection,
-  IssueTrackerConnectionList,
-  ProjectId,
-} from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@d4research/contracts/issue";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

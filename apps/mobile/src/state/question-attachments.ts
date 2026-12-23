@@ -1,5 +1,5 @@
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "./atom-registry";
 
 export function questionAttachmentDraftPrefix(

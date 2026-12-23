@@ -1,7 +1,7 @@
 import type { EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 import type { EnvironmentShellStatus } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { WorkspaceSelections } from "../../persistence/mobile-preferences";
 import { scopedProjectKey } from "../../lib/scopedEntities";

@@ -1,4 +1,4 @@
-import type { ServerProviderSubProvider } from "@d4research/contracts";
+import type { ServerProviderSubProvider } from "@d4research/contracts/server";
 
 export interface SubProviderGroup<Model> {
   readonly subProvider: ServerProviderSubProvider;

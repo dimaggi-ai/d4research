@@ -1,8 +1,6 @@
-import type {
-  ModelCapabilities,
-  ProviderDriverKind,
-  ServerProviderModel,
-} from "@d4research/contracts";
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

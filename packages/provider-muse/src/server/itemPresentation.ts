@@ -1,4 +1,7 @@
-import type { OrchestrationV2TurnItem, OrchestrationV2TurnItemStatus } from "@d4research/contracts";
+import type {
+  OrchestrationV2TurnItem,
+  OrchestrationV2TurnItemStatus,
+} from "@d4research/contracts/orchestrationV2";
 import { commandDescription } from "@d4research/shared/toolActivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

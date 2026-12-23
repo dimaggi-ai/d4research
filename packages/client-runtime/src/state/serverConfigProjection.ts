@@ -1,14 +1,14 @@
+import { worstHostPressureLevel } from "@d4research/contracts/resourceTelemetry";
 import {
   applyServerProviderCheckStamps,
   applyServerProviderDeltas,
-  applyServerSettingsWirePatch,
   applyUsageLimitSourceCheckStamps,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
-  worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
+import { applyServerSettingsWirePatch } from "@d4research/contracts/settings";
 import { mergeWithDefaultKeybindings } from "@d4research/shared/keybindings";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";

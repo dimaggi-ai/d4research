@@ -10,7 +10,7 @@ import type {
   PullRequestDetail,
   PullRequestReaction,
   PullRequestReactionContent,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import { memo, type ReactNode } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

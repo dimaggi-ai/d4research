@@ -16,7 +16,8 @@ import {
   makeArchivedThreadsEnvironmentKey,
 } from "@d4research/client-runtime/state/threads";
 import { threadSearchSubject } from "@d4research/client-runtime/state/thread-search";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   foldSearchQuery,
   projectSearchPathTerm,
@@ -25,7 +26,7 @@ import {
 } from "@d4research/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Fragment, useEffect, useState } from "react";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";

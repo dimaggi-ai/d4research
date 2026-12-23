@@ -1,10 +1,7 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestRef,
-  RepositoryIdentity,
-  SourceControlProviderKind,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
+import type { PullRequestRef } from "@d4research/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { canonicalRepositoryPath } from "@d4research/shared/git";
 import type { ChangeRequestLink } from "@d4research/source-control-core/shared/definition";
 

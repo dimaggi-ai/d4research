@@ -1,5 +1,5 @@
 import { normalizeHost } from "@d4research/source-control-core/server/pullRequestUtils";
-import { SourceControlProviderKind } from "@d4research/contracts";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

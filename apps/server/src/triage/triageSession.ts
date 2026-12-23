@@ -1,6 +1,6 @@
 import * as NodeOS from "node:os";
 
-import { TRIAGE_PROMPT_FILE_NAME } from "@d4research/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@d4research/contracts/server";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

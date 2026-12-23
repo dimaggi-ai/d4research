@@ -1,9 +1,7 @@
 import type { InlineSkill } from "@d4research/shared/inlineSkills";
-import type {
-  OrchestrationV2SearchThreadResult,
-  ProviderInstanceId,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2SearchThreadResult } from "@d4research/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { noneSelectedLabel } from "@d4research/client-runtime/work-log/user-input";
 import { useMessages } from "gt-react";

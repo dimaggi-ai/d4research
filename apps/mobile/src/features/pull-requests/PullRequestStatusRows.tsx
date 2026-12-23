@@ -2,7 +2,7 @@ import { parsePullRequestAnchor } from "@d4research/shared/pullRequestAnchor";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import type { PullRequestAction, PullRequestDetail } from "@d4research/contracts";
+import type { PullRequestAction, PullRequestDetail } from "@d4research/contracts/pullRequest";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import Animated from "react-native-reanimated";

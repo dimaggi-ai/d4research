@@ -1,12 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  DeviceId,
-  SecretProviderId,
-  ThreadId,
-  type SimlockDeviceHostConfig,
-} from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import { DeviceId, type SimlockDeviceHostConfig } from "@d4research/contracts/device";
+import { SecretProviderId } from "@d4research/contracts/secretReference";
 import * as SecretResolver from "@d4research/secret-provider-core/server/SecretResolver";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Effect from "effect/Effect";
@@ -18,7 +15,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";

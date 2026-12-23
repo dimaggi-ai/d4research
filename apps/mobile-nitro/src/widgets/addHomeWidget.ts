@@ -1,4 +1,5 @@
-import type { EnvironmentId, HomeWidget } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { HomeWidget } from "@d4research/contracts/homeWidget";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

@@ -1,4 +1,4 @@
-import type { ProviderOptionDescriptor } from "@d4research/contracts";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildTraitsTriggerDisplay, getDescriptorStringValue } from "./modelTraits.ts";

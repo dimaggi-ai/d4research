@@ -10,12 +10,13 @@ import * as Exit from "effect/Exit";
 import * as Hash from "effect/Hash";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import {
   IssueOperationError,
   IssueTrackerKind,
   IssueUnavailableError,
+  issueTrackerBindingScopes,
   type IssueTrackerAccountId,
-  SourceControlProviderKind,
   type IssueCandidates,
   type IssueCandidatesInput,
   type IssueCommentInput,
@@ -39,11 +40,10 @@ import {
   type IssueTemplateList,
   type IssueTrackerSummary,
   type IssueTrackerProjectBinding,
-  issueTrackerBindingScopes,
   type IssueUpdateInput,
-  type OrchestrationProjectShell,
-  type ProjectId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as SourceControlRateLimit from "@d4research/source-control-core/server/SourceControlRateLimit";
 import {
   IssueTrackerError,

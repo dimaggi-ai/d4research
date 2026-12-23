@@ -1,4 +1,5 @@
-import { type EnvironmentId, isListedThreadLineage } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { isListedThreadLineage } from "@d4research/contracts/orchestrationV2";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { mSource, msg, plural, part } from "gt-i18n";

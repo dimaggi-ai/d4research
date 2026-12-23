@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, ScheduledTaskId } from "@d4research/contracts";
+import { EnvironmentId, ScheduledTaskId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   createMemoryHistory,
   createRootRoute,

@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@d4research/contracts";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
 import { withRelayClientTracing } from "@d4research/shared/relayTracing";

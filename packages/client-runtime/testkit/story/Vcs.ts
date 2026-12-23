@@ -1,19 +1,16 @@
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  EnvironmentId,
   GitActionProgressEvent,
   GitCommandError,
   GitManagerError,
   GitPreparePullRequestThreadResult,
   GitRunStackedActionInput,
-  ProjectId,
-  ThreadId,
   VcsBranchStatus,
   VcsListRefsInput,
   VcsListRefsResult,
   VcsRefreshStatusResponse,
   VcsStatusStreamEvent,
   VcsStatusSubscriptionInput,
-  WS_METHODS,
   type GitRunStackedActionInput as GitRunStackedActionInputType,
   type GitRunStackedActionResult,
   type VcsBranchStatus as VcsBranchStatusType,
@@ -23,7 +20,8 @@ import {
   type VcsStatusResult,
   type VcsStatusStreamEvent as VcsStatusStreamEventType,
   type VcsStatusSubscriptionInput as VcsStatusSubscriptionInputType,
-} from "@d4research/contracts";
+} from "@d4research/contracts/git";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import { expect } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -34,7 +32,9 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { createGitEnvironmentAtoms } from "../../src/state/git.ts";
 import { runAtomCommand } from "../../src/state/runtime.ts";

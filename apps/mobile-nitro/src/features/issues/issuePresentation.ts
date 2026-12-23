@@ -1,5 +1,5 @@
 import { issueEventSentence } from "@d4research/client-runtime/issue-presentation";
-import type { IssueComment, IssueDetail, IssueEvent, IssueState } from "@d4research/contracts";
+import type { IssueComment, IssueDetail, IssueEvent, IssueState } from "@d4research/contracts/issue";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
 

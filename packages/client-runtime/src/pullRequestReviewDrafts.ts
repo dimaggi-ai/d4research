@@ -1,6 +1,8 @@
-import type { PullRequestReviewCommentDraft } from "@d4research/contracts";
+import {
+  type PullRequestReviewCommentDraft,
+  PullRequestReviewCommentDraft as CommentSchema,
+} from "@d4research/contracts/pullRequest";
 import * as Schema from "effect/Schema";
-import { PullRequestReviewCommentDraft as CommentSchema } from "@d4research/contracts";
 
 export type PendingReviewComment = PullRequestReviewCommentDraft & {
   readonly id: string;

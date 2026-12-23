@@ -1,6 +1,6 @@
 // Scan skills without opening an ACP session and starting its MCP servers.
 
-import type { ServerProviderSkill } from "@d4research/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import * as ByteSize from "effect/ByteSize";
 import { compareEntryNames, resolveEntryType } from "@d4research/shared/directoryEntries";
 import * as Effect from "effect/Effect";

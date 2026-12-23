@@ -10,16 +10,11 @@ import {
 } from "@d4research/client-runtime/composerThreadItems";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  PullRequestListInput,
-  ServerProvider,
-  ThreadId,
-  ThreadPullRequestLink,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { PullRequestListInput } from "@d4research/contracts/pullRequest";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import {
   composerPullRequestsFromLinks,
   filterComposerPullRequestMatches,

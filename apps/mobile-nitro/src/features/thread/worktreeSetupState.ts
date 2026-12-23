@@ -4,7 +4,8 @@ import {
   type HeldWorktreeSetup,
   worktreeSetupSettledTurn,
 } from "@d4research/client-runtime/worktree-setup";
-import type { ThreadId, WorktreeSetupSnapshot } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 
 /** A subscription can close or replay an older value during the setup handoff. */
 export function resolveWorktreeSetupSnapshot(

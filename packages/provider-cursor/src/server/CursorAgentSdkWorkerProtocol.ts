@@ -5,7 +5,8 @@ import type {
   SDKUserMessage,
   SteerAckOutcome,
 } from "@cursor/sdk";
-import type { OrchestrationV2ProviderSession, ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProviderSession } from "@d4research/contracts/orchestrationV2";
 
 import type {
   CursorAgentSdkOpenInput,

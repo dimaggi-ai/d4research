@@ -1,4 +1,4 @@
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts/chatAttachment";
 import { expandAssistantCitationsForProvider } from "@d4research/shared/assistantCitations";
 import { mSource, getLocale, msg, plural, part } from "gt-react";
 

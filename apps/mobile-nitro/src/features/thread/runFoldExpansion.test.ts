@@ -4,13 +4,8 @@ import {
   deriveThreadFeedPresentation,
   type ThreadFeedEntry,
 } from "@d4research/client-runtime/work-log/thread-feed";
-import {
-  MessageId,
-  type OrchestrationV2ProjectedTurnItem,
-  RunId,
-  ThreadId,
-  TurnItemId,
-} from "@d4research/contracts";
+import { MessageId, RunId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 

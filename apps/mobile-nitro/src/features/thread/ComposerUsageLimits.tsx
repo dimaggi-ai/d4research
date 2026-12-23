@@ -1,12 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { providerClients } from "@d4research/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@d4research/client-runtime/state/provider-instance-display";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ServerProviderUsageWindow,
-  ThreadId,
   UsageLimitsReport,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerUsageLimits";
 import {
   collectProviderUsageLimits,
   paceOf,

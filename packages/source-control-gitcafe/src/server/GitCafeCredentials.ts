@@ -1,7 +1,7 @@
 import {
   requireSettingsSecretLiteral,
   type SettingsSecretUnresolvedError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settingsSecretValue";
 import { normalizeHost } from "@d4research/source-control-core/server/pullRequestUtils";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

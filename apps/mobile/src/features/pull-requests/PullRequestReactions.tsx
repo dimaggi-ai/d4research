@@ -13,8 +13,8 @@ import type {
   PullRequestComment,
   PullRequestReaction,
   PullRequestReactionContent,
-} from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@d4research/contracts/pullRequest";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useLocale, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

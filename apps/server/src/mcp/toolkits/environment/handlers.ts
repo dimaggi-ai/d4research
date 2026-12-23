@@ -1,14 +1,13 @@
 import { graphemePrefixByCodePoints } from "@d4research/shared/graphemes";
 
-import {
-  type McpServerConfig,
-  type McpServerProjectOverride,
-  type McpServerVariable,
-  OrchestratorMcpFailure,
-  type ProjectId,
-  type SecretRef,
-  type ServerSettings,
-} from "@d4research/contracts";
+import type {
+  McpServerConfig,
+  McpServerProjectOverride,
+  McpServerVariable,
+} from "@d4research/contracts/agentTools";
+import type { ProjectId, SecretRef } from "@d4research/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Environment from "../../../environment/ServerEnvironment.ts";

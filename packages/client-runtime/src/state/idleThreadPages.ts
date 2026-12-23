@@ -1,5 +1,7 @@
-import type { EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
-import type { Atom, AtomRegistry } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { threadKey } from "./entities.ts";
 import type { EnvironmentThreadShell } from "./models.ts";

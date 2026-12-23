@@ -1,5 +1,5 @@
 import { isLinkedThreadWorking, linkedThreadFailure } from "@d4research/client-runtime/linked-thread";
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { EyeIcon, PlugIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";

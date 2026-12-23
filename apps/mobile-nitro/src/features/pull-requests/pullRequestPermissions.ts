@@ -6,12 +6,12 @@ import {
   canResolvePullRequestThread,
 } from "@d4research/client-runtime/pull-request-editing";
 import { canReactPullRequestComment } from "@d4research/client-runtime/pull-request-reactions";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestComment,
   PullRequestDetail,
   PullRequestReviewThread,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 
 import { useMemo } from "react";
 

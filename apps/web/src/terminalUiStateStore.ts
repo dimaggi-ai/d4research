@@ -1,5 +1,5 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@d4research/client-runtime/environment";
-import { type ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "./lib/storage";

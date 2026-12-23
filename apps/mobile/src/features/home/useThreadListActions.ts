@@ -5,7 +5,7 @@ import { getThreadListOrderedSection } from "@d4research/client-runtime/state/th
 import * as ThreadUndo from "@d4research/client-runtime/state/thread-undo";
 import { showThreadUndoNotice } from "./thread-undo-notice";
 import { canSnooze } from "@d4research/client-runtime/state/thread-settled";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { type M, useMessages, msg, part, plural } from "gt-react-native";

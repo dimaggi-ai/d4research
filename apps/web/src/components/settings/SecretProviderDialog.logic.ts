@@ -1,9 +1,9 @@
+import { SecretProviderId } from "@d4research/contracts/secretReference";
 import {
-  SecretProviderId,
   SecretProviderKind,
   SecretProviderLabel,
   type SecretProviderConfig,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import {
   OnePasswordSecretProviderConfig,
   type OnePasswordAccount,

@@ -1,8 +1,5 @@
-import type {
-  ClientConnectionMethod,
-  EnvironmentAuthInvalidError,
-  EnvironmentId,
-} from "@d4research/contracts";
+import type { ClientConnectionMethod, EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentAuthInvalidError } from "@d4research/contracts/environmentHttp";
 import type { RelayProtectedError } from "@d4research/contracts/relay";
 import type { ManagedRelayClientError } from "../relay/managedRelay.ts";
 import { msg } from "gt-i18n";

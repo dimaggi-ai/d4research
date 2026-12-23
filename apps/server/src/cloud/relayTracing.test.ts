@@ -1,10 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import type { ManagedPolicyDocument } from "@d4research/contracts";
+import type { ManagedPolicyDocument } from "@d4research/contracts/managedPolicy";
 import * as RelayTracing from "@d4research/shared/relayTracing";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { allowedFor, relayLayer } from "./relayTracing.ts";

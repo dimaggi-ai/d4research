@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { enrichProviderSnapshotWithVersionAdvisory } from "@d4research/provider-core/server/maintenanceResolver";
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";

@@ -1,6 +1,6 @@
 import { useBroadcastMode } from "~/hooks/useBroadcastMode";
 import { reportClientError } from "~/lib/clientErrorReporting";
-import { type ServerLifecycleWelcomePayload } from "@d4research/contracts";
+import type { ServerLifecycleWelcomePayload } from "@d4research/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@d4research/client-runtime/environment";
 import {
   Outlet,

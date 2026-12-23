@@ -10,7 +10,7 @@ import {
   createThreadFeedCache,
   type ThreadFeedEntry,
 } from "@d4research/client-runtime/work-log/thread-feed";
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-i18n";
 import { useState } from "react";

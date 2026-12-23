@@ -1,9 +1,9 @@
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import {
-  type ChatAttachment,
   isCompactionCommandMessage,
   type OrchestrationV2ProviderCapabilities,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { copySorted } from "@d4research/shared/Array";
 import { isSlashCommand } from "@d4research/shared/composerTrigger";
 import { mSource, msg } from "gt-i18n";

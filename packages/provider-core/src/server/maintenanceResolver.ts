@@ -8,11 +8,8 @@ import type {
   ProviderMaintenanceCapabilities,
   ProviderMaintenanceCommandAction,
 } from "@d4research/provider-core/server/maintenance";
-import {
-  ProviderDriverKind,
-  type ServerProvider,
-  type ServerProviderVersionAdvisory,
-} from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider, ServerProviderVersionAdvisory } from "@d4research/contracts/server";
 import { stripAppImageRuntimeEnv } from "@d4research/shared/appImageRuntimeEnv";
 import { compareSemverVersions, satisfiesSemverRange } from "@d4research/shared/semver";
 import * as HostProcess from "@d4research/shared/HostProcess";

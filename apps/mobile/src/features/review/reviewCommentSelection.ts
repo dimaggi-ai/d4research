@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { type OrchestrationMessageContext, ReviewCommentContextRecord } from "@d4research/contracts";
+import {
+  type OrchestrationMessageContext,
+  ReviewCommentContextRecord,
+} from "@d4research/contracts/composerContext";
 import * as Schema from "effect/Schema";
 import {
   legacyReviewCommentSpans,

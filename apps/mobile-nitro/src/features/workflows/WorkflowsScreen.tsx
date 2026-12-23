@@ -12,9 +12,10 @@ import {
   type WorkflowListTab,
   type WorkflowRunNode,
 } from "@d4research/client-runtime/workflows";
-import type { EnvironmentId, WorkflowRunsSnapshot } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { WorkflowRunsSnapshot } from "@d4research/contracts/workflow";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

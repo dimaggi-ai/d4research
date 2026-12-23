@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@d4research/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@d4research/contracts/auth";
 
 import {
   createBrowseNavigationCoordinator,

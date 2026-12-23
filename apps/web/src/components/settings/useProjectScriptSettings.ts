@@ -1,5 +1,9 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@d4research/contracts";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { ProjectScript } from "@d4research/contracts/project";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { readEnvironmentScope } from "../../state/session";
 import {
   isAtomCommandInterrupted,
@@ -7,17 +11,10 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectScript,
-  type ResolvedKeybindingsConfig,
-  type ServerSettings,
-} from "@d4research/contracts";
 import { resolveProjectScripts } from "@d4research/shared/projectScripts";
 import { clearProjectSettingsOverrides } from "@d4research/shared/projectSettings";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type M, useMessages, msg } from "gt-react";
 import { useRef, useState } from "react";
 

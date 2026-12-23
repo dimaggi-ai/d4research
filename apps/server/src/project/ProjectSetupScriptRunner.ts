@@ -1,4 +1,6 @@
-import { linkOriginIsFenced, ProjectId, type ProjectScript, ThreadId } from "@d4research/contracts";
+import { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { linkOriginIsFenced } from "@d4research/contracts/orchestrationV2";
+import type { ProjectScript } from "@d4research/contracts/project";
 import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import {
   projectScriptRuntimeEnv,

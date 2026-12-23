@@ -1,8 +1,8 @@
 import type { CommandOutputView } from "@d4research/client-runtime/state/command-output";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
 import { TERMINAL_PALETTES, terminalOutputSpans } from "@d4research/shared/terminalOutput";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, Var, useGT, useMessages } from "gt-react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 

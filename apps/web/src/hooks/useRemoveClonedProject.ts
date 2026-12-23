@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useRouter } from "@tanstack/react-router";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type { ScopedProjectRef } from "@d4research/contracts";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
 import { useMessages, msg } from "gt-react";
 
 import { useComposerDraftStore } from "../composerDraftStore";

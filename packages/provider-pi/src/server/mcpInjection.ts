@@ -1,4 +1,4 @@
-import { trimUnescapedCliArgEdges } from "@d4research/contracts";
+import { trimUnescapedCliArgEdges } from "@d4research/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@d4research/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -2,15 +2,13 @@ import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
 import type { ThreadStructure } from "@d4research/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type RuntimeRequestId,
-  type ScopedThreadRef,
-  type ThreadId,
-  type UserInputAttachments,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type {
+  ProviderApprovalDecision,
+  UserInputAttachments,
+} from "@d4research/contracts/providerPolicy";
 import {
   type PendingThreadRequests,
   questionAnswerModel,

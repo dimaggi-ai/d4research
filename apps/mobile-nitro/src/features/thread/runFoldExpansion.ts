@@ -1,5 +1,5 @@
 import type { ThreadFeedEntry } from "@d4research/client-runtime/work-log/thread-feed";
-import type { RunId } from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
 
 export interface RunFoldExpansionState {
   readonly expandedRuns: ReadonlySet<RunId>;

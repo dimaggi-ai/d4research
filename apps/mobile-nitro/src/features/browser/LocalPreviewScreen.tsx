@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { normalizePreviewUrl } from "@d4research/shared/preview";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";

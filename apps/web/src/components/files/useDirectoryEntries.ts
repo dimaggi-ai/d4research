@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import type { EnvironmentId, ProjectEntry } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";

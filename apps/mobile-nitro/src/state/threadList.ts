@@ -24,10 +24,12 @@ import {
   isEnvironmentShellPending,
   projectWorkspaceState,
 } from "@d4research/client-runtime/state/workspace";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { messageSearchTokens } from "@d4research/shared/paletteSearch";
 import { normalizeThreadSearchQuery } from "@d4research/shared/String";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";

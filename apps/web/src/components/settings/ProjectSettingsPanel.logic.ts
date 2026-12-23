@@ -1,5 +1,5 @@
 import { deriveProjectGroupLabel } from "@d4research/client-runtime/state/project-grouping";
-import type { ProjectIconOverride } from "@d4research/contracts";
+import type { ProjectIconOverride } from "@d4research/contracts/project";
 
 import type {
   SidebarProjectGroupMember,

@@ -8,9 +8,9 @@ import {
   toggleSelection,
 } from "@d4research/client-runtime/pull-request-selection";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { PullRequestLabelCandidate } from "@d4research/contracts";
+import type { PullRequestLabelCandidate } from "@d4research/contracts/pullRequest";
 import { withTextDirectionMark } from "@d4research/shared/textDirection";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRoute } from "nitro-ui-navigation";

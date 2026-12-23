@@ -2,7 +2,8 @@ import {
   mapAtomCommandResult,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import type { PreviewSessionSnapshot, ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
 
 import type { BrowserSettingsReadError, OpenPreviewMutation } from "~/browser/openFileInPreview";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";

@@ -13,8 +13,10 @@ import {
 } from "@d4research/client-runtime/state/assets";
 import type { EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import { AssetResource, EnvironmentId } from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { AssetResource } from "@d4research/contracts/assets";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 
 import { assetEnvironment } from "~/state/assets";

@@ -3,16 +3,12 @@ import { rankModelPickerSearch } from "@d4research/client-runtime/model-search";
 import { isReasoningSelect } from "@d4research/client-runtime/model-traits";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { resolveUnstartedThreadModelSelection } from "@d4research/client-runtime/state/unstarted-thread-model";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  managedRuntimeModeDenial,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { managedRuntimeModeDenial } from "@d4research/contracts/managedPolicy";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
@@ -24,7 +20,7 @@ import {
   resolveModelPreferences,
 } from "@d4research/shared/serverSettings";
 import { T3UIKit } from "app-t3uikit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import {
   createContext,

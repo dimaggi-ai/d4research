@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveEnvironmentMachineKind } from "@d4research/contracts";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { fileDisplayName, foldSearchText } from "@d4research/shared/path";
 import { CheckIcon, ChevronDownIcon, FolderIcon, LayersIcon } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";

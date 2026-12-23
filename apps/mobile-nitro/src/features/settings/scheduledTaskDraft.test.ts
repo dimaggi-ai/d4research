@@ -2,11 +2,11 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   ProjectId,
   EnvironmentId,
-  ProviderInstanceId,
-  type ScheduledTask,
   ScheduledTaskId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ScheduledTask } from "@d4research/contracts/scheduledTask";
 import { cannotInheritWebhookSettings } from "@d4research/client-runtime/scheduled-task-webhook";
 
 import {

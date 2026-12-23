@@ -5,16 +5,17 @@ import {
   withoutUsageProviders,
 } from "@d4research/client-runtime/state/usage";
 import { resolveUsageAccess } from "@d4research/client-runtime/state/usage-access";
+import { AuthDiagnosticsReadScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthDiagnosticsReadScope,
   USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
   type UsageProviderKind,
   type UsageSummary,
   type UsageSummaryInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@d4research/shared/usageMerge";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg } from "gt-i18n";
 import { useMemo } from "react";
 

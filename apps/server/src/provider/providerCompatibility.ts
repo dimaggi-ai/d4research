@@ -1,12 +1,11 @@
+import { TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
 import {
-  ProviderSetupError,
-  TrimmedNonEmptyString,
   ServerProviderCompatibilityStatus,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderCompatibilityAdvisory,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
 import { brokenVersionDetail } from "@d4research/provider-core/server/compatibility";
 import { satisfiesSemverRange } from "@d4research/shared/semver";
 import * as Schema from "effect/Schema";

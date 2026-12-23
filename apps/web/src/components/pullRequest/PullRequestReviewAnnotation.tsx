@@ -1,5 +1,5 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestActor,
   PullRequestDiffSide,
   PullRequestRef,
@@ -7,7 +7,7 @@ import type {
   PullRequestReviewThread,
   PullRequestThreadCommentsResult,
   PullRequestThreadComment,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import {
   HammerIcon,
   MessageSquareIcon,

@@ -1,10 +1,10 @@
 import {
   SPEECH_MAX_OPTIONS_BYTES,
+  SpeechTranscriptionOptions,
   type SpeechCustomWords,
   type SpeechAudioEncoding,
   type SpeechBenchmarkTier,
-  SpeechTranscriptionOptions,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import * as Schema from "effect/Schema";
 import recommendationPolicy from "./speechRecommendationPolicy.json" with { type: "json" };
 

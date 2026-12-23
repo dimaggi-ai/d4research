@@ -1,6 +1,6 @@
 import { pullRequestComposerContext } from "@d4research/client-runtime/pull-request-agent-tasks";
-import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 const { enqueueNewChat, restoreDraftAttachments } = vi.hoisted(() => ({

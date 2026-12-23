@@ -1,5 +1,5 @@
 import type { resolveUserMessageDelivery } from "@d4research/client-runtime/user-message";
-import type { OrchestrationV2UserMessageInputIntent } from "@d4research/contracts";
+import type { OrchestrationV2UserMessageInputIntent } from "@d4research/contracts/orchestrationV2";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { reviewGuideState } from "@d4research/client-runtime/review-guide-tour";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { PullRequestReviewGuideResult } from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { PullRequestReviewGuideResult } from "@d4research/contracts/pullRequestReviewGuide";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 

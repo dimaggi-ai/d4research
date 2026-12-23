@@ -1,5 +1,5 @@
 import { isActiveSubagentStatus } from "@d4research/client-runtime/state/subagentRuntime";
-import type { OrchestrationV2Subagent } from "@d4research/contracts";
+import type { OrchestrationV2Subagent } from "@d4research/contracts/orchestrationV2";
 import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
 

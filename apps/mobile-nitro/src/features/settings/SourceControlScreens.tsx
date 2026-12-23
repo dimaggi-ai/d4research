@@ -22,16 +22,13 @@ import {
   type SourceControlHostCredentials,
   type SourceControlHostSettings,
 } from "@d4research/client-runtime/source-control-clients";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type IssueTrackerConnection,
-  type IssueTrackerConnectionList,
-  type ProjectId,
-  type SourceControlSignInPrompt,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@d4research/contracts/issue";
+import type { SourceControlSignInPrompt } from "@d4research/contracts/sourceControl";
 import * as Option from "effect/Option";
-import { AsyncResult, type Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type ReactNode, useRef, useState } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";

@@ -1,9 +1,6 @@
-import type {
-  ModelSelection,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { modelSelectionsEqual } from "@d4research/shared/model";
 
 import type { ProviderContinuationIdentity } from "@d4research/provider-core/server/driver";

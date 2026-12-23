@@ -1,5 +1,6 @@
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
-import type { DesktopCopyFileInput, EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { DesktopCopyFileInput } from "@d4research/contracts/ipc";
 import { fileBasename, resolveWorkspaceFilePath } from "@d4research/shared/path";
 import { type M, msg, useMessages } from "gt-react";
 

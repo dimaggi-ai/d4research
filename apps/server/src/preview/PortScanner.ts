@@ -1,13 +1,13 @@
 import * as NodeWorkerThreads from "node:worker_threads";
 
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS,
   PREVIEW_URL_MAX_LENGTH,
   PreviewStopLocalServerError,
-  ThreadId,
   type DiscoveredLocalServer,
   type PreviewStopLocalServerInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/preview";
 import { signalProcessGroup } from "@d4research/provider-core/server/processGroup";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { windowsSystem32Path } from "@d4research/shared/windowsSystem";
@@ -28,7 +28,8 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as MacProcessEnvironment from "../process/macProcessEnvironment.ts";

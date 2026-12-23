@@ -1,7 +1,8 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import type { EnvironmentShellStatus } from "@d4research/client-runtime/state/shell";
 import type { EnvironmentThreadState } from "@d4research/client-runtime/state/threads";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import * as Option from "effect/Option";
 import type { DraftId } from "./composerDraftStore";
 

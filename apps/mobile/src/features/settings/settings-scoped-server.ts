@@ -1,13 +1,12 @@
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { isManagedSettingPath } from "@d4research/contracts/managedPolicy";
 import {
-  isManagedSettingPath,
   isNullableProjectSettingsOverride,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
-  type EnvironmentId,
-  type ProjectId,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,

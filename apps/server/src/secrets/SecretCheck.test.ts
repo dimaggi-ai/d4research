@@ -1,15 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  SecretProviderId,
-  SecretProviderKind,
-  type SecretReference,
-  SettingsSecretValue,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { SecretProviderId, type SecretReference } from "@d4research/contracts/secretReference";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { SecretProviderKind } from "@d4research/contracts/settings";
+import { SettingsSecretValue } from "@d4research/contracts/settingsSecretValue";
 import type { AnyProviderDriver, ProviderInstance } from "@d4research/provider-core/server/driver";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@d4research/provider-core/server/maintenanceResolver";
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";
@@ -17,7 +13,8 @@ import * as SecretResolver from "@d4research/secret-provider-core/server/SecretR
 import { defineSecretProviderDriver } from "@d4research/secret-provider-core/server/driver";
 import { defineSecretProvider } from "@d4research/secret-provider-core/shared/definition";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";

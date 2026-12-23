@@ -6,16 +6,18 @@ import {
   EventId,
   MessageId,
   NodeId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  type Project,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import type { Project } from "@d4research/contracts/project";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { RelayAgentActivityState } from "@d4research/contracts/relay";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

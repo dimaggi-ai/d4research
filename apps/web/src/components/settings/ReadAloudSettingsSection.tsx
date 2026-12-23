@@ -2,7 +2,7 @@ import { speechLanguageLabel } from "@d4research/client-runtime/speech-model-sea
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { plural, part, T, useGT, useLocale, Var } from "gt-react";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   cancelSpeechSynthesisModelDownload,
   downloadSpeechSynthesisModel,
@@ -14,21 +14,20 @@ import {
   speechModelDownloadErrorDetail,
 } from "@d4research/client-runtime/voice-input";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   CloudSpeechSynthesisProvider,
-  AuthFilesystemReadScope,
-  AuthSettingsWriteScope,
-  CLOUD_SPEECH_PROVIDER_NAMES,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
-  type EnvironmentId,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
+  WORD_TIMING_MODEL_ID,
   type ReadAloudSettings,
   type SpeechSynthesisCatalog,
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisProvider,
-  WORD_TIMING_MODEL_ID,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
+import { CLOUD_SPEECH_PROVIDER_NAMES } from "@d4research/contracts/speech";
 import { foldSearchText } from "@d4research/shared/path";
 import {
   getClientSettings,

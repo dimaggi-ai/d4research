@@ -1,7 +1,7 @@
-import type { DiscoveredLocalServer } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@d4research/contracts/preview";
 import { isLoopbackHost } from "@d4research/shared/preview";
 
-import type { EnvironmentId } from "@d4research/contracts";
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
 import { useDiscoveredPortsState } from "~/portDiscoveryState";
 

@@ -5,7 +5,7 @@ import {
 } from "@d4research/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import * as Haptics from "expo-haptics";
 import { getMessages, msg } from "gt-react-native";
 

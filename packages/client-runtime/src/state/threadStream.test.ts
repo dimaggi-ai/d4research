@@ -2,16 +2,18 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  ORCHESTRATION_V2_WS_METHODS,
   RunId,
   TurnItemId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2SubscribeThreadInput,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2TurnItem,
-  type ServerConfig,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

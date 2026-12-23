@@ -1,6 +1,6 @@
 import { bootstrapRemoteBearerSession } from "@d4research/client-runtime/authorization";
 import type { RemoteEnvironmentRequestError } from "@d4research/client-runtime/rpc";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@d4research/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@d4research/contracts/ipc";
 import { currentDesktopBootstrapToken } from "@d4research/shared/desktopBootstrapToken";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

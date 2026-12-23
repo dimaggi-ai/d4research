@@ -6,12 +6,10 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadHandoffProjectChoice,
-  type TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ThreadHandoffProjectChoice } from "@d4research/contracts/rpc";
 import { withoutRemoteUrlCredentials } from "@d4research/shared/cloneUrl";
 import { msg } from "gt-i18n";
 import { useState } from "react";

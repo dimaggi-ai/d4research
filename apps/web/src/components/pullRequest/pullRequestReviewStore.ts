@@ -1,4 +1,4 @@
-import { type PullRequestRef, PullRequestReviewCommentDraft } from "@d4research/contracts";
+import { type PullRequestRef, PullRequestReviewCommentDraft } from "@d4research/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { persist, type PersistStorage } from "zustand/middleware";

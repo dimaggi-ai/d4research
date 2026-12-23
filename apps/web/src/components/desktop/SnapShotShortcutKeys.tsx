@@ -1,4 +1,4 @@
-import type { SnapShotShortcut } from "@d4research/contracts";
+import type { SnapShotShortcut } from "@d4research/contracts/settings";
 import { snapShotShortcutKeyLabels } from "../../lib/snapShotShortcut";
 import { Kbd, KbdGroup } from "../ui/kbd";
 

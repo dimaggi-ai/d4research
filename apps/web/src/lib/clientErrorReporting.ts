@@ -1,5 +1,5 @@
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import { type ClientErrorSource, sendingTelemetryTier } from "@d4research/contracts";
+import { type ClientErrorSource, sendingTelemetryTier } from "@d4research/contracts/server";
 import { extractAppStackFrames, scrubErrorTag } from "@d4research/shared/telemetryScrub";
 
 import { getClientTelemetryTier } from "~/cloud/publicConfig";

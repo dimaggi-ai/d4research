@@ -32,14 +32,11 @@ import {
 } from "@d4research/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@d4research/client-runtime/environment";
 import { secondTick, toServerClock } from "@d4research/client-runtime/clock";
-import {
-  AuthOrchestrationOperateScope,
-  type ContextMenuSource,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ProjectIconColor,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
+import type { ProjectIconColor } from "@d4research/contracts/project";
 
 import type { TimestampFormat } from "@d4research/contracts/settings";
 import {

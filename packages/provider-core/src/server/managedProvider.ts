@@ -1,8 +1,8 @@
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
-  type ServerProvider,
   ServerSettingsError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@d4research/shared/backgroundActivitySettings";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

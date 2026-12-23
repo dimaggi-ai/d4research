@@ -15,13 +15,13 @@ import { issueKeyIncludesScope } from "@d4research/client-runtime/issue-presenta
 import type { MergedIssueList } from "@d4research/client-runtime/state/issues";
 import { issueTrackerDetailText } from "@d4research/client-runtime/state/issue-trackers";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   IssueInvolvement,
   IssueListInput,
   IssueListSort,
   IssueListState,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import { msg, type Msg } from "gt-i18n";
 import {
   createContext,

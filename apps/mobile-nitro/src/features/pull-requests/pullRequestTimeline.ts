@@ -4,7 +4,7 @@ import {
   type PullRequestComment,
   type PullRequestCommit,
   type PullRequestConversationThread,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { orderByTime } from "@d4research/client-runtime/time-order";
 
 export type ActivityEvent =

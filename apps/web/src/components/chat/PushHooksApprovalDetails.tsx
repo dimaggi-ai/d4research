@@ -1,5 +1,5 @@
 import { pushHooksApprovalRows } from "@d4research/client-runtime/state/thread-requests";
-import type { ProviderApprovalPushHooks } from "@d4research/contracts";
+import type { ProviderApprovalPushHooks } from "@d4research/contracts/providerPolicy";
 import { useMessages } from "gt-react";
 
 /** The branch and hooks a push hooks approval names, under its question. */

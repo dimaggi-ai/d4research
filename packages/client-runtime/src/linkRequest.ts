@@ -1,15 +1,14 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
-import {
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type OrchestrationV2TurnItem,
-  type PeerLinkRequestAnswerInput,
-  type PeerLinkName,
-  type PeerLinkSummary,
-  resolveEnvironmentMachineKind,
-  type ServerConfig,
-} from "@d4research/contracts";
+import type { AuthMcpClientAccess } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
+import type {
+  PeerLinkRequestAnswerInput,
+  PeerLinkName,
+  PeerLinkSummary,
+} from "@d4research/contracts/peerLink";
+import { resolveEnvironmentMachineKind, type ServerConfig } from "@d4research/contracts/server";
 import { isLocalLoopbackHost } from "@d4research/shared/hostClassification";
 import * as Option from "effect/Option";
 

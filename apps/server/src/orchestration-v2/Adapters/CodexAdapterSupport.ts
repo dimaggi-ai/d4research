@@ -1,12 +1,14 @@
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProviderCapabilities,
+  OrchestrationV2ProviderSession,
+} from "@d4research/contracts/orchestrationV2";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
-  type CodexSettings,
-  type OrchestrationV2ProviderCapabilities,
-  type OrchestrationV2ProviderSession,
   type ProviderInstanceId,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { CodexSettings } from "@d4research/contracts/settings";
 import type * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import type * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";

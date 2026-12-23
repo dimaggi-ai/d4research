@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadShell,
-  Project,
-  ThreadId,
-} from "@d4research/contracts";
-import { ProviderInstanceId, RuntimeRequestId } from "@d4research/contracts";
+import {
+  type EnvironmentId,
+  type ThreadId,
+  RuntimeRequestId,
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
+import type { Project } from "@d4research/contracts/project";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import { projectThreadAwarenessV2, subagentUserWait } from "./agentAwareness.ts";

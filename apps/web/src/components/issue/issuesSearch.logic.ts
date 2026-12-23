@@ -1,11 +1,7 @@
 import { pullRequestFilterProjects } from "@d4research/client-runtime/pull-request-project-filter";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/models";
-import {
-  ISSUE_LIST_MAX_EXCLUDED_PROJECTS,
-  type EnvironmentId,
-  type IssueListInput,
-  type ProjectId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { ISSUE_LIST_MAX_EXCLUDED_PROJECTS, type IssueListInput } from "@d4research/contracts/issue";
 import type { IssueListTarget } from "@d4research/client-runtime/state/issues";
 
 import { boundIssueFilterText } from "./issueListPreferences";

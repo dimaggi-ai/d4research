@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { DEFAULT_READ_ALOUD_SETTINGS } from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { DEFAULT_READ_ALOUD_SETTINGS } from "@d4research/contracts/readAloud";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { mobilePreferencesAtom } from "../../state/preferences";
 
 /** The saved read-aloud settings, or the defaults until preferences load. */

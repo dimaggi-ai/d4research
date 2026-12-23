@@ -1,5 +1,5 @@
 import { BearerConnectionTarget, SshConnectionTarget } from "@d4research/client-runtime/connection";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { canFallbackLocalFileToPath, folderDropTarget } from "./folderDrop";

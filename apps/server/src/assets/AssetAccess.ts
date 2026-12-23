@@ -1,5 +1,5 @@
-import type { AssetResource } from "@d4research/contracts";
 import {
+  type AssetResource,
   AssetAttachmentNotFoundError,
   AssetSourceControlMediaUrlValidationError,
   AssetPreviewTypeValidationError,
@@ -14,11 +14,10 @@ import {
   AssetWorkspaceResolutionError,
   AssetWorkspaceRootNormalizationError,
   SOURCE_CONTROL_MEDIA_ASSET,
-  ThreadId,
   NativeAppIconReference,
-  TurnItemId,
-  EnvironmentThemeId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/assets";
+import { ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import { EnvironmentThemeId } from "@d4research/contracts/server";
 import {
   hostPreviewMimeTypeFromExtension,
   isWorkspaceAudioPreviewPath,

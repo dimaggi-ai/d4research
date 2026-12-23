@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import { msg } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

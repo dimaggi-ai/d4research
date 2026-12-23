@@ -1,9 +1,7 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  type EditorId,
-  type EnvironmentId,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EditorId } from "@d4research/contracts/editor";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { useMessages, T, useGT, Var } from "gt-react";
 

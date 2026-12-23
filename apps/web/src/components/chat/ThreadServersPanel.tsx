@@ -1,13 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  AuthTerminalOperateScope,
-  type DiscoveredLocalServer,
-  type EnvironmentId,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthPreviewOperateScope, AuthTerminalOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@d4research/contracts/preview";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

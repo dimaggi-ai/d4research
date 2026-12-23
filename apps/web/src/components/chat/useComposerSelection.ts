@@ -1,19 +1,16 @@
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import type { UnifiedSettings } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { UnifiedSettings } from "@d4research/contracts/settings";
 import { createModelSelection, normalizeSelectionOptions } from "@d4research/shared/model";
 import { useMessages } from "gt-react";
 import type { Dispatch } from "react";
 import type { ComposerThreadTarget, DraftSessionState } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ThreadId,
-  RuntimeMode,
-} from "@d4research/contracts";
 import type { deriveThreadStructureRuntime } from "@d4research/client-runtime/state/thread-execution";
 import { type SetStateAction } from "react";
 import { useNavigate } from "@tanstack/react-router";

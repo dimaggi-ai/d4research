@@ -1,4 +1,4 @@
-import type { ComposerContextId, ComposerContextKind } from "@d4research/contracts";
+import type { ComposerContextId, ComposerContextKind } from "@d4research/contracts/composerContext";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,

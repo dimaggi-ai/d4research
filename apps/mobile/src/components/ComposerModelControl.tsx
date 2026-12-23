@@ -1,4 +1,5 @@
-import type { ModelSelection, ProviderDriverKind } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,

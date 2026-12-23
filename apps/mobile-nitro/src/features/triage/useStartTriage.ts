@@ -4,7 +4,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import type { AuthClientPresentationMetadata, EnvironmentId } from "@d4research/contracts";
+import type { AuthClientPresentationMetadata } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

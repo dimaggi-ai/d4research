@@ -6,18 +6,14 @@ import {
 } from "@d4research/client-runtime/state/provider-instance-display";
 import { msg, type M, mSource } from "gt-react-native";
 
-import type {
-  ModelCapabilities,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ServerConfig as T3ServerConfig,
-} from "@d4research/contracts";
-import {
-  isManagedDriverAllowed,
-  isProviderDriverKind,
-  resolveReportedProviderEnabled,
-} from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@d4research/contracts/managedPolicy";
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { isProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import type { ServerConfig as T3ServerConfig } from "@d4research/contracts/server";
+import { resolveReportedProviderEnabled } from "@d4research/contracts/settings";
 import { normalizeSelectionOptions } from "@d4research/shared/model";
 import { resolveModelShortName } from "@d4research/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@d4research/client-runtime/providerSkills";

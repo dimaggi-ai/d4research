@@ -5,13 +5,13 @@ import {
   type SourceControlAppSignIn,
   type SourceControlDefinition,
 } from "@d4research/source-control-core/shared/definition";
-import {
-  PullRequestUnavailableError,
-  type ServerSettings,
-  type SourceControlAppAccessInput,
-  type SourceControlProviderDiscoveryItem,
-  type SourceControlProviderKind,
-} from "@d4research/contracts";
+import { PullRequestUnavailableError } from "@d4research/contracts/pullRequest";
+import type { ServerSettings } from "@d4research/contracts/settings";
+import type {
+  SourceControlAppAccessInput,
+  SourceControlProviderDiscoveryItem,
+  SourceControlProviderKind,
+} from "@d4research/contracts/sourceControl";
 import { parseGitRemoteRepository } from "@d4research/shared/git";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

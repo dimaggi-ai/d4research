@@ -2,12 +2,13 @@ import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
 
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@d4research/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@d4research/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
 import { planProjectRemoval } from "@d4research/client-runtime/state/projects";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@d4research/contracts";
 import {
   checkProjectAccess,
   reportProjectFailure,

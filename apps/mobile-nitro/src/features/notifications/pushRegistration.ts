@@ -1,14 +1,14 @@
 import { ManagedRelay } from "@d4research/client-runtime/relay";
 import { createRuntimeCommand, runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { resolveThreadAlertKinds } from "@d4research/client-runtime/state/thread-alert-kinds";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
   RelayAgentActivitySnapshotResponse,
   RelayDeviceRegistrationRequest,
   RelayLiveActivityRegistrationRequest,
 } from "@d4research/contracts/relay";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

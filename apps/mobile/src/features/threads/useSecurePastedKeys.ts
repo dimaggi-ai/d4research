@@ -4,7 +4,7 @@ import {
   pastedSecretsInEdit,
   uniquePastedSecretName,
 } from "@d4research/client-runtime/secret-request";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { useRef } from "react";
 

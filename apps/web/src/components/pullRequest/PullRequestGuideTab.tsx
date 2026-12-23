@@ -1,4 +1,6 @@
-import type { EnvironmentId, PullRequestRef, PullRequestReviewGuideStop } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestRef } from "@d4research/contracts/pullRequest";
+import type { PullRequestReviewGuideStop } from "@d4research/contracts/pullRequestReviewGuide";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ThreadStructureTurnItem } from "@d4research/client-runtime/state/shell";
-import { OrchestrationV2ProviderTurnTokenUsage } from "@d4research/contracts";
+import {
+  ContextTransferId,
+  ProviderThreadId,
+  RunId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import { OrchestrationV2ProviderTurnTokenUsage } from "@d4research/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 import { formatContextWindowCompactionMessage } from "../components/chat/compaction.logic";
 import * as DateTime from "effect/DateTime";
-import { ContextTransferId, ProviderThreadId, RunId, ThreadId } from "@d4research/contracts";
 import { makeThreadProjectionFixture } from "../test-fixtures";
 import { formatContextWindowTokens } from "./contextWindow";
 import {

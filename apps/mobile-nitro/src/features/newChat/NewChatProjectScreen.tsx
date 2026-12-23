@@ -17,7 +17,7 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { foldLatinDiacritics } from "@d4research/shared/path";
 import { graphemeCutIndex } from "@d4research/shared/String";
 import { msg, part, plural } from "gt-i18n";

@@ -6,7 +6,7 @@ import {
   readAloudHighlightRoot,
 } from "../../speech/readAloudHighlight";
 import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/assistantInsights";
-import { MessageId, type TurnItemId } from "@d4research/contracts";
+import { MessageId, type TurnItemId } from "@d4research/contracts/baseSchemas";
 import { canForkProjectedAssistantItem } from "@d4research/client-runtime/state/thread-workflows";
 import {
   agentDelegateWorktrees,

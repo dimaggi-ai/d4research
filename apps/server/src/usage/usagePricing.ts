@@ -1,9 +1,9 @@
+import type { UsageModelPriceOverride } from "@d4research/contracts/settings";
 import type {
   UsageCategoryCost,
   UsageCostSource,
-  UsageModelPriceOverride,
   UsageTokenTotals,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 
 import type { UsageRecord, UsageSpeed } from "@d4research/provider-core/server/usage";
 

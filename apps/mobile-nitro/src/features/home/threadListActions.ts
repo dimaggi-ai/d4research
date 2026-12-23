@@ -12,9 +12,9 @@ import {
 import { canSnooze, resolveCustomSnooze } from "@d4research/client-runtime/state/thread-settled";
 import { pinOrderKeyBetween } from "@d4research/client-runtime/state/thread-sort";
 import * as ThreadUndo from "@d4research/client-runtime/state/thread-undo";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, part, plural } from "gt-i18n";
 
 import { m } from "../../i18n/messages.ts";

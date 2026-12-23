@@ -1,4 +1,4 @@
-import type { DesktopPreviewRecordingFrame } from "@d4research/contracts";
+import type { DesktopPreviewRecordingFrame } from "@d4research/contracts/ipc";
 import { contextBridge, ipcRenderer } from "electron";
 
 import { PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL } from "./ipc/channels.ts";

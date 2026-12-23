@@ -1,4 +1,4 @@
-import type { ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { safeDecodeURIComponent } from "@d4research/shared/markdownLinks";

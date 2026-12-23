@@ -1,7 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useGT } from "gt-react";
 import { Volume2Icon } from "lucide-react";
-import type { EnvironmentId, ReadAloudSettings } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ReadAloudSettings } from "@d4research/contracts/readAloud";
 import { useClientSettings } from "../../hooks/useSettings";
 import { readAloudButtonAction } from "@d4research/client-runtime/read-aloud";
 import { readAloudController, warmReadAloud } from "../../speech/readAloud";

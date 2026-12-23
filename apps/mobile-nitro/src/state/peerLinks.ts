@@ -14,8 +14,10 @@ import {
 } from "@d4research/client-runtime/state/peerLinks";
 import { createPeerPairingCodeCommand } from "@d4research/client-runtime/state/peerPairingCode";
 import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type { AuthMcpClientAccess, EnvironmentId } from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { AuthMcpClientAccess } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Result from "effect/Result";
 import { useState } from "react";
 

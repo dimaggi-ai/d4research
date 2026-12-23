@@ -4,10 +4,7 @@ import { ChevronsLeftRightEllipsisIcon, PlusIcon, TerminalIcon } from "lucide-re
 import { useAtomValue } from "@effect/atom-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
-import {
-  type DesktopDiscoveredSshHost,
-  type DesktopSshEnvironmentTarget,
-} from "@d4research/contracts";
+import type { DesktopDiscoveredSshHost, DesktopSshEnvironmentTarget } from "@d4research/contracts/ipc";
 import {
   RelayConnectionRegistration,
   RelayConnectionTarget,

@@ -1,11 +1,9 @@
-import type {
-  BranchNamingOptions,
-  ChatAttachment,
-  ModelSelection,
-  ProjectId,
-  PullRequestReviewGuide,
-  TextGenerationError,
-} from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { TextGenerationError } from "@d4research/contracts/git";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { PullRequestReviewGuide } from "@d4research/contracts/pullRequestReviewGuide";
+import type { BranchNamingOptions } from "@d4research/contracts/settings";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 

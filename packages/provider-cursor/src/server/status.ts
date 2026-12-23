@@ -1,11 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
 import type { SDKModel, SDKUser } from "@cursor/sdk";
-import type {
-  ModelCapabilities,
-  ProviderOptionDescriptor,
-  ServerProviderAuth,
-  ServerProviderModel,
-} from "@d4research/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { ServerProviderAuth, ServerProviderModel } from "@d4research/contracts/server";
 import type { CursorSettings } from "../settings.ts";
 import { createModelCapabilities } from "@d4research/shared/model";
 import * as DateTime from "effect/DateTime";

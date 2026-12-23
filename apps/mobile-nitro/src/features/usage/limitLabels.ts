@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@d4research/contracts";
+import type { ServerProviderUsageWindow } from "@d4research/contracts/providerUsageLimits";
 import { resetCountdown } from "@d4research/shared/usageLimits";
 import { formatDuration } from "@d4research/shared/usageLimitsCopy";
 import { msg } from "gt-i18n";

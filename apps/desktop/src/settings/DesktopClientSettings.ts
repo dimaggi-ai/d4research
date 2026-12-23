@@ -1,4 +1,4 @@
-import { ClientSettingsSchema, type ClientSettings } from "@d4research/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@d4research/contracts/settings";
 import { decodeClientSettingsJson } from "@d4research/shared/clientSettingsFile";
 import { fromLenientJson } from "@d4research/shared/schemaJson";
 import { resolveSymlinkTarget } from "@d4research/shared/symlink";

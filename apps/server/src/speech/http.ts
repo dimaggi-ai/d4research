@@ -1,19 +1,20 @@
-import { SpeechSynthesisError } from "@d4research/contracts";
-import { hasM4aHeader } from "@d4research/shared/m4a";
-import { decodeSpeechUpload } from "@d4research/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
+} from "@d4research/contracts/auth";
+import {
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
-  type EnvironmentSpeechModels,
-  type SpeechSynthesisCatalog,
   EnvironmentVoiceBodyLimit,
-  requiredScopesForServerSettingsPatch,
-  TextGenerationError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
+import { TextGenerationError } from "@d4research/contracts/git";
+import { SpeechSynthesisError, type SpeechSynthesisCatalog } from "@d4research/contracts/readAloud";
+import { requiredScopesForServerSettingsPatch } from "@d4research/contracts/settings";
+import type { EnvironmentSpeechModels } from "@d4research/contracts/speech";
+import { hasM4aHeader } from "@d4research/shared/m4a";
+import { decodeSpeechUpload } from "@d4research/shared/speech";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

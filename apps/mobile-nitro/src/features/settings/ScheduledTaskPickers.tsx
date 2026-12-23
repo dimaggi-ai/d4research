@@ -10,11 +10,11 @@ import {
   trimAsciiWhitespace,
   type EnvironmentId,
   type ThreadId,
-  type VcsListRefsResult,
-  type VcsRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { VcsListRefsResult, VcsRef } from "@d4research/contracts/git";
 import { sanitizeNewRefName } from "@d4research/shared/git";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigation } from "nitro-ui-navigation";

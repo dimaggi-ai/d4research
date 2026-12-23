@@ -2,13 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { providerClients } from "@d4research/client-runtime/provider-clients";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { resetCreditFailureText } from "@d4research/client-runtime/state/usage";
-import {
-  AuthProvidersManageScope,
-  EnvironmentId,
-  type ProviderConsumeResetCreditInput,
-  type ProviderConsumeResetCreditOutcome,
-  type ServerProviderResetCredits,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  ProviderConsumeResetCreditInput,
+  ProviderConsumeResetCreditOutcome,
+  ServerProviderResetCredits,
+} from "@d4research/contracts/providerUsageLimits";
 import {
   collectLimitAccounts,
   collectLimitPools,

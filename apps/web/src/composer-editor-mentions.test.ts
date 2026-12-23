@@ -1,5 +1,6 @@
 import { pastedSecretReference } from "@d4research/client-runtime/secret-request";
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@d4research/contracts";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
 import { composerMathRanges } from "@d4research/shared/composerInlineTokens";
 import { describe, expect, it } from "vite-plus/test";

@@ -3,12 +3,8 @@ import type { ThreadStructure } from "@d4research/client-runtime/state/shell";
 import type { CommandOutputView } from "@d4research/client-runtime/state/command-output";
 import { commandDisplayText } from "@d4research/client-runtime/work-log/command-label";
 import { formatSubagentDisplayTitle } from "@d4research/client-runtime/state/subagent-display";
-import {
-  type EnvironmentId,
-  type OrchestrationV2PendingBackgroundTask,
-  type ThreadId,
-  type TurnItemId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2PendingBackgroundTask } from "@d4research/contracts/orchestrationV2";
 import {
   backgroundWorkHoldsCompletion,
   isPullRequestWatchTask,

@@ -1,10 +1,10 @@
 import { BearerConnectionTarget } from "@d4research/client-runtime/connection";
 import { VoiceInputController } from "@d4research/client-runtime/voice-input";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  EnvironmentId,
   type EnvironmentSpeechStatus,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import { decodeSpeechPcmRequest } from "@d4research/shared/speech";
 import { expect, it, vi } from "vite-plus/test";
 

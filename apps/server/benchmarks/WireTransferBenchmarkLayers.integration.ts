@@ -10,27 +10,27 @@ import { makeManualOnlyProviderMaintenanceCapabilities } from "@d4research/provi
 import { fromRunner } from "@d4research/provider-core/server/textGenerationOperations";
 import * as FeatureFlags from "@d4research/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@d4research/source-control-core/server/SourceControlRateLimit";
+import { AuthEnvironmentScope } from "@d4research/contracts/auth";
 import {
-  AuthEnvironmentScope,
   AuthSessionId,
-  CALM_HOST_PRESSURE,
   EventId,
   NodeId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   TurnItemId,
-  VcsProcessSpawnError,
   type EnvironmentId,
-  type ProjectEntry,
-  type PullRequestDiffResult,
+} from "@d4research/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@d4research/contracts/environment";
+import type { VcsStatusLocalResult, VcsStatusRemoteResult } from "@d4research/contracts/git";
+import type { ProjectEntry } from "@d4research/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { PullRequestDiffResult } from "@d4research/contracts/pullRequest";
+import {
+  CALM_HOST_PRESSURE,
   type ResourceMonitorSnapshotEvent,
-  type ReviewDiffPreviewResult,
-  type ServerProvider,
-  type VcsStatusLocalResult,
-  type VcsStatusRemoteResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/resourceTelemetry";
+import type { ReviewDiffPreviewResult } from "@d4research/contracts/review";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { VcsProcessSpawnError } from "@d4research/contracts/vcs";
 import * as Clock from "effect/Clock";
 import type * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

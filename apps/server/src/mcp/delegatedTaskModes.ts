@@ -1,14 +1,12 @@
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
-  type ModelSelection,
   OrchestratorMcpFailure,
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpInteractionMode,
   type OrchestratorMcpRuntimeMode,
-  type ProviderInteractionMode,
-  type ProviderOptionDescriptor,
-  type ProviderOptionSelection,
-  type RuntimeMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestratorMcp";
+import type { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { ACP_SESSION_MODE_OPTION_ID } from "@d4research/provider-acp/server/sessionConfig";
 import { SLASH_COMMAND_PATTERN } from "@d4research/shared/model";
 import * as Effect from "effect/Effect";

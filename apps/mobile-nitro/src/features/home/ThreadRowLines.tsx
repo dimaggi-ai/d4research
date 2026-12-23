@@ -5,7 +5,8 @@ import {
   type SidebarRowLayout,
   type SidebarRowToken,
 } from "@d4research/client-runtime/thread-row-layout";
-import type { EnvironmentId, EnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import {
   findSearchTokenRanges,
   splitSearchText,

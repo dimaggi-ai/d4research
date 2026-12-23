@@ -1,10 +1,8 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import {
-  ChatFileAttachment,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@d4research/contracts/browserProfile";
+import { ChatFileAttachment } from "@d4research/contracts/chatAttachment";
+import { ScopedThreadRef } from "@d4research/contracts/environment";
+import { PreviewSessionSnapshot } from "@d4research/contracts/preview";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";

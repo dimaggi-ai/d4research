@@ -1,6 +1,7 @@
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { resolveSelfInvocation, type SelfInvocation } from "@d4research/shared/nodeRuntime";
-import { type ModelSelection, ProviderDriverKind } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import type { KiroSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
 import type * as SecureRandom from "effect/crypto/SecureRandom";

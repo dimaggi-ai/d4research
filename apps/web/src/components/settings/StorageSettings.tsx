@@ -2,7 +2,7 @@ import type {
   StorageCleanupReport,
   StorageCleanupSettings,
   WorktreeCleanupRules,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { resolvePastedPath } from "@d4research/shared/path";
 import { resolveWorktreeCleanup } from "@d4research/shared/projectSettings";
 import { useRef, useState } from "react";

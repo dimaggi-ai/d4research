@@ -1,24 +1,23 @@
-import type {
-  ApplicationStoredEvent,
-  OrchestrationProjectShell,
-  OrchestrationV2OlderSettledCount,
-  OrchestrationV2OlderSettledThreads,
-  OrchestrationV2ShellSnapshot,
-  OrchestrationV2ThreadShell,
-  OrchestrationV2ThreadShellPatch,
-  OrchestrationV2ThreadShellSnapshot,
-  OrchestrationV2ShellStreamItem,
-  OrchestrationV2StoredEvent,
-  ProjectId,
-  ThreadId,
-} from "@d4research/contracts";
+import type { ApplicationStoredEvent } from "@d4research/contracts/applicationEvent";
+import type { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
+  type OrchestrationProjectShell,
+  OrchestrationProjectShell as ProjectShellSchema,
+} from "@d4research/contracts/orchestrationProject";
+import {
+  type OrchestrationV2OlderSettledCount,
+  type OrchestrationV2OlderSettledThreads,
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationV2ThreadShellPatch,
+  type OrchestrationV2ThreadShellSnapshot,
+  type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2StoredEvent,
   isListedThreadLineage,
   isLiveSubagentShell,
   isMovedThreadId,
   isOlderSettledThreadShell,
-  OrchestrationProjectShell as ProjectShellSchema,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { turnItemCanChangeUserWait } from "@d4research/shared/agentAwareness";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous digest of a few project rows.

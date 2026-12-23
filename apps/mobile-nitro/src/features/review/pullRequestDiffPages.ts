@@ -1,5 +1,5 @@
 import { orderDiffFilesForReview } from "@d4research/client-runtime/diff-file-order";
-import type { PullRequestDiffResult } from "@d4research/contracts";
+import type { PullRequestDiffResult } from "@d4research/contracts/pullRequest";
 
 import { msg } from "gt-i18n";
 

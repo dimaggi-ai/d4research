@@ -1,5 +1,5 @@
 import { resolveCheckoutBranch } from "@d4research/client-runtime/checkout-branch";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   buildMenuItems,
   type GitActionMenuItem,

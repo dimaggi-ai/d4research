@@ -1,21 +1,23 @@
 import {
   CommandId,
-  type EnvironmentId,
   GitRefName,
-  linkOriginIsFenced,
   MessageId,
-  type ModelSelection,
   ThreadId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
-  type TaskFolderError,
-  type Project as ProjectRecord,
+  type EnvironmentId,
   type RunId,
-  type ServerProvider,
-  T3_PROJECT_FILE_NAME,
-} from "@d4research/contracts";
-import type { Tool } from "effect/ai";
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  linkOriginIsFenced,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+} from "@d4research/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import type { Project as ProjectRecord } from "@d4research/contracts/project";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { T3_PROJECT_FILE_NAME } from "@d4research/contracts/t3ProjectFile";
+import type { TaskFolderError } from "@d4research/contracts/workspaceFolders";
+import type * as Tool from "effect/ai/Tool";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

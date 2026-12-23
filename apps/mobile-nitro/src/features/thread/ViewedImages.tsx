@@ -3,7 +3,8 @@ import {
   resolveViewedImageAsset,
   type ViewedImage as ViewedImageEntry,
 } from "@d4research/client-runtime/work-log/presentation";
-import type { EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { fileBasename } from "@d4research/shared/path";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";

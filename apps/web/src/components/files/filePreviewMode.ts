@@ -1,4 +1,6 @@
-import type { AssetResource, ProjectReadFileError, ScopedThreadRef } from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ProjectReadFileError } from "@d4research/contracts/project";
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
 import { isHostPath, workspaceRelativeFilePath } from "@d4research/shared/path";
 import { mSource, msg } from "gt-react";

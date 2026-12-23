@@ -36,12 +36,10 @@ import {
   resolveThreadWorkingStartedAt,
   workingDurationShownMs,
 } from "@d4research/client-runtime/state/models";
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ThreadGroup,
-  type ThreadIssueLink,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import type { ThreadIssueLink } from "@d4research/contracts/issue";
+import type { ThreadGroup } from "@d4research/contracts/orchestrationV2";
 import { toServerClock } from "@d4research/client-runtime/clock";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { issueChoiceLabels } from "@d4research/client-runtime/issue-presentation";

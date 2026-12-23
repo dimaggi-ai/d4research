@@ -1,4 +1,4 @@
-import type { EditorId } from "@d4research/contracts";
+import type { EditorId } from "@d4research/contracts/editor";
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";

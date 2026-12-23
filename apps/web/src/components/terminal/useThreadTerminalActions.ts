@@ -1,8 +1,5 @@
-import {
-  AuthTerminalOperateScope,
-  AuthTerminalReadScope,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { AuthTerminalOperateScope, AuthTerminalReadScope } from "@d4research/contracts/auth";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { isAtomCommandInterrupted } from "@d4research/client-runtime/state/runtime";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@d4research/shared/projectScripts";

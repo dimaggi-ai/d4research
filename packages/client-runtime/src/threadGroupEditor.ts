@@ -1,10 +1,9 @@
+import { sameThreadGroup, type ThreadGroup } from "@d4research/contracts/orchestrationV2";
 import {
   ProjectMonogramText,
-  sameThreadGroup,
   type ProjectIconColor,
   type ProjectIconOverride,
-  type ThreadGroup,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
 import { PROJECT_ICON_COLORS } from "@d4research/shared/mobileTheme";
 import { countProjectMonogramGraphemes, projectMonogram } from "@d4research/shared/projectMonogram";
 import * as Schema from "effect/Schema";

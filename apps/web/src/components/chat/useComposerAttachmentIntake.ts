@@ -8,7 +8,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
 import {
   type ComposerContextReference,
   collectInlineContextIds,

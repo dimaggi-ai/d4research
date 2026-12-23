@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2Run, RunId } from "@d4research/contracts";
+import type { EnvironmentId, RunId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@d4research/contracts/orchestrationV2";
 import { useSyncExternalStore } from "react";
 
 import type { Thread } from "../../types";

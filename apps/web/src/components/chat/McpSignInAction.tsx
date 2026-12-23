@@ -1,10 +1,6 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type McpStartupFailure,
-  type ProviderThreadId,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProviderThreadId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { McpStartupFailure } from "@d4research/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { writeAgentMcpServerOff } from "@d4research/client-runtime/state/server";
 import { isAgentMcpServerOff, isT3McpServer } from "@d4research/shared/agentTools";

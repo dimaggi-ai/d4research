@@ -1,6 +1,6 @@
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
-import type { ChatAttachment } from "@d4research/contracts";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import { assistantCitationsToPlainText } from "@d4research/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@d4research/shared/composerInlineTokens";

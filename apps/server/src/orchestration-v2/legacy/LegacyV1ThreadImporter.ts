@@ -3,24 +3,28 @@ import {
   threadPullRequestsOf,
 } from "../../sourceControl/threadPullRequests.ts";
 import {
-  ChatAttachment,
-  OrchestrationMessageContext,
-  DEFAULT_MODEL,
   EventId,
   MessageId,
-  ModelSelection,
+  ProjectId,
+  ThreadId,
+  TurnItemId,
+} from "@d4research/contracts/baseSchemas";
+import { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import { DEFAULT_MODEL } from "@d4research/contracts/model";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
   type OrchestrationV2AppThread,
-  OrchestrationV2AppThreadJson,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2TurnItem,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
+  OrchestrationV2AppThreadJson,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import {
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-  TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadPullRequest";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";

@@ -2,7 +2,7 @@ import { createThreadJumpHints } from "@d4research/client-runtime/thread-jump-hi
 import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
   type ThreadJumpKeybindingCommand,
-} from "@d4research/contracts";
+} from "@d4research/contracts/keybindings";
 
 export type HardwareKeyboardCommand =
   | ThreadJumpKeybindingCommand

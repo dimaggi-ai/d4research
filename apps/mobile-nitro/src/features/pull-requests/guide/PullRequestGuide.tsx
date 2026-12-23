@@ -1,5 +1,5 @@
 import type { DiffRow } from "@d4research/client-runtime/review-guide-tour";
-import type { PullRequestReviewGuideStop } from "@d4research/contracts";
+import type { PullRequestReviewGuideStop } from "@d4research/contracts/pullRequestReviewGuide";
 import { msg, plural, part } from "gt-i18n";
 import { Text, View } from "nitro-ui-renderer";
 

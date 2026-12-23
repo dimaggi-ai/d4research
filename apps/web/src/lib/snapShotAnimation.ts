@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import type { ScopedThreadRef, SnapShotSource } from "@d4research/contracts";
+import type { SnapShotSource } from "@d4research/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 
 import type { DraftId } from "../composerDraftStore";
 import { getDesktopSnapShotBridge } from "./desktopSnapShot";

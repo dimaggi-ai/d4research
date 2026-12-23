@@ -5,7 +5,7 @@ import {
 } from "@d4research/client-runtime/pull-request-review-drafts";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { isTestChangedFile } from "@d4research/shared/changedFileKind";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

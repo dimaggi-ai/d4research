@@ -16,17 +16,13 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import {
-  type AssetResource,
-  AuthPreviewOperateScope,
-  type EditorId,
-  type EnvironmentId,
-  type ProjectId,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import { AuthPreviewOperateScope, AuthFilesystemWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { EditorId } from "@d4research/contracts/editor";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
 import { filePreviewDelimiter } from "@d4research/shared/delimitedPreview";
-import { AuthFilesystemWriteScope } from "@d4research/contracts";
 import {
   isWorkspaceAudioPreviewPath,
   isWorkspaceImagePreviewPath,
@@ -36,7 +32,7 @@ import {
   binaryPreviewKind,
 } from "@d4research/shared/filePreview";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   uniformLineEndings,
   VirtualizedFile,

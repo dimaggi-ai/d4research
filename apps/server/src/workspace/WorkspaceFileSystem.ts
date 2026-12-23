@@ -6,11 +6,13 @@ import type {
   FilesystemEntryMetadata,
   FilesystemGetMetadataInput,
   FilesystemGetMetadataResult,
+} from "@d4research/contracts/filesystem";
+import type {
   ProjectReadFileInput,
   ProjectReadFileResult,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import { fileContentRevision } from "@d4research/shared/fileContentRevision";
 import * as HostProcess from "@d4research/shared/HostProcess";

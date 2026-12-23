@@ -1,14 +1,13 @@
+import type { ApplicationProjectEvent } from "@d4research/contracts/applicationEvent";
+import { IsoDateTime, ProjectId } from "@d4research/contracts/baseSchemas";
+import { ThreadEnvMode } from "@d4research/contracts/environment";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
 import {
-  type ApplicationProjectEvent,
-  IsoDateTime,
-  ModelSelection,
-  type OrchestrationProjectShell,
   StoredProjectIcon,
-  ProjectId,
   ProjectScript,
   ProjectTrackedFolders,
-  ThreadEnvMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "@d4research/shared/path";

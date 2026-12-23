@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  ThreadId,
-  type ThreadIssueLink,
-} from "@d4research/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { IssueTrackerKind, type ThreadIssueLink } from "@d4research/contracts/issue";
 import { expect, it } from "vite-plus/test";
 
 import "~/index.css";

@@ -1,17 +1,15 @@
-import { SourceControlProviderKind } from "@d4research/contracts";
+import { IsoDateTime, NonNegativeInt, TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
+import {
+  resolvePullRequestAuthorFilter,
+  type PullRequestCapabilities,
+  type PullRequestListFilters,
+  type PullRequestStackHead,
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { randomUuidV4 } from "@d4research/provider-core/server/randomUuid";
-import {
-  IsoDateTime,
-  NonNegativeInt,
-  resolvePullRequestAuthorFilter,
-  TrimmedNonEmptyString,
-  type PullRequestCapabilities,
-  type PullRequestListFilters,
-  type PullRequestStackHead,
-} from "@d4research/contracts";
 import {
   gitHubActionsJobId,
   PullRequestProviderError,

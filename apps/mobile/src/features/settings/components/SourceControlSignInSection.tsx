@@ -1,6 +1,6 @@
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { type M, useGT, useMessages } from "gt-react-native";
-import type { SourceControlSignInPrompt } from "@d4research/contracts";
+import type { SourceControlSignInPrompt } from "@d4research/contracts/sourceControl";
 import {
   readHostCredentialSettings,
   type SourceControlAppSignIn,

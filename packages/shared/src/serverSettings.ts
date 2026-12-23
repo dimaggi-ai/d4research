@@ -1,31 +1,36 @@
-import type { ModelPreferences } from "@d4research/contracts/settings";
+import type { McpServerName, McpServerProjectOverride } from "@d4research/contracts/agentTools";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import {
-  codexMcpToolApprovalKey,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
+} from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
   defaultInstanceIdForDriver,
-  globalIdleCompaction,
-  type IdleCompactionMode,
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import {
   isProviderAvailable,
   isProviderCheckoutInvestigationCapable,
+  isProviderTextGenerationCapable,
+  type ServerProvider,
+} from "@d4research/contracts/server";
+import {
+  type ModelPreferences,
+  type IdleCompactionMode,
+  type ProjectScopedServerSettingKey,
+  type ServerSettingsPatch,
+  codexMcpToolApprovalKey,
+  globalIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveTextGenerationSelectionEnabled,
   textGeneratorForSelection,
-  isProviderTextGenerationCapable,
-  type McpServerName,
-  type McpServerProjectOverride,
-  type ModelSelection,
-  type ProjectId,
-  type ProjectScopedServerSettingKey,
   ProjectSettingsOverrides,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
   ServerSettings,
-  type ServerSettingsPatch,
   withIdleCompaction,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";

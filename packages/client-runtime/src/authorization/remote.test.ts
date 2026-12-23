@@ -5,7 +5,7 @@ import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import { EnvironmentAuthInvalidError } from "@d4research/contracts";
+import { EnvironmentAuthInvalidError } from "@d4research/contracts/environmentHttp";
 import { hashTelemetryId } from "@d4research/shared/telemetryId";
 import {
   bootstrapRemoteBearerSession,

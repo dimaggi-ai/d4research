@@ -1,4 +1,4 @@
-import { MessageId, ProjectId, ThreadId } from "@d4research/contracts";
+import { MessageId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { isMacPlatform } from "@d4research/shared/keybindings";
 import { normalizeSearchText } from "@d4research/shared/searchRanking";
 import { type CxOptions, cx } from "class-variance-authority";

@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import type { AssistantCitation, ResponseContextRecord } from "@d4research/contracts";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
+import type { ResponseContextRecord } from "@d4research/contracts/composerContext";
 import {
   assistantCitationLabel,
   serializeAssistantCitation,

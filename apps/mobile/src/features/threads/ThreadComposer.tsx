@@ -4,7 +4,7 @@ import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { isSkillReloadCommand } from "@d4research/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -12,16 +12,15 @@ import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@d4research/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@d4research/client-runtime/text-paste";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, MessageId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type ServerConfig as T3ServerConfig,
-  type UsageLimitsReport,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { UsageLimitsReport } from "@d4research/contracts/providerUsageLimits";
+import type { ServerConfig as T3ServerConfig } from "@d4research/contracts/server";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,

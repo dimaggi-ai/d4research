@@ -1,16 +1,15 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Spinner } from "~/components/ui/spinner";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ProjectId,
   PullRequestActor,
   PullRequestFilterOptionsInput,
   PullRequestInvolvement,
   PullRequestLabel,
   PullRequestListFilters,
   PullRequestListState,
-  SourceControlProviderKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import {
   CircleCheckIcon,
   CircleDashedIcon,

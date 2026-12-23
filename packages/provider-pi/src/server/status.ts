@@ -1,10 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  type CustomModelSetting,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import type { CustomModelSetting } from "@d4research/contracts/model";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@d4research/contracts/server";
 import type { PiSettings } from "../settings.ts";
 import { causeErrorTag } from "@d4research/shared/observability";
 import { resolveSpawnCommand } from "@d4research/shared/shell";

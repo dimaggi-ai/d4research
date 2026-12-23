@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type { PreviewViewportSetting, ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewViewportSetting } from "@d4research/contracts/preview";
 import * as Schema from "effect/Schema";
 import { getMessages, msg } from "gt-react";
 

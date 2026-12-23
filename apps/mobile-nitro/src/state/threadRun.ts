@@ -17,16 +17,20 @@ import {
 } from "@d4research/client-runtime/state/thread-execution";
 import { runStopRequested } from "@d4research/client-runtime/state/thread-workflows";
 import {
-  type ChatAttachment,
-  type ComposerContextRecord,
   type EnvironmentId,
-  MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type RunId,
   type ThreadId,
-} from "@d4research/contracts";
+  MessageId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  type ChatAttachment,
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+} from "@d4research/contracts/chatAttachment";
+import type {
+  ComposerContextRecord,
+  OrchestrationMessageContext,
+} from "@d4research/contracts/composerContext";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
@@ -34,7 +38,7 @@ import {
 } from "@d4research/shared/composerContextReferences";
 import { trimMessageText } from "@d4research/shared/model";
 import { subscribeMovedThreadDrafts } from "@d4research/client-runtime/state/peerLinks";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { useMemo } from "react";
 

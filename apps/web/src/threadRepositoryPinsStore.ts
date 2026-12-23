@@ -3,7 +3,7 @@ import {
   unpinThreadRepository,
   type PinnedThreadRepository,
 } from "@d4research/client-runtime/state/thread-repositories";
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { create } from "zustand";
 
 const NO_PINS: ReadonlyArray<PinnedThreadRepository> = Object.freeze([]);

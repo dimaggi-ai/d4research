@@ -1,12 +1,11 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import type { IssueCandidatesTarget } from "@d4research/client-runtime/state/issues";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
   ISSUE_CANDIDATES_QUERY_MAX_LENGTH,
-  type EnvironmentId,
   type IssueInvolvement,
   type IssueListState,
-  type ProjectId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import { FolderGit2Icon, LayersIcon, ListFilterIcon, TagIcon, UserIcon } from "lucide-react";
 import { T, useGT, plural, part } from "gt-react";
 import { useState, type ReactNode } from "react";

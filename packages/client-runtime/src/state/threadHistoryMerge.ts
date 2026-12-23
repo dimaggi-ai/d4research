@@ -5,7 +5,7 @@ import type {
   OrchestrationV2ThreadHistoryPage,
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { isOrchestrationV2TurnItemVisible } from "@d4research/shared/orchestrationV2Timeline";
 import * as DateTime from "effect/DateTime";
 import * as Base64Url from "effect/encoding/Base64Url";

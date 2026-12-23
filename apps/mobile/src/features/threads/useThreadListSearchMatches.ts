@@ -12,7 +12,7 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import { canLeadThreadList } from "@d4research/client-runtime/state/thread-list";
 import { foldSearchQuery, rankMessageMatches } from "@d4research/shared/paletteSearch";
 import { useMemo, useState } from "react";

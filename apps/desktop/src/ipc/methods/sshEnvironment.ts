@@ -5,8 +5,16 @@ import {
   type RemoteEnvironmentAuthError,
 } from "@d4research/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@d4research/client-runtime/environment";
+import { AuthAccessTokenResult, AuthSessionState } from "@d4research/contracts/auth";
+import { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
+import { EnvironmentScopeRequiredError } from "@d4research/contracts/environmentConnectHttp";
 import {
   EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+  EnvironmentOperationForbiddenError,
+  EnvironmentRequestInvalidError,
+} from "@d4research/contracts/environmentHttp";
+import {
   DesktopDiscoveredSshHostSchema,
   DesktopSshBearerBootstrapInputSchema,
   DesktopSshBearerRequestInputSchema,
@@ -16,14 +24,7 @@ import {
   DesktopSshHttpBaseUrlInputSchema,
   DesktopSshPasswordPromptCancelledType,
   DesktopSshPasswordPromptResolutionInputSchema,
-  ExecutionEnvironmentDescriptor,
-  EnvironmentInternalError,
-  EnvironmentOperationForbiddenError,
-  EnvironmentRequestInvalidError,
-  EnvironmentScopeRequiredError,
-  AuthAccessTokenResult,
-  AuthSessionState,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import { SshHttpBridgeError } from "@d4research/ssh/errors";
 import { resolveLoopbackSshHttpBaseUrl } from "@d4research/ssh/tunnel";
 import * as Effect from "effect/Effect";

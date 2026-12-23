@@ -1,11 +1,7 @@
 import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
-import {
-  ClaudeSettings,
-  CodexSettings,
-  type ExecutionEnvironmentPlatformOs,
-  type ServerProvider,
-  type ServerSettings,
-} from "@d4research/contracts";
+import type { ExecutionEnvironmentPlatformOs } from "@d4research/contracts/environment";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { ClaudeSettings, CodexSettings, type ServerSettings } from "@d4research/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

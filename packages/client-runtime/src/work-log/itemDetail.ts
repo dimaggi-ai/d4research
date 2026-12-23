@@ -1,10 +1,10 @@
+import type { AssetResource } from "@d4research/contracts/assets";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type {
-  AssetResource,
   OrchestrationV2FileSearchResult,
   OrchestrationV2ThreadReference,
   OrchestrationV2TurnItem,
-} from "@d4research/contracts";
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { commandItemOutput } from "@d4research/shared/commandOutput";
 import { MCP_APP_OUTPUT_KEY } from "@d4research/shared/mcpApp";
 import { viewedImagePreviewPath } from "@d4research/shared/mediaPreview";

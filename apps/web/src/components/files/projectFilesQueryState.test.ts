@@ -1,5 +1,5 @@
-import type { ProjectReadFileResult } from "@d4research/contracts";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@d4research/contracts/project";
 import { fileContentRevision } from "@d4research/shared/fileContentRevision";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

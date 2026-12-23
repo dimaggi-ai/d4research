@@ -14,7 +14,8 @@ import {
   threadPullRequestKeyOf,
   truncateEnd,
 } from "@d4research/client-runtime/thread-pull-requests";
-import type { ScopedThreadRef, VcsStatusResult } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { VcsStatusResult } from "@d4research/contracts/git";
 import { msg, plural, part, select } from "gt-i18n";
 import { useRef } from "react";
 import type { StackNavigationProp } from "nitro-ui-navigation";

@@ -24,7 +24,8 @@ import {
 import { pickableProjectGroups } from "@d4research/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@d4research/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@d4research/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@d4research/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,

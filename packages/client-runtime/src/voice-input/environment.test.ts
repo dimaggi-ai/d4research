@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  EnvironmentId,
   type EnvironmentSpeechModel,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import { encodeSpeechPcmRequest, speechPcm16ToFloat32 } from "@d4research/shared/speech";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import {
   BearerConnectionTarget,

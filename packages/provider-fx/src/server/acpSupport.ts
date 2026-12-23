@@ -1,5 +1,5 @@
 import type * as EffectAcpSchema from "effect-acp/compat";
-import type { ModelSelection } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import type { FxSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
 import * as Effect from "effect/Effect";

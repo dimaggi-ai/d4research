@@ -1,10 +1,7 @@
-import {
-  ThreadId,
-  type OrchestrationV2LinkOrigin,
-  type Project,
-  type ProjectId,
-  type TerminalCwdNotFoundError,
-} from "@d4research/contracts";
+import { ThreadId, type ProjectId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2LinkOrigin } from "@d4research/contracts/orchestrationV2";
+import type { Project } from "@d4research/contracts/project";
+import type { TerminalCwdNotFoundError } from "@d4research/contracts/terminal";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Hex from "effect/encoding/Hex";

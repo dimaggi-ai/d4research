@@ -1,9 +1,6 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type ChatFileAttachment,
-  type EnvironmentId,
-} from "@d4research/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@d4research/contracts/chatAttachment";
 import { videoMimeType } from "@d4research/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";

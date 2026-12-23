@@ -8,6 +8,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
 import type {
   PullRequestActor,
   PullRequestCheckStatus,
@@ -17,8 +18,7 @@ import type {
   PullRequestReviewThread,
   PullRequestReviewerCandidate,
   PullRequestState,
-} from "@d4research/contracts";
-import { TrimmedNonEmptyString } from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { decodeJsonResult } from "@d4research/shared/schemaJson";
 
 import { dedupeChecks } from "@d4research/source-control-core/server/pullRequestChecks";

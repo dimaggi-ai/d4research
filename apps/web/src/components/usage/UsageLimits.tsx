@@ -1,13 +1,13 @@
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
   type ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
-  ServerProvider,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
-  UsageProviderKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerUsageLimits";
+import { ServerProvider } from "@d4research/contracts/server";
+import { UsageProviderKind } from "@d4research/contracts/usage";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@d4research/client-runtime/state/provider-instance-display";
 import { resetCreditFailureText } from "@d4research/client-runtime/state/usage";

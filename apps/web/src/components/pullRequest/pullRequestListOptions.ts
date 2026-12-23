@@ -1,4 +1,4 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@d4research/contracts";
+import type { PullRequestInvolvement, PullRequestListState } from "@d4research/contracts/pullRequest";
 import {
   CalendarArrowDownIcon,
   CalendarArrowUpIcon,

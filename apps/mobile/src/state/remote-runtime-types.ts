@@ -1,6 +1,7 @@
 import { type EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 import type { MarkedText } from "@d4research/client-runtime/errors";
-import { EnvironmentId, ThreadId, type ServerConfig } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;

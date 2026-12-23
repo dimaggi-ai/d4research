@@ -48,20 +48,20 @@ import {
   View,
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import type { AssetImageDimensions } from "@d4research/contracts/assets";
 import {
-  type AssetImageDimensions,
-  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type RunId,
-  type ScopedThreadRef,
-  type ServerSettings,
   type ThreadId,
   type TurnItemId,
   MessageId,
-  type ToolActivityIcon,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@d4research/contracts/orchestrationV2";
+import type { ToolActivityIcon } from "@d4research/contracts/providerRuntime";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as DateTime from "effect/DateTime";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { workspacePreparationRetryRunIds } from "@d4research/client-runtime/state/turn-item-presentation";
@@ -1738,7 +1738,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly summaryKind: ToolGroupSummaryKind;
   readonly summaryToolIcon?: "browser" | "device" | "t3-code" | "pull-request" | "brain";
   readonly themeAppearance: "light" | "dark";
-  readonly toolSurface?: import("@d4research/contracts").ToolActivitySurface;
+  readonly toolSurface?: import("@d4research/contracts/providerRuntime").ToolActivitySurface;
   readonly toolIcon?: ToolActivityIcon;
   /** The group's tool source, for an icon T3 found that the provider didn't send. */
   readonly toolSourceKey?: string | undefined;

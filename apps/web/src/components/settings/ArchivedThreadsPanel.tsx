@@ -1,6 +1,6 @@
 import { foldSearchText } from "@d4research/shared/path";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import type { ContextMenuSource } from "@d4research/contracts";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";

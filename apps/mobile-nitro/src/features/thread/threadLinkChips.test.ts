@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { themeColorContrastRatio } from "@d4research/shared/mobileTheme";
 import { describe, expect, it } from "vite-plus/test";
 import {

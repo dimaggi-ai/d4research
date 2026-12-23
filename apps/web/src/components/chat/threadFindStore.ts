@@ -1,8 +1,6 @@
-import type {
-  OrchestrationThreadSearchMatch,
-  OrchestrationV2SearchThreadResult,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2SearchThreadResult } from "@d4research/contracts/orchestrationV2";
+import type { OrchestrationThreadSearchMatch } from "@d4research/contracts/threadSearch";
 import { parseScopedThreadKey, scopedThreadKey } from "@d4research/client-runtime/environment";
 import {
   findMessagePhrase,

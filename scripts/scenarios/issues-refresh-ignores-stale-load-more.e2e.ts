@@ -1,10 +1,6 @@
 /// <reference lib="dom" />
-import type {
-  IssueListInput,
-  IssueListResult,
-  IssueTrackerKind,
-  ProjectId,
-} from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { IssueListInput, IssueListResult, IssueTrackerKind } from "@d4research/contracts/issue";
 import { expect } from "e2e";
 
 import { test, WEB } from "./t3.ts";

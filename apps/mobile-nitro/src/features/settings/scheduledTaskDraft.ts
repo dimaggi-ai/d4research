@@ -1,19 +1,17 @@
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import {
   scheduledTaskThreadMode,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderInstanceId,
-  type RuntimeMode,
   type ScheduledTask,
   type ScheduledTaskSendMode,
   type ScheduledTaskThreadMode,
-  type ServerProviderModel,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/scheduledTask";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import { webhookFilterDraftsChanged } from "@d4research/client-runtime/scheduled-task-webhook";
 import { withImplicitFastModeDefault } from "@d4research/shared/model";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";

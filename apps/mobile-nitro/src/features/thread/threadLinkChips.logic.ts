@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScopedThreadRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { normalizeMarkdownLinkDestination } from "@d4research/shared/markdownLinks";
 import {
   flattenThemeColor,

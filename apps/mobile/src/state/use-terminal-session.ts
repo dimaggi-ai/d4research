@@ -6,13 +6,9 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@d4research/client-runtime/state/terminal";
-import {
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  ThreadId,
-  type EnvironmentId,
-  type TerminalAttachInput,
-} from "@d4research/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@d4research/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@d4research/contracts/terminal";
 import { useMemo } from "react";
 
 import { useEnvironmentQuery } from "./query";

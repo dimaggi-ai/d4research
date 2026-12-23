@@ -15,20 +15,15 @@ import * as ThreadUndo from "@d4research/client-runtime/state/thread-undo";
 import { sortSettledThreads } from "@d4research/client-runtime/state/thread-sort";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  ProviderInstanceId,
-  SourceControlProviderKind,
-  RunId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { IssueTrackerKind } from "@d4research/contracts/issue";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@d4research/shared/keybindings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";

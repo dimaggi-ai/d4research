@@ -7,14 +7,10 @@ import type {
   EnvironmentThread,
   EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
-import {
-  allowsPreviewTunnel,
-  EnvironmentId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ServerConfig,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
+import { allowsPreviewTunnel } from "@d4research/contracts/managedPolicy";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { quietThreadShellList } from "@d4research/client-runtime/state/threads";
 import {
@@ -26,7 +22,8 @@ import {
 } from "@d4research/shared/threadLinks";
 import { relabelThreadLinks } from "@d4research/shared/threadLinksCopy";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { orchestrationEnvironment } from "./orchestration";

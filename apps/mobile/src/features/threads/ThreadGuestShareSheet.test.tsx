@@ -1,4 +1,5 @@
-import { EnvironmentId, GuestShareId, ThreadId, type ThreadGuestShare } from "@d4research/contracts";
+import { EnvironmentId, GuestShareId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ThreadGuestShare } from "@d4research/contracts/guestShare";
 import * as DateTime from "effect/DateTime";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";

@@ -1,7 +1,8 @@
 import { type AtomCommandResult, runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import { AuthPreviewOperateScope, type EnvironmentId } from "@d4research/contracts";
+import { AuthPreviewOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type { ClientSettings } from "@d4research/contracts/settings";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import {

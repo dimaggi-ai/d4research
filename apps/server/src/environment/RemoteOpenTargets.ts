@@ -1,4 +1,4 @@
-import { type RemoteOpenTarget } from "@d4research/contracts";
+import type { RemoteOpenTarget } from "@d4research/contracts/editor";
 import { isLocalLoopbackHost, isTailnetHost } from "@d4research/shared/hostClassification";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NetService from "@d4research/shared/Net";

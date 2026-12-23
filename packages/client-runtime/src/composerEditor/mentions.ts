@@ -1,6 +1,6 @@
 import { collectComposerModelMentions } from "@d4research/client-runtime/composer-model-mentions";
 import { pastedSecretReferenceFiles } from "@d4research/client-runtime/secret-request";
-import type { AssistantCitation } from "@d4research/contracts";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
 import { collectAssistantCitations } from "@d4research/shared/assistantCitations";
 import {
   collectComposerContextReferences,

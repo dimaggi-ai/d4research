@@ -9,13 +9,13 @@ import {
   resolveUserMessagePresentation,
   withoutVoiceReferences,
 } from "@d4research/client-runtime/user-message";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type RunId,
-  type ScheduledTaskId,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type {
+  EnvironmentId,
+  RunId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
 import { assistantCitationsToPlainText } from "@d4research/shared/assistantCitations";
 import {
   isAttachmentOnlyBootstrapPrompt,
@@ -30,7 +30,7 @@ import {
 import { markdownMathRanges } from "@d4research/shared/markdownMath";
 import { T3UIKit } from "app-t3uikit";
 import * as Cause from "effect/Cause";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, plural, part } from "gt-i18n";
 import { useEffect, useRef, useState } from "react";
 import { renderRoot, Text, View, ViewController } from "nitro-ui-renderer";

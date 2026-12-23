@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import type { ThreadTitleRegenerationOutcome } from "@d4research/contracts";
+import type { ThreadTitleRegenerationOutcome } from "@d4research/contracts/threadTitle";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,

@@ -9,16 +9,10 @@ import {
 } from "@d4research/client-runtime/pull-request-list";
 import { SavedViewIdentity } from "@d4research/client-runtime/saved-views";
 import { readSearchQueryHistory } from "@d4research/client-runtime/search-query-history";
-import {
-  EnvironmentId,
-  IssueInvolvement,
-  IssueListSort,
-  IssueListState,
-  ProjectId,
-  PullRequestMergeMethod,
-  SidebarProjectGroupingMode,
-} from "@d4research/contracts";
-import { ToolCallVisibility } from "@d4research/contracts/settings";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { IssueInvolvement, IssueListSort, IssueListState } from "@d4research/contracts/issue";
+import { PullRequestMergeMethod } from "@d4research/contracts/pullRequest";
+import { SidebarProjectGroupingMode, ToolCallVisibility } from "@d4research/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { MOBILE_THEME_IDS, type MobileThemeId } from "@d4research/shared/mobileTheme";

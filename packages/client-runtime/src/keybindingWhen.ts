@@ -1,4 +1,4 @@
-import type { KeybindingWhenNode } from "@d4research/contracts";
+import type { KeybindingWhenNode } from "@d4research/contracts/keybindings";
 
 type KnownWhenContext = Readonly<Record<string, boolean>>;
 

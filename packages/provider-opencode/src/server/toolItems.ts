@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@d4research/contracts";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import { parseGrepOutput } from "@d4research/shared/grepOutput";
 import { HTML_RENDER_TOOL_NAME } from "@d4research/shared/htmlRender";

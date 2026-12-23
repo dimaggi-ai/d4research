@@ -1,5 +1,5 @@
 import { pastedSecretReferenceFiles } from "@d4research/client-runtime/secret-request";
-import type { OrchestrationMessageContext } from "@d4research/contracts";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
 import { collectAssistantCitations } from "@d4research/shared/assistantCitations";
 import {
   collectComposerContextReferences,

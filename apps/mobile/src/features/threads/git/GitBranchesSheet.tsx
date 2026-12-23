@@ -1,4 +1,4 @@
-import { trimAsciiWhitespace } from "@d4research/contracts";
+import { trimAsciiWhitespace } from "@d4research/contracts/baseSchemas";
 import { resolveCheckoutBranch } from "@d4research/client-runtime/checkout-branch";
 import { sanitizeFeatureBranchName } from "@d4research/shared/git";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";

@@ -3,14 +3,12 @@ import {
   managedUpdatesDenial,
 } from "@d4research/client-runtime/contract-labels";
 import type { ServerUpdateState } from "@d4research/client-runtime/state/server";
-import {
-  type DesktopUpdateChannel,
-  type EnvironmentId,
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderDriverKind,
-  type ServerConfig,
-  type ServerSelfUpdateCapability,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@d4research/contracts/environment";
+import type { DesktopUpdateChannel } from "@d4research/contracts/ipc";
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@d4research/shared/cliRelease";
 import { compareSemverVersions } from "@d4research/shared/semver";
 import { formatConjunctionList } from "@d4research/client-runtime/list-format";

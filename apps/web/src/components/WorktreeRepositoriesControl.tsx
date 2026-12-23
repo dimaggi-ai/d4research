@@ -4,7 +4,7 @@ import {
   type WorktreeRepositoryChoice,
 } from "@d4research/client-runtime/state/thread-repositories";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import { trimAsciiWhitespace } from "@d4research/contracts";
+import { trimAsciiWhitespace } from "@d4research/contracts/baseSchemas";
 import { foldSearchText } from "@d4research/shared/path";
 import { FolderGitIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";

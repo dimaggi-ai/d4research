@@ -4,7 +4,7 @@
  *
  * @module DesktopManagedPolicy
  */
-import type { ManagedPolicyDocument } from "@d4research/contracts";
+import type { ManagedPolicyDocument } from "@d4research/contracts/managedPolicy";
 import {
   layerWindowsRegistry,
   ManagedPolicyFileError,

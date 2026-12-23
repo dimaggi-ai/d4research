@@ -13,11 +13,9 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  isOrchestrationV2WorkActive,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestrationV2";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
 import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
 import { T, useGT, useMessages } from "gt-react";

@@ -1,21 +1,24 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@d4research/contracts/device";
 import {
-  CLOUD_SPEECH_LABELS,
-  CloudSpeechProvider,
-  EasDeviceHostConfig,
-  isSecretReference,
-  secretReferencesInSettings,
   type ServerSettings,
-  SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
+import {
+  isSecretReference,
+  secretReferencesInSettings,
+} from "@d4research/contracts/settingsSecretValue";
+import { CLOUD_SPEECH_LABELS, CloudSpeechProvider } from "@d4research/contracts/speech";
 import { getProviderClient } from "@d4research/client-runtime/provider-clients";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
 
-import { deriveProviderSettingsFields, type SettingsFormDefinition } from "./ProviderSettingsForm";
+import {
+  deriveProviderSettingsFields,
+  type SettingsFormDefinition,
+} from "@d4research/client-runtime/provider-settings-form";
 
 type SecretUseSettings = Pick<
   ServerSettings,

@@ -1,5 +1,6 @@
 import { type KnownTerminalSession } from "@d4research/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@d4research/contracts";
+import type { ProjectScript } from "@d4research/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@d4research/contracts/terminal";
 import { fileBasename, isWindowsAbsolutePath } from "@d4research/shared/path";
 import { projectScriptMenuLabel } from "@d4research/shared/projectScriptsCopy";
 import { nextTerminalId } from "@d4research/shared/terminalLabels";

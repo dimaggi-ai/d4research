@@ -7,7 +7,7 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import type { ProjectId } from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";

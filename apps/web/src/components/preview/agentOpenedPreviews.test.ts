@@ -1,12 +1,10 @@
 import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
-import {
-  type DeviceServiceState,
-  type EnvironmentId,
-  type PreviewSessionSnapshot,
-  type ServerConfig,
-  ThreadId,
-} from "@d4research/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { type EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { DeviceServiceState } from "@d4research/contracts/device";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
+import type { ServerConfig } from "@d4research/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { browserMiniPlayerSource, usePreviewMiniPlayerStore } from "../../previewMiniPlayerStore";

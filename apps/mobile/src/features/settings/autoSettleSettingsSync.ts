@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ServerSettings } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ServerSettings } from "@d4research/contracts/settings";
 
 export type AutoSettleSettings = Pick<
   ServerSettings,

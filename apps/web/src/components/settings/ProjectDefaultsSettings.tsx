@@ -1,9 +1,7 @@
 import { managedRuntimeModeDenial } from "@d4research/client-runtime/contract-labels";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ModelSelection,
-  type WorktreeSubmodules,
-} from "@d4research/contracts";
+import type { WorktreeSubmodules } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import { createModelSelection, pickModelSelection } from "@d4research/shared/model";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";

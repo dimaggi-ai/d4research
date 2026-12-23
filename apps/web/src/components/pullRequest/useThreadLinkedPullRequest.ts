@@ -1,11 +1,8 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadLinkedPullRequest,
-  type VcsStatusResult,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { VcsStatusResult } from "@d4research/contracts/git";
+import type { ThreadLinkedPullRequest } from "@d4research/contracts/threadPullRequest";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import {
   isAtomCommandInterrupted,

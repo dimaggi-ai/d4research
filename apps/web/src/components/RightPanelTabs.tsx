@@ -12,19 +12,15 @@ import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useProjects, useServerConfigs } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";
-import type {
-  ContextMenuItem,
-  EnvironmentId,
-  IssueTrackerKind,
-  PreviewSessionSnapshot,
-  ProjectId,
-  PullRequestState,
-  ResolvedKeybindingsConfig,
-  ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ContextMenuItem } from "@d4research/contracts/ipc";
+import type { IssueTrackerKind } from "@d4research/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
+import type { PullRequestState } from "@d4research/contracts/pullRequest";
 import { getTerminalLabel } from "@d4research/shared/terminalLabelsCopy";
 import { formatSubagentDisplayTitle } from "@d4research/client-runtime/state/subagent-display";
 import {

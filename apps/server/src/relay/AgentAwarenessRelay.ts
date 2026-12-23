@@ -1,12 +1,11 @@
 import { makeForegroundWorkTracker } from "../orchestration-v2/foregroundWork.ts";
 import type { AgentAwarenessThread } from "../orchestration-v2/ProjectionStore.ts";
+import { ThreadId, type EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   isListedThreadLineage,
-  ThreadId,
-  type EnvironmentId,
   type OrchestrationV2DomainEvent,
-  type Project,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { Project } from "@d4research/contracts/project";
 import {
   RelayApi,
   RelayAgentActivityPublishRateLimitedError,

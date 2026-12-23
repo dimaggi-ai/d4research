@@ -545,6 +545,11 @@ const fixture = (
                 }),
               ),
             getRuntimeRequest: () => Ref.get(request),
+            listActiveThreads: () =>
+              Ref.update(reads, (r) => ({ ...r, catalogs: r.catalogs + 1 })).pipe(
+                Effect.andThen(Ref.get(shells)),
+                Effect.map((all) => all.filter((thread) => thread.archivedAt === null)),
+              ),
             getThreadProjection: () => Ref.get(projection),
             getThreadSnapshotWindow: () =>
               Ref.get(failSnapshot).pipe(

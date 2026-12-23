@@ -25,7 +25,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 
@@ -162,20 +162,18 @@ async function walk(directory: string, input: PeerFilesListInput) {
 
 const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
-  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const isServerInternalPath = yield* makeIsServerInternalPath;
 
   const roots = Effect.gen(function* () {
     const snapshot = yield* projects.snapshot;
-    const shells = yield* threads.getShellSnapshot();
+    const worktrees = yield* projections.getThreadWorktreePaths();
     return [
       ...snapshot.projects.flatMap((project) =>
         project.deletedAt === null ? [project.workspaceRoot] : [],
       ),
-      ...shells.threads.flatMap((thread) =>
-        thread.worktreePath === null ? [] : [thread.worktreePath],
-      ),
+      ...worktrees.map((thread) => thread.worktreePath),
     ];
   }).pipe(
     Effect.mapError(() => failure("io_failed", "Could not read this environment's projects.")),

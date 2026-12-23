@@ -649,7 +649,9 @@ export const layer = Layer.effect(
     });
     const scopedThreads = Effect.fn("D4Agent.scopedThreads")(function* () {
       const { state, config } = yield* bound();
-      const shell = yield* threads.getShellSnapshot().pipe(Effect.mapError(threadError));
+      const shell = yield* threads
+        .getShellSnapshot({ location: "active" })
+        .pipe(Effect.mapError(threadError));
       return shell.threads.filter(
         (thread) =>
           thread.projectId !== state.projectId &&
@@ -1118,13 +1120,12 @@ export const layer = Layer.effect(
         referenceSequence = sequence;
         if (!dirty) return cachedReferences!;
       }
-      const shell = yield* threads.getShellSnapshot().pipe(Effect.mapError(threadError));
-      const visible = shell.threads.filter(
-        (entry) =>
-          entry.deletedAt === null &&
-          entry.archivedAt === null &&
-          entry.projectId !== state.projectId,
-      );
+      const visible = (yield* projections.listActiveThreads().pipe(Effect.mapError(threadError)))
+        .filter((entry) => entry.projectId !== state.projectId)
+        .toSorted(
+          (left, right) =>
+            DateTime.toEpochMillis(left.updatedAt) - DateTime.toEpochMillis(right.updatedAt),
+        );
       const catalog: AgentReference[] = visible.map((entry) => ({
         kind: "thread",
         id: entry.id,
@@ -1462,9 +1463,11 @@ export const layer = Layer.effect(
         }));
       return identity;
     });
-    const digest = Effect.fn("D4Agent.digest")(function* () {
+    const digest = Effect.fn("D4Agent.digest")(function* (
+      scoped: ReadonlyArray<{ readonly id: ThreadId }>,
+    ) {
       const state = yield* scopedState;
-      const visible = new Set((yield* scopedThreads()).map((thread) => thread.id));
+      const visible = new Set(scoped.map((thread) => thread.id));
       return contentFreeDigest(
         (yield* monitor.snapshot.pipe(Effect.mapError(threadError))).filter((update) =>
           visible.has(update.threadId),
@@ -1474,10 +1477,11 @@ export const layer = Layer.effect(
       );
     });
     const list = Effect.fn("D4Agent.list")(function* () {
-      const reports = yield* digest();
+      const scoped = yield* scopedThreads();
+      const reports = yield* digest(scoped);
       const config = yield* settingsService.getSettings.pipe(Effect.mapError(storageError));
       const state = yield* scopedState;
-      const topLevel = (yield* scopedThreads()).filter(
+      const topLevel = scoped.filter(
         (thread) =>
           thread.deletedAt === null &&
           thread.archivedAt === null &&
@@ -3865,7 +3869,9 @@ export const layer = Layer.effect(
       let collectedAt = state.overviewCollectedAt;
       if (Overview.overviewDue(config, [], now, collectedAt ?? state.heartbeatAt, false)) {
         collectedAt = now;
-        const shell = yield* threads.getShellSnapshot().pipe(Effect.mapError(threadError));
+        const shell = yield* threads
+          .getShellSnapshot({ location: "active", unsettledOnly: true })
+          .pipe(Effect.mapError(threadError));
         const own = new Set([
           ...(state.chatThreadIds ?? []),
           ...(state.agentThreads ?? []).map((entry) => entry.threadId),

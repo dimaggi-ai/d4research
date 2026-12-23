@@ -105,7 +105,10 @@ export const layer = Layer.effectDiscard(
       ),
       Effect.forkScoped,
     );
-    const snapshot = yield* service.getShellSnapshot();
+    const snapshot = yield* service.getShellSnapshot({
+      location: "active",
+      activityCandidatesOnly: true,
+    });
     for (const thread of snapshot.threads) {
       if (thread.activeRunId === null) continue;
       for (const id of schedule.update(thread.id, thread.providerInstanceId, true))

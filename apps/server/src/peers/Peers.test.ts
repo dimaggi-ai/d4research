@@ -18,7 +18,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -43,8 +43,8 @@ const layerTest = Peers.layer.pipe(
     }),
   ),
   Layer.provide(
-    Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getShellSnapshot: () => Effect.succeed({ threads: [] } as never),
+    Layer.mock(ProjectionStore.ProjectionStoreV2)({
+      getThreadWorktreePaths: () => Effect.succeed([]),
     }),
   ),
   Layer.provideMerge(GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer))),

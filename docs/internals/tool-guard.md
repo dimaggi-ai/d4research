@@ -38,10 +38,10 @@ list names Claude's shell and file tools (`MultiEdit` included), Codex's `apply_
 
 Core 0.8.1 and older answer a flag they do not know with an explicit allow, unless they have
 already read a fail-closed flag. Every wrapper therefore passes its fail-closed flag first, right
-after `hook`. The wrappers need `-dialect`, which Core has from 0.9.0. The bash wrapper reads
-`tg hook -h` before the call, denies with a reason that says Core is too old when `-dialect` is
-missing, denies when there is no help at all, and passes `-fail-closed-groups` only when it is
-listed.
+after `hook` (the OpenCode plugin only in enforcement mode). The wrappers need `-dialect`, which
+Core has from 0.9.0. The bash wrapper reads `tg hook -h` before the call, denies with a reason that
+says Core is too old when `-dialect` is missing, denies when there is no help at all, and passes
+`-fail-closed-groups` only when it is listed.
 
 The bash wrappers start through `/bin/sh`, because a provider runs the call when its hook cannot
 start and NixOS has no `/bin/bash`. The main one then runs itself with the bash in `/bin`,
@@ -49,7 +49,8 @@ start and NixOS has no `/bin/bash`. The main one then runs itself with the bash 
 directories, so the programs it uses (`timeout`, `perl`, `jq`) are not ones the agent put on
 `PATH`. `/usr/local/bin` is left out because Homebrew on an Intel Mac makes it writable for the
 user. The original `PATH` is used only to find `tg` and `decide`, and their paths are protected. A
-relative path to `tg` counts as not found, because it points into the project.
+relative path to `tg` counts as not found, because it points into the project. The OpenCode plugin
+does the same.
 
 Core's escalate-as-deny reason is rewritten to "Tool Guard review required; ask the user to run
 it." so the agent knows what to do.
@@ -109,8 +110,9 @@ When active, the wrapper runs `tg hook` with `-policy-dir`, `-mode`, an audit lo
 `<data-dir>/decisions.jsonl`, a `-protect-path` list, and
 `-fail-closed-tools` (the listed tools deny when the engine itself fails).
 The protected paths are the policy directory, the managed install directory (binary, wrappers,
-profiles, and audit log), an absolute `tg` binary path (in the bash wrapper also its link target
-and, when no path is set, `tg` in every `PATH` directory), the provider hook configs listed above,
+profiles, and audit log), an absolute `tg` binary path (in the bash wrapper and the OpenCode plugin
+also its link target, and in the bash wrapper `tg` in every `PATH` directory when no path is set),
+the provider hook configs listed above,
 `~/.claude/settings.local.json`, `~/.claude/hooks`, `~/.codex/config.toml`,
 `~/.gemini/settings.json`, `~/.grok/settings.json`, `~/.grok/hooks`, the OpenCode config
 directories (`$XDG_CONFIG_HOME/opencode` and `~/.opencode`), and in every project the `.opencode`
@@ -191,7 +193,7 @@ from the enforcement policy on every policy write ([`toolGuardPolicy.ts`][policy
 
 The bundled rules deny recursive deletion of system/home paths and secret exfiltration over the
 network. The secrets rule matches a shell command that names both a secret source (`env`, a bare
-`set` or `export`, a variable or file whose name marks it as a secret, an SSH private key or the
+`set` or `export`, a variable or file whose name marks it as a secret, an `id_*` SSH private key or the
 whole `.ssh` folder used as input) and a program that sends data (`curl`, `wget`, `nc`, `ssh`,
 `scp` and similar). A network call in Python or JavaScript counts when the code is on the command
 line (`python3 -c`, `node -e`). Code in a file or a here-document does not, because agents write

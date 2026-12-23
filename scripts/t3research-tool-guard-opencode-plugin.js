@@ -15,17 +15,20 @@ import * as NodeURL from "node:url";
 const MODE = process.env.T3RESEARCH_TOOL_GUARD_MODE || "";
 // d4research always sets the binary, empty when it found no Core, so only PATH is a fallback.
 const TG_RAW = process.env.T3RESEARCH_TOOL_GUARD_BIN || "tg";
+// Returns "" when there is no such program. A relative PATH entry is skipped, because it points into
+// the project, where the agent can write.
 function resolveOnPath(bin) {
-  if (!bin || NodePath.isAbsolute(bin)) return bin;
+  if (NodePath.isAbsolute(bin)) return bin;
   for (const dir of (process.env.PATH || "").split(NodePath.delimiter)) {
-    if (!dir) continue;
-    const candidate = NodePath.join(dir, bin);
-    try {
-      NodeFS.accessSync(candidate, NodeFS.constants.X_OK);
-      if (NodeFS.statSync(candidate).isFile()) return candidate;
-    } catch {}
+    if (!NodePath.isAbsolute(dir)) continue;
+    for (const candidate of [NodePath.join(dir, bin), NodePath.join(dir, `${bin}.exe`)]) {
+      try {
+        NodeFS.accessSync(candidate, NodeFS.constants.X_OK);
+        if (NodeFS.statSync(candidate).isFile()) return candidate;
+      } catch {}
+    }
   }
-  return bin;
+  return "";
 }
 const TG = resolveOnPath(TG_RAW);
 const ROOT = __INTEGRATION_ROOT__;
@@ -63,17 +66,15 @@ function protectedPaths(cwd) {
       ".grok/hooks",
       ".pi/extensions",
     ].map((relative) => NodePath.join(anyProject, relative)),
-    ...(NodePath.isAbsolute(TG) ? [TG] : []),
+    TG,
     ...(() => {
       const extra = [NodePath.join(home, ".config", "typesafe", "env")];
-      if (NodePath.isAbsolute(TG)) {
-        try {
-          const real = NodeFS.realpathSync(TG);
-          if (real && real !== TG) extra.push(real);
-        } catch {}
-      }
+      try {
+        const real = NodeFS.realpathSync(TG);
+        if (real && real !== TG) extra.push(real);
+      } catch {}
       const decideBin = resolveOnPath("decide");
-      if (decideBin && NodePath.isAbsolute(decideBin)) {
+      if (decideBin) {
         extra.push(decideBin);
         try {
           const real = NodeFS.realpathSync(decideBin);
@@ -81,7 +82,7 @@ function protectedPaths(cwd) {
         } catch {}
       }
       for (const dir of (process.env.PATH || "").split(NodePath.delimiter)) {
-        if (dir && NodePath.isAbsolute(dir)) extra.push(NodePath.join(dir, "decide"));
+        if (NodePath.isAbsolute(dir)) extra.push(NodePath.join(dir, "decide"));
       }
       return extra;
     })(),
@@ -103,6 +104,7 @@ function protectedPaths(cwd) {
 // Not exported: OpenCode calls every function a plugin module exports as a
 // plugin, so the default export must be the only one.
 function decide(cwd, toolName, args) {
+  if (!TG) return { decision: "deny", reason: "Tool Guard Core was not found." };
   const payload = JSON.stringify({
     hook_event_name: "PreToolUse",
     cwd,

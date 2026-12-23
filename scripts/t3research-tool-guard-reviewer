@@ -7,7 +7,7 @@
 set -u
 # The agent under review can write to user PATH directories, and to /usr/local/bin where Homebrew
 # owns it, so only system tools run here.
-# macOS keeps sha256sum in /sbin.
+# Recent macOS versions have sha256sum in /sbin.
 PATH=/usr/bin:/bin:/sbin
 
 prompt_version="t3r-review-v2"

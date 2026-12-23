@@ -28,6 +28,7 @@ import { useToolGuardStatus } from "../../hooks/useToolGuardStatus";
 import { useToolGuardPolicy } from "../../hooks/useToolGuardPolicy";
 import { useToolGuardReviews, type ToolGuardReviewRow } from "../../hooks/useToolGuardReviews";
 import { readLocalApi } from "../../localApi";
+import { editedConditions, firstMatcher } from "./toolGuardRuleEdit.logic";
 
 const EFFECT_LABELS: Record<ToolGuardRuleEffect, string> = {
   deny: "Deny",
@@ -151,8 +152,9 @@ function RuleEditDialog({
         setRuleId(rule.rule_id);
         setEffect(rule.effect);
         setExcerpt(rule.citation.excerpt);
-        setField(rule.conditions.field ?? rule.conditions.and?.[0]?.field ?? "parameters.command");
-        setPattern(rule.conditions.value ?? rule.conditions.and?.[0]?.value ?? "");
+        const shown = firstMatcher(rule.conditions);
+        setField(shown.field ?? "parameters.command");
+        setPattern(shown.value ?? "");
       } else {
         setRuleId("");
         setEffect("escalate");
@@ -245,7 +247,7 @@ function RuleEditDialog({
               onSave({
                 rule_id: trimmedId,
                 rule_type: "regex",
-                conditions: { field, operator: "regex", value: pattern },
+                conditions: editedConditions(rule?.conditions, field, pattern),
                 effect,
                 citation: { excerpt: excerpt.trim() },
               });

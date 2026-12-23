@@ -781,6 +781,8 @@ describe("managed OpenCode plugin", () => {
     mode: string | undefined,
     reply: string,
     binary: "stub" | "" = "stub",
+    /** The directory of a tg becomes a relative PATH entry. */
+    relativePath = false,
   ) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-oc-plugin-"));
     const argvLog = NodePath.join(root, "argv.json");
@@ -790,6 +792,9 @@ describe("managed OpenCode plugin", () => {
       `#!/usr/bin/env node\nimport fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(argvLog)}, JSON.stringify(process.argv.slice(2)));\nprocess.stdin.resume();\nprocess.stdin.on("end", () => process.stdout.write(${JSON.stringify(reply)}));\n`,
       { mode: 0o755 },
     );
+    const link = NodePath.join(root, "bin", "tg");
+    await NodeFSP.mkdir(NodePath.dirname(link));
+    await NodeFSP.symlink(stub, link);
     const pluginFile = NodePath.join(root, "plugin", "t3research-tool-guard.js");
     await NodeFSP.mkdir(NodePath.dirname(pluginFile), { recursive: true });
     const integrationRoot = NodePath.join(root, "integration$$");
@@ -804,11 +809,15 @@ describe("managed OpenCode plugin", () => {
       mode: process.env.T3RESEARCH_TOOL_GUARD_MODE,
       bin: process.env.T3RESEARCH_TOOL_GUARD_BIN,
       tgBin: process.env.TG_BIN,
+      path: process.env.PATH,
     };
     if (mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
     else process.env.T3RESEARCH_TOOL_GUARD_MODE = mode;
-    process.env.T3RESEARCH_TOOL_GUARD_BIN = binary === "stub" ? stub : "";
+    process.env.T3RESEARCH_TOOL_GUARD_BIN = binary === "stub" ? link : "";
     process.env.TG_BIN = stub;
+    if (relativePath) {
+      process.env.PATH = NodePath.relative(process.cwd(), NodePath.dirname(link));
+    }
     try {
       // The plugin reads its mode when OpenCode imports it.
       const module = await import(/* @vite-ignore */ NodeURL.pathToFileURL(pluginFile).href);
@@ -818,7 +827,7 @@ describe("managed OpenCode plugin", () => {
         | undefined;
       const run = before && (() => before({ tool: "bash" }, { args: { command: "ls" } }));
       const argv = async () => JSON.parse(await NodeFSP.readFile(argvLog, "utf8")) as string[];
-      return { exports: Object.keys(module), run, argv, pluginFile, integrationRoot, stub };
+      return { exports: Object.keys(module), run, argv, pluginFile, integrationRoot, link, stub };
     } finally {
       if (saved.mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
       else process.env.T3RESEARCH_TOOL_GUARD_MODE = saved.mode;
@@ -826,6 +835,7 @@ describe("managed OpenCode plugin", () => {
       else process.env.T3RESEARCH_TOOL_GUARD_BIN = saved.bin;
       if (saved.tgBin === undefined) delete process.env.TG_BIN;
       else process.env.TG_BIN = saved.tgBin;
+      process.env.PATH = saved.path;
     }
   };
   const verdict = (decision: string, reason = "policy says so") =>
@@ -850,8 +860,8 @@ describe("managed OpenCode plugin", () => {
     for (const protectedPath of [
       allowed.integrationRoot,
       allowed.pluginFile,
-      // The OpenCode config directory, every project's OpenCode plugins and config, and the
-      // absolute tg binary.
+      // The OpenCode config directory, every project's OpenCode plugins and config, tg with its
+      // link target, and the reviewer's program and endpoint file.
       NodePath.dirname(NodePath.dirname(allowed.pluginFile)),
       NodePath.join(
         process.env.XDG_CONFIG_HOME || NodePath.join(NodeOS.homedir(), ".config"),
@@ -861,7 +871,13 @@ describe("managed OpenCode plugin", () => {
       ...[".opencode", "opencode.json", ".claude/settings.local.json", ".codex/config.toml"].map(
         (relative) => NodePath.join(NodePath.parse(allowed.pluginFile).root, "**", relative),
       ),
-      allowed.stub,
+      allowed.link,
+      await NodeFSP.realpath(allowed.stub),
+      NodePath.join(
+        process.env.PATH!.split(NodePath.delimiter).find(NodePath.isAbsolute)!,
+        "decide",
+      ),
+      NodePath.join(NodeOS.homedir(), ".config", "typesafe", "env"),
     ]) {
       expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
     }
@@ -883,6 +899,12 @@ describe("managed OpenCode plugin", () => {
     const plugin = await loadPlugin("enforcement", verdict("allow"), "");
     // Only tg on PATH remains; this test's policy directory is empty, so it fails closed.
     await expect(plugin.run!()).rejects.toThrow(/Tool Guard/);
+    await expect(plugin.argv()).rejects.toThrow();
+  });
+
+  it("never runs a tg from a relative PATH entry, which points into the project", async () => {
+    const plugin = await loadPlugin("enforcement", verdict("allow"), "", true);
+    await expect(plugin.run!()).rejects.toThrow(/was not found/);
     await expect(plugin.argv()).rejects.toThrow();
   });
 
@@ -1064,6 +1086,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     const current = await runWrapper({ mode: "enforcement" });
     expect(current.argv?.slice(0, 2)).toEqual(["hook", "-fail-closed-tools"]);
     expect(current.argv).toContain("-fail-closed-groups");
+    // Bash cannot read 08 as an octal number.
+    const padded = await runWrapper({
+      mode: "enforcement",
+      env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: "08" },
+    });
+    expect([padded.stdout, padded.argv?.[0]]).toEqual(["", "hook"]);
     const noGroups = await runWrapper({ mode: "enforcement", help: "-policy-dir -dialect" });
     expect([noGroups.stdout, noGroups.argv?.includes("-fail-closed-groups")]).toEqual(["", false]);
     for (const [help, reason] of [
@@ -1122,6 +1150,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       args: ["--antigravity"],
     });
     expect(decisionOf(agy.stdout)).toMatchObject({ decision: "deny" });
+    // Outside a session that d4research started, the call is not the guard's to deny.
+    const other = await runWrapper({ tools: ["cat"] });
+    expect([other.status, other.stdout]).toEqual([0, ""]);
+    const otherAgy = await runWrapper({ tools: ["cat"], args: ["--antigravity"] });
+    expect(decisionOf(otherAgy.stdout)).toMatchObject({ decision: "allow" });
   });
 
   it("runs no program an agent put on PATH, and protects where Core is looked up", async () => {

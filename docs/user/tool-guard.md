@@ -91,4 +91,6 @@ you can review exactly what would be enforced.
 
 Once the managed integration is installed, the same page becomes an editor: add, edit, or delete
 rules (rule id, effect, matched field, regex pattern, and description). Saved changes apply to the
-managed profile on this environment.
+managed profile on this environment. The editor shows one pattern. For a rule with several, it shows
+the first one: a change to its effect or description keeps the others, and a change to the pattern
+or field replaces them all.

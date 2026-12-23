@@ -1,5 +1,15 @@
 #!/bin/sh
 # Marker used by the T3Research status endpoint: t3research-tool-guard-hook
+
+# A hook entry does nothing outside a session that an enabled d4research environment launched.
+# Antigravity reads an empty reply as a failure, so it gets an explicit allow.
+if [ -z "${T3RESEARCH_TOOL_GUARD_MODE:-}" ]; then
+  if [ "${1:-}" = --antigravity ]; then
+    echo '{"decision":"allow","reason":"Tool Guard is not enabled for this session."}'
+  fi
+  exit 0
+fi
+
 # A provider that cannot start its hook runs the call. /bin/sh is at this path everywhere, while
 # NixOS has no /bin/bash, and an `env bash` could start a program the agent put on PATH.
 case "${BASH:-}" in
@@ -49,11 +59,7 @@ decide() {
   exit 0
 }
 
-# A hook entry does nothing outside a session that an enabled d4research environment launched.
-if [ -z "${T3RESEARCH_TOOL_GUARD_MODE:-}" ]; then
-  decide allow "Tool Guard is not enabled for this session."
-fi
-guard_mode="${T3RESEARCH_TOOL_GUARD_MODE:-enforcement}"
+guard_mode="$T3RESEARCH_TOOL_GUARD_MODE"
 if [ -d "$script_dir/../profiles" ]; then
   default_data_dir="$script_dir/../audit"
 else
@@ -106,6 +112,7 @@ done
 core_seconds="${T3RESEARCH_TOOL_GUARD_TIMEOUT:-20}"
 # Three digits or more are above the limit, and a longer number would overflow the comparison.
 case "$core_seconds" in '' | *[!0-9]* | ???*) core_seconds=20 ;; esac
+core_seconds=$((10#$core_seconds)) # 08 and 09 are not octal numbers.
 if [ "$core_seconds" -lt 1 ]; then core_seconds=1; fi
 if [ "$core_seconds" -gt 20 ]; then core_seconds=20; fi
 limited() {

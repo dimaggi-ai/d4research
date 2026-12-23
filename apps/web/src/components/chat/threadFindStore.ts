@@ -12,7 +12,8 @@ import {
   isMessageWordStartAt,
   messageSearchTokens,
 } from "@d4research/shared/paletteSearch";
-import { create } from "zustand";
+import { create, useStore } from "zustand";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { ThemeAppearance } from "~/themePalette";
 import { rightPanelHostRef } from "../../rightPanelStore";
 import { threadPopoutWindow } from "../../threadPopoutStore";
@@ -40,7 +41,7 @@ export interface ThreadFindState {
   readonly localSelection: ThreadFindLocalSelection | null;
 }
 
-const CLOSED_THREAD_FIND: ThreadFindState = {
+export const CLOSED_THREAD_FIND: ThreadFindState = {
   threadKey: null,
   query: "",
   seed: null,
@@ -227,6 +228,12 @@ export function retainThreadFindForRoute(route: {
   } else if (seed !== state.seed) {
     useThreadFindStore.setState({ seed });
   }
+}
+
+/** Whether find is open in `thread`, as long as find is available there. */
+export function useThreadFindOpen(thread: ScopedThreadRef | null, enabled: boolean): boolean {
+  const openThreadKey = useStore(threadFindStoreOf(useOwnerWindow()), (state) => state.threadKey);
+  return enabled && thread !== null && openThreadKey === scopedThreadKey(thread);
 }
 
 /**

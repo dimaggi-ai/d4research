@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
-import { installSidebarTree } from "../lib/sidebarTree";
+import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@d4research/contracts";
 import {
   dropThreadContext,
@@ -2207,7 +2207,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const attachTreeRef = (node: HTMLUListElement) => {
     const detachMotion = attachListMotionRef(node);
-    const detachTree = installSidebarTree(node);
+    const detachTree = attachSidebarTree(node);
     return () => {
       detachTree?.();
       detachMotion();

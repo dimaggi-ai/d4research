@@ -502,6 +502,14 @@ function setExpandedImagePreview(next: ExpandedImagePreviewState): void {
   if (previous !== null && previous !== ownedSrc(next)) URL.revokeObjectURL(previous);
 }
 
+export function openExpandedImagePreview(
+  threadKey: string,
+  preview: ExpandedImagePreview,
+  fromTimeline = false,
+): void {
+  setExpandedImagePreview({ threadKey, preview, fromTimeline });
+}
+
 function closeExpandedImagePreview(): void {
   setExpandedImagePreview(null);
 }

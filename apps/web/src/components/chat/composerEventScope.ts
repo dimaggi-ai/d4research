@@ -65,6 +65,21 @@ export function markOpenToPermissions(trigger: HTMLElement): void {
   trigger.dataset.openToPermissions = "true";
 }
 
+export function focusRequestedPermission(open: boolean, trigger: HTMLElement | null): void {
+  if (!trigger?.dataset.openToPermissions) return;
+  delete trigger.dataset.openToPermissions;
+  if (open) focusCheckedPermission(trigger);
+}
+
+/** Focuses the checked permission in the menu this trigger opened. */
+function focusCheckedPermission(trigger: HTMLElement | null): void {
+  const popupId = trigger?.getAttribute("aria-controls");
+  const popup = trigger && popupId ? trigger.ownerDocument.getElementById(popupId) : null;
+  popup
+    ?.querySelector<HTMLElement>("[data-composer-permissions] [aria-checked='true']")
+    ?.focus({ preventScroll: true });
+}
+
 /**
  * composer.effort marks the model picker trigger it opens; the picker then moves focus to the
  * selected effort level once its popup is open.

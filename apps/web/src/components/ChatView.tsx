@@ -57,9 +57,9 @@ import {
 } from "@d4research/shared/composerTrigger";
 import { D4AgentPanel } from "./agent/D4Agent";
 import { Suspense } from "react";
-import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
 import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
-import { ThreadFind, ThreadFindCanvas, type ThreadFindControls } from "./chat/ThreadFindProvider";
+import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
+import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { msg, part as gtPart, plural, useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
@@ -169,7 +169,10 @@ import { isScratchProject } from "@d4research/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@d4research/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@d4research/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@d4research/contracts";
-import { isUsageLimitsCommand } from "@d4research/shared/usageLimits";
+import {
+  isUsageLimitsCommand,
+  resolveNewThreadModelSelection,
+} from "@d4research/shared/usageLimits";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import {
@@ -430,7 +433,7 @@ import {
   useEnvironmentSettings,
   useUpdateEnvironmentSettings,
 } from "../hooks/useSettings";
-import { useDeadlinePassed, useNowAfter } from "../hooks/useDeadline";
+import { useDeadlinePassed, useNowAfter, useNowAfterDeadlines } from "../hooks/useDeadline";
 import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
@@ -531,7 +534,7 @@ import {
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
-import { ExpandedImageDialogHost } from "./chat/ExpandedImageDialog";
+import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
 import {
   BranchRestoreConfirmHost,
   DeviceSetupDialogHost,
@@ -637,6 +640,7 @@ import {
   type ProviderHandoffResolution,
 } from "./ChatView.logic";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { RightPanelSheet } from "./RightPanelSheet";
 import { composerImageDedupKey, environmentFileUploadLimit } from "./chat/composerAttachmentFiles";
@@ -699,6 +703,8 @@ import {
 } from "@d4research/client-runtime/state/shell";
 
 const EMPTY_PROVIDERS: ServerProvider[] = [];
+const EMPTY_DEADLINES: ReadonlyArray<number> = [];
+const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
 const ACTIVE_RUN_STATUSES: ReadonlySet<string> = new Set([
   "preparing",
   "queued",
@@ -1271,7 +1277,6 @@ export default function ChatView(props: ChatViewProps) {
     setHeldOptimisticUserMessages((state) =>
       applyOptimisticUserMessagesAction(state, threadId, action),
     );
-  const [expandedImage, setExpandedImage] = useState<ExpandedImagePreview | null>(null);
 
   // Set by "Work locally": the draft whose restored message should be resent
   // once the cancelled dispatch has settled and the draft is in local mode.
@@ -1373,15 +1378,56 @@ export default function ChatView(props: ChatViewProps) {
     ? scopeProjectRef(draftThread.environmentId, draftThread.projectId)
     : null;
   const fallbackDraftProject = useProject(fallbackDraftProjectRef);
+  const draftDefaultModelSelection = draftThread
+    ? resolveProjectSettings(
+        settings,
+        fallbackDraftProject?.id ?? null,
+        fallbackDraftProject ?? undefined,
+      ).settings.defaultModelSelection
+    : null;
+  const draftProviders = draftThread
+    ? (providersByEnvironment.get(draftThread.environmentId) ?? EMPTY_PROVIDERS)
+    : EMPTY_PROVIDERS;
+  const draftResolvedDefaultSelection = draftThread
+    ? (draftDefaultModelSelection ??
+      resolveProjectDefaultProviderModelSelection(draftProviders, settings, draftThread.projectId))
+    : null;
+  const draftFallbackResetDeadlines = (() => {
+    if (!draftThread || !draftResolvedDefaultSelection || !settings.fallbackModelSelection) {
+      return EMPTY_DEADLINES;
+    }
+    const deadlines: number[] = [];
+    for (const instanceId of [
+      draftResolvedDefaultSelection.instanceId,
+      settings.fallbackModelSelection.instanceId,
+    ]) {
+      const provider = draftProviders.find((entry) => entry.instanceId === instanceId);
+      for (const window of provider?.usageLimits?.windows ?? []) {
+        if ((window.usedPercent ?? 0) < 100 || !window.resetsAt) continue;
+        const resetsAtMs = Date.parse(window.resetsAt);
+        if (Number.isFinite(resetsAtMs)) deadlines.push(resetsAtMs);
+      }
+    }
+    return deadlines;
+  })();
+  const draftModelNowMs = useNowAfterDeadlines(draftFallbackResetDeadlines);
+  const draftModelResolution = draftThread
+    ? resolveNewThreadModelSelection({
+        defaultSelection: draftResolvedDefaultSelection,
+        fallbackSelection: settings.fallbackModelSelection,
+        providers: draftProviders,
+        settings,
+        projectId: draftThread.projectId,
+        now: draftModelNowMs,
+      })
+    : null;
+  const draftFallback = draftModelResolution?.fallback ? draftModelResolution : null;
   const localDraftThread = draftThread
     ? buildLocalDraftThread(
         threadId,
         draftThread,
-        resolveProjectSettings(
-          settings,
-          fallbackDraftProject?.id ?? null,
-          fallbackDraftProject ?? undefined,
-        ).settings.defaultModelSelection ?? NO_PROVIDER_MODEL_SELECTION,
+        (draftFallback ? draftFallback.selection : draftDefaultModelSelection) ??
+          NO_PROVIDER_MODEL_SELECTION,
         messages,
       )
     : undefined;
@@ -1832,7 +1878,10 @@ export default function ChatView(props: ChatViewProps) {
   const activeProjectScripts = activeProject ? resolveProjectScripts(settings, activeProject) : [];
   const { projectCloneBannerItem, projectCloneSendBlockReason } =
     useProjectCloneBanner(activeProjectRef);
-  const activeProjectDefaultModelSelection = activeProjectSettings.settings.defaultModelSelection;
+  const activeProjectDefaultModelSelection =
+    !isServerThread && draftFallback
+      ? draftFallback.selection
+      : activeProjectSettings.settings.defaultModelSelection;
   const handleNewThreadInActiveProject = () => {
     startNewThreadForProject(
       activeProjectRef && readNewThreadProjectRef(activeProjectRef),
@@ -2601,6 +2650,11 @@ export default function ChatView(props: ChatViewProps) {
       })),
   );
 
+  const [dismissedFallbackWindow, setDismissedFallbackWindow] = useLocalStorage(
+    `t3code:fallback-notice-dismissed:${environmentId}`,
+    null,
+    DismissedFallbackWindowSchema,
+  );
   const providerStatusDismissalKey = getProviderStatusDismissalKey(
     environmentId,
     activeProviderStatus,
@@ -3509,7 +3563,6 @@ export default function ChatView(props: ChatViewProps) {
     );
   };
   const copyActiveThreadReferenceStable = useStableCallback(copyActiveThreadReference);
-  const closeExpandedImage = () => setExpandedImage(null);
   const {
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
@@ -3875,6 +3928,54 @@ export default function ChatView(props: ChatViewProps) {
   );
   const bannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
+    const fallbackSelection = draftFallback?.selection;
+    const defaultSelection =
+      draftDefaultModelSelection ??
+      resolveProjectDefaultProviderModelSelection(
+        providerStatuses,
+        settings,
+        draftThread?.projectId ?? null,
+      );
+    const fallback =
+      !isServerThread &&
+      multipleModelSelections === null &&
+      !composerModelSelectionExplicit &&
+      draftFallback?.fallback &&
+      (!composerSelectedModelSelection ||
+        (composerSelectedModelSelection.instanceId === fallbackSelection?.instanceId &&
+          composerSelectedModelSelection.model === fallbackSelection?.model))
+        ? draftFallback.fallback
+        : null;
+    const fallbackWindow = fallback
+      ? `${fallback.provider.instanceId}:${fallback.resetsAt ?? ""}`
+      : null;
+    const fallbackItems: ComposerBannerStackItem[] =
+      fallback &&
+      fallbackSelection &&
+      defaultSelection &&
+      fallbackWindow !== dismissedFallbackWindow
+        ? [
+            modelFallbackBannerItem(
+              {
+                fallbackModelName:
+                  providerStatuses
+                    .find((provider) => provider.instanceId === fallbackSelection.instanceId)
+                    ?.models.find((model) => model.slug === fallbackSelection.model)?.name ??
+                  fallbackSelection.model,
+                defaultProviderName: fallback.provider.displayName ?? fallback.provider.driver,
+                defaultModelName:
+                  fallback.provider.models.find((model) => model.slug === defaultSelection.model)
+                    ?.name ?? defaultSelection.model,
+                resetsAt: fallback.resetsAt,
+                timestampFormat,
+                onUseDefault: () =>
+                  onProviderModelSelectStable(defaultSelection.instanceId, defaultSelection.model),
+                onDismiss: () => setDismissedFallbackWindow(fallbackWindow),
+              },
+              messages,
+            ),
+          ]
+        : [];
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
     const freshSessionItems =
       freshSessionPending && activePendingApproval === null
@@ -3898,6 +3999,7 @@ export default function ChatView(props: ChatViewProps) {
     if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
       return [
         ...feedbackBannerItems,
+        ...fallbackItems,
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
@@ -3911,6 +4013,7 @@ export default function ChatView(props: ChatViewProps) {
     }
     return [
       ...feedbackBannerItems,
+      ...fallbackItems,
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
@@ -4012,23 +4115,13 @@ export default function ChatView(props: ChatViewProps) {
   const timelineSkills = activeProviderStatus
     ? resolveProviderMentionSkillsForCwd(activeProviderStatus, gitCwd, retainedSkillMentions)
     : EMPTY_PROVIDER_SKILLS;
-  const threadFindControlsRef = useRef<ThreadFindControls | null>(null);
   const threadFindEnabled = isServerThread && serverConfig?.threadFind === true;
-  const [threadFindOpenThreadKey, setThreadFindOpenThreadKey] = useState<string | null>(null);
-  if (
-    threadFindOpenThreadKey !== null &&
-    (!threadFindEnabled || threadFindOpenThreadKey !== activeThreadKey)
-  ) {
-    setThreadFindOpenThreadKey(null);
-  }
-  const isThreadFindActive =
-    threadFindEnabled && activeThreadKey !== null && threadFindOpenThreadKey === activeThreadKey;
-  const setIsThreadFindActive = (open: boolean) =>
-    setThreadFindOpenThreadKey(open && threadFindEnabled ? activeThreadKey : null);
-  const openThreadFind = () => threadFindControlsRef.current?.open();
-  const openThreadFindStable = useStableCallback(openThreadFind);
-  const closeThreadFind = () => threadFindControlsRef.current?.close();
-  const closeThreadFindStable = useStableCallback(closeThreadFind);
+  const isThreadFindActive = useThreadFindOpen(activeThreadRef, threadFindEnabled);
+  const openThreadFindStable = useStableCallback((threadRef: ScopedThreadRef) => {
+    if (threadFindEnabled && scopedThreadKey(threadRef) === activeThreadKey) {
+      openThreadFind(activeThreadKey);
+    }
+  });
 
   const openComposerControl = (command: Parameters<ChatComposerHandle["openControl"]>[0]) =>
     (({ event }) => {
@@ -4049,7 +4142,7 @@ export default function ChatView(props: ChatViewProps) {
     threadFindKey: threadFindEnabled ? activeThreadKey : null,
     typeIntoComposer: (key) => composerRef.current?.insertTextAtEnd(key) === true,
     closeThreadFind: () => {
-      closeThreadFindStable();
+      if (activeThreadKey !== null) closeThreadFindIn(activeThreadKey);
       focusComposerStable();
     },
     commands: {
@@ -4077,8 +4170,8 @@ export default function ChatView(props: ChatViewProps) {
         event.keyCode !== 229 &&
         turnNavigationRef.current?.step("next") === true,
       "chat.find": () => {
-        if (!isServerThread || serverConfig?.threadFind !== true) return false;
-        openThreadFindStable();
+        if (!threadFindEnabled || activeThreadKey === null) return false;
+        openThreadFind(activeThreadKey);
       },
       ...(rightPanelHidden
         ? { "rightPanel.toggle": () => false, "rightPanel.toggleMaximized": () => false }
@@ -6576,7 +6669,10 @@ export default function ChatView(props: ChatViewProps) {
   const onComposerResumeStable = useStableCallback(onResume);
   const onComposerCompactContextStable = useStableCallback(onCompactContext);
   const onExpandTimelineImageStable = useStableCallback((preview: ExpandedImagePreview) => {
-    setExpandedImage(preview);
+    openExpandedImagePreview(routeThreadKey, preview, true);
+  });
+  const onExpandDraftImage = useStableCallback((preview: ExpandedImagePreview) => {
+    openExpandedImagePreview(routeThreadKey, preview);
   });
   const canAttachPreviewFile =
     canOperateThread &&
@@ -6730,7 +6826,7 @@ export default function ChatView(props: ChatViewProps) {
           onCancelEdit={queuedRunEdit.cancelEdit}
           timestampFormat={timestampFormat}
           onOpenThread={onOpenRelatedThreadStable}
-          onImageExpand={onExpandTimelineImageStable}
+          onImageExpand={onExpandDraftImage}
         />
       </>
     ) : null;
@@ -6856,14 +6952,6 @@ export default function ChatView(props: ChatViewProps) {
   ]);
 
   // Empty state: no active thread
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Releases the expanded video blob URL when its preview closes or changes.
-  useEffect(() => {
-    const item = expandedImage?.images[expandedImage.index];
-    if (item?.type !== "video" || item.src === null || !item.src.startsWith("blob:")) return;
-    const src = item.src;
-    return () => revokeBlobPreviewUrl(src);
-  }, [expandedImage]);
-
   const [previousDraftId, setPreviousDraftId] = useState({ draftId, routeThreadKey });
   if (previousDraftId.draftId !== draftId || previousDraftId.routeThreadKey !== routeThreadKey) {
     setPreviousDraftId({ draftId, routeThreadKey });
@@ -7178,6 +7266,7 @@ export default function ChatView(props: ChatViewProps) {
                   {...(activeDraftLogicalProjectKey
                     ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                     : {})}
+                  {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
                 />
               )}
             </ChatWorkspaceHeader>
@@ -7197,18 +7286,11 @@ export default function ChatView(props: ChatViewProps) {
               providerInstanceId: activeProviderInstanceId,
               thread: activeThreadRef,
               enabled: threadFindEnabled,
-              contentAtom:
-                isThreadFindActive && routeThreadDetailRef
-                  ? environmentThreadDetails.threadAtom(routeThreadDetailRef)
-                  : null,
             }}
-            controlsRef={threadFindControlsRef}
             store={chatCanvasStore}
             rightPanelOpen={rightPanelOpen}
             threadRef={detailsCardThread}
             preview={canvasPreview}
-            isOpen={isThreadFindActive}
-            onOpenChange={setIsThreadFindActive}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
@@ -7733,7 +7815,7 @@ export default function ChatView(props: ChatViewProps) {
                                 focusComposer={focusComposerStable}
                                 scheduleComposerFocus={scheduleComposerFocusStable}
                                 setThreadError={setThreadError}
-                                onExpandImage={onExpandTimelineImageStable}
+                                onExpandImage={onExpandDraftImage}
                                 onFileOpen={openFileAttachmentStable}
                                 editingQueuedAttachments={queuedRunEdit.editingAttachments}
                                 removedEditingQueuedAttachments={
@@ -8135,13 +8217,6 @@ export default function ChatView(props: ChatViewProps) {
       )}
       {embedded || backgroundThread || poppedOut ? null : (
         <ThreadHandoffFollower shell={activeThreadShell} />
-      )}
-      {expandedImage && (
-        <ExpandedImageDialog
-          key={`${expandedImage.images[expandedImage.index]?.src ?? "image"}:${expandedImage.index}`}
-          preview={expandedImage}
-          onClose={closeExpandedImage}
-        />
       )}
       {activeThreadRef && !embedded ? (
         <RightPanelTerminalReconciler threadRef={activeThreadRef} />

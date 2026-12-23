@@ -6,7 +6,7 @@ import {
 import { useGT } from "gt-react";
 import { memo, type ReactNode, use, useRef } from "react";
 import { ComposerControl } from "./ComposerControl";
-import { useComposerMenuProps } from "./composerEventScope";
+import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { EllipsisIcon } from "lucide-react";
 import { shouldExitPlanForDevPipelineSelection } from "../../devPipeline";
@@ -91,6 +91,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
       onOpenChange={(nextOpen) => {
         if (!props.disabled) setOpen(nextOpen);
       }}
+      onOpenChangeComplete={(isOpen) => focusRequestedPermission(isOpen, triggerRef.current)}
     >
       <MenuTrigger
         render={
@@ -219,6 +220,7 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
         <MenuDivider />
         <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Agent access</div>
         <MenuRadioGroup
+          data-composer-permissions=""
           value={props.runtimeMode}
           onValueChange={(value) => {
             if (props.disabled || !value || value === props.runtimeMode) return;

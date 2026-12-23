@@ -2,6 +2,7 @@ import { ThreadNotesButton } from "./ThreadNotes";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  type ScopedThreadRef,
   type ThreadId,
 } from "@d4research/contracts";
 import { contextMenuSourceOf } from "~/contextMenuSource";
@@ -76,6 +77,7 @@ interface ChatHeaderProps {
   /** Omitted where the project is a plain label: a thread pop-out starts no threads. */
   onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
+  onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
   /** Absent where a thread cannot take a status ping at all. */
   statusPing?: { readonly available: boolean; readonly onPing: () => void } | undefined;
 }
@@ -113,6 +115,7 @@ export const ChatHeader = memo(function ChatHeader({
   rightPanelOpen,
   onNewThreadInProject,
   onOpenProjectSettings,
+  onFindInThread,
   onExportResearch,
   statusPing,
 }: ChatHeaderProps) {
@@ -247,6 +250,7 @@ export const ChatHeader = memo(function ChatHeader({
     threadRef: isServerThread ? activeThreadRef : null,
     projectCwd: activeProjectCwd,
     onStartRename: startRename,
+    onFind: onFindInThread,
     // Guest links need T3 Connect, which this build does not run.
     canShareWithGuest: false,
     onExportMarkdown: isServerThread ? onExportResearch : undefined,

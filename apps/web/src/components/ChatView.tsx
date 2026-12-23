@@ -109,6 +109,7 @@ import {
 import { useThreadUpdatedAt, useThreadLastVisitedAt } from "../state/entities";
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
 import {
+  approvalRedirectNotice,
   composerDraftContentChanged,
   loadBalancingSendWarning,
   multipleModelSendBlock,
@@ -188,7 +189,6 @@ import {
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { useChatShortcuts, type ChatShortcutHandler } from "./chat/useChatShortcuts";
-import { getTerminalLabel } from "@d4research/shared/terminalLabels";
 import * as Schema from "effect/Schema";
 import {
   AuthOrchestrationOperateScope,
@@ -237,6 +237,10 @@ import {
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
 
 import { effectiveSnoozed, threadWokeAt } from "@d4research/client-runtime/state/thread-settled";
+import {
+  declinePendingApprovals,
+  sendApprovalFeedback,
+} from "@d4research/client-runtime/state/thread-requests";
 import { childThreadInputsTitle, subagentRequest } from "@d4research/client-runtime/state/threads";
 import { useMarkThreadVisited, useThreadActions } from "../hooks/useThreadActions";
 import {
@@ -304,7 +308,10 @@ import { resolveThreadReferenceCopyTarget } from "@d4research/client-runtime/thr
 
 import { extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
-import { resolveTerminalSessionLabel } from "@d4research/shared/terminalLabelsCopy";
+import {
+  getTerminalLabel,
+  resolveTerminalSessionLabel,
+} from "@d4research/shared/terminalLabelsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type CSSProperties,
@@ -1180,6 +1187,7 @@ const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerminalDra
   keybindings,
   onAddTerminalContext,
 }: PersistentThreadTerminalDrawerProps) {
+  const messages = useMessages();
   const canOperateTerminal = useEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
   const hasTerminalWriteAccess = () =>
     readEnvironmentScope(threadRef.environmentId, AuthTerminalOperateScope);
@@ -1215,7 +1223,7 @@ const PersistentThreadTerminalDrawer = memo(function PersistentThreadTerminalDra
     for (const session of drawerTerminalSessions) {
       next.set(
         session.target.terminalId,
-        resolveTerminalSessionLabel(session.target.terminalId, session.state.summary),
+        resolveTerminalSessionLabel(session.target.terminalId, session.state.summary, messages),
       );
     }
     return next;
@@ -3348,6 +3356,14 @@ export default function ChatView(props: ChatViewProps) {
     composerRef,
     setThreadError,
   });
+  // A send awaits uploads before it declines, so it reads the approvals pending by then.
+  const pendingApprovalsRef = useRef(pendingApprovals);
+  const respondingRequestIdsRef = useRef(respondingRequestIds);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed approvals to refs read by an in-flight send
+  useLayoutEffect(() => {
+    pendingApprovalsRef.current = pendingApprovals;
+    respondingRequestIdsRef.current = respondingRequestIds;
+  }, [pendingApprovals, respondingRequestIds]);
   const [heldApprovalRequestIds, setHeldApprovalRequestIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -4761,7 +4777,8 @@ export default function ChatView(props: ChatViewProps) {
   const closePanelTerminalStable = useStableCallback(closePanelTerminal);
   const requestCloseTerminal = (terminalId: string) => {
     if (!hasTerminalWriteAccess()) return;
-    const label = activeTerminalLabelsById.get(terminalId) ?? getTerminalLabel(terminalId);
+    const label =
+      activeTerminalLabelsById.get(terminalId) ?? getTerminalLabel(terminalId, messages);
     void confirmTerminalClose([label], view).then((confirmed) => {
       if (confirmed && readEnvironmentScope(environmentId, AuthTerminalOperateScope)) {
         closeTerminal(terminalId);
@@ -4771,7 +4788,8 @@ export default function ChatView(props: ChatViewProps) {
   const requestCloseTerminalStable = useStableCallback(requestCloseTerminal);
   const requestClosePanelTerminal = (terminalId: string) => {
     if (!hasTerminalWriteAccess()) return;
-    const label = activeTerminalLabelsById.get(terminalId) ?? getTerminalLabel(terminalId);
+    const label =
+      activeTerminalLabelsById.get(terminalId) ?? getTerminalLabel(terminalId, messages);
     void confirmTerminalClose([label], view).then((confirmed) => {
       if (confirmed && readEnvironmentScope(environmentId, AuthTerminalOperateScope)) {
         closePanelTerminal(terminalId);
@@ -7023,6 +7041,19 @@ export default function ChatView(props: ChatViewProps) {
       const submittedPrompt = commandText;
       if (!submittedPrompt.trim()) return;
       sendInFlightRef.current = true;
+      const shownApprovalIds =
+        (detachedOverride?.sendContext ?? composerRef.current?.getSendContext())
+          ?.shownPendingApprovalIds ?? [];
+      const redirected = await declinePendingApprovals(
+        pendingApprovalsRef.current.filter((approval) =>
+          shownApprovalIds.includes(approval.requestId),
+        ),
+        onRespondToApprovalStable,
+      ).catch(() => false);
+      if (!redirected) {
+        sendInFlightRef.current = false;
+        return;
+      }
       const result = await sendD4AgentMessage({
         environmentId,
         input: {
@@ -7265,6 +7296,10 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
     const multipleModelSelections = sendCtx.multipleModelSelections;
+    const approvalFeedbackTarget = pendingApprovalsRef.current.find(
+      (approval) =>
+        approval.supportsFeedback && approval.requestId === sendCtx.shownPendingApprovalIds[0],
+    );
     const multipleModelBlock =
       multipleModelSelections === null
         ? null
@@ -7900,6 +7935,141 @@ export default function ChatView(props: ChatViewProps) {
       );
       return;
     }
+    // A message sent while approvals are pending redirects the agent. They are declined only
+    // here, after everything above has accepted the send, so local commands and rejected
+    // drafts leave them alone. After navigating away during an upload, the shown approvals
+    // are another thread's, so this send leaves them alone too.
+    const approvalsToDecline =
+      currentRouteThreadKeyRef.current === routeThreadKey
+        ? pendingApprovalsRef.current.filter((approval) =>
+            sendCtx?.shownPendingApprovalIds.includes(approval.requestId),
+          )
+        : [];
+    if (approvalsToDecline.length > 0 || approvalFeedbackTarget !== undefined) {
+      // A draft edited since send, or a paste still landing in it, is no longer the message
+      // the user sent.
+      const attachmentIdsAtSend = composerAttachmentsSnapshot.map((attachment) => attachment.id);
+      // A direct annotation send writes its image and reference into the draft as it sends,
+      // so the live draft may still lack them; anything else differing is a real edit.
+      const annotationImageId = directAnnotation?.image?.id;
+      const attachmentIdsBeforeAnnotation = attachmentIdsAtSend.filter(
+        (id) => id !== annotationImageId,
+      );
+      const sameIds = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
+        left.length === right.length && left.every((id, index) => id === right[index]);
+      const draftChangedSinceSend = () => {
+        const liveDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+        const onCurrentThread = currentRouteThreadKeyRef.current === routeThreadKey;
+        if (onCurrentThread && composerRef.current?.hasPendingAttachments() === true) return true;
+        const sendContext = onCurrentThread ? composerRef.current?.getSendContext() : undefined;
+        const attachmentIds = sendContext
+          ? [...sendContext.images, ...sendContext.files].map((attachment) => attachment.id)
+          : liveDraft
+            ? [...liveDraft.images, ...liveDraft.files].map((attachment) => attachment.id)
+            : attachmentIdsAtSend;
+        const livePrompt = onCurrentThread
+          ? promptRef.current
+          : (liveDraft?.prompt ?? promptAtSend);
+        const promptUnchanged = livePrompt === promptAtSend || livePrompt === promptForSend;
+        const attachmentsUnchanged =
+          sameIds(attachmentIds, attachmentIdsAtSend) ||
+          (annotationImageId !== undefined &&
+            sameIds(attachmentIds, attachmentIdsBeforeAnnotation));
+        // The reply is not in the prompt, so cancelling or changing it is checked on its own.
+        const liveReply = liveDraft?.replyTo ?? null;
+        return !promptUnchanged || !attachmentsUnchanged || liveReply !== replyTo;
+      };
+      const draftBeforeDecline = useComposerDraftStore
+        .getState()
+        .getComposerDraft(composerDraftTarget);
+      const changedBeforeDecline = draftChangedSinceSend();
+      const pendingIdsBeforeDecline = pendingApprovalsRef.current.map(
+        (approval) => approval.requestId,
+      );
+      const approvalResponding = approvalsToDecline.some((approval) =>
+        respondingRequestIdsRef.current.includes(approval.requestId),
+      );
+      if (approvalFeedbackTarget !== undefined) {
+        if (composerAttachmentsSnapshot.length > 0 || outgoingMessageContext !== undefined) {
+          setThreadError(
+            threadIdForSend,
+            gt`Send approval feedback without attachments or added context.`,
+          );
+          sendInFlightRef.current = false;
+          return;
+        }
+        if (
+          changedBeforeDecline ||
+          approvalResponding ||
+          currentRouteThreadKeyRef.current !== routeThreadKey
+        ) {
+          sendInFlightRef.current = false;
+          return;
+        }
+        const sent = await sendApprovalFeedback(
+          approvalFeedbackTarget,
+          messageTextForSend,
+          onRespondToApprovalStable,
+        ).catch(() => false);
+        sendInFlightRef.current = false;
+        if (
+          sent &&
+          !draftChangedSinceSend() &&
+          currentRouteThreadKeyRef.current === routeThreadKey &&
+          useComposerDraftStore.getState().getComposerDraft(composerDraftTarget) ===
+            draftBeforeDecline
+        ) {
+          promptRef.current = "";
+          clearComposerDraftContent(composerDraftTarget);
+          composerRef.current?.resetCursorState();
+        }
+        return;
+      }
+      const declined =
+        !changedBeforeDecline &&
+        !approvalResponding &&
+        (await declinePendingApprovals(approvalsToDecline, onRespondToApprovalStable).catch(
+          () => false,
+        ));
+      const draftChanged =
+        changedBeforeDecline ||
+        draftChangedSinceSend() ||
+        useComposerDraftStore.getState().getComposerDraft(composerDraftTarget) !==
+          draftBeforeDecline;
+      // An approval that arrived during the decline would block the redirect; keep the draft so
+      // the next send declines it too.
+      const approvalArrived = pendingApprovalsRef.current.some(
+        (approval) => !pendingIdsBeforeDecline.includes(approval.requestId),
+      );
+      if (
+        !declined ||
+        draftChanged ||
+        approvalArrived ||
+        currentRouteThreadKeyRef.current !== routeThreadKey
+      ) {
+        sendInFlightRef.current = false;
+        setDockedDraftHeroThreadKey((currentThreadKey) =>
+          currentThreadKey === activeThreadKey ? null : currentThreadKey,
+        );
+        const notice = approvalRedirectNotice(
+          {
+            draftChanged,
+            declined,
+            approvalResponding,
+            approvalArrived,
+          },
+          messages,
+        );
+        if (notice !== null) {
+          toastManager.add({
+            type: "info",
+            title: notice,
+            description: gt`Send again when it's ready.`,
+          });
+        }
+        return;
+      }
+    }
     if (sendQueuesBehindSetup) {
       setSetupQueueSendThreadKey(activeThreadKey);
     } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
@@ -8056,6 +8226,9 @@ export default function ChatView(props: ChatViewProps) {
                 routeThreadKey,
                 target.selection.instanceId,
                 target.selection.model,
+                messageTextForSend,
+                // Context IDs survive draft restoration and attachment re-uploads.
+                context?.records.map((record) => record.contextId) ?? [],
               ]),
               model: target.selection.model,
               uncertainSubmissions: uncertainMultipleSubmissionsRef.current,
@@ -10373,7 +10546,6 @@ export default function ChatView(props: ChatViewProps) {
                                 onResume={onComposerResumeStable}
                                 onInterrupt={onInterruptStable}
                                 onImplementPlanInNewThread={onImplementPlanInNewThreadStable}
-                                onRespondToApproval={onRespondToApprovalStable}
                                 onSelectActivePendingUserInputOption={
                                   onSelectActivePendingUserInputOptionStable
                                 }

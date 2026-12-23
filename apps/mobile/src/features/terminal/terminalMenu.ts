@@ -12,7 +12,7 @@ import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.type
 import type { MessageResolver } from "../../i18n/messages";
 
 export { resolveTerminalSessionLabel } from "@d4research/shared/terminalLabelsCopy";
-export { getTerminalLabel, nextTerminalId } from "@d4research/shared/terminalLabels";
+export { nextTerminalId } from "@d4research/shared/terminalLabels";
 
 export interface TerminalMenuSession {
   readonly terminalId: string;

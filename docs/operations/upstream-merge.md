@@ -103,6 +103,12 @@ Before committing, run `bash release-ops/merge-upstream.sh audit`. For each file
 both sides changed, it lists the upstream lines that the merged file lacks. Check
 that each one was left out on purpose.
 
+Then run `bash release-ops/merge-upstream.sh unwired`. Where the fork keeps its own
+version of a screen, upstream's new helpers merge without a conflict but nothing
+calls them. The command lists those helpers and where upstream uses them. Connect
+each one or leave it out on purpose. Add `--all` to include names that were already
+unused before the merge.
+
 `rename` also runs `release-ops/brand-copy.mjs`, which changes "T3 Code" to
 "d4research" in the visible copy and moves each translation to its new key.
 

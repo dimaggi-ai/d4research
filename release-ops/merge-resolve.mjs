@@ -9,7 +9,7 @@ import * as NodeURL from "node:url";
 
 // Removed from the fork. A path that HEAD still has is never touched, so files kept
 // inside one of these folders merge like any other code.
-const REMOVED = [
+export const REMOVED = [
   "infra/",
   ".github/workflows/deploy-relay.yml",
   ".github/workflows/mobile-nitro-cd.yml",
@@ -237,7 +237,7 @@ const SOURCES = /\.(?:[cm]?[jt]sx?|json|jsonc|css|md|astro)$/;
 const hunkCount = (text) => text.split(/^<<<<<<< /m).length - 1;
 
 /** Reads many Git objects with one process, in the order they were asked for. */
-function readBlobs(names) {
+export function readBlobs(names) {
   const output = NodeChildProcess.execFileSync("git", ["cat-file", "--batch"], {
     input: `${names.join("\n")}\n`,
     maxBuffer: 1 << 30,

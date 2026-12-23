@@ -17,10 +17,11 @@
 #   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch without committing, then run resolve
 #   bash release-ops/merge-upstream.sh resolve                 # settle conflicts that have one right answer, list the rest
 #   bash release-ops/merge-upstream.sh audit                   # list upstream lines the resolved tree leaves out
+#   bash release-ops/merge-upstream.sh unwired [--all]         # list upstream code the merge brought in that nothing here uses
 #   bash release-ops/merge-upstream.sh rename [path...]        # apply rename map to working tree (idempotent)
 #   bash release-ops/merge-upstream.sh check                   # check identifiers and the morph map, replay the client baseline
 #
-# Typical flow:  prepare -> preview -> merge -> resolve -> audit -> rename -> check -> test.
+# Typical flow:  prepare -> preview -> merge -> resolve -> audit -> unwired -> rename -> check -> test.
 # Conflict-resolution rules live in docs/operations/upstream-merge.md.
 set -euo pipefail
 
@@ -325,6 +326,7 @@ cmd_merge() {
   echo "  effect-tsgo tsrs --noEmit                   # in each package; finds names we no longer import"
   echo "  vp run i18n:generate                        # in apps/web and apps/mobile, then vp fmt"
   echo "  bash release-ops/merge-upstream.sh audit    # upstream lines the result lacks"
+  echo "  bash release-ops/merge-upstream.sh unwired  # upstream code nothing here uses"
   echo "  bash release-ops/merge-upstream.sh check    # map, names and client replay"
   echo "See docs/operations/upstream-merge.md for the resolution rules."
   return "$conflicts"
@@ -350,8 +352,9 @@ case "${1:-}" in
   merge)   cmd_merge ;;
   resolve) cmd_resolve ;;
   audit)   node release-ops/merge-resolve.mjs audit ;;
+  unwired) shift; node release-ops/merge-unwired.mjs "$@" ;;
   rename)  shift; cmd_rename "$@" ;;
   rename-copies) shift; apply_rename_map "$@" ;; # used by merge-resolve.mjs on temporary files
   check)   cmd_check ;;
-  *) sed -n '2,25p' "$0"; exit 2 ;;
+  *) sed -n '2,26p' "$0"; exit 2 ;;
 esac

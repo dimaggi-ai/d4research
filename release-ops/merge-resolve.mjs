@@ -13,6 +13,7 @@ const REMOVED = [
   "infra/",
   ".github/workflows/deploy-relay.yml",
   ".github/workflows/mobile-nitro-cd.yml",
+  ".github/workflows/relay-preview",
   ".github/workflows/web-preview.yml",
   ".github/actions/build-nitro-android/",
   ".github/scripts/relay-state-output.test.cjs",

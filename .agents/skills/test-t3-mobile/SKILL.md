@@ -156,14 +156,18 @@ Do not start, stop, erase, or reconfigure an emulator owned by another task. Tra
 Use the bundled helper from the repository root. It issues a fresh credential against the running backend's exact base directory, opens the existing Add Environment route with the credential in an encoded query parameter, and asks that route to connect once:
 
 ```bash
+# iOS Simulator
 .agents/skills/test-t3-mobile/scripts/pair-client.sh \
-  ios <simulator-udid> <server-port> <base-dir>
+  <server-port> <base-dir> http://127.0.0.1:<server-port> \
+  <agent-device-command> --platform ios --udid <simulator-udid>
 
+# Android Emulator
 .agents/skills/test-t3-mobile/scripts/pair-client.sh \
-  android <emulator-serial> <server-port> <base-dir>
+  <server-port> <base-dir> http://10.0.2.2:<server-port> \
+  <agent-device-command> --platform android --serial <emulator-serial>
 ```
 
-Run only the command for the selected platform. The helper uses `http://127.0.0.1:<server-port>` for iOS and `http://10.0.2.2:<server-port>` for Android. Pass a fifth argument only when testing a non-development URL scheme.
+Run only the command for the selected platform. The third argument is the origin the device uses to reach the backend. `<agent-device-command>` is the `agentDevice.command` returned by `device_open`, or `scripts/node_modules/.bin/agent-device`; everything after it is passed to AgentDevice, so add the session you use for the rest of the pass.
 
 The helper opens this registered route:
 

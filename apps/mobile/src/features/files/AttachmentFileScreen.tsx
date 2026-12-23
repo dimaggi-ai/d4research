@@ -7,19 +7,11 @@ import {
 } from "@d4research/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { msg, useGT, useMessages } from "gt-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { View } from "react-native";
 
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
-import { useEnvironmentServerConfig } from "../../state/entities";
-import { useRefreshAssetUrl } from "../../state/assets";
-import { scopedThreadKey } from "../../lib/scopedEntities";
-import {
-  AttachmentDocumentBody,
-  nativeViewerKind,
-  isZipFile,
-  ZipArchiveView,
-} from "./ZipArchiveView";
+
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { voiceMessageDuration } from "@d4research/shared/speech";
 import { useAttachmentDocument } from "../../lib/attachmentDocument";
@@ -27,7 +19,12 @@ import { nativeViewerErrorMessage } from "../../lib/attachmentDownload";
 import { isFileBackedComposerAttachment } from "../../lib/composerImages";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { removeComposerDraftAttachment, useComposerDraft } from "../../state/use-composer-drafts";
+import { useEnvironmentServerConfig } from "../../state/entities";
+import { useRefreshAssetUrl } from "../../state/assets";
+import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { isZipFile, ZipArchiveView } from "./ZipArchiveView";
+import { AttachmentDocumentBody, nativeViewerKind } from "./AttachmentDocumentBody";
 
 export type AttachmentFileRouteParams = {
   readonly environmentId?: string;
@@ -75,24 +72,27 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
   );
   const [nativeError, setNativeError] = useState<string | null>(null);
   const pendingNativeError = useRef<string | null>(null);
-  const handleBack = useCallback(() => {
+  const handleBack = () => {
     if (navigation.canGoBack()) navigation.goBack();
-  }, [navigation]);
+  };
   const { uri, resource } = document;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Present the native document viewer once its asynchronously resolved file URI is available.
-  useEffect(() => {
-    if (nativeViewer !== "pending" || !uri) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- Presenting the viewer waits on the resolved file.
+  // A file only the native viewer can show opens it as soon as the file resolves.
+  if (nativeKind && (nativeViewer === "pending" || nativeViewer === null) && uri) {
     setNativeViewer("open");
     setNativeOpen(true);
-  }, [nativeViewer, uri]);
-  const handleNativeOpenError = useCallback(
-    (error: unknown) => {
-      pendingNativeError.current = nativeViewerErrorMessage(error, messages);
-    },
-    [messages],
-  );
-  const handleNativeClose = useCallback(() => {
+  }
+  // Mint a fresh URL: cached URLs may expire in the background before Quick Look or ACTION_VIEW opens.
+  const nativeSource = ((): FilePreviewSource | null => {
+    const kind = nativeKind ?? "document";
+    const base = { kind, name: params.name, mimeType: params.mimeType };
+    if (localAttachment) return { ...base, attachment: localAttachment };
+    if (environmentId) return { ...base, environmentId, resource };
+    return uri ? { ...base, uri } : null;
+  })();
+  const handleNativeOpenError = (error: unknown) => {
+    pendingNativeError.current = nativeViewerErrorMessage(error, messages);
+  };
+  const handleNativeClose = () => {
     setNativeOpen(false);
     const message = pendingNativeError.current;
     pendingNativeError.current = null;
@@ -106,12 +106,12 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
       return;
     }
     handleBack();
-  }, [handleBack, messages, nativeViewer, setNativeOpen, setNativeViewer, setNativeError]);
-  const removeFromDraft = useCallback(() => {
+  };
+  const removeFromDraft = () => {
     if (!draftKey) return;
     removeComposerDraftAttachment(draftKey, params.attachmentId);
     handleBack();
-  }, [draftKey, handleBack, params.attachmentId]);
+  };
 
   const { content, renderedMode, activeMode, setRendered, share, sharing } = document;
   const menuActions = [
@@ -256,16 +256,6 @@ export function AttachmentFileScreen(props: AttachmentFileScreenProps) {
       />
     );
   }
-
-  // The viewer mints its own fresh URL from the resource, so a link that expired while this
-  // screen sat in the background is never handed to Quick Look or ACTION_VIEW.
-  const nativeSource = ((): FilePreviewSource | null => {
-    const kind = nativeKind ?? "document";
-    const base = { kind, name: params.name, mimeType: params.mimeType };
-    if (localAttachment) return { ...base, attachment: localAttachment };
-    if (environmentId) return { ...base, environmentId, resource };
-    return uri ? { ...base, uri } : null;
-  })();
 
   return (
     <View className="flex-1 bg-sheet">

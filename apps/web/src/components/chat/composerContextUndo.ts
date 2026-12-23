@@ -14,7 +14,7 @@ import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
   getOrCreateComposerDraftPayloads,
   markComposerDraftMounted,
-} from "./composerDraftHistoryCache";
+} from "@d4research/client-runtime/composer-editor/draft-history-cache";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 
 interface RetainedPreviewAnnotation {

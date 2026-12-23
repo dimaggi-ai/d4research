@@ -122,6 +122,8 @@ vi.mock(import("~/state/entities"), async (importOriginal) => {
             ]
           : [],
       )) as never,
+    useServerConfigEnvironmentIds: () =>
+      new Set(state.configLoaded ? [EnvironmentId.make("environment")] : []),
   };
 });
 vi.mock(import("~/state/server"), async (importOriginal) => {
@@ -420,7 +422,7 @@ it("updates the draft base branch instead of checking out a previous worktree wh
   );
 
   const branchTrigger = page.getByRole("combobox", { name: /^Branch:/ });
-  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From t3/previous");
+  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From d4research/previous");
   await branchTrigger.click();
   await page.getByRole("option", { name: "feature", exact: true }).click();
 

@@ -10,8 +10,7 @@ import {
   serializeTableElementToCsv,
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
-  serializeTableElementToSlack,
-} from "../../markdown-clipboard";
+} from "@d4research/shared/markdownClipboard";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { ScrollArea } from "../ui/scroll-area";
@@ -22,7 +21,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 type TableTextFormat = Exclude<TableCopyFormat, "png" | "chat">;
 
 const TABLE_COPY_SERIALIZERS: Record<TableTextFormat, (table: Element) => string> = {
-  slack: serializeTableElementToSlack,
   markdown: serializeTableElementToMarkdown,
   csv: serializeTableElementToCsv,
   html: serializeTableElementToHtml,
@@ -103,7 +101,7 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
     // Plain-text targets get the markup; rich targets (mail, docs, wikis) paste a real table.
     copyToClipboard(
       text,
-      format === "slack" ? "markdown" : format,
+      format,
       format === "html" ? { "text/html": `<meta charset="utf-8">${text}` } : undefined,
       { requireHtml: format === "html" },
     );
@@ -177,7 +175,6 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
             {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
           </SharedTooltipTrigger>
           <MenuPopup align="end">
-            <MenuItem onClick={() => handleCopy("slack")}>Copy for Slack</MenuItem>
             <MenuItem onClick={() => handleCopy("markdown")}>
               <T>Copy as Markdown</T>
             </MenuItem>

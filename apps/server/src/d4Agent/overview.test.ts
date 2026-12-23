@@ -4,6 +4,7 @@ import {
   ingestOverview,
   markOverviewDelivered,
   matchesOverviewFilter,
+  narrationMessages,
   overviewDue,
   overviewHeartbeatId,
   overviewHeartbeatOutcome,
@@ -18,6 +19,7 @@ import {
   pendingOverview,
   sortOverview,
   updateOverview,
+  withoutNarration,
   type OverviewInput,
   type OverviewItem,
   type OverviewSnapshot,
@@ -686,4 +688,36 @@ it("a heartbeat turn shows only a final reply that is not the silent marker", ()
   assert.equal(outcome("completed", 0), "failed");
   assert.equal(outcome("interrupted", 1), "failed");
   assert.equal(overviewHeartbeatOutcome([], [], "d4-overview:abc"), "open");
+});
+
+it("keeps only the last reply of a turn in Nia's saved history", () => {
+  const message = (id: string, runId: string | null, text: string, role = "assistant") => ({
+    id,
+    runId,
+    role,
+    text,
+  });
+  const narration = narrationMessages([
+    message("u1", "run-1", "Status", "user"),
+    message("a1", "run-1", "I'll check the threads."),
+    message("a2", "run-1", "Two are running."),
+    message("a3", "run-1", " "),
+    message("b1", "run-2", "Backup failed."),
+    message("c1", null, "Outside a turn."),
+  ]);
+  assert.deepEqual([...narration], ["a1"]);
+
+  const pi = (turn: string, part: number) => ({
+    id: `message:provider:pi:native-item:provider-turn%3A${turn}%3Am${part}%3Ac1`,
+  });
+  const saved = [
+    pi("t1", 1),
+    pi("t1", 4),
+    { id: "d4-agent:1" },
+    pi("t2", 2),
+    pi("t3", 1),
+    { id: "message:provider:claude:1" },
+    { id: "message:provider:claude:2" },
+  ];
+  assert.deepEqual(withoutNarration(saved), saved.slice(1));
 });

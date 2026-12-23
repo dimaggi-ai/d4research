@@ -1,5 +1,5 @@
 import type { ChatViewComposerHandle } from "../ChatView";
-import { renderAssistantCitationsAsText } from "@d4research/shared/assistantCitations";
+import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
 import {
   D4AgentError,
   DEFAULT_SERVER_SETTINGS,
@@ -27,6 +27,7 @@ import {
 import { fileAttachmentTooLargeMessage } from "@d4research/client-runtime/state/attachments";
 import { createModelSelection } from "@d4research/shared/model";
 import { useAtomValue } from "@effect/atom-react";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { PaperclipIcon, PlusIcon, XIcon } from "lucide-react";
 import {
@@ -61,6 +62,7 @@ import { useEnvironmentProviders } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { usePreparedConnection } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { deriveCanInterruptRunningThread } from "../../session-logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
@@ -68,6 +70,7 @@ import { TraitsPicker } from "../chat/TraitsPicker";
 import { VoiceConversationButton } from "../chat/VoiceConversationControl";
 import {
   classifyComposerAttachmentFile,
+  environmentFileUploadLimit,
   fileAttachmentCapabilityBlockReason,
   fileAttachmentStagingLimit,
   normalizeComposerImageFileMimeType,
@@ -162,7 +165,7 @@ export function D4AgentComposer({
   useImperativeHandle(ref, () => ({
     getPrompt: () => text,
     insertTextAtEnd: (inserted) => {
-      const next = `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${renderAssistantCitationsAsText(inserted).trimStart()}`;
+      const next = `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${quoteAssistantCitations(inserted).trimStart()}`;
       if (disabled || moved || next.length > MAX_PROMPT_LENGTH) return false;
       bindDraft();
       focusAfterMention.current = true;
@@ -193,11 +196,14 @@ export function D4AgentComposer({
           taskSelection.model,
         )
       : new Map();
+  const uploadLimit = environmentFileUploadLimit(
+    config,
+    Option.getOrNull(usePreparedConnection(environmentId)),
+  );
   const capability = {
     attachmentUploadsCapabilityKnown: config !== null,
     supportsAttachmentUploads: config?.environment.capabilities.attachmentUploads === true,
-    maxFileAttachmentBytes:
-      config?.environment.capabilities.fileAttachments?.maxUploadBytes ?? null,
+    ...uploadLimit,
   };
   const stagingLimit = fileAttachmentStagingLimit(capability);
   const attachmentBlock = fileAttachmentCapabilityBlockReason({

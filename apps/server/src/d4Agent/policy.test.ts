@@ -21,6 +21,7 @@ import {
   heartbeatDue,
   isAllowedAgentMcpRequest,
   isQuietHour,
+  userClock,
   modelAvailability,
   taskModelAvailability,
   taskRuntimeMode,
@@ -339,6 +340,11 @@ describe("d4 Agent policies", () => {
     assert.isFalse(isQuietHour(now, quiet));
     assert.isTrue(isQuietHour(now, { ...quiet, timeZone: "America/Los_Angeles" }));
     assert.isFalse(isQuietHour(now, { ...quiet, timeZone: "Not/AZone" }));
+    assert.equal(
+      userClock(Date.parse("2026-12-22T22:45:00Z"), { ...quiet, timeZone: "America/Los_Angeles" }),
+      "2026-12-22T22:45:00.000Z, which is Tuesday, December 22 at 2:45 PM for the user (America/Los_Angeles)",
+    );
+    assert.include(userClock(now, { ...quiet, timeZone: "Not/AZone" }), "for the user (");
   });
   it("never auto-relays arbitrary instructions and denies MCP bypass routes", () => {
     assert.isTrue(

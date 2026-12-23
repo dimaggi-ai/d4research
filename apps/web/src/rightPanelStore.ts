@@ -244,7 +244,14 @@ interface RightPanelStoreState {
     tabMode?: FileTabMode,
     workspaceRoot?: string,
   ) => void;
-  keepFile: (ref: ScopedThreadRef, relativePath: string) => void;
+  keepFile: (ref: ScopedThreadRef, relativePath: string, workspaceRoot?: string) => void;
+  /** Drops the file's line reveal once the user dismisses it, only while it is still `revealRequestId`. */
+  settleFileReveal: (
+    ref: ScopedThreadRef,
+    relativePath: string,
+    revealRequestId: number,
+    workspaceRoot?: string,
+  ) => void;
   /**
    * Moves the folder browser in `surfaceId` to `relativePath` in place, so walking
    * the breadcrumbs does not leave a tab behind per folder. `""` is the workspace
@@ -1406,20 +1413,46 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             };
           }),
         ),
-      keepFile: (ref, requestedPath) =>
+      keepFile: (ref, requestedPath, workspaceRoot) =>
         set((state) => {
           const threadKey = scopedThreadKey(rightPanelHostRef(ref));
-          const surfaceId = `file:${normalizeWorkspaceFilePath(requestedPath)}` as const;
-          const existing = state.byThreadKey[threadKey]?.surfaces.find(
-            (surface): surface is FileSurface & { tabMode: "preview" } =>
-              surface.id === surfaceId && isPreviewFileSurface(surface),
+          const path = normalizeWorkspaceFilePath(requestedPath);
+          const previews = (state.byThreadKey[threadKey]?.surfaces ?? []).filter(
+            isPreviewFileSurface,
           );
+          const existing =
+            previews.find((surface) => surface.id === fileSurfaceId(path, workspaceRoot)) ??
+            previews.find((surface) => surface.id === fileSurfaceId(path));
           if (!existing) return state;
           const { tabMode: _tabMode, ...kept } = existing;
           return automaticUpdate(state, threadKey, (current) => ({
             ...current,
             surfaces: current.surfaces.map((surface) =>
               surface.id === existing.id ? kept : surface,
+            ),
+          }));
+        }),
+      settleFileReveal: (ref, requestedPath, revealRequestId, workspaceRoot) =>
+        set((state) => {
+          const threadKey = scopedThreadKey(rightPanelHostRef(ref));
+          const path = normalizeWorkspaceFilePath(requestedPath);
+          const files = (state.byThreadKey[threadKey]?.surfaces ?? []).filter(
+            (surface): surface is FileSurface => surface.kind === "file",
+          );
+          const existing =
+            files.find((surface) => surface.id === fileSurfaceId(path, workspaceRoot)) ??
+            files.find((surface) => surface.id === fileSurfaceId(path));
+          if (
+            !existing ||
+            existing.revealLine === null ||
+            existing.revealRequestId !== revealRequestId
+          ) {
+            return state;
+          }
+          return automaticUpdate(state, threadKey, (current) => ({
+            ...current,
+            surfaces: current.surfaces.map((surface) =>
+              surface.id === existing.id ? { ...existing, revealLine: null } : surface,
             ),
           }));
         }),

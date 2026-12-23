@@ -3,9 +3,12 @@ import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
 import { scheduledTaskDestinationRows } from "@d4research/client-runtime/scheduled-task-destination";
-import { scheduledTaskWorktreeBaseRef } from "@d4research/client-runtime/scheduled-task-worktree";
+import {
+  scheduledTaskBaseBranches,
+  scheduledTaskWorktreeBaseRef,
+} from "@d4research/client-runtime/scheduled-task-worktree";
 import { trimAsciiWhitespace } from "@d4research/contracts";
-import { refSearchMatches } from "@d4research/shared/git";
+import { sanitizeNewRefName } from "@d4research/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { Platform } from "react-native";
@@ -123,11 +126,9 @@ export function ScheduledTaskBranchPickerRouteScreen() {
   const branches = usePaginatedBranches({
     environmentId: editor?.environmentId ?? null,
     cwd: project?.workspaceRoot ?? null,
-    query: debouncedQuery,
+    query: sanitizeNewRefName(debouncedQuery),
   });
-  const visibleBranches = branches.refs.filter(
-    (branch) => !branch.isRemote && refSearchMatches(branch.name, query.trim()),
-  );
+  const visibleBranches = scheduledTaskBaseBranches(branches.refs, query);
 
   if (!editor) return <MissingTaskDraft />;
 

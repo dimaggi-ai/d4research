@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { secondTick } from "@d4research/client-runtime/clock";
 import {
   vcsActionLabelText,
   type VcsActionState,
@@ -6,10 +7,11 @@ import {
 } from "@d4research/client-runtime/state/vcs";
 import type { ScopedThreadRef } from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
-import { useCallback, useEffect, useRef, useState } from "react";
 import { msg, useMessages } from "gt-react-native";
+import { useSyncExternalStore } from "react";
 
 import type { MessageResolver } from "../i18n/messages";
+import { useAppForeground } from "../lib/appState";
 import { appAtomRegistry } from "./atom-registry";
 import { vcsActionManager } from "./vcs";
 
@@ -91,15 +93,21 @@ export interface GitActionProgress {
   readonly prUrl?: string;
 }
 
+const subscribeNever = () => () => {};
+
 const EMPTY_PROGRESS: GitActionProgress = {
   phase: "idle",
   label: null,
   description: null,
 };
 
-function formatElapsedSeconds(ms: number | null, resolve: MessageResolver): string | null {
+function formatElapsedSeconds(
+  ms: number | null,
+  nowMs: number,
+  resolve: MessageResolver,
+): string | null {
   if (ms === null) return null;
-  const elapsed = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  const elapsed = Math.max(0, Math.floor((nowMs - ms) / 1000));
   if (elapsed < 2) return null;
   return resolve(msg`Running for ${{ elapsed: String(elapsed) }}s`);
 }
@@ -128,36 +136,22 @@ export function useGitActionProgress(
     resultKey === null ? undefined : results.get(resultKey)?.notification,
   );
   const resolve = useMessages();
+  const foreground = useAppForeground();
 
-  const [, forceUpdate] = useState(0);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const startElapsedTimer = useCallback(() => {
-    if (intervalRef.current) return;
-    intervalRef.current = setInterval(() => forceUpdate((n) => n + 1), 1000);
-  }, [forceUpdate]);
-
-  const stopElapsedTimer = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  }, []);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Run the elapsed-time timer only while a VCS action is running.
-  useEffect(() => {
-    if (actionState.isRunning) {
-      startElapsedTimer();
-    } else {
-      stopElapsedTimer();
-    }
-    return stopElapsedTimer;
-  }, [actionState.isRunning, startElapsedTimer, stopElapsedTimer]);
+  // Only a running action shows elapsed time, so only it subscribes to the second tick.
+  const nowMs = useSyncExternalStore(
+    actionState.isRunning && foreground ? secondTick.subscribe : subscribeNever,
+    secondTick.getSnapshot,
+  );
 
   if (actionState.isRunning) {
     const description =
       actionState.lastOutputLine ??
-      formatElapsedSeconds(actionState.hookStartedAtMs ?? actionState.phaseStartedAtMs, resolve);
+      formatElapsedSeconds(
+        actionState.hookStartedAtMs ?? actionState.phaseStartedAtMs,
+        nowMs,
+        resolve,
+      );
     return {
       phase: "running",
       label: vcsActionLabelText(actionState, resolve),

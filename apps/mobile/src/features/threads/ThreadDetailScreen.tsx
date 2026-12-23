@@ -1,6 +1,10 @@
 import type { ProviderInteractionMode } from "@d4research/contracts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { FORK_UNAVAILABLE } from "@d4research/client-runtime/state/composer-dispatch";
+import { watchShownPage } from "./threadForkNavigation";
+import { useForkFromRun } from "./useForkFromRun";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useSidebarWorkspaceTabs } from "../layout/workspace/useSystemWorkspaceTabBar";
 import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
@@ -26,6 +30,7 @@ import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { threadHandoffClosesComposer } from "@d4research/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
+import { useStableCallback } from "../../lib/useStableCallback";
 import { useAppActive } from "../../lib/appState";
 import {
   effectiveSnoozed,
@@ -43,6 +48,7 @@ import { queuedRunEditBlockedReason } from "@d4research/client-runtime/queued-ru
 import {
   childThreadInputsTitle,
   type CodexFeedbackSubmission,
+  resolveLatestForkTarget,
 } from "@d4research/client-runtime/state/threads";
 import { useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
 import { resolveProviderMentionSkillsForCwd } from "@d4research/client-runtime/providerSkills";
@@ -93,7 +99,7 @@ import {
   AuthOrchestrationOperateScope,
   isProviderNativeSubagentThread,
 } from "@d4research/contracts";
-import type { QueuedRunEdit } from "../../state/queued-run-edit";
+import { getQueuedRunEdit, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
 import type { ActiveTurnComposerAction } from "@d4research/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
@@ -555,6 +561,7 @@ function ThreadDetailBody(
 ) {
   const gt = useGT();
   const messages = useMessages();
+  const formattingLocale = useFormattingLocale();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs();
@@ -663,7 +670,7 @@ function ThreadDetailBody(
   const queuedCount = useThreadQueuedCount(props.selectedThreadDetailRef);
   const hasSubagents = useThreadHasSubagents(props.selectedThreadDetailRef);
   const turnSubagents = useThreadTurnSubagents(props.selectedThreadDetailRef);
-  const agentsSegment = resolveSubagentPillSegment(turnSubagents, messages);
+  const agentsSegment = hasSubagents ? resolveSubagentPillSegment(turnSubagents, messages) : null;
   const defaultComposerEditorRef = useRef<ComposerEditorHandle>(null);
   const composerEditorRef = props.draftMode?.editorRef ?? defaultComposerEditorRef;
   const isProviderSubagent = isProviderNativeSubagentThread(props.selectedThread.source);
@@ -691,7 +698,9 @@ function ThreadDetailBody(
   // frames on the UI thread through measureComposerOverlay; this is only an estimate, so committing
   // each frame would re-render the whole screen for the length of the animation.
   const composerHeightSettle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveComposerHeight = useSharedValue(0);
   const handleComposerHeightChange = (height: number) => {
+    liveComposerHeight.set(height);
     setComposerHeight((current) => current ?? height);
     if (composerHeightSettle.current !== null) clearTimeout(composerHeightSettle.current);
     composerHeightSettle.current = setTimeout(() => {
@@ -797,7 +806,8 @@ function ThreadDetailBody(
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Re-arm if timer clamping fires before the wake time.
   }, [snoozed, snoozedUntil, lifecycleNow]);
   // The usage-limit recovery card shows this snooze and its Wake now.
-  const lifecycleSnoozed = snoozed && !threadLimitRecoveryOwnsSnooze(props.selectedThread);
+  const lifecycleSnoozed =
+    snoozed && !threadLimitRecoveryOwnsSnooze(props.selectedThread, Date.parse(lifecycleNow));
   const settled = configLoaded && props.selectedThread.settledOverride === "settled";
   const wokeAt = configLoaded ? threadWokeAt(props.selectedThread, { now: lifecycleNow }) : null;
   const woke = isThreadWokeUnseen({
@@ -961,7 +971,12 @@ function ThreadDetailBody(
   const statusLines = [userActionLine, lifecycleLine].filter((line) => line !== null);
   const goalPresentation =
     props.selectedThread.goal !== null && contentPresentationKind === "ready"
-      ? presentProviderGoal(props.selectedThread.goal, props.activeThreadBusy, messages)
+      ? presentProviderGoal(
+          props.selectedThread.goal,
+          props.activeThreadBusy,
+          messages,
+          formattingLocale,
+        )
       : null;
   const goalControls =
     props.selectedThread.goal !== null
@@ -1140,13 +1155,39 @@ function ThreadDetailBody(
     jumpMessageLoaded,
     selectedThreadKey,
   ]);
-  // A queued-run edit, question or approval owns the composer, and its send carries no fresh session.
-  const freshSessionAvailable =
+  const canRunThreadCommand =
     !props.draftMode &&
     props.canOperateThread &&
     props.queuedRunEdit === null &&
     props.activePendingApproval === null &&
-    props.activePendingUserInput === null &&
+    props.activePendingUserInput === null;
+  const { fork, busy: forking } = useForkFromRun(props.environmentId, props.selectedThread.title);
+  const forkTargetAtom = environmentThreadDetails.latestForkTargetAtom(
+    canRunThreadCommand ? props.selectedThreadDetailRef : null,
+  );
+  const forkTarget = useAtomValue(forkTargetAtom);
+  const forkLatest = async (consumeCommand: () => boolean) => {
+    const stillOnSourcePage = watchShownPage();
+    const target = await resolveLatestForkTarget(
+      appAtomRegistry,
+      forkTargetAtom,
+      threadEnvironment.loadEarlierHistory,
+    );
+    if (
+      !stillOnSourcePage() ||
+      !props.selectedThreadDetailRef ||
+      getQueuedRunEdit(selectedThreadKey)
+    )
+      return;
+    const pending = appAtomRegistry.get(
+      environmentThreadDetails.pendingRequestsAtom(props.selectedThreadDetailRef),
+    );
+    if (pending?.approvals.length || pending?.userInputs.length) return;
+    if (!target) Dialog.alert(messages(FORK_UNAVAILABLE));
+    else if (consumeCommand()) fork(target);
+  };
+  const freshSessionAvailable =
+    canRunThreadCommand &&
     props.selectedThread.latestRun != null &&
     props.serverConfig?.environment.capabilities.freshContext === true;
   const hasCompactableConversation =
@@ -1262,10 +1303,17 @@ function ThreadDetailBody(
   };
   const screenAreaHeight = screenHeight ?? windowHeight;
   const draftViewportHeight = screenAreaHeight - navigationHeaderHeight - liveKeyboardHeight;
-  // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
-  // view translates, so it gets the full height while the keyboard is closed and never crosses
-  // the header while the keyboard moves.
-  const { height: keyboardTranslation } = useReanimatedKeyboardAnimation();
+  const { height: keyboardTranslation, progress: keyboardProgress } =
+    useReanimatedKeyboardAnimation();
+  // Match KeyboardStickyView's translation so the menu stays below the header as the keyboard moves.
+  const commandMenuStyle = useAnimatedStyle(() => {
+    const keyboardOffset = keyboardStickyEnabled
+      ? keyboardTranslation.value + keyboardProgress.value * composerKeyboardOffset
+      : 0;
+    const composerTop =
+      screenAreaHeight + keyboardOffset - controlInsets.bottom - liveComposerHeight.value;
+    return { maxHeight: Math.max(0, composerTop - navigationHeaderHeight - 12) };
+  });
   // A send keeps the JS thread busy, so the composer's layout events arrive late, and the feed
   // caught up on its collapse in one jump after the keyboard had closed. Follow the editor row's
   // animated height on the UI thread instead; it leads the measured layout by a frame.
@@ -1285,6 +1333,9 @@ function ThreadDetailBody(
     },
     [questionInFlow],
   );
+  // The question card reads the keyboard frame on the UI thread, in the same frame the sticky
+  // view translates, so it gets the full height while the keyboard is closed and never crosses
+  // the header while the keyboard moves.
   const pendingUserInputMaxHeight = useDerivedValue(() =>
     derivePendingUserInputMaxHeight({
       windowHeight: screenAreaHeight,
@@ -1573,6 +1624,7 @@ function ThreadDetailBody(
         scope.aborted ||
         Platform.OS !== "ios" ||
         !hasUserMessage ||
+        !isAtEnd ||
         !KeyboardController.isVisible()
       )
         return;
@@ -1648,7 +1700,7 @@ function ThreadDetailBody(
     !props.isSavingQueuedEdit &&
     !props.draftMode?.interactionLocked &&
     (slots !== null || pendingSendOwnerKey !== props.composerDraftKey);
-  const handleCiteAssistantText = (citation: AssistantCitation) => {
+  const handleCiteAssistantText = useStableCallback((citation: AssistantCitation) => {
     if (slots) {
       if (!insertQuoteRef.current?.(serializeAssistantCitation(citation))) {
         Dialog.alert(gt`Could not add quote`);
@@ -1669,9 +1721,9 @@ function ThreadDetailBody(
     }
     insertComposerDraftText(props.composerDraftKey, value, target);
     composerEditorRef.current?.focus();
-  };
+  });
 
-  const handleUseArtifactTemplate = (template: CodexArtifactTemplate) => {
+  const handleUseArtifactTemplate = useStableCallback((template: CodexArtifactTemplate) => {
     const draftMessage =
       props.composerDraftKey === null ? "" : getComposerDraftSnapshot(props.composerDraftKey).text;
     const nextDraft = appendCodexArtifactTemplateUsePrompt(draftMessage, template);
@@ -1680,7 +1732,7 @@ function ThreadDetailBody(
       composerEditorRef.current?.focus();
       composerEditorRef.current?.setSelection({ start: nextDraft.length, end: nextDraft.length });
     });
-  };
+  });
 
   const handleSlotComposerSent = () => {
     const scope = threadScope.current.signal;
@@ -2287,6 +2339,7 @@ function ThreadDetailBody(
                         }
                         contentMaxWidth={contentMaxWidth}
                         draftControls={props.draftMode?.controls(draftViewportHeight)}
+                        commandMenuStyle={commandMenuStyle}
                         connectionState={props.connectionStateLabel}
                         environmentLabel={props.environmentLabel}
                         selectedThread={props.selectedThread}
@@ -2294,19 +2347,13 @@ function ThreadDetailBody(
                         hasCompactableConversation={
                           hasCompactableConversation && !props.isCompacting
                         }
+                        onForkLatest={forkTarget && !forking ? forkLatest : undefined}
                         {...(freshSessionAvailable
                           ? {
                               onFreshSession: () => setFreshSessionPending(selectedThreadKey, true),
                             }
                           : {})}
-                        offersSideChat={
-                          props.offersSideChat &&
-                          !props.draftMode &&
-                          props.canOperateThread &&
-                          props.queuedRunEdit === null &&
-                          props.activePendingApproval === null &&
-                          props.activePendingUserInput === null
-                        }
+                        offersSideChat={props.offersSideChat && canRunThreadCommand}
                         serverConfig={props.serverConfig}
                         queueCount={props.selectedThreadQueueCount}
                         activeThreadBusy={props.activeThreadBusy}

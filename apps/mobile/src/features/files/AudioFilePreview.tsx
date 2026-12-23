@@ -1,10 +1,12 @@
+import type { EnvironmentId } from "@d4research/contracts";
 import { useAudioPlayerStatus } from "expo-audio";
 import { T, useGT } from "gt-react-native";
-import { useEffect, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, useEffectEvent, useState, useMemo } from "react";
+import { View, Pressable } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useFullscreenVideoOpen, useMediaAudioSessionHold } from "../../lib/videoAudioSession";
 import { createAudioPlaybackSession } from "../../lib/audioSession";
+import { useNewSession } from "../../state/assets";
 import { usePlaybackAudioPlayer } from "../voice-input/usePlaybackAudioPlayer";
 
 function timestamp(seconds: number) {
@@ -12,7 +14,13 @@ function timestamp(seconds: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
-export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
+export function AudioFilePreview(props: {
+  uri: string;
+  environmentId: EnvironmentId | null;
+  onRetry: () => void;
+  /** Follows whether the file can play, as it can also fail later. */
+  onLoaded?: (isLoaded: boolean) => void;
+}) {
   const player = usePlaybackAudioPlayer(props.uri);
   const gt = useGT();
   const status = useAudioPlayerStatus(player);
@@ -22,6 +30,13 @@ export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
     () => createAudioPlaybackSession(player, false, setPlaybackRequested),
     [player],
   );
+  const isLoaded = status.isLoaded && !status.error;
+  useNewSession(props.environmentId, () => {
+    if (!isLoaded) props.onRetry();
+  });
+  const handleLoaded = useEffectEvent((loaded: boolean) => props.onLoaded?.(loaded));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports the native player's status, which has no event for it
+  useEffect(() => handleLoaded(isLoaded), [isLoaded]);
   // Video teardown deactivates the shared iOS session, which would stop this player.
   useMediaAudioSessionHold(playbackRequested || status.playing);
   const fullscreenVideoOpen = useFullscreenVideoOpen();

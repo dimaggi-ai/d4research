@@ -391,6 +391,7 @@ const fixture = (
           }),
           Layer.mock(Threads.ThreadManagementService)({
             getThreadRecords: () => Ref.get(projection),
+            hasReceipt: () => Effect.succeed(false),
             getThreadShell: (id) =>
               Ref.update(reads, (r) => ({ ...r, shells: r.shells + 1 })).pipe(
                 Effect.andThen(Ref.get(agentShell)),

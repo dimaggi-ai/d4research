@@ -105,6 +105,8 @@ export const hydrateCachedProvider = (input: {
     slashCommands: input.cachedProvider.slashCommands,
     skills: input.cachedProvider.skills,
     ...(input.cachedProvider.usage ? { usage: input.cachedProvider.usage } : {}),
+    // Not from a probe of this run. The first probe replaces it.
+    modelsIncomplete: true,
   };
 
   return input.cachedProvider.message

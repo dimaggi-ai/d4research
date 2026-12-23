@@ -53,6 +53,7 @@ const NIA_REQUEST_TASK_MODEL = {
 
 const clientLaunchHarness = (input: {
   readonly runtimeModeCeiling: RuntimeMode;
+  readonly pullRequests?: boolean;
   readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
   readonly defaultThreadEnvMode?: "local" | "worktree";
@@ -280,7 +281,10 @@ const clientLaunchHarness = (input: {
             }
           : undefined,
       issuedAt: 0,
-      capabilities: new Set(["orchestration" as const]),
+      capabilities: new Set([
+        "orchestration" as const,
+        ...(input.pullRequests ? ["pull-requests" as const] : []),
+      ]),
     }),
     DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
     input.niaOwnsCaller === undefined
@@ -569,6 +573,44 @@ it.effect("a thread Nia launches starts at the configured default instead of Nia
       model: "claude-opus",
     });
   }),
+);
+
+it.effect("launches a review only with PR access and a recognized URL", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const url = "https://github.com/Acme/App/pull/42";
+      for (const pullRequests of [false, true]) {
+        const { projectId, modelSelection, call } = yield* clientLaunchHarness({
+          runtimeModeCeiling: "full-access",
+          launched,
+          pullRequests,
+        });
+        const launch = (reviewPullRequest: string) =>
+          call("t3_thread_launch", {
+            projectId,
+            modelSelection,
+            title: "Review",
+            reviewPullRequest,
+          });
+        if (!pullRequests) {
+          expect((yield* launch(url)).at(-1)?.result).toMatchObject({ code: "capability_denied" });
+          continue;
+        }
+        expect(
+          (yield* launch("https://github.com/Acme/App/issues/42")).at(-1)?.result,
+        ).toMatchObject({ code: "invalid_request" });
+        expect(launched).toHaveLength(0);
+        yield* launch(url);
+        expect(launched[0]?.reviewPullRequest).toEqual({
+          host: "github.com",
+          repository: "acme/app",
+          number: 42,
+          url,
+        });
+      }
+    }),
+  ),
 );
 
 it.effect("a worker launched by a thread starts with that thread's tool overrides", () =>

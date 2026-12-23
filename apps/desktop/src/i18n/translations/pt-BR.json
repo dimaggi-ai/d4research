@@ -18,12 +18,7 @@
   "36376190a4b2e0fa": "Sair",
   "8ac85f6f6b935f15": "O servidor não gerou saída.",
   "4b99117c06a10209": ["Versão ", ["version"], ". Logs: ", ["logDir"]],
-  "a54a0d5b9c821d1a": [
-    "Versão ",
-    ["version"],
-    ". O d4research tenta novamente em segundo plano. Logs: ",
-    ["logDir"]
-  ],
+  "a54a0d5b9c821d1a": ["Versão ", ["version"], ". O d4research tenta novamente em segundo plano. Logs: ", ["logDir"]],
   "01d33fee63a48a14": "O d4research não pôde iniciar",
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
   "9e9e576f41f2ba1d": "O d4research vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
@@ -35,26 +30,8 @@
     ["flag"],
     "` em cada comando. Depois, reabra o d4research. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "426d7219b1568983": [
-    "O serviço em segundo plano do d4research está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o d4research. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
-  "fd0b09f4c6051bd3": [
-    "O serviço em segundo plano do d4research está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    "). Pare-o com `",
-    ["command"],
-    "` e reabra o d4research. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
-  ],
+  "426d7219b1568983": ["O serviço em segundo plano do d4research está usando este T3 home (PID ", ["pid"], ", porta ", ["port"], ", versão ", ["version"], "). Pare-o com `", ["command"], "` e reabra o d4research. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
+  "fd0b09f4c6051bd3": ["O serviço em segundo plano do d4research está usando este T3 home (PID ", ["pid"], ", porta ", ["port"], "). Pare-o com `", ["command"], "` e reabra o d4research. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."],
   "7dbdd353e9723e4a": [
     "Outro servidor do d4research (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
     ["pid"],
@@ -107,10 +84,7 @@
   "68efd8afc5acda41": "Permitir",
   "b99b41c2bbd45a69": "Bloquear",
   "50f30c68d9047924": [["origin"], " quer saber sua localização"],
-  "d2531b5fc19c58b3": [
-    ["origin"],
-    " quer ver textos e imagens copiados para a área de transferência"
-  ],
+  "d2531b5fc19c58b3": [["origin"], " quer ver textos e imagens copiados para a área de transferência"],
   "a23f326b9975bb4f": "Permita o d4research em Ajustes do Sistema › Privacidade e Segurança e reinicie o d4research.",
   "3dc72d36f773ee32": "Sair",
   "21da1557b49dac2b": "Permanecer",
@@ -140,17 +114,7 @@
   "2a756fa33474e953": "Reiniciar",
   "ff98238d55935e08": "Falha ao verificar atualizações",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
-  "e370358afa225f8f": [
-    "Esta build ",
-    ["build"],
-    " não consegue se atualizar sozinha pelo canal ",
-    ["saved"],
-    ". Volte o canal de atualização para ",
-    ["build"],
-    " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ",
-    ["saved"],
-    "."
-  ],
+  "e370358afa225f8f": ["Esta build ", ["build"], " não consegue se atualizar sozinha pelo canal ", ["saved"], ". Volte o canal de atualização para ", ["build"], " ou use Revisar ao lado de Canal de atualização para tentar de novo a mudança para ", ["saved"], "."],
   "1f5f812f6dfbddce": "Ocorreu um erro desconhecido. Tente novamente mais tarde.",
   "21f3082feec7a4a3": "Atualizações indisponíveis",
   "f50c240922fc42a6": "As atualizações automáticas não estão disponíveis no momento.",

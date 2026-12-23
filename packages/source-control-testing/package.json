@@ -4,14 +4,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./fakeSourceControlDriver": {
-      "types": "./src/fakeSourceControlDriver.ts",
-      "import": "./src/fakeSourceControlDriver.ts"
-    },
-    "./TestSourceControlHost": {
-      "types": "./src/TestSourceControlHost.ts",
-      "import": "./src/TestSourceControlHost.ts"
-    }
+    "./fakeSourceControlDriver": "./src/fakeSourceControlDriver.ts",
+    "./TestSourceControlHost": "./src/TestSourceControlHost.ts"
   },
   "dependencies": {
     "@d4research/contracts": "workspace:*",

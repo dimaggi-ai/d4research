@@ -16,17 +16,9 @@ const mocks = vi.hoisted(() => ({
   mounts: vi.fn(),
   unmounts: vi.fn(),
   write: vi.fn(async (_data: string, _reset: boolean) => {}),
-  paste: (_text: string) => {},
 }));
 
-function RawView({ ref: nativeRef, initialBuffer, onResize, onPaste }: NativeTerminalSurfaceProps) {
-  useLayoutEffect(() => {
-    mocks.paste = (text) =>
-      onPaste?.({ nativeEvent: { text } } as NativeSyntheticEvent<{ text: string }>);
-    return () => {
-      mocks.paste = () => {};
-    };
-  }, [onPaste]);
+function RawView({ ref: nativeRef, initialBuffer, onResize }: NativeTerminalSurfaceProps) {
   useImperativeHandle(nativeRef, () => ({ writeOutput: mocks.write }));
   useLayoutEffect(() => {
     mocks.mounts();
@@ -75,7 +67,6 @@ function setup(revision: number | null) {
   mocks.write.mockResolvedValue(undefined);
   mocks.mounts.mockClear();
   mocks.unmounts.mockClear();
-  mocks.paste = () => {};
   vi.stubGlobal("expo", { getViewConfig: () => ({}) });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(document.createElement("div"));
@@ -83,11 +74,6 @@ function setup(revision: number | null) {
     async render(
       state: typeof EMPTY_TERMINAL_BUFFER_STATE,
       terminalKey = "environment:thread:term-1",
-      input: {
-        isRunning?: boolean;
-        readOnly?: boolean;
-        onPaste?: (text: string) => void;
-      } = {},
     ) {
       await act(async () => {
         root.render(
@@ -104,7 +90,6 @@ function setup(revision: number | null) {
             isRunning
             onInput={() => {}}
             onResize={() => {}}
-            {...input}
           />,
         );
       });
@@ -116,7 +101,7 @@ function setup(revision: number | null) {
   };
 }
 
-it.each([1])(
+it.each([null, 1])(
   "preserves the native view across rollover and uses legacy history on older binaries (revision %s)",
   async (revision) => {
     await using harness = setup(revision);

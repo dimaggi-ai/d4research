@@ -31,7 +31,7 @@ import {
 import { isElectron } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
-import { getKeyboardLayoutMap } from "./keyboardLayout";
+import { getKeyboardLayoutMap } from "@d4research/shared/keyboardLayout";
 
 export type { ShortcutModifierStateLike } from "@d4research/shared/keybindings";
 export function shortcutKeyFromEvent(

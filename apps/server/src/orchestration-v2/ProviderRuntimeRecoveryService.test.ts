@@ -53,6 +53,7 @@ it.effect("expires orphaned runtime requests before command readiness", () => {
     providerThreads: [],
     runs: [],
     nodes: [],
+    turnItems: [],
   } as unknown as OrchestrationV2ThreadProjection;
   const layer = ProviderRuntimeRecovery.layer.pipe(
     Layer.provide(ServerSettings.layerTest()),
@@ -239,6 +240,7 @@ it.effect("uses the same reconciliation path to cancel runtime requests during s
     providerThreads: [],
     runs: [],
     nodes: [],
+    turnItems: [],
   } as unknown as OrchestrationV2ThreadProjection;
   const layer = ProviderRuntimeRecovery.layer.pipe(
     Layer.provide(ServerSettings.layerTest()),
@@ -898,7 +900,19 @@ it.effect.each([
     if (command === null) return;
     const runEvent = command.events.find((event) => event.type === "run.updated");
     const attemptEvent = command.events.find((event) => event.type === "run-attempt.updated");
-    const nodeEvent = command.events.find((event) => event.type === "node.updated");
+    const nodeEvent = command.events.find(
+      (event) => event.type === "node.updated" && event.nodeId === rootNodeId,
+    );
+    assert.deepEqual(
+      command.events.flatMap((event) =>
+        event.type === "node.updated" && event.nodeId !== rootNodeId
+          ? [{ id: event.payload.id, status: event.payload.status }]
+          : [],
+      ),
+      scenario === "starting-other-request"
+        ? [{ id: NodeId.make("other-run-request"), status: "cancelled" }]
+        : [],
+    );
     assert.deepInclude(runEvent?.type === "run.updated" ? runEvent.payload : null, {
       status: terminalized ? "cancelled" : resent ? "starting" : "queued",
       startedAt: scenario === "starting-steered" ? startedAt : null,

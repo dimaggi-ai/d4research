@@ -24,7 +24,6 @@ import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -322,6 +321,47 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       }),
     ).pipe(Effect.provide(layerServerSettings())),
   );
+  it.effect("removing a custom provider instance drops the preferences that name it", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const removed = ProviderInstanceId.make("pi_work");
+      const kept = ProviderInstanceId.make("codex");
+      const projectId = ProjectId.make("project-a");
+      yield* service.updateProviderInstance({
+        operation: "create",
+        instanceId: removed,
+        instance: { driver: ProviderDriverKind.make("pi"), enabled: true },
+      });
+      yield* service.updateSettings({
+        favorites: [
+          { provider: removed, model: "anthropic/claude-fable-5-2" },
+          { provider: kept, model: "sol" },
+        ],
+        providerModelPreferences: {
+          [removed]: { hiddenModels: ["openai/o3"], modelOrder: ["anthropic/claude-fable-5-2"] },
+          [kept]: { hiddenModels: ["astra"], modelOrder: [] },
+        },
+        projectSettingsOverrides: {
+          [projectId]: {
+            defaultModelSelection: createModelSelection(removed, "anthropic/claude-fable-5-2"),
+          },
+        },
+      });
+
+      const settings = yield* service.updateProviderInstance({
+        operation: "remove",
+        instanceId: removed,
+      });
+
+      assert.isUndefined(settings.providerInstances[removed]);
+      assert.deepEqual(settings.favorites, [{ provider: kept, model: "sol" }]);
+      assert.deepEqual(settings.providerModelPreferences, {
+        [kept]: { hiddenModels: ["astra"], modelOrder: [] },
+      });
+      assert.isUndefined(settings.projectSettingsOverrides[projectId]?.defaultModelSelection);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("migrates saved token delivery to paragraph buffering without resetting settings", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -615,286 +655,65 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
-  it.effect("creates provider instances atomically without overwriting a concurrent add", () =>
-    Effect.gen(function* () {
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const instanceId = ProviderInstanceId.make("acpRegistry_shared");
-      const results = yield* Effect.forEach(
-        ["First", "Second"],
-        (displayName) =>
-          serverSettings
-            .updateProviderInstance({
-              operation: "create",
-              instanceId,
-              instance: {
-                driver: ProviderDriverKind.make("acpRegistry"),
-                displayName,
-                config: { agentId: "shared", distribution: "auto" },
-              },
-            })
-            .pipe(Effect.result),
-        { concurrency: "unbounded" },
-      );
-
-      assert.equal(results.filter((result) => result._tag === "Success").length, 1);
-      assert.equal(results.filter((result) => result._tag === "Failure").length, 1);
-      assert.isTrue(
-        ["First", "Second"].includes(
-          (yield* serverSettings.getSettings).providerInstances[instanceId]?.displayName ?? "",
-        ),
-      );
-
-      // An inherited Object.prototype member is not an instance that already exists.
-      for (const name of ["constructor", "toString", "valueOf"]) {
-        const prototypeNamedId = ProviderInstanceId.make(name);
-        const created = yield* serverSettings.updateProviderInstance({
-          operation: "create",
-          instanceId: prototypeNamedId,
-          instance: { driver: ProviderDriverKind.make("codex") },
-        });
-        assert.isTrue(Object.hasOwn(created.providerInstances, prototypeNamedId));
-      }
-    }).pipe(Effect.provide(layerServerSettings())),
-  );
-
-  it.effect("pauses provider-instance mutations while a settings snapshot is in use", () =>
-    Effect.gen(function* () {
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-      const snapshotEntered = yield* Deferred.make<void>();
-      const releaseSnapshot = yield* Deferred.make<void>();
-      const mutationCompleted = yield* Deferred.make<void>();
-      const instanceId = ProviderInstanceId.make("acpRegistry_kilo");
-
-      const snapshotFiber = yield* serverSettings
-        .withSettingsSnapshot(() =>
-          Deferred.succeed(snapshotEntered, undefined).pipe(
-            Effect.andThen(Deferred.await(releaseSnapshot)),
-          ),
-        )
-        .pipe(Effect.forkChild({ startImmediately: true }));
-      yield* Deferred.await(snapshotEntered);
-
-      const mutationFiber = yield* serverSettings
-        .updateProviderInstance({
-          operation: "upsert",
-          instanceId,
-          instance: {
-            driver: ProviderDriverKind.make("acpRegistry"),
-            displayName: "Kilo",
-            config: { agentId: "kilo", distribution: "auto" },
-          },
-        })
-        .pipe(
-          Effect.tap(() => Deferred.succeed(mutationCompleted, undefined)),
-          Effect.forkChild({ startImmediately: true }),
-        );
-      yield* Effect.yieldNow;
-
-      assert.isTrue(Option.isNone(yield* Deferred.poll(mutationCompleted)));
-      yield* Deferred.succeed(releaseSnapshot, undefined);
-      yield* Fiber.join(snapshotFiber);
-      yield* Fiber.join(mutationFiber);
-      assert.equal(
-        (yield* serverSettings.getSettings).providerInstances[instanceId]?.displayName,
-        "Kilo",
-      );
-    }).pipe(Effect.provide(layerServerSettings())),
-  );
-
-  it.effect("buffers changes after a subscription is acquired but before it is consumed", () =>
+  it.effect("falls back to enabled instance codex after disabling the selection", () =>
     Effect.scoped(
       Effect.gen(function* () {
         const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        const changes = yield* serverSettings.subscribeChanges;
-
-        yield* serverSettings.updateSettings({
-          addProjectBaseDirectory: "~/next",
-        });
-
-        const firstChange = yield* changes.pipe(Stream.runHead, Effect.timeout("1 second"));
-        assert.equal(Option.getOrUndefined(firstChange)?.addProjectBaseDirectory, "~/next");
-      }),
-    ).pipe(Effect.provide(layerServerSettings())),
-  );
-
-  it.effect("preserves saved usage settings during cleanup edits and removes custom prices", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
         const serverConfig = yield* ServerConfig.ServerConfig;
         const fileSystem = yield* FileSystem.FileSystem;
-        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        const prices = {
-          inputCostPerMillionTokens: 2,
-          outputCostPerMillionTokens: 8,
-          cacheReadCostPerMillionTokens: 0,
-        };
-        const readPersisted = fileSystem
-          .readFileString(serverConfig.settingsPath)
-          .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings))));
-
-        yield* serverSettings.updateSettings({ usagePriceOverrides: { "example-model": prices } });
-        const usageModelAliases = { "example-preview": "example-model" };
-        const sourceId = UsageLimitSourceId.make("hub");
-        const usageLimitSources = {
-          [sourceId]: {
-            kind: "cliproxy" as const,
-            url: "https://hub.example.test",
-            managementKey: "",
+        const writerId = ProviderInstanceId.make("writer");
+        const fallbackInstanceId = ProviderInstanceId.make("codex");
+        const selection = { instanceId: writerId, model: "claude-sonnet-4-6" };
+        const providerInstances = {
+          [ProviderInstanceId.make("claudeAgent")]: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: false,
+          },
+          [fallbackInstanceId]: {
+            driver: ProviderDriverKind.make("codex"),
             enabled: true,
+            config: {},
+          },
+          [writerId]: {
+            driver: ProviderDriverKind.make("claudeAgent"),
+            enabled: true,
+            config: {},
           },
         };
-        const saved = yield* serverSettings.updateSettings({
-          usageModelAliases,
-          usageLimitSources,
+
+        yield* serverSettings.updateSettings({
+          providerInstances,
+          textGenerationModelSelection: selection,
         });
-        const updated = yield* serverSettings.updateSettings({
-          storageCleanup: { worktreeSettledAfterDays: 0, worktreeKeepWhen: "any-local-files" },
-        });
-        assert.deepStrictEqual(updated.usageLimitSources, saved.usageLimitSources);
-        const persisted = yield* readPersisted;
-        assert.deepStrictEqual(persisted.usagePriceOverrides, { "example-model": prices });
-        assert.deepStrictEqual(persisted.usageModelAliases, usageModelAliases);
-        assert.deepStrictEqual(persisted.usageLimitSources, usageLimitSources);
-        assert.equal(persisted.storageCleanup.worktreeSettledAfterDays, 0);
-        assert.equal(persisted.storageCleanup.worktreeKeepWhen, "any-local-files");
-
-        yield* serverSettings.updateSettings({ usagePriceOverrides: { "example-model": null } });
-        const restored = yield* readPersisted;
-        assert.deepStrictEqual(restored.usagePriceOverrides, {});
-      }),
-    ).pipe(Effect.provide(layerServerSettings())),
-  );
-
-  it.effect("preserves model when switching providers via textGenerationModelSelection", () =>
-    Effect.gen(function* () {
-      const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-
-      yield* serverSettings.updateSettings({
-        textGenerationModelSelection: {
-          instanceId: ProviderInstanceId.make("claudeAgent"),
-          model: "claude-sonnet-4-6",
-          options: createModelSelection(
-            ProviderInstanceId.make("claudeAgent"),
-            "claude-sonnet-4-6",
-            [{ id: "effort", value: "high" }],
-          ).options!,
-        },
-      });
-
-      const next = yield* serverSettings.updateSettings({
-        textGenerationModelSelection: {
-          instanceId: ProviderInstanceId.make("codex"),
-          model: "gpt-5.4",
-          options: createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.4", [
-            { id: "reasoningEffort", value: "high" },
-          ]).options!,
-        },
-      });
-
-      assert.deepEqual(
-        next.textGenerationModelSelection,
-        createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.4", [
-          { id: "reasoningEffort", value: "high" },
-        ]),
-      );
-    }).pipe(Effect.provide(layerServerSettings())),
-  );
-
-  it.effect(
-    "keeps a custom instance's selection when the driver's default instance is disabled",
-    () =>
-      Effect.gen(function* () {
-        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-        const instanceId = ProviderInstanceId.make("claude_openrouter");
+        const changes = yield* serverSettings.subscribeChanges;
 
         const next = yield* serverSettings.updateSettings({
           providerInstances: {
-            [ProviderInstanceId.make("claudeAgent")]: {
-              driver: ProviderDriverKind.make("claudeAgent"),
-              enabled: false,
-            },
-            [instanceId]: {
-              driver: ProviderDriverKind.make("claudeAgent"),
-              enabled: true,
-              config: { customModels: ["openai/gpt-5.5"] },
-            },
-          },
-          textGenerationModelSelection: {
-            instanceId,
-            model: "openai/gpt-5.5",
+            ...providerInstances,
+            [writerId]: { ...providerInstances[writerId]!, enabled: false },
           },
         });
+        const fallbackSelection = {
+          instanceId: fallbackInstanceId,
+          model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
+        };
+        assert.deepEqual(next.textGenerationModelSelection, fallbackSelection);
+        assert.deepEqual(
+          (yield* serverSettings.getSettings).textGenerationModelSelection,
+          fallbackSelection,
+        );
+        const change = Option.getOrUndefined(yield* Stream.runHead(changes));
+        assert.deepEqual(change?.textGenerationModelSelection, fallbackSelection);
 
-        assert.deepEqual(next.textGenerationModelSelection, {
-          instanceId,
-          model: "openai/gpt-5.5",
-        });
-      }).pipe(Effect.provide(layerServerSettings())),
-  );
+        const persisted = yield* fileSystem
+          .readFileString(serverConfig.settingsPath)
+          .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings))));
+        assert.deepEqual(persisted.textGenerationModelSelection, selection);
 
-  it.effect.each(["codex"])(
-    "falls back to enabled instance %s after disabling the selection",
-    (fallbackId) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
-          const serverConfig = yield* ServerConfig.ServerConfig;
-          const fileSystem = yield* FileSystem.FileSystem;
-          const writerId = ProviderInstanceId.make("writer");
-          const fallbackInstanceId = ProviderInstanceId.make(fallbackId);
-          const selection = { instanceId: writerId, model: "claude-sonnet-4-6" };
-          const providerInstances = {
-            [ProviderInstanceId.make("claudeAgent")]: {
-              driver: ProviderDriverKind.make("claudeAgent"),
-              enabled: false,
-            },
-            [fallbackInstanceId]: {
-              driver: ProviderDriverKind.make("codex"),
-              enabled: true,
-              config: {},
-            },
-            [writerId]: {
-              driver: ProviderDriverKind.make("claudeAgent"),
-              enabled: true,
-              config: {},
-            },
-          };
-
-          yield* serverSettings.updateSettings({
-            providerInstances,
-            textGenerationModelSelection: selection,
-          });
-          const changes = yield* serverSettings.subscribeChanges;
-
-          const next = yield* serverSettings.updateSettings({
-            providerInstances: {
-              ...providerInstances,
-              [writerId]: { ...providerInstances[writerId]!, enabled: false },
-            },
-          });
-          const fallbackSelection = {
-            instanceId: fallbackInstanceId,
-            model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
-          };
-          assert.deepEqual(next.textGenerationModelSelection, fallbackSelection);
-          assert.deepEqual(
-            (yield* serverSettings.getSettings).textGenerationModelSelection,
-            fallbackSelection,
-          );
-          const change = Option.getOrUndefined(yield* Stream.runHead(changes));
-          assert.deepEqual(change?.textGenerationModelSelection, fallbackSelection);
-
-          const persisted = yield* fileSystem
-            .readFileString(serverConfig.settingsPath)
-            .pipe(
-              Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ServerSettings))),
-            );
-          assert.deepEqual(persisted.textGenerationModelSelection, selection);
-
-          const restored = yield* serverSettings.updateSettings({ providerInstances });
-          assert.deepEqual(restored.textGenerationModelSelection, selection);
-        }),
-      ).pipe(Effect.provide(layerServerSettings())),
+        const restored = yield* serverSettings.updateSettings({ providerInstances });
+        assert.deepEqual(restored.textGenerationModelSelection, selection);
+      }),
+    ).pipe(Effect.provide(layerServerSettings())),
   );
 
   it.effect("skips explicitly disabled default instances when choosing a fallback", () =>

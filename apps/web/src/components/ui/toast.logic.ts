@@ -1,5 +1,15 @@
 import type { ScopedThreadRef, ThreadId } from "@d4research/contracts";
 
+const LONG_ERROR_TOAST_DESCRIPTION_MIN_CHARS = 180;
+
+export function isLongErrorToastDescription(type: unknown, description: unknown): boolean {
+  return (
+    type === "error" &&
+    typeof description === "string" &&
+    description.length >= LONG_ERROR_TOAST_DESCRIPTION_MIN_CHARS
+  );
+}
+
 export function shouldHideCollapsedToastContent(
   visibleToastIndex: number,
   visibleToastCount: number,

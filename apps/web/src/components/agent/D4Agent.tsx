@@ -1,6 +1,5 @@
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
 import {
-  isNiaSystemRow,
   niaConversationItems,
   niaTrackingNotices,
 } from "@d4research/client-runtime/d4-agent-timeline";
@@ -133,11 +132,6 @@ export function D4AgentEntry({
     agentShell &&
     !(route?.environmentId === environmentId && route.threadId === threadId) &&
     ((identity.data?.latestNoticeAt && Date.parse(identity.data.latestNoticeAt) > visited) ||
-      visibleRows.some(
-        (row) =>
-          isNiaSystemRow(row) &&
-          DateTime.toEpochMillis(row.item.completedAt ?? row.item.updatedAt) > visited,
-      ) ||
       niaConversationItems(visibleRows).some(
         ({ item }) =>
           item.type === "assistant_message" &&

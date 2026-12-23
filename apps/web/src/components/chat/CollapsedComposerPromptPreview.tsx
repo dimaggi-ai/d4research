@@ -1,3 +1,4 @@
+import "../../composer-markdown-math";
 import { isProviderSkillUserInvocable } from "@d4research/client-runtime/providerSkills";
 import type { ServerProviderSkill } from "@d4research/contracts";
 import { assistantCitationLabel } from "@d4research/shared/assistantCitations";
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
-import { splitPromptIntoComposerSegments } from "~/composer-editor-mentions";
+import { splitPromptIntoComposerSegments } from "@d4research/client-runtime/composer-editor/mentions";
 import { composerFileNeedsReattach } from "~/composerDraftStore";
 import type {
   ComposerDraftContextRecord,

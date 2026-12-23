@@ -62,6 +62,10 @@ d4research.
 - To hand off work, start a thread with `t3_thread_launch`, then follow it with
   `t3_thread_wait` or `t3_thread_read`, instead of `create_threads` or
   `delegate_task`.
+- If a launch reply is lost, call `t3_thread_list` from the same session with the
+  original `clientRequestId`, project and environment. Use `allProjects: true` for
+  Scratch. An empty list can mean the launch is still in flight. Retrying
+  `t3_thread_launch` can start work if the first request never arrived.
 - Tools that default to the caller's own project or thread need an explicit
   `projectId` or `threadId`.
 - To list threads across projects, call `t3_thread_list` with
@@ -118,6 +122,7 @@ without a sign-in:
 ```sh
 id=$(d4research thread start . "Find why the tests are slow")
 d4research thread send "$id" "Now fix it" --wait
+d4research thread send "$id" "Start over: review the diff" --fresh
 d4research thread show "$id"
 d4research thread configure "$id" --provider codex --model gpt-5.5
 d4research thread list
@@ -144,8 +149,14 @@ result that always includes the thread id.
 `--provider` and `--model` (and `--option`), it saves them right away, as the
 `t3_thread_configure` tool does. A running turn keeps its model, and the next
 turn uses the new one. A running turn blocks a provider change.
+
+To start a fresh provider session in the same thread, pass `--fresh` to
+`d4research thread send`. The composer's `/clear` does not work here:
+`d4research thread send` passes it to the provider as ordinary message text.
+
 `d4research thread list` shows a thread that asked a question as `needs input`,
 and `d4research thread send` answers that question instead of queuing a new turn.
+With `--fresh` it exits with an error until the question is answered.
 
 ## Remove an agent
 

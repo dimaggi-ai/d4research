@@ -61,6 +61,7 @@ import {
   makeWindow,
 } from "@d4research/shared/usageFormat";
 import {
+  formatCacheSavings,
   formatUsageContractMismatch,
   usageSourceMessages,
 } from "@d4research/shared/usageFormatCopy";
@@ -895,7 +896,7 @@ function UsageOverview({
           <Metric
             loading={loadingPartial}
             label={gt`Cache savings`}
-            value={formatUsd(merged.costQuality.cacheSavingsUsd, locale)}
+            value={formatCacheSavings(merged.costQuality, m, locale)}
           />
         </dl>
       </section>
@@ -1352,7 +1353,9 @@ function UsageEnvironmentFilter({
                 }}
               >
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">{environment.label}</span>
+                  <span dir="auto" className="min-w-0 flex-1 truncate">
+                    {environment.label}
+                  </span>
                   {showUsageStatus ? (
                     <span
                       className={cn(

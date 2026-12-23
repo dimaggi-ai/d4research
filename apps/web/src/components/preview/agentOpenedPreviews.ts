@@ -334,7 +334,7 @@ function floatBrowserSurface(
 }
 
 /** The floating source a panel tab would become: its browser or device, if it has one. */
-function panelSurfaceMiniPlayerSource(
+export function panelSurfaceMiniPlayerSource(
   surface: RightPanelSurface | null,
 ): PreviewMiniPlayerSource | null {
   if (surface?.kind === "preview" && surface.resourceId) {

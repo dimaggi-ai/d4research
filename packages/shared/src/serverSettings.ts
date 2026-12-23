@@ -392,6 +392,11 @@ export function setProjectMcpServer(
   };
 }
 
+function setMembership(names: readonly string[], name: string, include: boolean) {
+  if (names.includes(name) === include) return names;
+  return include ? [...names, name] : names.filter((entry) => entry !== name);
+}
+
 export function applyServerSettingsPatch(
   current: ServerSettings,
   rawPatch: ServerSettingsPatch,
@@ -424,6 +429,7 @@ export function applyServerSettingsPatch(
     rememberCodexMcpToolApproval,
     revokeCodexMcpToolApprovals,
     setAgentMcpServerOff,
+    setMcpServerEager,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
     projectSettingsOverrides: projectSettingsOverridesPatch,
     projectAgentBrowserAccessOverrides: _legacyBrowserAccess,
@@ -542,7 +548,6 @@ export function applyServerSettingsPatch(
     ...(researchPatch ? { research: researchForMerge } : {}),
     ...(devPatch ? { dev: devForMerge } : {}),
   });
-  const disabled = next.disabledAgentMcpServers;
   const nextResearchScenarios = researchPatch
     ? applyScenarioPatch(current.research.scenarios, researchPatch)
     : next.research.scenarios;
@@ -600,13 +605,16 @@ export function applyServerSettingsPatch(
     ...next,
     ...(patch.d4Agent === undefined ? {} : { d4Agent: patch.d4Agent }),
     ...(patch.agentMonitor === undefined ? {} : { agentMonitor: patch.agentMonitor }),
-    disabledAgentMcpServers:
-      !setAgentMcpServerOff ||
-      disabled.includes(setAgentMcpServerOff.name) === setAgentMcpServerOff.off
-        ? disabled
-        : setAgentMcpServerOff.off
-          ? [...disabled, setAgentMcpServerOff.name]
-          : disabled.filter((name) => name !== setAgentMcpServerOff.name),
+    disabledAgentMcpServers: setAgentMcpServerOff
+      ? setMembership(
+          next.disabledAgentMcpServers,
+          setAgentMcpServerOff.name,
+          setAgentMcpServerOff.off,
+        )
+      : next.disabledAgentMcpServers,
+    eagerMcpServers: setMcpServerEager
+      ? setMembership(next.eagerMcpServers, setMcpServerEager.name, setMcpServerEager.eager)
+      : next.eagerMcpServers,
     favorites,
     providerModelPreferences: nextModelPreferences,
     ...(worktreeCleanupPatch === undefined

@@ -72,7 +72,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in T3 Code under Settings > Labs, then try again.";
+  "Agent feedback is off. Turn it on in d4research under Settings > Maintenance, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -168,6 +168,10 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "d4research thread send",
   "d4research thread show",
   "d4research thread configure",
+  "d4research usage",
+  "d4research usage limits",
+  "d4research usage tokens",
+  "d4research usage cost",
   "d4research feedback",
   "d4research feedback list",
   "d4research workflow",
@@ -207,6 +211,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "d4research policy check",
   "d4research policy settings",
   "d4research policy templates",
+  "d4research policy sign",
   "d4research triage",
 ];
 

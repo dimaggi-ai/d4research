@@ -422,6 +422,34 @@ export function overviewHiddenMessages(
   }
   return hidden;
 }
+/**
+ * What Nia says while she works ("I'll check the threads…"): every reply of a run except its last.
+ * Earlier sessions are shown from her saved history, where each of these would be its own message.
+ */
+export function narrationMessages(messages: ReadonlyArray<HeartbeatMessage>): ReadonlySet<string> {
+  const last = new Map<string, string>();
+  const narration = new Set<string>();
+  for (const message of messages) {
+    if (message.role !== "assistant" || message.runId === null || !message.text.trim()) continue;
+    const previous = last.get(message.runId);
+    if (previous !== undefined) narration.add(previous);
+    last.set(message.runId, message.id);
+  }
+  return narration;
+}
+
+// Histories saved before narration was left out name no run, but Pi's message IDs name the turn.
+const PI_MESSAGE = /^(message:provider:pi:.+)%3Am\d+%3Ac\d+$/;
+export function withoutNarration<T extends { readonly id: string }>(
+  transcript: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  const turnOf = (entry: T | undefined) => entry && PI_MESSAGE.exec(entry.id)?.[1];
+  return transcript.filter((entry, index) => {
+    const turn = turnOf(entry);
+    return turn === undefined || turn !== turnOf(transcript[index + 1]);
+  });
+}
+
 // One post carries the whole morning digest; the rest follows on the next heartbeat.
 export const OVERVIEW_POST_LIMIT = 30;
 const sourceLabels: Record<string, string> = {

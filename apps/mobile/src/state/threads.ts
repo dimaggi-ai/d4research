@@ -1,6 +1,3 @@
-import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import { arrayElementsEqual } from "@d4research/client-runtime/state/entities";
-import { agentProjectIdAtom } from "./projects";
 import * as Option from "effect/Option";
 import { createChildThreadApprovalsAtom } from "@d4research/client-runtime/state/thread-requests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -10,6 +7,7 @@ import {
   createEnvironmentThreadStateAtoms,
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
+  startIdleThreadPageSaver,
   createOlderSettledThreadAtoms,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
@@ -22,6 +20,7 @@ import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
   pendingThreadCreationOutcomesAtom,
   selectThreadCreationDetail,
@@ -183,14 +182,16 @@ export function useEnvironmentThread(
   return state;
 }
 
-export const normalNavigationThreadShellsAtom = (() => {
-  let previous: ReadonlyArray<EnvironmentThreadShell> = [];
-  return Atom.make((get) => {
-    const next = get(environmentThreadShells.navigationThreadShellsAtom).filter(
-      (thread) => thread.projectId !== get(agentProjectIdAtom(thread.environmentId)),
-    );
-    if (arrayElementsEqual(previous, next)) return previous;
-    previous = next;
-    return next;
+/** Saves each listed thread's latest page as it stops working, whatever screen shows. */
+export const installIdleThreadPages = () =>
+  startIdleThreadPageSaver({
+    registry: appAtomRegistry,
+    threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
+    save: ({ environmentId, threadId }) =>
+      void runAtomCommand(
+        appAtomRegistry,
+        threadEnvironment.saveLatestPage,
+        { environmentId, input: { threadId } },
+        { reportFailure: false },
+      ),
   });
-})();

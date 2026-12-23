@@ -5,6 +5,7 @@ import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NetService from "@d4research/shared/Net";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import * as Runtime from "effect/Runtime";
@@ -39,8 +40,14 @@ import type { triageCommand } from "./cli/triage.ts";
 import type { uninstallCommand } from "./cli/uninstall.ts";
 import type { statusCommand, upCommand } from "./cli/up.ts";
 import type { updateCommand } from "./cli/update.ts";
+import type { usageCommand } from "./cli/usage.ts";
 import type { workflowCommand } from "./cli/workflow.ts";
-import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
+import { isServerRunning } from "./cli/serverStop.ts";
+import {
+  extendConnectionAttemptTimeout,
+  keepOutboundFetchOnHttp1,
+  trustSystemCertificates,
+} from "./outboundHttp.ts";
 
 const layerCliRuntime = Layer.mergeAll(
   NodeServices.layer,
@@ -100,6 +107,7 @@ type LoadedCliSubcommand =
   | typeof projectCommand
   | typeof threadCommand
   | typeof feedbackCommand
+  | typeof usageCommand
   | typeof workflowCommand
   | typeof upCommand
   | typeof statusCommand
@@ -198,9 +206,14 @@ function makeSubcommandEntries(): ReadonlyArray<CliSubcommand | LazySubcommandDe
       load: () => import("./cli/thread.ts").then((m) => m.threadCommand),
     },
     {
+      name: "usage",
+      description: "Read usage and subscription limits as JSON from the running local server.",
+      load: () => import("./cli/usage.ts").then((m) => m.usageCommand),
+    },
+    {
       name: "feedback",
       description:
-        "Send feedback about T3 Code to the T3 team. Needs Agent feedback set to Automatic in Settings > Labs; to approve a report first, ask your agent in a thread.",
+        "Save a feedback report about d4research on this machine. Set Agent feedback to Automatic in Settings > Maintenance to save from the CLI. To review a report first, ask your agent in a thread.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -350,6 +363,7 @@ export const runCliWith = (args: ReadonlyArray<string>, options?: { readonly ver
 export function runCli() {
   extendConnectionAttemptTimeout();
   keepOutboundFetchOnHttp1();
+  trustSystemCertificates();
   const args = process.argv.slice(2);
   // A child started over IPC (a service launcher) has no one to answer.
   const interactive =
@@ -371,6 +385,13 @@ export function runCli() {
             ),
       );
 
+  // runMain treats SIGTERM like Ctrl-C and exits 130; a supervisor stopping the server is a clean exit.
+  let terminated = false;
+  const onSigterm = () => {
+    terminated = true;
+  };
+  process.on("SIGTERM", onSigterm);
+
   maybeOfferInstall.pipe(
     // The offer handles its own errors; even an unexpected defect must not stop the command.
     Effect.catchDefect(() => Effect.succeed(true)),
@@ -391,6 +412,20 @@ export function runCli() {
         ? Effect.void
         : Effect.logError(cause).pipe(Effect.provideService(References.LogToStderr, true)),
     ),
-    NodeRuntime.runMain({ disableErrorReporting: true }),
+    NodeRuntime.runMain({
+      disableErrorReporting: true,
+      teardown: (exit, onExit) => {
+        process.removeListener("SIGTERM", onSigterm);
+        if (
+          terminated &&
+          isServerRunning() &&
+          Exit.isFailure(exit) &&
+          Cause.hasInterruptsOnly(exit.cause)
+        ) {
+          return onExit(0);
+        }
+        return Runtime.defaultTeardown(exit, onExit);
+      },
+    }),
   );
 }

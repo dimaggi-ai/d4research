@@ -52,7 +52,7 @@ import {
 import {
   type ComposerContextReference,
   producerIdFromComposerContextId,
-} from "./composerContextReferences";
+} from "@d4research/client-runtime/composer-editor/inline-context-references";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
 import {
@@ -437,19 +437,6 @@ export function environmentContextReference(
   return { kind: "environment", contextId: record.contextId, label: record.label };
 }
 
-export function environmentContextRecord(
-  environmentId: EnvironmentId,
-  label: string,
-): EnvironmentContextRecord {
-  return {
-    version: 1,
-    kind: "environment",
-    contextId: toKindScopedComposerContextId("environment", environmentId),
-    label: sanitizeComposerContextLabel(label, "environment"),
-    environmentId,
-  };
-}
-
 export function terminalContextRecord(context: TerminalContextDraft): TerminalContextRecord {
   return {
     version: 1,
@@ -591,6 +578,17 @@ export interface BoundComposerAttachment {
 }
 
 /** Returns null until the attachment has a server id. */
+/** A clipboard record pastes from the server id, or from local bytes until it has one. */
+export function copyableAttachmentContextRecord(
+  attachment: Extract<ComposerContextAttachment, { file: unknown }>,
+  upload: AttachmentUploadState | undefined,
+): ImageContextRecord | FileContextRecord | null {
+  return (
+    uploadedAttachmentContextRecord(attachment, upload) ??
+    (attachment.file ? attachmentContextRecord({ attachment, attachmentId: attachment.id }) : null)
+  );
+}
+
 export function uploadedAttachmentContextRecord(
   attachment: ComposerContextAttachment,
   upload: AttachmentUploadState | undefined,

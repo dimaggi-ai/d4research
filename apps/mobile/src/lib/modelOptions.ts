@@ -42,6 +42,7 @@ export type ModelOption = {
   readonly providerKey: string;
   readonly providerLabel: string;
   readonly providerDriver: string;
+  readonly supportsAudioInput?: boolean;
   readonly supportedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   readonly providerIconUrl?: string | undefined;
   readonly providerBadge?: {
@@ -264,17 +265,24 @@ export function resolveSelectableModelSelection(
   );
   const driver =
     provider?.driver ?? config.settings?.providerInstances[selection.instanceId]?.driver;
+  // The new-thread picker never lists a hidden model, so a remembered one is stale.
+  const model = findSelectedModel(provider, selection.model);
+  if (
+    model &&
+    !model.isCustom &&
+    config.settings?.providerModelPreferences?.[selection.instanceId]?.hiddenModels?.includes(
+      model.slug,
+    )
+  ) {
+    return null;
+  }
   if (driver === "antigravity") {
     return isProjectDisabledOverride(config, selection.instanceId, projectId) ? null : selection;
   }
   return provider &&
     isProviderEnabledForProject(config, provider, projectId) &&
     canStartProviderTurn(provider)
-    ? normalizeSelectionOptions(
-        selection,
-        driver,
-        findSelectedModel(provider, selection.model)?.capabilities,
-      )
+    ? normalizeSelectionOptions(selection, driver, model?.capabilities)
     : null;
 }
 
@@ -490,6 +498,7 @@ function computeModelOptions(
         providerKey: provider.instanceId,
         providerLabel,
         providerDriver: provider.driver,
+        ...(model.supportsAudioInput ? { supportsAudioInput: true } : {}),
         providerBadge,
         ...(provider.supportedRuntimeModes === undefined
           ? {}

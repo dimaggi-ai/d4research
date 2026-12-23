@@ -18,6 +18,7 @@ import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   workEntryDisplayIndicatesToolFailure,
   type TimelineEntry,
+  type WorkLogEntry,
 } from "../../session-logic";
 import {
   makeStreamingTimelineFixture,
@@ -56,8 +57,7 @@ import {
   workEntryReadOutput,
   workEntryIsVisibleInGroup,
 } from "./MessagesTimeline.logic";
-import type { WorkLogEntry } from "../../session-logic";
-import { workEntryIconName } from "./TimelineWorkEntryRow.logic";
+import { workEntryIconName } from "@d4research/client-runtime/work-log/entry-icon";
 import { mSource } from "gt-react";
 
 describe("embedded response results", () => {
@@ -440,9 +440,7 @@ describe("embedded response results", () => {
       expect(notice.entry.sourceActivityKind).toBe(
         level === "info" ? undefined : "runtime.warning",
       );
-      expect(workEntryIconName(notice.entry, mSource)).toBe(
-        level === "info" ? "zap" : "circle-alert",
-      );
+      expect(workEntryIconName(notice.entry)).toBe(level === "info" ? "zap" : "circle-alert");
       expect(workEntryDisplayLabel(notice.entry, undefined)).toBe(message);
     },
   );
@@ -645,20 +643,6 @@ describe("work entry labels", () => {
     );
   });
 
-  it("keeps the latest live activity in the present tense after the call completes", () => {
-    const browserEntry = {
-      ...entry,
-      toolTitle: "T3-code.preview_click",
-      toolLifecycleStatus: "completed" as const,
-    };
-    expect(liveWorkEntryLabel(browserEntry, undefined, true)).toBe(
-      "Clicking in the preview browser",
-    );
-    expect(liveWorkEntryLabel(browserEntry, undefined, false)).toBe(
-      "Clicked in the preview browser",
-    );
-  });
-
   it("labels file reads with the path and never the file body", () => {
     const readEntry = {
       ...entry,
@@ -768,12 +752,12 @@ describe("work entry labels", () => {
 
   it.each([
     ["inProgress", "Running vp", "Running vp"],
-    ["completed", "Running vp", "Ran vp"],
+    ["completed", "Ran vp", "Ran vp"],
     ["failed", "Failed vp", "Failed vp"],
     ["declined", "Declined vp", "Declined vp"],
     ["stopped", "Stopped vp", "Stopped vp"],
   ] as const)(
-    "uses present tense for a live %s command and the outcome once it is no longer live",
+    "labels a %s command by its outcome whether or not it is the live row",
     (toolLifecycleStatus, liveLabel, settledLabel) => {
       const commandEntry = {
         ...entry,
@@ -1772,61 +1756,55 @@ describe("deriveMessagesTimelineRows", () => {
     expect(assistantRows[1]?.showAssistantCopyButton).toBe(true);
   });
 
-  it("marks only the active assistant turn as streaming for copy controls", () => {
-    const rows = deriveMessagesTimelineRows({
-      timelineEntries: [
-        {
-          id: "assistant-one-entry",
-          kind: "message",
-          createdAt: "2026-01-01T00:00:10Z",
-          message: {
-            id: "assistant-one" as never,
-            role: "assistant",
-            text: "Earlier response.",
-            runId: "turn-1" as never,
-            createdAt: "2026-01-01T00:00:10Z",
-            updatedAt: "2026-01-01T00:00:11Z",
-            streaming: false,
-          },
-        },
-        {
-          id: "assistant-two-entry",
-          kind: "message",
-          createdAt: "2026-01-01T00:00:20Z",
-          message: {
-            id: "assistant-two" as never,
-            role: "assistant",
-            text: "Active response.",
-            runId: "turn-2" as never,
-            createdAt: "2026-01-01T00:00:20Z",
-            updatedAt: "2026-01-01T00:00:30Z",
-            streaming: false,
-          },
-        },
-      ],
-      latestRun: {
-        runId: "turn-2" as never,
-        status: "running",
-        startedAt: "2026-01-01T00:00:19Z",
-        completedAt: null,
-      },
-      isWorking: false,
-      activeTurnStartedAt: null,
-      turnDiffSummaries: [...new Map().values()],
-      supportsConversationRollback: true,
+  it("collapses adjacent non-failed compaction rows in the same active run", () => {
+    const fixture = makeStreamingTimelineFixture();
+    const last = fixture.visibleTurnItems.at(-1)!;
+    const lastItem = last.item;
+    if (lastItem.type !== "assistant_message") throw new Error("Expected assistant fixture");
+    const item = <T extends Record<string, unknown>>(id: string, ordinal: number, fields: T) => ({
+      ...last,
+      sourceItemId: `${last.sourceItemId}:${id}` as typeof last.sourceItemId,
+      item: { ...lastItem, id: `${lastItem.id}:${id}` as typeof lastItem.id, ordinal, ...fields },
     });
+    const compact = (id: string, ordinal: number, status: "completed" | "running" | "failed") =>
+      item(id, ordinal, { type: "compaction" as const, status, driver: null });
+    const cmd = item("cmd", 11, {
+      type: "command_execution" as const,
+      status: "completed" as const,
+      input: "ls",
+      output: "ok",
+      exitCode: 0,
+    });
+    const rows = (extra: ReadonlyArray<typeof cmd | ReturnType<typeof compact>>, zen = false) =>
+      deriveMessagesTimelineRows({
+        isWorking: true,
+        runningRunId: fixture.runId,
+        activeTurnStartedAt: fixture.time(5),
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+        ...(zen ? { toolCallVisibility: "zen" as const } : {}),
+        timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
+          visibleTurnItems: [...fixture.visibleTurnItems.slice(0, -1), ...extra],
+          optimisticMessages: [],
+        }),
+      })
+        .filter((row) => row.kind === "context-compaction")
+        .map((row) => ({ active: row.active, failed: row.failed ?? false, label: row.label }));
 
-    const assistantRows = rows.filter(
-      (row): row is Extract<(typeof rows)[number], { kind: "message" }> =>
-        row.kind === "message" && row.message.role === "assistant",
+    expect(rows([compact("c1", 10, "completed"), compact("c2", 11, "running")])).toEqual([
+      { active: true, failed: false, label: "Compacting context" },
+    ]);
+    expect(rows([compact("c1", 10, "completed"), cmd, compact("c2", 12, "running")], true)).toEqual(
+      [{ active: true, failed: false, label: "Compacting context" }],
     );
-
-    expect(assistantRows[0]?.assistantCopyStreaming).toBe(false);
-    expect(assistantRows[1]?.assistantCopyStreaming).toBe(true);
+    expect(rows([compact("c1", 10, "failed"), compact("c2", 11, "running")])).toEqual([
+      { active: false, failed: true, label: "Context compaction failed" },
+      { active: true, failed: false, label: "Compacting context" },
+    ]);
   });
 
-  it("projects user revert counts onto the affected rows", () => {
-    const assistantTurnDiffSummary = {
+  it("rewinds the first visible run to thread start after a rewind", () => {
+    const checkpoint = {
       runId: "turn-1" as never,
       completedAt: "2026-01-01T00:00:30Z",
       assistantMessageId: "assistant-1" as never,
@@ -1870,11 +1848,9 @@ describe("deriveMessagesTimelineRows", () => {
       ],
       isWorking: false,
       activeTurnStartedAt: null,
-      turnDiffSummaries: [
-        ...new Map([["assistant-1" as never, assistantTurnDiffSummary]]).values(),
-      ],
+      turnDiffSummaries: [checkpoint],
       supportsConversationRollback: true,
-      threadStartCheckpointReady: true,
+      threadStartCheckpointAvailable: true,
     });
 
     const userRow = rows.find(
@@ -3494,6 +3470,50 @@ describe("deriveMessagesTimelineRows", () => {
         { id: "completed-edit" },
         { id: "completed-command" },
       ],
+    });
+  });
+
+  it("names the running command while a Read sent with it waits its turn", () => {
+    const work = (id: string, second: number, entry: Partial<WorkLogEntry>) => {
+      const createdAt = `2026-01-01T00:00:0${second}Z`;
+      return {
+        id: `${id}-entry`,
+        kind: "work" as const,
+        createdAt,
+        entry: {
+          id,
+          createdAt,
+          runId: RunId.make("turn-1"),
+          label: id,
+          tone: "tool" as const,
+          toolLifecycleStatus: "inProgress" as const,
+          ...entry,
+        },
+      };
+    };
+    const rows = deriveMessagesTimelineRows({
+      timelineEntries: [
+        work("command", 5, {
+          itemType: "command_execution",
+          requestKind: "command",
+          command: "sleep 60; cp source.png shot.png",
+        }),
+        work("read", 6, { itemType: "dynamic_tool", viewedImagePath: "/repo/shot.png" }),
+      ],
+      latestRun: {
+        runId: RunId.make("turn-1"),
+        status: "running",
+        startedAt: "2026-01-01T00:00:00Z",
+        completedAt: null,
+      },
+      isWorking: true,
+      activeTurnStartedAt: "2026-01-01T00:00:00Z",
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+    });
+
+    expect(rows.find((row) => row.kind === "work-live")).toMatchObject({
+      entry: { id: "command" },
     });
   });
 
@@ -6005,6 +6025,35 @@ it("keeps the latest stable rows when a text change is followed by a reorder", (
   expect(computeStableMessagesTimelineRows([{ ...first }], moved).result[0]).toBe(first);
 });
 
+it("keeps a rebuilt work row without rereading its shared entries", () => {
+  let toolDataReads = 0;
+  const base: WorkLogEntry = {
+    id: "tool",
+    createdAt: "2026-01-01T00:00:00Z",
+    label: "Ran a command",
+    tone: "tool",
+  };
+  const entry = Object.defineProperty(base, "toolData", {
+    enumerable: true,
+    get: () => {
+      toolDataReads += 1;
+      return { output: "done" };
+    },
+  });
+  const row = (): Extract<MessagesTimelineRow, { kind: "work" }> => ({
+    kind: "work",
+    id: "work",
+    createdAt: "2026-01-01T00:00:00Z",
+    groupedEntries: [entry],
+    isExpandedToolGroup: false,
+  });
+  const first = row();
+  const previous = computeStableMessagesTimelineRows([first], { result: [], byId: new Map() });
+  const next = computeStableMessagesTimelineRows([row()], previous);
+  expect(next.result[0]).toBe(first);
+  expect(toolDataReads).toBe(0);
+});
+
 describe("streaming v2 row projection", () => {
   function fixture(text = "") {
     const source = makeStreamingTimelineFixture(text);
@@ -7075,6 +7124,84 @@ it.each([false, true])(
     }
   },
 );
+
+it("keeps a long answer visible when a delegated task wakes the thread after it", () => {
+  const time = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+  const work = (id: string, run: string, second: number, wake = false): TimelineEntry => ({
+    kind: "work",
+    id,
+    createdAt: time(second),
+    entry: {
+      id,
+      runId: RunId.make(run),
+      createdAt: time(second),
+      label: id,
+      tone: "info",
+      ...(wake
+        ? {
+            itemType: "notification" as const,
+            projectedItem: {
+              item: {
+                type: "notification",
+                source: { kind: "delegated_task", taskIds: ["review"] },
+                outcome: "completed",
+              },
+            } as never,
+          }
+        : {}),
+    },
+  });
+  const answer = (id: string, run: string, second: number, text: string): TimelineEntry => ({
+    kind: "message",
+    id,
+    createdAt: time(second),
+    message: {
+      id: MessageId.make(id),
+      role: "assistant",
+      text,
+      runId: RunId.make(run),
+      createdAt: time(second),
+      updatedAt: time(second),
+      streaming: false,
+    },
+  });
+  const ids = deriveMessagesTimelineRows({
+    timelineEntries: [
+      work("delegate", "initial", 1),
+      {
+        kind: "event",
+        id: "child-review",
+        createdAt: time(2),
+        projectedItem: {
+          item: { type: "subagent", runId: "initial", subagentId: "review", status: "completed" },
+        } as never,
+      },
+      answer(
+        "summary",
+        "initial",
+        5,
+        "### What changes for US tenants\n\n- Calling hours now have a default window.\n- Launches refuse to start without a valid timezone.\n- Sports drops the old regional copy.",
+      ),
+      work("review", "wake", 20, true),
+      work("check-size", "wake", 21),
+      work("read-logs", "wake", 22),
+      answer("status", "wake", 25, "The review approved the PR. Checking the test logs now."),
+    ],
+    latestRun: {
+      runId: RunId.make("wake"),
+      status: "completed",
+      startedAt: time(20),
+      completedAt: time(25),
+    },
+    isWorking: false,
+    activeTurnStartedAt: null,
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+  }).map((row) => row.id);
+  expect(ids).toContain("summary");
+  expect(ids).toContain("status");
+  expect(ids).not.toContain("read-logs");
+});
 
 it("leaves the idle gap before a delegated task wakes the thread out of the worked time", () => {
   const at = (hour: number, second: number) =>

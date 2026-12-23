@@ -1,8 +1,4 @@
 import type { OrchestrationV2ThreadProjection as ThreadProjection } from "@d4research/contracts";
-import {
-  reviewCommentContextLabel,
-  previewAnnotationContextLabel,
-} from "../lib/composerContextRecords";
 import { toServerClock } from "@d4research/client-runtime/clock";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
@@ -18,11 +14,6 @@ import {
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@d4research/client-runtime/state/thread-repositories";
 import { COMPACT_COMMAND_PATTERN } from "@d4research/client-runtime/state/context-window";
-import { derivePendingBackgroundWork } from "@d4research/shared/orchestrationV2PendingBackgroundWork";
-import {
-  latestUnheldRun,
-  usageLimitRunPresentedAsLatest,
-} from "@d4research/shared/orchestrationV2ThreadError";
 import * as Option from "effect/Option";
 import type { SetStateAction } from "react";
 import {
@@ -112,8 +103,12 @@ import {
 import {
   removeInlineContextReference,
   stripInlineContextReferences,
-} from "~/lib/composerContextReferences";
-import { terminalContextReference } from "../lib/composerContextRecords";
+} from "@d4research/client-runtime/composer-editor/inline-context-references";
+import {
+  previewAnnotationContextLabel,
+  reviewCommentContextLabel,
+  terminalContextReference,
+} from "../lib/composerContextRecords";
 import type { ComposerDispatchMode } from "@d4research/client-runtime/state/composer-dispatch";
 import type { DraftThreadEnvMode } from "../composerDraftStore";
 import { collapseExpandedComposerCursor, type ComposerSubmissionIntent } from "../composer-logic";
@@ -270,6 +265,33 @@ export function resolveProactiveTurnDiffAction(input: {
   if (input.checkpoint === undefined) return "defer";
   const { totals } = turnChanges(input.checkpoint);
   return totals.count >= 3 || totals.additions + totals.deletions >= 50 ? "open" : "ignore";
+}
+
+interface ProactiveTurnDiffDeferral {
+  readonly turnId: RunId;
+  readonly revision: number;
+}
+
+/**
+ * A diff waiting for its checkpoint keeps the revision it was first deferred with, so a panel
+ * picked meanwhile still wins after the thread re-reads its revision. `deferral` is what to
+ * remember for the thread, set only while the diff waits.
+ */
+export function resolveProactiveTurnDiffRevision(input: {
+  readonly deferral: ProactiveTurnDiffDeferral | undefined;
+  readonly completedTurnId: RunId;
+  readonly diffAction: "defer" | "ignore" | "open";
+  readonly userActionRevision: number;
+}): { readonly revision: number; readonly deferral: ProactiveTurnDiffDeferral | undefined } {
+  const revision =
+    input.deferral?.turnId === input.completedTurnId
+      ? input.deferral.revision
+      : input.userActionRevision;
+  return {
+    revision,
+    deferral:
+      input.diffAction === "defer" ? { turnId: input.completedTurnId, revision } : undefined,
+  };
 }
 
 export function codexArtifactTemplatePromptToAppend(
@@ -1465,7 +1487,6 @@ export async function waitForStartedServerThread(
 
 export async function waitForRevertedMessage(
   threadRef: ScopedThreadRef,
-  messageId: MessageId,
   turnCount: number,
   requestId: CommandId,
   revert: () => Promise<void>,
@@ -1474,10 +1495,28 @@ export async function waitForRevertedMessage(
   const threadAtom = environmentThreadDetails.stateAtom(threadRef);
   const readProjection = () => Option.getOrNull(appAtomRegistry.get(threadAtom).data);
   const initial = readProjection();
-  if (!initial?.messages.some((message) => message.id === messageId)) {
-    throw new Error("The message to rewind is no longer available.");
+  const providerThreadId = initial?.thread.activeProviderThreadId;
+  const initialProviderThread = initial?.providerThreads.find(
+    (providerThread) => providerThread.id === providerThreadId,
+  );
+  const initialProviderThreadIds = new Set(initial?.providerThreads.map((thread) => thread.id));
+  // Paging can omit the source run. Rollback commits the entire settled suffix atomically.
+  const witness = initial?.runs.reduce<(typeof initial.runs)[number] | undefined>((latest, run) => {
+    if (
+      run.ordinal <= turnCount ||
+      (run.status !== "completed" &&
+        run.status !== "interrupted" &&
+        run.status !== "failed" &&
+        run.status !== "cancelled")
+    )
+      return latest;
+    return latest === undefined || run.ordinal > latest.ordinal ? run : latest;
+  }, undefined);
+  if (witness === undefined) {
+    throw new Error(
+      (await getMessages())(msg("The thread has changed. Select a message to rewind again.")),
+    );
   }
-  const messageRunId = initial.messages.find((message) => message.id === messageId)?.runId;
   return new Promise<ReadonlyArray<string>>((resolve, reject) => {
     let settled = false;
     let accepted = false;
@@ -1502,10 +1541,18 @@ export async function waitForRevertedMessage(
       }
       if (
         accepted &&
-        thread.runs.some(
-          (run) =>
-            run.id === messageRunId && run.ordinal > turnCount && run.status === "rolled_back",
-        )
+        thread.providerThreads.some(
+          (providerThread) =>
+            (providerThread.id === providerThreadId ||
+              // Claude resets to a fresh root session when rewinding to thread start.
+              ((turnCount === 0 || initialProviderThread?.firstRunOrdinal === turnCount + 1) &&
+                providerThread.ownerNodeId === null &&
+                providerThread.appThreadId === initial?.thread.id &&
+                providerThread.providerInstanceId === initialProviderThread?.providerInstanceId &&
+                !initialProviderThreadIds.has(providerThread.id))) &&
+            providerThread.lastRunOrdinal === (turnCount === 0 ? null : turnCount),
+        ) &&
+        thread.runs.some((run) => run.id === witness.id && run.status === "rolled_back")
       )
         finish();
     };
@@ -2211,57 +2258,6 @@ export function presentThreadShellFromProjection(
     latestRun,
     runtime,
   };
-}
-
-// Excludes `waiting`: that is post-terminal checkpoint drain, so its agent turn is over.
-const LIVE_RUN_STATUSES = new Set(["queued", "preparing", "starting", "running"]);
-
-/**
- * Background work the provider still runs after an earlier run ended. It
- * stays listed while a later run is live; that live run's own items are its
- * foreground work, so they never count as background. The provider roster is
- * not run-tied, so it drops entries naming a live run's item by native id.
- */
-export function deriveThreadPendingBackgroundTasks(
-  projection: ThreadStructure | null,
-  shell: Pick<EnvironmentThreadShell, "pendingBackgroundTasks" | "runtime"> | null = null,
-) {
-  // The shell tracks work outside the history window but suppresses the roster during a live run.
-  if (shell !== null && shell.runtime?.activeRunId == null && shell.runtime?.status !== "queued") {
-    return shell.pendingBackgroundTasks;
-  }
-  if (projection === null) return [];
-  const sessionError =
-    projection.providerSessions.findLast(
-      (session) => session.providerInstanceId === projection.thread.providerInstanceId,
-    )?.lastError ?? null;
-  const liveRunIds = new Set(
-    projection.runs.filter((run) => LIVE_RUN_STATUSES.has(run.status)).map((run) => run.id),
-  );
-  const foregroundTaskIds = new Set<string>();
-  for (const item of projection.turnItems) {
-    if (item.runId === null || !liveRunIds.has(item.runId)) continue;
-    if (item.nativeItemRef?.nativeId) foregroundTaskIds.add(item.nativeItemRef.nativeId);
-  }
-  const latestRun =
-    usageLimitRunPresentedAsLatest(projection.runs, projection.turnItems, sessionError) ??
-    latestUnheldRun(projection.runs.filter((run) => !liveRunIds.has(run.id)));
-  return derivePendingBackgroundWork({
-    latestRun,
-    providerThreads: projection.providerThreads.map((thread) => ({
-      ...thread,
-      pendingBackgroundTasks: thread.pendingBackgroundTasks?.filter(
-        (task) => !foregroundTaskIds.has(task.taskId),
-      ),
-    })),
-    turnItems: projection.turnItems.filter(
-      (item) => item.runId === null || !liveRunIds.has(item.runId),
-    ),
-    activeProviderThreadId: projection.thread.activeProviderThreadId,
-    hasActiveRun: false,
-    runs: projection.runs,
-    pullRequests: projection.thread.pullRequests,
-  });
 }
 
 export function hasThreadStartCheckpoint(

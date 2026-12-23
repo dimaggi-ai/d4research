@@ -4,7 +4,7 @@ import { MessagesTimeline } from "../chat/MessagesTimeline";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import { deriveTimelineEntriesFromVisibleTurnItems } from "../../session-logic";
 import type { Editor } from "@tiptap/core";
-import { serializeEditorDoc } from "../../composer-rich-text-doc";
+import { serializeEditorDoc } from "@d4research/client-runtime/composer-editor/rich-text-doc";
 import { ThreadRouteView } from "../ThreadRouteView";
 import { D4AgentChat, D4AgentRoute } from "./D4AgentChat";
 import { expect, it, vi } from "vite-plus/test";
@@ -187,36 +187,40 @@ vi.mock("../../rpc/atomRegistry", async (importOriginal) => ({
 }));
 vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAtomValue: (value: string) =>
-    value === "keybindings"
-      ? []
-      : value === "config"
-        ? mocks.configLoaded
-          ? {
-              environment: {
-                capabilities: {
-                  attachmentUploads: true,
-                  fileAttachments: { maxUploadBytes: 10000000 },
+  useAtomValue: (value: string, select?: (read: unknown) => unknown) => {
+    const read =
+      value === "keybindings"
+        ? []
+        : value === "config"
+          ? mocks.configLoaded
+            ? {
+                environment: {
+                  platform: { os: "linux" },
+                  capabilities: {
+                    attachmentUploads: true,
+                    fileAttachments: { maxUploadBytes: 10000000 },
+                  },
                 },
-              },
-              settings: {
-                ...DEFAULT_SERVER_SETTINGS,
-                d4Agent: {
-                  ...DEFAULT_SERVER_SETTINGS.d4Agent,
-                  enabled: mocks.enabled,
-                  modelSelection: mocks.modelSelection,
-                  taskModelSelection: mocks.taskModelSelection,
-                  projectContexts: mocks.projectContexts,
+                settings: {
+                  ...DEFAULT_SERVER_SETTINGS,
+                  d4Agent: {
+                    ...DEFAULT_SERVER_SETTINGS.d4Agent,
+                    enabled: mocks.enabled,
+                    modelSelection: mocks.modelSelection,
+                    taskModelSelection: mocks.taskModelSelection,
+                    projectContexts: mocks.projectContexts,
+                  },
+                  agentMonitor: { enabled: mocks.monitorEnabled },
                 },
-                agentMonitor: { enabled: mocks.monitorEnabled },
-              },
-            }
-          : null
-        : value === "pending-requests"
-          ? mocks.pendingRequests
-          : value === "assistant-text"
-            ? null
-            : mocks.allowed,
+              }
+            : null
+          : value === "pending-requests"
+            ? mocks.pendingRequests
+            : value === "assistant-text"
+              ? null
+              : mocks.allowed;
+    return select && value === "config" ? select(read) : read;
+  },
 }));
 vi.mock("../../state/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/server")>()),
@@ -240,6 +244,10 @@ vi.mock("../../state/server", async (importOriginal) => ({
     switchD4AgentContext: { permissionAtom: () => "permission", kind: "switch" },
     resolveD4AgentAction: { permissionAtom: () => "permission" },
   },
+}));
+vi.mock("../../state/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/session")>()),
+  usePreparedConnection: () => Option.none(),
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { kind?: string }) =>
@@ -370,9 +378,10 @@ vi.mock("../ui/sidebar", () => ({
   ),
 }));
 vi.mock("../ChatView", () => ({
-  default: (props: ComponentProps<typeof import("../ChatView").default>) => (
-    <ProjectedChatView {...props} />
-  ),
+  default: (props: ComponentProps<typeof import("../ChatView").default>) => {
+    if (!props.conversationOnly) mocks.nativeRoute();
+    return <ProjectedChatView {...props} />;
+  },
 }));
 vi.mock("../../assets/longLivedAssetUrls", () => ({
   useLongLivedAssetUrl: () => ({
@@ -412,23 +421,6 @@ vi.mock("../chat/draftHeroTransition", () => ({
   waitForDraftHeroTransition: async () => undefined,
 }));
 vi.mock("./NiaRoutines", () => ({ NiaRoutines: () => null, NiaTasksSheet: () => null }));
-vi.mock("../../composerDraftStore", async () => ({
-  composerFileNeedsReattach: vi.fn(),
-  DraftId: (await import("effect/Schema")).String.pipe(
-    (await import("effect/Schema")).brand("DraftId"),
-  ),
-  useComposerDraftStore: (
-    selector: (store: { setProviderModelOptions: ReturnType<typeof vi.fn> }) => unknown,
-  ) => {
-    if (mocks.providers.length) return selector({ setProviderModelOptions: vi.fn() });
-    mocks.nativeRoute();
-    throw new Error("Archived agent route reached native draft/missing guard");
-  },
-  finalizePromotedDraftThreadByRef: vi.fn(),
-  markPromotedDraftThreadByRef: vi.fn(),
-  useBackgroundDraftSubmissionPending: () => false,
-  clearComposerDraftsEnvironment: vi.fn(),
-}));
 vi.mock("../../sidebarPendingFileDropStore", () => ({ useSidebarPendingFileDropStore: {} }));
 vi.mock("../../state/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/shell")>()),

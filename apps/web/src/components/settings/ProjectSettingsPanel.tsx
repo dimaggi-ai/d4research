@@ -31,10 +31,8 @@ import { cn } from "../../lib/utils";
 import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
-import {
-  derivePhysicalProjectKey,
-  SCRATCH_PROJECT_TITLE,
-} from "@d4research/client-runtime/state/project-grouping";
+import { derivePhysicalProjectKey } from "@d4research/client-runtime/state/project-grouping";
+import { SCRATCH_PROJECT_TITLE } from "@d4research/client-runtime/state/scratch-project-title";
 import {
   PROJECT_GROUPING_MODE_LABELS,
   withProjectGroupingOverride,
@@ -620,7 +618,7 @@ function ProjectDetail({
                 ) : null}
                 {!hasMultiple ? (
                   <SharedTooltipTrigger
-                    render={<span className="block truncate" />}
+                    render={<span dir="ltr" className="block truncate" />}
                     label={<TooltipPath>{firstMember.workspaceRoot}</TooltipPath>}
                   >
                     {firstMember.workspaceRoot}
@@ -639,7 +637,10 @@ function ProjectDetail({
                   >
                     <SharedTooltipTrigger
                       render={
-                        <span className="min-w-0 max-w-full truncate text-xs text-muted-foreground/80" />
+                        <span
+                          dir="ltr"
+                          className="min-w-0 max-w-full truncate text-xs text-muted-foreground/80"
+                        />
                       }
                       label={<TooltipPath>{member.workspaceRoot}</TooltipPath>}
                     >
@@ -698,7 +699,6 @@ function ProjectDetail({
                 key={`${group.projectKey}:${group.displayName}`}
                 size="sm"
                 className="w-full sm:w-64"
-                dir="auto"
                 aria-label={gt`Project name`}
                 disabled={!canEditGroup}
                 defaultValue={group.displayName}
@@ -712,6 +712,12 @@ function ProjectDetail({
                 }}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                  if (event.key === "Escape" && projectNameEditedRef.current) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    projectNameEditedRef.current = false;
+                    event.currentTarget.value = group.displayName;
+                  }
                   if (event.key === "Enter") event.currentTarget.blur();
                 }}
               />

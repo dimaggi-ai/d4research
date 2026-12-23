@@ -27,7 +27,7 @@ import {
   attachmentContextRecord,
   isSameComposerContextPayload,
 } from "../../lib/composerContextRecords";
-import { removeInlineContextReference } from "../../lib/composerContextReferences";
+import { removeInlineContextReference } from "@d4research/client-runtime/composer-editor/inline-context-references";
 
 export function isQueuedImageAttachment(
   attachment: ChatAttachment,

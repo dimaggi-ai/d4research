@@ -60,6 +60,9 @@ const request: ProjectScriptEditorRequest = {
   },
 };
 
+const { previewUrl: _url, workingDirectory: _directory, ...initialScript } = request.initial;
+const savedScript = { id: "test", ...initialScript };
+
 describe("ProjectScriptEditorDialog", () => {
   function setup() {
     permissions.canWriteSettings = false;
@@ -81,7 +84,7 @@ describe("ProjectScriptEditorDialog", () => {
         environmentId={EnvironmentId.make("script-editor-test")}
         editScope={editScope}
         request={editorRequest}
-        scripts={[]}
+        scripts={[savedScript]}
         onSubmit={onSubmit}
         onDelete={actions.onDelete}
         onClose={actions.onClose}
@@ -129,6 +132,8 @@ describe("ProjectScriptEditorDialog", () => {
       expect(onSubmit).toHaveBeenCalledExactlyOnceWith(
         scriptId,
         expect.objectContaining({ command: "vp test" }),
+        expect.any(Function),
+        false,
       );
     },
   );
@@ -169,7 +174,12 @@ describe("ProjectScriptEditorDialog", () => {
     await submit();
 
     expect(persistedKeybinding).toBeNull();
-    expect(onSubmit).toHaveBeenCalledWith(null, expect.objectContaining({ keybinding: null }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({ keybinding: null }),
+      expect.any(Function),
+      false,
+    );
   });
 
   it.each([false, true])(
@@ -274,6 +284,8 @@ describe("ProjectScriptEditorDialog", () => {
         expect(onSubmit).toHaveBeenCalledWith(
           "test",
           expect.objectContaining({ keybinding: null }),
+          expect.any(Function),
+          false,
         );
       }
     },

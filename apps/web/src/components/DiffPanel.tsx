@@ -95,7 +95,8 @@ import {
   useQuietThreadProjection,
 } from "../state/entities";
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
-import { formatRelativeTimeLabel, formatShortTimestamp } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
+import { formatShortTimestamp } from "../timestampFormat";
 import { DiffFilePathCopyButton } from "./DiffFilePathCopyButton";
 import { DiffPanelLoadingState, DiffPanelShell, type DiffPanelMode } from "./DiffPanelShell";
 import { useDiffWorkerPool, useDiffWorkerPoolReady } from "./DiffWorkerPoolProvider";
@@ -360,7 +361,7 @@ export default function DiffPanel({
       { ...configuredRoots[0], path: primaryCwd },
       ...configuredRoots.slice(1).filter((root) => root.path !== primaryCwd),
     ];
-  }, [activeProject?.workspaceRoot, activeProject?.workspaceRoots, primaryCwd]);
+  }, [activeProject, primaryCwd]);
   const [selectedWorkspaceRoot, setSelectedWorkspaceRoot] = useState<string | null>(null);
   const selectedGitCwd =
     selectedWorkspaceRoot && diffRoots.some((root) => root.path === selectedWorkspaceRoot)
@@ -525,14 +526,15 @@ export default function DiffPanel({
     toolCallDetail.error === null,
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reconcile persisted turn selection with streamed checkpoint availability.
+  const threadLoaded = repositoryStructure !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- rewrites the persisted diff store selection when the selected turn disappears
   useEffect(() => {
-    if (!threadRef || storedDiffSelection.kind !== "turn") return;
+    if (!threadRef || !threadLoaded || storedDiffSelection.kind !== "turn") return;
     useDiffPanelStore.getState().reconcileTurnSelection(
       threadRef,
       orderedTurnDiffSummaries.map((summary) => summary.runId),
     );
-  }, [storedDiffSelection, orderedTurnDiffSummaries, threadRef]);
+  }, [storedDiffSelection, orderedTurnDiffSummaries, threadRef, threadLoaded]);
 
   // A side chat's or subagent's tool call lives on its own thread, whose runs the parent lacks.
   const toolCallThread = useQuietThreadProjection(
@@ -979,6 +981,7 @@ export default function DiffPanel({
     theme: resolvedTheme,
     previewInput: branchDiffPreviewInput,
     preview: renderablePatch,
+    startsFolded: settings.diffFilesCollapsed,
   });
   const refreshBranchDiffPreview = refreshPreviewQuery;
   const diffRefreshKey = `diff:${activeThreadRefreshKey ?? ""}:${gitCwd ?? ""}`;
@@ -1091,7 +1094,7 @@ export default function DiffPanel({
   const codeViewScroll = useCodeViewScrollRestore(
     collapseScopeKey,
     !isRefreshingDiff && remainingFileCount === 0,
-    remainingFileCount > 0 ? loadNextFiles : null,
+    remainingFileCount > 0 ? () => loadNextFiles("restore") : null,
   );
   const attachCodeView = useStableCallback((handle: AnnotatableCodeViewHandle | null) => {
     codeViewScroll.attach(handle);
@@ -1109,6 +1112,15 @@ export default function DiffPanel({
     if (!file) return false;
     codeViewScroll.discard();
     updateCollapsedDiffFiles((current) => {
+      // An expanded file in folds that already record every file leaves the session unchanged.
+      if (
+        !current.has(file.fileKey) &&
+        current === storedCollapsedDiffFileKeys &&
+        knownDiffFileKeys !== undefined &&
+        diffFileKeys.every((fileKey) => knownDiffFileKeys.has(fileKey))
+      ) {
+        return current;
+      }
       const next = new Set(current);
       next.delete(file.fileKey);
       return next;
@@ -1141,7 +1153,7 @@ export default function DiffPanel({
       const threadPath = !readable ? null : folder === "." ? filePath : `${folder}/${filePath}`;
       return {
         path: filePath,
-        // A path the file action would refuse (a POSIX folder named `a:repo`) opens in the editor.
+        // A path the file action would refuse (a POSIX path like `a:/repo`) opens in the editor.
         threadPath:
           threadPath !== null &&
           resolveDiffPathForWorkspace({
@@ -1244,6 +1256,11 @@ export default function DiffPanel({
       },
     });
   };
+  // Until they load, unfolded files are one line high, so a fast scroll reaches many at once.
+  const loadUnfoldedFile = useStableCallback((filePath: string) => {
+    const unfolded = shownFileEntries.filter(({ fileKey }) => !collapsedDiffFileKeys.has(fileKey));
+    requestFile(filePath, new Set(unfolded.map(({ fileDiff }) => resolveFileDiffPath(fileDiff))));
+  });
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
     if (lazySource && file) requestFile(resolveFileDiffPath(file.fileDiff));
@@ -1432,11 +1449,13 @@ export default function DiffPanel({
                   </DropdownMenuRadioItem>
                 </>
               )}
-              <DropdownMenuRadioItem value="latest" closeOnClick>
-                <span>
-                  <T>Latest turn</T>
-                </span>
-              </DropdownMenuRadioItem>
+              {latestTurn !== undefined ? (
+                <DropdownMenuRadioItem value="latest" closeOnClick>
+                  <span>
+                    <T>Latest turn</T>
+                  </span>
+                </DropdownMenuRadioItem>
+              ) : null}
             </DropdownMenuRadioGroup>
             {orderedTurnDiffSummaries.length > 0 ? (
               <DropdownMenuSub>
@@ -1520,7 +1539,7 @@ export default function DiffPanel({
                                 {commit.subject}
                               </span>
                               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                                {formatRelativeTimeLabel(commit.committedAt, undefined, messages)}
+                                {formatRelativeTimeLabel(commit.committedAt, messages)}
                               </span>
                             </span>
                           </SharedTooltipTrigger>
@@ -1589,7 +1608,9 @@ export default function DiffPanel({
               className="min-w-14 max-w-48 shrink"
               aria-label={gt`Repository: ${{ name: gitRepository?.name ?? threadFolderName }}`}
             >
-              <span className="truncate">{gitRepository?.name ?? threadFolderName}</span>
+              <span dir={gitRepository ? "ltr" : "auto"} className="truncate">
+                {gitRepository?.name ?? threadFolderName}
+              </span>
               <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 max-w-72">
@@ -1599,7 +1620,9 @@ export default function DiffPanel({
               >
                 {threadFolderIsRepo ? (
                   <DropdownMenuRadioItem value={THREAD_FOLDER} closeOnClick>
-                    <span className="min-w-0 truncate">{threadFolderName}</span>
+                    <span dir="auto" className="min-w-0 truncate">
+                      {threadFolderName}
+                    </span>
                   </DropdownMenuRadioItem>
                 ) : null}
                 {gitRepositories.map((repository) => (
@@ -1608,7 +1631,9 @@ export default function DiffPanel({
                     value={repository.repositoryPath}
                     closeOnClick
                   >
-                    <span className="min-w-0 truncate">{repository.name}</span>
+                    <span dir="ltr" className="min-w-0 truncate">
+                      {repository.name}
+                    </span>
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -1622,7 +1647,12 @@ export default function DiffPanel({
               className="min-w-14 max-w-48 shrink"
               aria-label={gt`Repository: ${{ name: selectedSection?.name ?? gt`All repositories` }}`}
             >
-              <span className="truncate">{selectedSection?.name ?? gt`All repositories`}</span>
+              <span
+                dir={selectedSection?.repositoryPath === null ? "auto" : "ltr"}
+                className="truncate"
+              >
+                {selectedSection?.name ?? gt`All repositories`}
+              </span>
               <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 max-w-72">
@@ -1638,9 +1668,17 @@ export default function DiffPanel({
                 {repositorySections.map((section) => (
                   <DropdownMenuRadioItem key={section.key} value={section.key} closeOnClick>
                     <span className="flex min-w-0 items-center gap-3">
-                      <span className="min-w-0 truncate">{section.name}</span>
+                      <span
+                        dir={section.repositoryPath === null ? "auto" : "ltr"}
+                        className="min-w-0 truncate"
+                      >
+                        {section.name}
+                      </span>
                       {section.relativePath !== "" && section.relativePath !== section.name ? (
-                        <span className="ml-auto min-w-0 truncate text-xs text-muted-foreground">
+                        <span
+                          dir="ltr"
+                          className="ml-auto min-w-0 truncate text-xs text-muted-foreground"
+                        >
                           {section.relativePath}
                         </span>
                       ) : null}
@@ -1664,16 +1702,23 @@ export default function DiffPanel({
                   <span className="flex min-w-[min(3rem,calc(100%-2.75rem))] items-center gap-2 overflow-hidden @max-[20rem]/diff-refs:hidden" />
                 }
               >
-                <span className="min-w-0 max-w-48 truncate">{comparisonHeadRef}</span>
+                <span dir="ltr" className="min-w-0 max-w-48 truncate">
+                  {comparisonHeadRef}
+                </span>
                 <ArrowRightIcon className="size-3.5 shrink-0 opacity-70" />
               </TooltipTrigger>
-              <TooltipPopup side="top">
+              <TooltipPopup side="top" dir="ltr">
                 {`${comparisonHeadRef} → ${comparisonBaseRef}`}
               </TooltipPopup>
             </Tooltip>
             <SharedTooltipTrigger
-              render={<span aria-hidden className="hidden @max-[20rem]/diff-refs:inline" />}
-              label={`${comparisonHeadRef} → ${comparisonBaseRef}`}
+              render={
+                <span
+                  aria-hidden
+                  className="hidden whitespace-nowrap @max-[20rem]/diff-refs:inline"
+                />
+              }
+              label={<bdi dir="ltr">{`${comparisonHeadRef} → ${comparisonBaseRef}`}</bdi>}
             >
               <T>vs</T>
             </SharedTooltipTrigger>
@@ -1693,10 +1738,12 @@ export default function DiffPanel({
             >
               <ComboboxTrigger
                 render={<Button variant="ghost-muted" size="xs" />}
-                className="min-w-9 max-w-48 shrink-0"
+                className="min-w-9 max-w-48 @max-[20rem]/diff-refs:shrink"
                 aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
               >
-                <span className="min-w-0 truncate">{comparisonBaseRef}</span>
+                <span dir="ltr" className="min-w-0 truncate">
+                  {comparisonBaseRef}
+                </span>
                 <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
               </ComboboxTrigger>
               <ComboboxPopup
@@ -1704,6 +1751,7 @@ export default function DiffPanel({
                 className="w-72 min-w-0 max-w-[calc(100vw-1rem)] overflow-hidden [&>[data-slot=combobox-popup]]:min-w-0 [&>[data-slot=combobox-popup]]:overflow-hidden"
               >
                 <ComboboxSearchInput
+                  dir="ltr"
                   placeholder={gt`Search refs...`}
                   value={baseRefQuery}
                   onChange={(event) => setBaseRefQuery(event.target.value)}
@@ -1748,7 +1796,9 @@ export default function DiffPanel({
                         value={item}
                       >
                         <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center overflow-hidden">
-                          <span className="block min-w-0 truncate pe-2">{choice.label}</span>
+                          <span dir="ltr" className="block min-w-0 truncate pe-2">
+                            {choice.label}
+                          </span>
                           {hasBoth ? (
                             <div
                               className="flex justify-end"
@@ -1827,7 +1877,7 @@ export default function DiffPanel({
             <RefreshIcon size="sm" refreshing={isRefreshingDiff} />
           </SharedTooltipTrigger>
         )}
-        {diffFileKeys.length > 0 && (
+        {shownFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
               <Button
@@ -1928,7 +1978,7 @@ export default function DiffPanel({
             <FlaskConicalOffIcon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
-        {diffFileKeys.length > 0 && (
+        {shownFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
               <Toggle
@@ -2146,7 +2196,7 @@ export default function DiffPanel({
                             !collapsedDiffFileKeys.has(fileKey),
                           )}
                           onToggle={toggleDiffFileCollapsed}
-                          onLoadFile={requestFile}
+                          onLoadFile={loadUnfoldedFile}
                         />
                       );
                     }}

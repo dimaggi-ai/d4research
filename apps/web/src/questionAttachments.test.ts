@@ -20,12 +20,12 @@ import {
   getPreparingComposerImages,
 } from "./components/chat/preparingComposerImages";
 import {
-  composerTargetKey,
   DraftId,
   queuedRunEditDraftId,
   useComposerDraftStore,
+  composerTargetKey,
 } from "./composerDraftStore";
-import { formatInlineContextReference } from "./lib/composerContextReferences";
+import { formatInlineContextReference } from "@d4research/client-runtime/composer-editor/inline-context-references";
 import { threadContextReference } from "./lib/composerContextRecords";
 import {
   createPendingUserInputVoicePersistentDraft,

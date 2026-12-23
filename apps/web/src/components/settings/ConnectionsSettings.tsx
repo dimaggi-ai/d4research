@@ -1181,7 +1181,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             }
           />
         ) : desktopServerExposureState ? (
-          gt`Limited to this machine.`
+          gt`Only this machine can connect, plus your own devices when T3 Connect is on.`
         ) : (
           gt`Loading…`
         )
@@ -1429,8 +1429,10 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                   : undefined
               }
               summary={summarizeAuthorizedClients(
-                desktopClientSessions,
-                visibleDesktopPairingLinks,
+                authAccessChanges.data?.type === "snapshot"
+                  ? { sessions: desktopClientSessions, links: visibleDesktopPairingLinks }
+                  : null,
+                isLoadingDesktopAccessManagement,
                 m,
               )}
               control={

@@ -38,7 +38,7 @@ it("keeps custom model drafts until they save, so a failed save can be retried",
     section({ onChange, models: [{ ...kept, isCustom: true }], customModels: [kept] }),
   );
   const addCustomModel = screen.getByRole("button", { name: "Add custom model" });
-  const input = screen.getByRole("textbox", { name: "", exact: true });
+  const input = screen.getByRole("textbox", { name: "Model ID", exact: true });
   const add = screen.getByRole("button", { name: "Add", exact: true });
 
   await userEvent.click(addCustomModel);

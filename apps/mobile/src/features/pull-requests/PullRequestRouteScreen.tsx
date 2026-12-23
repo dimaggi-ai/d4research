@@ -3,6 +3,7 @@ import {
   withFileDiffFold,
   type FileDiffFoldChoices,
 } from "@d4research/client-runtime/pull-request-diff-fold";
+import { updatedAgo } from "@d4research/client-runtime/relative-time";
 import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
@@ -13,7 +14,7 @@ import {
 } from "@d4research/shared/pullRequestAnchor";
 import { pullRequestArtifactDocument } from "@d4research/shared/pullRequestArtifact";
 import { WebView } from "react-native-webview";
-import { T, useGT, useMessages, useLocale, Var, plural, part, select } from "gt-react-native";
+import { T, useGT, useMessages, useLocale, plural, part, select } from "gt-react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { Chip } from "../../components/ui/Chip";
 import { pullRequestTabOffset } from "./pullRequestTabScroll";
@@ -38,12 +39,8 @@ import {
   PR_ROW_EXIT,
   PR_POSITION_LAYOUT,
 } from "./pullRequestAnimations";
-import {
-  canPerformPullRequestAction,
-  openOnProviderLabel,
-  PR_ACTION_ICONS,
-  pullRequestActionLabel,
-} from "./pullRequestActions";
+import { canPerformPullRequestAction } from "@d4research/client-runtime/pull-request-actions";
+import { openOnProviderLabel, PR_ACTION_ICONS, pullRequestActionLabel } from "./pullRequestActions";
 import * as Clipboard from "expo-clipboard";
 import { Button } from "../../components/ui/Button";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
@@ -80,6 +77,7 @@ import {
 } from "@d4research/client-runtime/pull-request-review-drafts";
 import { pullRequestReferenceHostTarget } from "@d4research/client-runtime/change-request-links";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
+import { workflowRunsAboutPullRequest } from "@d4research/client-runtime/workflows";
 import {
   EnvironmentId,
   ProjectId,
@@ -291,13 +289,7 @@ function PullRequestIdentity(props: {
           {pr.author?.login ?? gt`Unknown author`}
         </Text>
         <Text className="shrink text-right text-2xs text-foreground-muted" numberOfLines={1}>
-          <T>
-            Updated{" "}
-            <Var>
-              <RelativeTime timestamp={pr.updatedAt} />
-            </Var>{" "}
-            ago
-          </T>
+          <RelativeTime timestamp={pr.updatedAt} sentence={updatedAgo} />
         </Text>
       </View>
       <View className="flex-row items-start gap-1.5">
@@ -419,16 +411,15 @@ function PullRequestOverview(props: {
         />
       </Animated.View>
       <WorkflowRunsAbout
-        item={{
-          subject: pr.url,
-          pullRequest: {
+        item={workflowRunsAboutPullRequest(
+          {
             projectId: ProjectId.make(props.params.projectId),
             repository: props.params.repository,
             number: props.params.number,
-            host:
-              props.params.host ?? (URL.canParse(pr.url) ? new URL(pr.url).hostname : undefined),
+            host: props.params.host,
           },
-        }}
+          pr.url,
+        )}
       />
     </View>
   );

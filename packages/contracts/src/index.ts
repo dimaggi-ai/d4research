@@ -9,6 +9,7 @@ export * from "./auth.ts";
 export * from "./environment.ts";
 export * from "./environmentSharing.ts";
 export * from "./environmentHttp.ts";
+export * from "./environmentConnectHttp.ts";
 export * from "./desktopBootstrap.ts";
 export * from "./desktopBrowser.ts";
 export * from "./desktopAppActivation.ts";

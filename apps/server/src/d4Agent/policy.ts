@@ -154,6 +154,27 @@ const zoneMinute = (now: number, timeZone: string): number | undefined => {
   }
 };
 
+/** Tool results carry UTC times; Nia needs both clocks to answer in the user's own time. */
+export function userClock(now: number, quiet: D4AgentSettings["quietHours"]): string {
+  const format = (timeZone: string | undefined) => {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    return `${formatter.format(now)} for the user (${formatter.resolvedOptions().timeZone})`;
+  };
+  const utc = DateTime.formatIso(DateTime.makeUnsafe(now));
+  try {
+    return `${utc}, which is ${format(quiet?.timeZone)}`;
+  } catch {
+    return `${utc}, which is ${format(undefined)}`;
+  }
+}
+
 export function isQuietHour(now: number, quiet: D4AgentSettings["quietHours"]): boolean {
   if (quiet === null || quiet.startMinute === quiet.endMinute) return false;
   const offsetParts = DateTime.toPartsUtc(

@@ -1,12 +1,7 @@
 import * as Effect from "effect/Effect";
 import { updateComposerDraftSettings } from "./use-composer-drafts";
 import * as Fiber from "effect/Fiber";
-import { questionAttachmentDraftKey } from "./question-attachments";
-import {
-  moveQuestionAttachmentsToThread,
-  pickQuestionAttachments,
-  resolveQuestionImagePreparations,
-} from "./question-attachment-preparation";
+import { moveQuestionAttachmentsToThread } from "./question-attachment-preparation";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import {
   CommandId,
@@ -15,7 +10,6 @@ import {
   MessageId,
   ProjectId,
   ProviderInstanceId,
-  RuntimeRequestId,
   ThreadId,
 } from "@d4research/contracts";
 import { onTestFinished, vi } from "vite-plus/test";
@@ -124,8 +118,6 @@ const composerAttachmentCleanupMocks = vi.hoisted(() => ({
   releaseUploads: vi.fn(async () => undefined),
 }));
 
-const pickMedia = vi.hoisted(() => vi.fn());
-vi.mock("expo-image-picker", () => ({ launchImageLibraryAsync: pickMedia }));
 // The fake file has no image header, so the picker decodes it once to confirm it is an image.
 vi.mock("expo-image-manipulator", () => ({
   ImageManipulator: {
@@ -259,71 +251,6 @@ const DRAFT: ComposerDraft = {
   text: "hello",
   attachments: [],
 };
-
-it.each(["picker open", "reading image"] as const)(
-  "recovers only accepted screenshots when a question is cancelled while %s",
-  async (stage) => {
-    const questionKey = questionAttachmentDraftKey(
-      EnvironmentId.make("environment"),
-      ThreadId.make("thread"),
-      RuntimeRequestId.make("input"),
-      "language",
-    );
-    const threadKey = "environment:thread";
-    const screenshot = {
-      canceled: false,
-      assets: [
-        {
-          uri: "file:///picker/screenshot.png",
-          fileName: "screenshot.png",
-          type: "image",
-          mimeType: "image/png",
-        },
-      ],
-    } as const;
-    const opened = Promise.withResolvers<void>();
-    const selection = Promise.withResolvers<typeof screenshot>();
-    const reading = Promise.withResolvers<void>();
-    const bytes = Promise.withResolvers<string>();
-    composerDraftFileMocks.readImage.mockImplementationOnce(() => {
-      reading.resolve();
-      return bytes.promise;
-    });
-    pickMedia.mockImplementationOnce(() => {
-      opened.resolve();
-      return selection.promise;
-    });
-    const picking = pickQuestionAttachments({
-      key: questionKey,
-      kind: "library",
-      isActive: () => true,
-      append: (attachments) => appendComposerDraftAttachments(questionKey, attachments),
-    });
-    if (stage === "reading image") {
-      selection.resolve(screenshot);
-      await Promise.race([reading.promise, picking]);
-    } else {
-      await Promise.race([opened.promise, picking]);
-    }
-    resolveQuestionImagePreparations(questionKey, threadKey);
-    selection.resolve(screenshot);
-    bytes.resolve("YWJj");
-    await picking;
-
-    expect(getComposerDraftSnapshot(questionKey).attachments).toEqual([]);
-    expect(getComposerDraftSnapshot(threadKey).attachments).toEqual(
-      stage === "picker open"
-        ? []
-        : [
-            expect.objectContaining({
-              type: "image",
-              name: "screenshot.png",
-              fileUri: "file:///documents/attachment.png",
-            }),
-          ],
-    );
-  },
-);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -1118,6 +1045,24 @@ describe("mobile composer drafts", () => {
     );
     expect(getComposerDraftSnapshot(key).attachments).toEqual([file]);
     expect(getComposerDraftSnapshot(key).text).toBe(`replaced ${link}`);
+  });
+
+  it("inserts an attachment inside an opening bold delimiter without breaking it", () => {
+    const key = "environment-1:bold-thread";
+    const file = {
+      id: "bold",
+      type: "file" as const,
+      name: "notes.txt",
+      mimeType: "text/plain",
+      sizeBytes: 4,
+      fileUri: "file:///notes.txt",
+    };
+    setComposerDraftText(key, "**bold**");
+    const insertion = captureComposerDraftInsertion(key, { start: 2, end: 2 });
+    appendComposerDraftAttachments(key, [file], { appendReference: true, insertion });
+    expect(getComposerDraftSnapshot(key).text).toBe(
+      "**[notes.txt](t3-context://v1/file/bold) bold**",
+    );
   });
 
   it("inserts context at the saved caret and retains its payload through persistence and restore", () => {

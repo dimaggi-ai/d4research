@@ -16,11 +16,12 @@ import {
 } from "@d4research/client-runtime/voice-input";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
-import { effectiveSpeechLanguage } from "@d4research/shared/speech";
+import { voiceM4aMode, effectiveSpeechLanguage } from "@d4research/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
 import { requireOptionalNativeModule } from "expo";
+import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -121,6 +122,7 @@ export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: 
 }
 
 function environmentTranscriber(prepared: PreparedConnection, canSend: () => boolean) {
+  const useM4a = voiceM4aMode(prepared.descriptor?.capabilities) === "decode";
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
@@ -146,6 +148,7 @@ function environmentTranscriber(prepared: PreparedConnection, canSend: () => boo
           )
         : "auto";
     },
+    readM4a: useM4a ? (uri) => new File(uri).bytes() : undefined,
     decode: decodeRecording,
     upload: async (pcm, signal) =>
       (

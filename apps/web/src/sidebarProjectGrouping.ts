@@ -12,6 +12,7 @@ import {
   selectGroupDefaultProject,
   type ProjectGroupingSettings,
 } from "@d4research/client-runtime/state/project-grouping";
+import { selectProjectWithProvider } from "@d4research/client-runtime/state/new-thread-project";
 import { msg, mSource, type Msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";
@@ -132,6 +133,27 @@ export function resolveSidebarProjectScopeKeys(input: {
   ];
 }
 
+export function filterSidebarProjectScopeKeysByEnvironment(input: {
+  readonly groups: readonly SidebarProjectSnapshot[];
+  readonly environmentIds: readonly EnvironmentId[];
+  readonly keys: readonly string[];
+  readonly settings: ProjectGroupingSettings;
+  readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
+}): readonly string[] {
+  if (input.environmentIds.every((id) => input.excludedEnvironmentIds.has(id))) return input.keys;
+  // Only an explicit deselection drops a project. Already hidden and unloaded groups keep their keys.
+  const hidden = new Set(
+    input.groups
+      .filter((group) =>
+        group.memberProjectRefs.every((ref) => input.excludedEnvironmentIds.has(ref.environmentId)),
+      )
+      .map((group) => group.projectKey),
+  );
+  return input.keys.filter(
+    (key) => !hidden.has(resolveSidebarProjectScopeKey({ ...input, key }) ?? key),
+  );
+}
+
 export function resolveSidebarProjectScope(
   input: Parameters<typeof resolveSidebarProjectScopeKeys>[0],
 ) {
@@ -203,6 +225,7 @@ export function buildSidebarProjectSnapshots(
   input: {
     projects: ReadonlyArray<Project>;
     settings: ProjectGroupingSettings;
+    excludedEnvironmentIds?: ReadonlySet<EnvironmentId> | undefined;
     groupScratchProjects?: boolean;
     primaryEnvironmentId: EnvironmentId | null;
     resolveEnvironmentLabel: (environmentId: EnvironmentId) => string | null;
@@ -211,9 +234,12 @@ export function buildSidebarProjectSnapshots(
   },
   resolve: MessageResolver = mSource,
 ): SidebarProjectSnapshot[] {
+  const excluded = input.excludedEnvironmentIds;
   return buildProjectGroups(
     {
-      projects: input.projects,
+      projects: excluded?.size
+        ? input.projects.filter((project) => !excluded.has(project.environmentId))
+        : input.projects,
       groupScratchProjects: input.groupScratchProjects ?? false,
       settings: input.settings,
       preferredEnvironmentId: input.primaryEnvironmentId,
@@ -277,6 +303,8 @@ export function buildSidebarProjectSnapshots(
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;
+  /** Moves an entry off a machine that has no provider when another of its machines has one. */
+  hasReadyProvider?: (project: SidebarProjectGroupMember) => boolean | null;
 }) {
   const preferredProjectRef = input.preferredProjectRef;
   const entries = input.groups.flatMap((group): SidebarProjectPickerEntry[] => {
@@ -298,13 +326,16 @@ export function buildSidebarProjectPickerEntries(input: {
           members.filter((project) => project.environmentId === preferredProjectRef.environmentId),
         ))
       : null;
-    const targetProject =
+    const defaultProject =
       preferredProject ??
       members.find(
         (project) => project.environmentId === group.environmentId && project.id === group.id,
       ) ??
       members[0];
-    if (!targetProject) return [];
+    if (!defaultProject) return [];
+    const targetProject = input.hasReadyProvider
+      ? selectProjectWithProvider(defaultProject, members, input.hasReadyProvider)
+      : defaultProject;
 
     return [{ group, targetProject, isPreferred }];
   });

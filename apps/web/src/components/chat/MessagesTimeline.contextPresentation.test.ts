@@ -1,10 +1,12 @@
 import { EnvironmentId } from "@d4research/contracts";
-import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
+import {
+  environmentContextRecord,
+  formatComposerContextReference,
+} from "@d4research/shared/composerContextReferences";
 import { mSource } from "gt-react";
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { environmentContextRecord } from "~/lib/composerContextRecords";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { ThreadRouteView } from "../ThreadRouteView";
 

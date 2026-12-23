@@ -451,6 +451,7 @@ export function layerWithRegistry<Error>(
             Layer.mock(GitWorkflow.GitWorkflowService)({
               pruneWorktrees: () => Effect.void,
               createWorktree: () => Effect.succeed({} as never),
+              repositoryRoot: () => Effect.succeed(null),
             }),
           ),
     ),

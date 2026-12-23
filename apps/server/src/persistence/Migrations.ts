@@ -1,9 +1,12 @@
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 import * as Option from "effect/Option";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 import {
@@ -200,6 +203,23 @@ import Migration0178 from "./Migrations/158_WorkflowRunsParentWaitIndex.ts";
 import Migration0179 from "./Migrations/159_LiveRunForkIndex.ts";
 import Migration0180 from "./Migrations/160_ProjectSettledThreadsIndex.ts";
 import Migration0181 from "./Migrations/161_TimelineHistoryReadIndexes.ts";
+import Migration0182 from "./Migrations/162_LegacyCommandReceiptsIndex.ts";
+import Migration0183 from "./Migrations/163_ThreadMessageCjkSearch.ts";
+import Migration0184 from "./Migrations/164_ProviderThreadNativeIdIndex.ts";
+import Migration0185 from "./Migrations/165_ProviderTurnUsageIndex.ts";
+import Migration0186 from "./Migrations/166_PendingMergeBackTransferIndex.ts";
+import Migration0187 from "./Migrations/167_RemoteDelegatedTaskIndex.ts";
+import Migration0188 from "./Migrations/168_TurnPlanningIndexes.ts";
+import Migration0189 from "./Migrations/169_LiveWindowReadIndexes.ts";
+import Migration0190 from "./Migrations/170_TaskFolderBaseBranch.ts";
+import Migration0191 from "./Migrations/171_DeletedThreadWorktreeIndex.ts";
+import Migration0192 from "./Migrations/172_PullRequestWatchCandidateIndex.ts";
+import Migration0193 from "./Migrations/173_RemoteResultIndex.ts";
+import Migration0194 from "./Migrations/174_DeletedThreadIndex.ts";
+import Migration0195 from "./Migrations/175_RunProviderInstanceIndex.ts";
+import Migration0196 from "./Migrations/176_WorkflowStepThreadIndexes.ts";
+import Migration0197 from "./Migrations/177_ProviderAutoUpdateReleases.ts";
+import Migration0198 from "./Migrations/178_ScheduledTaskCreatedFrom.ts";
 
 export const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -379,6 +399,23 @@ export const migrationEntries = [
   [179, "LiveRunForkIndex", Migration0179],
   [180, "ProjectSettledThreadsIndex", Migration0180],
   [181, "TimelineHistoryReadIndexes", Migration0181],
+  [182, "LegacyCommandReceiptsIndex", Migration0182],
+  [183, "ThreadMessageCjkSearch", Migration0183],
+  [184, "ProviderThreadNativeIdIndex", Migration0184],
+  [185, "ProviderTurnUsageIndex", Migration0185],
+  [186, "PendingMergeBackTransferIndex", Migration0186],
+  [187, "RemoteDelegatedTaskIndex", Migration0187],
+  [188, "TurnPlanningIndexes", Migration0188],
+  [189, "LiveWindowReadIndexes", Migration0189],
+  [190, "TaskFolderBaseBranch", Migration0190],
+  [191, "DeletedThreadWorktreeIndex", Migration0191],
+  [192, "PullRequestWatchCandidateIndex", Migration0192],
+  [193, "RemoteResultIndex", Migration0193],
+  [194, "DeletedThreadIndex", Migration0194],
+  [195, "RunProviderInstanceIndex", Migration0195],
+  [196, "WorkflowStepThreadIndexes", Migration0196],
+  [197, "ProviderAutoUpdateReleases", Migration0197],
+  [198, "ScheduledTaskCreatedFrom", Migration0198],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -416,8 +453,80 @@ const LONG_MIGRATIONS: ReadonlySet<string> = new Set([
   "RefreshLinkLabelSearchText",
   "TurnItemFoldPlanningIndexes",
   "HomeWidgetInlineWorkOutput",
+  "RunUpdatedEventIndex",
   "TimelineHistoryReadIndexes",
+  "ThreadMessageCjkSearch",
+  "ProviderTurnUsageIndex",
+  "TurnPlanningIndexes",
 ]);
+
+// The newest migration that can outlast the fixed 30-minute deadline of older service launchers on
+// a large database. Under one, a remote update refuses a large database with it pending. Move this
+// to a newer migration that rebuilds indexes over every turn item, event, or message.
+export const LATEST_DEADLINE_BREAKING_MIGRATION_ID = 158;
+
+// Named rather than numbered because the fork renumbers upstream ids.
+const PREFETCHED_MIGRATIONS: ReadonlySet<string> = new Set([
+  "TurnItemFoldPlanningIndexes",
+  "HomeWidgetInlineWorkOutput",
+  "RunUpdatedEventIndex",
+]);
+
+// Node accounts for the process's cgroup limit. Leave room for the WAL and other allocations.
+export const migrationPrefetchBytes = (availableBytes: number) => Math.floor(availableBytes * 0.75);
+
+// SQLite skips overflow pages during index builds, defeating filesystem read-ahead.
+// Closing another descriptor here would drop SQLite's POSIX locks. Only a child opens the file.
+const migrationPrefetch = Effect.fn("migrationPrefetch")(
+  function* () {
+    const platform = yield* HostProcess.Platform;
+    if (platform !== "darwin" && platform !== "linux") return;
+    const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
+    if (Option.isNone(spawner)) return;
+    const sql = yield* SqlClient.SqlClient;
+    const [db] = yield* sql<{ file: string; bytes: number }>`
+      SELECT file, page_count * page_size AS bytes
+      FROM pragma_database_list, pragma_page_count, pragma_page_size
+      WHERE name = 'main'
+    `;
+    const MiB = 1024 * 1024;
+    if (!db?.file || db.bytes < 128 * MiB) return;
+    const readCommand = (skip: number, count: number) =>
+      ChildProcess.make(
+        "/bin/dd",
+        [`if=${db.file}`, "of=/dev/null", `bs=${MiB}`, `skip=${skip}`, `count=${count}`],
+        {
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore",
+          ...(platform === "linux" ? { forceKillAfter: "2 seconds" } : {}),
+        },
+      );
+
+    if (platform === "darwin") {
+      const totalMemory = yield* HostProcess.TotalMemoryBytes;
+      yield* spawner.value.spawn(readCommand(0, Math.floor(totalMemory() / 2 / MiB)));
+      return;
+    }
+
+    const available = yield* HostProcess.AvailableMemoryBytes;
+    const count = Math.min(
+      Math.ceil(db.bytes / (4 * MiB)),
+      Math.floor(migrationPrefetchBytes(available()) / (4 * MiB)),
+    );
+    if (count < 1) return;
+    // exitCode scopes each child to its read so a failure stops the other readers before migrations run.
+    const read = Effect.fn("Migrations.readRange")(function* (skip: number) {
+      const code = yield* spawner.value.exitCode(readCommand(skip, count));
+      if (code !== 0) return yield* Effect.fail(code);
+    });
+    return Effect.forEach([0, count, 2 * count, 3 * count], read, {
+      concurrency: "unbounded",
+      discard: true,
+    }).pipe(Effect.ignore);
+  },
+  Effect.catch(() => Effect.undefined),
+);
 
 const makeMigrationLoader = (throughId?: number) =>
   Migrator.fromRecord(
@@ -595,11 +704,15 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   // restart then resumes after the last finished migration instead of rolling all of them back.
   const executedMigrations: Array<readonly [id: number, name: string]> = [...reconciled];
   yield* Effect.gen(function* () {
+    const prefetch =
+      latestRecordedId > 0 && pending.some(([, name]) => PREFETCHED_MIGRATIONS.has(name))
+        ? yield* migrationPrefetch()
+        : undefined;
     for (const [index, [id, name]] of pending.entries()) {
       const step = {
         current: index + 1,
         total: pending.length,
-        ...(LONG_MIGRATIONS.has(name) ? { long: true } : {}),
+        ...(LONG_MIGRATIONS.has(name) || (index === 0 && prefetch) ? { long: true } : {}),
       };
       if (Option.isSome(progress)) {
         yield* Ref.set(progress.value.current, step);
@@ -612,9 +725,11 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
           }),
         );
       }
+      if (index === 0 && prefetch) yield* prefetch;
       executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
     }
   }).pipe(
+    Effect.scoped,
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
   );
   const migrations = executedMigrations.map(([id, name]) => `${id}_${name}`);

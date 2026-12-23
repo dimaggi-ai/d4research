@@ -90,6 +90,7 @@ vi.mock("@d4research/client-runtime/voice-input", () => ({
   getSpeechSynthesisModels: () => "catalog",
   downloadSpeechSynthesisModel: () => "download",
   isSpeechModelBusyError: () => false,
+  speechModelDownloadErrorDetail: () => null,
 }));
 vi.mock("../voice-input/voiceDestination", () => ({
   runSpeech: async (operation: string) => {

@@ -15,23 +15,25 @@ type WorkingThreadInput = Pick<
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
+  | "pendingGuestMessageCount"
   | "interactionMode"
   | "latestRun"
   | "runtime"
   | "remoteWorking"
 > &
-  Partial<Pick<EnvironmentThreadShell, "pendingBackgroundTasks" | "pendingGuestMessageCount">>;
+  Partial<Pick<EnvironmentThreadShell, "pendingBackgroundTasks">>;
 
 /** Threads busy with work that does not need the user fold into the Working
     section: a running run, or one with pending background operations. Approvals,
     questions (its own or a subagent’s), plan prompts, and failures stay in the inbox. */
 export function isThreadWorking(thread: WorkingThreadInput): boolean {
-  if (
-    thread.hasPendingApprovals ||
-    thread.hasPendingUserInput ||
-    (thread.pendingGuestMessageCount ?? 0) > 0
-  )
-    return false;
+  if ((thread.pendingGuestMessageCount ?? 0) > 0) return false;
+  return isThreadRunWorking(thread);
+}
+
+/** Like `isThreadWorking`, but a pending guest request does not pause the run itself. */
+export function isThreadRunWorking(thread: WorkingThreadInput): boolean {
+  if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
   if (thread.remoteWorking) return true;
   if (thread.runtime?.status === "failed") return false;

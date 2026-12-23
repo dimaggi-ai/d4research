@@ -4,6 +4,7 @@ import {
   matchesKeybindingShortcut,
   matchesKeybindingShortcutModifiers,
   resolveEventKeys,
+  shortcutKeyFromEvent,
   type ShortcutEventLike,
 } from "./keybindingMatching.ts";
 
@@ -26,9 +27,13 @@ const shortcut = (key: string, shiftKey = false) => ({
 });
 
 describe("resolveEventKeys", () => {
-  it("adds the physical letter when the layout types punctuation there", () => {
-    const keys = resolveEventKeys(event(",", { code: "KeyW" }));
-    expect(keys.has(",")).toBe(true);
+  it("keeps a shortcut symbol typed on a letter key as the symbol, not the letter", () => {
+    const keys = resolveEventKeys(event(",", { code: "KeyW", metaKey: true }));
+    expect([...keys]).toEqual([","]);
+  });
+
+  it("keeps the physical letter for punctuation on a non-Latin layout's letter key", () => {
+    const keys = resolveEventKeys(event("'", { code: "KeyW", ctrlKey: true }));
     expect(keys.has("w")).toBe(true);
   });
 
@@ -134,5 +139,25 @@ describe("ISO section-sign matching in desktop preview", () => {
       expect(matchesKeybindingShortcut(keyEvent, shortcut("§", true), "MacIntel")).toBe(true);
       expect(matchesKeybindingShortcut(keyEvent, shortcut("§"), "MacIntel")).toBe(false);
     }
+  });
+});
+
+describe("shortcutKeyFromEvent", () => {
+  const usMacOptionShiftGlyphs = "ÅıÇÎ´Ï˝ÓˆÔ\uf8ffÒÂ˜Ø∏Œ‰Íˇ¨◊„˛Á¸";
+
+  it("records macOS US Option+Shift+letter as the letter", () => {
+    [...usMacOptionShiftGlyphs].forEach((glyph, index) => {
+      const letter = String.fromCharCode(97 + index);
+      const code = `Key${letter.toUpperCase()}`;
+      const pressed = event(glyph, { code, metaKey: true, altKey: true, shiftKey: true });
+      expect(shortcutKeyFromEvent(pressed)).toBe(letter);
+    });
+  });
+
+  it("keeps an Option+Shift glyph typed on another key or without Option", () => {
+    expect(shortcutKeyFromEvent(event("Å", { code: "KeyB", altKey: true, shiftKey: true }))).toBe(
+      "å",
+    );
+    expect(shortcutKeyFromEvent(event("Å", { code: "KeyA", shiftKey: true }))).toBe("å");
   });
 });

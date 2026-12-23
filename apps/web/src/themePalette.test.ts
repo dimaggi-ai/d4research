@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { converter } from "culori/fn";
+import { parseThemeColor, themeOklchToRgb } from "@d4research/shared/themeColors";
 import { BUILT_IN_THEMES } from "@d4research/shared/themePalettes";
 
 import { CONTEXT_CHIP_ACCENTS, contextChipColorVariable } from "./lib/contextChipAccents";
@@ -410,16 +410,15 @@ describe("context chip colors", () => {
     },
   );
 
-  const toOklch = converter("oklch");
-  const toRgb = converter("rgb");
+  const toOklch = (value: string) => parseThemeColor(value)!.color;
   // Surfaces stay unrounded, as CSS paints them; the chip is the 8-bit hex the solver returns.
   const paintedContrastRatio = (chip: string, surface: string, canvas: string) => {
     const channels = (value: string) => {
-      const rgb = toRgb(value)!;
-      return [rgb.r, rgb.g, rgb.b].map((channel) => Math.min(1, Math.max(0, channel)));
+      const rgb = themeOklchToRgb(toOklch(value), false);
+      return [rgb.r, rgb.g, rgb.b].map((channel) => channel / 255);
     };
     const back = channels(canvas);
-    const alpha = toRgb(surface)!.alpha ?? 1;
+    const alpha = parseThemeColor(surface)!.alpha;
     const painted = channels(surface).map(
       (channel, index) => back[index]! * (1 - alpha) + channel * alpha,
     );
@@ -456,9 +455,9 @@ describe("context chip colors", () => {
         ]) {
           expect(paintedContrastRatio(chip, surface, colors.canvas)).toBeGreaterThanOrEqual(5);
         }
-        const solved = toOklch(chip)!;
-        if ((solved.c ?? 0) > 0.04) {
-          const drift = Math.abs((((solved.h ?? 0) - toOklch(accent)!.h! + 540) % 360) - 180);
+        const solved = toOklch(chip);
+        if (solved.C > 0.04) {
+          const drift = Math.abs(((solved.h - toOklch(accent).h + 540) % 360) - 180);
           expect(drift).toBeLessThan(4);
         }
       }
@@ -531,7 +530,7 @@ describe("context chip colors", () => {
         contrastRatio(variables[contextChipColorVariable(kind)]!, colors.canvas),
       ).toBeGreaterThanOrEqual(5);
     }
-    expect(toOklch(variables[contextChipColorVariable("file")])!.c).toBeGreaterThan(0.08);
+    expect(toOklch(variables[contextChipColorVariable("file")]!).C).toBeGreaterThan(0.08);
   });
 });
 

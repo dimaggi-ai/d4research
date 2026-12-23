@@ -27,7 +27,6 @@ import {
   parseStandaloneComposerSlashCommand,
   isPathSuggestionCurrent,
   replaceTextRange,
-  shouldSubmitComposerOnEnter,
 } from "./composer-logic";
 import { carryDisplacedCustomAnswerIntoPrompt } from "./pendingUserInput";
 import { slashCommandItemsForPromptPosition } from "./components/chat/composerSlashCommandSearch";
@@ -52,26 +51,13 @@ const terminalReference = formatTerminalContextReference({
   lineEnd: 4,
 });
 
-describe("shouldSubmitComposerOnEnter", () => {
-  it("submits plain Enter on desktop", () => {
-    expect(shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: false })).toBe(true);
-  });
-
-  it("inserts a newline for plain Enter on mobile", () => {
-    expect(shouldSubmitComposerOnEnter({ isMobileViewport: true, shiftKey: false })).toBe(false);
-  });
-
-  it("inserts a newline for Shift+Enter", () => {
-    expect(shouldSubmitComposerOnEnter({ isMobileViewport: false, shiftKey: true })).toBe(false);
-  });
-});
-
 describe("composerSubmissionIntentForKey", () => {
   const input = {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     context: {},
     platform: "Linux",
-    isMobileViewport: false,
+    isSoftwareKeyboardOpen: false,
+    hasSoftwareKeyboard: false,
     isDraftThread: false,
   };
   const enter = {
@@ -257,8 +243,28 @@ describe("composerSubmissionIntentForKey", () => {
     ).toBe("foreground");
   });
 
+  it.each(["MacIntel", "Linux"])(
+    "keeps modifier submission available with the software keyboard open on %s",
+    (platform) => {
+      const modEnter = {
+        ...enter,
+        metaKey: platform === "MacIntel",
+        ctrlKey: platform !== "MacIntel",
+      };
+      const keyboardOpen = { ...input, platform, isSoftwareKeyboardOpen: true };
+      expect(composerSubmissionIntentForKey({ ...keyboardOpen, event: modEnter })).toBe("next");
+      expect(
+        composerSubmissionIntentForKey({ ...keyboardOpen, isRunning: true, event: modEnter }),
+      ).toBe("alternate");
+      expect(
+        composerSubmissionIntentForKey({ ...keyboardOpen, isDraftThread: true, event: modEnter }),
+      ).toBe("background");
+    },
+  );
+
   it.each([
-    { isMobileViewport: true },
+    { isSoftwareKeyboardOpen: true },
+    { hasSoftwareKeyboard: true, event: { ...enter, code: "" } },
     { event: { ...enter, isComposing: true } },
     { event: { ...enter, keyCode: 229 } },
     { event: { ...enter, repeat: true } },
@@ -280,7 +286,8 @@ describe("composerSubmissionIntentForKey", () => {
         keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
         platform: "Linux",
         context: { composerFocus: true },
-        isMobileViewport: false,
+        isSoftwareKeyboardOpen: false,
+        hasSoftwareKeyboard: false,
         event: {
           key: "Enter",
           shiftKey: false,
@@ -310,7 +317,8 @@ describe("composerSubmissionIntentForKey", () => {
           keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
           platform: "Linux",
           context: { composerFocus: true },
-          isMobileViewport: false,
+          isSoftwareKeyboardOpen: false,
+          hasSoftwareKeyboard: false,
           event: { key: "Enter", shiftKey, ctrlKey: true, metaKey: false, altKey: false },
           isDraftThread: false,
           isRunning: true,

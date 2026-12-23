@@ -99,7 +99,9 @@ over 200,000 tokens. Each Claude provider's settings can override it:
 the conversation. Each summary
 [counts toward Claude usage](https://code.claude.com/docs/en/settings-reference#precomputecompactionenabled),
 even if you never use it. Set `"precomputeCompactionEnabled": false` in Claude's settings to skip
-background summaries while keeping automatic and manual compaction.
+background summaries while keeping automatic and manual compaction. While a server the agent
+started is running, such as a dev server or a database, Claude compacts the conversation in place,
+because switching to the copy would stop that server.
 
 ## Where Claude Skills Are Loaded
 
@@ -118,9 +120,9 @@ Claude starts the others through its Skill tool, which refuses skills marked
 
 ## Steering
 
-If Claude hasn't read your message and a shell command or subagent has been running for three
-seconds, d4research asks Claude to move that work to the background. Claude can then read your
-message while the work continues. Other tools may need to finish first.
+When you steer, d4research immediately asks Claude to move eligible shell commands and subagents to
+the background. Claude can then read your message while the work continues. Other tools may need to
+finish first.
 
 A steer waits until Claude finishes the tool calls it is running, then Claude reads it
 in the same turn. The message shows as unread until then. If Claude drops it before

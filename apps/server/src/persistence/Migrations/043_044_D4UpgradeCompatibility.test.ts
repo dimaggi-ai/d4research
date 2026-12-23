@@ -97,6 +97,23 @@ const upstreamMigrations = [
   [179, "LiveRunForkIndex"],
   [180, "ProjectSettledThreadsIndex"],
   [181, "TimelineHistoryReadIndexes"],
+  [182, "LegacyCommandReceiptsIndex"],
+  [183, "ThreadMessageCjkSearch"],
+  [184, "ProviderThreadNativeIdIndex"],
+  [185, "ProviderTurnUsageIndex"],
+  [186, "PendingMergeBackTransferIndex"],
+  [187, "RemoteDelegatedTaskIndex"],
+  [188, "TurnPlanningIndexes"],
+  [189, "LiveWindowReadIndexes"],
+  [190, "TaskFolderBaseBranch"],
+  [191, "DeletedThreadWorktreeIndex"],
+  [192, "PullRequestWatchCandidateIndex"],
+  [193, "RemoteResultIndex"],
+  [194, "DeletedThreadIndex"],
+  [195, "RunProviderInstanceIndex"],
+  [196, "WorkflowStepThreadIndexes"],
+  [197, "ProviderAutoUpdateReleases"],
+  [198, "ScheduledTaskCreatedFrom"],
 ] as const;
 
 const upgradeLayer = it.layer(Layer.mergeAll(NodeSqliteClient.layer({ filename: ":memory:" })));

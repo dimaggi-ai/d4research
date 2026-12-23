@@ -1628,7 +1628,7 @@ it("queues a readable quote in Nia's own draft while a turn is running", async (
     expect(insertQuoteRef.current?.(quote)).toBe(true);
   });
   const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
-  expect(input.value.trim()).toBe("> Assistant quote:\n> Sunnyvale");
+  expect(input.value.trim()).toBe("> Sunnyvale");
   const queue = [...container.querySelectorAll("button")].find(
     (button) => button.textContent === "Queue",
   );
@@ -1636,7 +1636,7 @@ it("queues a readable quote in Nia's own draft while a turn is running", async (
   expect(mocks.send).toHaveBeenCalledWith(
     expect.objectContaining({
       input: expect.objectContaining({
-        text: "> Assistant quote:\n> Sunnyvale",
+        text: "> Sunnyvale",
         followUpBehavior: "queue",
       }),
     }),

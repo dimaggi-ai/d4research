@@ -12,6 +12,7 @@ import { awaitServiceLauncherStop } from "../cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
 import { stopOnLauncherLoss } from "../launcherWatch.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import { runServer } from "../serverStartup.ts";
 import * as AutomaticPort from "./automaticPort.ts";
 import {
   type CliServerFlags,
@@ -19,6 +20,7 @@ import {
   resolveServerConfig,
   sharedServerCommandFlags,
 } from "./config.ts";
+import { markServerRunning } from "./serverStop.ts";
 
 const encodeCommand = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
@@ -41,9 +43,17 @@ const runServerCommand = Effect.fnUntraced(function* (
     readonly rejectRunningServer?: boolean;
   },
 ) {
-  // Before config resolution, which claims a port and creates directories.
-  const [{ runServer }, DatabaseMaintenance] = yield* Effect.promise(() =>
-    Promise.all([import("../server.ts"), import("../persistence/DatabaseMaintenance.ts")]),
+  // First: a supervisor can also stop the server while it is still starting.
+  yield* markServerRunning;
+  const platform = yield* HostProcess.Platform;
+  // Before config resolution, which claims a port and creates directories. serverStartup.ts loads
+  // the application later, while the login shell runs. Windows has no login shell to wait for, and
+  // loading modules beside its registry PATH read can use up that read's timeout.
+  const [DatabaseMaintenance] = yield* Effect.promise(() =>
+    Promise.all([
+      import("../persistence/DatabaseMaintenance.ts"),
+      platform === "win32" ? import("../server.ts") : undefined,
+    ]),
   );
   const logLevel = yield* GlobalFlag.LogLevel;
   const selectAutomaticPort = yield* AutomaticPort.make.pipe(Effect.provide(ProcessRunner.layer));
@@ -52,7 +62,7 @@ const runServerCommand = Effect.fnUntraced(function* (
   if (config.autoBootstrapProjectFromCwd && config.cwd !== config.cwd.trimEnd()) {
     return yield* new CliError.UserError({
       cause:
-        "Project paths cannot end in whitespace. Rename the folder or start T3 Code from another directory.",
+        "Project paths cannot end in whitespace. Rename the folder or start d4research from another directory.",
     });
   }
   const run = Effect.raceFirst(

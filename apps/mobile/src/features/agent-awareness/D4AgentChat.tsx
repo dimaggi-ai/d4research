@@ -4,7 +4,7 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
 import { useFocusEffect } from "@react-navigation/native";
-import { relativeTime } from "../../lib/time";
+import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
 import { isAppActive, subscribeAppActive } from "../../lib/appState";
 import {
   agentDraftMovedNotice,
@@ -42,7 +42,7 @@ import {
 import Animated from "react-native-reanimated";
 import { useGT, useMessages } from "gt-react-native";
 import { resolveComposerSendPresentation } from "../threads/composerSendPresentation";
-import { renderAssistantCitationsAsText } from "@d4research/shared/assistantCitations";
+import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
   INLINE_EDITOR_MIN_WIDTH,
@@ -246,6 +246,7 @@ function NiaThreadRoute({
   readonly children: (shownThreadId: ThreadId) => ReactNode;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [activityOpen, setActivityOpen] = useState(false);
   const detail = useEnvironmentThread(environmentId, threadId);
   const projection = Option.getOrNull(detail.data);
@@ -310,7 +311,7 @@ function NiaThreadRoute({
         ? {
             threads: state.waitingThreads,
             title: gt`Waiting on you`,
-            relativeTime,
+            relativeTime: (at) => formatRelativeTimeLabel(at, m),
             activeRunId: shell?.runtime?.activeRunId ?? null,
           }
         : undefined,
@@ -357,6 +358,17 @@ function NiaComposerSlot(props: ThreadComposerSlotProps) {
 }
 
 /** Nia's composer: sends through the d4 agent, and owns her chat and task model choices. */
+async function pickAttachments(
+  source: ComposerMediaSource | "files",
+  existingCount: number,
+  maxBytes: number | undefined,
+) {
+  const options = { existingCount, resizeImages: await loadResizeImageAttachments() };
+  if (source !== "files") return pickComposerMedia({ ...options, source, maxVideoBytes: maxBytes });
+  const { files, error } = await pickComposerFiles({ ...options, maxBytes });
+  return { attachments: files, error };
+}
+
 export function D4AgentComposer({
   environmentId,
   state,
@@ -503,7 +515,7 @@ export function D4AgentComposer({
         option.selection.model === chatSelection?.model,
     ) ?? null;
   useImperativeHandle(insertQuoteRef, () => (quote: string) => {
-    const next = (textRef.current.trimEnd() + renderAssistantCitationsAsText(quote)).trimStart();
+    const next = (textRef.current.trimEnd() + quoteAssistantCitations(quote)).trimStart();
     if (sending || moved || !enabled || !allowed || voiceInput.freezesEditor || next.length > 16000)
       return false;
     bindDraft();
@@ -519,23 +531,18 @@ export function D4AgentComposer({
     setError(null);
     bindDraft();
     try {
-      const options = {
-        existingCount: attachments.length,
-        resizeImages: await loadResizeImageAttachments(),
-      };
-      const result =
-        source === "files"
-          ? await pickComposerFiles({ ...options, maxBytes })
-          : await pickComposerMedia({ ...options, source, maxVideoBytes: maxBytes });
-      const added = "files" in result ? result.files : result.attachments;
-      if (!mounted.current) return scheduleUnusedComposerAttachmentCleanup(added);
-      replaceAttachments([...attachments, ...added]);
-      setError(result.error);
+      const result = await pickAttachments(source, attachments.length, maxBytes);
+      const added = result.attachments;
+      if (mounted.current) {
+        replaceAttachments([...attachments, ...added]);
+        setError(result.error);
+      } else {
+        scheduleUnusedComposerAttachmentCleanup(added);
+      }
     } catch {
       setError(gt`Could not attach file`);
-    } finally {
-      setPicking(false);
     }
+    setPicking(false);
   };
   const submit = async (followUp: "queue" | "steer" = "queue") => {
     if (sending || picking || !enabled || !allowed || empty || moved || voiceInput.blocksSubmission)

@@ -34,6 +34,7 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { isLaunchNoticeItem } from "./NotificationMailbox.ts";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import { makeProviderFailureTurnItem } from "@d4research/provider-core/server/failure";
@@ -292,6 +293,8 @@ export const layer: Layer.Layer<
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const usageLimitResets = yield* UsageLimitResetFallback;
     const scope = yield* Effect.scope;
+    // Events built here pass the domain schema; events assembled elsewhere (rewind retirements) do not.
+    const decodedEvents = new WeakSet<OrchestrationV2DomainEvent>();
 
     const makeDomainEvent =
       /* This helper runs for individual orchestration events; the enclosing operation owns the span. */
@@ -312,7 +315,7 @@ export const layer: Layer.Layer<
           providerSessionId: input.providerSessionId,
         });
         const occurredAt = payloadInput.occurredAt ?? (yield* DateTime.now);
-        return yield* decodeDomainEvent(
+        const event = yield* decodeDomainEvent(
           compactUndefined({
             id: eventId,
             type: payloadInput.type,
@@ -326,6 +329,8 @@ export const layer: Layer.Layer<
             payload: payloadInput.payload,
           }),
         );
+        decodedEvents.add(event);
+        return event;
       });
 
     const dismissNativeRequests = Effect.fn("ProviderEventIngestor.dismissNativeRequests")(
@@ -816,7 +821,9 @@ export const layer: Layer.Layer<
                 (item?.type !== "user_message" && item?.type !== "notification") ||
                 item.runId !== input.event.runId ||
                 item.status === input.event.status ||
-                (item.status !== "pending" && item.status !== "completed")
+                (item.status !== "pending" && item.status !== "completed") ||
+                // A launch notice the provider dropped unread stays pending so it is requeued.
+                (input.event.status === "cancelled" && isLaunchNoticeItem(item))
               ) {
                 return [];
               }
@@ -974,6 +981,7 @@ export const layer: Layer.Layer<
               return yield* eventSink
                 .write({
                   ...(compareAtCommit && { skipUnchangedNode: true }),
+                  ...(events.every((event) => decodedEvents.has(event)) && { decoded: true }),
                   guardPendingRequestCancellations,
                   ...(input.commandId === undefined ? {} : { commandId: input.commandId }),
                   ...(input.event.type === "steer.updated" &&

@@ -1233,6 +1233,7 @@ export const layer = Layer.effect(
           projection.runs,
           projection.messages,
         );
+        const narration = Overview.narrationMessages(projection.messages);
         const awaited = (yield* store.get).overviewHeartbeat;
         const outcome =
           awaited?.threadId === session.threadId
@@ -1268,6 +1269,7 @@ export const layer = Layer.effect(
             (message.role === "assistant" || message.role === "system") &&
             message.text.trim() &&
             !overviewHidden.has(message.id) &&
+            !narration.has(message.id) &&
             (message.runId === null || !summaryRuns.has(message.runId)),
         );
         if (messages.length > 0 || overviewHidden.size > 0) {
@@ -1287,8 +1289,11 @@ export const layer = Layer.effect(
           }));
           yield* store.update((value) => {
             // Posts of older builds can lie outside the snapshot window, so the prefix decides.
-            const all = (value.transcript ?? []).filter(
-              (old) => !overviewHidden.has(old.id) && !old.id.startsWith("d4-overview:"),
+            const all = Overview.withoutNarration(value.transcript ?? []).filter(
+              (old) =>
+                !overviewHidden.has(old.id) &&
+                !narration.has(old.id) &&
+                !old.id.startsWith("d4-overview:"),
             );
             for (const entry of entries) {
               const index = all.findIndex((old) => old.id === entry.id);

@@ -111,7 +111,6 @@ export const D4_FEATURE_SUITES: ReadonlyArray<D4FeatureSuite> = [
       "apps/web/src/hooks/useVoiceConversation.test.ts",
       "apps/web/src/components/chat/PodcastPlayer.test.ts",
       "apps/mobile/src/features/voice-input/voiceInputMetering.test.ts",
-      "apps/mobile/src/features/voice-input/voiceInputPresentation.test.ts",
       "apps/mobile/src/native/voiceTranscription.test.ts",
     ],
   },

@@ -125,11 +125,12 @@ You can reorder a learned route, but not remove it; it
 goes away with the route it was learned through, or when the machine stops
 reporting that address.
 
-d4research connects over the first route that answers. Away from home, a LAN
-address that does not answer is checked briefly and skipped. It is only tried
-again, after the other routes, if none of them connect. While connected over a
-later route, d4research checks the earlier ones when your network changes, when you
-return to the app, and every minute, and moves back as soon as one works. A
+d4research reconnects over the route that worked last, then moves to a
+higher-priority route once that one is connected, so switching never interrupts
+your session. Away from home, a LAN address that does not answer is checked
+briefly and skipped. It is only tried again, after the other routes, if none of
+them connect. While connected over a later route, d4research checks the earlier
+ones when your network changes, when you return to the app, and every minute. A
 route whose machine refused this device's sign-in is marked **Sign-in
 refused**; pair that address again with **Add route** to use it.
 
@@ -617,8 +618,17 @@ If you choose a machine this app is connected to and it still needs a link, you 
 link from the move card. If the project is missing, choose **Add project and move** to clone it on
 the destination as part of the move.
 
-The thread continues there in a new worktree of the project with the same repository, and the copy
-here becomes read-only with a way to open it there. If the thread's branch is already checked out
+A **No project** thread continues in its own new folder under **No project** on the other machine.
+Update d4research on both machines first. The folder can contain up to 10,000 files and folders and
+must fit in a 50 MiB transfer. Files excluded by `.gitignore`, `.env` files and their variants, and
+`node_modules` stay behind. The move stops if the folder contains links, special files, nested Git
+repositories, or names with colons or backslashes. If the other machine treats two names as the same
+file, the move also stops. In both cases the original thread stays active.
+
+A Git checkout continues in a new worktree of the project with the same repository. After either kind
+of move, the copy here becomes read-only with a way to open it there.
+
+If the thread's branch is already checked out
 on the other machine, that checkout is left alone and the new worktree starts without a branch, on
 the thread's commit. Scheduled tasks that send to the thread stay on this machine and turn off the
 next time they run, so create them again on the other machine. Ignored files such as `.env` stay
@@ -631,8 +641,8 @@ run `git submodule init -- <path>` there if you later run Git submodule commands
 worktree.
 
 If the other machine's branch is not checked out there and has commits this one lacks, the move is
-refused and nothing changes on either side. A thread whose folder is not a Git repository with at
-least one commit cannot move.
+refused and nothing changes on either side. Outside **No project**, the thread's folder must be a Git
+repository with at least one commit.
 
 Update d4research on both machines before moving a thread with Git LFS files or subagent branches.
 Stage any renames, copies or deletions of LFS files before moving. Commit and push new or changed

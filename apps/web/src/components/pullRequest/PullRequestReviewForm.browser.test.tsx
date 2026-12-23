@@ -1,4 +1,4 @@
-import { createRef } from "react";
+import { createRef, type ReactNode } from "react";
 import { EnvironmentId, ProjectId } from "@d4research/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
@@ -9,9 +9,12 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn().mockResolvedValue({ _tag: "Success" }),
   queue: vi.fn<(submit: (text: string) => void) => void>(),
 }));
-vi.mock("~/speech/useTextFieldSpeech", () => ({
-  TextFieldSpeechControls: () => null,
-  useTextFieldSpeech: () => ({ blocksSubmission: true, submitAfterDictation: mocks.queue }),
+vi.mock(import("~/speech/useTextFieldSpeech"), async (original) => ({
+  ...(await original()),
+  TextFieldSpeechControls: (() => null) as never,
+  TextFieldDictationCover: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  useTextFieldSpeech: () =>
+    ({ blocksSubmission: true, submitAfterDictation: mocks.queue }) as never,
 }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => mocks.submit }));
 vi.mock(import("~/state/pullRequests"), async (original) => ({

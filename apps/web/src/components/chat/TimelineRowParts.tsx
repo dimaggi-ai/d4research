@@ -1,5 +1,5 @@
 import { useMessages } from "gt-react";
-import { type ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@d4research/contracts/settings";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
@@ -7,26 +7,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const MESSAGE_HEADING_LEVEL = 3;
 
-export function ActivityShimmerOverlay({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className="live-activity-focus pointer-events-none absolute inset-y-0 select-none"
-    >
-      <span className="live-activity-focus-counter block">
-        <span className={cn("live-activity-focus-aligned block text-foreground", className)}>
-          {children}
-        </span>
-      </span>
-    </span>
-  );
-}
+/** How headings name the thread owner's messages. Unset, the reader is the owner: "You". */
+export const OwnerMessageAuthorContext = createContext<string | undefined>(undefined);
 
 export function MessageAuthorHeading({ children }: { children: string }) {
   return <h3 className="sr-only select-none">{children}</h3>;
@@ -60,5 +42,26 @@ export function TimelineRowTimestamp({
     >
       {formatDayAwareTimestamp(createdAt, timestampFormat, undefined, undefined, m)}
     </SharedTooltipTrigger>
+  );
+}
+
+export function ActivityShimmerOverlay({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className="live-activity-focus pointer-events-none absolute inset-y-0 select-none"
+    >
+      <span className="live-activity-focus-counter block">
+        <span className={cn("live-activity-focus-aligned block text-foreground", className)}>
+          {children}
+        </span>
+      </span>
+    </span>
   );
 }

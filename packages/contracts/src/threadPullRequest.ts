@@ -26,9 +26,9 @@ export const ThreadLinkedPullRequest = Schema.Struct({
 export type ThreadLinkedPullRequest = typeof ThreadLinkedPullRequest.Type;
 
 /**
- * stack-dismissed is a tombstone for a dismissed stack member, branch pull request, or an
- * automatically expired terminal link, so neither sync nor the branch fallback brings it back;
- * clients hide it.
+ * stack-dismissed is a tombstone for an unlinked pull request or an automatically expired
+ * terminal link, so neither stack sync, tracked-repository discovery, nor the branch fallback
+ * brings it back; clients hide it.
  */
 export const ThreadPullRequestLinkSource = Schema.Literals([
   "manual",
@@ -147,6 +147,7 @@ export const ThreadPullRequestLink = Schema.Struct({
   /** An actual browser or clone URL; older agent display URLs may be synthesized. */
   repositoryWebUrl: Schema.optional(TrimmedNonEmptyString),
   source: ThreadPullRequestLinkSource,
+  reviewTarget: Schema.optional(Schema.Boolean),
   linkedAt: IsoDateTime,
   snapshot: Schema.NullOr(ThreadPullRequestSnapshot),
   stack: Schema.NullOr(ThreadPullRequestStack),

@@ -1,5 +1,5 @@
-import { useGT } from "gt-react";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { useGT, useMessages } from "gt-react";
+import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
 import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
@@ -88,6 +88,7 @@ export function D4AgentChat({
   refresh: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const [selection, setSelection] = useState({
     routeId: threadId,
@@ -208,7 +209,7 @@ export function D4AgentChat({
                           ? {
                               threads: state.waitingThreads,
                               title: gt`Waiting on you`,
-                              relativeTime: formatRelativeTimeLabel,
+                              relativeTime: (at) => formatRelativeTimeLabel(at, messages),
                               activeRunId: agentShell?.runtime?.activeRunId ?? null,
                             }
                           : undefined,

@@ -85,7 +85,7 @@ export function returnPreparingComposerImagesFromThread(
   return returning.map(({ id }) => id);
 }
 
-export function usePreparingComposerImages(targetKey: string) {
+function usePreparingComposerImages(targetKey: string) {
   return usePreparingComposerImageStore(
     (state) => state.byTargetKey[targetKey] ?? NO_PREPARING_IMAGES,
   );

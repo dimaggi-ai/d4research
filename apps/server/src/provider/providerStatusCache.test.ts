@@ -113,6 +113,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         slashCommands: cachedCodex.slashCommands,
         skills: cachedCodex.skills,
         usage: cachedCodex.usage!,
+        modelsIncomplete: true,
         message: cachedCodex.message,
       },
     );

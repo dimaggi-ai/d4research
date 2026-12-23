@@ -1,8 +1,11 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
+import { projectEntryPath, projectPanelPath } from "@d4research/client-runtime/project-entry-path";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { joinHostPath } from "./filePath";
 import type { EnvironmentId, GitFileChange, ProjectEntry } from "@d4research/contracts";
 import { serializeComposerFileLink } from "@d4research/shared/composerTrigger";
+import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
+import { resolveEventKeys } from "@d4research/shared/keybindingMatching";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon, Trash2Icon, XIcon } from "lucide-react";
 import {
   useCallback,
@@ -30,7 +33,6 @@ import { useFileContextMenu } from "~/fileContextMenu";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useProjectPathSearch } from "~/state/queries";
-import { resolvePathLinkTarget } from "~/terminal-links";
 
 import { NativeProjectFileTree } from "./NativeProjectFileTree";
 import { useProjectEntriesQuery } from "./projectFilesQueryState";
@@ -167,6 +169,7 @@ function FileSearchField({
   return (
     <InputGroup variant="ghost" className="h-7 min-w-0 flex-1">
       <InputGroupInput
+        dir="ltr"
         ref={ref}
         type="search"
         name={props.name}
@@ -209,7 +212,7 @@ export default function FileBrowserPanel({
   environmentId,
   cwd,
   projectName,
-  selectedPath,
+  selectedPath: requestedPath,
   selectedPathRevealId,
   onOpenFile,
   onRefreshSelectedFile,
@@ -217,8 +220,10 @@ export default function FileBrowserPanel({
   hostFolder = false,
   answersPanelFind = false,
 }: FileBrowserPanelProps) {
-  const panelPath = (relativePath: string) =>
-    hostFolder ? joinHostPath(cwd, relativePath) : relativePath;
+  const selectedPath =
+    requestedPath && !hostFolder ? projectEntryPath(requestedPath) : requestedPath;
+  const hostEntryPath = (path: string) => joinHostPath(cwd, path);
+  const panelPath = hostFolder ? hostEntryPath : projectPanelPath;
   const gt = useGT();
   const messages = useMessages();
   const { resolvedTheme } = useTheme();
@@ -563,7 +568,17 @@ export default function FileBrowserPanel({
         });
       }
     },
-    [composerRef, cwd, deletePaths, environmentId, fileContextMenu, filePaths, hostFolder],
+    [
+      composerRef,
+      cwd,
+      deletePaths,
+      environmentId,
+      fileContextMenu,
+      filePaths,
+      gt,
+      hostFolder,
+      messages,
+    ],
   );
   const handleRefresh = useCallback(() => {
     setRefreshId((value) => value + 1);
@@ -588,7 +603,7 @@ export default function FileBrowserPanel({
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
       if (event.defaultPrevented) return;
       const mod = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;
-      if (mod && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "f") {
+      if (mod && !event.altKey && !event.shiftKey && resolveEventKeys(event).has("f")) {
         event.preventDefault();
         searchInputRef.current?.focus();
         searchInputRef.current?.select();
@@ -760,7 +775,7 @@ export default function FileBrowserPanel({
           selectedPaths={selectedPaths}
           resolvedTheme={resolvedTheme}
           onOpenFile={(path) => onOpenFile(panelPath(path))}
-          mentionPath={panelPath}
+          {...(hostFolder ? { mentionPath: hostEntryPath } : {})}
           onSelectionChange={setSelectedPaths}
           onDeleteSelected={deleteSelectedFiles}
           onDeleteEntry={(path) => deletePaths([path])}

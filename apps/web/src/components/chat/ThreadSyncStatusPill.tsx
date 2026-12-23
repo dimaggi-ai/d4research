@@ -1,6 +1,7 @@
 import { LoaderCircleIcon } from "lucide-react";
 
-import { threadSyncLabel, type ThreadSyncPhase } from "../../threadSync";
+import type { ThreadSyncPhase } from "@d4research/client-runtime/state/threads";
+import { threadSyncLabel } from "../../threadSync";
 
 export function ThreadSyncStatusPill({ phase }: { readonly phase: ThreadSyncPhase }) {
   const label = threadSyncLabel(phase);

@@ -18,6 +18,7 @@ import {
   downloadSpeechSynthesisModel,
   installEnvironmentSpeechModel,
   isSpeechModelBusyError,
+  speechModelDownloadErrorDetail,
   startSpeechSynthesis,
   transcribeEnvironmentPcm,
 } from "./environment.ts";
@@ -204,6 +205,37 @@ describe("transcribeEnvironmentPcm", () => {
           DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
         ),
       );
+    }),
+  );
+});
+
+describe("speechModelDownloadErrorDetail", () => {
+  it.effect("reads the server-supplied detail from an EnvironmentInternalError", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        downloadSpeechSynthesisModel(SPEECH_PREPARED, "kokoro-82m").pipe(
+          Effect.provide(
+            RpcHttp.layerRemoteHttpClient(() =>
+              Promise.resolve(
+                Response.json(
+                  {
+                    _tag: "EnvironmentInternalError",
+                    code: "internal_error",
+                    reason: "internal_error",
+                    detail: "The model download server answered with HTTP 503.",
+                    traceId: "trace-1",
+                  },
+                  { status: 500 },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(speechModelDownloadErrorDetail(error)).toBe(
+        "The model download server answered with HTTP 503.",
+      );
+      expect(error.message).toBe("The model download server answered with HTTP 503.");
     }),
   );
 });

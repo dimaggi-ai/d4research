@@ -1,5 +1,6 @@
 import {
   CommandId,
+  type ComposerContextRecord,
   type EnvironmentId,
   type ModelSelection,
   type ScopedThreadRef,
@@ -14,6 +15,7 @@ import {
 } from "@d4research/client-runtime/state/runtime";
 import {
   getUploadedAttachments,
+  readAttachmentUpload,
   refreshExpiredAttachmentUploads,
 } from "../../lib/attachmentUploadQueue";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
@@ -39,6 +41,7 @@ import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
 import {
   asKnownContextRecord,
+  copyableAttachmentContextRecord,
   fileContextReference,
   imageContextReference,
   reviewCommentContextId,
@@ -49,7 +52,16 @@ import {
 } from "../../lib/composerContextRecords";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import {
+  collectInlineContextIds,
+  formatInlineContextReference,
+} from "@d4research/client-runtime/composer-editor/inline-context-references";
+import {
+  COMPOSER_CONTEXT_CLIPBOARD_MIME,
+  encodeComposerContextFragment,
+} from "@d4research/shared/composerContextClipboard";
+import { namedClipboardTarget, writeTextToClipboard } from "../../hooks/useCopyToClipboard";
+import { rememberCopiedComposerAttachments } from "../../lib/copiedComposerAttachments";
 
 // Kept per route so a send in flight, and the multiple-model selections, survive
 // ChatView remounting while the user navigates.
@@ -132,7 +144,6 @@ export async function rewindToMessage(input: {
     const commandId = CommandId.make(randomUUID());
     const unrestored = await waitForRevertedMessage(
       input.routeThreadRef,
-      message.id,
       input.turnCount,
       commandId,
       async () => {
@@ -374,5 +385,68 @@ export function prepareTurnAttachments(input: {
         ...(attachment.source ? { source: attachment.source } : {}),
       };
     }),
+  );
+}
+
+/**
+ * Copies a message that could not be sent. Its attachments copy as context records, so pasting
+ * the message brings them back.
+ */
+export async function copyFailedMessage(input: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly prompt: string;
+  readonly records: ReadonlyArray<ComposerContextRecord>;
+  readonly attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>;
+}): Promise<void> {
+  const inlineContextIds = new Set<string>(collectInlineContextIds(input.prompt));
+  const records: ComposerContextRecord[] = [];
+  const screenshotContextIds = new Set<string>();
+  for (const candidate of input.records) {
+    const record = asKnownContextRecord(candidate);
+    if (record?.kind === "image" || record?.kind === "file") continue;
+    if (!inlineContextIds.has(candidate.contextId)) continue;
+    records.push(candidate);
+    if (record?.kind === "preview-annotation" && record.screenshotContextId) {
+      screenshotContextIds.add(record.screenshotContextId);
+    }
+  }
+  const files = new Map<string, File>();
+  const standaloneReferences: string[] = [];
+  for (const attachment of input.attachments) {
+    const record = copyableAttachmentContextRecord(attachment, readAttachmentUpload(attachment.id));
+    if (!record) continue;
+    records.push(record);
+    if (attachment.file) files.set(record.attachmentId, attachment.file);
+    if (!inlineContextIds.has(record.contextId) && !screenshotContextIds.has(record.contextId)) {
+      standaloneReferences.push(
+        formatInlineContextReference({
+          kind: record.kind,
+          contextId: record.contextId,
+          label: record.label,
+        }),
+      );
+    }
+  }
+  // Attachments sent beside the text get a chip, so the copy carries every one of them.
+  const text =
+    standaloneReferences.length === 0
+      ? input.prompt
+      : `${input.prompt}\n${standaloneReferences.join(" ")}`;
+  const fragment =
+    records.length === 0
+      ? null
+      : encodeComposerContextFragment({
+          version: 1,
+          source: { environmentId: input.environmentId, threadId: input.threadId },
+          records,
+        });
+  if (fragment) rememberCopiedComposerAttachments(input.environmentId, files);
+  // Text alone would paste chips with no attachment behind them.
+  await writeTextToClipboard(
+    text,
+    namedClipboardTarget("failed message"),
+    fragment ? { [COMPOSER_CONTEXT_CLIPBOARD_MIME]: fragment } : undefined,
+    { requireHtml: fragment !== null },
   );
 }

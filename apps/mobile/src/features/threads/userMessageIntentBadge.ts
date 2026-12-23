@@ -1,68 +1,61 @@
+import type { resolveUserMessageDelivery } from "@d4research/client-runtime/user-message";
 import type { OrchestrationV2UserMessageInputIntent } from "@d4research/contracts";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
 
 export interface UserMessageIntentBadgePresentation {
-  readonly label: string;
+  readonly label: string | null;
+  readonly problemLabel?: string;
   readonly accessibilityLabel: string;
-  readonly explanation: string;
-  readonly tone: "queued" | "steer";
 }
 
 export function resolveUserMessageIntentBadge(
   intent: OrchestrationV2UserMessageInputIntent | undefined,
-  unread = false,
+  delivery: ReturnType<typeof resolveUserMessageDelivery>,
   resolve: MessageResolver = mSource,
 ): UserMessageIntentBadgePresentation | null {
-  if (unread && (intent === "steer" || intent === "promoted_queued_to_steer")) {
-    return {
-      label: resolve(msg("Steer · waiting to be read")),
-      accessibilityLabel: resolve(
-        msg("Steer waiting for the agent to read it after the running command finishes"),
-      ),
-      explanation: resolve(
-        msg("The agent will read this message after the running command finishes."),
-      ),
-      tone: "steer",
-    };
+  if (delivery === null) {
+    return intent === "queued_turn"
+      ? {
+          label: resolve(msg("from queue")),
+          accessibilityLabel: resolve(msg("Queued while the agent was busy")),
+        }
+      : null;
   }
-  switch (intent) {
-    case "queued_turn":
+  const label = delivery.isSteer
+    ? intent === "promoted_queued_to_steer"
+      ? resolve(msg("queued → steer"))
+      : resolve(msg({ context: "badge, message sent into the running turn" })`Steer`)
+    : null;
+  switch (delivery.state) {
+    case "failed": {
+      const notSent = resolve(msg("Not sent"));
+      return { label, problemLabel: notSent, accessibilityLabel: notSent };
+    }
+    case "cancelled":
       return {
-        label: resolve(msg("from queue")),
-        accessibilityLabel: resolve(msg("Queued while the agent was busy")),
-        explanation: resolve(
-          msg(
-            "This badge records that the message was queued. It stays visible after the message leaves the queue.",
-          ),
-        ),
-        tone: "queued",
-      };
-    case "steer":
-      return {
-        label: resolve(msg({ context: "badge, message sent into the running turn" })`Steer`),
-        accessibilityLabel: resolve(msg("Steered the active turn")),
-        explanation: resolve(
-          msg("This message was intended to steer the agent while its turn was still running."),
-        ),
-        tone: "steer",
-      };
-    case "promoted_queued_to_steer":
-      return {
-        label: resolve(msg("queued → steer")),
+        label,
+        problemLabel: resolve(msg({ context: "steer status" })`Cancelled`),
         accessibilityLabel: resolve(
-          msg("Originally queued, then promoted to steer the active turn"),
+          msg("Stopped before the agent confirmed reading this. It may not have been delivered."),
         ),
-        explanation: resolve(
-          msg(
-            "This message was originally queued, then promoted to steer the agent while its turn was still running.",
-          ),
-        ),
-        tone: "steer",
       };
-    case "turn_start":
-    case undefined:
-      return null;
+    case "unread":
+      return {
+        label: resolve(msg("Steer · waiting to be read")),
+        accessibilityLabel: resolve(
+          msg("Steer waiting for the agent to read it after the running command finishes"),
+        ),
+      };
+    case "delivered":
+      return {
+        label,
+        accessibilityLabel: resolve(
+          intent === "promoted_queued_to_steer"
+            ? msg("Originally queued, then promoted to steer the active turn")
+            : msg("Steered the active turn"),
+        ),
+      };
   }
 }

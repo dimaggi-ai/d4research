@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 
 import { isValidHistoryTimestamp, type BrowserHistoryEntry } from "~/browserHistoryStore";
 import { RelativeTime } from "~/components/RelativeTime";
+import { textDirection } from "~/textDirection";
 
 import { BrowserMockup } from "./BrowserMockup";
 
@@ -29,7 +30,10 @@ export function PreviewRecentUrlCard({ entry, onOpen, onRemove }: Props) {
       >
         <BrowserMockup className="size-7 shrink-0" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium text-foreground">
+          <span
+            className="truncate text-sm font-medium text-foreground"
+            dir={entry.title ? textDirection(entry.title) : undefined}
+          >
             {entry.title ?? label}
           </span>
           <span className="truncate text-xs text-muted-foreground">

@@ -20,6 +20,8 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
+import { scopedThreadKey } from "@d4research/client-runtime/environment";
+import { subscribeMovedThreadDrafts } from "@d4research/client-runtime/state/peerLinks";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import {
   startIncomingShareInbox,
@@ -37,8 +39,18 @@ import {
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { I18nProvider } from "./i18n/I18nProvider";
-import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
-import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
+import {
+  moveComposerDraftContent,
+  subscribeComposerDraftModelReconciliation,
+  unsentComposerDraftKeysAtom,
+} from "./state/use-composer-drafts";
+import {
+  environmentThreadShells,
+  foregroundReturnsAtom,
+  installIdleThreadPages,
+  threadEnvironment,
+} from "./state/threads";
+import { environmentCatalog } from "./connection/catalog";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
 import {
   AppearancePreferencesProvider,
@@ -81,6 +93,7 @@ import {
 } from "./features/connection/devAutoConnect";
 import { workspaceDetailLinkAction } from "./features/layout/workspace/workspace-detail-selection";
 import { NativeLayoutMetricsProvider } from "./native/native-layout-metrics";
+import { markLaunchSettled } from "./lib/launchSettled";
 
 import "../global.css";
 
@@ -187,6 +200,10 @@ function SplashScreenCoordinator() {
     settleLaunchSplashHomeRows();
     void SplashScreen.hide();
     markLaunchSplashHidden();
+    if (Platform.OS === "android") {
+      // hide() lets Android draw. Give the first frame a chance to paint before starting speech.
+      requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
+    }
   }, [isReady, shellCachesRead, homeRowsPending, waitEnded]);
 
   return null;
@@ -206,8 +223,17 @@ export default function App() {
         shellStateAtom: environmentShell.stateAtom,
         pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
       }),
+      subscribeMovedThreadDrafts({
+        registry: appAtomRegistry,
+        draftKeysAtom: unsentComposerDraftKeysAtom,
+        threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+        threadRefsAtom: environmentThreadShells.threadRefsAtom,
+        catalogValueAtom: environmentCatalog.catalogValueAtom,
+        move: (from, to) => moveComposerDraftContent(scopedThreadKey(from), scopedThreadKey(to)),
+      }),
       startIncomingShareInbox(),
       installThreadOutboxDelivery(),
+      installIdleThreadPages(),
       installComposerAttachmentUploads(),
       installAppearanceRuntime(),
       installAgentThreadRowLayout(),

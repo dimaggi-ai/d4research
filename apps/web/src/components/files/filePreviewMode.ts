@@ -1,5 +1,5 @@
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
-import { resolveMarkdownFileLinkTarget } from "~/markdown-links";
+import { resolveMarkdownFileLink } from "@d4research/shared/markdownLinks";
 import type {
   AssetResource,
   ProjectFileLocation,
@@ -13,7 +13,7 @@ import type { MessageResolver } from "~/i18n/messages";
 export function resolveFilePreviewPath(path: string | null, cwd: string): string | null {
   if (path === null) return null;
   const target = /^(?:\.{1,2}[\\/]|~[\\/]|file:)/i.test(path)
-    ? (resolveMarkdownFileLinkTarget(path, cwd) ?? path)
+    ? (resolveMarkdownFileLink(path, cwd)?.targetPath ?? path)
     : path;
   if (target === "." || workspaceRelativeFilePath(target, cwd) === ".") return null;
   return !isAbsolutePath(path) && isAbsolutePath(target)

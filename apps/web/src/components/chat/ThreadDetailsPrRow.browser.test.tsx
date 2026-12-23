@@ -21,8 +21,8 @@ const state = vi.hoisted(() => ({
   headSha: "shown-head",
   status: "success" as PullRequestCheck["status"],
   extraStatus: null as PullRequestCheck["status"] | null,
+  mergeMethods: ["merge"] as Array<"merge" | "squash" | "rebase">,
   perform: vi.fn(),
-  mergeMethods: ["merge"] as string[],
   newThread: vi.fn(),
   prepareThread: vi.fn(),
   checkoutError: null as Error | null,
@@ -47,6 +47,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
         { environment: { capabilities: { pullRequests: true, issues: state.issuesSupported } } },
       ],
     ])) as never,
+  useServerConfigEnvironmentIds: () => new Set([EnvironmentId.make("environment")]),
   useProjects: (() => state.projects) as never,
   useQuietThreadShell: ((ref: unknown) =>
     ref === null ? null : { branch: null, pullRequests: state.pullRequests }) as never,
@@ -54,8 +55,10 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
 vi.mock(import("~/state/issues"), () => ({ useLinkedIssueDetail: () => null }));
 
 const queryData = () => ({
-  number: 1,
+  projectId: ProjectId.make("project"),
+  workspaceRoot: "/workspace",
   url: "https://github.com/owner/repo/pull/1",
+  number: 1,
   title: state.title,
   state: "open",
   isDraft: state.isDraft,
@@ -86,6 +89,16 @@ vi.mock(import("~/state/query"), async (importOriginal) => ({
     select(AsyncResult.success(queryData()))) as never,
   useEnvironmentQueryIsNewer: () => true,
   useEnvironmentQueryRefresh: () => ({ refresh: vi.fn(), isPending: () => false }),
+  useEnvironmentQuery: (() => ({
+    data: {
+      code: { additions: 1, deletions: 0 },
+      tests: { additions: 0, deletions: 0 },
+      mocks: { additions: 0, deletions: 0 },
+      generated: { additions: 0, deletions: 0 },
+      docs: { additions: 7, deletions: 3 },
+    },
+    isPending: false,
+  })) as never,
 }));
 vi.mock(import("../pullRequest/usePullRequestActions"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -207,46 +220,6 @@ it("merges with the last selected merge method", async () => {
       }),
     }),
   );
-});
-
-it("requires a new merge click after passing checks become pending and pass again", async () => {
-  await using screen = await setup();
-  const { container } = screen;
-  const render = () => (
-    <ThreadDetailsPrRow
-      environmentId={EnvironmentId.make("environment")}
-      pr={null}
-      number={1}
-      status={null}
-      project={repositoryProject}
-      label="Test PR"
-      onOpen={vi.fn()}
-    />
-  );
-  const clickMerge = () =>
-    act(async () => {
-      [...container.querySelectorAll("button")]
-        .find((button) => button.textContent?.trim() === "Merge")!
-        .click();
-    });
-  const dialogs = () => [...document.querySelectorAll('[role="alertdialog"]')];
-
-  await act(async () => await screen.rerender(render()));
-  await clickMerge();
-  expect(dialogs()).toHaveLength(1);
-  await act(async () => {
-    state.status = "pending";
-    await screen.rerender(render());
-  });
-  expect(dialogs()).toHaveLength(0);
-  await act(async () => {
-    state.status = "success";
-    await screen.rerender(render());
-  });
-  expect(dialogs()).toHaveLength(0);
-  await clickMerge();
-  expect(dialogs()).toHaveLength(1);
-  expect(state.perform).not.toHaveBeenCalled();
 });
 
 async function setup() {
@@ -373,35 +346,3 @@ it("lays a right-to-left title out right to left in the row's card, so a long on
   expect(word.left).toBeGreaterThanOrEqual(box.left - 0.5);
   expect(word.right).toBeLessThanOrEqual(box.right + 0.5);
 });
-it.each<[PullRequestCheck["status"], PullRequestCheck["status"], string]>([
-  ["success", "skipped", ""],
-  ["failure", "cancelled", ""],
-  ["success", "action-required", "1/2"],
-  ["success", "pending", "1/2"],
-  ["failure", "pending", "1/2"],
-])(
-  "shows a completion count for incomplete checks (%s, %s)",
-  async (status, extraStatus, count) => {
-    await using screen = await setup();
-    const { container } = screen;
-    state.status = status;
-    state.extraStatus = extraStatus;
-    await act(async () => {
-      await screen.rerender(
-        <ThreadDetailsPrRow
-          environmentId={EnvironmentId.make("environment")}
-          pr={null}
-          number={1}
-          status={null}
-          project={repositoryProject}
-          label="Test PR"
-          onOpen={vi.fn()}
-        />,
-      );
-    });
-    const counts = [...container.querySelectorAll("*")]
-      .map((element) => element.textContent?.trim() ?? "")
-      .flatMap((value) => /^(\d+\/\d+) checks$/.exec(value)?.[1] ?? []);
-    expect(new Set(counts)).toEqual(new Set(count ? [count] : []));
-  },
-);

@@ -244,11 +244,12 @@ export function agentIdentity(state: StoredState): D4AgentIdentity {
   const threadId =
     state.identityReady && state.threadId !== null ? state.threadId : state.chatThreadIds?.at(-1);
   if (!threadId || state.projectId === null) return null;
+  // Only what asks for the user marks Nia unread; task reports and archiving stay in History.
   const latestNoticeAt = state.transcript?.findLast(
     (entry) =>
       entry.role === "system" &&
       entry.context === state.brainContext &&
-      /^(?:action-created|report|archived|inbox):/.test(entry.id),
+      /^(?:action-created|inbox):/.test(entry.id),
   )?.createdAt;
   return { threadId, projectId: state.projectId, ...(latestNoticeAt ? { latestNoticeAt } : {}) };
 }

@@ -711,13 +711,10 @@ describe("deriveMessagesTimelineRows", () => {
     ]);
     const laterRows = rowsFor("running", true);
     const dividers = laterRows.filter((row) => row.kind === "context-compaction");
-    expect(dividers).toHaveLength(2);
-    expect(dividers[0]).toMatchObject({
-      title: "Context compacted after 1h 5m idle",
-      active: false,
-    });
-    expect(dividers[1]).toMatchObject({ active: true });
-    expect(dividers[1]).not.toHaveProperty("title");
+    // Adjacent compactions of one run share a row, which shows the latest one.
+    expect(dividers).toHaveLength(1);
+    expect(dividers[0]).toMatchObject({ active: true });
+    expect(dividers[0]).not.toHaveProperty("title");
     expect(laterRows.some((row) => row.kind === "working" && row.compacting !== undefined)).toBe(
       false,
     );

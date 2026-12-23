@@ -5,7 +5,10 @@ import {
 } from "@d4research/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
-import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@d4research/shared/composerContextReferences";
+import {
+  ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+  environmentContextRecord,
+} from "@d4research/shared/composerContextReferences";
 import { buildPlanImplementationPrompt } from "../../proposedPlan";
 import {
   buildComposerPromptHistoryEntries,
@@ -13,7 +16,6 @@ import {
   stepComposerPromptHistory,
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
-import { environmentContextRecord } from "../../lib/composerContextRecords";
 
 const entries = buildComposerPromptHistoryEntries([
   { id: "m1", role: "user", text: "first" },
@@ -134,6 +136,14 @@ describe("recallableComposerPrompt", () => {
     expect(
       recallableComposerPrompt(`Explain @shell:4 now\n\n${terminal(4)}\n\n${terminal(7)}`),
     ).toBe("Explain now");
+    for (const [sent, expected] of [
+      ["version @shell:4.5", "version @shell:4.5"],
+      ["请看@shell:4", "请看@shell:4"],
+      ["see @shell:4px and @shell:4", "see @shell:4px and"],
+      ["Check @shell:4.", "Check."],
+    ]) {
+      expect(recallableComposerPrompt(`${sent}\n\n${terminal(4)}`)).toBe(expected);
+    }
     const inline = "Write <preview_annotation>\na\n</preview_annotation> or <preview_annotation>";
     expect(recallableComposerPrompt(`${inline}\nb\n</preview_annotation>`)).toBe(
       `${inline}\nb\n</preview_annotation>`,

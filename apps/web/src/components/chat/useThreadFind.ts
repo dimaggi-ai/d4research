@@ -5,10 +5,12 @@ import type {
   ScopedThreadRef,
 } from "@d4research/contracts";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
+import { noneSelectedLabel } from "@d4research/client-runtime/work-log/user-input";
+import { useMessages } from "gt-react";
+import { useEffect, useRef, useState, useContext, useLayoutEffect, type RefObject } from "react";
 import type { EnvironmentThread } from "@d4research/client-runtime/state/shell";
 import { RegistryContext } from "@effect/atom-react";
 import type { Atom } from "effect/reactivity";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useRenderedAppearance } from "~/hooks/useTheme";
@@ -401,6 +403,7 @@ function useServerResults(
   progressive: boolean,
   theme: ThemeAppearance,
 ) {
+  const answerLabel = noneSelectedLabel(useMessages());
   const skillLabels = serverSkills
     ? null
     : skills.map(({ name, displayName }) => ({ name, displayName }));
@@ -421,6 +424,7 @@ function useServerResults(
             skills: skillLabels ?? EMPTY_SKILLS,
             serverSkills,
             providerInstanceId,
+            noneSelectedLabel: answerLabel,
           }),
         }
       : null;
@@ -444,6 +448,7 @@ function useServerResults(
         normalizedQuery,
         serverSkills ? providerInstanceId : skillLabels,
         theme,
+        answerLabel,
       ])
     : null;
   const [previous, setPrevious] = useState({

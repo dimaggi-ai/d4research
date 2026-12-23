@@ -5,6 +5,14 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
+// @ts-expect-error -- A plain script without type declarations.
+import * as BrandCopy from "../release-ops/brand-copy.mjs";
+// @ts-expect-error -- A plain script without type declarations.
+import * as MergeResolve from "../release-ops/merge-resolve.mjs";
+
+const { brandSource, rekey } = BrandCopy;
+const { lostLines, mergeImports, mergeManifests, nearestVersion } = MergeResolve;
+
 const releaseOps = NodePath.resolve(import.meta.dirname, "../release-ops");
 
 const sidebar = {
@@ -172,5 +180,64 @@ describe("merge-upstream morph map", () => {
 
     expect(status).toBe(1);
     expect(output).toContain(problem);
+  });
+});
+
+describe("merge-resolve", () => {
+  it("merges manifests by key and reports the values both sides changed", () => {
+    const disputed: Array<string> = [];
+    const merged = mergeManifests(
+      { version: "1", dependencies: { a: "1", b: "1", c: "1" } },
+      { version: "0.2", dependencies: { a: "2", b: "1" } },
+      { version: "2", dependencies: { a: "1", b: "3", c: "1", d: "1" } },
+      disputed,
+    );
+    expect(merged).toEqual({ version: "0.2", dependencies: { a: "2", b: "3", d: "1" } });
+    expect(disputed).toEqual(['version: ours "0.2", upstream "2"']);
+  });
+
+  it("combines imports from both sides and leaves other code to a person", () => {
+    expect(
+      mergeImports(
+        'import { a, ours } from "x";\n',
+        'import { a, gone } from "x";\n',
+        'import { a, gone, theirs } from "x";\n',
+      ),
+    ).toBe('import { a, theirs, ours } from "x";\n');
+    expect(mergeImports("run();\n", "", 'import { a } from "x";\n')).toBeNull();
+  });
+
+  it("finds the upstream version our copy came from and what a merge would drop", () => {
+    expect(nearestVersion("one\ntwo\nfork\n", ["one\n", "one\ntwo\n", "one\ntwo\n"])).toEqual({
+      index: 1,
+      distance: 1,
+    });
+    expect(
+      lostLines({
+        base: "const shared = 1;\n",
+        ours: "const shared = 1;\nconst fork = 1;\n",
+        theirs: "const shared = 1;\nconst upstream = 1;\n",
+        merged: "const shared = 1;\nconst fork = 1;\n",
+      }),
+    ).toEqual(["const upstream = 1;"]);
+  });
+});
+
+describe("brand-copy", () => {
+  it("renames visible copy and keeps comments and legacy folder names", () => {
+    const kept = '// T3 Code comment\nconst V1_PROFILE_NAMES = ["T3 Code"];';
+    expect(brandSource(`${kept}\nconst title = "Open T3 Code";`)).toBe(
+      `${kept}\nconst title = "Open d4research";`,
+    );
+  });
+
+  it("moves translations to the new key of a renamed message", () => {
+    expect(
+      rekey(
+        { old: "Open T3 Code", same: "Close" },
+        { new: "Open d4research", same: "Close" },
+        { old: "Ouvrir T3 Code", same: "Fermer" },
+      ),
+    ).toEqual({ new: "Ouvrir d4research", same: "Fermer" });
   });
 });

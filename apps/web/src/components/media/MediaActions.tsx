@@ -1,4 +1,3 @@
-import { GENERIC_MIME_TYPES, imageMimeTypeFromBytes } from "@d4research/shared/image";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import {
@@ -10,6 +9,7 @@ import {
   type MediaReference,
 } from "@d4research/client-runtime/media-reference";
 import { resolveAssetUrl } from "@d4research/client-runtime/state/assets";
+import { previewFileMimeType } from "@d4research/client-runtime/state/attachments";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import {
   AuthFilesystemReadScope,
@@ -127,12 +127,12 @@ export function useMediaActions(source: MediaActionSource) {
   };
   const readAttachmentFile = async () => {
     const blob = await readMediaBlob(await actionUrl());
-    const reportedType = blob.type.split(";", 1)[0]?.trim() ?? "";
-    const sniffedType =
-      source.kind === "image" && (!reportedType || GENERIC_MIME_TYPES.has(reportedType))
-        ? imageMimeTypeFromBytes(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))
-        : null;
-    return new File([blob], mediaFileName(source), { type: sniffedType ?? reportedType });
+    const type = previewFileMimeType({
+      kind: source.kind,
+      reportedType: blob.type,
+      head: new Uint8Array(await blob.slice(0, 12).arrayBuffer()),
+    });
+    return new File([blob], mediaFileName(source), { type });
   };
   return { save, copyImage, readAttachmentFile, canReadMedia, assertCanReadMedia };
 }

@@ -50,6 +50,7 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
       });
       const parent = Thread.ref("portable-parent");
       const child = Thread.ref("portable-child");
+      const side = Thread.ref("portable-side");
       return portableStory(
         Story.runningTurn(parent, "base context"),
         Story.emit(Provider.assistantMessage(parent, "PARENT_DISCOVERY_42")),
@@ -58,13 +59,53 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
         Story.when(Thread.fork(parent, child, { title: "Portable fork" })),
         Story.when(Thread.send(child, "build on discovery")),
 
-        // No Provider.forkThread call; startTurn carries the source thread's history inline.
-        Story.turnStarts(child, /PARENT_DISCOVERY_42[\s\S]*build on discovery/),
+        // No Provider.forkThread call; startTurn carries the source thread's history inline and
+        // points omitted items at the fork, which still shows them once the source is deleted.
+        Story.turnStarts(
+          child,
+          /t3_thread_read\(\{threadId:"thread:portable-child"[\s\S]*PARENT_DISCOVERY_42[\s\S]*build on discovery/,
+        ),
         Story.emit(Provider.turnCompleted(child)),
         Story.runs(child, ["completed"]),
+
+        // A side chat does not show its parent's items, so they are read through the parent.
+        Story.when(Thread.fork(parent, side, { sideChat: true })),
+        Story.when(Thread.send(side, "side question")),
+        Story.turnStarts(
+          side,
+          /t3_thread_read\(\{threadId:"thread:portable-parent"[\s\S]*PARENT_DISCOVERY_42[\s\S]*side question/,
+        ),
       );
     },
   );
+
+  it.effect("a side chat in a new fork lists every short command that fits its digest", () => {
+    const parent = Thread.ref("side-digest-parent");
+    const child = Thread.ref("side-digest-child");
+    const side = Thread.ref("side-digest-side");
+    return story(
+      Story.runningTurn(parent, "run every step"),
+      ...Array.from({ length: 257 }, (_, index) =>
+        Story.emit(
+          Provider.commandItem(parent, {
+            id: `side-digest-${index}`,
+            command: `step ${index}`,
+            status: "completed",
+          }),
+        ),
+      ),
+      Story.emit(Provider.turnCompleted(parent)),
+      Story.when(Thread.fork(parent, child, { title: "Fork" })),
+      Story.when(Thread.send(child, "keep going")),
+      Story.call(Provider.forkThread, { threadId: child }),
+      Story.succeed(Provider.forkThread),
+      Story.turnStarts(child, "keep going"),
+      // The fork has no finished run yet, so the side chat reads what the fork inherited.
+      Story.when(Thread.fork(child, side, { sideChat: true })),
+      Story.when(Thread.send(side, "side question")),
+      Story.turnStarts(side, /- Command: step 0\n[\s\S]*step 256\n[\s\S]*side question/),
+    );
+  });
 
   it.effect("leaves PR watching on the parent when a thread is forked", () => {
     const parent = Thread.ref("fork-pr-parent");
@@ -87,6 +128,95 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
       }),
     );
   });
+
+  it.effect(
+    "closes only unused side chats, cascades parent deletion, and refuses forks of deleted parents",
+    () => {
+      const parent = Thread.ref("side-chat-parent");
+      const unused = Thread.ref("side-chat-unused");
+      const used = Thread.ref("side-chat-used");
+      const orphan = Thread.ref("side-chat-orphan");
+      const fork = Thread.ref("side-chat-fork");
+      return story(
+        Story.runningTurn(parent, "parent work"),
+        Story.emit(Provider.turnCompleted(parent)),
+
+        Story.when(Thread.fork(parent, unused, { sideChat: true })),
+        Story.when(Thread.fork(parent, used, { sideChat: true })),
+        Story.when(Thread.send(used, "quick side question")),
+        Story.call(Provider.forkThread, { threadId: used }),
+        Story.succeed(Provider.forkThread),
+        Story.turnStarts(used, /quick side question/),
+        Story.emit(Provider.assistantMessage(used, "Side answer")),
+        Story.emit(Provider.turnCompleted(used)),
+        Story.when(Thread.fork(used, fork)),
+        Story.projection(fork, (p) => {
+          assert.deepInclude(p.thread.forkedFrom, { type: "run", threadId: used });
+          assert.isTrue(p.visibleTurnItems.some((item) => item.sourceThreadId === used));
+        }),
+
+        // onlyIfUnused deletes the unused side chat and keeps the used one.
+        Story.when(Thread.delete(unused, { onlyIfUnused: true })),
+        Story.when(Thread.delete(used, { onlyIfUnused: true })),
+        Story.projection(unused, (p) => assert.isNotNull(p.thread.deletedAt)),
+        Story.projection(used, (p) => assert.isNull(p.thread.deletedAt)),
+
+        // Deleting the parent cascades deletion to its side chats and refuses new forks.
+        Story.when(Thread.delete(parent)),
+        // The parent detaches last, which stops the session instead of unloading its thread.
+        Story.call(Provider.unloadThread, { threadId: used }),
+        Story.succeed(Provider.unloadThread),
+        Story.projection(used, (p) => assert.isNotNull(p.thread.deletedAt)),
+        Story.projection(fork, (p) => assert.isNull(p.thread.deletedAt)),
+        Story.when(Thread.fork(parent, orphan, { sideChat: true })),
+        Story.rejected("OrchestratorDispatchError", /was deleted/),
+      );
+    },
+  );
+
+  it.effect(
+    "archives and stops side chats when the parent archives, and restores only those on unarchive",
+    () => {
+      const parent = Thread.ref("archive-parent");
+      const side = Thread.ref("archive-side");
+      const archivedEarlier = Thread.ref("archive-earlier");
+      return story(
+        Story.runningTurn(parent, "parent work"),
+        Story.emit(Provider.turnCompleted(parent)),
+
+        Story.when(Thread.fork(parent, side, { sideChat: true })),
+        Story.when(Thread.fork(parent, archivedEarlier, { sideChat: true })),
+        Story.when(Thread.archive(archivedEarlier)),
+        Story.advance("1 second"),
+
+        Story.when(Thread.send(side, "long side run")),
+        Story.call(Provider.forkThread, { threadId: side }),
+        Story.succeed(Provider.forkThread),
+        Story.turnStarts(side, /long side run/),
+        Story.when(Thread.queue(side, "queued side follow-up")),
+
+        // Archiving parent interrupts, cancels queued work, detaches sessions, and archives its active side chat.
+        Story.when(Thread.archive(parent)),
+        Story.call(Provider.interruptTurn, { threadId: side }),
+        Story.succeed(Provider.interruptTurn),
+        Story.call(Provider.unloadThread, { threadId: parent }),
+        Story.succeed(Provider.unloadThread),
+        // The side chat detaches last, so its session stops and interrupts the unfinished turn.
+        Story.call(Provider.interruptTurn, { threadId: side }),
+        Story.succeed(Provider.interruptTurn),
+        Story.projection(side, (p) => {
+          assert.isNotNull(p.thread.archivedAt);
+          assert.equal(p.runs[1]?.status, "cancelled");
+          assert.isEmpty(p.providerSessions);
+        }),
+
+        // Unarchiving parent restores the cascaded side chat without reopening one archived earlier.
+        Story.when(Thread.unarchive(parent)),
+        Story.projection(side, (p) => assert.isNull(p.thread.archivedAt)),
+        Story.projection(archivedEarlier, (p) => assert.isNotNull(p.thread.archivedAt)),
+      );
+    },
+  );
 
   it.effect(
     "merges a fork's delta back into the parent's next turn and refuses conflicting pending merges",

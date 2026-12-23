@@ -16,10 +16,11 @@
 #   bash release-ops/merge-upstream.sh preview                 # dry-run merge, count conflicts + leaks, list affected fork changes
 #   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch, then run resolve
 #   bash release-ops/merge-upstream.sh resolve                 # settle conflicts that have one right answer, list the rest
+#   bash release-ops/merge-upstream.sh audit                   # list upstream lines the resolved tree leaves out
 #   bash release-ops/merge-upstream.sh rename [path...]        # apply rename map to working tree (idempotent)
 #   bash release-ops/merge-upstream.sh check                   # check identifiers and the morph map, replay the client baseline
 #
-# Typical flow:  prepare -> preview -> merge -> resolve -> rename -> check -> test.
+# Typical flow:  prepare -> preview -> merge -> resolve -> audit -> rename -> check -> test.
 # Conflict-resolution rules live in docs/operations/upstream-merge.md.
 set -euo pipefail
 
@@ -115,6 +116,7 @@ list_text_files() { # args: [pathspec...]
     ':(exclude).plans' ':(exclude)apps/server/scripts/acp-mock-agent.ts' \
     ':(exclude)release-ops/merge-upstream.sh' \
     ':(exclude)docs/operations/upstream-merge.md' \
+    ':(exclude)scripts/upstream-morph-map.test.ts' \
     2>/dev/null || true
 }
 
@@ -332,6 +334,7 @@ cmd_rename() {
   mapfile -t files < <(list_text_files "$@")
   [ "${#files[@]}" -gt 0 ] || { echo "no matching text files"; return 0; }
   apply_rename_map "${files[@]}"
+  [ "$#" -gt 0 ] || node release-ops/brand-copy.mjs
   git diff --stat | tail -3
   echo "rename pass done (idempotent — empty diffstat above means nothing needed renaming)"
 }
@@ -341,7 +344,9 @@ case "${1:-}" in
   preview) cmd_preview ;;
   merge)   cmd_merge ;;
   resolve) cmd_resolve ;;
+  audit)   node release-ops/merge-resolve.mjs audit ;;
   rename)  shift; cmd_rename "$@" ;;
+  rename-copies) shift; apply_rename_map "$@" ;; # used by merge-resolve.mjs on temporary files
   check)   cmd_check ;;
-  *) sed -n '2,24p' "$0"; exit 2 ;;
+  *) sed -n '2,25p' "$0"; exit 2 ;;
 esac

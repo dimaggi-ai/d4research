@@ -14,6 +14,7 @@ import {
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NetService from "@d4research/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -141,7 +142,7 @@ function decodeBootstrap(raw: string) {
 
 interface MakeInstanceInput {
   readonly spawnerLayer: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner>;
-  readonly layerHttpClient?: Layer.Layer<HttpClient.HttpClient>;
+  readonly httpClientLayer?: Layer.Layer<HttpClient.HttpClient>;
   readonly backendOutputLog?: Partial<DesktopObservability.DesktopBackendOutputLogShape>;
   readonly onReady?: Effect.Effect<void>;
   readonly onShutdown?: Effect.Effect<void>;
@@ -181,7 +182,7 @@ function makeTestInstance(input: MakeInstanceInput) {
       exists: () => Effect.succeed(true),
     }),
     input.spawnerLayer,
-    input.layerHttpClient ?? layerHealthyHttpClient,
+    input.httpClientLayer ?? layerHealthyHttpClient,
     Layer.mock(NetService.NetService, {}),
     Layer.succeed(DesktopObservability.DesktopBackendOutputLogFactory, {
       forInstance: () => Effect.succeed(stubLog),
@@ -242,7 +243,7 @@ describe("DesktopBackendManager", () => {
             ),
           ),
         ),
-        layerHttpClient: Layer.succeed(
+        httpClientLayer: Layer.succeed(
           HttpClient.HttpClient,
           HttpClient.make((request) =>
             Deferred.succeed(probe, undefined).pipe(
@@ -286,7 +287,7 @@ describe("DesktopBackendManager", () => {
             ),
           ),
         ),
-        layerHttpClient: layerHttpClient((request) =>
+        httpClientLayer: layerHttpClient((request) =>
           Ref.update(probedUrls, (urls) => [...urls, request.url]).pipe(
             Effect.andThen(Ref.get(answersAsLaunch)),
             Effect.map((asLaunch) =>
@@ -583,7 +584,7 @@ describe("DesktopBackendManager", () => {
           ),
         ),
         // An HTTP answer on the port is not the backend's own ready signal.
-        layerHttpClient: layerHealthyHttpClient,
+        httpClientLayer: layerHealthyHttpClient,
       });
 
       yield* instance.start;
@@ -741,7 +742,7 @@ describe("DesktopBackendManager", () => {
 
       const instance = yield* makeTestInstance({
         spawnerLayer: layerSpawner,
-        layerHttpClient: layerHttpClient(() => Effect.never),
+        httpClientLayer: layerHttpClient(() => Effect.never),
       });
 
       yield* instance.start;
@@ -781,7 +782,7 @@ describe("DesktopBackendManager", () => {
             }),
           ),
         ),
-        layerHttpClient: layerHttpClient(() => Effect.never),
+        httpClientLayer: layerHttpClient(() => Effect.never),
         onStateDirOwned: Deferred.succeed(refused, undefined).pipe(Effect.asVoid),
       });
       yield* instance.start;
@@ -835,7 +836,7 @@ describe("DesktopBackendManager", () => {
               ),
             ),
           ),
-          layerHttpClient: layerHttpClient(() => Effect.never),
+          httpClientLayer: layerHttpClient(() => Effect.never),
           backendOutputLog: {
             persistFailure: () => {
               exitCount += 1;
@@ -893,7 +894,7 @@ describe("DesktopBackendManager", () => {
               ),
             ),
           ),
-          layerHttpClient: layerHttpClient((request) =>
+          httpClientLayer: layerHttpClient((request) =>
             Ref.get(status).pipe(Effect.map((code) => responseForRequest(request, code))),
           ),
           backendOutputLog: {
@@ -984,6 +985,74 @@ describe("DesktopBackendManager", () => {
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  it.effect("a slow WSL startup is probed a bounded number of times before it is ready", () =>
+    Effect.gen(function* () {
+      const status = yield* Ref.make(503);
+      const probes = yield* Ref.make(0);
+      const ready = yield* Deferred.make<void>();
+      const instance = yield* makeTestInstance({
+        config: { ...pollingConfig, httpBaseUrl: new URL("http://172.27.0.99:3774") },
+        onReady: Deferred.succeed(ready, undefined).pipe(Effect.asVoid),
+        spawnerLayer: Layer.succeed(
+          ChildProcessSpawner.ChildProcessSpawner,
+          ChildProcessSpawner.make(() => Effect.succeed(makeProcess({ exitCode: Effect.never }))),
+        ),
+        httpClientLayer: layerHttpClient((request) =>
+          Ref.update(probes, (count) => count + 1).pipe(
+            Effect.andThen(Ref.get(status)),
+            Effect.map((code) => responseForRequest(request, code)),
+          ),
+        ),
+      });
+      yield* instance.start;
+      yield* TestClock.adjust(Duration.seconds(77));
+      const probesWhileStarting = yield* Ref.get(probes);
+      yield* Ref.set(status, 200);
+      yield* TestClock.adjust(Duration.seconds(5));
+      yield* Deferred.await(ready);
+
+      assert.isAtMost(probesWhileStarting, 200);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("a WSL backend that turns ready just before the deadline is not reported failed", () =>
+    Effect.gen(function* () {
+      // The second case fails when the pollers stop taking turns at the same moment.
+      for (const [readyAt, rejectAfter] of [
+        [179_600, 1],
+        [179_825, 50],
+      ] as const) {
+        const startedAt = yield* Clock.currentTimeMillis;
+        const ready = yield* Deferred.make<void>();
+        const reports = yield* Queue.unbounded<DesktopBackendManager.BackendStartupFailure>();
+        const instance = yield* makeTestInstance({
+          config: { ...pollingConfig, httpBaseUrl: new URL("http://172.27.0.99:3774") },
+          onReady: Deferred.succeed(ready, undefined).pipe(Effect.asVoid),
+          onStartupFailure: (failure) => Queue.offer(reports, failure).pipe(Effect.asVoid),
+          spawnerLayer: Layer.succeed(
+            ChildProcessSpawner.ChildProcessSpawner,
+            ChildProcessSpawner.make(() => Effect.succeed(makeProcess({ exitCode: Effect.never }))),
+          ),
+          httpClientLayer: layerHttpClient((request) =>
+            Clock.currentTimeMillis.pipe(
+              Effect.flatMap((now) =>
+                now - startedAt < readyAt
+                  ? Effect.as(Effect.sleep(Duration.millis(rejectAfter)), 503)
+                  : Effect.as(Effect.sleep(Duration.millis(850)), 200),
+              ),
+              Effect.map((code) => responseForRequest(request, code)),
+            ),
+          ),
+        });
+        yield* instance.start;
+        yield* TestClock.adjust(Duration.millis(180_750));
+
+        assert.isTrue(yield* Deferred.isDone(ready));
+        assert.isTrue(Option.isNone(yield* Queue.poll(reports)));
+      }
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   it.effect("the quit stop keeps waiting for a backend that outlasts its deadline", () =>
     Effect.gen(function* () {
       const spawned = yield* Deferred.make<void>();
@@ -1012,7 +1081,7 @@ describe("DesktopBackendManager", () => {
             }),
           ),
         ),
-        layerHttpClient: layerHttpClient(() => Effect.never),
+        httpClientLayer: layerHttpClient(() => Effect.never),
       });
       yield* instance.start;
       yield* Deferred.await(spawned);

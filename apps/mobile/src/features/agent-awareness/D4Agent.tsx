@@ -169,11 +169,6 @@ export function D4AgentEntry({
   const notice = shell ? (identity.data?.latestNoticeAt ?? null) : null;
   const unread =
     (notice !== null && Date.parse(notice) > visited) ||
-    rows.some(
-      (row) =>
-        isNiaSystemRow(row) &&
-        DateTime.toEpochMillis(row.item.completedAt ?? row.item.updatedAt) > visited,
-    ) ||
     niaConversationItems(rows).some(
       ({ item }) =>
         item.type === "assistant_message" &&

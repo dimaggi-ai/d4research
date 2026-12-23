@@ -59,6 +59,7 @@ import * as EnvironmentTheme from "../../../environmentTheme.ts";
 import * as GitManager from "../../../git/GitManager.ts";
 import * as IssueService from "../../../issue/IssueService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
 import { HandoffImport } from "../../../peer/handoff/HandoffImport.ts";
@@ -76,7 +77,8 @@ const layerStubServices = Layer.mergeAll(
   Layer.mock(EnvironmentTheme.EnvironmentThemeService)({}),
   Layer.mock(GitManager.GitManager)({}),
   Layer.mock(IssueService.IssueService)({}),
-  Layer.mock(PullRequestService.PullRequestService)({}),
+  Layer.mock(PullRequestService.PullRequestService)({ pollsChecks: () => false }),
+  Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
   Layer.mock(TaskFolders.TaskFolders)({}),
   Layer.mock(ThreadIssueService.ThreadIssueService)({}),
   Layer.mock(AssetSigner.AssetSigner)({}),

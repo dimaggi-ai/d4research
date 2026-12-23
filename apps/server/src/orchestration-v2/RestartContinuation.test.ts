@@ -422,9 +422,9 @@ it.effect.each(["running", "waiting"])(
         {
           runId,
           restartCancelledBackgroundWork: [
-            { kind: "subagent", label: "Sleeper (id agent-1)", id: "item:native" },
+            { kind: "subagent", label: "Sleeper (id agent-1)", id: "item:native", runId },
             ...(status === "waiting"
-              ? [{ kind: "shell" as const, label: "ls", id: "item:shell" }]
+              ? [{ kind: "shell" as const, label: "ls", id: "item:shell", runId }]
               : []),
           ],
         },
@@ -529,6 +529,7 @@ const backgroundSubagent = {
     kind: "subagent" as const,
     label: "Background reviewer",
     id: "turn-item:background-subagent",
+    runId,
   },
 };
 const devServer = {
@@ -542,7 +543,7 @@ const devServer = {
     input: "vp run dev",
     status: "running",
   },
-  work: { kind: "shell" as const, label: "vp run dev", id: "turn-item:dev-server" },
+  work: { kind: "shell" as const, label: "vp run dev", id: "turn-item:dev-server", runId },
 };
 
 const unacceptedFollowUp = {

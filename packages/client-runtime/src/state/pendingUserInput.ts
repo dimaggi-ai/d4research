@@ -41,7 +41,7 @@ function resolvePendingUserInputOptionValue(
 }
 
 /** The draft's selections that name an offered option, deduplicated, in selection order. */
-function normalizeSelectedOptionValues(
+export function normalizeSelectedOptionValues(
   question: PendingUserInputQuestion,
   value: ReadonlyArray<string> | undefined,
 ): ReadonlyArray<string> {

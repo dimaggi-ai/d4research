@@ -80,11 +80,28 @@ with any upstream edit on a neighboring line. For 1,909 upstream commits on
 If `preview` lists identifier leaks outside the removed clusters, the rename map
 has drifted. Fix the map in `release-ops/merge-upstream.sh` before merging.
 
-`merge` runs `resolve` when Git stops on conflicts. It removes files that belong
-to integrations the fork deleted, merges translation catalogs key by key, keeps
-our lockfile and lists what is left. Git's `rerere` then replays resolutions you
-already made, for example after `git merge --abort`. Check replayed files before
-staging them.
+`merge` runs `resolve` when Git stops on conflicts. `resolve` settles the
+conflicts that have one right answer and lists the rest:
+
+- Files that belong to removed integrations are deleted, but only when `HEAD`
+  does not have them. The list is `REMOVED` in `release-ops/merge-resolve.mjs`.
+- Translation catalogs and package manifests are merged key by key. When both
+  sides changed a value, ours stays.
+- Our lockfile stays.
+- Import lists are combined, and a hunk where one side only reformatted the code
+  takes the other side.
+- A file that the fork copied from a later upstream commit is merged against the
+  closest upstream version, not against the common ancestor.
+
+Git's `rerere` then replays resolutions you already made, for example after
+`git merge --abort`. Check replayed files before staging them.
+
+Before committing, run `bash release-ops/merge-upstream.sh audit`. For each file
+both sides changed, it lists the upstream lines that the merged file lacks. Check
+that each one was left out on purpose.
+
+`rename` also runs `release-ops/brand-copy.mjs`, which changes "T3 Code" to
+"d4research" in the visible copy and moves each translation to its new key.
 
 Upstream lands several hundred commits a day. Merge often, because conflicts
 grow with the gap.
@@ -95,16 +112,11 @@ grow with the gap.
   (0.2.0+) is deliberately isolated from upstream's versioning.
 - **`pnpm-lock.yaml`**: take ours (`git checkout --ours pnpm-lock.yaml`), then
   `vp i` after the merge to fold in upstream's dependency changes.
-- **Deleted-by-us clusters**: `git rm` anything upstream modified or added
-  under the removed integrations: `infra/relay/`, `apps/server/src/{relay,
-  telemetry}/`, `apps/server/src/cloud/` except the service-launcher files the
-  fork keeps (`bootService`, `pinnedRuntime`, `selfUpdate`, `serviceLauncherClient`,
-  `servicePreflight`, `serviceProtocol`), `apps/web/src/cloud/`,
-  `apps/web/src/components/{clerk,cloud}/`, `apps/mobile/src/features/{cloud,observability}/`,
-  `apps/mobile-nitro/`, `apps/docs/`, hosted read-aloud (`apps/server/src/speech/
-  {CloudSpeech,OpenRouterSignIn}.ts` and the web and mobile key and sign-in
-  settings), and the Clerk, vercel and web-preview workflow files. Reconsider one
-  only if upstream's change reveals functionality we actually depend on.
+- **Removed integrations**: relay, T3 Connect and Clerk, cloud speech, telemetry
+  export, the Nitro client and the docs site stay removed. `REMOVED` in
+  `release-ops/merge-resolve.mjs` holds the paths, so add new ones there.
+  Reconsider one only if upstream's change reveals functionality we actually
+  depend on.
 - **Migrations**: keep the fork's migration IDs and append upstream's new
   migrations after the fork's highest ID, in upstream order. Never renumber a
   migration that has already shipped in a fork release.

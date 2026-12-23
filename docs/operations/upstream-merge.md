@@ -144,8 +144,7 @@ gate already know these; keep it that way when editing either:
   namespace, the `t3code/pr-NNN` branch prefix.
 - `com.t3tools.{composereditor,nativecontrols,reviewdiff,terminal}` gradle
   groups (only the full `com.t3tools.t3code` app id was renamed).
-- Branch-name fixtures `"t3/newer"` etc. in
-  `apps/web/src/components/BranchToolbar.logic.test.ts`.
+- Branch names such as `"t3/newer"` in test files.
 - `pingdotgg/t3code` in test fixtures (GitManager, pull-request and
   source-control suites, thread-transfer report) and README attribution.
   Only the six release/desktop-update/marketing sites use the fork slug.

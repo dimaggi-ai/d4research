@@ -31,11 +31,9 @@ MORPH_MAP="release-ops/upstream-morph-map.mjs"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 cd "$REPO_ROOT"
 
-# Branch-name test fixtures ("t3/newer", "t3/live", ...) legitimately keep the
-# t3/ prefix; every other quoted "t3/..." is an Effect service tag we renamed.
-BRANCH_FIXTURE_FILE="apps/web/src/components/BranchToolbar.logic.test.ts"
-VCS_BRANCH_FIXTURE_FILE="apps/server/src/vcs/GitVcsDriverCore.test.ts"
-INGESTOR_BRANCH_FIXTURE_FILE="apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts"
+# In tests a quoted "t3/..." is a branch name and stays. Everywhere else it is an
+# Effect service tag, which this fork renames.
+TAG_PATTERN='"t3/'
 
 # pingdotgg/t3code is renamed ONLY at these sites. Everywhere else (README
 # attribution, GitManager/PR/sourceControl test fixtures, thread-transfer
@@ -81,12 +79,11 @@ apply_rename_map() { # args: files (text, tracked)
     s/(["\x27\x60 (])t3\@(latest|nightly|\$|<|[0-9])/${1}d4research\@${2}/g;
   ' "$@"
 
-  # Effect service tags: every quoted "t3/..." except branch-name fixtures.
   local tagfiles=()
   local f
   for f in "$@"; do
     case "$f" in
-      "$BRANCH_FIXTURE_FILE"|*/"$BRANCH_FIXTURE_FILE"|"$VCS_BRANCH_FIXTURE_FILE"|*/"$VCS_BRANCH_FIXTURE_FILE"|"$INGESTOR_BRANCH_FIXTURE_FILE"|*/"$INGESTOR_BRANCH_FIXTURE_FILE") ;;
+      *.test.ts|*.test.tsx) ;;
       *) tagfiles+=("$f") ;;
     esac
   done
@@ -197,12 +194,13 @@ KNOWN_GAP_EXCLUDES=()
 
 leak_grep() { # args: pattern, extra git-grep args...; returns 0 if leaks found
   local pat="$1"; shift
-  local status=0
+  local status=0 test_excludes=()
+  [ "$pat" != "$TAG_PATTERN" ] || test_excludes=(':(exclude)*.test.ts' ':(exclude)*.test.tsx')
   git grep -nE -e "$pat" "$@" -- . \
     ':(exclude).repos' ':(exclude)pnpm-lock.yaml' ':(exclude)patches' \
     ':(exclude).plans' ':(exclude)release-ops/merge-upstream.sh' \
-    ':(exclude)docs/operations/upstream-merge.md' \
-    ":(exclude)$BRANCH_FIXTURE_FILE" ":(exclude)$VCS_BRANCH_FIXTURE_FILE" ":(exclude)$INGESTOR_BRANCH_FIXTURE_FILE" \
+    ':(exclude)docs/operations/upstream-merge.md' ':(exclude)scripts/upstream-morph-map.test.ts' \
+    "${test_excludes[@]}" \
     "${KNOWN_GAP_EXCLUDES[@]}" || status=$?
   if [ "$status" -gt 1 ]; then
     echo "git grep failed while checking pattern '$pat' (status $status)" >&2
@@ -284,9 +282,10 @@ cmd_preview() {
       rm -f "$out" "$out.grep-error"
       return "$status"
     fi
+    [ "$pat" != "$TAG_PATTERN" ] || matches="$(printf '%s' "$matches" | grep -vE '\.test\.tsx?$' || true)"
     leaks+="$(printf '%s' "$matches" | sed "s/^$tree://")"$'\n'
   done <<< "$LEAK_PATTERNS"
-  printf '%s' "$leaks" | grep -vE 'pnpm-lock|\.repos/|\.plans/|BranchToolbar\.logic\.test|GitVcsDriverCore\.test' \
+  printf '%s' "$leaks" | grep -vE 'pnpm-lock|\.repos/|\.plans/' \
     | grep -vE 'docs/(internals/server-updates|operations/release|user/background-service)\.md' \
     | sort -u | grep . || echo "none"
   rm -f "$out" "$out.grep-error"

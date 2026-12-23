@@ -2881,6 +2881,7 @@
   "7ce4baaec52762dd": "Kehre zum Hauptfenster zurück, um einen Nebenchat zu starten.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
+  "6742616f8bdf1698": ["Fork von ", ["title"]],
   "f8abce94738017ae": "Kontext konnte nicht komprimiert werden.",
   "b5c3bd0f05b3cde3": "Der Chat kann gerade keine Eingaben annehmen.",
   "a4207f6bc2774754": [["count", "plural", { "one": [["count"], " eingereiht"], "other": [["count"], " eingereiht"] }]],

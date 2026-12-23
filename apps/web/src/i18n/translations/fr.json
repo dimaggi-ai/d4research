@@ -2793,6 +2793,7 @@
   "7ce4baaec52762dd": "Retournez à la fenêtre principale pour démarrer une discussion secondaire.",
   "04c97ae61f290b83": "Les discussions annexes sont disponibles après le premier message.",
   "48b6684ebd5e0190": "Disponible une fois le worktree du fil configuré.",
+  "6742616f8bdf1698": ["Fork de ", ["title"]],
   "f8abce94738017ae": "Échec du compactage du contexte.",
   "b5c3bd0f05b3cde3": "La discussion n’est pas prête à recevoir une saisie pour le moment.",
   "a4207f6bc2774754": [["count", "plural", { "one": [["count"], " en file d’attente"], "other": [["count"], " en file d’attente"] }]],

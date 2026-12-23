@@ -2731,6 +2731,7 @@
   "7ce4baaec52762dd": "Volte à janela principal para iniciar uma conversa paralela.",
   "04c97ae61f290b83": "Os chats paralelos começam após a primeira mensagem.",
   "48b6684ebd5e0190": "Disponível quando o worktree da thread estiver configurado.",
+  "6742616f8bdf1698": ["Fork de ", ["title"]],
   "f8abce94738017ae": "Falha ao compactar o contexto.",
   "b5c3bd0f05b3cde3": "O chat não está pronto para receber entrada agora.",
   "a4207f6bc2774754": [["count", "plural", { "one": [["count"], " na fila"], "other": [["count"], " na fila"] }]],

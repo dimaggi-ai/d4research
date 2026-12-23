@@ -4,6 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 
 import { envTrampoline, supportsEnvChdir } from "@d4research/shared/envTrampoline";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -16,14 +17,40 @@ import * as CommandLine from "effect/process/CommandLine";
 // libuv's _PATH_DEFPATH, searched when the child environment has no PATH.
 const DEFAULT_PATH = "/usr/bin:/bin";
 
+export const AccessProbe = Context.Reference<typeof NodeFSP.access>(
+  "d4research/process/NonBlockingSpawner/AccessProbe",
+  { defaultValue: () => NodeFSP.access },
+);
+
+/**
+ * Lets an uninterruptible spawn be interrupted during its path checks, and only there: once the
+ * native launch begins, its caller must get the pid to signal the process.
+ */
+export const InterruptiblePathChecks = Context.Reference<boolean>(
+  "d4research/process/NonBlockingSpawner/InterruptiblePathChecks",
+  { defaultValue: () => false },
+);
+
+type CheckCaller = (error: NodeJS.ErrnoException | undefined) => void;
+
+interface PendingCheck {
+  readonly directory: string;
+  readonly key: string;
+  readonly run: () => Promise<NodeJS.ErrnoException | undefined>;
+  readonly callers: Set<CheckCaller>;
+  readonly abandon: AbortController;
+}
+
 // A check on a hung mount holds a libuv threadpool thread until the mount answers, and the
 // pool's four threads also compress every WebSocket frame. Checks therefore run one at a time
-// per directory and two at a time overall; the rest wait without holding a thread.
+// per directory and two at a time overall; the rest wait without holding a thread. Interruption
+// drops a waiting check, but a running one keeps its slot and directory until its call returns.
 const CHECK_LIMIT = 2;
-const directoryTails = new Map<string, Promise<unknown>>();
+// A directory has an entry while one of its checks runs or is in `waiting`.
+const directoryWaiters = new Map<string, Set<PendingCheck>>();
 // Checks that have not started, so a burst of the same command shares one.
-const queuedChecks = new Map<string, Promise<NodeJS.ErrnoException | undefined>>();
-const waiting: Array<() => void> = [];
+const queuedChecks = new Map<string, PendingCheck>();
+const waiting = new Set<PendingCheck>();
 let running = 0;
 
 // Binaries that passed, by the state they passed in: any write, chmod or replacement changes it.
@@ -31,10 +58,11 @@ const passed = new Map<string, string>();
 const fileState = ({ dev, ino, ctimeMs }: NodeFS.Stats) => `${dev}:${ino}:${ctimeMs}`;
 
 // The `#!` interpreter of a script.
-const shebangInterpreter = async (path: string | Buffer) => {
+const shebangInterpreter = async (path: string | Buffer, signal: AbortSignal) => {
   const file = await NodeFSP.open(path, "r").catch(() => undefined);
   if (file === undefined) return undefined;
   try {
+    if (signal.aborted) return undefined;
     const buffer = Buffer.alloc(256);
     const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
     if (bytesRead < 2 || buffer[0] !== 0x23 || buffer[1] !== 0x21) return undefined;
@@ -55,9 +83,13 @@ const shebangInterpreter = async (path: string | Buffer) => {
   }
 };
 
-const access = async (path: string, mode: number, cwd: string | undefined) => {
-  if (running < CHECK_LIMIT) running++;
-  else await new Promise<void>((resume) => waiting.push(resume));
+const access = async (
+  path: string,
+  mode: number,
+  cwd: string | undefined,
+  probeAccess: typeof NodeFSP.access,
+  signal: AbortSignal,
+) => {
   try {
     if (mode === NodeFS.constants.X_OK && passed.has(path)) {
       const state = await NodeFSP.stat(path).then(fileState, () => undefined);
@@ -66,9 +98,10 @@ const access = async (path: string, mode: number, cwd: string | undefined) => {
     }
     // Follows `#!` interpreters, each of which execve fails on as it would on the script itself.
     for (let depth = 0, target: string | Buffer = path; ; depth++) {
-      await NodeFSP.access(target, mode);
-      if (mode !== NodeFS.constants.X_OK) return undefined;
+      await probeAccess(target, mode);
+      if (signal.aborted || mode !== NodeFS.constants.X_OK) return undefined;
       const stats = await NodeFSP.stat(target);
+      if (signal.aborted) return undefined;
       // X_OK passes on a searchable directory, which Linux execve refuses with EACCES.
       if (stats.isDirectory()) {
         return Object.assign(new Error(`access '${target.toString()}'`), { code: "EACCES" });
@@ -79,7 +112,8 @@ const access = async (path: string, mode: number, cwd: string | undefined) => {
       if (depth > 5) {
         return Object.assign(new Error(`access '${target.toString()}'`), { code: "ELOOP" });
       }
-      const interpreter = await shebangInterpreter(target);
+      const interpreter = await shebangInterpreter(target, signal);
+      if (signal.aborted) return undefined;
       if (interpreter === undefined) {
         // A script also depends on its interpreters.
         if (depth === 0) passed.set(path, fileState(stats));
@@ -92,33 +126,95 @@ const access = async (path: string, mode: number, cwd: string | undefined) => {
     }
   } catch (error) {
     return error as NodeJS.ErrnoException;
-  } finally {
-    // A waiter takes over the slot.
-    const next = waiting.shift();
-    if (next === undefined) running--;
-    else next();
   }
 };
 
-const queueCheck = (directory: string, path: string, mode: number, cwd?: string) => {
-  const key = `${mode}\0${path}\0${cwd ?? ""}`;
-  const queued = queuedChecks.get(key);
-  if (queued !== undefined) return queued;
-  const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() => {
-    queuedChecks.delete(key);
-    return access(path, mode, cwd);
+const pendingCheck = (
+  directory: string,
+  key: string,
+  path: string,
+  mode: number,
+  cwd: string | undefined,
+  probeAccess: typeof NodeFSP.access,
+): PendingCheck => {
+  const abandon = new AbortController();
+  return {
+    directory,
+    key,
+    run: () => access(path, mode, cwd, probeAccess, abandon.signal),
+    callers: new Set(),
+    abandon,
+  };
+};
+
+const takeFirst = (queue: Set<PendingCheck> | undefined) => {
+  const [first] = queue ?? [];
+  if (first !== undefined) queue?.delete(first);
+  return first;
+};
+
+const startCheck = (entry: PendingCheck) => {
+  queuedChecks.delete(entry.key);
+  void entry.run().then((error) => {
+    releaseDirectory(entry.directory);
+    // A waiter takes over the slot.
+    const next = takeFirst(waiting);
+    if (next === undefined) running--;
+    else startCheck(next);
+    for (const caller of entry.callers) caller(error);
   });
-  queuedChecks.set(key, result);
-  directoryTails.set(directory, result);
-  void result.then(() => {
-    if (directoryTails.get(directory) === result) directoryTails.delete(directory);
-  });
-  return result;
+};
+
+const enqueue = (entry: PendingCheck) => {
+  if (running < CHECK_LIMIT) {
+    running++;
+    startCheck(entry);
+  } else {
+    waiting.add(entry);
+  }
+};
+
+const releaseDirectory = (directory: string) => {
+  const next = takeFirst(directoryWaiters.get(directory));
+  if (next === undefined) directoryWaiters.delete(directory);
+  else enqueue(next);
+};
+
+const cancelCheck = (entry: PendingCheck) => {
+  if (queuedChecks.get(entry.key) === entry) queuedChecks.delete(entry.key);
+  if (waiting.delete(entry)) releaseDirectory(entry.directory);
+  else directoryWaiters.get(entry.directory)?.delete(entry);
+};
+
+const queueCheck = (entry: PendingCheck) => {
+  queuedChecks.set(entry.key, entry);
+  const waiters = directoryWaiters.get(entry.directory);
+  if (waiters === undefined) {
+    directoryWaiters.set(entry.directory, new Set());
+    enqueue(entry);
+  } else {
+    waiters.add(entry);
+  }
 };
 
 /** The errno error of `access(path, mode)`, or undefined when it passes. */
 const check = (directory: string, path: string, mode: number, cwd?: string) =>
-  Effect.promise(() => queueCheck(directory, path, mode, cwd));
+  Effect.flatMap(AccessProbe, (probeAccess) =>
+    Effect.callback<NodeJS.ErrnoException | undefined>((resume) => {
+      const key = `${mode}\0${path}\0${cwd ?? ""}`;
+      const caller: CheckCaller = (error) => resume(Effect.succeed(error));
+      const queued = queuedChecks.get(key);
+      const entry = queued ?? pendingCheck(directory, key, path, mode, cwd, probeAccess);
+      entry.callers.add(caller);
+      if (queued === undefined) queueCheck(entry);
+      return Effect.sync(() => {
+        entry.callers.delete(caller);
+        if (entry.callers.size > 0) return;
+        entry.abandon.abort();
+        cancelCheck(entry);
+      });
+    }),
+  );
 
 // The PATH the child searches, from the environment Effect's Node spawner gives it.
 const childPath = ({ env, extendEnv }: ChildProcess.CommandOptions) => {
@@ -289,7 +385,10 @@ const make = Effect.gen(function* () {
 
   return ChildProcessSpawner.make(
     Effect.fn("NonBlockingSpawner.spawn")(function* (command) {
-      return yield* native.spawn(yield* prepare(command));
+      const prepared = prepare(command);
+      return yield* native.spawn(
+        yield* (yield* InterruptiblePathChecks) ? Effect.interruptible(prepared) : prepared,
+      );
     }),
   );
 });

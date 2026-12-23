@@ -6786,5 +6786,12 @@
     { "t": "Text", "i": 3, "c": " a retiré son approbation" }
   ],
   "2d7d1b0c9cbc05bf": "Diff partiel",
-  "af96352737147d90": "Impossible de démarrer la tâche"
+  "af96352737147d90": "Impossible de démarrer la tâche",
+  "1ab7245a1a413ac2": "Contexte fusionné. Votre prochain message l’inclura.",
+  "37437680961759c7": ["d4research sur ", ["host"], " a renvoyé une erreur"],
+  "68e30106db1de767": ["Réessayez. Si l’échec persiste, redémarrez d4research sur ", ["host"], "."],
+  "215b0c667919779c": ["Si cela ne suffit pas, copiez les diagnostics et recherchez l’ID de trace dans le journal de d4research sur ", ["host"], "."],
+  "55253b2649fa3c7a": "La connexion T3 Connect de cet appareil ne s’est pas chargée",
+  "048df2fcba0c0a05": "Rechargez ou redémarrez d4research sur cet appareil.",
+  "9e2a4250338e7b0b": "Si elle ne se charge toujours pas, reconnectez-vous à T3 Connect dans les Paramètres."
 }

@@ -6442,7 +6442,6 @@
   "d6383e4d9c5818ca": "Plus",
   "9a4b206f464e2a69": "Rechercher dans la page",
   "ca25cfeda6c731f5": "Recharger sans le cache",
-  "7632e576bfdde552": "Ouvrir les DevTools",
   "a1f05362e8741905": "Apparence",
   "b9bc0e4256a4f6a5": "Zoom",
   "c3f240817daeb15f": ["Profil : ", { "i": 1, "v": "v" }],
@@ -12120,7 +12119,6 @@
   "f5506b73a24c8877": "You",
   "9133aab202ae40be": ["Model: ", ["model"]],
   "d850daf1b6b2ef12": "Fichiers joints",
-  "eeb78eea8e8a26a5": [["hidden", "plural", { "other": [["hidden"], " masqués"] }]],
   "4b385e7de73cb88a": [["count", "plural", { "one": [["count"], "+ fichiers"], "other": [["count"], "+ fichiers"] }]],
   "45b09710cf223ed7": "Masquer à l’écran les adresses e-mail, les adresses IP et les clés API détectées. Certaines informations peuvent rester visibles. Le texte envoyé et copié reste inchangé.",
   "a81738c75c1f0847": "Mode diffusion",
@@ -12204,5 +12202,14 @@
   "fd95adc37a0f38d4": "Boîte de dialogue",
   "b7a7f16b7321aaf2": "pardon",
   "058e1fec997e39e2": "bêta base de données taille disque stockage nettoyage conservation outil sortie raisonnement",
-  "9c14669e3cb7e075": "clic fichier chemin puce aperçu boîte de dialogue popup modale panneau droit panneau latéral"
+  "9c14669e3cb7e075": "clic fichier chemin puce aperçu boîte de dialogue popup modale panneau droit panneau latéral",
+  "37437680961759c7": ["d4research sur ", ["host"], " a renvoyé une erreur"],
+  "68e30106db1de767": ["Réessayez. Si l’échec persiste, redémarrez d4research sur ", ["host"], "."],
+  "215b0c667919779c": ["Si cela ne suffit pas, copiez les diagnostics et recherchez l’ID de trace dans le journal de d4research sur ", ["host"], "."],
+  "8e4a0116a2538d46": [["hidden", "plural", { "one": [["hidden"], " masqué"], "other": [["hidden"], " masqués"] }]],
+  "1ab7245a1a413ac2": "Contexte fusionné. Votre prochain message l’inclura.",
+  "60596eecf48fd5ad": "Afficher/masquer les DevTools",
+  "55253b2649fa3c7a": "La connexion T3 Connect de cet appareil ne s’est pas chargée",
+  "048df2fcba0c0a05": "Rechargez ou redémarrez d4research sur cet appareil.",
+  "9e2a4250338e7b0b": "Si elle ne se charge toujours pas, reconnectez-vous à T3 Connect dans les Paramètres."
 }

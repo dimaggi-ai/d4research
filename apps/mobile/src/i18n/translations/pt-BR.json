@@ -6730,5 +6730,12 @@
     { "t": "Text", "i": 3, "c": " retirou a aprovação" }
   ],
   "2d7d1b0c9cbc05bf": "Diff parcial",
-  "af96352737147d90": "Não foi possível iniciar a tarefa"
+  "af96352737147d90": "Não foi possível iniciar a tarefa",
+  "1ab7245a1a413ac2": "Contexto mesclado de volta. Sua próxima mensagem vai incluí-lo.",
+  "37437680961759c7": ["O d4research em ", ["host"], " retornou um erro"],
+  "68e30106db1de767": ["Tente novamente. Se continuar falhando, reinicie o d4research em ", ["host"], "."],
+  "215b0c667919779c": ["Se isso não ajudar, copie o diagnóstico e procure o ID de rastreamento no log do d4research em ", ["host"], "."],
+  "55253b2649fa3c7a": "O login do T3 Connect deste dispositivo não carregou",
+  "048df2fcba0c0a05": "Recarregue ou reinicie o d4research neste dispositivo.",
+  "9e2a4250338e7b0b": "Se ainda não carregar, entre no T3 Connect novamente em Configurações."
 }

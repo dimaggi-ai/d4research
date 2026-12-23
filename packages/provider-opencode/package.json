@@ -16,9 +16,6 @@
     "./server/v2/OpenCode2Server": "./src/server/v2/OpenCode2Server.ts",
     "./server/v2/textGeneration": "./src/server/v2/textGeneration.ts"
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@d4research/contracts": "workspace:*",
     "@d4research/provider-core": "workspace:*",

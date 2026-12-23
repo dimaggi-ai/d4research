@@ -6526,5 +6526,12 @@
     { "t": "Text", "i": 3, "c": " drog tillbaka sitt godkännande" }
   ],
   "2d7d1b0c9cbc05bf": "Ofullständig diff",
-  "af96352737147d90": "Kunde inte starta uppgiften"
+  "af96352737147d90": "Kunde inte starta uppgiften",
+  "1ab7245a1a413ac2": "Kontexten har mergats tillbaka. Ditt nästa meddelande tar med den.",
+  "37437680961759c7": ["d4research på ", ["host"], " returnerade ett fel"],
+  "68e30106db1de767": ["Försök igen. Om det fortsätter att misslyckas, starta om d4research på ", ["host"], "."],
+  "215b0c667919779c": ["Om det inte hjälper, kopiera diagnostiken och sök efter spårnings-ID:t i d4researchs logg på ", ["host"], "."],
+  "55253b2649fa3c7a": "Den här enhetens T3 Connect-inloggning lästes inte in",
+  "048df2fcba0c0a05": "Läs in igen eller starta om d4research på den här enheten.",
+  "9e2a4250338e7b0b": "Om den fortfarande inte läses in loggar du in på T3 Connect igen under Inställningar."
 }

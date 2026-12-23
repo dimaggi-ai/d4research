@@ -474,35 +474,33 @@ function SegmentTriggers({
         }
       >
         <div aria-hidden className="absolute inset-0 overflow-hidden rounded-md">
-          <div className="absolute inset-0">
-            <div
-              aria-hidden
-              className="absolute inset-y-0 left-0 overflow-hidden rounded-md"
-              style={{ width: `${displayed}%` }}
-            >
-              <div className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
-              {showUsed && showRefillHatch && displayed > 0 ? (
-                <div
-                  aria-hidden
-                  className="absolute inset-y-0 right-0 opacity-20"
-                  style={{
-                    width: `${(hatchWidth / displayed) * 100}%`,
-                    ...hatchPattern,
-                  }}
-                />
-              ) : null}
-            </div>
-            {!showUsed && showRefillHatch ? (
+          <div
+            aria-hidden
+            className="absolute inset-y-0 left-0 overflow-hidden rounded-md"
+            style={{ width: `${displayed}%` }}
+          >
+            <div className="absolute inset-0 opacity-35" style={{ backgroundColor: color }} />
+            {showUsed && showRefillHatch && displayed > 0 ? (
               <div
                 aria-hidden
                 className="absolute inset-y-0 right-0 opacity-20"
                 style={{
-                  width: `${hatchWidth}%`,
+                  width: `${(hatchWidth / displayed) * 100}%`,
                   ...hatchPattern,
                 }}
               />
             ) : null}
           </div>
+          {!showUsed && showRefillHatch ? (
+            <div
+              aria-hidden
+              className="absolute inset-y-0 right-0 opacity-20"
+              style={{
+                width: `${hatchWidth}%`,
+                ...hatchPattern,
+              }}
+            />
+          ) : null}
         </div>
         {/* Keep account identity visible even when its remaining allowance is zero. */}
         <span

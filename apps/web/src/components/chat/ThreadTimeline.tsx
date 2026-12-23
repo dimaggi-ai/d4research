@@ -7,7 +7,7 @@ import type {
 import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
 import type { TimelineEntriesInput, TimelineEntry } from "../../session-logic";
-import { useTimelineVisibleTurnItems } from "../../state/entities";
+import { useThreadNodes, useTimelineVisibleTurnItems } from "../../state/entities";
 import {
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -42,7 +42,8 @@ export function ThreadTimeline({
 }: Omit<ComponentProps<typeof MessagesTimeline>, "timelineEntries"> & {
   /** Null until the thread's detail may load; see resolveThreadDetailRef. */
   threadDetailRef: ScopedThreadRef | null;
-  entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems">;
+  /** Without the nodes: every tool call replaces them, so the timeline reads them itself. */
+  entriesInput: Omit<TimelineEntriesInput, "visibleTurnItems" | "nodes">;
   /** A local draft's optimistic rows; null for a server thread. */
   draftEntries: ReadonlyArray<TimelineEntry> | null;
   activeThreadKey: string | null;
@@ -51,6 +52,7 @@ export function ThreadTimeline({
   mapTimelineItems?: TimelineItemsMapper | undefined;
 }) {
   const liveTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
+  const nodes = useThreadNodes(threadDetailRef);
   const visibleTurnItems =
     mapTimelineItems?.(liveTurnItems, timelineProps.runningRunId ?? null) ?? liveTurnItems;
   const runningRunIsSilent = runIsSilent(
@@ -63,6 +65,7 @@ export function ThreadTimeline({
     activeThreadKey,
     {
       ...entriesInput,
+      nodes,
       visibleTurnItems,
     },
     remembered,

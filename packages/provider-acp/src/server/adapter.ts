@@ -11502,6 +11502,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
          * when the prompt settled first, so there is nothing to cancel.
          */
         const promptStillRunsAfterHold = Effect.fnUntraced(function* (context: ActiveAcpTurn) {
+          if (flavor.closeSessionOnStop && context.finalized) return false;
           const hold = flavor.cancelAfterPromptStarts;
           if (hold === undefined) return true;
           if (yield* Deferred.isDone(context.promptStarted)) return true;
@@ -13951,6 +13952,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   });
                 }),
               }),
+          ...(flavor.closeSessionOnStop ? { closeSessionOnStop: true as const } : {}),
           ...(flavor.backgroundTasksEndWithProcess === true
             ? { backgroundTasksEndWithProcess: true as const }
             : {}),
@@ -14394,7 +14396,23 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                           return undefined;
                         }
                       }
-                      const context = interruptContext;
+                      // Children can outlive a cancelled prompt even if its replacement failed.
+                      let context = interruptContext;
+                      if (
+                        context === null &&
+                        flavor.closeSessionOnStop &&
+                        restartRuntime &&
+                        !(yield* Ref.get(runtimeRestartRequired))
+                      ) {
+                        const last = yield* Ref.get(lastPromptedTurn);
+                        if (
+                          (last?.finalizedStatus === "interrupted" ||
+                            last?.finalizedStatus === "failed") &&
+                          last.nativeThreadId === (yield* Ref.get(activeSessionId))
+                        ) {
+                          context = last;
+                        }
+                      }
                       if (context?.providerTurnId !== turnInput.providerTurnId) {
                         // Contain orphan runtimes on Stop; session-wide teardown must not touch another active turn.
                         const containOrphanRuntime =
@@ -14581,7 +14599,18 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                       } else {
                         // Settled soft interrupts have no prompt to cancel; cancel could kill background subagents.
                         if (!settledSoftInterrupt && (yield* promptStillRunsAfterHold(context))) {
-                          yield* runtime.cancel;
+                          // Waiting for cancellation can surface the prompt's own rejection.
+                          // The prompt has ended, but Stop still needs to close the session.
+                          yield* runtime.cancel.pipe(
+                            Effect.catchIf(
+                              (error) =>
+                                restartRuntime &&
+                                flavor.closeSessionOnStop === true &&
+                                error._tag === "AcpRequestError" &&
+                                error.method === "session/prompt",
+                              () => Effect.void,
+                            ),
+                          );
                         }
                         if (restartRuntime && flavor.restartRuntimeAfterInterrupt === true) {
                           yield* requireRuntimeRestart;

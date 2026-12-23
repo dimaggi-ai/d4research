@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
+import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -101,6 +102,7 @@ const api = OrchestratorMcpService.layer.pipe(
         Effect.succeedSome({ id: projectId, defaultModelSelection: modelSelection } as never),
     }),
   ),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "peer-messaging-test-" })),
   Layer.provide([NodeServices.layer, NodeCrypto.layer]),
 );
 // Both machines use an isolated in-memory event store. Only the transport is simulated;

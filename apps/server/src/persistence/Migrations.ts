@@ -221,6 +221,7 @@ import Migration0196 from "./Migrations/176_WorkflowStepThreadIndexes.ts";
 import Migration0197 from "./Migrations/177_ProviderAutoUpdateReleases.ts";
 import Migration0198 from "./Migrations/178_ScheduledTaskCreatedFrom.ts";
 import Migration0199 from "./Migrations/179_ContextHandoffWindowIndex.ts";
+import Migration0200 from "./Migrations/180_ScopedMessageSearchThreadTriggers.ts";
 
 export const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -418,6 +419,7 @@ export const migrationEntries = [
   [197, "ProviderAutoUpdateReleases", Migration0197],
   [198, "ScheduledTaskCreatedFrom", Migration0198],
   [199, "ContextHandoffWindowIndex", Migration0199],
+  [200, "ScopedMessageSearchThreadTriggers", Migration0200],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

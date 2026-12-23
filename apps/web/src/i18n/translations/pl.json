@@ -6979,7 +6979,6 @@
   "d6383e4d9c5818ca": "Więcej",
   "9a4b206f464e2a69": "Znajdź na stronie",
   "ca25cfeda6c731f5": "Wymuszone przeładowanie",
-  "7632e576bfdde552": "Otwórz DevTools",
   "a1f05362e8741905": "Wygląd",
   "b9bc0e4256a4f6a5": "Powiększenie",
   "c3f240817daeb15f": ["Profil: ", { "i": 1, "v": "v" }],
@@ -12842,7 +12841,6 @@
   "f5506b73a24c8877": "You",
   "9133aab202ae40be": ["Model: ", ["model"]],
   "d850daf1b6b2ef12": "Załączone pliki",
-  "eeb78eea8e8a26a5": [["hidden", "plural", { "few": [["hidden"], " ukryte"], "many": [["hidden"], " ukrytych"], "one": [["hidden"], " ukryty"], "other": [["hidden"], " ukrytych"] }]],
   "4b385e7de73cb88a": [["count", "plural", { "few": [["count"], "+ pliki"], "many": [["count"], "+ plików"], "one": [["count"], "+ plik"], "other": [["count"], "+ plików"] }]],
   "45b09710cf223ed7": "Ukryj na ekranie wykryte adresy e-mail, adresy IP i klucze API. Niektóre dane mogą pozostać widoczne. Wysyłany i kopiowany tekst pozostaje bez zmian.",
   "a81738c75c1f0847": "Tryb transmisji",
@@ -12937,5 +12935,14 @@
   "fd95adc37a0f38d4": "Okno dialogowe",
   "b7a7f16b7321aaf2": "przepraszam",
   "058e1fec997e39e2": "beta baza danych rozmiar dysk pamięć czyszczenie przechowywanie narzędzie dane wyjściowe rozumowanie",
-  "9c14669e3cb7e075": "kliknięcie plik ścieżka podgląd okno dialogowe popup modal prawy panel panel boczny"
+  "9c14669e3cb7e075": "kliknięcie plik ścieżka podgląd okno dialogowe popup modal prawy panel panel boczny",
+  "37437680961759c7": ["d4research na ", ["host"], " zwrócił błąd"],
+  "68e30106db1de767": ["Spróbuj ponownie. Jeśli nadal się nie udaje, uruchom ponownie d4research na ", ["host"], "."],
+  "215b0c667919779c": ["Jeśli to nie pomoże, skopiuj diagnostykę i poszukaj Trace ID w dzienniku d4research na ", ["host"], "."],
+  "8e4a0116a2538d46": [["hidden", "plural", { "few": [["hidden"], " ukryte"], "many": [["hidden"], " ukrytych"], "one": [["hidden"], " ukryty"], "other": [["hidden"], " ukrytych"] }]],
+  "1ab7245a1a413ac2": "Kontekst scalono z powrotem. Twoja następna wiadomość go uwzględni.",
+  "60596eecf48fd5ad": "Przełącz DevTools",
+  "55253b2649fa3c7a": "Nie udało się załadować logowania T3 Connect na tym urządzeniu",
+  "048df2fcba0c0a05": "Odśwież lub uruchom ponownie d4research na tym urządzeniu.",
+  "9e2a4250338e7b0b": "Jeśli nadal się nie ładuje, zaloguj się ponownie do T3 Connect w Ustawieniach."
 }

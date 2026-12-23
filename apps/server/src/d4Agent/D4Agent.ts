@@ -2451,7 +2451,7 @@ export const layer = Layer.effect(
       const { threadId } = action;
       const change =
         action.type === "settle"
-          ? threads.settleThread({ commandId, threadId, byOwnAgent: false })
+          ? threads.closeThread({ action: "settle", commandId, threadId, byOwnAgent: false })
           : threads.dispatch(
               action.type === "snooze"
                 ? { type: "thread.snooze", commandId, threadId, snoozedUntil: action.until }
@@ -4796,7 +4796,8 @@ export const layer = Layer.effect(
                     continue;
                   // Retry only this idempotent lifecycle command if persistence is interrupted.
                   const settlement = yield* threads
-                    .settleThread({
+                    .closeThread({
+                      action: "settle",
                       commandId: command(`task-settle:${entry.actionId}:${completedRun.id}`),
                       expectedLatestRunId: completedRun.id,
                       threadId: entry.threadId,

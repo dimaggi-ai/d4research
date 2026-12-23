@@ -8,10 +8,6 @@ import {
   type OrchestrationV2ProviderTurn,
   type RunAttemptId,
 } from "@d4research/contracts";
-import {
-  deriveLatestThreadRun,
-  deriveThreadRuntime,
-} from "@d4research/client-runtime/state/thread-execution";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@d4research/client-runtime/state/thread-repositories";
 import { COMPACT_COMMAND_PATTERN } from "@d4research/client-runtime/state/context-window";
@@ -30,7 +26,10 @@ import {
 } from "@d4research/client-runtime/errors";
 import type {
   EnvironmentThreadShell,
+  ThreadOutline,
+  ThreadRunSummary,
   ThreadStructure,
+  ThreadStructureRuntime,
 } from "@d4research/client-runtime/state/shell";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -2165,15 +2164,19 @@ export function sendTitleFallbackLabels(
 export function presentThreadShellFromProjection(
   environmentId: EnvironmentId,
   threadId: ThreadId,
-  projection: ThreadStructure,
+  projection: ThreadOutline,
   live: {
     readonly updatedAt: ThreadProjection["updatedAt"];
     readonly lastVisitedAt: ThreadProjection["thread"]["lastVisitedAt"];
+    readonly latestRun: ThreadRunSummary | null;
+    readonly runtime: ThreadStructureRuntime | null;
+    readonly itemCount: number;
+    readonly visibleItemCount: number;
   },
 ) {
-  const { updatedAt, lastVisitedAt } = live;
-  const latestRun = deriveLatestThreadRun(projection);
-  const runtime = deriveThreadRuntime({ ...projection, updatedAt });
+  const { updatedAt, lastVisitedAt, latestRun } = live;
+  const runtime =
+    live.runtime === null ? null : { ...live.runtime, updatedAt: DateTime.formatIso(updatedAt) };
   const pendingRuntimeRequest =
     projection.runtimeRequests.findLast((request) => request.status === "pending") ?? null;
   // Direct links can hydrate detail before the thread enters the shell index.
@@ -2202,8 +2205,8 @@ export function presentThreadShellFromProjection(
         projection.providerThreads.find(
           (thread) => thread.id === projection.thread.activeProviderThreadId,
         )?.goal ?? null,
-      itemCount: projection.turnItems.length,
-      visibleItemCount: projection.visibleTurnItems.length,
+      itemCount: live.itemCount,
+      visibleItemCount: live.visibleItemCount,
       updatedAt,
     }),
     latestRun,
@@ -2229,7 +2232,7 @@ export function hasThreadStartCheckpoint(
 }
 
 /** A visible predecessor pins a rewind through its provider turn or the first destination handoff. */
-export function deriveAvailableRevertTurnCounts(projection: ThreadStructure | null) {
+export function deriveAvailableRevertTurnCounts(projection: ThreadOutline | null) {
   const available = new Map<RunId | null, number>();
   const providerThread = projection?.providerThreads.find(
     (candidate) => candidate.id === projection.thread.activeProviderThreadId,

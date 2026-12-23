@@ -58,9 +58,6 @@
       "import": "./src/server/d4AgentPolicy.ts"
     }
   },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@d4research/contracts": "workspace:*",
     "@d4research/shared": "workspace:*",

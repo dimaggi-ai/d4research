@@ -4,6 +4,7 @@ import {
   scopedThreadKey,
 } from "@d4research/client-runtime/environment";
 import {
+  EventId,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadLaunchInput,
@@ -11,6 +12,7 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   ThreadId,
+  TurnItemId,
   WS_METHODS,
 } from "@d4research/contracts";
 import {
@@ -29,6 +31,9 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
+import { deriveTimelineWorking } from "~/components/ChatView.logic";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentThreadDetails } from "~/state/threads";
 import {
   composerFileNeedsReattach,
   DraftId,
@@ -53,6 +58,7 @@ import {
   answerRpc,
   dispatchedCommands,
   installFakeEnvironment,
+  pushThreadEvent,
   rejectPendingCommand,
   threadWithHistory,
   type FakeDriver,
@@ -1224,4 +1230,60 @@ it("folds large logs containing thread links in both focused and redirected past
   pasteLog(document.body, "unavailable");
   await vi.waitFor(() => expect(folded.elements()).toHaveLength(2));
   expect(editor.element().textContent).not.toContain("retrying build job");
+});
+
+// ChatView calls this once per render, so its calls count the screen's renders.
+vi.mock(import("~/components/ChatView.logic"), async (original) => {
+  const logic = await original();
+  return { ...logic, deriveTimelineWorking: vi.fn(logic.deriveTimelineWorking) };
+});
+
+it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
+  const history = threadWithHistory("tools", 1);
+  const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const thread = { ...history, runs: [run] };
+  using _environment = installFakeEnvironment([thread]);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+  const command = (id: string, ordinal: number, status: "running" | "completed") =>
+    pushThreadEvent({
+      id: EventId.make(`event-${id}-${status}`),
+      type: "turn-item.updated",
+      threadId: thread.id,
+      occurredAt: thread.items[0]!.updatedAt,
+      payload: {
+        ...thread.items[0]!,
+        id: TurnItemId.make(id),
+        ordinal,
+        status,
+        completedAt: status === "completed" ? thread.items[0]!.updatedAt : null,
+        type: "command_execution",
+        input: id === "warm-up" ? "pwd" : `ls ${id}`,
+        output: "",
+        exitCode: status === "completed" ? 0 : null,
+      } as never,
+    } as never);
+
+  const delivered = () =>
+    appAtomRegistry
+      .get(
+        environmentThreadDetails.quietVisibleTurnItemsAtom(
+          scopeThreadRef(ENVIRONMENT_ID, thread.id),
+        ),
+      )
+      .map((row) => [row.item.id, row.item.status]);
+  // The first tool row releases what the open thread still holds; the count starts after it.
+  command("warm-up", 2, "running");
+  command("warm-up", 2, "completed");
+  await vi.waitFor(() => expect(delivered()).toContainEqual(["warm-up", "completed"]));
+  const renders = vi.mocked(deriveTimelineWorking);
+  renders.mockClear();
+
+  for (const [index, id] of ["first", "second"].entries()) {
+    command(id, index + 3, "running");
+    command(id, index + 3, "completed");
+  }
+  await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
+  await expect.element(page.getByText("Ran ls")).toBeVisible();
+  expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
 });

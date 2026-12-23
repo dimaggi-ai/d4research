@@ -11,7 +11,7 @@ import {
   type UserInputAttachments,
 } from "@d4research/contracts";
 import {
-  derivePendingThreadRequests,
+  type PendingThreadRequests,
   questionAnswerModel,
   seedUserInputDraftAnswers,
   userInputDraftKey,
@@ -298,9 +298,9 @@ function makePendingCustomAnswerSetter(input: {
 export function usePendingThreadRequests(input: {
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
-  // The effect that prunes stale question drafts re-runs when this object changes.
-  readonly activeThread: { readonly id: ThreadId } | undefined;
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: Pick<ThreadStructure, "thread"> | null;
+  /** The thread's pending requests, read apart from `serverProjection` so tool calls leave it be. */
+  readonly pendingRequests: PendingThreadRequests | null;
   readonly supportsQuestionAttachments: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly setComposerDraftPrompt: (target: ScopedThreadRef | DraftId, prompt: string) => void;
@@ -313,6 +313,7 @@ export function usePendingThreadRequests(input: {
     environmentId,
     activeThreadId,
     serverProjection,
+    pendingRequests: threadPendingRequests,
     supportsQuestionAttachments,
     composerDraftTarget,
     setComposerDraftPrompt,
@@ -349,7 +350,11 @@ export function usePendingThreadRequests(input: {
     RuntimeRequestId[]
   >([]);
   const pendingRequests =
-    serverProjection === null ? NO_PENDING_REQUESTS : derivePendingThreadRequests(serverProjection);
+    serverProjection !== null &&
+    serverProjection.thread.id === activeThreadId &&
+    threadPendingRequests !== null
+      ? threadPendingRequests
+      : NO_PENDING_REQUESTS;
   // The projection changes on every streamed event, so shared empties keep the
   // composer and approval panel from re-rendering while nothing is pending.
   const pendingApprovals =

@@ -3,9 +3,6 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "scripts": {
-    "test": "vp test run --config ../vite.config.ts --dir ."
-  },
   "dependencies": {
     "@oxlint/plugins": "^1.63.0",
     "effect": "catalog:"

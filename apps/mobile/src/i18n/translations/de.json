@@ -6926,5 +6926,12 @@
     { "t": "Text", "i": 3, "c": " hat die Genehmigung zurückgezogen" }
   ],
   "2d7d1b0c9cbc05bf": "Unvollständiger Diff",
-  "af96352737147d90": "Aufgabe konnte nicht gestartet werden"
+  "af96352737147d90": "Aufgabe konnte nicht gestartet werden",
+  "1ab7245a1a413ac2": "Kontext zurückgeführt. Deine nächste Nachricht enthält ihn.",
+  "37437680961759c7": ["d4research auf ", ["host"], " hat einen Fehler zurückgegeben"],
+  "68e30106db1de767": ["Versuche es erneut. Wenn es weiter fehlschlägt, starte d4research auf ", ["host"], " neu."],
+  "215b0c667919779c": ["Wenn das nicht hilft, kopiere die Diagnosedaten und suche im Protokoll von d4research auf ", ["host"], " nach der Trace-ID."],
+  "55253b2649fa3c7a": "Die T3-Connect-Anmeldung dieses Geräts wurde nicht geladen",
+  "048df2fcba0c0a05": "Lade d4research auf diesem Gerät neu oder starte es neu.",
+  "9e2a4250338e7b0b": "Wenn sie dann immer noch nicht lädt, melde dich in den Einstellungen erneut bei T3 Connect an."
 }

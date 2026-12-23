@@ -1,9 +1,9 @@
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as Cause from "effect/Cause";
 import * as Result from "effect/Result";
-import * as Fiber from "effect/Fiber";
 import * as TestClock from "effect/testing/TestClock";
-import * as Deferred from "effect/Deferred";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- SDK fixture modules create isolated account transcripts.
 import * as NodeFSP from "node:fs/promises";
 import { COMPACT_SLASH_COMMAND } from "@d4research/provider-core/server/snapshotProbe";
@@ -13,6 +13,7 @@ import { ProviderInstanceId } from "@d4research/contracts";
 import * as Path from "effect/Path";
 import * as FileSystem from "effect/FileSystem";
 import * as Effect from "effect/Effect";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import { ClaudeSettings, type ServerProvider } from "@d4research/contracts";
@@ -634,6 +635,70 @@ it.effect("passes only launch --settings API auth to the probe, in a private fil
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect("passes plugins enabled by launch --settings to the probe with hooks still off", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const workspace = yield* fileSystem.makeTempDirectoryScoped();
+    const capturePath = path.join(workspace, "capture.json");
+    const binaryPath = yield* writeFakeClaudeCli(
+      workspace,
+      "claude-plugins",
+      makeFakeClaudeCliSource({ capturePath }),
+    );
+    const enabledPlugins = { "work@shop": true };
+    const settingsPath = path.join(workspace, "work-settings.json");
+    yield* fileSystem.writeFileString(settingsPath, JSON.stringify({ enabledPlugins }));
+    yield* probeClaudeCapabilities(
+      decodeClaudeSettings({ binaryPath, launchArgs: `--settings ${settingsPath}` }),
+      { PATH: hostPath, HOME: workspace },
+      workspace,
+      false,
+    );
+
+    const captured = JSON.parse(yield* fileSystem.readFileString(capturePath)) as {
+      readonly settingsPath: string;
+      readonly settingsFile: string | undefined;
+    };
+    assert.deepEqual(JSON.parse(captured.settingsFile ?? captured.settingsPath), {
+      disableAllHooks: true,
+      enabledPlugins,
+    });
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "drops launch --settings plugins that would make Claude Code ignore the hook switch",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const workspace = yield* fileSystem.makeTempDirectoryScoped();
+      const capturePath = path.join(workspace, "capture.json");
+      const binaryPath = yield* writeFakeClaudeCli(
+        workspace,
+        "claude-invalid-plugins",
+        makeFakeClaudeCliSource({ capturePath }),
+      );
+      const env = { ANTHROPIC_BASE_URL: "http://127.0.0.1:1" };
+      const enabledPlugins = { "work@shop": true, "other@shop": { version: "1.0.0" } };
+      yield* probeClaudeCapabilities(
+        decodeClaudeSettings({
+          binaryPath,
+          launchArgs: `--settings '${JSON.stringify({ env, enabledPlugins })}'`,
+        }),
+        { PATH: hostPath, HOME: workspace },
+        workspace,
+        false,
+      );
+
+      const captured = JSON.parse(yield* fileSystem.readFileString(capturePath)) as {
+        readonly settingsFile: string | undefined;
+      };
+      assert.deepEqual(JSON.parse(captured.settingsFile ?? ""), { disableAllHooks: true, env });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("keeps the launch --settings endpoint when Claude Code cannot report its settings", () =>
   Effect.gen(function* () {
     const workspace = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
@@ -666,5 +731,37 @@ it.effect("keeps the launch --settings endpoint when Claude Code cannot report i
       getSettingsError: "Unsupported control request subtype: get_settings",
     });
     assert.equal(rejected.settingsBaseUrl, "http://127.0.0.1:1");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("drops a launch that has not started as soon as the probe is interrupted", () =>
+  Effect.gen(function* () {
+    const workspace = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+    const waiting = yield* Deferred.make<void>();
+    let dropped = false;
+    // A spawn whose path check waits on a hung mount.
+    const spawner = ChildProcessSpawner.make(() =>
+      Deferred.succeed(waiting, undefined).pipe(
+        Effect.andThen(Effect.never),
+        Effect.onInterrupt(() =>
+          Effect.sync(() => {
+            dropped = true;
+          }),
+        ),
+        Effect.interruptible,
+      ),
+    );
+    const probe = yield* probeClaudeCapabilities(
+      decodeClaudeSettings({ binaryPath: "/hung/claude" }),
+      { PATH: hostPath, HOME: workspace },
+      workspace,
+    ).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.forkChild,
+    );
+    yield* Deferred.await(waiting);
+    yield* Fiber.interrupt(probe);
+    assert.isTrue(dropped);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

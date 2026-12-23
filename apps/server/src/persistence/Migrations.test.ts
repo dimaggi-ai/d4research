@@ -337,6 +337,7 @@ describe("runMigrations", () => {
         [197, "ProviderAutoUpdateReleases"],
         [198, "ScheduledTaskCreatedFrom"],
         [199, "ContextHandoffWindowIndex"],
+        [200, "ScopedMessageSearchThreadTriggers"],
       ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),

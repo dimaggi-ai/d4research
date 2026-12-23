@@ -7402,5 +7402,12 @@
     { "t": "Text", "i": 3, "c": " wycofał zatwierdzenie" }
   ],
   "2d7d1b0c9cbc05bf": "Częściowy diff",
-  "af96352737147d90": "Nie udało się rozpocząć zadania"
+  "af96352737147d90": "Nie udało się rozpocząć zadania",
+  "1ab7245a1a413ac2": "Kontekst scalono z powrotem. Twoja następna wiadomość go uwzględni.",
+  "37437680961759c7": ["d4research na ", ["host"], " zwrócił błąd"],
+  "68e30106db1de767": ["Spróbuj ponownie. Jeśli nadal się nie udaje, uruchom ponownie d4research na ", ["host"], "."],
+  "215b0c667919779c": ["Jeśli to nie pomoże, skopiuj diagnostykę i poszukaj Trace ID w dzienniku d4research na ", ["host"], "."],
+  "55253b2649fa3c7a": "Nie udało się załadować logowania T3 Connect na tym urządzeniu",
+  "048df2fcba0c0a05": "Odśwież lub uruchom ponownie d4research na tym urządzeniu.",
+  "9e2a4250338e7b0b": "Jeśli nadal się nie ładuje, zaloguj się ponownie do T3 Connect w Ustawieniach."
 }

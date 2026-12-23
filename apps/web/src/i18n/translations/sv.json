@@ -6156,7 +6156,6 @@
   "d6383e4d9c5818ca": "Mer",
   "9a4b206f464e2a69": "Sök på sidan",
   "ca25cfeda6c731f5": "Hård omladdning",
-  "7632e576bfdde552": "Öppna DevTools",
   "a1f05362e8741905": "Utseende",
   "b9bc0e4256a4f6a5": "Zoom",
   "c3f240817daeb15f": ["Profil: ", { "i": 1, "v": "v" }],
@@ -11791,7 +11790,6 @@
   "f5506b73a24c8877": "You",
   "9133aab202ae40be": ["Model: ", ["model"]],
   "d850daf1b6b2ef12": "Bifogade filer",
-  "eeb78eea8e8a26a5": [["hidden", "plural", { "other": [["hidden"], " dolda"] }]],
   "4b385e7de73cb88a": [["count", "plural", { "one": [["count"], "+ filer"], "other": [["count"], "+ filer"] }]],
   "45b09710cf223ed7": "Dölj identifierade e-postadresser, IP-adresser och API-nycklar på skärmen. Vissa uppgifter kan fortfarande synas. Text som skickas och kopieras förblir oförändrad.",
   "a81738c75c1f0847": "Sändningsläge",
@@ -11875,5 +11873,14 @@
   "fd95adc37a0f38d4": "Dialogruta",
   "b7a7f16b7321aaf2": "förlåt",
   "058e1fec997e39e2": "beta databas storlek disk lagring rensning lagringstid verktyg utdata resonemang",
-  "9c14669e3cb7e075": "klick fil sökväg chip förhandsvisning dialogruta popup modal högerpanel sidopanel"
+  "9c14669e3cb7e075": "klick fil sökväg chip förhandsvisning dialogruta popup modal högerpanel sidopanel",
+  "37437680961759c7": ["d4research på ", ["host"], " returnerade ett fel"],
+  "68e30106db1de767": ["Försök igen. Om det fortsätter att misslyckas, starta om d4research på ", ["host"], "."],
+  "215b0c667919779c": ["Om det inte hjälper, kopiera diagnostiken och sök efter spårnings-ID:t i d4researchs logg på ", ["host"], "."],
+  "8e4a0116a2538d46": [["hidden", "plural", { "one": [["hidden"], " dolt"], "other": [["hidden"], " dolda"] }]],
+  "1ab7245a1a413ac2": "Kontexten har mergats tillbaka. Ditt nästa meddelande tar med den.",
+  "60596eecf48fd5ad": "Växla DevTools",
+  "55253b2649fa3c7a": "Den här enhetens T3 Connect-inloggning lästes inte in",
+  "048df2fcba0c0a05": "Läs in igen eller starta om d4research på den här enheten.",
+  "9e2a4250338e7b0b": "Om den fortfarande inte läses in loggar du in på T3 Connect igen under Inställningar."
 }

@@ -6766,5 +6766,12 @@
     { "t": "Text", "i": 3, "c": " retiró su aprobación" }
   ],
   "2d7d1b0c9cbc05bf": "Diff parcial",
-  "af96352737147d90": "No se pudo iniciar la tarea"
+  "af96352737147d90": "No se pudo iniciar la tarea",
+  "1ab7245a1a413ac2": "Contexto fusionado de vuelta. Tu próximo mensaje lo incluirá.",
+  "37437680961759c7": ["d4research en ", ["host"], " devolvió un error"],
+  "68e30106db1de767": ["Vuelve a intentarlo. Si sigue fallando, reinicia d4research en ", ["host"], "."],
+  "215b0c667919779c": ["Si eso no ayuda, copia el diagnóstico y busca el ID de traza en el registro de d4research en ", ["host"], "."],
+  "55253b2649fa3c7a": "El inicio de sesión de T3 Connect de este dispositivo no se cargó",
+  "048df2fcba0c0a05": "Recarga o reinicia d4research en este dispositivo.",
+  "9e2a4250338e7b0b": "Si sigue sin cargarse, vuelve a iniciar sesión en T3 Connect en Ajustes."
 }

@@ -510,9 +510,10 @@ const fixture = (
                 }
                 return { sequence: 1, duplicate: false, storedEvents: [] };
               }),
-            settleThread: (input) =>
+            closeThread: (input) =>
               Effect.gen(function* () {
                 assert.isFalse(input.byOwnAgent);
+                assert.strictEqual(input.action, "settle");
                 yield* Ref.update(dispatches, (value) => [...value, "thread.settle"]);
                 const limit = yield* DispatchModeLimit;
                 yield* Ref.update(lifecycleLimits, (all) => [...all, limit?.runtimeMode]);

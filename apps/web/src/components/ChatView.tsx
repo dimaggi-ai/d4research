@@ -246,7 +246,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  Suspense,
   useImperativeHandle,
   type ReactNode,
   type RefObject,
@@ -619,7 +618,7 @@ import {
 } from "../proposedPlan";
 import { namedClipboardTarget, writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { resolveThreadWorkspaces } from "@d4research/shared/threadWorkspaces";
-import { ThreadPreviewMiniPlayer } from "./preview/ThreadPreviewMiniPlayer";
+import { ThreadPreviewMiniPlayerHost } from "./preview/ThreadPreviewMiniPlayerHost";
 import type { RightPanelTabsHandle } from "./RightPanelTabs";
 import { GitBranchIcon, ArrowRightLeftIcon } from "lucide-react";
 import { useBrowserHistoryStore } from "~/browserHistoryStore";
@@ -642,7 +641,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import PlanSidebar from "./PlanSidebar";
 import { researchActivitiesFromTurnItems } from "../researchTimeline";
 import { listDevScenarios, providerDriverSupportsPipelineOrchestration } from "../devPipeline";
-import { lazyWithReload } from "../lazyWithReload";
+import { lazyPanel } from "../lib/lazyPanel";
 import type { ElementContextDraft } from "../lib/elementContext";
 import type { PastedContextDraft } from "../lib/pastedContext";
 import { composeTextWithCards } from "../lib/userMessageContextComposition";
@@ -663,7 +662,6 @@ import {
 import { ThreadPodcastPlayer } from "./chat/ThreadPodcastPlayer";
 import { deriveResearchBannerSteps, ResearchProgressBanner } from "./chat/ResearchProgressBanner";
 import { PipelineResumeBanner } from "./chat/PipelineResumeBanner";
-import { SystemPanel } from "./SystemPanel";
 import { resolveThreadPr } from "./ThreadStatusIndicators";
 
 function isCompactCommandMessage(message: ChatMessage): boolean {
@@ -768,9 +766,10 @@ function useDraftHeroLayoutTransition(
   return { transitionGroupRef, composerAnchorRef, captureComposerRect } as const;
 }
 
-// Lazily loaded across a deploy boundary: a tab holding the previous build
-// asks for chunks this build renamed, so these recover instead of failing.
-const GitHistoryPanel = lazyWithReload(() => import("./GitHistoryPanel"));
+const GitHistoryPanel = lazyPanel(() => import("./GitHistoryPanel"));
+const SystemPanel = lazyPanel(async () => ({
+  default: (await import("./SystemPanel")).SystemPanel,
+}));
 
 const EMPTY_PENDING_FILE_SURFACE_IDS: ReadonlySet<string> = new Set();
 
@@ -7015,13 +7014,11 @@ export default function ChatView(props: ChatViewProps) {
         }}
       />
       {renderedRightPanelSurface?.kind === "git-history" && activeProject ? (
-        <Suspense fallback={null}>
-          <GitHistoryPanel
-            environmentId={activeProject.environmentId}
-            primaryCwd={gitCwd ?? activeProject.workspaceRoot}
-            workspaceRoots={resolveThreadWorkspaces(activeProject, activeThread)}
-          />
-        </Suspense>
+        <GitHistoryPanel
+          environmentId={activeProject.environmentId}
+          primaryCwd={gitCwd ?? activeProject.workspaceRoot}
+          workspaceRoots={resolveThreadWorkspaces(activeProject, activeThread)}
+        />
       ) : renderedRightPanelSurface?.kind === "plan" ? (
         <PlanSidebar
           activePlan={activePlan}
@@ -7863,7 +7860,7 @@ export default function ChatView(props: ChatViewProps) {
               <PreviewSessionSync threadRef={activeThreadRef} />
             ) : null}
             {!embedded && activeThreadRef && shownPreviewMiniPlayer ? (
-              <ThreadPreviewMiniPlayer
+              <ThreadPreviewMiniPlayerHost
                 key={`${activeThreadKey}:${previewMiniPlayerSourceKey(shownPreviewMiniPlayer.source)}`}
                 threadRef={activeThreadRef}
                 miniPlayer={shownPreviewMiniPlayer}

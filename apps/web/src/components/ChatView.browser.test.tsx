@@ -1218,9 +1218,10 @@ it("folds large logs containing thread links in both focused and redirected past
     );
   };
   pasteLog(editor.element(), ENVIRONMENT_ID);
-  await expect.element(editor.getByText("pasted-text.txt")).toBeVisible();
+  const folded = page.getByRole("button", { name: /^Remove Pasted text/ });
+  await vi.waitFor(() => expect(folded.elements()).toHaveLength(1));
   (editor.element() as HTMLElement).blur();
   pasteLog(document.body, "unavailable");
-  await expect.element(editor.getByText("pasted-text-2.txt")).toBeVisible();
+  await vi.waitFor(() => expect(folded.elements()).toHaveLength(2));
   expect(editor.element().textContent).not.toContain("retrying build job");
 });

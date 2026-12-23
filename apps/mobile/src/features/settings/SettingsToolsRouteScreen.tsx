@@ -412,7 +412,7 @@ function McpFailureRow(props: {
     actions.push({
       id: "remove",
       label: gt`Remove`,
-      accessibilityLabel: gt`Remove ${{ server: name }} from T3 Code`,
+      accessibilityLabel: gt`Remove ${{ server: name }} from d4research`,
       destructive: true,
       disabled: removing || !props.canRemove,
       onPress: () => remove(name, source, props.projectLabel),
@@ -672,7 +672,7 @@ function McpServerRow(props: {
       actions.push({
         id: "turn-on",
         label: gt({ context: "lets agents load an MCP server again" })`Turn on`,
-        accessibilityLabel: gt`Turn ${{ server: server.name }} back on for agents in T3 Code`,
+        accessibilityLabel: gt`Turn ${{ server: server.name }} back on for agents in d4research`,
         disabled: busy || !props.canEdit,
         onPress: () =>
           void run(() =>
@@ -688,7 +688,7 @@ function McpServerRow(props: {
       actions.push({
         id: "remove",
         label: gt`Remove`,
-        accessibilityLabel: gt`Remove ${{ server: server.name }} from T3 Code`,
+        accessibilityLabel: gt`Remove ${{ server: server.name }} from d4research`,
         destructive: true,
         disabled: busy || !props.canEdit,
         onPress: () =>
@@ -779,13 +779,13 @@ function AgentMcpServerSection(props: {
   const turnOnAction = (name: string) => (
     <RowAction
       label={gt({ context: "lets agents load an MCP server again" })`Turn on`}
-      accessibilityLabel={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
+      accessibilityLabel={gt`Turn ${{ server: name }} back on for agents in d4research`}
       disabled={!props.canSwitch}
       onPress={() => void turnOn(name)}
     />
   );
   const footer = [
-    gt`Servers from your agents' own configs. Adding one copies it to T3 Code without changing their files.`,
+    gt`Servers from your agents' own configs. Adding one copies it to d4research without changing their files.`,
     props.lockedReason,
   ]
     .filter((line) => line !== undefined)
@@ -878,7 +878,7 @@ function AgentMcpServerSection(props: {
               off
                 ? undefined
                 : added
-                  ? gt({ context: "agent MCP server already added to T3 Code" })`Added`
+                  ? gt({ context: "agent MCP server already added to d4research" })`Added`
                   : server.transport === undefined
                     ? gt({ context: "agent MCP server uses unsupported transport" })`Unsupported`
                     : undefined
@@ -888,8 +888,8 @@ function AgentMcpServerSection(props: {
                 turnOnAction(server.name)
               ) : added || server.transport === undefined ? undefined : (
                 <RowAction
-                  label={gt({ context: "verb, adds an agent's MCP server to T3 Code" })`Add`}
-                  accessibilityLabel={gt`Add ${{ server: server.name }} to T3 Code`}
+                  label={gt({ context: "verb, adds an agent's MCP server to d4research" })`Add`}
+                  accessibilityLabel={gt`Add ${{ server: server.name }} to d4research`}
                   disabled={!props.canAdd}
                   onPress={() => props.onImport(server)}
                 />

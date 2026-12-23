@@ -67,8 +67,8 @@ export function macOSMemoryMessage(
   formatBytes: (bytes: number) => string,
 ) {
   return memory.agentBytes === null
-    ? msg("macOS can include local agents and their tools in T3 Code’s memory total.")
-    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in T3 Code’s memory total.`;
+    ? msg("macOS can include local agents and their tools in d4research’s memory total.")
+    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in d4research’s memory total.`;
 }
 
 /** One machine's warning of one kind, hidden on this device. */

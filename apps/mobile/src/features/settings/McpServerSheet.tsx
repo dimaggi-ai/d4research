@@ -145,7 +145,7 @@ export function McpServerSheet(props: {
           ? gt`Add an MCP server`
           : mode.kind === "edit"
             ? gt`Edit ${{ server: mode.name }}`
-            : gt`Add ${{ server: mode.name }} to T3 Code`
+            : gt`Add ${{ server: mode.name }} to d4research`
       }
       fullHeight
       dismissDisabled={saving}
@@ -181,7 +181,7 @@ export function McpServerSheet(props: {
     >
       <FormScrollView ref={scroll}>
         {mode.kind === "add" ? (
-          <ListSection title={gt`How T3 Code reaches it`} separated>
+          <ListSection title={gt`How d4research reaches it`} separated>
             <ListChoiceRow
               label={gt`Command`}
               selected={!http}
@@ -210,11 +210,11 @@ export function McpServerSheet(props: {
             }
             footer={[
               mode.kind === "import"
-                ? gt`Every agent gets it from T3 Code. The agent's own config stays as it is.`
+                ? gt`Every agent gets it from d4research. The agent's own config stays as it is.`
                 : gt`Every agent in this environment gets it.`,
               ...(mode.kind === "import" && mode.server.dropped.length > 0
                 ? [
-                    gt`T3 Code doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`,
+                    gt`d4research doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`,
                   ]
                 : []),
             ].join("\n")}
@@ -310,10 +310,10 @@ export function McpServerSheet(props: {
               footer={
                 draft.oauth.manual
                   ? [
-                      gt`Use a client you registered with the server, for servers such as Google's that don't let T3 Code register one.`,
+                      gt`Use a client you registered with the server, for servers such as Google's that don't let d4research register one.`,
                       gt`Set the issuer only if it isn't the server itself, and the token endpoint only if it isn't on the issuer's address.`,
                     ].join("\n")
-                  : gt`T3 Code registers a client itself when the server signs in with OAuth and allows it.`
+                  : gt`d4research registers a client itself when the server signs in with OAuth and allows it.`
               }
             >
               <ListChoiceRow

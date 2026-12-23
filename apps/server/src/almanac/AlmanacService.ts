@@ -63,6 +63,9 @@ export class AlmanacService extends Context.Service<
 
 const BROWSE_PAGE = 20;
 const WRITE_REPLY_LIMIT = 2000;
+const REFUSAL_LIMIT = 300;
+/** What an MCP server puts before the text of a failed tool. */
+const TOOL_FAILURE = /^Error executing tool \S+:/;
 
 /** The first of the variables that is set. Older names still work for an existing install. */
 const env = (...names: ReadonlyArray<string>) =>
@@ -89,6 +92,12 @@ const make = Effect.gen(function* () {
 
   const fail = (code: AlmanacError["code"], operation: string, cause?: unknown) =>
     new AlmanacError({ code, operation, ...(cause === undefined ? {} : { cause }) });
+  const refused = (operation: string, reason: string) =>
+    new AlmanacError({
+      code: "rejected",
+      operation,
+      detail: reason.trim().replace(TOOL_FAILURE, "").trim().slice(0, REFUSAL_LIMIT),
+    });
 
   const sameOrigin = (candidateUrl: string, trustedUrl: string): boolean => {
     try {
@@ -168,7 +177,7 @@ const make = Effect.gen(function* () {
       try: (signal) => connection.call(target, name, args, signal),
       catch: (cause) => fail("unavailable", name, cause),
     });
-    if (result.isError) return yield* fail("rejected", name);
+    if (result.isError) return yield* refused(name, prose(result as Reply));
     return result as Reply;
   });
 
@@ -229,7 +238,15 @@ const make = Effect.gen(function* () {
     args: Record<string, unknown>,
     parse: (reply: string) => A | null,
   ) =>
-    invoke(target, name, args).pipe(Effect.flatMap((reply) => parsed(name, parse(prose(reply)))));
+    invoke(target, name, args).pipe(
+      Effect.flatMap((reply) => {
+        const text = prose(reply);
+        // Kumbuka answers a read of a missing note with the bare HTTP error, not marked as one.
+        return text.startsWith("HTTP 404: ")
+          ? Effect.fail(refused(name, text))
+          : parsed(name, parse(text));
+      }),
+    );
 
   yield* Effect.addFinalizer(() => Effect.sync(() => connection.close()));
 
@@ -338,19 +355,21 @@ const make = Effect.gen(function* () {
         Effect.map(written),
       );
     }),
-    update: Effect.fn("AlmanacService.update")(function* ({ memoryId, text }) {
+    update: Effect.fn("AlmanacService.update")(function* ({ memoryId, text, expectedVersion }) {
       const { target, profile, scope } = yield* resolve("update");
       if (profile !== KUMBUKA)
         return yield* run(target, "update", profile.update, { id: memoryId, text, scope }).pipe(
           Effect.map(written),
         );
       // The update names the version it replaces; the history reply ends with it.
-      const version = yield* kumbuka(
-        target,
-        "kumbuka_history",
-        { memory_id: memoryId },
-        (reply) => CURRENT_VERSION.exec(reply)?.[1] ?? null,
-      );
+      const version =
+        expectedVersion ??
+        (yield* kumbuka(
+          target,
+          "kumbuka_history",
+          { memory_id: memoryId },
+          (reply) => CURRENT_VERSION.exec(reply)?.[1] ?? null,
+        ));
       return yield* invoke(target, "kumbuka_update", {
         memory_id: memoryId,
         text,

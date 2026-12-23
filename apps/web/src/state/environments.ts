@@ -192,6 +192,11 @@ export function useIssuesSupported() {
   return useAtomValue(environmentSummaries.issuesSupportedAtom);
 }
 
+/** Whether any environment runs Storm Gate, the engine behind the Knowledge page. */
+export function useKnowledgeEnabled() {
+  return useAtomValue(environmentSummaries.knowledgeEnabledAtom);
+}
+
 export function useEnvironmentMachines() {
   return useAtomValue(environmentSummaries.machineByIdAtom);
 }

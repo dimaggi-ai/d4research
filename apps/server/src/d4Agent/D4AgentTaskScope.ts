@@ -162,9 +162,13 @@ const TaskMcpRequest = Schema.Struct({
   ),
 });
 
-// Scoped tasks retain development tools that operate on their own thread. Storm
-// Gate is the environment's shared memory; its writes are proposals pending review.
+// Scoped tasks retain development tools that operate on their own thread. They may read the
+// shared memory and not write it; Storm Gate's writes are proposals pending review.
 const ownThreadTools = new Set([
+  "almanac_recall",
+  "almanac_search",
+  "almanac_read",
+  "almanac_browse",
   "knowledge_search",
   "knowledge_read",
   "knowledge_fact",
@@ -206,6 +210,13 @@ export const isAllowedTaskMcpRequest = (value: unknown, threadId: ThreadId): boo
       "notifications/cancelled",
     ].includes(request.method);
   const name = request.params?.name;
+  // Providers that load tools late find and call them through these two.
+  if (name === "tool_search") return true;
+  if (name === "tool_call")
+    return isAllowedTaskMcpRequest(
+      { method: "tools/call", params: request.params?.arguments },
+      threadId,
+    );
   if (name === undefined) return false;
   if (
     ["research_delegate", "research_artifact_read", "pipeline_list", "pipeline_get"].includes(name)

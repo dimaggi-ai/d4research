@@ -59,6 +59,29 @@ function harness() {
 }
 
 describe("environment summary subscriptions", () => {
+  it("reports Knowledge only while an enabled environment runs its engine", () => {
+    const h = harness();
+    const withEngine = (enabled: boolean) =>
+      ({ ...config(), settings: { stormGate: { enabled } } }) as ServerConfig;
+    try {
+      h.registry.set(h.configs(FIRST), withEngine(false));
+      h.registry.set(h.configs(SECOND), null);
+      expect(h.registry.get(h.knowledgeEnabledAtom)).toBe(false);
+      h.registry.set(h.configs(SECOND), withEngine(true));
+      expect(h.registry.get(h.knowledgeEnabledAtom)).toBe(true);
+      h.registry.set(h.catalog, {
+        isReady: true,
+        entries: new Map([
+          [FIRST, entry(FIRST)],
+          [SECOND, { ...entry(SECOND), enabled: false }],
+        ]),
+      });
+      expect(h.registry.get(h.knowledgeEnabledAtom)).toBe(false);
+    } finally {
+      h.registry.dispose();
+    }
+  });
+
   it("tracks loaded configs across environments, config loss and removal", () => {
     const h = harness();
     const stop = h.registry.subscribe(h.pullRequestsSupportedAtom, () => {});

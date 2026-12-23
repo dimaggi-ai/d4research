@@ -139,6 +139,15 @@ describe("Kumbuka reply parsing", () => {
     ).toEqual(["first snippet"]);
   });
 
+  it("says when a reply was cut at the size limit", () => {
+    const note = `${ID} 2026-12-01 [/work; namespace=d4] one`;
+    const passage = `d4 ${ID}@${REV} 0-9 Title 2026-12-01\nsnippet`;
+    expect(parseRecall(`${note}\ntruncated; read ${ID}`)).toHaveProperty("truncated", true);
+    expect(parseSearch(`${passage}\ntruncated; read ${ID}`)).toHaveProperty("truncated", true);
+    expect(parseRecall(note)).not.toHaveProperty("truncated");
+    expect(parseSearch(passage)).not.toHaveProperty("truncated");
+  });
+
   it("separates categories from replacements in recall replies", () => {
     expect(parseRecall("no memories")).toEqual({ memories: [] });
     expect(

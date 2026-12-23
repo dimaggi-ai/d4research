@@ -7,6 +7,7 @@ import {
   splitNote,
   splitPage,
   topicName,
+  unreadReason,
   wholeNote,
   type MemoryPlace,
   type PageMatch,
@@ -211,6 +212,8 @@ function ResultsPage({ query, ...view }: ViewProps & { query: string }) {
   const pages = pageMatches(search.data?.passages ?? []);
   const notes = recall.data?.memories ?? [];
   const settled = (search.data ?? search.error) !== null && (recall.data ?? recall.error) !== null;
+  const failed = [search, recall].filter((query) => query.error !== null);
+  const errors = new Set([search.error, recall.error].filter((error) => error !== null));
   const matches = (weak: boolean) => {
     const inGroup = (item: { readonly weak?: boolean }) => (item.weak ?? false) === weak;
     const [foundPages, foundNotes] = [pages.filter(inGroup), notes.filter(inGroup)];
@@ -229,22 +232,37 @@ function ResultsPage({ query, ...view }: ViewProps & { query: string }) {
   const weak = settled ? matches(true) : null;
   return (
     <>
-      {search.error ? <Message alert>{search.error}</Message> : null}
-      {recall.error ? <Message alert>{recall.error}</Message> : null}
+      {[...errors].map((error) => (
+        <Message key={error} alert>
+          {error}
+        </Message>
+      ))}
+      {failed.length > 0 ? (
+        <SettingsSection>
+          <SettingsActionRow
+            label="Try again"
+            disabled={failed.some((query) => query.isPending)}
+            onPress={() => {
+              for (const query of failed) query.refresh();
+            }}
+          />
+        </SettingsSection>
+      ) : null}
       {search.data?.indexingIncomplete ? (
         <Message>Some pages are still being indexed, so results may be missing.</Message>
       ) : null}
       {good ? <SettingsSection title={`Results for “${query}”`}>{good}</SettingsSection> : null}
       {settled ? null : <Message>Searching…</Message>}
-      {settled && !good && !weak && !search.error && !recall.error ? (
-        <Message>No matches.</Message>
-      ) : null}
+      {settled && !good && !weak && failed.length === 0 ? <Message>No matches.</Message> : null}
       {weak ? (
         <SettingsSection
           title={good ? "Less likely matches" : "Nothing matches closely. These may be related."}
         >
           {weak}
         </SettingsSection>
+      ) : null}
+      {settled && (search.data?.truncated || recall.data?.truncated) ? (
+        <Message>Only the closest matches are shown.</Message>
       ) : null}
     </>
   );
@@ -296,9 +314,11 @@ function NotePage({
   const canForget = useAtomValue(almanac.almanacForgetCommand.permissionAtom(environmentId));
   const note = useEnvironmentQuery(almanac.almanacDocumentQuery(environmentId, memory.id));
   const [draft, setDraft] = useState<string | null>(null);
+  const [version, setVersion] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const full = wholeNote(memory.text, note);
+  const unread = full === null ? null : unreadReason(note);
   const { label, title, body } = splitNote(full ?? memory.text);
   const newer = memory.replacedBy ?? memory.maybeReplacedBy;
   const save = async () => {
@@ -307,7 +327,11 @@ function NotePage({
     setError(null);
     const result = await update({
       environmentId,
-      input: { memoryId: memory.id, text: draft.trim() },
+      input: {
+        memoryId: memory.id,
+        text: draft.trim(),
+        ...(version === undefined ? {} : { expectedVersion: version }),
+      },
     });
     setBusy(false);
     if (result._tag === "Success") setDraft(null);
@@ -364,6 +388,7 @@ function NotePage({
           {body.includes("\n") ? <Markdown text={body} /> : <Text selectable>{body}</Text>}
         </View>
       ) : null}
+      {unread ? <Message alert>{`This note could not be read. ${unread}`}</Message> : null}
       {full !== null ? null : note.error ? (
         <Message alert>
           {`Only part of this note could be loaded, so it cannot be edited. ${note.error}`}
@@ -377,8 +402,12 @@ function NotePage({
           <>
             <SettingsActionRow
               label="Edit"
-              disabled={!canUpdate || busy || full === null}
-              onPress={() => setDraft(full)}
+              disabled={!canUpdate || busy || full === null || unread !== null}
+              onPress={() => {
+                setDraft(full);
+                setError(null);
+                setVersion(note.data?.version);
+              }}
             />
             <SettingsActionRow
               label="Delete"
@@ -402,7 +431,14 @@ function NotePage({
               disabled={busy || !draft.trim()}
               onPress={() => void save()}
             />
-            <SettingsActionRow label="Cancel" disabled={busy} onPress={() => setDraft(null)} />
+            <SettingsActionRow
+              label="Cancel"
+              disabled={busy}
+              onPress={() => {
+                setDraft(null);
+                setError(null);
+              }}
+            />
           </>
         )}
       </SettingsSection>

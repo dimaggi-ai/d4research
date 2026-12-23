@@ -14,6 +14,7 @@ import { ChevronRightIcon, FileTextIcon, FolderIcon, StickyNoteIcon } from "luci
 import { Fragment, type ReactNode } from "react";
 import { almanac } from "../../../state/almanac";
 import { useEnvironmentQuery } from "../../../state/query";
+import { Button } from "../../ui/button";
 import { MemoryListing, MemoryMessage } from "./MemoryListing";
 import type { MemoryViewProps } from "./memoryPlace";
 
@@ -243,6 +244,7 @@ export function ResultsPage({
   const pages = pageMatches(search.data?.passages ?? []);
   const notes = recall.data?.memories ?? [];
   const settled = (search.data ?? search.error) !== null && (recall.data ?? recall.error) !== null;
+  const failed = [search, recall].filter((query) => query.error !== null);
   const matches = (weak: boolean) => {
     const inGroup = (item: { readonly weak?: boolean }) => (item.weak ?? false) === weak;
     const [foundPages, foundNotes] = [pages.filter(inGroup), notes.filter(inGroup)];
@@ -267,13 +269,22 @@ export function ResultsPage({
   return (
     <article className="space-y-4">
       <h2 className="text-xl font-semibold break-words">Results for “{query}”</h2>
-      {[search.error, recall.error].map(
-        (error, index) =>
-          error && (
-            <MemoryMessage key={index === 0 ? "pages" : "notes"} alert>
-              {error}
-            </MemoryMessage>
-          ),
+      {[...new Set(failed.map((query) => query.error))].map((error) => (
+        <MemoryMessage key={error} alert>
+          {error}
+        </MemoryMessage>
+      ))}
+      {failed.length > 0 && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={failed.some((query) => query.isPending)}
+          onClick={() => {
+            for (const query of failed) query.refresh();
+          }}
+        >
+          Try again
+        </Button>
       )}
       {search.data?.indexingIncomplete && (
         <MemoryMessage>
@@ -282,7 +293,7 @@ export function ResultsPage({
       )}
       {good}
       {!settled && <MemoryMessage>Searching…</MemoryMessage>}
-      {settled && !good && !weak && !search.error && !recall.error && (
+      {settled && !good && !weak && failed.length === 0 && (
         <MemoryMessage>No matches.</MemoryMessage>
       )}
       {weak &&
@@ -301,6 +312,9 @@ export function ResultsPage({
             {weak}
           </section>
         ))}
+      {settled && (search.data?.truncated || recall.data?.truncated) && (
+        <MemoryMessage>Only the closest matches are shown.</MemoryMessage>
+      )}
     </article>
   );
 }

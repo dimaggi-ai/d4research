@@ -1,7 +1,8 @@
+import { AlmanacError } from "@d4research/contracts/almanac";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 import { joinDocument } from "./almanac.ts";
-import { splitNote, wholeNote } from "./almanacText.ts";
+import { splitNote, unreadReason, wholeNote } from "./almanacText.ts";
 
 const readFrom = (text: string, size: number) => (start: number) => {
   const end = Math.min(start + size, text.length);
@@ -37,6 +38,25 @@ describe("what an edit starts from", () => {
     ["nothing from an excerpt cut at the start", "…cut", null, "offline", null],
   ])("takes %s", (_, excerpt, data, error, expected) => {
     expect(wholeNote(excerpt, { data, error })).toBe(expected);
+  });
+
+  it.each([
+    ["a note that was read", null, null, null],
+    [
+      "a note that is gone",
+      "HTTP 404",
+      new AlmanacError({ code: "rejected", operation: "read" }),
+      "HTTP 404",
+    ],
+    ["a failure without a code", "offline", new Error("offline"), "offline"],
+    [
+      "a provider that cannot read notes",
+      "No read tool",
+      new AlmanacError({ code: "unsupported", operation: "read" }),
+      null,
+    ],
+  ])("tells why it may be out of date: %s", (_, error, failure, expected) => {
+    expect(unreadReason({ error, failure })).toBe(expected);
   });
 });
 

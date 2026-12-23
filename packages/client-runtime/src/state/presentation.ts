@@ -423,6 +423,14 @@ export function createEnvironmentSummaryAtoms(input: {
           .issues === true,
     ),
   );
+  // A disabled connection keeps its cached config, and Knowledge cannot open it.
+  const knowledgeEnabledAtom = Atom.make((get) =>
+    [...enabledEnvironmentIds(get(input.catalogValueAtom))].some(
+      (environmentId) =>
+        get(input.presentationAtom(environmentId))?.serverConfig?.settings.stormGate.enabled ===
+        true,
+    ),
+  );
   return {
     environmentIdsAtom,
     connectedEnvironmentIdsAtom,
@@ -431,5 +439,6 @@ export function createEnvironmentSummaryAtoms(input: {
     machineByIdAtom,
     pullRequestsSupportedAtom,
     issuesSupportedAtom,
+    knowledgeEnabledAtom,
   };
 }

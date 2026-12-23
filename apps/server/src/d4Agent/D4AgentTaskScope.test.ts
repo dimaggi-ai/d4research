@@ -159,6 +159,10 @@ it("task MCP policy permits its own tools and refuses unscoped retrieval and cro
     "t3_worktree_status",
     "t3_worktree_handoff",
     "skills_search",
+    "almanac_recall",
+    "almanac_search",
+    "almanac_read",
+    "almanac_browse",
     "knowledge_search",
     "knowledge_read",
     "knowledge_fact",
@@ -171,6 +175,9 @@ it("task MCP policy permits its own tools and refuses unscoped retrieval and cro
     isAllowedTaskMcpRequest(request("t3_thread_read", { threadId: "dimaggi-thread" }), threadId),
   );
   for (const name of [
+    "almanac_remember",
+    "almanac_update",
+    "almanac_forget",
     "memory_search",
     "brain_search",
     "t3_thread_search",
@@ -181,6 +188,18 @@ it("task MCP policy permits its own tools and refuses unscoped retrieval and cro
     "create_threads",
   ])
     assert.isFalse(isAllowedTaskMcpRequest(request(name), threadId));
+  assert.isTrue(isAllowedTaskMcpRequest(request("tool_search", { query: "almanac" }), threadId));
+  const through = (name: string, input: Record<string, unknown> = {}) =>
+    request("tool_call", { name, arguments: input });
+  assert.isTrue(isAllowedTaskMcpRequest(through("almanac_recall", { query: "q" }), threadId));
+  for (const call of [
+    request("tool_call"),
+    through("almanac_remember", { text: "x" }),
+    through("delegate_task"),
+    through("t3_thread_read", { threadId: "dimaggi-thread" }),
+    through("tool_call", { name: "almanac_remember", arguments: { text: "x" } }),
+  ])
+    assert.isFalse(isAllowedTaskMcpRequest(call, threadId));
   assert.isFalse(isAllowedTaskMcpRequest([request("pipeline_list")], threadId));
   assert.isFalse(isAllowedTaskMcpRequest({ method: "resources/read" }, threadId));
 });

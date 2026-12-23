@@ -128,6 +128,12 @@ describe("combined provider handoff context block", () => {
     expect(extracted.handoff?.target).toBe("claude / claude-sonnet-5");
   });
 
+  it("names the memory tools a session has", () => {
+    const text = appendProviderHandoffContext(instruction, baseInput);
+    expect(text).toContain("almanac_recall");
+    expect(text).not.toContain("memory_search");
+  });
+
   it("returns the text unchanged when the inner structure is damaged", () => {
     const text = appendProviderHandoffContext(instruction, baseInput);
     for (const damaged of [

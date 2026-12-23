@@ -6,6 +6,7 @@ import {
   dayLabel,
   splitNote,
   splitPage,
+  unreadReason,
   wholeNote,
   type MemoryPlace,
 } from "@d4research/client-runtime/state/almanac-text";
@@ -46,7 +47,8 @@ export function DocumentPage({
   );
   const parts = data && splitPage(data.content, page.title);
   const { section } = page;
-  const loaded = data !== null;
+  // A heading in a later part exists only once all parts are in.
+  const loaded = data?.complete ?? false;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the rendered page to the section a search matched.
   useEffect(() => {
     if (loaded && section) scrollToHeading(body.current, section);
@@ -131,10 +133,12 @@ export function NotePage({
   const canForget = useAtomValue(almanac.almanacForgetCommand.permissionAtom(environmentId));
   const note = useEnvironmentQuery(almanac.almanacDocumentQuery(environmentId, memory.id));
   const [draft, setDraft] = useState<string | null>(null);
+  const [version, setVersion] = useState<number>();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const full = wholeNote(memory.text, note);
+  const unread = full === null ? null : unreadReason(note);
   const { label, title, body } = splitNote(full ?? memory.text);
   const newer = memory.replacedBy ?? memory.maybeReplacedBy;
   const save = async () => {
@@ -143,7 +147,11 @@ export function NotePage({
     setError(null);
     const result = await update({
       environmentId,
-      input: { memoryId: memory.id, text: draft.trim() },
+      input: {
+        memoryId: memory.id,
+        text: draft.trim(),
+        ...(version === undefined ? {} : { expectedVersion: version }),
+      },
     });
     setBusy(false);
     if (result._tag === "Success") setDraft(null);
@@ -201,6 +209,7 @@ export function NotePage({
           onChange={(event) => setDraft(event.target.value)}
         />
       )}
+      {unread && <MemoryMessage alert>This note could not be read. {unread}</MemoryMessage>}
       {full === null &&
         (note.error ? (
           <MemoryMessage alert>
@@ -215,7 +224,15 @@ export function NotePage({
             <Button size="sm" disabled={busy || !draft.trim()} onClick={() => void save()}>
               Save
             </Button>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDraft(null)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                setDraft(null);
+                setError(null);
+              }}
+            >
               Cancel
             </Button>
           </>
@@ -234,8 +251,12 @@ export function NotePage({
             <Button
               variant="ghost"
               size="sm"
-              disabled={!canUpdate || busy || full === null}
-              onClick={() => setDraft(full)}
+              disabled={!canUpdate || busy || full === null || unread !== null}
+              onClick={() => {
+                setDraft(full);
+                setError(null);
+                setVersion(note.data?.version);
+              }}
             >
               Edit
             </Button>
@@ -275,7 +296,12 @@ export function NewNotePage({
     setBusy(false);
     if (result._tag === "Success") {
       setText("");
-      setStatus({ alert: false, text: "Note saved." });
+      setStatus({
+        alert: false,
+        text: result.value.result.startsWith("duplicate")
+          ? "This note was saved before."
+          : "Note saved.",
+      });
     } else setStatus({ alert: true, text: formatEnvironmentQueryError(result.cause, m) });
   };
   return (

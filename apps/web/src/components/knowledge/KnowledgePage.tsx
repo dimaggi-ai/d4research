@@ -98,7 +98,7 @@ function KnowledgeEnvironment({ environmentId }: { environmentId: EnvironmentId 
             ? status.data.running
               ? `Running · ${status.data.namespace}`
               : `Configured · ${status.data.namespace}`
-            : "Enable Storm Gate in Settings → Second brain."}
+            : "Storm Gate is off on this environment."}
           {status.data.detail ? ` ${status.data.detail}` : ""}
         </p>
       )}

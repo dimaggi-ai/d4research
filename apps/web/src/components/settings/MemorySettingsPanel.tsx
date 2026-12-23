@@ -29,7 +29,7 @@ export function MemorySettingsPanel() {
   );
 }
 
-function MemoryPanel({ environmentId }: { environmentId: EnvironmentId }) {
+export function MemoryPanel({ environmentId }: { environmentId: EnvironmentId }) {
   const registry = useContext(RegistryContext);
   const almanacStatus = useEnvironmentQuery(almanac.almanacStatusQuery(environmentId));
   const hash = useLocation({ select: (location) => location.hash.replace(/^#/, "") });
@@ -40,13 +40,13 @@ function MemoryPanel({ environmentId }: { environmentId: EnvironmentId }) {
   const tab = linkedTab ?? chosenTab;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- owns the window focus listener; Almanac changes outside this client.
   useEffect(() => {
-    const refresh = () => almanac.refresh(environmentId, registry);
+    const refresh = () => almanac.refreshListings(environmentId, registry);
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, [environmentId, registry]);
   const almanacConnected = almanacStatus.data?.connected ?? false;
   const summary = !almanacStatus.data
-    ? "Checking Almanac…"
+    ? (almanacStatus.error ?? "Checking Almanac…")
     : almanacConnected
       ? "Almanac connected"
       : almanacStatus.data.configured
@@ -71,7 +71,7 @@ function MemoryPanel({ environmentId }: { environmentId: EnvironmentId }) {
       {tab === "library" ? (
         <MemoryLibrary
           environmentId={environmentId}
-          almanacEnabled={almanacStatus.data?.configured ?? false}
+          almanacEnabled={almanacStatus.data?.configured !== false}
         />
       ) : (
         <AlmanacConfiguration environmentId={environmentId} almanacConnected={almanacConnected} />

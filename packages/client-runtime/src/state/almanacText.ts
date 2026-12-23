@@ -156,6 +156,18 @@ export function wholeNote(
   return note.error !== null && !cut ? excerpt : null;
 }
 
+/**
+ * Why a note may be gone or changed although its text is shown, or null once it was read. The list
+ * text of a provider without a read tool is all there is, so that is no reason.
+ */
+export function unreadReason(note: {
+  readonly error: string | null;
+  readonly failure: unknown;
+}): string | null {
+  const { code } = (note.failure ?? {}) as { readonly code?: unknown };
+  return code === "unsupported" ? null : note.error;
+}
+
 /** A search excerpt arrives as Markdown source on one line; this leaves its words. */
 export function plainExcerpt(text: string): string {
   const [head = "", description = ""] =

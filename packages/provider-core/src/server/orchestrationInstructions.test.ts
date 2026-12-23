@@ -12,13 +12,13 @@ import {
 import { buildRuntimeInstructions } from "./runtimeInstructions.ts";
 
 describe("T3 device instructions", () => {
-  it("directs all MCP-enabled provider sessions to Storm Gate reads and proposal writes", () => {
+  it("directs all MCP-enabled provider sessions to the shared memory", () => {
     assert.include(
       T3_CODE_ORCHESTRATION_INSTRUCTIONS,
       "Before answering personal or project questions",
     );
-    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "Storm Gate namespace");
-    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "human acceptance");
+    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "almanac_recall");
+    assert.include(T3_CODE_ORCHESTRATION_INSTRUCTIONS, "almanac_read");
   });
 
   it.each([

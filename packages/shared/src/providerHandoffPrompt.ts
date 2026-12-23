@@ -117,17 +117,29 @@ export function parseProviderHandoffPrompt(text: string): ParsedProviderHandoffP
 
 const HANDOFF_CONTEXT_TAG = "handoff_context";
 const CONTEXT_SUMMARY_HEADER_LINE = "Context summary (reference only):";
-const CONTEXT_TRAILER_LINE = [
-  "This provider handoff stays in the same d4research thread; the visible transcript remains authoritative.",
-  "The user's message above this block is the current instruction: act on it.",
-  'Use memory_search with connector="local" for more shared context.',
-  "Do not resume other prior work beyond the user's instruction.",
-].join(" ");
-// Persisted handoff blocks used an em dash before the current colon separator.
-const LEGACY_CONTEXT_TRAILER_LINE = CONTEXT_TRAILER_LINE.replace(
-  "instruction: act",
-  `instruction ${String.fromCodePoint(0x2014)} act`,
+const contextTrailerLine = (memoryLine: string) =>
+  [
+    "This provider handoff stays in the same d4research thread; the visible transcript remains authoritative.",
+    "The user's message above this block is the current instruction: act on it.",
+    memoryLine,
+    "Do not resume other prior work beyond the user's instruction.",
+  ].join(" ");
+const CONTEXT_TRAILER_LINE = contextTrailerLine(
+  "Use almanac_recall or almanac_search for shared memory.",
 );
+// Persisted handoff blocks named the removed local Memo, some with an em dash before the
+// current colon separator. They must still parse so old threads render unchanged.
+const MEMO_CONTEXT_TRAILER_LINE = contextTrailerLine(
+  'Use memory_search with connector="local" for more shared context.',
+);
+const ACCEPTED_CONTEXT_TRAILER_LINES = new Set([
+  CONTEXT_TRAILER_LINE,
+  MEMO_CONTEXT_TRAILER_LINE,
+  MEMO_CONTEXT_TRAILER_LINE.replace(
+    "instruction: act",
+    `instruction ${String.fromCodePoint(0x2014)} act`,
+  ),
+]);
 const SKILLS_PREFIX = "Configured global and chat skills: ";
 const PROJECT_PREFIX = "Project: ";
 const OPEN_TAG = `<${HANDOFF_CONTEXT_TAG}>`;
@@ -233,11 +245,7 @@ function parseHandoffBlockBody(rawBody: string): ParsedHandoffBlockBody | null {
   if (!lines[2]?.startsWith(TARGET_MODEL_PREFIX)) return null;
 
   const trailerIndex = lines.length - 1;
-  if (
-    lines[trailerIndex] !== CONTEXT_TRAILER_LINE &&
-    lines[trailerIndex] !== LEGACY_CONTEXT_TRAILER_LINE
-  )
-    return null;
+  if (!ACCEPTED_CONTEXT_TRAILER_LINES.has(lines[trailerIndex]!)) return null;
   if (lines[trailerIndex - 1] !== "") return null;
 
   // `>= trailerIndex - 2` also rejects a header with an empty summary body.

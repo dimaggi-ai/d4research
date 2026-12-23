@@ -1,5 +1,6 @@
 import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
 import * as C from "@d4research/contracts/stormGate";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 import * as Schema from "effect/Schema";
@@ -23,7 +24,8 @@ export const StormGateToolkit = Toolkit.make(
     success: C.StormGateSearchResult,
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
+    .annotate(Tool.OpenWorld, false)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenWhileStormGateOff),
   Tool.make("knowledge_read", {
     ...common,
     description:
@@ -32,7 +34,8 @@ export const StormGateToolkit = Toolkit.make(
     success: C.StormGateReadSourceResult,
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
+    .annotate(Tool.OpenWorld, false)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenWhileStormGateOff),
   Tool.make("knowledge_fact", {
     ...common,
     description:
@@ -41,7 +44,8 @@ export const StormGateToolkit = Toolkit.make(
     success: C.StormGateFact,
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.OpenWorld, false),
+    .annotate(Tool.OpenWorld, false)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenWhileStormGateOff),
   Tool.make("knowledge_propose_page", {
     ...common,
     description:
@@ -52,7 +56,8 @@ export const StormGateToolkit = Toolkit.make(
     .annotate(Tool.Readonly, false)
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Idempotent, true)
-    .annotate(Tool.OpenWorld, false),
+    .annotate(Tool.OpenWorld, false)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenWhileStormGateOff),
   Tool.make("knowledge_propose_memory", {
     ...common,
     description:
@@ -63,5 +68,6 @@ export const StormGateToolkit = Toolkit.make(
     .annotate(Tool.Readonly, false)
     .annotate(Tool.Destructive, false)
     .annotate(Tool.Idempotent, true)
-    .annotate(Tool.OpenWorld, false),
+    .annotate(Tool.OpenWorld, false)
+    .annotate(McpSchema.EnabledWhen, Invocation.hiddenWhileStormGateOff),
 );

@@ -62,7 +62,7 @@ function EnvironmentMemory({ target }: { target: SettingsTarget }) {
       {view === "library" ? (
         <SettingsMemoryLibrary
           environmentId={environmentId}
-          almanacEnabled={almanacStatus.data?.configured ?? false}
+          almanacEnabled={almanacStatus.data?.configured !== false}
         />
       ) : (
         <AlmanacSettings

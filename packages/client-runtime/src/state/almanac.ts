@@ -7,6 +7,7 @@ import type {
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { WS_METHODS } from "@d4research/contracts/rpc";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
@@ -20,28 +21,50 @@ export interface AlmanacDocument {
   readonly content: string;
   /** False while later parts load, and for a document past the read limit. */
   readonly complete: boolean;
+  /** The version of a note this text is; an edit of it names this one. */
+  readonly version?: number;
 }
 
-/** Puts the windows a provider hands out back together, reading each one where the last ended. */
+// A note outside the shared scope names its scope before or after the version.
+const noteVersion = (uri: string) => {
+  const version = /^memory:[^#?]+(?:\?.*)?#v(\d+)(?=\?|$)/.exec(uri)?.[1];
+  return version ? { version: Number(version) } : {};
+};
+
+/**
+ * Puts the windows a provider hands out back together, reading each one where the last ended.
+ * A window whose refresh failed counts with the text it had, so nothing already read goes away.
+ */
 export function joinDocument<E>(
   readWindow: (start: number) => AsyncResult.AsyncResult<AlmanacReadResult, E>,
 ): AsyncResult.AsyncResult<AlmanacDocument, E> {
   let content = "";
   let start = 0;
+  let version: { version?: number } = {};
+  let failed: AsyncResult.Failure<AlmanacReadResult, E> | undefined;
   for (let window = 1; ; window += 1) {
     const result = readWindow(start);
-    if (result._tag === "Initial" && window > 1) {
-      return AsyncResult.success({ content, complete: false }, { waiting: true });
+    if (result._tag === "Failure") failed ??= result;
+    const part = Option.getOrUndefined(AsyncResult.value(result));
+    if (part) {
+      content += part.content;
+      if (window === 1) version = noteVersion(part.uri);
+      if (part.end < part.total && part.end > start && window < MAX_WINDOWS) {
+        start = part.end;
+        continue;
+      }
     }
-    if (result._tag !== "Success") {
-      return AsyncResult.map(result, () => ({ content, complete: false }));
+    const document = { content, complete: !!part && part.end >= part.total, ...version };
+    if (window === 1 && !part) return AsyncResult.map(result, () => document);
+    if (failed) {
+      return AsyncResult.failure(failed.cause, {
+        previousSuccess: Option.some(AsyncResult.success(document)),
+        waiting: failed.waiting,
+      });
     }
-    content += result.value.content;
-    const { end, total } = result.value;
-    if (end >= total || end <= start || window === MAX_WINDOWS) {
-      return AsyncResult.map(result, () => ({ content, complete: end >= total }));
-    }
-    start = end;
+    return result._tag === "Success"
+      ? AsyncResult.map(result, () => document)
+      : AsyncResult.success(document, { waiting: true });
   }
 }
 
@@ -53,8 +76,20 @@ export function createAlmanacEnvironmentAtoms<R, E>(
   const revision = Atom.family((_environmentId: EnvironmentId) =>
     Atom.make(0).pipe(Atom.keepAlive),
   );
-  const refresh = (environmentId: EnvironmentId, registry: AtomRegistry.AtomRegistry) => {
+  const rankedRevision = Atom.family((_environmentId: EnvironmentId) =>
+    Atom.make(0).pipe(Atom.keepAlive),
+  );
+  /**
+   * For a window focus: a change made elsewhere may be missing. Reranking a search or a recall
+   * takes seconds, so those are not repeated and show such a change once their answer is stale.
+   */
+  const refreshListings = (environmentId: EnvironmentId, registry: AtomRegistry.AtomRegistry) => {
     registry.update(revision(environmentId), (value) => value + 1);
+  };
+  /** After a write or a new connection command every earlier answer is out of date. */
+  const refresh = (environmentId: EnvironmentId, registry: AtomRegistry.AtomRegistry) => {
+    refreshListings(environmentId, registry);
+    registry.update(rankedRevision(environmentId), (value) => value + 1);
   };
   const refreshTrigger = ({ environmentId }: { readonly environmentId: EnvironmentId }) =>
     revision(environmentId);
@@ -65,6 +100,11 @@ export function createAlmanacEnvironmentAtoms<R, E>(
   const query = {
     staleTimeMs: 30_000,
     refreshTrigger,
+  };
+  const ranked = {
+    staleTimeMs: 30_000,
+    refreshTrigger: ({ environmentId }: { readonly environmentId: EnvironmentId }) =>
+      rankedRevision(environmentId),
   };
   const status = createEnvironmentRpcQueryAtomFamily(runtime, {
     ...query,
@@ -77,12 +117,12 @@ export function createAlmanacEnvironmentAtoms<R, E>(
     tag: WS_METHODS.almanacBrowse,
   });
   const search = createEnvironmentRpcQueryAtomFamily(runtime, {
-    ...query,
+    ...ranked,
     label: "almanac:search",
     tag: WS_METHODS.almanacSearch,
   });
   const recall = createEnvironmentRpcQueryAtomFamily(runtime, {
-    ...query,
+    ...ranked,
     label: "almanac:recall",
     tag: WS_METHODS.almanacRecall,
   });
@@ -103,6 +143,7 @@ export function createAlmanacEnvironmentAtoms<R, E>(
   );
   return {
     refresh,
+    refreshListings,
     almanacStatusQuery: (environmentId: EnvironmentId) => status({ environmentId, input: {} }),
     almanacBrowseQuery: ({ environmentId, ...input }: Scoped<AlmanacBrowseInput>) =>
       browse({ environmentId, input }),

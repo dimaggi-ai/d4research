@@ -249,8 +249,8 @@ To connect it, enter the command that starts its MCP server in the **Settings** 
 **Settings → Memory**. The command can run Almanac on another machine, for example through
 `ssh`. Almanac's text then travels between that machine and this environment.
 
-Use the **Library** tab to search or browse Almanac. Select an item to read its full text. Long Almanac memories appear shortened
-because Almanac returns only their first 280 characters; editing one replaces all of its text.
+Use the **Library** tab to search or browse Almanac. Select an item to read its full text. Lists show the first
+280 characters of a long memory; opening it loads the whole text, and **Edit** starts from that.
 Documents open in full, one window at a time. You can add, edit, and forget Almanac memories
 with settings-write access.
 

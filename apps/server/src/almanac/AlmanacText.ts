@@ -134,13 +134,13 @@ export const parseSearch = (reply: string): AlmanacSearchResult | null => {
       return null;
     }
   }
-  return { passages, indexingIncomplete };
+  return { passages, indexingIncomplete, ...(cut ? { truncated: true } : {}) };
 };
 
 export const parseRecall = (reply: string): AlmanacRecallResult | null => {
   const memories: AlmanacMemory[] = [];
   for (const line of lines(reply, "no memories")) {
-    if (TRUNCATED.test(line)) break;
+    if (TRUNCATED.test(line)) return { memories, truncated: true };
     const found = memory(line);
     if (!found) return null;
     memories.push(found);

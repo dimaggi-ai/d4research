@@ -9,6 +9,8 @@ import * as Almanac from "./AlmanacService.ts";
 
 const fake = NodeURL.fileURLToPath(new URL("./fakeAlmanacServer.testkit.mjs", import.meta.url));
 
+const versioned = NodeURL.fileURLToPath(new URL("./versionedAlmanac.testkit.mjs", import.meta.url));
+
 const provider = NodeURL.fileURLToPath(
   new URL("./fakeMemoryProvider.testkit.mjs", import.meta.url),
 );
@@ -54,6 +56,45 @@ describe("AlmanacService", () => {
       );
       expect(refused.code).toBe("rejected");
     }).pipe(Effect.provide(withCommand(`exec ${process.execPath} ${fake}`))),
+  );
+
+  it.effect("refuses an edit that began before another writer's change", () =>
+    Effect.gen(function* () {
+      const service = yield* Almanac.AlmanacService;
+      const memoryId = "7e36da31-f6d0-4ffe-b13c-47151534d90b";
+      expect((yield* service.read({ sourceId: memoryId })).uri).toBe(`memory:${memoryId}#v3`);
+      yield* service.update({ memoryId, text: "the agent's new text" });
+      const refused = yield* Effect.flip(
+        service.update({ memoryId, text: "an edit of the first text", expectedVersion: 3 }),
+      );
+      expect(refused.message).toBe(
+        "Almanac refused kumbuka_update: HTTP 409: Memory is at version 4",
+      );
+      expect((yield* service.read({ sourceId: memoryId })).content).toBe("the agent's new text");
+    }).pipe(Effect.provide(withCommand(`exec ${process.execPath} ${versioned}`))),
+  );
+
+  it.effect("reports a missing note as missing, not as an unreadable reply", () =>
+    Effect.gen(function* () {
+      const service = yield* Almanac.AlmanacService;
+      const missing = yield* Effect.flip(
+        service.read({ sourceId: "00000000-0000-4000-8000-000000000000" }),
+      );
+      expect([missing.code, missing.message]).toEqual([
+        "rejected",
+        "Almanac refused kumbuka_read: HTTP 404: Source not found",
+      ]);
+    }).pipe(Effect.provide(withCommand(`exec ${process.execPath} ${versioned}`))),
+  );
+
+  it.effect("gives the reason of a failure that is not an HTTP answer", () =>
+    Effect.gen(function* () {
+      const service = yield* Almanac.AlmanacService;
+      const slow = yield* Effect.flip(service.search({ query: "slow" }));
+      expect(slow.message).toBe(
+        "Almanac refused kumbuka_search: No answer in 28 s; the memory service is busy",
+      );
+    }).pipe(Effect.provide(withCommand(`exec ${process.execPath} ${versioned}`))),
   );
 
   it.effect("detects a JSON provider by its tools and maps the memory operations", () =>

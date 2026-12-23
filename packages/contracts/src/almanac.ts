@@ -8,6 +8,8 @@ const Id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512));
 export class AlmanacError extends Schema.TaggedError<AlmanacError>()("AlmanacError", {
   code: Schema.Literals(["not_configured", "unavailable", "rejected", "malformed", "unsupported"]),
   operation: Schema.String,
+  /** What the provider said when it refused. */
+  detail: Schema.optional(Schema.String),
   cause: Schema.optional(Schema.Defect()),
 }) {
   override get message(): string {
@@ -17,7 +19,7 @@ export class AlmanacError extends Schema.TaggedError<AlmanacError>()("AlmanacErr
       case "unavailable":
         return "Almanac could not be reached.";
       case "rejected":
-        return `Almanac refused ${this.operation}.`;
+        return `Almanac refused ${this.operation}${this.detail ? `: ${this.detail}` : "."}`;
       case "malformed":
         return `Almanac returned an unreadable reply to ${this.operation}.`;
       case "unsupported":
@@ -86,13 +88,20 @@ export const AlmanacSearchInput = Schema.Struct({
 });
 export type AlmanacSearchInput = typeof AlmanacSearchInput.Type;
 
+/** More matched than the reply had room for. */
+const Truncated = Schema.optionalKey(Schema.Boolean);
+
 export const AlmanacSearchResult = Schema.Struct({
   passages: Schema.Array(AlmanacPassage),
   indexingIncomplete: Schema.Boolean,
+  truncated: Truncated,
 });
 export type AlmanacSearchResult = typeof AlmanacSearchResult.Type;
 
-export const AlmanacRecallResult = Schema.Struct({ memories: Schema.Array(AlmanacMemory) });
+export const AlmanacRecallResult = Schema.Struct({
+  memories: Schema.Array(AlmanacMemory),
+  truncated: Truncated,
+});
 export type AlmanacRecallResult = typeof AlmanacRecallResult.Type;
 
 export const AlmanacReadInput = Schema.Struct({
@@ -116,7 +125,12 @@ export type AlmanacReadResult = typeof AlmanacReadResult.Type;
 export const AlmanacRememberInput = Schema.Struct({ text: Text });
 export type AlmanacRememberInput = typeof AlmanacRememberInput.Type;
 
-export const AlmanacUpdateInput = Schema.Struct({ memoryId: Id, text: Text });
+export const AlmanacUpdateInput = Schema.Struct({
+  memoryId: Id,
+  text: Text,
+  /** The version the new text was written from. Kumbuka refuses the update if the note has moved on. */
+  expectedVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
+});
 export type AlmanacUpdateInput = typeof AlmanacUpdateInput.Type;
 
 export const AlmanacForgetInput = Schema.Struct({ memoryId: Id });

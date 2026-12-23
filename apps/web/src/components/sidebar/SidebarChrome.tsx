@@ -24,7 +24,11 @@ import {
 import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+import {
+  useIssuesSupported,
+  useKnowledgeEnabled,
+  usePullRequestsSupported,
+} from "../../state/environments";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -257,6 +261,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
+  const knowledgeEnabled = useKnowledgeEnabled();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -310,14 +315,16 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
-          <SidebarUtilityItem
-            icon={<BookOpenIcon />}
-            label="Knowledge"
-            onClick={() => {
-              closeMobileSidebar();
-              void navigate({ to: "/knowledge" });
-            }}
-          />
+          {knowledgeEnabled ? (
+            <SidebarUtilityItem
+              icon={<BookOpenIcon />}
+              label="Knowledge"
+              onClick={() => {
+                closeMobileSidebar();
+                void navigate({ to: "/knowledge" });
+              }}
+            />
+          ) : null}
           <SidebarUtilityItem
             icon={
               <>

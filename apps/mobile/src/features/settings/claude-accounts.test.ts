@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerSettings } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, type ServerSettings } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { planClaudeAccountSave } from "./claude-accounts";

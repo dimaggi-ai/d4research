@@ -1,9 +1,9 @@
-import type { PendingReviewComment } from "@t3tools/client-runtime/pull-request-review-drafts";
+import type { PendingReviewComment } from "@d4research/client-runtime/pull-request-review-drafts";
 import type {
   PullRequestDiffSide,
   PullRequestReviewPosition,
   PullRequestReviewThread,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { msg, plural, part } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";

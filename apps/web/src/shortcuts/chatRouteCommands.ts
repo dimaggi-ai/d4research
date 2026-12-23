@@ -2,7 +2,7 @@ import {
   AuthPreviewOperateScope,
   type EnvironmentId,
   type ScopedProjectRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg, mSource, type M } from "gt-react";
 
@@ -29,7 +29,7 @@ import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
+} from "@d4research/client-runtime/state/project-grouping";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {

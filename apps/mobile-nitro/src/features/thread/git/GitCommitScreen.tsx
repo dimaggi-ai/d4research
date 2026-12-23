@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+import { formatDiffCount } from "@d4research/client-runtime/diff-count";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useState } from "react";

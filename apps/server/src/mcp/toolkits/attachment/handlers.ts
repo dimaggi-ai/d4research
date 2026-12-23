@@ -1,5 +1,5 @@
-import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@t3tools/contracts";
-import { stableStringify } from "@t3tools/shared/relaySigning";
+import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@d4research/contracts";
+import { stableStringify } from "@d4research/shared/relaySigning";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";

@@ -1,23 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
+import { scopedProjectKey, scopeProjectRef } from "@d4research/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
+import { filterSearchableThreads } from "@d4research/client-runtime/state/thread-search";
 import {
   threadLinkCandidates,
   threadLinkMatcher,
   threadLinkPickerNotice,
-} from "@t3tools/client-runtime/thread-link-picker";
+} from "@d4research/client-runtime/thread-link-picker";
 import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@d4research/client-runtime/thread-pull-requests";
 import {
   type EnvironmentId,
   type ThreadId,
   type ThreadIssueLink,
   type ThreadPullRequestLink,
   threadIssueKeysEqual,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
 import { CheckIcon, MessageSquareIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";

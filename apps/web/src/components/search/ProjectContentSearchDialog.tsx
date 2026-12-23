@@ -1,5 +1,5 @@
 import { Spinner } from "~/components/ui/spinner";
-import { AuthFilesystemReadScope, type ProjectContentMatch } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, type ProjectContentMatch } from "@d4research/contracts";
 
 import { plural, T, useGT, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
@@ -13,7 +13,7 @@ import { useProjectContentSearch } from "~/state/queries";
 import {
   contentSearchFileCount,
   groupContentMatches,
-} from "@t3tools/client-runtime/project-content-search";
+} from "@d4research/client-runtime/project-content-search";
 import { readEnvironmentScope } from "~/state/session";
 
 import { PierreEntryIcon } from "../chat/PierreEntryIcon";

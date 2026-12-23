@@ -13,15 +13,15 @@ import {
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import type { ProviderUsageLimitsReport } from "@t3tools/provider-core/server/snapshot";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { AgentScope } from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
+} from "@d4research/contracts";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
+import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import type * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
+import type { ProviderUsageLimitsReport } from "@d4research/provider-core/server/snapshot";
+import * as AdapterHarness from "@d4research/provider-testing/adapterHarness";
+import { AgentScope } from "@d4research/shared/AgentScope";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { symlinksSupported } from "@d4research/shared/testing/symlinks";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

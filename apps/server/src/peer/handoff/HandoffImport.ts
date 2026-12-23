@@ -3,9 +3,9 @@ import {
   type OrchestratorMcpThreadImportInput,
   type ProjectId,
   type ThreadId,
-} from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@d4research/contracts";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -56,7 +56,7 @@ export class HandoffImport extends Context.Service<
       readonly subagentBranches?: OrchestratorMcpThreadImportInput["subagentBranches"];
     }) => Effect.Effect<ThreadImportService.ImportedWorkspace, OrchestratorMcpFailure>;
   }
->()("t3/peer/handoff/HandoffImport") {}
+>()("d4research/peer/handoff/HandoffImport") {}
 
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;

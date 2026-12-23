@@ -1,12 +1,12 @@
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@d4research/client-runtime/errors";
 import { msg } from "gt-react-native";
 
 import {
   VoiceTranscriptionError,
   throwIfVoiceTranscriptionAborted,
   type VoiceTranscriber,
-} from "@t3tools/client-runtime/voice-input";
-import type { SpeechUpload } from "@t3tools/shared/speech";
+} from "@d4research/client-runtime/voice-input";
+import type { SpeechUpload } from "@d4research/shared/speech";
 
 export function createEnvironmentTranscriber(input: {
   readonly canSend: () => boolean;

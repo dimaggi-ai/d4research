@@ -1,6 +1,6 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { OrchestrationV2NativeChildWork } from "@t3tools/contracts";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import type { OrchestrationV2NativeChildWork } from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";

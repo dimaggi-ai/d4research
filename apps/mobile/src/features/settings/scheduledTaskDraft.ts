@@ -1,4 +1,4 @@
-import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@t3tools/contracts";
+import { isWebhookDedupeTemplate, scheduledTaskThreadMode } from "@d4research/contracts";
 import type {
   ModelSelection,
   ProjectId,
@@ -9,7 +9,7 @@ import type {
   ScheduledTaskUpsertSchedule,
   ScheduledTaskWebhookSignature,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import {
   parseMaxDeliveryAge,
@@ -20,7 +20,7 @@ import {
   webhookFilterDraftsChanged,
   type WebhookDedupeDraft,
   type WebhookFilterDraft,
-} from "@t3tools/client-runtime/scheduled-task-webhook";
+} from "@d4research/client-runtime/scheduled-task-webhook";
 
 export type ScheduleDraft = WebhookDedupeDraft & {
   readonly mode: "fixed_time" | "once" | "interval" | "webhook";

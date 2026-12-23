@@ -5,7 +5,7 @@ import {
   type EnvironmentId,
   type ServerConfig,
   sessionGrantsScope,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -226,7 +226,7 @@ export class EnvironmentSessions extends Context.Service<
       input?: unknown,
     ) => Effect.Effect<void, EnvironmentAuthorizationError>;
   }
->()("@t3tools/client-runtime/state/environmentSessions") {}
+>()("@d4research/client-runtime/state/environmentSessions") {}
 
 const IDLE_TIME_TO_LIVE = "30 seconds";
 

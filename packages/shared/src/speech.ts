@@ -4,7 +4,7 @@ import {
   type SpeechAudioEncoding,
   type SpeechBenchmarkTier,
   SpeechTranscriptionOptions,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 import recommendationPolicy from "./speechRecommendationPolicy.json" with { type: "json" };
 

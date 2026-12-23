@@ -1,5 +1,5 @@
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import { createRuntimeCommand } from "@d4research/client-runtime/state/runtime";
 import {
   cancelEnvironmentSpeechModelDownload,
   getCloudSpeechKeys,
@@ -16,7 +16,7 @@ import {
   transcribeEnvironmentPcm,
   unloadEnvironmentSpeechModel,
   VoiceTranscriptionError,
-} from "@t3tools/client-runtime/voice-input";
+} from "@d4research/client-runtime/voice-input";
 import {
   AuthOrchestrationOperateScope,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
@@ -25,8 +25,8 @@ import {
   type EnvironmentId,
   type SettingsSecretValue,
   type VoiceTranscriptionDestination,
-} from "@t3tools/contracts";
-import { voiceM4aMode, effectiveSpeechLanguage } from "@t3tools/shared/speech";
+} from "@d4research/contracts";
+import { voiceM4aMode, effectiveSpeechLanguage } from "@d4research/shared/speech";
 import { T3Voice } from "app-t3voice";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
@@ -41,7 +41,7 @@ import {
   type VoiceGrant,
   writeVoiceGrant,
 } from "../features/voice/voiceGrantStorage.ts";
-import { translatableMessage } from "@t3tools/client-runtime/errors";
+import { translatableMessage } from "@d4research/client-runtime/errors";
 import { onAppStateChange } from "../platform/deviceSignals.ts";
 import { platformFetch } from "../platform/globals.ts";
 import { randomUUID } from "../platform/native.ts";

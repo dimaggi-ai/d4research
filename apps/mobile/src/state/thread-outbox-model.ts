@@ -2,7 +2,7 @@ import { type M, msg } from "gt-react-native";
 import {
   clampFileAttachmentUploadBytes,
   fileAttachmentTooLargeMessage,
-} from "@t3tools/client-runtime/state/attachments";
+} from "@d4research/client-runtime/state/attachments";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -21,24 +21,24 @@ import {
   type RuntimeMode as RuntimeModeType,
   type ServerProvider,
   type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   shouldRetryThreadOutboxDelivery,
   type ThreadOutboxDeliveryAction,
-} from "@t3tools/client-runtime/state/thread-outbox";
+} from "@d4research/client-runtime/state/thread-outbox";
 import * as Schema from "effect/Schema";
-import { normalizeQueuedCodexEffort } from "@t3tools/shared/model";
+import { normalizeQueuedCodexEffort } from "@d4research/shared/model";
 
 export {
   resolveThreadOutboxDeliveryAction,
   shouldRetryThreadOutboxDelivery,
   threadOutboxRetryDelayMs,
   type ThreadOutboxDeliveryAction,
-} from "@t3tools/client-runtime/state/thread-outbox";
+} from "@d4research/client-runtime/state/thread-outbox";
 
 import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
 import { withImplicitFastModeSelection } from "../lib/providerOptions";
-import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
+import type { ComposerDispatchMode } from "@d4research/client-runtime/state/composer-dispatch";
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { scopedThreadKey } from "../lib/scopedEntities";
 

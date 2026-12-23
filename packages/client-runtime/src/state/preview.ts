@@ -1,5 +1,5 @@
-import { HtmlPreviewColor, WS_METHODS, type ScopedThreadRef } from "@t3tools/contracts";
-import type { HtmlRenderTheme } from "@t3tools/shared/htmlRender";
+import { HtmlPreviewColor, WS_METHODS, type ScopedThreadRef } from "@d4research/contracts";
+import type { HtmlRenderTheme } from "@d4research/shared/htmlRender";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";

@@ -5,8 +5,8 @@
  *
  * @module provider-fx/server/skills
  */
-import type { ServerProviderSkill } from "@t3tools/contracts";
-import { resolveEntryType } from "@t3tools/shared/directoryEntries";
+import type { ServerProviderSkill } from "@d4research/contracts";
+import { resolveEntryType } from "@d4research/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

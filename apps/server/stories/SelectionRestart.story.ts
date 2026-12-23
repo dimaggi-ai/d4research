@@ -1,8 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, TurnItemId } from "@t3tools/contracts";
+import { ProviderInstanceId, TurnItemId } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+import { checkpointWorkspace } from "@d4research/provider-testing/replayWorkspace";
 
 describe("Spec: Selection Restart & Account Switches", () => {
   const primaryId = ProviderInstanceId.make("codex_primary");

@@ -4,10 +4,10 @@ import {
   type McpStartupFailure,
   type ProviderThreadId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
+import { writeAgentMcpServerOff } from "@d4research/client-runtime/state/server";
+import { isAgentMcpServerOff, isT3McpServer } from "@d4research/shared/agentTools";
 import { getMessages, T, useGT } from "gt-react";
 import { type KeyboardEvent } from "react";
 

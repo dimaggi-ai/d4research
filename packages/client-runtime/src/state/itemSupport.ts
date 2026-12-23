@@ -1,4 +1,4 @@
-import type { TurnItemId } from "@t3tools/contracts";
+import type { TurnItemId } from "@d4research/contracts";
 import type { ThreadStructure } from "./models.ts";
 
 // Support never needs streamed text, so the structure that holds through it is enough.

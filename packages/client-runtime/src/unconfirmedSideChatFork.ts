@@ -5,8 +5,8 @@ import {
   type OrchestrationMessageContext,
   type ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
-import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
+} from "@d4research/contracts";
+import { remapComposerContextAttachments } from "@d4research/shared/composerContextReferences";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";

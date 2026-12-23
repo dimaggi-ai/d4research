@@ -1,5 +1,5 @@
-import { CHECKPOINT_DIFF_TRUNCATED_MARKER } from "@t3tools/contracts";
-import { filePreviewKind, type FilePreviewKind } from "@t3tools/shared/filePreview";
+import { CHECKPOINT_DIFF_TRUNCATED_MARKER } from "@d4research/contracts";
+import { filePreviewKind, type FilePreviewKind } from "@d4research/shared/filePreview";
 
 const BINARY_FILE_KINDS: ReadonlySet<FilePreviewKind> = new Set([
   "pdf",

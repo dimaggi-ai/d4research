@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { parsePermissionRequest } from "@t3tools/provider-acp/server/runtimeModel";
+import { parsePermissionRequest } from "@d4research/provider-acp/server/runtimeModel";
 import { kiroApprovalPresentation } from "./acpSupport.ts";
 import { kiroAuthFromWhoami } from "./status.ts";
 

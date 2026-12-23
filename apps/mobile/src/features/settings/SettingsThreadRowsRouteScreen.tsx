@@ -3,11 +3,11 @@ import {
   hasDefaultThreadSwipes,
   DEFAULT_THREAD_SWIPES,
   THREAD_SWIPE_ACTIONS,
-} from "@t3tools/client-runtime/state/thread-list";
+} from "@d4research/client-runtime/state/thread-list";
 import { Menu } from "../../components/ui/Menu";
 import { SettingsRow } from "./components/SettingsRow";
 import { useAtomValue } from "@effect/atom-react";
-import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
+import { resolveThreadActivityTimestamp } from "@d4research/client-runtime/state/thread-sort";
 import {
   MOBILE_DEFAULT_STORED_LAYOUT,
   SIDEBAR_ROW_ITEMS,
@@ -25,12 +25,12 @@ import {
   type SidebarRowItemForm,
   type SidebarRowLayout,
   type SidebarRowToken,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@d4research/client-runtime/thread-row-layout";
 import {
   previewThreads,
   seededPreviewRandom,
-} from "@t3tools/client-runtime/thread-row-preview-threads";
-import { EnvironmentId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+} from "@d4research/client-runtime/thread-row-preview-threads";
+import { EnvironmentId, ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, type ReactNode } from "react";
@@ -43,7 +43,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { Sheet } from "../../components/ui/Sheet";
 import { cn } from "../../lib/cn";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { formatCompactRelativeTime } from "@d4research/client-runtime/relative-time";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { presentThreadPr } from "../../state/thread-pr-presentation";
@@ -94,7 +94,7 @@ function useSampleChipContent(): ThreadRowItemContent {
       workspaceRoot: null,
       faviconPath: null,
     },
-    branch: "t3/mobile-workflows",
+    branch: "d4research/mobile-workflows",
     isWorktree: true,
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
     pr: presentThreadPr(
@@ -103,7 +103,7 @@ function useSampleChipContent(): ThreadRowItemContent {
         title,
         url: "https://example.com/pull/18642",
         baseRef: "main",
-        headRef: "t3/mobile-workflows",
+        headRef: "d4research/mobile-workflows",
         state: "merged",
       },
       null,

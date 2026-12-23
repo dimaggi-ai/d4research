@@ -77,7 +77,7 @@
       // CLI archive and desktop sidecar stage them from this manifest.
       "ignoreDependencies": [
         "@effect/platform-node-shared",
-        "@t3tools/web",
+        "@d4research/web",
         "ffi-rs",
         "koffi",
         "speech-rule-engine",
@@ -124,8 +124,8 @@
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
-      // The build task in vite.config.ts depends on @t3tools/docs#build and copies its output.
-      "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
+      // The build task in vite.config.ts depends on @d4research/docs#build and copies its output.
+      "ignoreDependencies": ["@astrojs/check", "@d4research/docs"],
     },
     "apps/mobile-nitro": {
       // Nitro UI loads the bundler plugin by its path in app.json.
@@ -144,8 +144,8 @@
       // Fonts are configured as asset paths; Expo autolinks the native packages.
       "ignoreDependencies": [
         "@expo-google-fonts/dm-sans",
-        "@t3tools/mobile-review-diff-native",
-        "@t3tools/mobile-terminal-native",
+        "@d4research/mobile-review-diff-native",
+        "@d4research/mobile-terminal-native",
       ],
     },
     "apps/mobile/modules/t3-highlights": {

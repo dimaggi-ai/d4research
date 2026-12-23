@@ -5,7 +5,7 @@ import {
   decodeFilePreviewText,
   FILE_TEXT_PREVIEW_MAX_BYTES,
   isFilePreviewDecodeError,
-} from "@t3tools/shared/filePreview";
+} from "@d4research/shared/filePreview";
 
 export function filePreviewResponseSize(
   response: Pick<Response, "ok" | "status" | "headers">,

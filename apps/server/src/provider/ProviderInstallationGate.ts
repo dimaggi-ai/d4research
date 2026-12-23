@@ -1,5 +1,5 @@
-import type { ProviderInstanceId } from "@t3tools/contracts";
-import type { ProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
+import type { ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderMaintenanceCapabilities } from "@d4research/provider-core/server/maintenanceResolver";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -70,7 +70,7 @@ export class ProviderInstallationGate extends Context.Service<
       resolve: (instanceId: ProviderInstanceId) => Effect.Effect<Installation | null>,
     ) => Effect.Effect<void>;
   }
->()("t3/provider/ProviderInstallationGate") {}
+>()("d4research/provider/ProviderInstallationGate") {}
 
 type MaintenanceIdentity = Pick<
   ProviderMaintenanceCapabilities,

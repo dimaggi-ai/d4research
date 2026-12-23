@@ -1,4 +1,4 @@
-import { nextSnoozeWakeAfter } from "@t3tools/client-runtime/state/thread-list";
+import { nextSnoozeWakeAfter } from "@d4research/client-runtime/state/thread-list";
 import { useState } from "react";
 
 import { useNowAfter, useNowMinuteMs } from "../../lib/clock";

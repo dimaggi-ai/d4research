@@ -14,7 +14,7 @@ import {
   type OrchestrationV2ThreadShell,
   type RuntimeMode,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

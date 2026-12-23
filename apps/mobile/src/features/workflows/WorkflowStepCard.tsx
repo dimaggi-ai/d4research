@@ -8,25 +8,25 @@ import {
   workflowWithdrawal,
   type WorkflowBeat,
   type WorkflowRunNode,
-} from "@t3tools/client-runtime/workflows";
+} from "@d4research/client-runtime/workflows";
 import {
   answeredAgo,
   answeredByAgo,
   answeredByYouAgo,
-} from "@t3tools/client-runtime/relative-time";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
+} from "@d4research/client-runtime/relative-time";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
+import { resolveLinkedThreadOpen } from "@d4research/client-runtime/linked-thread";
 import {
   EnvironmentId,
   ThreadId,
   type ScopedThreadRef,
   type WorkflowRunDetail,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import { getMessages, useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { View } from "react-native";

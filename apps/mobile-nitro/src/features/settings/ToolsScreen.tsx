@@ -4,10 +4,10 @@ import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import type { McpServerFormMode } from "@t3tools/client-runtime/mcp-server-form";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
+} from "@d4research/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import type { McpServerFormMode } from "@d4research/client-runtime/mcp-server-form";
+import { writeAgentMcpServerOff } from "@d4research/client-runtime/state/server";
 import {
   agentMcpServerList,
   ALL_AGENTS,
@@ -34,7 +34,7 @@ import {
   type McpServerCommands,
   type McpServerFailure,
   type McpServerSource,
-} from "@t3tools/client-runtime/tools-settings";
+} from "@d4research/client-runtime/tools-settings";
 import {
   type AgentMcpServer,
   AuthSettingsWriteScope,
@@ -46,8 +46,8 @@ import {
   type ProjectId,
   type ServerSettingsPatch,
   suggestMcpServerName,
-} from "@t3tools/contracts";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+} from "@d4research/contracts";
+import { isAgentMcpServerOff } from "@d4research/shared/agentTools";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useNavigation } from "nitro-ui-navigation";

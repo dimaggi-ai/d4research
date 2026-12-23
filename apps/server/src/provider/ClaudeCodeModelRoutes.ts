@@ -1,4 +1,4 @@
-import { loadProviderModule } from "@t3tools/provider-core/server/lazyAdapter";
+import { loadProviderModule } from "@d4research/provider-core/server/lazyAdapter";
 import type {
   ModelInfo as ClaudeModelInfo,
   SettingSource,

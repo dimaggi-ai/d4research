@@ -1,28 +1,28 @@
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   makeQueuedRunsAtom,
   queuedRunEditBlockedReason,
-} from "@t3tools/client-runtime/queued-run-edit";
-import { composerModelMentionsToPlainText } from "@t3tools/client-runtime/composer-model-mentions";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+} from "@d4research/client-runtime/queued-run-edit";
+import { composerModelMentionsToPlainText } from "@d4research/client-runtime/composer-model-mentions";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { queuedRunMoves } from "@t3tools/client-runtime/state/thread-workflows";
+} from "@d4research/client-runtime/state/runtime";
+import { queuedRunMoves } from "@d4research/client-runtime/state/thread-workflows";
 import {
   resolveUserMessagePresentation,
   withoutVoiceReferences,
-} from "@t3tools/client-runtime/user-message";
+} from "@d4research/client-runtime/user-message";
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
   type EnvironmentId,
   type RunId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";

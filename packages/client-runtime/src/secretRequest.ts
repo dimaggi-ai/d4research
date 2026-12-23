@@ -6,13 +6,13 @@ import {
   type SecretProviderId,
   type SecretRequestAnswerInput,
   type ServerSettings,
-} from "@t3tools/contracts";
-import { builtInSecretProviderDefinitions } from "@t3tools/secret-provider-definitions/registry";
+} from "@d4research/contracts";
+import { builtInSecretProviderDefinitions } from "@d4research/secret-provider-definitions/registry";
 import {
   formatComposerContextHref,
   markdownLinkExclusionRanges,
   toComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
+} from "@d4research/shared/composerContextReferences";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type Msg } from "gt-i18n";

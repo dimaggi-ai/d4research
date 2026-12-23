@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { resolveThreadReferenceCopyTarget } from "@d4research/client-runtime/thread-reference";
 import { Atom } from "effect/reactivity";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 

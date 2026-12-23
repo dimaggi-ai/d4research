@@ -10,16 +10,16 @@ import {
   type RunId,
   RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   mergeSavedDraftAttachments,
   readSavedDrafts,
   UnreadableSavedDraft,
-} from "@t3tools/client-runtime/state/saved-drafts";
+} from "@d4research/client-runtime/state/saved-drafts";
 import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
+} from "@d4research/shared/composerContextReferences";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";

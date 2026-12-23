@@ -4,9 +4,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { readFilePreviewSize } from "@t3tools/client-runtime/file-preview";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { resolveEventKeys } from "@t3tools/shared/keybindingMatching";
+import { readFilePreviewSize } from "@d4research/client-runtime/file-preview";
+import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
+import { resolveEventKeys } from "@d4research/shared/keybindingMatching";
 
 import { T, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";

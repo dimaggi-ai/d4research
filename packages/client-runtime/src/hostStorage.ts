@@ -1,4 +1,4 @@
-import type { HostDiskSnapshot, HostResourcesSnapshot } from "@t3tools/contracts";
+import type { HostDiskSnapshot, HostResourcesSnapshot } from "@d4research/contracts";
 
 export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 

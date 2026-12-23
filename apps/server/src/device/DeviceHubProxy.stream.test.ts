@@ -11,7 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import { HttpRouter, HttpServer } from "effect/http";
 import * as Socket from "effect/socket/Socket";
-import { AuthOrchestrationOperateScope, LOCAL_DEVICE_HOST_ID } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, LOCAL_DEVICE_HOST_ID } from "@d4research/contracts";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";

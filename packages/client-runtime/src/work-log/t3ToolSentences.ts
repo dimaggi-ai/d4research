@@ -2,7 +2,7 @@ import { msg, select, part, type Msg } from "gt-i18n";
 
 /**
  * Whole sentences for each T3 MCP tool row, keyed by the tool's labels from
- * `@t3tools/shared/t3McpToolPresentation`.
+ * `@d4research/shared/t3McpToolPresentation`.
  */
 export interface T3ToolSentence {
   readonly detail: (values: { status: string }) => string | Msg;

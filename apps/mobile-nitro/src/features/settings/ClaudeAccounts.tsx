@@ -1,16 +1,16 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import {
   isManagedSettingPath,
   type ProviderInstanceId,
   type ProviderInstanceMutation,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { msg } from "gt-i18n";
 import { useRef, useState } from "react";
 import { Text, TextInput, View } from "nitro-ui-renderer";

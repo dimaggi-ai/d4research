@@ -8,7 +8,7 @@ import {
   AuthTerminalOperateScope,
   type AuthEnvironmentScope,
   type ManagedPolicySummary,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as NodeNet from "node:net";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

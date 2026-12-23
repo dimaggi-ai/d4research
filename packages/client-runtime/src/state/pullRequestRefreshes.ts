@@ -4,7 +4,7 @@ import {
   type PullRequestRefreshScope,
   type PullRequestRefreshSignal,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -175,7 +175,7 @@ export class PullRequestRefreshes extends Context.Service<
       environmentId: EnvironmentId,
     ) => Stream.Stream<string, LinkedThreadRefreshError>;
   }
->()("@t3tools/client-runtime/state/pullRequestRefreshes") {}
+>()("@d4research/client-runtime/state/pullRequestRefreshes") {}
 
 // Matches the atom TTL these subscriptions had before they were shared.
 const IDLE_TIME_TO_LIVE = "5 minutes";

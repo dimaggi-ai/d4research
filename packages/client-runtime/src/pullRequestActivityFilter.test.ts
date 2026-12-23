@@ -4,7 +4,7 @@ import {
   SourceControlProviderKind,
   type PullRequestActivity,
   type PullRequestActor,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { DEFAULT_ACTIVITY_FILTER, filterPullRequestActivity } from "./pullRequestActivityFilter.ts";
 
 const date = IsoDateTime.make("2026-10-11T00:00:00.000Z");

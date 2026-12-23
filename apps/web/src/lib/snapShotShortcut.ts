@@ -1,4 +1,4 @@
-import { canWhenClauseMatch } from "@t3tools/client-runtime/keybinding-when";
+import { canWhenClauseMatch } from "@d4research/client-runtime/keybinding-when";
 import {
   isModifierPairShortcut,
   snapShotModifierPairLabel,
@@ -7,8 +7,8 @@ import {
   type KeybindingWhenNode,
   type SnapShotModifier,
   type SnapShotShortcut,
-} from "@t3tools/contracts";
-import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
+} from "@d4research/contracts";
+import { parseKeybindingShortcut } from "@d4research/shared/keybindings";
 
 import { formatShortcutKeyLabel, formatShortcutLabel, shortcutConflictKey } from "../keybindings";
 import { isMacPlatform, isWindowsPlatform } from "./utils";

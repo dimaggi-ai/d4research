@@ -195,7 +195,7 @@ export function extractAppStackFrames(error: unknown, maxFrames = 8): Array<stri
     if (frames.length >= maxFrames) break;
     const [, location = "", row] = STACK_LOCATION.exec(line) ?? [];
     // Dependency frames are not ours. A global install keeps our own bundle under node_modules.
-    if (location.includes("/node_modules/") && !location.includes("/node_modules/t3/dist/")) {
+    if (location.includes("/node_modules/") && !location.includes("/node_modules/d4research/dist/")) {
       continue;
     }
     const file = APP_FILE.exec(location.replace(/[?#].*$/u, ""))?.[1];

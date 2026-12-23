@@ -1,20 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
-import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { FORK_UNAVAILABLE } from "@d4research/client-runtime/state/composer-dispatch";
+import { threadRuntimeIsActive } from "@d4research/client-runtime/state/models";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   isAtomCommandOutcomeUnknown,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
+} from "@d4research/client-runtime/state/runtime";
+import { deriveThreadTitleSeed } from "@d4research/client-runtime/operations";
 import {
   type CodexFeedbackSubmission,
   resolveLatestForkTarget,
   submitCodexFeedback,
-} from "@t3tools/client-runtime/state/threads";
+} from "@d4research/client-runtime/state/threads";
 import {
   FORGET_SIDE_CHAT_ATTEMPT,
   FORGET_SIDE_CHAT_WARNING,
@@ -22,7 +22,7 @@ import {
   makeUnconfirmedSideChatForks,
   sideChatHasStarted,
   sideChatTurnKey,
-} from "@t3tools/client-runtime/unconfirmed-side-chat-fork";
+} from "@d4research/client-runtime/unconfirmed-side-chat-fork";
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
@@ -33,10 +33,10 @@ import {
   type RuntimeMode,
   type ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
-import { stripAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
-import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
-import { hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
+} from "@d4research/contracts";
+import { stripAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
+import { orchestrationV2WorktreePending } from "@d4research/shared/orchestrationV2ThreadError";
+import { hasProviderUsageLimits } from "@d4research/shared/usageLimits";
 import { Atom } from "effect/reactivity";
 import { useNavigation } from "nitro-ui-navigation";
 import { msg } from "gt-i18n";

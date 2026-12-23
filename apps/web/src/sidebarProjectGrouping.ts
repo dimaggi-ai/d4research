@@ -2,7 +2,7 @@ import type {
   EnvironmentId,
   ScopedProjectRef,
   SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   buildProjectGroups,
   derivePhysicalProjectKey,
@@ -11,8 +11,8 @@ import {
   resolveScratchProjectScopeKey,
   selectGroupDefaultProject,
   type ProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
-import { selectProjectWithProvider } from "@t3tools/client-runtime/state/new-thread-project";
+} from "@d4research/client-runtime/state/project-grouping";
+import { selectProjectWithProvider } from "@d4research/client-runtime/state/new-thread-project";
 import { msg, mSource, type Msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

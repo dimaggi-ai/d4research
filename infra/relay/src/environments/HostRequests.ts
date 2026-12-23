@@ -10,15 +10,15 @@ import {
   type RelayHostRequestObserved,
   RelayHostRequestStatus,
   RelayEnvironmentLinkProofPayload,
-} from "@t3tools/contracts/relay";
-import { hostKeyThumbprint, hostRequestAddressDigest } from "@t3tools/shared/hostRequest";
+} from "@d4research/contracts/relay";
+import { hostKeyThumbprint, hostRequestAddressDigest } from "@d4research/shared/hostRequest";
 import {
   decodeRelayJwt,
   normalizeRelayIssuer,
   RELAY_HOST_REQUEST_TYP,
   RELAY_LINK_PROOF_TYP,
   verifyRelayJwt,
-} from "@t3tools/shared/relayJwt";
+} from "@d4research/shared/relayJwt";
 import { and, eq, gt, inArray, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";

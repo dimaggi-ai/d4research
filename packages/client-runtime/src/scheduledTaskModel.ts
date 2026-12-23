@@ -7,12 +7,12 @@ import {
   type ProjectId,
   type ServerProvider,
   type ServerSettings,
-} from "@t3tools/contracts";
-import { normalizeSelectionOptions } from "@t3tools/shared/model";
+} from "@d4research/contracts";
+import { normalizeSelectionOptions } from "@d4research/shared/model";
 import {
   resolveProjectSettings,
   type LegacyProjectSettingsFields,
-} from "@t3tools/shared/projectSettings";
+} from "@d4research/shared/projectSettings";
 
 export type ScheduledTaskModelSource = {
   readonly settings: ServerSettings;

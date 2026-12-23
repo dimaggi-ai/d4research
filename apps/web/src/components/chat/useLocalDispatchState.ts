@@ -3,7 +3,7 @@ import {
   type MessageId,
   type ProviderInstanceId,
   type RuntimeRequestId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useState } from "react";
 import { type ComposerSubmissionIntent } from "../../composer-logic";
 import { type SessionPhase, type Thread } from "../../types";

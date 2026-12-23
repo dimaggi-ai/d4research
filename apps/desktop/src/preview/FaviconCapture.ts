@@ -1,4 +1,4 @@
-import { FAVICON_DATA_URL_MAX_LENGTH } from "@t3tools/contracts";
+import { FAVICON_DATA_URL_MAX_LENGTH } from "@d4research/contracts";
 import rasterizeScript from "./rasterizeFavicon.js?raw";
 
 export const MAX_FAVICON_RESPONSE_BYTES = 100_000;

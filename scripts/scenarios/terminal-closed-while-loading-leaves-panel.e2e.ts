@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@d4research/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

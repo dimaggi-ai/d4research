@@ -1,19 +1,19 @@
-import { threadErrorText } from "@t3tools/client-runtime/state/threads";
+import { threadErrorText } from "@d4research/client-runtime/state/threads";
 import { useAtomValue } from "@effect/atom-react";
 import {
   downloadError,
   downloadWithRetry,
   filePreviewResponseSize,
-} from "@t3tools/client-runtime/file-preview";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { filePreviewDelimiter, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
+} from "@d4research/client-runtime/file-preview";
+import { scopedThreadKey } from "@d4research/client-runtime/environment";
+import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
+import { voiceMessageDuration } from "@d4research/shared/speech";
+import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
 import {
   decodeFilePreviewText,
   FILE_TEXT_PREVIEW_MAX_BYTES,
   isFilePreviewDecodeError,
-} from "@t3tools/shared/filePreview";
+} from "@d4research/shared/filePreview";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

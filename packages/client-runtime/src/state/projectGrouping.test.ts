@@ -5,7 +5,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { mSource, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 

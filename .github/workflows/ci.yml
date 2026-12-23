@@ -305,7 +305,7 @@ jobs:
           # Release-only otherwise; build-exe rejects imports a single-executable cannot resolve.
           (
             timeout -k 10 3m node apps/server/scripts/cli.ts build-exe
-            timeout -k 10 30 apps/server/dist-exe/t3 --version
+            timeout -k 10 30 apps/server/dist-exe/d4research --version
           ) > "$log_dir/build-exe" 2>&1 &
           started build-exe "Build CLI single-executable"
 

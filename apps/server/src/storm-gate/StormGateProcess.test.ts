@@ -515,7 +515,7 @@ describe("StormGateProcess", () => {
 const fs = require('node:fs');
 const http = require('node:http');
 const args = process.argv.slice(2);
-http.createServer((req,res) => {res.writeHead(200);res.write('waiting');}).listen(Number(args.at(-1)), '127.0.0.1', () => fs.writeFileSync(${JSON.stringify(pidFile)}, JSON.stringify({pid:process.pid})));
+http.createServer((req,res) => {res.writeHead(200);res.write('waiting');}).listen(Number(args.at(-1)), '127.0.0.1', () => {fs.writeFileSync(${JSON.stringify(`${pidFile}.tmp`)}, JSON.stringify({pid:process.pid}));fs.renameSync(${JSON.stringify(`${pidFile}.tmp`)}, ${JSON.stringify(pidFile)});});
 `,
         ),
       );

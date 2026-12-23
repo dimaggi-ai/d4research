@@ -21,7 +21,6 @@ const workspaceFiles = [
   "apps/mobile/modules/t3-review-diff/package.json",
   "apps/mobile/modules/t3-terminal/package.json",
   "apps/mobile/modules/t3-highlights/package.json",
-  "apps/docs/package.json",
   "apps/marketing/package.json",
   "oxlint-plugin-t3code/package.json",
   "packages/audio-cpp/package.json",

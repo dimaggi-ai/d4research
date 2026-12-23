@@ -90,7 +90,6 @@ import type {
   RuntimeRequestId,
   ScopedThreadRef,
   ServerProvider,
-  ServerProviderSkill,
   ThreadId,
   SnapShotSource,
 } from "@d4research/contracts";
@@ -388,6 +387,7 @@ import type {
   OrchestrationV2Run,
   ThreadPullRequestLink,
 } from "@d4research/contracts";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import { readPreparedConnection } from "~/state/session";
 import { threadContextAttachment } from "~/lib/threadContextAttachment";
 import {
@@ -1223,10 +1223,7 @@ import {
   type ComposerDispatchMode,
   type ForkLatest,
 } from "@d4research/client-runtime/state/composer-dispatch";
-import {
-  type ContextWindowSnapshot,
-  deriveLatestContextWindowSnapshot,
-} from "@d4research/client-runtime/state/context-window";
+import { type ContextWindowSnapshot } from "@d4research/client-runtime/state/context-window";
 import {
   dedupeSlashMenuItems,
   getProviderSlashCommandsForSlashMenu,
@@ -1587,7 +1584,8 @@ export interface ChatComposerProps {
   activeThreadEnvironmentId: EnvironmentId | undefined;
   activeThread: Thread | undefined;
   activeThreadShell: ThreadShell | null;
-  promptHistoryMessages: ReadonlyArray<ChatMessage>;
+  /** Reads the thread's messages when recall needs them; the timeline changes with every update. */
+  readPromptHistoryMessages: () => ReadonlyArray<ChatMessage>;
   isServerThread: boolean;
   isLocalDraftThread: boolean;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
@@ -1643,9 +1641,7 @@ export interface ChatComposerProps {
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
 
-  contextWindowEntries: Parameters<typeof deriveLatestContextWindowSnapshot>[0];
-  contextWindowLiveUsage: Parameters<typeof deriveLatestContextWindowSnapshot>[1];
-  contextWindowProviderThread: Parameters<typeof deriveLatestContextWindowSnapshot>[2];
+  activeContextWindow: ContextWindowSnapshot | null;
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
   compactDisabledReason: string | null;
@@ -1735,6 +1731,20 @@ export interface ChatComposerProps {
   onFileOpen: (attachment: ChatFileAttachment) => void;
 }
 
+// A hook, so React Compiler caches both lists; derived in the composer they are rebuilt per keystroke.
+function useComposerSkills(
+  providerStatuses: ReadonlyArray<ServerProvider>,
+  cwd: string | null,
+  preparedConnection: PreparedConnection | null,
+) {
+  const inventory = useSkillsInventory(cwd ?? undefined, {
+    enabled: Boolean(cwd),
+    preparedConnection,
+  });
+  const entries = [...providerSkillsToInventoryEntries(providerStatuses), ...inventory.entries];
+  return { entries, skills: toComposerFallbackSkills(entries) };
+}
+
 const NO_PROVIDER_MODELS: ServerProvider["models"] = [];
 
 /**
@@ -1801,6 +1811,16 @@ function useComposerProviderModel(
     settings,
   });
   const selectedProviderModels = selection.selectedProviderEntry?.models ?? NO_PROVIDER_MODELS;
+  const modelOptionsByInstance = new Map<ProviderInstanceId, ReadonlyArray<AppModelOption>>(
+    providerInstanceEntries.map((entry) => [
+      entry.instanceId,
+      getAppModelOptionsForInstance(
+        settings,
+        entry,
+        entry.instanceId === selectedInstanceId ? modelState.selectedModel : null,
+      ),
+    ]),
+  );
   const composerProviderState = getComposerProviderState({
     provider: selectedProvider,
     model: modelState.selectedModel,
@@ -1817,6 +1837,7 @@ function useComposerProviderModel(
     selectedProviderModels,
     composerModelOptions: modelState.modelOptions,
     selectedModel: modelState.selectedModel,
+    modelOptionsByInstance,
     composerProviderState,
   };
 }
@@ -1994,7 +2015,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadId,
     activeThreadEnvironmentId: _activeThreadEnvironmentId,
     activeThread,
-    promptHistoryMessages,
+    readPromptHistoryMessages,
     isServerThread: _isServerThread,
     isLocalDraftThread: _isLocalDraftThread,
     activeThreadRuns,
@@ -2027,9 +2048,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     reportedModelSelection,
     activeProjectId,
     projectName,
-    contextWindowEntries,
-    contextWindowLiveUsage,
-    contextWindowProviderThread,
+    activeContextWindow,
     compactThreadUnavailable,
     compactDisabled,
     compactDisabledReason,
@@ -2080,11 +2099,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     editingQueuedAttachments,
     onRemoveEditingQueuedAttachment,
   } = props;
-  const activeContextWindow = deriveLatestContextWindowSnapshot(
-    contextWindowEntries,
-    contextWindowLiveUsage,
-    contextWindowProviderThread,
-  );
   const {
     activePendingProgress: incomingPendingProgress,
     activePendingResolvedAnswers,
@@ -2540,6 +2554,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderModels,
     composerModelOptions,
     selectedModel,
+    modelOptionsByInstance,
     composerProviderState,
   } = useComposerProviderModel({
     providerStatuses,
@@ -2663,17 +2678,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModelOptionsForDispatch,
   );
   const selectedModelForPicker = selectedModel;
-  const modelOptionsByInstance = new Map<ProviderInstanceId, ReadonlyArray<AppModelOption>>();
-  for (const entry of providerInstanceEntries) {
-    modelOptionsByInstance.set(
-      entry.instanceId,
-      getAppModelOptionsForInstance(
-        settings,
-        entry,
-        entry.instanceId === selectedInstanceId ? selectedModelForPicker : null,
-      ),
-    );
-  }
 
   const selectedModelForPickerWithCustomFallback = (() => {
     const currentOptions = modelOptionsByInstance.get(selectedInstanceId) ?? [];
@@ -2893,17 +2897,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const preparedConnectionOption = usePreparedConnection(environmentId);
   const preparedConnection =
     preparedConnectionOption._tag === "Some" ? preparedConnectionOption.value : null;
-  const inventoryFallback = useSkillsInventory(activeProjectCwd ?? undefined, {
-    enabled: Boolean(activeProjectCwd),
+  const { entries: environmentSkillEntries, skills: composerSkills } = useComposerSkills(
+    providerStatuses,
+    activeProjectCwd,
     preparedConnection,
-  });
+  );
   const [isSessionSkillsOpen, setIsSessionSkillsOpen] = useState(false);
-  const environmentSkillEntries = [
-    ...providerSkillsToInventoryEntries(providerStatuses),
-    ...inventoryFallback.entries,
-  ];
-  const composerSkills = ((): ReadonlyArray<ServerProviderSkill> =>
-    toComposerFallbackSkills(environmentSkillEntries))();
   const delegateCandidates = deriveResearchProviderCandidatesFromProviders(providerStatuses);
   const pullRequestListTargets =
     composerTriggerKind !== "pull-request" ||
@@ -4135,6 +4134,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     () => void speechInput.setup.cancelDownload(),
   );
   const startSetupRecording = useStableCallback(() => void speechInput.setup.startRecording());
+  const startDictation = useStableCallback(() => void speechInput.start());
+  const stopDictation = useStableCallback(() => void speechInput.stop());
+  const cancelDictation = useStableCallback(() => speechInput.cancel());
+  const skipDictationPostProcessing = useStableCallback(() => speechInput.skipPostProcessing());
+  const openAttachmentPicker = useStableCallback(() => attachmentInputRef.current?.click());
+  const selectInstanceModel = useStableCallback((instanceId: ProviderInstanceId, model: string) => {
+    setMultipleModelSelections(null);
+    onProviderModelSelect(instanceId, model);
+  });
   // A compact footer gives the dictation capsule the whole row beside the send button.
   const dictationTakesFooter = isComposerFooterCompact && speechInput.state.phase !== "idle";
   const submissionTarget = activePendingProgress ? "pending-user-input" : "provider-turn";
@@ -4793,14 +4801,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const expandMobileComposerStable = useStableCallback(expandMobileComposer);
 
-  // Entries are built on the keypress, not per render: the timeline changes
-  // on every streamed delta and ArrowUp is rare.
-  const promptHistoryMessagesRef = useRef(promptHistoryMessages);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keeps the imperative history-navigation callback current without rebuilding history on streamed deltas.
-  useLayoutEffect(() => {
-    promptHistoryMessagesRef.current = promptHistoryMessages;
-  });
-
   // The composer persists across threads. A recall from thread A must not
   // be treated as active in thread B, where the text-match fallback could
   // otherwise turn B's own draft into a browsing position.
@@ -4842,7 +4842,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     }
     const step = stepComposerPromptHistory({
       direction,
-      entries: buildComposerPromptHistoryEntries(promptHistoryMessagesRef.current),
+      entries: buildComposerPromptHistoryEntries(readPromptHistoryMessages()),
       position,
       currentPrompt: promptRef.current,
     });
@@ -5834,10 +5834,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onOpenChange={setIsComposerModelPickerOpen}
         getModelDisabledReason={getModelDisabledReason}
         allowCrossProviderSelection={routeKind === "server"}
-        onInstanceModelChange={(instanceId, model) => {
-          setMultipleModelSelections(null);
-          onProviderModelSelect(instanceId, model);
-        }}
+        onInstanceModelChange={selectInstanceModel}
         onOpenProviderSetup={onOpenProviderSetup}
       />
 
@@ -8626,7 +8623,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   {showComposerAttachAction && !dictationTakesFooter ? (
                     <>
                       <ComposerAttachButton
-                        onOpenPicker={() => attachmentInputRef.current?.click()}
+                        onOpenPicker={openAttachmentPicker}
                         onAddSecret={
                           canStorePastedSecrets && !requiresSelections ? openAddSecret : undefined
                         }
@@ -8700,10 +8697,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         state={speechInput.state}
                         shortcutLabel={dictationShortcutLabel}
                         disabled={dictationDisabled}
-                        onStart={() => void speechInput.start()}
-                        onStop={() => void speechInput.stop()}
-                        onCancel={() => speechInput.cancel()}
-                        onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+                        onStart={startDictation}
+                        onStop={stopDictation}
+                        onCancel={cancelDictation}
+                        onSkipPostProcessing={skipDictationPostProcessing}
                       />
                     ) : null}
                     <VoiceInputSetup

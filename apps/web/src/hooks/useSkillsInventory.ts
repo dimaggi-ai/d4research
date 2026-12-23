@@ -187,7 +187,10 @@ export function useSkillsInventory(
           fetchEnvironmentSkillsInventory({ prepared: preparedConnection, cwd }),
         );
         if (!active) return;
-        setEntries(payload.skills);
+        // Each poll parses a fresh copy; keep the old one so an unchanged inventory redraws nothing.
+        setEntries((current) =>
+          JSON.stringify(current) === JSON.stringify(payload.skills) ? current : payload.skills,
+        );
         setState("ready");
         setError(null);
       } catch {

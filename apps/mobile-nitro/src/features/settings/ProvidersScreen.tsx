@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
@@ -13,7 +13,7 @@ import {
   type EnvironmentId,
   type ProviderAuthResponse,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { useState } from "react";

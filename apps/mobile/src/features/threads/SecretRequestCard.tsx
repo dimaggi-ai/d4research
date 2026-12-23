@@ -12,19 +12,19 @@ import {
   type SecretRequestItem,
   type SecretRequestReply,
   type SecretRequestSource,
-} from "@t3tools/client-runtime/secret-request";
+} from "@d4research/client-runtime/secret-request";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
+} from "@d4research/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@d4research/client-runtime/state/server";
 import {
   AuthProvidersManageScope,
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";

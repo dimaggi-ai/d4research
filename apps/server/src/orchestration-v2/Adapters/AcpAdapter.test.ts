@@ -17,12 +17,12 @@ import {
   type ProviderUserInputAnswers,
   type RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   ACP_EMPTY_OPTION_VALUE,
   ACP_LITERAL_EMPTY_OPTION_VALUE,
-} from "@t3tools/provider-acp/server/sessionConfig";
-import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
+} from "@d4research/provider-acp/server/sessionConfig";
+import type * as AcpSessionRuntime from "@d4research/provider-acp/server/AcpSessionRuntime";
 import {
   AcpProviderCapabilities,
   type AcpAdapterExtensionContext,
@@ -33,7 +33,7 @@ import {
   acpScopedNativeId,
   acpToolCallDiffPatch,
   makeAcpAdapter,
-} from "@t3tools/provider-acp/server/adapter";
+} from "@d4research/provider-acp/server/adapter";
 import {
   acpRequestError,
   acpTransportError,
@@ -42,7 +42,7 @@ import {
   type FakeAcpRuntimeAttachment,
   type FakeAcpRuntimeController,
   type FakeAcpRuntimeOptions,
-} from "@t3tools/provider-acp/testing";
+} from "@d4research/provider-acp/testing";
 import {
   acpRegistryPromptFailure,
   extractCopilotSubagentUpdate,
@@ -51,17 +51,17 @@ import {
   normalizeDevinSessionUpdate,
   normalizeDevinToolCall,
   registerMistralVibeAcpExtensions,
-} from "@t3tools/provider-acp-registry/testing";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { t3AcpPromptWithInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+} from "@d4research/provider-acp-registry/testing";
+import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
+import { t3AcpPromptWithInstructions } from "@d4research/provider-core/server/orchestrationInstructions";
+import { buildRuntimeInstructions } from "@d4research/provider-core/server/runtimeInstructions";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
+import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import type * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
+import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
+import * as AdapterHarness from "@d4research/provider-testing/adapterHarness";
+import { resolveSelfInvocation } from "@d4research/shared/nodeRuntime";
+import { SpawnExecutableResolution } from "@d4research/shared/shell";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";

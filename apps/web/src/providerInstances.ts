@@ -11,7 +11,7 @@ import {
   type ServerProviderModel,
   type ServerSettings,
   type ServerProviderState,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   isProviderSnapshotHealthy,
   isProviderSnapshotPickerReady,
@@ -19,7 +19,7 @@ import {
   resolveProviderInstanceDisplayName,
   resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@d4research/client-runtime/state/provider-instance-display";
 
 export { normalizeProviderAccentColor, resolveProviderInstanceInitials, shouldShowInstanceBadge };
 

@@ -41,10 +41,10 @@ import {
   type VcsStatusInput,
   type VcsStatusResult,
   type WorktreeSubmodules,
-} from "@t3tools/contracts";
-import { isMissingExecutable } from "@t3tools/source-control-core/server/discovery";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { quoteGitPatchPath, unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
+} from "@d4research/contracts";
+import { isMissingExecutable } from "@d4research/source-control-core/server/discovery";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { quoteGitPatchPath, unquoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import { parseGitfileTarget } from "../project/worktreeContainer.ts";
 import {
   makeGitVcsDriverCore,
@@ -383,7 +383,7 @@ export interface GitRemoteStatusOptions {
  * slow status fetch land. Its status read waits for a running fetch instead of using the last
  * fetched references after five seconds. The fetch keeps its own safety limit.
  */
-export const AwaitStatusFetch = Context.Reference<boolean>("t3/vcs/AwaitStatusFetch", {
+export const AwaitStatusFetch = Context.Reference<boolean>("d4research/vcs/AwaitStatusFetch", {
   defaultValue: () => false,
 });
 
@@ -431,7 +431,7 @@ export type RepositoryHooksPolicy =
   | { readonly _tag: "none" }
   | { readonly _tag: "approved-push"; readonly digest: string | null };
 
-export const RepositoryHooks = Context.Reference<RepositoryHooksPolicy>("t3/vcs/RepositoryHooks", {
+export const RepositoryHooks = Context.Reference<RepositoryHooksPolicy>("d4research/vcs/RepositoryHooks", {
   defaultValue: () => ({ _tag: "all" }),
 });
 
@@ -635,7 +635,7 @@ export class GitVcsDriver extends Context.Service<
     readonly invalidateRefs: (cwd: string) => Effect.Effect<void>;
     readonly listLocalBranchNames: (cwd: string) => Effect.Effect<string[], GitCommandError>;
   }
->()("t3/vcs/GitVcsDriver") {}
+>()("d4research/vcs/GitVcsDriver") {}
 
 const WORKSPACE_FILES_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const FLAGGED_INDEX_ENTRIES_MAX_BYTES = 1024 * 1024;

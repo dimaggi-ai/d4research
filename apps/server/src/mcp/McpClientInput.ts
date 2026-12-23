@@ -1,5 +1,5 @@
-import type { ProviderApprovalPushHooks } from "@t3tools/contracts";
-import type * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import type { ProviderApprovalPushHooks } from "@d4research/contracts";
+import type * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -21,7 +21,7 @@ export class McpClientInput extends Context.Service<
     /** Where a thread's adapter finds what T3 Code asks through the thread's own client. */
     readonly sessions?: McpProviderSessions.McpProviderSessions["Service"] | undefined;
   }
->()("t3/mcp/McpClientInput") {}
+>()("d4research/mcp/McpClientInput") {}
 
 /**
  * "asked": the request went out with this call's answer, so the handler ends now and runs again

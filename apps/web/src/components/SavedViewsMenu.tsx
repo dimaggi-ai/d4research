@@ -6,7 +6,7 @@ import {
   SAVED_VIEW_NAME_MAX_LENGTH,
   savedViewNameError,
   savedViewSelection,
-} from "@t3tools/client-runtime/saved-views";
+} from "@d4research/client-runtime/saved-views";
 
 import { getLocalStorageItem, useLocalStorage } from "../hooks/useLocalStorage";
 import { randomUUID } from "../lib/utils";

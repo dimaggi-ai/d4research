@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ProviderInstanceId } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";

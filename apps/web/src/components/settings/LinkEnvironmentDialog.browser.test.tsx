@@ -1,5 +1,5 @@
-import { ANOTHER_ADDRESS } from "@t3tools/client-runtime/link-request";
-import { EnvironmentId } from "@t3tools/contracts";
+import { ANOTHER_ADDRESS } from "@d4research/client-runtime/link-request";
+import { EnvironmentId } from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";

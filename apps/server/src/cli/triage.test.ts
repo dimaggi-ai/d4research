@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 import * as NodeURL from "node:url";
 import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import { expect } from "vite-plus/test";
 import { matchAgentAnswer, pickAgent } from "./triage.ts";

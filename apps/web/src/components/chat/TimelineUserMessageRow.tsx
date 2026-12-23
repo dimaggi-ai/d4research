@@ -1,8 +1,8 @@
-import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
+import type { ProviderMentionSkill } from "@d4research/client-runtime/providerSkills";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { filePreviewKind } from "@d4research/shared/filePreview";
+import { voiceMessageDuration } from "@d4research/shared/speech";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
@@ -14,13 +14,13 @@ import {
   type OrchestrationV2LinkedSender,
   type ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
-import { messageSenderReference, threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
+} from "@d4research/contracts";
+import { messageSenderReference, threadReferenceRef } from "@d4research/client-runtime/thread-origin";
 import {
   resolveUserMessageDelivery,
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
-} from "@t3tools/client-runtime/user-message";
+} from "@d4research/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import { SideThreadsOpenContext } from "../../hooks/useSideThreadTrigger";
 import { useThreadTitle } from "../../state/threadTitles";
@@ -28,8 +28,8 @@ import { useEnvironmentLabel, useEnvironmentMachine } from "../../state/environm
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
+import { composerFileLinksToPlainText } from "@d4research/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
@@ -83,13 +83,13 @@ import {
 import {
   collectComposerContextReferences,
   formatComposerContextReference,
-} from "@t3tools/shared/composerContextReferences";
+} from "@d4research/shared/composerContextReferences";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextClipboardHtml,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { chatMarkdownClipboardPayload } from "@t3tools/shared/markdownClipboard";
+} from "@d4research/shared/composerContextClipboard";
+import { chatMarkdownClipboardPayload } from "@d4research/shared/markdownClipboard";
 import type { ChatMarkdownContextReference } from "../ChatMarkdown";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection, textDirection } from "~/textDirection";
@@ -104,7 +104,7 @@ import {
   OwnerMessageAuthorContext,
   TimelineRowTimestamp,
 } from "./TimelineRowParts";
-import { linkPastedSecretReferences } from "@t3tools/client-runtime/secret-request";
+import { linkPastedSecretReferences } from "@d4research/client-runtime/secret-request";
 import { SavedSecretChip } from "./SavedSecretChip";
 import { UserMessageContextReferenceChip } from "./UserMessageContextChips";
 import {

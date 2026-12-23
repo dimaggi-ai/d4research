@@ -15,9 +15,9 @@ import {
   type ServerProvider,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
-import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
-import { fileDisplayName } from "@t3tools/shared/path";
+} from "@d4research/contracts";
+import { isAgentMcpServerOff, isT3McpServer } from "@d4research/shared/agentTools";
+import { fileDisplayName } from "@d4research/shared/path";
 import { Atom } from "effect/reactivity";
 import { msg, type Msg } from "gt-i18n";
 

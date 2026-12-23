@@ -4,13 +4,13 @@ import {
   scopeProject,
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/state/shell";
 import {
   type ArchivedSnapshotEntry,
   createArchivedThreadSnapshotsAtomFamily,
   makeArchivedThreadsEnvironmentKey,
-} from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts";
+} from "@d4research/client-runtime/state/threads";
+import type { EnvironmentId, ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 
 import { orchestrationEnvironment } from "../state/orchestration";

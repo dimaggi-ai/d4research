@@ -11,13 +11,13 @@ import {
   type McpServerConfig,
   type ProjectId,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { T3_TOOLS_TITLE, alwaysAllowedCount } from "@t3tools/client-runtime/state/shared-settings";
+import { T3_TOOLS_TITLE, alwaysAllowedCount } from "@d4research/client-runtime/state/shared-settings";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
+import { writeAgentMcpServerOff } from "@d4research/client-runtime/state/server";
+import { isAgentMcpServerOff } from "@d4research/shared/agentTools";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -83,7 +83,7 @@ import {
   type McpServerNote,
   type McpServerNoteTone,
   type McpServerSource,
-} from "@t3tools/client-runtime/tools-settings";
+} from "@d4research/client-runtime/tools-settings";
 
 const TOOLS_GRID_ACTIONS =
   "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content_max-content]";

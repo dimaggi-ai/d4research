@@ -10,9 +10,9 @@ import {
   type OrchestrationV2ServerCommand as OrchestrationCommand,
   type PullRequestSummary,
   type ThreadPullRequestLink,
-} from "@t3tools/contracts";
-import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
-import { fakePullRequestProvider } from "@t3tools/source-control-testing/fakeSourceControlDriver";
+} from "@d4research/contracts";
+import { PullRequestProviderError } from "@d4research/source-control-core/server/PullRequestProvider";
+import { fakePullRequestProvider } from "@d4research/source-control-testing/fakeSourceControlDriver";
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

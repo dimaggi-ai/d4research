@@ -1,12 +1,12 @@
 import { copySnapshot } from "./copySnapshot";
-import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { composerRequiresModifier } from "@d4research/client-runtime/composer-shortcut-context";
+import { voiceMessageDuration } from "@d4research/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
 import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
-import type { ComposerAttachmentInsertion } from "@t3tools/client-runtime/composer-editor/attachment-insertion";
+import type { ComposerAttachmentInsertion } from "@d4research/client-runtime/composer-editor/attachment-insertion";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { useOwnerWindow } from "../../lib/ownerWindow";
 import { isPreviewFocused } from "../../lib/previewFocus";
@@ -55,7 +55,7 @@ import type {
   ScopedThreadRef,
   ServerProvider,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   EnvironmentRequestInvalidError,
   AuthOrchestrationOperateScope,
@@ -67,32 +67,32 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import type {
   EnvironmentConnectionPresentation,
   IndirectUploadRoute,
-} from "@t3tools/client-runtime/connection";
+} from "@d4research/client-runtime/connection";
 import {
   executeAtomQuery,
   isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { projectEnvironment } from "../../state/projects";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
-import { isPasteAsTextShortcut } from "@t3tools/client-runtime/text-paste";
+import { formatComposerModelMention } from "@d4research/client-runtime/composer-model-mentions";
+import { isPasteAsTextShortcut } from "@d4research/client-runtime/text-paste";
 import {
   detectPastedSecrets,
   pastedSecretReference,
   pastedSecretReferenceFiles,
   secretRequestFailureMessage,
   type PastedSecretSource,
-} from "@t3tools/client-runtime/secret-request";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { isTriggerAtPromptStart, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+} from "@d4research/client-runtime/secret-request";
+import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
+import { isTriggerAtPromptStart, serializeComposerFileLink } from "@d4research/shared/composerTrigger";
 import {
   canFallbackLocalFileToPath,
   type FolderDropTarget,
@@ -101,8 +101,8 @@ import {
 } from "./folderDrop";
 import { wslImagePasteReader } from "./composerFocusRedirect";
 import { splitTransferredFiles } from "./workspaceFileDrop";
-import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
-import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+import { createModelSelection, normalizeModelSlug } from "@d4research/shared/model";
+import { USAGE_LIMITS_COMMAND } from "@d4research/shared/usageLimits";
 import {
   lazy,
   memo,
@@ -221,7 +221,7 @@ import {
   formatComposerContextReference,
   threadContextRecord,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
+} from "@d4research/shared/composerContextReferences";
 import {
   shouldUseCompactComposerPrimaryActions,
   shouldUseCompactComposerFooter,
@@ -244,7 +244,7 @@ import {
   insertInlineContextReference,
   inlineContextReferenceReplacement,
   leadingBoundary,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@d4research/client-runtime/composer-editor/inline-context-references";
 import {
   attachmentContextRecord,
   copyableAttachmentContextRecord,
@@ -263,12 +263,12 @@ import { useThreadContextDrop, threadContextDropTargetProps } from "./threadCont
 import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
 import { useLinkedEnvironments } from "~/state/peerLinks";
-import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
+import { encodeComposerContextFragment } from "@d4research/shared/composerContextClipboard";
 import type {
   ComposerContextRecord,
   OrchestrationV2Run,
   ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { threadContextAttachment } from "~/lib/threadContextAttachment";
 import {
   type ComposerCommandItem,
@@ -318,7 +318,7 @@ import { toastManager } from "../ui/toast";
 
 import { ArrowRightIcon, BuildingIcon, PlayIcon, ReplyIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
-import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
+import { assistantCitationLabel } from "@d4research/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
 import { Button } from "../ui/button";
 import { closeOpenPopups } from "../ui/open-popups";
@@ -326,7 +326,7 @@ import { Spinner } from "../ui/spinner";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { hasProviderSetup } from "./ProviderStatusBanner";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
-import type { UnifiedSettings } from "@t3tools/contracts/settings";
+import type { UnifiedSettings } from "@d4research/contracts/settings";
 import { isVideoAttachment, type SessionPhase, type Thread } from "../../types";
 import {
   type ComposerPromptHistory,
@@ -339,14 +339,14 @@ import {
   resolveComposerDispatchMode,
   type ComposerDispatchMode,
   type ForkLatest,
-} from "@t3tools/client-runtime/state/composer-dispatch";
-import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
+} from "@d4research/client-runtime/state/composer-dispatch";
+import { parseCodexFeedbackCommand } from "@d4research/client-runtime/state/threads";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
-} from "@t3tools/client-runtime/providerSkills";
+} from "@d4research/client-runtime/providerSkills";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { Kbd } from "../ui/kbd";
 import { fillPendingSecretRequest } from "./SecretRequestCard";

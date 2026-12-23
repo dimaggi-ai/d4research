@@ -1,11 +1,11 @@
 import {
   pullRequestAuthorPriority,
   pullRequestMergeReadinessTier,
-} from "@t3tools/client-runtime/thread-pull-requests";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+} from "@d4research/client-runtime/thread-pull-requests";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { msg } from "gt-react";
 
-import { resolvePullRequestAuthorFilter } from "@t3tools/contracts";
+import { resolvePullRequestAuthorFilter } from "@d4research/contracts";
 import type {
   EnvironmentId,
   PullRequestListEntry,
@@ -23,18 +23,18 @@ import type {
   PullRequestState,
   PullRequestSummary,
   ThreadPullRequestSnapshot,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
-import { isStalePullRequestReply } from "@t3tools/client-runtime/pull-request-reply";
+import { isStalePullRequestReply } from "@d4research/client-runtime/pull-request-reply";
 import {
   compareUpdateTimestamps,
   sortPullRequestsByRecency,
   type EnvironmentPullRequestEntry,
   type MergedPullRequestList,
-} from "@t3tools/client-runtime/pull-request-list-merge";
-import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { resolveEventKeys, type ShortcutEventLike } from "@t3tools/shared/keybindingMatching";
-import { foldPullRequestCompletionSearch } from "@t3tools/shared/pullRequestComposerTrigger";
+} from "@d4research/client-runtime/pull-request-list-merge";
+import { toSortableTimestamp } from "@d4research/client-runtime/state/thread-sort";
+import { resolveEventKeys, type ShortcutEventLike } from "@d4research/shared/keybindingMatching";
+import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 import type { PullRequestListSort } from "./pullRequestListPreferences";
 
 export interface EnvironmentPullRequestStat extends PullRequestDiffStat {

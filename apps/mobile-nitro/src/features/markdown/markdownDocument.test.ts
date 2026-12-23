@@ -3,7 +3,7 @@ import {
   extractMarkdownLinkHrefs,
   INLINE_CODE_FILE_LINK_REGEX,
   isInlineCodeFileLink,
-} from "@t3tools/shared/markdownLinks";
+} from "@d4research/shared/markdownLinks";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

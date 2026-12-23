@@ -3,8 +3,8 @@ import {
   MOBILE_DEFAULT_STORED_LAYOUT,
   resolveSidebarRowLayout,
   withoutSidebarRowItem,
-} from "@t3tools/client-runtime/thread-row-layout";
-import { DEFAULT_THREAD_SWIPES } from "@t3tools/client-runtime/state/thread-list";
+} from "@d4research/client-runtime/thread-row-layout";
+import { DEFAULT_THREAD_SWIPES } from "@d4research/client-runtime/state/thread-list";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";
 

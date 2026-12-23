@@ -1,4 +1,4 @@
-import { speechLanguageLabel } from "@t3tools/client-runtime/speech-model-search";
+import { speechLanguageLabel } from "@d4research/client-runtime/speech-model-search";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { plural, part, T, useGT, useLocale, Var } from "gt-react";
 import * as Option from "effect/Option";
@@ -12,8 +12,8 @@ import {
   linkSpeechSynthesisModels,
   removeSpeechSynthesisModel,
   speechModelDownloadErrorDetail,
-} from "@t3tools/client-runtime/voice-input";
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+} from "@d4research/client-runtime/voice-input";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import {
   CloudSpeechSynthesisProvider,
   AuthFilesystemReadScope,
@@ -28,7 +28,7 @@ import {
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisProvider,
   WORD_TIMING_MODEL_ID,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   getClientSettings,
   useClientSettings,

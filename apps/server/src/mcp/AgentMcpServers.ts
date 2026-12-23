@@ -12,9 +12,9 @@ import {
   type AgentMcpServer,
   type AgentMcpServerSource,
   McpServerTransport,
-} from "@t3tools/contracts";
-import { expandHomeVariable } from "@t3tools/provider-core/server/pathExpansion";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@d4research/contracts";
+import { expandHomeVariable } from "@d4research/provider-core/server/pathExpansion";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -368,7 +368,7 @@ export class AgentMcpServers extends Context.Service<
      */
     readonly list: Effect.Effect<{ readonly servers: ReadonlyArray<AgentMcpServer> }>;
   }
->()("t3/mcp/AgentMcpServers") {}
+>()("d4research/mcp/AgentMcpServers") {}
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

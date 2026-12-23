@@ -1,10 +1,10 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useGT } from "gt-react-native";
-import type { ReadAloudSettings } from "@t3tools/contracts";
+import type { ReadAloudSettings } from "@d4research/contracts";
 import { Pressable } from "react-native";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
-import { readAloudButtonAction, type ReadAloudHighlight } from "@t3tools/client-runtime/read-aloud";
+import { readAloudButtonAction, type ReadAloudHighlight } from "@d4research/client-runtime/read-aloud";
 import { readAloudController, warmReadAloud } from "./playback";
 import { useReadAloudSettings } from "./useReadAloudSettings";
 

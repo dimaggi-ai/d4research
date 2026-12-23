@@ -3,8 +3,8 @@ import {
   type PendingUserInputDraftAnswer,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
-} from "@t3tools/client-runtime/state/pending-user-input";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/pending-user-input";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
   appendUnsentAnswers,
   declinePendingApprovals,
@@ -19,13 +19,13 @@ import {
   type ThreadUserInputQuestion,
   unsentCustomAnswers,
   userInputDraftKey,
-} from "@t3tools/client-runtime/state/thread-requests";
+} from "@d4research/client-runtime/state/thread-requests";
 import type {
   EnvironmentId,
   ProviderApprovalDecision,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
 
 import { queueComposerDraft } from "../features/thread/Composer.tsx";

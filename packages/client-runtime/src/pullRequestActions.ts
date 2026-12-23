@@ -1,4 +1,4 @@
-import type { PullRequestAction, PullRequestDetail } from "@t3tools/contracts";
+import type { PullRequestAction, PullRequestDetail } from "@d4research/contracts";
 
 export type PullRequestActionSubject = Pick<
   PullRequestDetail,

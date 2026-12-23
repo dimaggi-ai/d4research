@@ -1,9 +1,9 @@
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import {
   finishOpenRouterSignIn,
   getOpenRouterSignInStatus,
   startOpenRouterSignIn,
-} from "@t3tools/client-runtime/voice-input";
+} from "@d4research/client-runtime/voice-input";
 import { useGT } from "gt-react";
 import { useEffect, useId, useState } from "react";
 import { ensureLocalApi } from "../../localApi";

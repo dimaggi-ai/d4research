@@ -1,6 +1,6 @@
 import type * as NodeNet from "node:net";
-import type { HostPowerSnapshot } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { HostPowerSnapshot } from "@d4research/contracts";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import { Message, MessageFlag, systemBus, Variant, type MessageBus } from "dbus-next";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -16,7 +16,7 @@ const ACPI_PROFILE_PATH = "/sys/firmware/acpi/platform_profile";
 export class DesktopLowPowerMode extends Context.Service<
   DesktopLowPowerMode,
   { readonly read: Effect.Effect<LowPowerMode> }
->()("@t3tools/desktop/telemetry/DesktopLowPowerMode") {}
+>()("@d4research/desktop/telemetry/DesktopLowPowerMode") {}
 
 // dbus-next only half-closes its stream on disconnect, so a stalled peer would keep the socket open.
 type PowerBus = MessageBus & {

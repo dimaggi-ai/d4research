@@ -1,4 +1,4 @@
-import { DpopProof } from "@t3tools/client-runtime/relay";
+import { DpopProof } from "@d4research/client-runtime/relay";
 import * as Effect from "effect/Effect";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";

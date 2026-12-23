@@ -1,28 +1,28 @@
-import { foldSearchText } from "@t3tools/shared/path";
+import { foldSearchText } from "@d4research/shared/path";
 import { useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { createOrchestrationEnvironmentAtoms } from "@t3tools/client-runtime/state/orchestration";
-import { orderPinnedEnvironmentsFirst } from "@t3tools/client-runtime/state/presentation";
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { createOrchestrationEnvironmentAtoms } from "@d4research/client-runtime/state/orchestration";
+import { orderPinnedEnvironmentsFirst } from "@d4research/client-runtime/state/presentation";
+import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import {
   scopeProject,
   scopeThreadShell,
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/state/shell";
 import {
   type ArchivedSnapshotEntry,
   createArchivedThreadSnapshotsAtomFamily,
   makeArchivedThreadsEnvironmentKey,
-} from "@t3tools/client-runtime/state/threads";
-import { threadSearchSubject } from "@t3tools/client-runtime/state/thread-search";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
+} from "@d4research/client-runtime/state/threads";
+import { threadSearchSubject } from "@d4research/client-runtime/state/thread-search";
+import { AuthOrchestrationOperateScope, type EnvironmentId } from "@d4research/contracts";
 import {
   foldSearchQuery,
   projectSearchPathTerm,
   rankSearchItems,
   scoreThreadSearch,
-} from "@t3tools/shared/paletteSearch";
+} from "@d4research/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 import { Atom } from "effect/reactivity";
@@ -43,7 +43,7 @@ import { filterGroup, filterMenu, NavigationBar } from "../../ui/NavigationBar.t
 import { useTheme } from "../../ui/theme.ts";
 import { rem, useTextRoles } from "../../ui/typography.ts";
 import { chooseOption, confirmAlert, showAlert } from "../../ui/uikit.ts";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { formatCompactRelativeTime } from "@d4research/client-runtime/relative-time";
 import { useNowMinuteMs } from "../usage/UsageLimits.tsx";
 import { Note, SETTINGS_SECTION_GAP, SettingsPage } from "./controls.tsx";
 

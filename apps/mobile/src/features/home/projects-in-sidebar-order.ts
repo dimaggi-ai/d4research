@@ -1,10 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { homeProjectGroupOrder } from "@t3tools/client-runtime/state/home-project-scopes";
+import { homeProjectGroupOrder } from "@d4research/client-runtime/state/home-project-scopes";
 import {
   sameProjectGroupOrder,
   sortProjectsByGroupOrder,
-} from "@t3tools/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
+} from "@d4research/client-runtime/state/project-grouping";
+import type { SidebarProjectGroupingMode } from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
 
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";

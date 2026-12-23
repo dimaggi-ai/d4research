@@ -1,5 +1,5 @@
-import { fileLinkLabel } from "@t3tools/shared/fileLinks";
-import { resolveMarkdownFileIcon } from "@t3tools/shared/markdownFileIcon";
+import { fileLinkLabel } from "@d4research/shared/fileLinks";
+import { resolveMarkdownFileIcon } from "@d4research/shared/markdownFileIcon";
 import {
   decodeMarkdownString,
   extractInlineCodeSpans,
@@ -11,12 +11,12 @@ import {
   normalizeMarkdownLinkDestination,
   parseMarkdownFileLink,
   visitMarkdownLines,
-} from "@t3tools/shared/markdownLinks";
+} from "@d4research/shared/markdownLinks";
 import {
   markdownWithNativeAutolinks as wrapNativeAutolinks,
   mayShareUnfinishedHtmlTag,
-} from "@t3tools/shared/markdownNativeAutolinks";
-import { createMarkdownBlockFold } from "@t3tools/shared/markdownStreamBlocks";
+} from "@d4research/shared/markdownNativeAutolinks";
+import { createMarkdownBlockFold } from "@d4research/shared/markdownStreamBlocks";
 
 // apps/mobile's useEnrichedLinkVariants pill geometry.
 const PILL = { radius: 6, paddingHorizontal: 5, paddingVertical: 2 };

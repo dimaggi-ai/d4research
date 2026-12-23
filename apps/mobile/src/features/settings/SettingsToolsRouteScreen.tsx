@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { McpServerFormMode } from "@t3tools/client-runtime/mcp-server-form";
+import type { McpServerFormMode } from "@d4research/client-runtime/mcp-server-form";
 import {
   agentMcpServerList,
   ALL_AGENTS,
@@ -25,14 +25,14 @@ import {
   removeMcpServerCopy,
   type McpServerFailure,
   type McpServerSource,
-} from "@t3tools/client-runtime/tools-settings";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+} from "@d4research/client-runtime/tools-settings";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
+} from "@d4research/client-runtime/state/runtime";
+import { writeAgentMcpServerOff } from "@d4research/client-runtime/state/server";
 import {
   type AgentMcpServer,
   AuthSettingsWriteScope,
@@ -42,8 +42,8 @@ import {
   type McpServerConfig,
   type ProjectId,
   suggestMcpServerName,
-} from "@t3tools/contracts";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
+} from "@d4research/contracts";
+import { isAgentMcpServerOff } from "@d4research/shared/agentTools";
 import { useGT, useMessages } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState, type ReactNode } from "react";

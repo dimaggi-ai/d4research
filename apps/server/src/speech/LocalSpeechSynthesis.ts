@@ -5,15 +5,15 @@ import {
   type SpeechSynthesisCatalog,
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisRequest,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   AUDIO_CPP_ESPEAK_DATA,
   AUDIO_CPP_VERSION,
   audioCppRuntime,
   type AudioCppRuntime,
-} from "@t3tools/audio-cpp";
-import { cliArchiveTarCommand } from "@t3tools/shared/cliRelease";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@d4research/audio-cpp";
+import { cliArchiveTarCommand } from "@d4research/shared/cliRelease";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -1223,7 +1223,7 @@ export class LocalSpeechSynthesis extends Context.Service<
       request: Parameters<LocalAlignmentModel["align"]>[0],
     ) => Effect.Effect<Awaited<ReturnType<LocalAlignmentModel["align"]>>, SpeechSynthesisError>;
   }
->()("t3/speech/LocalSpeechSynthesis") {}
+>()("d4research/speech/LocalSpeechSynthesis") {}
 
 // Meta's MMS-300M forced aligner (CC BY-NC 4.0), quantized to Q4_K by audio.cpp's converter.
 const SPEECH_ALIGNER_FILE: SpeechModelStore.ModelFile = {

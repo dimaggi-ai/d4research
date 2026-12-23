@@ -1,5 +1,5 @@
-import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { withoutVoiceReferences } from "@t3tools/client-runtime/user-message";
+import { leadingBoundary } from "@d4research/client-runtime/composer-editor/inline-context-references";
+import { withoutVoiceReferences } from "@d4research/client-runtime/user-message";
 import { useAtomValue } from "@effect/atom-react";
 import { getMessages, msg } from "gt-react-native";
 
@@ -24,17 +24,17 @@ import {
   type RuntimeMode,
   type ScopedThreadRef,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 import { useEffect, useState } from "react";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
-import { lazyScopedThreadKeySet, parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import { lazyScopedThreadKeySet, parseScopedThreadKey } from "@d4research/client-runtime/environment";
 import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { draftModelPickMatchesThread } from "@t3tools/shared/model";
+} from "@d4research/client-runtime/state/shell";
+import { draftModelPickMatchesThread } from "@d4research/shared/model";
 
 import { writeFileAtomically } from "../lib/atomic-file";
 import { createComposerContextHistory, referencedComposerContext } from "../lib/composerContext";
@@ -44,10 +44,10 @@ import {
   formatComposerContextReference,
   sanitizeComposerContextLabel,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { imageMimeType } from "@t3tools/shared/image";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { videoMimeType } from "@t3tools/shared/video";
+} from "@d4research/shared/composerContextReferences";
+import { imageMimeType } from "@d4research/shared/image";
+import { voiceMessageDuration } from "@d4research/shared/speech";
+import { videoMimeType } from "@d4research/shared/video";
 import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
 import {
   composerAttachmentFileReferenceKey,

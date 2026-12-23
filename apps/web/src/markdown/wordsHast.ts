@@ -7,31 +7,31 @@ import {
 import wordsWasm from "@pierre/words/wasm";
 import { decodeHTML, decodeHTMLAttribute } from "entities";
 import { find, html as htmlSchema, svg as svgSchema } from "property-information";
-import { resolveCodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
-import { resolveCodexFileCitationLink } from "@t3tools/shared/codexFileCitations";
-import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
-import type { ReferenceAutolink } from "@t3tools/client-runtime/source-control-clients";
-import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
-import { resolveChangeRequestMediaUrl } from "@t3tools/client-runtime/pull-request-references";
-import { expandIndentedCodeTabs } from "@t3tools/shared/markdownListIndentation";
-import { taskListMarkerOffset } from "@t3tools/shared/markdownTaskEdits";
+import { resolveCodexArtifactTemplate } from "@d4research/shared/codexArtifactTemplates";
+import { resolveCodexFileCitationLink } from "@d4research/shared/codexFileCitations";
+import { blankCodexQuestionFences } from "@d4research/shared/codexQuestionBlocks";
+import type { ReferenceAutolink } from "@d4research/client-runtime/source-control-clients";
+import { expandGithubEmojiAliases } from "@d4research/client-runtime/pull-request-markdown";
+import { resolveChangeRequestMediaUrl } from "@d4research/client-runtime/pull-request-references";
+import { expandIndentedCodeTabs } from "@d4research/shared/markdownListIndentation";
+import { taskListMarkerOffset } from "@d4research/shared/markdownTaskEdits";
 import {
   GITHUB_ALERT_MARKER,
   GITHUB_ALERT_MARKER_PREFIX,
-} from "@t3tools/shared/markdownGithubAlerts";
-import { parseUrl } from "@t3tools/shared/url";
-import { isWindowsDrivePath } from "@t3tools/shared/path";
-import { absoluteFilePathMatches, literalFileLinkLabel } from "@t3tools/shared/markdownLinks";
+} from "@d4research/shared/markdownGithubAlerts";
+import { parseUrl } from "@d4research/shared/url";
+import { isWindowsDrivePath } from "@d4research/shared/path";
+import { absoluteFilePathMatches, literalFileLinkLabel } from "@d4research/shared/markdownLinks";
 import {
   rehypeNormalizeLocalFileLinks,
   rehypePreserveImageSourceMeta,
   sanitizeChatHast,
-} from "@t3tools/shared/markdownHast";
+} from "@d4research/shared/markdownHast";
 
 import { rehypeChipPunctuation } from "../components/chat/markdownChipPunctuation";
 import { rehypeHeadingIds } from "../components/chat/markdownFragments";
 import { rehypeTextDirection } from "../components/chat/markdownTextDirection";
-import { setBareLinkMeasure } from "@t3tools/shared/markdownClipboard";
+import { setBareLinkMeasure } from "@d4research/shared/markdownClipboard";
 
 /** What a kind of message adds to chat Markdown. Pass a stable object: renderers cache by it. */
 export interface MarkdownExtensions {

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { managedCapabilityDenial } from "@d4research/client-runtime/contract-labels";
 import {
   DEFAULT_WEBHOOK_PROMPT,
   emptyWebhookFilterDraft,
@@ -10,27 +10,27 @@ import {
   webhookFilterDraftsChanged,
   type WebhookFilterDraft,
   cannotInheritWebhookSettings,
-} from "@t3tools/client-runtime/scheduled-task-webhook";
-import { nextLocalHour } from "@t3tools/client-runtime/scheduled-task-time-zone";
-import { weekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
-import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
+} from "@d4research/client-runtime/scheduled-task-webhook";
+import { nextLocalHour } from "@d4research/client-runtime/scheduled-task-time-zone";
+import { weekdayShortLabel } from "@d4research/client-runtime/weekday-label";
+import { scheduledTaskDefaultModel } from "@d4research/client-runtime/scheduled-task-model";
 import {
   SCHEDULED_TASK_TEMPLATES,
   type ScheduledTaskTemplate,
-} from "@t3tools/client-runtime/scheduled-task-templates";
-import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
+} from "@d4research/client-runtime/scheduled-task-templates";
+import { scheduledTaskWorktreeBaseRef } from "@d4research/client-runtime/scheduled-task-worktree";
 import {
   SCHEDULED_TASK_SEND_MODE_COPY,
   SCHEDULED_TASK_SEND_MODES,
-} from "@t3tools/client-runtime/scheduled-task-send-mode";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/scheduled-task-send-mode";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   atomCommandFailureMessage,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
+} from "@d4research/client-runtime/state/runtime";
+import { webhookAddress } from "@d4research/client-runtime/webhook-address";
 import {
   AuthOrchestrationOperateScope,
   clampManagedRuntimeMode,
@@ -46,8 +46,8 @@ import {
   type ScheduledTask,
   type ScheduledTaskThreadMode,
   type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@d4research/contracts";
+import { resolvePastedPath } from "@d4research/shared/path";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg } from "gt-i18n";

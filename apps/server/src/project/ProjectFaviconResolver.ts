@@ -1,5 +1,5 @@
-import { safeDecodeURIComponent } from "@t3tools/shared/markdownLinks";
-import { routineSpan } from "@t3tools/shared/observability";
+import { safeDecodeURIComponent } from "@d4research/shared/markdownLinks";
+import { routineSpan } from "@d4research/shared/observability";
 import { characterEntities } from "character-entities";
 import { characterEntitiesLegacy } from "character-entities-legacy";
 import * as Cache from "effect/Cache";
@@ -195,7 +195,7 @@ export class ProjectFaviconResolver extends Context.Service<
     /** Forgets cached lookups for a workspace whose files changed, such as a finished clone. */
     readonly invalidate: (cwd: string) => Effect.Effect<void>;
   }
->()("t3/project/ProjectFaviconResolver") {}
+>()("d4research/project/ProjectFaviconResolver") {}
 
 export function decodeHtmlAttribute(value: string, html: boolean): string {
   return value.replace(

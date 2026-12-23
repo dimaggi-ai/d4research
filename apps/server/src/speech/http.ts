@@ -1,6 +1,6 @@
-import { SpeechSynthesisError } from "@t3tools/contracts";
-import { hasM4aHeader } from "@t3tools/shared/m4a";
-import { decodeSpeechUpload } from "@t3tools/shared/speech";
+import { SpeechSynthesisError } from "@d4research/contracts";
+import { hasM4aHeader } from "@d4research/shared/m4a";
+import { decodeSpeechUpload } from "@d4research/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
@@ -13,7 +13,7 @@ import {
   EnvironmentVoiceBodyLimit,
   requiredScopesForServerSettingsPatch,
   TextGenerationError,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

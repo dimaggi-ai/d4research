@@ -6,7 +6,7 @@ import type {
   OrchestrationV2ThreadStreamItem,
   PeerLinkClientPairingResult,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Deferred from "effect/Deferred";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

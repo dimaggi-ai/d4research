@@ -2,8 +2,8 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as Quiescence from "@t3tools/shared/Quiescence";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as Quiescence from "@d4research/shared/Quiescence";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";

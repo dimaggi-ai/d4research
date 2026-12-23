@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { minuteTick } from "@t3tools/client-runtime/clock";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { minuteTick } from "@d4research/client-runtime/clock";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import {
   canHideHostPressureUntilClear,
   type HostPressureHide,
@@ -10,9 +10,9 @@ import {
   hostPressureTitle,
   macOSMemoryMessage,
   shownHostPressureKinds,
-} from "@t3tools/client-runtime/host-pressure-dismissals";
-import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
-import { isAtomCommandInterrupted, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/host-pressure-dismissals";
+import { hostReportsMoveBlockers, threadCanMoveNow } from "@d4research/client-runtime/state/peerLinks";
+import { isAtomCommandInterrupted, runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import {
   type EnvironmentId,
   HOST_PRESSURE_KINDS,
@@ -21,8 +21,8 @@ import {
   type HostPressureKind,
   type RunId,
   hostPressureRanking,
-} from "@t3tools/contracts";
-import { formatBytes } from "@t3tools/shared/formatBytes";
+} from "@d4research/contracts";
+import { formatBytes } from "@d4research/shared/formatBytes";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { createContext, use, useEffect, useState, useSyncExternalStore } from "react";
@@ -53,7 +53,7 @@ import { hostPressureAgentUsage } from "./hostPressureAgentUsage.ts";
 
 export type OpenThread = (target: {
   readonly environmentId: EnvironmentId;
-  readonly threadId: import("@t3tools/contracts").ThreadId;
+  readonly threadId: import("@d4research/contracts").ThreadId;
   readonly title?: string;
 }) => void;
 

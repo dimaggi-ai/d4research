@@ -3,20 +3,20 @@ import {
   pullRequestAnchorMatchesUrl,
   pullRequestLinkCommit,
   resolvePullRequestReviewAnchor,
-} from "@t3tools/shared/pullRequestAnchor";
-import { stripInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@d4research/shared/pullRequestAnchor";
+import { stripInlineContextReferences } from "@d4research/client-runtime/composer-editor/inline-context-references";
 import type { PullRequestDetailTab } from "~/rightPanelStore";
 import type { Nodes } from "hast";
-import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
-import { scriptNumber } from "@t3tools/shared/scriptNumber";
-import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
-import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
-import { orderByTime } from "@t3tools/client-runtime/time-order";
+import { GITHUB_ALERT_MARKER } from "@d4research/shared/markdownGithubAlerts";
+import { scriptNumber } from "@d4research/shared/scriptNumber";
+import { graphemeCutIndex, trimCutPrefix } from "@d4research/shared/String";
+import { expandGithubEmojiAliases } from "@d4research/client-runtime/pull-request-markdown";
+import { orderByTime } from "@d4research/client-runtime/time-order";
 import {
   allowedPullRequestUpdateMethods,
   canPerformPullRequestAction,
   type PullRequestActionSubject,
-} from "@t3tools/client-runtime/pull-request-actions";
+} from "@d4research/client-runtime/pull-request-actions";
 
 import {
   isEscapedAlertQuote,
@@ -29,7 +29,7 @@ import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@d4research/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
 import type { AsyncResult } from "effect/reactivity";
 import {
@@ -59,12 +59,12 @@ import {
   type ThreadLinkedPullRequest,
   type ThreadPullRequestLink,
   type VcsRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@d4research/client-runtime/thread-pull-requests";
 
 import { type M, mSource, msg, select } from "gt-react";
 

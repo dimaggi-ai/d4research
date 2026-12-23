@@ -1,4 +1,4 @@
-import { heldPullRequestListEntriesAtom } from "@t3tools/client-runtime/state/pull-requests";
+import { heldPullRequestListEntriesAtom } from "@d4research/client-runtime/state/pull-requests";
 import {
   type EnvironmentPullRequestEntry,
   type MergedPullRequestList,
@@ -6,25 +6,25 @@ import {
   rememberPullRequestHosts,
   resetPullRequestHosts,
   type PullRequestHostRead,
-} from "@t3tools/client-runtime/pull-request-list-merge";
+} from "@d4research/client-runtime/pull-request-list-merge";
 import { AsyncResult, Atom } from "effect/reactivity";
 import {
   pullRequestAuthenticationSettingsProvider,
   sourceControlClients,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@d4research/client-runtime/source-control-clients";
 import {
   applyPullRequestFilterChange,
   pullRequestMenuFilters,
-} from "@t3tools/client-runtime/pull-request-query";
-import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
-import { parsePullRequestAnchor } from "@t3tools/shared/pullRequestAnchor";
+} from "@d4research/client-runtime/pull-request-query";
+import { parsePullRequestReference } from "@d4research/client-runtime/pull-request-link-input";
+import { parsePullRequestAnchor } from "@d4research/shared/pullRequestAnchor";
 import { Spinner } from "~/components/ui/spinner";
 import type { PullRequestSpeedActionResult } from "~/components/pullRequest/PullRequestSpeedActions";
 import { usePullRequestCloseBatch } from "~/components/pullRequest/usePullRequestActions";
 import { SidebarPointerSensor } from "~/components/Sidebar.pointer";
 import { resolveSidebarSweepKeys } from "~/components/Sidebar.logic";
-import { sortProjectsByGroupOrder } from "@t3tools/client-runtime/state/project-grouping";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { sortProjectsByGroupOrder } from "@d4research/client-runtime/state/project-grouping";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts";
 import type {
   EnvironmentId,
   ProjectId,
@@ -35,7 +35,7 @@ import type {
   PullRequestListResult,
   PullRequestListState,
   PullRequestSummary,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowDownUpIcon, LayersIcon, Plug2Icon } from "lucide-react";

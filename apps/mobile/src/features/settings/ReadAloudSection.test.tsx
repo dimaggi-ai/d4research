@@ -4,7 +4,7 @@ import {
   EnvironmentId,
   READ_ALOUD_LABELS,
   type ReadAloudSettings,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { act, type ReactNode } from "react";
@@ -105,7 +105,7 @@ vi.mock("../../components/ui/Button", () => ({
 vi.mock("../read-aloud/playback", () => ({
   readAloudController: { subscribe: () => () => {}, getSnapshot: () => mocks.playback, stop() {} },
 }));
-vi.mock("@t3tools/client-runtime/voice-input", () => ({
+vi.mock("@d4research/client-runtime/voice-input", () => ({
   getSpeechSynthesisModels: () => "catalog",
   getCloudSpeechKeys: () => "keys",
   setCloudSpeechKey: () => "key",

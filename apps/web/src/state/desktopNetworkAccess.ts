@@ -2,7 +2,7 @@ import type {
   AdvertisedEndpoint,
   DesktopBridge,
   DesktopServerExposureState,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
@@ -10,7 +10,7 @@ import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { msg } from "gt-react";
 
-import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
+import { markedTextEnglish, type MarkedText } from "@d4research/client-runtime/errors";
 
 const DESKTOP_NETWORK_ACCESS_STALE_TIME_MS = 30_000;
 

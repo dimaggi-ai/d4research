@@ -2,7 +2,7 @@ import {
   downloadError,
   downloadWithRetry,
   filePreviewResponseSize,
-} from "@t3tools/client-runtime/file-preview";
+} from "@d4research/client-runtime/file-preview";
 import { isPreviewError, PreviewError } from "./previewFailure";
 
 interface ReadOptions {

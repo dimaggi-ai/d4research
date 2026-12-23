@@ -17,7 +17,7 @@ const requireForFfi = NodeModule.createRequire(import.meta.url);
 export const NativeBinding = Context.Reference<Pick<
   typeof import("ffi-rs"),
   "DataType" | "load"
-> | null>("t3/process/macProcessEnvironment/NativeBinding", {
+> | null>("d4research/process/macProcessEnvironment/NativeBinding", {
   defaultValue: () => {
     try {
       const loaded = requireForFfi("ffi-rs") as typeof import("ffi-rs");

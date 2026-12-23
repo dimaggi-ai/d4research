@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import { MarkedText, translatableMessage } from "@t3tools/client-runtime/errors";
+import { MarkedText, translatableMessage } from "@d4research/client-runtime/errors";
 import { type M, getMessages, msg, type Msg } from "gt-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -17,15 +17,15 @@ import {
   EnvironmentHttpUnauthorizedError,
   EnvironmentId,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   type RelayEnvironmentLinkResponse,
   type RelayManagedEndpointProviderKind,
-} from "@t3tools/contracts/relay";
-import { EnvironmentRegistry, EnvironmentSupervisor } from "@t3tools/client-runtime/connection";
-import { request, runStream } from "@t3tools/client-runtime/rpc";
-import { ManagedRelay, relayRequestFailureDetail } from "@t3tools/client-runtime/relay";
-import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
+} from "@d4research/contracts/relay";
+import { EnvironmentRegistry, EnvironmentSupervisor } from "@d4research/client-runtime/connection";
+import { request, runStream } from "@d4research/client-runtime/rpc";
+import { ManagedRelay, relayRequestFailureDetail } from "@d4research/client-runtime/relay";
+import { executeConnectedEnvironmentHttpRequest } from "@d4research/client-runtime/state/environmentHttpAuth";
 
 import { resolveCloudPublicConfig } from "./publicConfig";
 import {

@@ -16,15 +16,15 @@ import {
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderSession,
   type ThreadId,
-} from "@t3tools/contracts";
-import type * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { parseCliArgs } from "@t3tools/shared/cliArgs";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { fromLenientJson } from "@t3tools/shared/schemaJson";
+} from "@d4research/contracts";
+import type * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
+import type * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
+import type { McpProviderSessionConfig } from "@d4research/provider-core/server/mcpSession";
+import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
+import * as ProviderEventLoggers from "@d4research/provider-core/server/ProviderEventLoggers";
+import { parseCliArgs } from "@d4research/shared/cliArgs";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { fromLenientJson } from "@d4research/shared/schemaJson";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -328,7 +328,7 @@ export interface ClaudeAgentSdkQueryRunnerShape {
 export class ClaudeAgentSdkQueryRunner extends Context.Service<
   ClaudeAgentSdkQueryRunner,
   ClaudeAgentSdkQueryRunnerShape
->()("t3/orchestration-v2/Adapters/ClaudeAdapterSupport/ClaudeAgentSdkQueryRunner") {}
+>()("d4research/orchestration-v2/Adapters/ClaudeAdapterSupport/ClaudeAgentSdkQueryRunner") {}
 
 export type ClaudeQueryRunnerLayerEnv =
   | ChildProcessSpawner.ChildProcessSpawner

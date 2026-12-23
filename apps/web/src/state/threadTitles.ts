@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@d4research/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { useQuietThreadShellSelector } from "./entities";

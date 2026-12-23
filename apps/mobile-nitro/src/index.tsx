@@ -69,7 +69,7 @@ const appLoad = import("./platform/intlPolyfills.ts")
   .then(({ ensureGTInitialized }) => ensureGTInitialized())
   .then(() =>
     Promise.all([
-      import("@t3tools/client-runtime/connection"),
+      import("@d4research/client-runtime/connection"),
       import("./state/environments.ts"),
       import("./state/registry.ts"),
       import("./state/relaySessionRestore.ts"),

@@ -921,17 +921,14 @@ export const layer = Layer.effect(
         ],
       }));
     });
-    // Opening a live chat needs no model. Rotating or recreating one starts a conversation, so
-    // those paths keep the availability gate.
-    const hasLiveChat = Effect.gen(function* () {
+    // Opening a chat to read needs no model, also after an idle close left only its history.
+    // A first chat, a deleted one and a changed scope start a conversation and stay gated.
+    const hasReadableChat = Effect.gen(function* () {
       const config = yield* settings;
       if (!config.enabled) return false;
       const state = yield* store.get;
-      if (
-        state.threadId === null ||
-        state.contextScopeHash !== contextScopeHash(state.brainContext, config)
-      )
-        return false;
+      if (state.threadId === null) return (state.chatThreadIds?.length ?? 0) > 0;
+      if (state.contextScopeHash !== contextScopeHash(state.brainContext, config)) return false;
       const shell = yield* threads
         .getThreadShell(state.threadId)
         .pipe(Effect.mapError(threadError));
@@ -944,7 +941,7 @@ export const layer = Layer.effect(
       const config = yield* settings;
       // Deterministic notices remain visible while the configured model is unavailable.
       const selection =
-        context === undefined && !(reopen && (yield* hasLiveChat))
+        context === undefined && !(reopen && (yield* hasReadableChat))
           ? yield* selected
           : config.modelSelection;
       if (selection === null) return yield* new D4AgentError({ reason: "model-not-selected" });

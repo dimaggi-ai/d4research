@@ -1388,6 +1388,20 @@ it.effect("an existing chat opens while its model is unavailable", () =>
 
     assert.deepEqual(yield* f.service.ensureThread(), identity);
 
+    // An idle close leaves no session, only the earlier chat to read.
+    yield* f.service.closeSession({ context: "Global" });
+    assert.equal((yield* Ref.get(f.state)).threadId, null);
+    yield* f.service.ensureThread();
+    const refused = yield* Effect.result(
+      f.service.sendMessage({
+        text: "Are you there?",
+        expectedContext: "Global",
+        expectedThreadId: null,
+      }),
+    );
+    assert.equal(refused._tag, "Failure");
+    if (refused._tag === "Failure") assert.equal(refused.failure.reason, "provider-unavailable");
+
     yield* Ref.set(f.agentShell, null);
     yield* Ref.set(f.shells, []);
     const missing = yield* Effect.result(f.service.ensureThread());

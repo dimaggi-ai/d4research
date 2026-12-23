@@ -35,7 +35,8 @@ test(
 
     await t3.open(thread);
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-    await screen.getByText("Diff", { exact: true }).tap();
+    await screen.getByRole("button", "Add panel surface").tap();
+    await screen.getByRole("menuitem", /^Diff/).tap();
     const title = browser.locator("[data-title]").filter({ hasText: "notes.txt" });
     await title.waitFor();
     await browser.evaluate((file) => {

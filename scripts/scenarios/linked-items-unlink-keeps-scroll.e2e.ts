@@ -72,7 +72,8 @@ test(
     await browser.setViewport({ width: 1440, height: 1180 });
     await t3.open(thread);
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-    await screen.getByRole("button", "Linked items L", { exact: true }).tap();
+    await screen.getByRole("button", "Add panel surface").tap();
+    await screen.getByRole("menuitem", /^Linked items/).tap();
     await screen.getByText("Pull requests", { exact: true }).waitFor();
     await screen.getByText("Linked issue 5", { exact: true }).hover();
     for (let step = 0; step < 30; step++) await browser.mouse.wheel(0, 120);

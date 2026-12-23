@@ -25,7 +25,7 @@ test(
     await runPromise(makeState(T3_HOME).cli(["thread", "send", thread.threadId, "Show me again"]));
     await screen.getByText("Working for", { exact: false }).waitFor();
     // Enter steers by default; the alternate send queues.
-    await browser.keyboard.press("ControlOrMeta+Enter");
+    await browser.keyboard.press("Enter");
 
     const queued = screen.getByRole("listitem", "Queued message 1 of 1, not sent");
     await queued.waitFor();

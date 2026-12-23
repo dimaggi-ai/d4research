@@ -11,7 +11,7 @@ test(
   async ({ t3, app, screen, browser }) => {
     await t3.project("demo");
     await t3.open("/settings/appearance");
-    await screen.getByRole("button", "Add theme", { exact: true }).tap();
+    await screen.getByRole("button", "Import theme", { exact: true }).tap();
     const dialog = screen.getByRole("dialog", "Add a theme");
     await dialog.getByRole("textbox", "Theme JSON").fill(
       JSON.stringify({

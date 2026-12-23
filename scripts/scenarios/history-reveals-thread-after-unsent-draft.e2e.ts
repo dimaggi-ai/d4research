@@ -41,10 +41,10 @@ test(
 
     const threadRow = browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
     await threadRow.waitFor({ timeout: 120_000 });
-    await screen.getByRole("link", "T3 Code home").click();
+    await screen.getByRole("link", "Go to threads").click();
     await browser.locator("[data-draft-project-trigger]").waitFor();
 
-    await screen.getByRole("combobox", "Projects", { exact: true }).click();
+    await screen.getByRole("combobox", "Filter threads by project", { exact: true }).click();
     await screen.getByRole("option", "other-project", { exact: true }).click();
     await screen.getByRole("combobox", "Projects: other-project").waitFor();
     await threadRow.waitFor({ state: "hidden" });

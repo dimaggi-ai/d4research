@@ -19,7 +19,6 @@ test(
     await screen.getByPlaceholder("Search files…").fill("release.md");
     await readme.waitFor({ state: "detached" });
     await screen.getByRole("option", "release.md", { exact: false }).tap();
-    await screen.getByRole("button", "Show rendered markdown").tap();
     await screen.getByText("Background for this release.", { exact: false }).waitFor();
     await app.screenshot("list-fence-reference");
     expect(await screen.getByRole("link", "Release notes").count()).toBe(1);

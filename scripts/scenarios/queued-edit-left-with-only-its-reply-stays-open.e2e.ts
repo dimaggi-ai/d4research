@@ -32,14 +32,14 @@ test(
     await screen.getByRole("button", "Reply to this response").first().tap();
     await composer.pressSequentially("Please check the tests");
     // Cmd+Enter queues behind a running turn when Steer is the default.
-    await composer.press("ControlOrMeta+Enter");
+    await composer.press("Enter");
     await screen.getByRole("button", "Edit queued message").tap();
     await composer.press("ControlOrMeta+a");
     await composer.press("Backspace");
     const update = screen.getByRole("button", "Update queued message", { exact: false });
     await expect(update).toBeDisabled();
     await composer.press("Enter");
-    await composer.press("ControlOrMeta+Enter");
+    await composer.press("Enter");
 
     // A CLI round trip outlasts the save Enter would send, so the app has settled when it returns.
     await runPromise(makeState(T3_HOME).cli(["thread", "show", thread.threadId]));

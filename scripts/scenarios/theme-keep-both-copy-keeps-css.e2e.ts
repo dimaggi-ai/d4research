@@ -23,7 +23,7 @@ test(
     await t3.open("/settings/appearance");
 
     const importTheme = async (json: string) => {
-      await screen.getByRole("button", "Add theme", { exact: true }).tap();
+      await screen.getByRole("button", "Import theme", { exact: true }).tap();
       const dialog = screen.getByRole("dialog", "Add a theme");
       await dialog.getByRole("textbox", "Theme JSON").fill(json);
       await dialog.getByRole("button", "Add theme", { exact: true }).tap();

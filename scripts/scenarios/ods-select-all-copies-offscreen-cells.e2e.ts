@@ -34,7 +34,6 @@ test(
     await t3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     await screen.getByRole("button", "Toggle right panel").tap();
-    await screen.getByRole("button", "Files F").tap();
     await screen.getByRole("treeitem", "shipments.ods").tap();
     const first = screen.getByRole("cell", "Shipment 1", { exact: true });
     await first.waitFor({ timeout: 60_000 });

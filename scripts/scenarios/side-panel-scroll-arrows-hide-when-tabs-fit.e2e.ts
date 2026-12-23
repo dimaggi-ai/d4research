@@ -26,7 +26,6 @@ test(
     await browser.setViewport({ width: 1440, height: 900 });
     await t3.open(thread);
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-    await screen.getByRole("button", "Files F", { exact: true }).tap();
     for (const name of names) {
       await browser.keyboard.press("Control+p");
       await screen.getByPlaceholder("Search files…").fill(name);

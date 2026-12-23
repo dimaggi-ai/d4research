@@ -52,7 +52,6 @@ test(
     await t3.open(first);
     await expandMessage();
     await openFile("long.md");
-    await screen.getByRole("button", "Show rendered markdown").tap();
     await expect.poll(reading).toBe("Long section 0");
     await scrollBy(3000);
     await expect.poll(reading).toMatch(/^Long section [1-9]/);

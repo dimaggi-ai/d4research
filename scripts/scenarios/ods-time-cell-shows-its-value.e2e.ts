@@ -17,7 +17,6 @@ test(
     await t3.open(thread);
 
     await screen.getByRole("button", "Toggle right panel").tap();
-    await screen.getByRole("button", "Files F").tap();
     await screen.getByRole("treeitem", "shifts.ods").tap();
     // A cold Vite cache reloads the page the first time the office preview loads.
     await expect(screen.getByText("Sheet 1 of 1", { exact: false })).toBeVisible({

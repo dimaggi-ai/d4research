@@ -15,6 +15,7 @@ test(
     await branchTrigger.waitFor();
     await expect(branchTrigger).toBeEnabled();
 
+    await screen.getByRole("button", "More composer controls").tap();
     await screen.getByRole("button", /^Permissions: /).click();
     const menuPopup = browser.locator('[data-slot="menu-popup"]');
     await menuPopup.waitFor();

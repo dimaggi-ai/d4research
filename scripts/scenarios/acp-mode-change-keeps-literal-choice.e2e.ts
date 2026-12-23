@@ -102,6 +102,7 @@ test(
       await t3.open(thread);
       const picker = browser.locator("[data-chat-provider-model-picker]").first();
       await picker.tap();
+      await screen.getByRole("button", "More composer controls").tap();
       await screen.getByRole("button", /^Demo mode:/).tap();
       await screen.getByRole("menuitemradio", "Ask mode").tap();
       await browser.keyboard.press("Escape");
@@ -116,6 +117,7 @@ test(
         .waitFor({ state: "hidden" });
 
       await picker.tap();
+      await screen.getByRole("button", "More composer controls").tap();
       await screen.getByRole("button", /^Demo mode:/).tap();
       const selected = browser.locator('[data-model-picker-option-menu] [aria-checked="true"]');
       await selected.waitFor();

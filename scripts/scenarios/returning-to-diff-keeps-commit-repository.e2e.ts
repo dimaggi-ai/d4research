@@ -75,7 +75,6 @@ test(
     await t3.open(thread);
 
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
-    await screen.getByRole("button", "Files F", { exact: true }).tap();
     await screen.getByRole("button", "Add panel surface").tap();
     await screen.getByRole("menuitem", /^Diff/).tap();
     await screen.getByRole("button", /^Repository:/).tap();

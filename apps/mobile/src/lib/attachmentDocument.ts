@@ -12,7 +12,10 @@ import * as Dialog from "../components/ui/Dialog";
 import { msg, useMessages } from "gt-react-native";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
 import type { AssetResource, EnvironmentId } from "@d4research/contracts";
-import { downloadWithRetry, readFilePreviewResponse } from "@d4research/client-runtime/file-preview";
+import {
+  downloadWithRetry,
+  readFilePreviewResponse,
+} from "@d4research/client-runtime/file-preview";
 import {
   isFilePreviewDecodeError,
   filePreviewKind,

@@ -25,7 +25,10 @@ import {
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
-import { reviewFileGroupSize, reviewFilePatchQueries } from "@d4research/client-runtime/state/review";
+import {
+  reviewFileGroupSize,
+  reviewFilePatchQueries,
+} from "@d4research/client-runtime/state/review";
 import { useEnvironmentServerConfig } from "../../state/entities";
 import { reviewEnvironment } from "../../state/review";
 import type { MessageResolver } from "../../i18n/messages";

@@ -48,18 +48,20 @@ it("shows only the finished last reply of an Overview heartbeat turn, unless it 
   const overview = row("overview", "system", { type: "notification", source: { kind: "system" } });
   const command = row("command", "work", { type: "notification", source: { kind: "command" } });
   const conversation = [command, reply("normal", "work", "Overview")];
-  expect(niaConversationItems(conversation)).toBe(conversation);
+  expect(niaConversationItems(conversation, null)).toBe(conversation);
   const location = "**Where:** Sunnyvale Public Library, 665 W. Olive Ave, Sunnyvale";
   const event = reply("event", "work", location);
-  expect(niaConversationItems([event])[0]?.item).toMatchObject({
+  expect(niaConversationItems([event], null)[0]?.item).toMatchObject({
     text: "**Where:** [Sunnyvale Public Library, 665 W. Olive Ave, Sunnyvale](https://maps.apple.com/?q=Sunnyvale%20Public%20Library%2C%20665%20W.%20Olive%20Ave%2C%20Sunnyvale)",
   });
   expect(event.item).toMatchObject({ text: location });
   const linked = [reply("linked", "work", "Where: [Library](https://maps.apple.com/?q=Library)")];
-  expect(niaConversationItems(linked)).toBe(linked);
-  expect(niaConversationItems([overview, ...conversation])).toEqual(conversation);
+  expect(niaConversationItems(linked, null)).toBe(linked);
+  expect(niaConversationItems([overview, ...conversation], null)).toEqual(conversation);
   const items = [
     overview,
+    row("cut:tool", "cut", { type: "reasoning", text: "…", streaming: false }),
+    reply("cut:reply", "cut", "**NOTHING_TO_REPORT**"),
     prompt("silent", "d4-agent:overview-heartbeat:1"),
     reply("silent:reply", "silent", "**NOTHING_TO_REPORT**"),
     prompt("alert", "d4-agent:overview-heartbeat:2"),
@@ -68,10 +70,12 @@ it("shows only the finished last reply of an Overview heartbeat turn, unless it 
     reply("alert:reply", "alert", "The backup failed. NOTHING_TO_REPORT is not the case."),
     prompt("streaming", "d4-agent:overview-heartbeat:3"),
     reply("streaming:reply", "streaming", "The", true),
+    prompt("running", "d4-agent:overview-heartbeat:4"),
+    reply("running:narration", "running", "Let me check the disks."),
     prompt("user", "message:user"),
     reply("user:reply", "user", "NOTHING_TO_REPORT"),
   ];
-  expect(niaConversationItems(items).map(({ item }) => item.id)).toEqual([
+  expect(niaConversationItems(items, RunId.make("running")).map(({ item }) => item.id)).toEqual([
     "alert:reply",
     "prompt:user",
     "user:reply",
@@ -183,6 +187,7 @@ it("keeps earlier replies visible and the waiting list out of a running turn", (
       threadId,
       "Global",
       Date.parse("2026-07-28T10:10:00.000Z"),
+      activeRunId,
       {
         threads: [
           {
@@ -193,7 +198,6 @@ it("keeps earlier replies visible and the waiting list out of a running turn", (
         ],
         title: "Waiting on you",
         relativeTime: () => "1h ago",
-        activeRunId,
       },
     );
   const idle = chat([], null);

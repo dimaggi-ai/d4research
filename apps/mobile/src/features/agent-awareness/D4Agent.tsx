@@ -168,14 +168,15 @@ export function D4AgentEntry({
   const rows = Option.getOrNull(detail.data)?.visibleTurnItems ?? [];
   const notice = shell ? (identity.data?.latestNoticeAt ?? null) : null;
   const unread =
-    (notice !== null && Date.parse(notice) > visited) ||
-    niaConversationItems(rows).some(
-      ({ item }) =>
-        item.type === "assistant_message" &&
-        !item.streaming &&
-        item.text.trim().length > 0 &&
-        DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
-    );
+    !selected &&
+    ((notice !== null && Date.parse(notice) > visited) ||
+      niaConversationItems(rows, shell?.runtime?.activeRunId ?? null).some(
+        ({ item }) =>
+          item.type === "assistant_message" &&
+          !item.streaming &&
+          item.text.trim().length > 0 &&
+          DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
+      ));
   const unreadLabel = unread ? gt`Updates` : null;
   const ensure = useAtomCommand(serverEnvironment.ensureD4AgentThread);
   const allowed = useAtomValue(serverEnvironment.ensureD4AgentThread.permissionAtom(environmentId));

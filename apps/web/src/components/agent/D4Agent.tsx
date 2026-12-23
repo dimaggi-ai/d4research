@@ -132,7 +132,7 @@ export function D4AgentEntry({
     agentShell &&
     !(route?.environmentId === environmentId && route.threadId === threadId) &&
     ((identity.data?.latestNoticeAt && Date.parse(identity.data.latestNoticeAt) > visited) ||
-      niaConversationItems(visibleRows).some(
+      niaConversationItems(visibleRows, agentShell.runtime?.activeRunId ?? null).some(
         ({ item }) =>
           item.type === "assistant_message" &&
           !item.streaming &&

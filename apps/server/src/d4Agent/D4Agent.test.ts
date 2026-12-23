@@ -6881,11 +6881,20 @@ it.effect("a waiting thread appears once outside chat and clears on a visit", ()
     assert.deepEqual((yield* f.service.getState()).waitingThreads, [
       { threadId: targetId, title: target.title, completedAt: "2026-10-26T12:30:00.000Z" },
     ]);
-    yield* Ref.update(f.shells, (all) =>
-      all.map((t) =>
-        t.id === targetId ? { ...t, lastVisitedAt: idleAt(Date.parse("2026-10-26T14:01:00Z")) } : t,
-      ),
-    );
+    const change = (changes: Partial<OrchestrationV2ThreadShell>) =>
+      Ref.update(f.shells, (all) => all.map((t) => (t.id === targetId ? { ...t, ...changes } : t)));
+    // A snooze only hides it for that long, although snoozing bumps the thread.
+    yield* change({
+      snoozedUntil: idleAt(Date.parse("2026-10-26T15:00:00Z")),
+      updatedAt: idleAt(Date.parse("2026-10-26T14:01:00Z")),
+    });
+    yield* TestClock.adjust("1 minute");
+    yield* f.service.tick;
+    assert.deepEqual((yield* f.service.getState()).waitingThreads, []);
+    yield* TestClock.adjust("1 hour");
+    yield* f.service.tick;
+    assert.equal((yield* f.service.getState()).waitingThreads?.[0]?.threadId, targetId);
+    yield* change({ lastVisitedAt: idleAt(Date.parse("2026-10-26T15:02:00Z")) });
     assert.deepEqual((yield* f.service.getState()).waitingThreads, []);
   }),
 );

@@ -13,6 +13,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -453,7 +454,18 @@ const wakeAwareVisitShell = Atom.family((key: string) => {
       );
       get.addFinalizer(() => clearTimeout(timer));
     }
-    return { ...shell, wokeAt };
+    const identity = Option.getOrNull(
+      AsyncResult.value(
+        get(serverEnvironment.d4AgentIdentity({ environmentId: ref.environmentId, input: {} })),
+      ),
+    );
+    const noticeAt = identity?.threadId === ref.threadId ? identity.latestNoticeAt : undefined;
+    // A notice Nia posts is seen at once, like a wake, so leaving the chat clears its unread mark.
+    return {
+      ...shell,
+      wokeAt:
+        noticeAt && (!wokeAt || Date.parse(noticeAt) > Date.parse(wokeAt)) ? noticeAt : wokeAt,
+    };
   }).pipe(Atom.withLabel(`mobile-thread-visit-shell:${key}`));
 });
 

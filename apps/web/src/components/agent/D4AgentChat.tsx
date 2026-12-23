@@ -90,6 +90,9 @@ export function D4AgentChat({
   const gt = useGT();
   const messages = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const identity = useEnvironmentQuery(
+    serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
+  );
   const [selection, setSelection] = useState({
     routeId: threadId,
     activeId: state.threadId,
@@ -197,6 +200,9 @@ export function D4AgentChat({
                     composerHandle={composerHandle}
                     timelineHandle={timelineHandle}
                     conversationOnly
+                    noticeAt={
+                      conversationThreadId === state.threadId ? identity.data?.latestNoticeAt : null
+                    }
                     mapTimelineItems={(rows) =>
                       niaChatItems(
                         rows,
@@ -205,12 +211,12 @@ export function D4AgentChat({
                         conversationThreadId,
                         conversationContext,
                         earlierSessionsEnd,
+                        agentShell?.runtime?.activeRunId ?? null,
                         conversationThreadId === state.threadId && state.waitingThreads?.length
                           ? {
                               threads: state.waitingThreads,
                               title: gt`Waiting on you`,
                               relativeTime: (at) => formatRelativeTimeLabel(at, messages),
-                              activeRunId: agentShell?.runtime?.activeRunId ?? null,
                             }
                           : undefined,
                       )

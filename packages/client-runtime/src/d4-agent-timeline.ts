@@ -62,20 +62,32 @@ function withEventAddress(row: OrchestrationV2ProjectedTurnItem) {
 }
 
 // An Overview heartbeat turn shows only Nia's finished last reply, and nothing when that reply is
-// the silent marker: its prompt, its work and its earlier narration never reach the chat.
+// the silent marker: its prompt, its work and its earlier narration never reach the chat. Which
+// reply is the last one is known only once the turn is over.
 export function niaConversationItems(
   rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  activeRunId: RunId | null,
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
   const visible = rows.some(isNiaSystemRow) ? rows.filter((row) => !isNiaSystemRow(row)) : rows;
   const items = visible.some((row) => withEventAddress(row) !== row)
     ? visible.map(withEventAddress)
     : visible;
   const lastReply = new Map<string, TurnItemId | null>();
+  const prompted = new Set<string>();
+  for (const { item } of items) {
+    if (item.type !== "user_message" || item.runId === null) continue;
+    prompted.add(item.runId);
+    if (item.messageId.startsWith(D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX))
+      lastReply.set(item.runId, null);
+  }
+  // Loaded history can start inside a heartbeat turn, after its prompt.
   for (const { item } of items)
     if (
-      item.type === "user_message" &&
+      item.type === "assistant_message" &&
       item.runId !== null &&
-      item.messageId.startsWith(D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX)
+      !prompted.has(item.runId) &&
+      !item.streaming &&
+      isD4OverviewSilentReply(item.text)
     )
       lastReply.set(item.runId, null);
   if (lastReply.size === 0) return items;
@@ -87,6 +99,7 @@ export function niaConversationItems(
       item.runId === null ||
       !lastReply.has(item.runId) ||
       (item.type === "assistant_message" &&
+        item.runId !== activeRunId &&
         lastReply.get(item.runId) === item.id &&
         !item.streaming &&
         !isD4OverviewSilentReply(item.text)),
@@ -222,14 +235,14 @@ export function niaChatItems(
   threadId: ThreadId,
   context: D4BrainContext | undefined,
   earlierSessionsEnd: number | undefined,
+  activeRunId: RunId | null,
   waiting?: {
     readonly threads: NonNullable<D4AgentState["waitingThreads"]>;
     readonly title: string;
     readonly relativeTime: (at: string) => string;
-    readonly activeRunId: RunId | null;
   },
 ): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
-  const conversation = niaConversationItems(items);
+  const conversation = niaConversationItems(items, activeRunId);
   const rows =
     context === undefined || earlierSessionsEnd === undefined
       ? conversation
@@ -263,9 +276,7 @@ export function niaChatItems(
   );
   // A running turn keeps the end of the chat for its own reply and activity.
   const turnStart =
-    waiting.activeRunId === null
-      ? -1
-      : rows.findIndex(({ item }) => item.runId === waiting.activeRunId);
+    activeRunId === null ? -1 : rows.findIndex(({ item }) => item.runId === activeRunId);
   const at = turnStart === -1 ? rows.length : turnStart;
   return [...rows.slice(0, at), row, ...rows.slice(at)];
 }

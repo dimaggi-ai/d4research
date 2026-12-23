@@ -307,12 +307,12 @@ function NiaThreadRoute({
       threadId,
       context,
       earlierSessionsEnd,
+      shell?.runtime?.activeRunId ?? null,
       current && state.waitingThreads?.length
         ? {
             threads: state.waitingThreads,
             title: gt`Waiting on you`,
             relativeTime: (at) => formatRelativeTimeLabel(at, m),
-            activeRunId: shell?.runtime?.activeRunId ?? null,
           }
         : undefined,
     );

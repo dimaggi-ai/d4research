@@ -5010,10 +5010,11 @@ export const layer = Layer.effect(
         const noticeNow = yield* Clock.currentTimeMillis;
         if (idleNoticesAt === undefined || noticeNow - idleNoticesAt >= IDLE_NOTICE_INTERVAL_MS) {
           idleNoticesAt = noticeNow;
-          const forgotten = yield* IdleNotices.scanWaitingThreads(
-            { store, threads, overviewThreads, excluded: forgottenExcluded },
-            noticeNow,
-          );
+          const forgotten =
+            (yield* IdleNotices.scanWaitingThreads(
+              { store, threads, overviewThreads, excluded: forgottenExcluded },
+              noticeNow,
+            )) ?? waitingCandidates;
           const needsUser = yield* ThreadContinuation.continueThreads(
             { store, threads, overviewThreads, decisions, judged: judgedRuns },
             config,

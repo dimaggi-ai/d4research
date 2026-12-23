@@ -2327,7 +2327,11 @@ function FilePreviewPanelContent({
     navigationRequest?.workspaceKey === workspaceKey ? navigationRequest.requestId : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Consume external navigation requests after the owning file surface mounts.
   useEffect(() => {
-    if (active && pendingNavigationPath && pendingNavigationPath !== relativePath) {
+    if (!active || !pendingNavigationPath || pendingNavigationRequestId === null) return;
+    const claimed = useEditorNavigationStore
+      .getState()
+      .claimNavigationRequest(pendingNavigationRequestId);
+    if (claimed && pendingNavigationPath !== relativePath) {
       onOpenFile(pendingNavigationPath, activeCwd);
     }
   }, [

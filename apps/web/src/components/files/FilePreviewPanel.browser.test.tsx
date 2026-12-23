@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import appCss from "~/index.css?inline";
+import { useEditorNavigationStore } from "~/editorNavigationStore";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
 import {
@@ -266,6 +267,7 @@ function filePreview(
   workspaceMutationId: string | null = null,
   reveal: { line: number; requestId: number } | null = null,
   thread = threadRef,
+  onOpenFile: (relativePath: string) => void = vi.fn(),
 ) {
   return (
     <OpenAddProjectCommandPaletteProvider
@@ -287,7 +289,7 @@ function filePreview(
         openInShortcutEnabled={false}
         revealLine={reveal?.line ?? null}
         revealRequestId={reveal?.requestId ?? 0}
-        onOpenFile={vi.fn()}
+        onOpenFile={onOpenFile}
         onNavigateFolder={vi.fn()}
         folderTrail={undefined}
         onPendingChange={vi.fn()}
@@ -562,6 +564,34 @@ describe("source file focus", () => {
     await expect
       .element(screen.getByRole("textbox", { name: "Comment on lines L1" }))
       .toBeInTheDocument();
+  });
+});
+
+describe("jumps to a line in another file", () => {
+  it("opens the target once and leaves the next file the user picks alone", async () => {
+    using _settings = setup();
+    const opened = vi.fn();
+    const panel = (path: string) => {
+      state.file = { relativePath: path, contents: "one\n", byteLength: 4, truncated: false };
+      return filePreview(path, null, null, threadRef, opened);
+    };
+    const jump = (path: string) =>
+      act(() =>
+        useEditorNavigationStore
+          .getState()
+          .navigateTo(environmentId, "/workspace", { path, lineNumber: 1 }),
+      );
+
+    await using screen = await render(panel("a.ts"));
+    await jump("b.ts");
+    expect(opened.mock.calls.map(([path]) => path)).toEqual(["b.ts"]);
+
+    await screen.rerender(panel("b.ts"));
+    await screen.rerender(panel("c.ts"));
+    expect(opened).toHaveBeenCalledTimes(1);
+
+    await jump("b.ts");
+    expect(opened).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Lists what upstream uses and the merged tree has, but leaves unconnected. When the fork keeps its
-// own version of a screen, Git still merges upstream's new helpers cleanly, and nothing calls them.
-// Names that were unconnected before the merge are left out unless --all is given.
+// Lists what upstream uses and the merged tree leaves unconnected or lacks: a fork's own screen
+// does not call the helpers Git merges cleanly, and the unused code check then asks to delete them.
 // Usage: node release-ops/merge-unwired.mjs [upstream-ref] [--all]
+// Without --all, names that were already unconnected or missing before the merge are left out.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 
@@ -88,6 +88,14 @@ export function findUnwired(ours, upstream) {
       if (users.length > 0) found.set(`${name} (${path})`, users);
     }
   }
+  for (const [path, source] of theirs.sources) {
+    if (!own.sources.has(path)) continue;
+    for (const [, name] of source.matchAll(EXPORT)) {
+      const users = [...theirs.words.get(name).keys()].filter((user) => user !== path);
+      if (users.length > 0 && !own.words.has(name))
+        found.set(`${name} is missing (${path})`, users);
+    }
+  }
   for (const [request, users] of theirs.requests) {
     if (exported.has(request.split(".")[0]) && !own.requests.has(request))
       found.set(`${request} is never called`, [...users.keys()]);
@@ -108,7 +116,7 @@ function main(args) {
   for (const [name, users] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
     console.log(`${name}\n    upstream: ${users.slice(0, 3).join(", ")}`);
   }
-  console.log(`${found.size} upstream names are not connected here.`);
+  console.log(`${found.size} upstream names are missing or not connected here.`);
 }
 
 if (import.meta.main) main(process.argv.slice(2));

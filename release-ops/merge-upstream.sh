@@ -17,7 +17,7 @@
 #   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch without committing, then run resolve
 #   bash release-ops/merge-upstream.sh resolve                 # settle conflicts that have one right answer, list the rest
 #   bash release-ops/merge-upstream.sh audit                   # list upstream lines the resolved tree leaves out
-#   bash release-ops/merge-upstream.sh unwired [--all]         # list upstream code the merge brought in that nothing here uses
+#   bash release-ops/merge-upstream.sh unwired [--all]         # list upstream code that nothing here uses or that is missing
 #   bash release-ops/merge-upstream.sh rename [path...]        # apply rename map to working tree (idempotent)
 #   bash release-ops/merge-upstream.sh check                   # check identifiers and the morph map, replay the client baseline
 #
@@ -326,7 +326,7 @@ cmd_merge() {
   echo "  effect-tsgo tsrs --noEmit                   # in each package; finds names we no longer import"
   echo "  vp run i18n:generate                        # in apps/web and apps/mobile, then vp fmt"
   echo "  bash release-ops/merge-upstream.sh audit    # upstream lines the result lacks"
-  echo "  bash release-ops/merge-upstream.sh unwired  # upstream code nothing here uses"
+  echo "  bash release-ops/merge-upstream.sh unwired  # upstream code nothing here uses or that is missing"
   echo "  bash release-ops/merge-upstream.sh check    # map, names and client replay"
   echo "See docs/operations/upstream-merge.md for the resolution rules."
   return "$conflicts"

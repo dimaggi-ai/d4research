@@ -139,6 +139,37 @@ it("restores a stashed code fragment with its first-line indentation", async () 
   expect(promptRef.current).toBe(original);
 });
 
+it("stashes and restores a message that is only pasted text", async () => {
+  const target = DraftId.make("stash-pasted-text");
+  using _draft = {
+    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+  };
+  using _stash = {
+    [Symbol.dispose]: () => {
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+    },
+  };
+  const pasted = {
+    id: "paste-1",
+    name: "Pasted text",
+    content: "line\n".repeat(80),
+    fromFile: false,
+  };
+  const draftPastes = () =>
+    useComposerDraftStore.getState().getComposerDraft(target)?.pastedContexts ?? [];
+  useComposerDraftStore.getState().addPastedContexts(target, [pasted]);
+  await using _screen = await render(<Harness input={queuedEditInput(target, { current: "" })} />);
+
+  await act(pressStashShortcut);
+  await vi.waitFor(() => expect(usePromptStashStore.getState().entries).toHaveLength(1));
+  await vi.waitFor(() => expect(draftPastes()).toEqual([]));
+
+  await act(pressStashShortcut);
+  await vi.waitFor(() => expect(draftPastes()).toEqual([pasted]));
+  expect(usePromptStashStore.getState().entries).toEqual([]);
+});
+
 function RestoreHarness({ input }: { input: StashInput }) {
   const { restoreStashEntryStable, stashQueue } = useComposerStash(input);
   return (

@@ -97,10 +97,14 @@ export function stashEntrySnippet(
   return { text, direction: markdownProseDirection(text) };
 }
 
+function stashedFileCount(entry: PromptStashEntry): number {
+  return (entry.files?.length ?? 0) + (entry.pastedContexts?.length ?? 0);
+}
+
 function stashAttachmentSummary(entry: PromptStashEntry, resolve: MessageResolver): string {
   const imageCount =
     entry.attachments.length + missingImageCount(entry) + (entry.pendingImageCount ?? 0);
-  const fileCount = entry.files?.length ?? 0;
+  const fileCount = stashedFileCount(entry);
   const attachmentCount = imageCount + fileCount;
   if (attachmentCount === 0) {
     return resolve(msg("(empty)"));
@@ -400,10 +404,10 @@ export const ComposerStashMenu = memo(function ComposerStashMenu(props: {
                         ))}
                       </span>
                     ) : null}
-                    {(entry.files?.length ?? 0) > 0 ? (
+                    {stashedFileCount(entry) > 0 ? (
                       <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
                         <FileIcon className="size-3" aria-hidden />
-                        {entry.files!.length}
+                        {stashedFileCount(entry)}
                       </span>
                     ) : null}
                     <time

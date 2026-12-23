@@ -43,9 +43,12 @@ export const GitHubCredentialRepository = Context.Reference<{
   readonly host: string;
   readonly repository: string;
   readonly held: GitHubHeldCredential | undefined;
-} | null>("@d4research/source-control-github/server/GitHubRequestPolicy/GitHubCredentialRepository", {
-  defaultValue: () => null,
-});
+} | null>(
+  "@d4research/source-control-github/server/GitHubRequestPolicy/GitHubCredentialRepository",
+  {
+    defaultValue: () => null,
+  },
+);
 
 export class GitHubApiRequestError extends Schema.TaggedError<GitHubApiRequestError>()(
   "GitHubApiRequestError",

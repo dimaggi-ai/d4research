@@ -1,4 +1,4 @@
-import { useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
 import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
@@ -9,6 +9,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";
 import { useThreadHistory, useQuietThreadShell } from "../../state/entities";
+import { environmentUnreachableAtom, useEnvironmentConnection } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentThread } from "../../state/threads";
 import ChatView, { type ChatViewComposerHandle, type ChatViewTimelineHandle } from "../ChatView";
@@ -16,6 +17,8 @@ import { D4AgentPanel } from "./D4Agent";
 import { useD4AgentState } from "./useD4AgentState";
 import { agentActivityLabel, agentWatchLabel, niaPresence } from "./d4AgentPresentation";
 import { NiaAvatar } from "./NiaAvatar";
+import { Button } from "../ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
@@ -36,6 +39,9 @@ export function D4AgentRoute({
   threadId: ThreadId | null;
   children: ReactNode;
 }) {
+  const gt = useGT();
+  const environmentUnreachable = useAtomValue(environmentUnreachableAtom(environmentId));
+  const connected = useEnvironmentConnection(environmentId).connection?.phase === "connected";
   const identity = useEnvironmentQuery(
     environmentId === null ? null : serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
   );
@@ -74,13 +80,32 @@ export function D4AgentRoute({
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
   // Ordinary chats never wait on Nia's identity: when that request did not settle, every route
   // stayed on this placeholder.
-  if (isAgentProject && !state)
+  if (isAgentProject && !state && query.error === null)
     return (
       <p role="status" className="p-4 text-sm text-muted-foreground">
         Loading Nia…
       </p>
     );
-  if (resolveArchivedRoute && !state && query.error === null) return null;
+  // The ordinary composer would send Nia's thread a plain turn, so a connected machine keeps the
+  // error here. While it is offline, the ordinary chat shows the cached messages.
+  if (isAgentProject && !state && connected)
+    return (
+      <Empty className="flex-1">
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>Could not load this thread</T>
+          </EmptyTitle>
+          <EmptyDescription role="alert">{query.error}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button size="sm" onClick={query.refresh}>
+            {gt`Try again`}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    );
+  if (resolveArchivedRoute && !state && query.error === null && !environmentUnreachable)
+    return null;
   return isAgentRoute && state && environmentId !== null ? (
     <D4AgentChat
       environmentId={environmentId}

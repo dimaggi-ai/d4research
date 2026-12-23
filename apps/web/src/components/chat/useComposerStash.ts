@@ -58,6 +58,7 @@ import {
   releasePersistedAttachmentUpload,
   verifyStashedAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
+import { PASTED_CONTEXT_MAX_COUNT } from "../../lib/pastedContext";
 import { forgetVoiceRecording, readVoiceRecording } from "../../lib/voiceRecordingStore";
 import { remainingComposerAttachmentSlots } from "./composerThreadImport";
 import { composerImageDedupKey } from "./composerAttachmentFiles";
@@ -186,6 +187,10 @@ export function useComposerStash(input: {
   );
   const clearComposerDraftPromptAndImages = useComposerDraftStore(
     (store) => store.clearComposerPromptAndImages,
+  );
+  const addComposerDraftPastedContexts = useComposerDraftStore((store) => store.addPastedContexts);
+  const clearComposerDraftPastedContexts = useComposerDraftStore(
+    (store) => store.clearPastedContexts,
   );
   const setComposerDraftThreadContexts = useComposerDraftStore((store) => store.setThreadContexts);
   const setComposerDraftEnvironmentContexts = useComposerDraftStore(
@@ -377,6 +382,15 @@ export function useComposerStash(input: {
       setComposerCursor(collapseExpandedComposerCursor(nextPrompt, nextPrompt.length));
       setComposerTrigger(null);
     }
+
+    const stashedPastes = entry.pastedContexts ?? [];
+    const pasteCapacity = Math.max(
+      0,
+      PASTED_CONTEXT_MAX_COUNT -
+        (getComposerDraft(composerDraftTarget)?.pastedContexts.length ?? 0),
+    );
+    addComposerDraftPastedContexts(composerDraftTarget, stashedPastes.slice(0, pasteCapacity));
+    const unrestoredPasteNames = stashedPastes.slice(pasteCapacity).map((context) => context.name);
 
     let unrestoredFileNames: string[] = [];
     const expiredFileNames: string[] = [];
@@ -592,6 +606,13 @@ export function useComposerStash(input: {
         ),
       );
     }
+    if (unrestoredPasteNames.length > 0) {
+      missingImageReasons.push(
+        m(
+          msg`${{ names: unrestoredPasteNames.join(", ") }} could not be restored: the composer is at its ${{ limit: PASTED_CONTEXT_MAX_COUNT }}-attachment limit.`,
+        ),
+      );
+    }
     if (expiredFileNames.length > 0) {
       missingImageReasons.push(
         m(
@@ -693,7 +714,13 @@ export function useComposerStash(input: {
       });
       return;
     }
-    if (prompt.length === 0 && images.length === 0 && files.length === 0) {
+    const pastedContexts = getComposerDraft(composerDraftTarget)?.pastedContexts ?? [];
+    if (
+      prompt.length === 0 &&
+      images.length === 0 &&
+      files.length === 0 &&
+      pastedContexts.length === 0
+    ) {
       const entries = usePromptStashStore.getState().entries;
       const entry = entries.length === 1 ? entries[0] : undefined;
       if (entry && !entry.pendingImageCount) {
@@ -747,6 +774,7 @@ export function useComposerStash(input: {
     const attachmentKey = images
       .map((image) => `image:${image.id}`)
       .concat(files.map((file) => `file:${file.id}`))
+      .concat(pastedContexts.map((context) => `paste:${context.id}`))
       .join(",");
     const snapshotKey = [String(composerDraftTarget), prompt, attachmentKey].join("\n");
     if (stashInFlightRef.current.has(snapshotKey)) return;
@@ -773,6 +801,7 @@ export function useComposerStash(input: {
         unreadableImageNames: [],
         pendingImageCount: images.length,
         ...(stashedRecords.length > 0 ? { records: stashedRecords } : {}),
+        ...(pastedContexts.length > 0 ? { pastedContexts } : {}),
       });
 
       // A full or rejected write kept nothing, so leave the composer untouched.
@@ -820,6 +849,7 @@ export function useComposerStash(input: {
         if (targetOpen) promptRef.current = "";
         clearComposerDraftPromptAndImages(stashTarget);
         clearComposerDraftTerminalContexts(stashTarget);
+        clearComposerDraftPastedContexts(stashTarget);
         setComposerDraftThreadContexts(stashTarget, []);
         setComposerDraftEnvironmentContexts(stashTarget, []);
         setComposerDraftReplyTo(stashTarget, null);

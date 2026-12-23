@@ -210,7 +210,13 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
               : null
             : mocks.allowed,
 }));
-vi.mock("../../state/presentation", () => ({ threadListEnvironmentsAtom: "list-environments" }));
+vi.mock("../../state/presentation", () => ({
+  threadListEnvironmentsAtom: "list-environments",
+  useEnvironmentPresentation: () => ({
+    isReady: true,
+    presentation: { entry: { enabled: true }, connection: { phase: "connected" } },
+  }),
+}));
 vi.mock("../../state/thread-row-permissions-atom", () => ({
   threadRowPermissionsAtom: "row-permissions",
 }));

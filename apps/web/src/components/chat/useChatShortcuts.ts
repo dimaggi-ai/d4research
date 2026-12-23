@@ -137,7 +137,6 @@ export interface ChatShortcutsInput {
   readonly threadFindKey?: string | null;
   /** Takes type-to-focus keys and the composer and branch toolbar chords. */
   readonly composerRef?: ComposerHandleRef;
-  readonly typeIntoComposer?: (key: string) => boolean;
   readonly branchToolbarRef?: { readonly current: BranchToolbarHandle | null };
   readonly closeThreadFind: () => void;
   readonly commands: ChatShortcutCommands;
@@ -248,8 +247,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         !shortcutContext.terminalFocus &&
         !shortcutContext.previewFocus &&
         !shortcutContext.modelPickerOpen &&
-        (input.typeIntoComposer?.(event.key) ??
-          input.composerRef?.current?.insertTextAtEnd(event.key)) === true
+        input.composerRef?.current?.insertTextAtEnd(event.key) === true
       ) {
         event.preventDefault();
         event.stopPropagation();

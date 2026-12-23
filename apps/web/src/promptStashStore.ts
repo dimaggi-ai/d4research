@@ -13,6 +13,7 @@ import { create } from "zustand";
 import {
   PersistedComposerFileAttachment,
   PersistedComposerImageAttachment,
+  PersistedPastedContextDraft,
 } from "./composerDraftStore";
 import { removeInlineContextReference } from "@d4research/client-runtime/composer-editor/inline-context-references";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
@@ -37,6 +38,7 @@ const StashEntrySchema = Schema.Struct({
   unreadableImageNames: Schema.optionalKey(Schema.Array(Schema.String)),
   pendingImageCount: Schema.optionalKey(Schema.Number),
   records: Schema.optionalKey(ForwardCompatibleArray(ComposerContextRecord)),
+  pastedContexts: Schema.optionalKey(Schema.Array(PersistedPastedContextDraft)),
 });
 export type PromptStashEntry = typeof StashEntrySchema.Type;
 

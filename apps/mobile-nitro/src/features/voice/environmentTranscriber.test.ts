@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { SpeechUpload } from "@t3tools/shared/speech";
+import type { SpeechUpload } from "@d4research/shared/speech";
 
 import { createEnvironmentTranscriber } from "./environmentTranscriber.ts";
 

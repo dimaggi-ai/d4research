@@ -2,12 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   linkPastedSecretReferences,
   secretRequestPrivacyNote,
-} from "@t3tools/client-runtime/secret-request";
+} from "@d4research/client-runtime/secret-request";
 import { Atom } from "effect/reactivity";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, part, plural, T, useGT, useLocale, useMessages } from "gt-react-native";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { toServerClock } from "@t3tools/client-runtime/clock";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { toServerClock } from "@d4research/client-runtime/clock";
 import { readAloudController } from "../read-aloud/playback";
 import { ReadAloudButton } from "../read-aloud/ReadAloudButton";
 import { ReadAloudMarkdownText } from "../read-aloud/ReadAloudMarkdownText";
@@ -17,15 +17,15 @@ import {
   registerReadAloudFeed,
 } from "../read-aloud/readAloudFollow";
 import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
-import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { blankCodexQuestionFences } from "@d4research/shared/codexQuestionBlocks";
+import { formatDuration } from "@d4research/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { collectMobileAssistantTextSelectors } from "../../lib/assistantCitationSelection";
 import { Button } from "../../components/ui/Button";
 import * as Dialog from "../../components/ui/Dialog";
-import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@t3tools/contracts";
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH, type AssistantCitation } from "@d4research/contracts";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { useWorkspaceSettledContentWidth } from "../layout/workspace-content-width";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
@@ -44,7 +44,7 @@ import {
   enrichedSkillInstructionsPath,
   enrichedSkillReference,
 } from "../../lib/enrichedLinkPresentation";
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
+import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
 import {
   ThreadContextDivider,
   ThreadStatusLine,
@@ -76,8 +76,8 @@ import * as Haptics from "expo-haptics";
 import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { HandoffEndpoints } from "@t3tools/client-runtime/handoff";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
+import type { HandoffEndpoints } from "@d4research/client-runtime/handoff";
 import {
   IDLE_COMPACTING_LABELS,
   fileQuotePreview,
@@ -86,9 +86,9 @@ import {
   resolveUserMessagePresentation,
   splitUserMessageFileQuotes,
   withoutVoiceReferences,
-} from "@t3tools/client-runtime/user-message";
-import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
-import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
+} from "@d4research/client-runtime/user-message";
+import { canForkProjectedAssistantItem } from "@d4research/client-runtime/state/thread-workflows";
+import type { WorkflowOpening } from "@d4research/client-runtime/state/subagentRuntime";
 import {
   AuthFilesystemReadScope,
   idleCompactionOf,
@@ -106,51 +106,51 @@ import {
   type RunId,
   type ScheduledTaskId,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
-import type { ToolCallVisibility } from "@t3tools/contracts/settings";
-import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
+} from "@d4research/contracts";
+import type { ToolCallVisibility } from "@d4research/contracts/settings";
+import { encodeComposerContextFragment } from "@d4research/shared/composerContextClipboard";
 import {
   hasThreadLinks,
   hostedThreadLink,
   parseThreadLinkHref,
   threadLinkRefs,
-} from "@t3tools/shared/threadLinks";
-import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@t3tools/shared/promptLinks";
-import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
+} from "@d4research/shared/threadLinks";
+import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@d4research/shared/promptLinks";
+import { parseWorkflowRunHref } from "@d4research/shared/workflowRunLinks";
 import {
   parseComposerContextHref,
   collectComposerContextReferences,
   replaceComposerContextReferences,
   formatComposerContextReference,
-} from "@t3tools/shared/composerContextReferences";
-import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
+} from "@d4research/shared/composerContextReferences";
+import { composerFileLinksToPlainText } from "@d4research/shared/composerInlineTokens";
 import { ComposerContextSheet } from "../../components/ComposerContextSheet";
 import { writeComposerContextClipboard } from "../../lib/composerContextClipboard";
-import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
-import { codexArtifactTemplatePresentationLabel } from "@t3tools/shared/codexArtifactTemplatesCopy";
-import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+import type { CodexArtifactTemplate } from "@d4research/shared/codexArtifactTemplates";
+import { codexArtifactTemplatePresentationLabel } from "@d4research/shared/codexArtifactTemplatesCopy";
+import { resolveAssetUrl } from "@d4research/client-runtime/state/assets";
+import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import {
   executeAtomQuery,
   settlePromise,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
-import { markdownImageSizeKey, viewedImageMarkdownSource } from "@t3tools/shared/markdownLinks";
+} from "@d4research/client-runtime/state/runtime";
+import { classifyMarkdownImageSource } from "@d4research/client-runtime/markdown-images";
+import { markdownImageSizeKey, viewedImageMarkdownSource } from "@d4research/shared/markdownLinks";
 import {
   contextCompactionTokenCounts,
   resolveViewedImageAsset,
-} from "@t3tools/client-runtime/work-log/presentation";
+} from "@d4research/client-runtime/work-log/presentation";
 import {
   renderCodexInlineDirectivesAsMarkdown,
   splitCodexArtifactTemplateMarkdown,
-} from "@t3tools/shared/codexMarkdownDirectives";
-import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@t3tools/shared/chatList";
-import { imageMimeType } from "@t3tools/shared/image";
-import { videoMimeType } from "@t3tools/shared/video";
+} from "@d4research/shared/codexMarkdownDirectives";
+import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@d4research/shared/chatList";
+import { imageMimeType } from "@d4research/shared/image";
+import { videoMimeType } from "@d4research/shared/video";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { textDirection } from "@t3tools/shared/textDirection";
+import { textDirection } from "@d4research/shared/textDirection";
 import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
 import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspaceColumns";
 import { useDeviceType } from "../../native/native-layout-metrics";
@@ -305,14 +305,14 @@ import {
   type WorkRowCopyRequest,
   messageFoldRunId,
   threadFeedEntryMatchesSource,
-} from "@t3tools/client-runtime/work-log/thread-feed";
+} from "@d4research/client-runtime/work-log/thread-feed";
 import {
   expandRunFold,
   INITIAL_RUN_FOLDS,
   runFoldsAfterLatestRunChange,
   toggleRunFold,
   type RunFolds,
-} from "@t3tools/client-runtime/work-log/run-folds";
+} from "@d4research/client-runtime/work-log/run-folds";
 import {
   historyGapSeamsByRow,
   INITIAL_THREAD_HISTORY_AUTO_LOAD_STATE,
@@ -322,7 +322,7 @@ import {
   type ThreadHistoryAutoLoadState,
   type ThreadHistoryAutoLoadViewport,
   type ThreadHistoryGapSeam,
-} from "@t3tools/client-runtime/state/threads";
+} from "@d4research/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import {
   resolveThreadFeedReflowAnchor,
@@ -352,7 +352,7 @@ import {
 } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { resolveThreadFeedFixedItemSize } from "./thread-feed-item-size";
-import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
+import { htmlRenderFrameHeight } from "@d4research/shared/htmlRender";
 import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
 import { ThreadMcpApp } from "./McpAppWebView";
 import { assetEnvironment, useAssetUrl, useRefreshAssetUrl } from "../../state/assets";
@@ -373,7 +373,7 @@ import {
   pickWorkspaceLinkMatch,
   WORKSPACE_BASENAME_LOOKUP_LIMIT,
   workspaceLinkLookupQuery,
-} from "@t3tools/client-runtime/workspace-basename-lookup";
+} from "@d4research/client-runtime/workspace-basename-lookup";
 import {
   resolveThreadLink,
   useEnvironmentPreviewTunnelOff,
@@ -387,7 +387,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { serverEnvironment } from "../../state/server";
 import { useModelMentions } from "../../state/model-mentions";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { voiceMessageDuration } from "@d4research/shared/speech";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
 import * as Option from "effect/Option";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -418,7 +418,7 @@ import {
 import {
   findLatestTurnChangingFile,
   type ThreadCheckpointSummary,
-} from "@t3tools/client-runtime/state/thread-checkpoints";
+} from "@d4research/client-runtime/state/thread-checkpoints";
 import { getReviewSectionIdForCheckpoint } from "../review/reviewModel";
 import { setReviewSelectedSectionIdForThread } from "../review/reviewState";
 import { mediaLibraryKind } from "../../lib/saveToMediaLibrary";

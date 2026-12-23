@@ -1,4 +1,4 @@
-import { parseUrl } from "@t3tools/shared/url";
+import { parseUrl } from "@d4research/shared/url";
 
 import { sourceControlClients, type ReferenceAutolink } from "./sourceControlClients.ts";
 

@@ -17,7 +17,7 @@ import {
   frontendFingerprint,
   frontendProof,
   isDevProxiedPath,
-} from "@t3tools/shared/devProxy";
+} from "@d4research/shared/devProxy";
 
 // Keep the private key outside Vite's served workspace. A new checkout at a reused path
 // must not inherit the trust granted to the previous one.

@@ -1,5 +1,5 @@
-import { normalizeHost } from "@t3tools/source-control-core/server/pullRequestUtils";
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { normalizeHost } from "@d4research/source-control-core/server/pullRequestUtils";
+import { SourceControlProviderKind } from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -9,7 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+import * as SourceControlRateLimit from "@d4research/source-control-core/server/SourceControlRateLimit";
 
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -30,7 +30,7 @@ export const PinnedGitHubCredential = Context.Reference<{
   readonly credentialFingerprint: string;
   readonly source?: GitHubCredentials.GitHubCredentialSource;
   readonly account?: string;
-} | null>("@t3tools/source-control-github/server/GitHubRequestPolicy/PinnedGitHubCredential", {
+} | null>("@d4research/source-control-github/server/GitHubRequestPolicy/PinnedGitHubCredential", {
   defaultValue: () => null,
 });
 
@@ -43,7 +43,7 @@ export const GitHubCredentialRepository = Context.Reference<{
   readonly host: string;
   readonly repository: string;
   readonly held: GitHubHeldCredential | undefined;
-} | null>("@t3tools/source-control-github/server/GitHubRequestPolicy/GitHubCredentialRepository", {
+} | null>("@d4research/source-control-github/server/GitHubRequestPolicy/GitHubCredentialRepository", {
   defaultValue: () => null,
 });
 
@@ -308,7 +308,7 @@ export class GitHubRequestPolicy extends Context.Service<
     /** Whether a background read would go out now, past both quota reserves and any pause. */
     readonly admitsRead: (host: string, repository: string) => Effect.Effect<boolean>;
   }
->()("@t3tools/source-control-github/server/GitHubRequestPolicy") {}
+>()("@d4research/source-control-github/server/GitHubRequestPolicy") {}
 
 /** Where a credential came from and whose it is: safe to put in an error, unlike the token. */
 export interface GitHubCredentialOrigin {

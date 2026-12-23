@@ -1,17 +1,17 @@
 import type { Settings as ClaudeSdkSettings } from "@anthropic-ai/claude-agent-sdk";
-import type { ClaudeSettings, ServerProviderSkill } from "@t3tools/contracts";
-import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
+import type { ClaudeSettings, ServerProviderSkill } from "@d4research/contracts";
+import { directoryCandidateNames } from "@d4research/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { parseCliArgs, tokenizeCliArgs } from "@t3tools/shared/cliArgs";
-import { fromLenientJson } from "@t3tools/shared/schemaJson";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { parseCliArgs, tokenizeCliArgs } from "@d4research/shared/cliArgs";
+import { fromLenientJson } from "@d4research/shared/schemaJson";
+import { SKILL_MENTION_PATTERN } from "@d4research/shared/composerInlineTokens";
 
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";

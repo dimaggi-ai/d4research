@@ -7,17 +7,17 @@ import {
   type ModelSelection,
   type ProviderUserInputAnswers,
   type RuntimeMode,
-} from "@t3tools/contracts";
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
-import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
-import { AcpRegistryAdapterDriver } from "@t3tools/provider-acp-registry/server";
-import { AcpRegistryDriver } from "@t3tools/provider-acp-registry/server/driver";
+} from "@d4research/contracts";
+import * as AcpRegistryRuntimeCoordinator from "@d4research/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistrySupport from "@d4research/provider-acp-registry/server/AcpRegistrySupport";
+import { AcpRegistryAdapterDriver } from "@d4research/provider-acp-registry/server";
+import { AcpRegistryDriver } from "@d4research/provider-acp-registry/server/driver";
 import {
   ACP_REGISTRY_PROVIDER,
   makeAcpRegistryAdapter,
   type AcpRegistryLiveConfiguration,
-} from "@t3tools/provider-acp-registry/testing";
-import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
+} from "@d4research/provider-acp-registry/testing";
+import { ACP_SESSION_MODE_OPTION_ID } from "@d4research/provider-acp/server/sessionConfig";
 import {
   acpRequestError,
   acpTransportError,
@@ -26,17 +26,17 @@ import {
   type FakeAcpRuntimeAttachment,
   type FakeAcpRuntimeController,
   type FakeAcpRuntimeOptions,
-} from "@t3tools/provider-acp/testing";
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { t3AcpPromptWithInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import type { ProviderContinuationRequest } from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
-import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
-import { resolveSelfInvocation, selfInvocationArgs } from "@t3tools/shared/nodeRuntime";
-import { pendingBackgroundTurnItems } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@d4research/provider-acp/testing";
+import { makeProviderFailure } from "@d4research/provider-core/server/failure";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
+import { t3AcpPromptWithInstructions } from "@d4research/provider-core/server/orchestrationInstructions";
+import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import type { ProviderContinuationRequest } from "@d4research/provider-core/server/ProviderContinuationRequests";
+import * as ProviderEventLoggers from "@d4research/provider-core/server/ProviderEventLoggers";
+import { buildRuntimeInstructions } from "@d4research/provider-core/server/runtimeInstructions";
+import * as AdapterHarness from "@d4research/provider-testing/adapterHarness";
+import { resolveSelfInvocation, selfInvocationArgs } from "@d4research/shared/nodeRuntime";
+import { pendingBackgroundTurnItems } from "@d4research/shared/orchestrationV2PendingBackgroundWork";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

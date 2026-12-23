@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@t3tools/contracts/settings";
+import type { ClientSettings } from "@d4research/contracts/settings";
 
 /**
  * What the composer adds to a keybinding `when` context: `composerEmpty`, which a binding that

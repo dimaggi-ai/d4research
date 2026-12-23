@@ -1,10 +1,10 @@
 import { useAtomCommand } from "~/state/use-atom-command";
-import { type EnvironmentPullRequestEntry } from "@t3tools/client-runtime/pull-request-list-merge";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { type EnvironmentPullRequestEntry } from "@d4research/client-runtime/pull-request-list-merge";
+import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import type {
   EnvironmentId,
   ProjectId,
@@ -15,21 +15,21 @@ import type {
   PullRequestSummary,
   ScopedProjectRef,
   ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useMessages, msg, select, plural, part } from "gt-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+} from "@d4research/client-runtime/source-control-clients";
+import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { useClientSettings, useEnvironmentSettings } from "~/hooks/useSettings";
 import {
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
   selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
+} from "@d4research/client-runtime/state/project-grouping";
 import { buildPhysicalToLogicalProjectKeyMap } from "~/sidebarProjectGrouping";
 import { useProjects } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";

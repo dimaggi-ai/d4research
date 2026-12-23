@@ -1,10 +1,10 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { thrownErrorMessage } from "@d4research/client-runtime/errors";
+import { managedCapabilityDenial } from "@d4research/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
-import { connectionStatusTitle } from "@t3tools/client-runtime/connection";
-import { isServerConfigPending } from "@t3tools/client-runtime/state/shared-settings";
-import { scheduledTaskDestinationRows } from "@t3tools/client-runtime/scheduled-task-destination";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { connectionStatusTitle } from "@d4research/client-runtime/connection";
+import { isServerConfigPending } from "@d4research/client-runtime/state/shared-settings";
+import { scheduledTaskDestinationRows } from "@d4research/client-runtime/scheduled-task-destination";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { AsyncResult } from "effect/reactivity";
 import {
   AlarmClockIcon,
@@ -36,7 +36,7 @@ import type {
   ScheduledTaskUpsertInput,
   ScheduledTaskWebhookDeliverySummary,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   DEFAULT_WEBHOOK_PROMPT,
   emptyWebhookFilterDraft,
@@ -46,21 +46,21 @@ import {
   webhookFilterDraftsChanged,
   type WebhookFilterDraft,
   cannotInheritWebhookSettings,
-} from "@t3tools/client-runtime/scheduled-task-webhook";
+} from "@d4research/client-runtime/scheduled-task-webhook";
 import {
   nextLocalHour,
   scheduleTimeZoneLabel,
-} from "@t3tools/client-runtime/scheduled-task-time-zone";
-import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
+} from "@d4research/client-runtime/scheduled-task-time-zone";
+import { scheduledTaskDefaultModel } from "@d4research/client-runtime/scheduled-task-model";
 import {
   SCHEDULED_TASK_TEMPLATES,
   type ScheduledTaskTemplate,
-} from "@t3tools/client-runtime/scheduled-task-templates";
-import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
+} from "@d4research/client-runtime/scheduled-task-templates";
+import { scheduledTaskWorktreeBaseRef } from "@d4research/client-runtime/scheduled-task-worktree";
 import {
   SCHEDULED_TASK_SEND_MODE_COPY,
   SCHEDULED_TASK_SEND_MODES,
-} from "@t3tools/client-runtime/scheduled-task-send-mode";
+} from "@d4research/client-runtime/scheduled-task-send-mode";
 import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
   MAX_WEBHOOK_FILTERS,
@@ -70,12 +70,12 @@ import {
   resolveEnvironmentMachineKind,
   scheduledTaskThreadMode,
   trimAsciiWhitespace,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import {
   getMessages,
   msg,
@@ -94,7 +94,7 @@ import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSe
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
 import { requestConfirmDialog } from "../../confirmDialog";
-import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
+import { webhookAddress } from "@d4research/client-runtime/webhook-address";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ScheduledRelativeLabel } from "./ScheduledRelativeLabel";
@@ -113,8 +113,8 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { useLinkedThreadOpen } from "../../state/linkedThreadView";
 import { useThreadTitle } from "../../state/threadTitles";
-import { threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadReferenceRef } from "@d4research/client-runtime/thread-origin";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
@@ -129,8 +129,8 @@ import {
   AuthOrchestrationOperateScope,
   clampManagedRuntimeMode,
   type OrchestrationV2ThreadReference,
-} from "@t3tools/contracts";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@d4research/contracts";
+import { resolvePastedPath } from "@d4research/shared/path";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
@@ -163,7 +163,7 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "..
 import { Skeleton } from "../ui/skeleton";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
-import { createModelSelection } from "@t3tools/shared/model";
+import { createModelSelection } from "@d4research/shared/model";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {

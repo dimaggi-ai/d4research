@@ -1,16 +1,16 @@
 import { getMessages, useMessages, msg } from "gt-react";
-import { trimMessageText } from "@t3tools/shared/model";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { trimMessageText } from "@d4research/shared/model";
+import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
 import {
   makeQueuedRunEditStore,
   makeQueuedRunsAtom,
   queuedRunEditBlockedReason,
-} from "@t3tools/client-runtime/queued-run-edit";
-import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
+} from "@d4research/client-runtime/queued-run-edit";
+import type { ComposerDispatchMode } from "@d4research/client-runtime/state/composer-dispatch";
+import type { ThreadStructure } from "@d4research/client-runtime/state/shell";
+import { deriveThreadQueueWorkflowState } from "@d4research/client-runtime/state/thread-workflows";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ChatAttachment,
@@ -26,13 +26,13 @@ import {
   type ScopedThreadRef,
   type ThreadContextRecord,
   type ThreadId,
-} from "@t3tools/contracts";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+} from "@d4research/contracts";
+import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import {
   restoreAttachmentOnlyBootstrapPrompt,
   stripAttachmentOnlyBootstrapPrompt,
-} from "@t3tools/shared/composerContextReferences";
-import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
+} from "@d4research/shared/composerContextReferences";
+import { restoreTrailingTokenSpace } from "@d4research/shared/composerInlineTokens";
 import { Atom } from "effect/reactivity";
 import { useEffect, type RefObject } from "react";
 import { useAssetUrls } from "../../assets/assetUrls";
@@ -52,12 +52,12 @@ import {
   releaseDraftAttachments,
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
-import { collectComposerPromptInlineTokens } from "@t3tools/client-runtime/composer-editor/mentions";
+import { collectComposerPromptInlineTokens } from "@d4research/client-runtime/composer-editor/mentions";
 import { buildMessageContext, isResponseContextRecord } from "../../lib/composerContextRecords";
 import {
   collectInlineContextIds,
   removeInlineContextReference,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@d4research/client-runtime/composer-editor/inline-context-references";
 import { readFileAsDataUrl } from "../../lib/imageCompression";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ComposerSubmissionIntent } from "../../composer-logic";

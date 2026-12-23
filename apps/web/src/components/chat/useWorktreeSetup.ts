@@ -1,4 +1,4 @@
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
+import type { ThreadStructure } from "@d4research/client-runtime/state/shell";
 import {
   pendingWorktreeSetupStage,
   WORKTREE_SETUP_STAGE_ORDER,
@@ -7,7 +7,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   type WorktreeSetupSnapshot,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useThreadStructureValue } from "../../state/entities";
@@ -25,7 +25,7 @@ import {
   resolveWorktreeSetupProgress,
   type HeldWorktreeSetup,
 } from "../ChatView.logic";
-import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
+import { worktreeSetupAgentStarted } from "@d4research/client-runtime/worktree-setup";
 
 // Share in-flight preparation retries across ChatView instances.
 const retryingWorkspacePreparationRunIds = new Set<RunId>();

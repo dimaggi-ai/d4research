@@ -1,4 +1,4 @@
-import { VoiceTranscriptionDestination } from "@t3tools/contracts";
+import { VoiceTranscriptionDestination } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 
 /** Where this device's microphone audio may go: the consent grant every web client stores. */

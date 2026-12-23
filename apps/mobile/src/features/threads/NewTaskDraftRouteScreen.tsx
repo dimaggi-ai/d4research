@@ -1,5 +1,5 @@
 import * as Dialog from "../../components/ui/Dialog";
-import { errorDisplayMessage, gitCommandErrorDetail } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, gitCommandErrorDetail } from "@d4research/client-runtime/errors";
 import {
   CommonActions,
   useRoute,
@@ -15,7 +15,7 @@ import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useProjects } from "../../state/entities";

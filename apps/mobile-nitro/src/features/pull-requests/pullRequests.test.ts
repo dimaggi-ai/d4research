@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   DEFAULT_PR_LIST_CONTROLS,
   filterPullRequestList,
-} from "@t3tools/client-runtime/pull-request-list";
+} from "@d4research/client-runtime/pull-request-list";
 import {
   EnvironmentId,
   ProjectId,
@@ -11,7 +11,7 @@ import {
   type PullRequestListEntry,
   type PullRequestListResult,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { mSource } from "gt-i18n";
 
 import {
@@ -28,7 +28,7 @@ import {
   withListedPullRequests,
   withShownPullRequestStats,
 } from "./pullRequestList.ts";
-import type { PullRequestActionSubject } from "@t3tools/client-runtime/pull-request-actions";
+import type { PullRequestActionSubject } from "@d4research/client-runtime/pull-request-actions";
 import { pullRequestReviewSummary, resolveMergeMethod } from "./pullRequestPresentation.ts";
 
 const projectId = ProjectId.make("project");

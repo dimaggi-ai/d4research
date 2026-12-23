@@ -30,7 +30,7 @@ for (const target of targets) {
   const result = await build({
     configFile: false,
     root: nitroRoot,
-    // Filtered installs (--filter=@t3tools/mobile-nitro...) omit apps/mobile/node_modules,
+    // Filtered installs (--filter=@d4research/mobile-nitro...) omit apps/mobile/node_modules,
     // so apps/mobile/tsconfig.json (extends expo/tsconfig.base.json) and its node_modules are absent.
     tsconfig: nitroTsconfig,
     logLevel: "silent",

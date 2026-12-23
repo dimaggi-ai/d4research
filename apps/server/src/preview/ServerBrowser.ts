@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-timers -- Playwright callbacks run outside the Effect runtime.
 // Screencasts ignore emulated device scale; real 2x keeps captures sharp.
 // --disable-gpu uses cheaper software compositing while preserving SwiftShader WebGL.
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@d4research/shared/graphemes";
 import {
   BrowserProfile,
   BrowserProfileId,
@@ -50,13 +50,13 @@ import {
   type PreviewAppearancePreference,
   PREVIEW_TITLE_MAX_LENGTH,
   truncatePreviewTitle,
-} from "@t3tools/contracts";
-import { AgentScope, agentScopeLauncherScript } from "@t3tools/shared/AgentScope";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { appLinkUrl } from "@t3tools/shared/appLinks";
-import { normalizePreviewUrl } from "@t3tools/shared/preview";
-import { resolvePreviewViewport } from "@t3tools/shared/previewViewport";
+} from "@d4research/contracts";
+import { AgentScope, agentScopeLauncherScript } from "@d4research/shared/AgentScope";
+import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { appLinkUrl } from "@d4research/shared/appLinks";
+import { normalizePreviewUrl } from "@d4research/shared/preview";
+import { resolvePreviewViewport } from "@d4research/shared/previewViewport";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -113,7 +113,7 @@ interface ServerBrowserContextsFactory {
 }
 
 export const ServerBrowserContextsProvider = Context.Reference<ServerBrowserContextsFactory>(
-  "t3/preview/ServerBrowser/ServerBrowserContextsProvider",
+  "d4research/preview/ServerBrowser/ServerBrowserContextsProvider",
   {
     defaultValue: () => ({
       create: (options) => new ServerBrowserContexts(options),
@@ -344,7 +344,7 @@ export class ServerBrowser extends Context.Service<
 
     readonly profileReporter: Effect.Effect<ProfileReporter, never, Scope.Scope>;
   }
->()("t3/preview/ServerBrowser") {}
+>()("d4research/preview/ServerBrowser") {}
 
 interface ViewerState {
   readonly id: string;

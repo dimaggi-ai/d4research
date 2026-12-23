@@ -1,9 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { appAtomRegistry } from "../state/registry.ts";
 
 import type { MessageResolver } from "../i18n/messages.ts";

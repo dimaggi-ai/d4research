@@ -14,10 +14,10 @@ import {
   type DesktopRendererGoneReport,
   type DesktopUpdateStatusReport,
   type ResourceTelemetrySourceStatus,
-} from "@t3tools/contracts";
-import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { applyShellEnvironment } from "@t3tools/shared/shell";
+} from "@d4research/contracts";
+import { resolveServerBackgroundActivitySettings } from "@d4research/shared/backgroundActivitySettings";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { applyShellEnvironment } from "@d4research/shared/shell";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -217,7 +217,7 @@ export class DesktopTelemetryReceiver extends Context.Service<
     /** The reason each time the desktop app's main window renderer process dies. */
     readonly rendererGone: Stream.Stream<DesktopRendererGoneReport["reason"]>;
   }
->()("t3/resourceTelemetry/DesktopTelemetryReceiver") {}
+>()("d4research/resourceTelemetry/DesktopTelemetryReceiver") {}
 
 class DesktopShellCertificatesUpdateFailed extends Schema.TaggedError<DesktopShellCertificatesUpdateFailed>()(
   "DesktopShellCertificatesUpdateFailed",

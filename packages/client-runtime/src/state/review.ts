@@ -7,7 +7,7 @@ import {
   type ReviewDiffPreviewSource,
   VcsUnsupportedOperationError,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

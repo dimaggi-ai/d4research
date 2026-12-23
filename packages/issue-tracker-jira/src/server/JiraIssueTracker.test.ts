@@ -6,8 +6,8 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import type {
   IssueTrackerCredential,
   StandaloneIssueTrackerApi,
-} from "@t3tools/source-control-core/server/IssueTracker";
-import * as IssueTrackerHost from "@t3tools/source-control-core/server/IssueTrackerHost";
+} from "@d4research/source-control-core/server/IssueTracker";
+import * as IssueTrackerHost from "@d4research/source-control-core/server/IssueTrackerHost";
 
 import * as JiraApi from "./JiraApi.ts";
 import * as JiraIssueTracker from "./JiraIssueTracker.ts";

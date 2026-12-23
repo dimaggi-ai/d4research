@@ -7,7 +7,7 @@ import {
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 /**
  * For clients that opt in, the server blanks a turn item's body that its record already carries

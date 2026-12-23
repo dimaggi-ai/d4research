@@ -6,7 +6,7 @@ import {
   type ServerConfig,
   type ThreadId,
   type VcsListRefsResult,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

@@ -1,10 +1,10 @@
-import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
+import * as AcpRegistryRuntimeCoordinator from "@d4research/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import {
   defaultProviderContinuationIdentity,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
+} from "@d4research/provider-core/server/driver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@d4research/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@d4research/provider-core/server/textGenerationOperations";
 import { assert, it } from "@effect/vitest";
 import {
   AcpRegistryOperationError,
@@ -17,7 +17,7 @@ import {
   ThreadId,
   type OrchestrationV2DomainEvent,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

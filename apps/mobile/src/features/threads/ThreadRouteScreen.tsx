@@ -1,17 +1,17 @@
 import * as Dialog from "../../components/ui/Dialog";
-import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
-import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { projectPanelPath } from "@d4research/client-runtime/project-entry-path";
+import { type EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
+import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
 import { buildProjectThreadStartTurnInput } from "../../lib/projectThreadStartTurn";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { useWorktreeSetup } from "./use-worktree-setup";
-import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
+import { worktreeSetupAgentStarted } from "@d4research/client-runtime/worktree-setup";
 import { AppBar, type AppBarMenu, type AppBarMenuItem } from "../../components/ui/AppBar";
-import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
-import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
+import { resolveThreadRequest } from "@d4research/client-runtime/state/thread-status";
+import { threadHandoffClosesComposer } from "@d4research/client-runtime/state/peerLinks";
 import {
   StackActions,
   useIsFocused,
@@ -45,13 +45,13 @@ import {
   type RunId,
   ThreadId,
   type ProjectScript,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   projectScriptCwd,
   projectScriptRuntimeEnv,
   projectScriptTerminalInput,
   resolveProjectScripts,
-} from "@t3tools/shared/projectScripts";
+} from "@d4research/shared/projectScripts";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { useConnectionsReady, workspaceConnections } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
@@ -71,7 +71,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { useQuietThreadShell } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
@@ -84,7 +84,7 @@ import { uuidv4 } from "../../lib/uuid";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/state/runtime";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import {
   useQuietVisibleTurnItemsValue,
@@ -122,18 +122,18 @@ import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import type {
   ThreadStructure,
   ThreadStructureVisibleTurnItem,
-} from "@t3tools/client-runtime/state/models";
-import { resolveMergeBackTargetThreadId } from "@t3tools/client-runtime/state/thread-relationships";
-import { resolveProjectDisplayTitle } from "@t3tools/client-runtime/state/project-grouping";
-import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
+} from "@d4research/client-runtime/state/models";
+import { resolveMergeBackTargetThreadId } from "@d4research/client-runtime/state/thread-relationships";
+import { resolveProjectDisplayTitle } from "@d4research/client-runtime/state/project-grouping";
+import { scratchProjectDefaultLabel } from "@d4research/client-runtime/state/scratch-project-title";
 import {
   type EnvironmentProject,
   SYNCING_SHOW_DELAY_MS,
-} from "@t3tools/client-runtime/state/shell";
-import { resolveLatestMergeBackRun } from "@t3tools/client-runtime/state/thread-workflows";
+} from "@d4research/client-runtime/state/shell";
+import { resolveLatestMergeBackRun } from "@d4research/client-runtime/state/thread-workflows";
 import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
-import { threadErrorText, type ThreadSyncError } from "@t3tools/client-runtime/state/threads";
-import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
+import { threadErrorText, type ThreadSyncError } from "@d4research/client-runtime/state/threads";
+import { workspacePreparationRetryRunIds } from "@d4research/client-runtime/state/turn-item-presentation";
 import { useProjects, useSideChats } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
@@ -159,7 +159,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
-import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
+import { resumeThread } from "@d4research/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
   useWorkspaceBackNavigation,

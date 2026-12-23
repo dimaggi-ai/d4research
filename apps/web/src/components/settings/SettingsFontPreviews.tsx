@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@t3tools/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts";
 import { preloadPatchFile } from "@pierre/diffs/ssr";
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
@@ -16,7 +16,7 @@ import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { useDiffThemeName, type DiffThemeName } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { hasCommandForKeyDown } from "~/shortcuts/dispatcher";
-import { GhosttyTerminalSurface } from "@t3tools/terminal-ghostty/surface";
+import { GhosttyTerminalSurface } from "@d4research/terminal-ghostty/surface";
 import { webGhosttyHost } from "~/terminal/ghostty/host";
 import diffFontPreviewCss from "./diffFontPreview.css?inline";
 import { Skeleton } from "../ui/skeleton";

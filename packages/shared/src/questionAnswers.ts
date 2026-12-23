@@ -1,7 +1,7 @@
 import type {
   OrchestrationV2UserInputQuestion,
   UserInputAttachmentAnswerPayload,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { composerContextProviderTextForDisplay } from "./composerContextReferences.ts";
 
 function record(value: unknown): Record<string, unknown> | undefined {

@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -14,14 +14,14 @@ import {
   SourceControlProviderKind,
   type OrchestrationProjectShell,
   type ProjectId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   IssueTrackerError,
   type IssueTrackerApi,
   type StandaloneIssueTrackerApi,
   type TrackerIssueDetail,
-} from "@t3tools/source-control-core/server/IssueTracker";
-import { IssueTrackerAccount } from "@t3tools/source-control-core/server/IssueTrackerHost";
+} from "@d4research/source-control-core/server/IssueTracker";
+import { IssueTrackerAccount } from "@d4research/source-control-core/server/IssueTrackerHost";
 
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -31,7 +31,7 @@ import IssueTrackerBindingsMigration from "../persistence/Migrations/097_IssueTr
 import IssueTrackerAdditionalScopesMigration from "../persistence/Migrations/103_IssueTrackerAdditionalScopes.ts";
 import IssueTrackerAccountsMigration from "../persistence/Migrations/109_IssueTrackerAccounts.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
+import { normalizeGitRemoteUrl } from "@d4research/shared/git";
 
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";

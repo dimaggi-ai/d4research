@@ -3,7 +3,7 @@ import {
   ProjectId,
   type PullRequestRef,
   type PullRequestReviewGuide,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -18,7 +18,7 @@ vi.mock(import("./guide/useGuideDiffFiles"), () => ({
     retry: () => {},
   }),
 }));
-import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
+import { compileResolvedKeybindingsConfig } from "@d4research/shared/keybindings";
 
 import { render } from "../../../test/render";
 import { appAtomRegistry } from "../../rpc/atomRegistry";

@@ -1,4 +1,4 @@
-import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import { projectEntryPath, projectPanelPath } from "@d4research/client-runtime/project-entry-path";
 import { msg } from "gt-i18n";
 import type {
   EnvironmentId,
@@ -6,9 +6,9 @@ import type {
   ProjectListEntriesResult,
   ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import { fileBasename } from "@t3tools/shared/path";
+} from "@d4research/contracts";
+import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
+import { fileBasename } from "@d4research/shared/path";
 import { AsyncResult } from "effect/reactivity";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";

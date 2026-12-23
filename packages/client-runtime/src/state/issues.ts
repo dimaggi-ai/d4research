@@ -17,7 +17,7 @@ import {
   type IssueSummary,
   type IssueCandidatesInput,
   type ThreadIssueLink,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Arr from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";

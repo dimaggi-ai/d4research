@@ -1,15 +1,15 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import {
   defaultProviderContinuationIdentity,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+} from "@d4research/provider-core/server/driver";
+import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@d4research/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@d4research/provider-core/server/textGenerationOperations";
+import * as FeatureFlags from "@d4research/shared/FeatureFlags";
+import * as SourceControlRateLimit from "@d4research/source-control-core/server/SourceControlRateLimit";
 import {
   AuthEnvironmentScope,
   AuthSessionId,
@@ -30,7 +30,7 @@ import {
   type ServerProvider,
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import * as Clock from "effect/Clock";
 import type * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

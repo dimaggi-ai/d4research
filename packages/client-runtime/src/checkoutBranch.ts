@@ -1,5 +1,5 @@
-import type { VcsBranchStatus } from "@t3tools/contracts";
-import { graphemeCutIndex } from "@t3tools/shared/String";
+import type { VcsBranchStatus } from "@d4research/contracts";
+import { graphemeCutIndex } from "@d4research/shared/String";
 
 /**
  * The branch a checkout is on, from its live VCS status: `null` on a detached HEAD.

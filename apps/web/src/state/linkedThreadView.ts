@@ -1,12 +1,12 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
+import type { SideThreadOpenIntent } from "@d4research/client-runtime/side-thread";
 import {
   connectLinkedEnvironment,
   type LinkedThreadOpen,
   resolveLinkedThreadOpen,
-} from "@t3tools/client-runtime/linked-thread";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+} from "@d4research/client-runtime/linked-thread";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@d4research/contracts";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -20,7 +20,7 @@ import { connectPairing, reachesEnvironment } from "../connection/onboarding";
 import { openLinkedThreadRead } from "../lib/sideChatPane";
 import type { LinkedThreadSurface } from "../linkedThreadSurface";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { readEnvironment, useEnvironmentConnected, useEnvironmentLabel } from "./environments";
 import { peerLinkEnvironment, useLinkedEnvironments } from "./peerLinks";

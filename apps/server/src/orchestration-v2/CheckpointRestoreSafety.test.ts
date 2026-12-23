@@ -17,8 +17,8 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+} from "@d4research/contracts";
+import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

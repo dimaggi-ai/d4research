@@ -3,7 +3,7 @@ import { summarize } from "./telemetry.ts";
 
 const success = { infra_error: null, tracking_incomplete: false, upload_error: null };
 const spawned = (cache_status: unknown, outcome: unknown = { Success: success }) => ({
-  package_name: "@t3tools/monorepo",
+  package_name: "@d4research/monorepo",
   task_name: "test-cache:a",
   result: { Spawned: { cache_status, outcome } },
 });

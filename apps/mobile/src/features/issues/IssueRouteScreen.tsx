@@ -1,10 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { issueEventSentence } from "@t3tools/client-runtime/issue-presentation";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { createIssueCommentPager } from "@t3tools/client-runtime/state/issues";
-import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { workflowRunsAboutIssue } from "@t3tools/client-runtime/workflows";
+import { issueEventSentence } from "@d4research/client-runtime/issue-presentation";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
+import { createIssueCommentPager } from "@d4research/client-runtime/state/issues";
+import { visibleLinkedThreads } from "@d4research/client-runtime/state/threads";
+import { workflowRunsAboutIssue } from "@d4research/client-runtime/workflows";
 import type {
   IssueComment,
   IssueCommentAudience,
@@ -14,7 +14,7 @@ import type {
   IssueReaction,
   IssueState,
   IssueSummary,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT, useMessages, plural, part } from "gt-react-native";
 import { useContext, useState } from "react";
@@ -40,7 +40,7 @@ import {
   closedAgo,
   formatCompactRelativeTime,
   openedAgo,
-} from "@t3tools/client-runtime/relative-time";
+} from "@d4research/client-runtime/relative-time";
 import { deriveBottomControlInsets, type NativeLayoutMetrics } from "../../lib/reserved-regions";
 import { NativeLayoutObserver } from "../../native/NativeLayoutObserver";
 import { useOpenThread } from "../threads/thread-inspector-navigation";

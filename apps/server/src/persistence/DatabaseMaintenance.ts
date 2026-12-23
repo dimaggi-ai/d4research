@@ -1,5 +1,5 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -153,7 +153,7 @@ type ReclaimRequest = {
 
 // Only the server run that accepted the request may act on it. A crash drops the request.
 export const ReclaimOnExit = Context.Reference<Deferred.Deferred<ReclaimRequest> | null>(
-  "t3/persistence/DatabaseMaintenance/ReclaimOnExit",
+  "d4research/persistence/DatabaseMaintenance/ReclaimOnExit",
   { defaultValue: () => null },
 );
 
@@ -207,7 +207,7 @@ export class DatabaseMaintenance extends Context.Service<
       | LegacyDatabaseHasUnmigratedRecordsError
     >;
   }
->()("t3/persistence/DatabaseMaintenance") {}
+>()("d4research/persistence/DatabaseMaintenance") {}
 
 const isDomainError = Schema.is(
   Schema.Union([

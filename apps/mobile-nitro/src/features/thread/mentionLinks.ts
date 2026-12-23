@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveProviderMentionSkillsForCwd } from "@t3tools/client-runtime/providerSkills";
-import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { resolveProviderMentionSkillsForCwd } from "@d4research/client-runtime/providerSkills";
+import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@d4research/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";

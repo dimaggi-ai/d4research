@@ -1,9 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { RelayHostRequestStatus } from "@t3tools/contracts/relay";
-import { decodeRelayJwt, RELAY_HOST_REQUEST_TYP, verifyRelayJwt } from "@t3tools/shared/relayJwt";
+import type { EnvironmentId } from "@d4research/contracts";
+import type { RelayHostRequestStatus } from "@d4research/contracts/relay";
+import { decodeRelayJwt, RELAY_HOST_REQUEST_TYP, verifyRelayJwt } from "@d4research/shared/relayJwt";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

@@ -5,7 +5,7 @@ import {
   isFileReviewSectionId,
   isUserAuthoredReviewComment,
   resolveReviewCommentSectionTitle,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@d4research/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
 import type {
   ChatAttachment,
@@ -14,11 +14,11 @@ import type {
   EnvironmentId,
   PreviewAnnotationPayload,
   ThreadContextRecord,
-} from "@t3tools/contracts";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+} from "@d4research/contracts";
+import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { videoMimeType } from "@t3tools/shared/video";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
+import { videoMimeType } from "@d4research/shared/video";
+import { voiceMessageDuration } from "@d4research/shared/speech";
 import { InlineAudioPreview } from "./files/InlineAudioPreview";
 import { MessageCircleIcon, MousePointerClickIcon, QuoteIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";

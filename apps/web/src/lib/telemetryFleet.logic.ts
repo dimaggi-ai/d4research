@@ -13,13 +13,13 @@ import {
   type ServerTelemetryStatus,
   sessionGrantsScope,
   type TelemetryTier,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { msg } from "gt-react";
 import * as DateTime from "effect/DateTime";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
-import type { EnvironmentPresentation } from "@t3tools/client-runtime/connection";
-import { type AtomCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentPresentation } from "@d4research/client-runtime/connection";
+import { type AtomCommand, runAtomCommand } from "@d4research/client-runtime/state/runtime";
 
 export const TIERS = ["off", "minimal", "full"] as const satisfies ReadonlyArray<TelemetryTier>;
 

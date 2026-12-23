@@ -1,11 +1,11 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { describe, expect, it } from "vite-plus/test";
-import type { PullRequestActionSubject } from "@t3tools/client-runtime/pull-request-actions";
+import type { PullRequestActionSubject } from "@d4research/client-runtime/pull-request-actions";
 import { mergeUnavailableReason, resolveMergeMethod } from "./pullRequestActions";
 
 const GITHUB = sourceControlClients.get("github").changeRequest;
 
-import type { PullRequestAction } from "@t3tools/contracts";
+import type { PullRequestAction } from "@d4research/contracts";
 
 const ALL_PR_ACTIONS: readonly PullRequestAction[] = [
   "merge",

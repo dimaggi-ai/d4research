@@ -1,5 +1,5 @@
-import { CommandId, type ThreadId } from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import { CommandId, type ThreadId } from "@d4research/contracts";
+import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -25,7 +25,7 @@ export class McpSignInNotices extends Context.Service<
       requested?: boolean,
     ) => Effect.Effect<void>;
   }
->()("t3/mcp/McpSignInNotices") {}
+>()("d4research/mcp/McpSignInNotices") {}
 
 const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;

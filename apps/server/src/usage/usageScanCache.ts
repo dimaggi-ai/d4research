@@ -1,10 +1,10 @@
-import type { UsageProviderKind } from "@t3tools/contracts";
+import type { UsageProviderKind } from "@d4research/contracts";
 import type {
   TranscriptUsageFormat,
   UsageRecord,
   UsageSpeed,
-} from "@t3tools/provider-core/server/usage";
-import { PI_FAUX_PROVIDER } from "@t3tools/provider-pi/server/usage";
+} from "@d4research/provider-core/server/usage";
+import { PI_FAUX_PROVIDER } from "@d4research/provider-pi/server/usage";
 import * as Schema from "effect/Schema";
 
 import { CLAUDE_SYNTHETIC_MODEL } from "../provider/Drivers/claudeUsage.ts";

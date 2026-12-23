@@ -1,5 +1,5 @@
 import { useIsFocused, useRoute } from "@react-navigation/native";
-import { fitImageAttachmentSize } from "@t3tools/client-runtime/image-attachment-size";
+import { fitImageAttachmentSize } from "@d4research/client-runtime/image-attachment-size";
 import { Camera, CameraView, type CameraType } from "expo-camera";
 import type { ImageManipulatorContext, ImageRef } from "expo-image-manipulator";
 import type { ImagePickerResult } from "expo-image-picker";

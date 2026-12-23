@@ -1,4 +1,4 @@
-import type { SourceControlMediaUrl } from "@t3tools/source-control-core/shared/definition";
+import type { SourceControlMediaUrl } from "@d4research/source-control-core/shared/definition";
 
 /**
  * GitLab writes uploads into a merge request as project-relative `/uploads/<secret>/<name>` links,

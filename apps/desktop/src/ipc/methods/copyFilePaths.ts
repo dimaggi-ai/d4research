@@ -2,7 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
-import { isNetworkPath } from "@t3tools/shared/path";
+import { isNetworkPath } from "@d4research/shared/path";
 
 /** One path segment this OS accepts. A remote environment chose the name, so it is untrusted. */
 export function copiedFileName(name: string, platform: NodeJS.Platform): string {

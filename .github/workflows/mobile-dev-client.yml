@@ -179,7 +179,7 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
-          install-args: --filter=@t3tools/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@t3tools/scripts...
+          install-args: --filter=@d4research/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@d4research/scripts...
 
       - name: Cache T3Markdown vendor
         if: matrix.app == 'nitro'
@@ -318,7 +318,7 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
-          install-args: --filter=@t3tools/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@t3tools/scripts...
+          install-args: --filter=@d4research/${{ matrix.app == 'nitro' && 'mobile-nitro' || 'mobile' }}... --filter=@d4research/scripts...
 
       - name: Cache T3Markdown vendor
         if: matrix.app == 'nitro'

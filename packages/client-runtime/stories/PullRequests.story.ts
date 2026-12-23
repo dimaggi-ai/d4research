@@ -4,7 +4,7 @@ import {
   ProjectId,
   PullRequestOperationError,
   type PullRequestRef,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import { SshConnectionProfile } from "../src/connection/catalog.ts";

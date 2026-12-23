@@ -2,8 +2,8 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
-import { envTrampoline, supportsEnvChdir } from "@t3tools/shared/envTrampoline";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { envTrampoline, supportsEnvChdir } from "@d4research/shared/envTrampoline";
+import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,7 +18,7 @@ import * as CommandLine from "effect/process/CommandLine";
 const DEFAULT_PATH = "/usr/bin:/bin";
 
 export const AccessProbe = Context.Reference<typeof NodeFSP.access>(
-  "t3/process/NonBlockingSpawner/AccessProbe",
+  "d4research/process/NonBlockingSpawner/AccessProbe",
   { defaultValue: () => NodeFSP.access },
 );
 
@@ -27,7 +27,7 @@ export const AccessProbe = Context.Reference<typeof NodeFSP.access>(
  * native launch begins, its caller must get the pid to signal the process.
  */
 export const InterruptiblePathChecks = Context.Reference<boolean>(
-  "t3/process/NonBlockingSpawner/InterruptiblePathChecks",
+  "d4research/process/NonBlockingSpawner/InterruptiblePathChecks",
   { defaultValue: () => false },
 );
 

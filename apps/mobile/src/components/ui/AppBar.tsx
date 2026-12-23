@@ -1,5 +1,5 @@
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { iosThreadMenuTitle } from "@t3tools/client-runtime/mobile-thread-title";
+import { iosThreadMenuTitle } from "@d4research/client-runtime/mobile-thread-title";
 
 import { Toolbar } from "./Toolbar";
 import { AppActivityIndicator } from "./AppActivityIndicator";

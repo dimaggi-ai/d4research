@@ -2,8 +2,8 @@ import {
   isTelemetryTierBelow,
   type ServerTelemetryStatus,
   type TelemetryTier,
-} from "@t3tools/contracts";
-import { CLIENT_LABS_SETTING_KEYS, isTelemetryTier } from "@t3tools/contracts/settings";
+} from "@d4research/contracts";
+import { CLIENT_LABS_SETTING_KEYS, isTelemetryTier } from "@d4research/contracts/settings";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 

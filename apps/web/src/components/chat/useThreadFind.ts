@@ -1,11 +1,11 @@
-import type { InlineSkill } from "@t3tools/shared/inlineSkills";
+import type { InlineSkill } from "@d4research/shared/inlineSkills";
 import type {
   OrchestrationV2SearchThreadResult,
   ProviderInstanceId,
   ScopedThreadRef,
-} from "@t3tools/contracts";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { noneSelectedLabel } from "@t3tools/client-runtime/work-log/user-input";
+} from "@d4research/contracts";
+import { scopedThreadKey } from "@d4research/client-runtime/environment";
+import { noneSelectedLabel } from "@d4research/client-runtime/work-log/user-input";
 import { useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useStore } from "zustand";

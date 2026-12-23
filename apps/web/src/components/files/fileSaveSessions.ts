@@ -1,17 +1,17 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import {
   AuthFilesystemWriteScope,
   type EnvironmentId,
   ProjectWriteFileError,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   isAtomCommandOutcomeUnknown,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
+} from "@d4research/client-runtime/state/runtime";
+import { fileContentRevision } from "@d4research/shared/fileContentRevision";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { getMessages, msg } from "gt-react";

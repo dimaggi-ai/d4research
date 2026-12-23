@@ -1,7 +1,7 @@
 import * as NodeModule from "node:module";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { LSOF_LOCAL_HOST_TOKENS } from "@t3tools/shared/preview";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { LSOF_LOCAL_HOST_TOKENS } from "@d4research/shared/preview";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -29,7 +29,7 @@ export interface WindowsTcpListener {
 
 /** Lazily loads `ffi-rs` and opens iphlpapi.dll on first use; returns null if unavailable. */
 export const NativeBinding = Context.Reference<typeof import("ffi-rs") | null>(
-  "t3/process/windowsTcpListeners/NativeBinding",
+  "d4research/process/windowsTcpListeners/NativeBinding",
   {
     defaultValue: () => {
       try {

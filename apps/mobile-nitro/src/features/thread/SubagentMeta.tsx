@@ -1,14 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { resolveSubagentMetadata } from "@t3tools/client-runtime/state/subagent-display";
-import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
-import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
+} from "@d4research/client-runtime/state/provider-instance-display";
+import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
+import { resolveSubagentMetadata } from "@d4research/client-runtime/state/subagent-display";
+import { isActiveSubagentStatus } from "@d4research/client-runtime/state/subagentRuntime";
+import { formatSubagentEffort } from "@d4research/client-runtime/state/thread-execution";
 import type {
   EnvironmentId,
   OrchestrationProjectShell,
@@ -17,9 +17,9 @@ import type {
   ProjectId,
   ProviderInstanceId,
   ServerConfig,
-} from "@t3tools/contracts";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { formatDuration, formatLiveDuration } from "@t3tools/shared/orchestrationTimingCopy";
+} from "@d4research/contracts";
+import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
+import { formatDuration, formatLiveDuration } from "@d4research/shared/orchestrationTimingCopy";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import { type ComponentProps, useMemo } from "react";

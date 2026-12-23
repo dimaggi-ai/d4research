@@ -1,8 +1,8 @@
 import {
   isGitLabApprovalWithdrawal,
   type ActivityFilter,
-} from "@t3tools/client-runtime/pull-request-activity-filter";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+} from "@d4research/client-runtime/pull-request-activity-filter";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import type {
   PullRequestComment,
   PullRequestCommit,
@@ -10,8 +10,8 @@ import type {
   PullRequestDetail,
   PullRequestReaction,
   PullRequestReactionContent,
-} from "@t3tools/contracts";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
+} from "@d4research/contracts";
+import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import { memo, type ReactNode } from "react";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
@@ -26,7 +26,7 @@ import { MenuOverlay } from "../../ui/MenuButton.tsx";
 import { ReactionPills } from "../forge/ReactionPills.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { formatCompactRelativeTime } from "@d4research/client-runtime/relative-time";
 import { PullRequestBody, PullRequestBodyToggle } from "./PullRequestBody.tsx";
 import { pullRequestTarget, type PullRequestParams } from "./pullRequestDiff.ts";
 import type { PullRequestPermissions } from "./pullRequestPermissions.ts";

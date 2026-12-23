@@ -2,7 +2,7 @@ import type {
   OrchestrationV2Notification,
   OrchestrationV2TurnItem,
   ToolLifecycleItemType,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 const MULTI_COMMAND_NOTIFICATION_JOINER =
   /"(?: (?:finished|failed|was stopped|updated))?(?: \(exit -?\d+\))?(?: and command "|, command(?: "|(?: (?:finished|failed|was stopped|updated))?(?: \(exit -?\d+\))? and command "))/u;

@@ -6,8 +6,8 @@ import {
   type AttachmentCreateUploadUrlInput,
   AttachmentUploadSigningKeyError,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@t3tools/contracts";
-import { isSvgAttachment } from "@t3tools/shared/image";
+} from "@d4research/contracts";
+import { isSvgAttachment } from "@d4research/shared/image";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -148,7 +148,7 @@ export const validateAttachmentUploadToken = Effect.fn("AttachmentUpload.validat
 const LARGE_UPLOAD_FREE_SPACE_RESERVE_BYTES = 1024 * 1024 * 1024;
 
 export const FreeDiskBytes = Context.Reference<(directory: string) => Effect.Effect<number>>(
-  "t3/assets/AttachmentUpload/FreeDiskBytes",
+  "d4research/assets/AttachmentUpload/FreeDiskBytes",
   {
     defaultValue: () => (directory) =>
       Effect.promise(() =>

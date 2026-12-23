@@ -1,8 +1,8 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
 import type {
   ThreadStructure,
   ThreadStructureVisibleTurnItem,
-} from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/state/shell";
 import {
   deriveLatestThreadRun,
   deriveProviderSubagentStatus,
@@ -12,11 +12,11 @@ import {
   deriveThreadPendingBackgroundTasks,
   deriveThreadStructureRuntime,
   type ProviderDrivers,
-} from "@t3tools/client-runtime/state/thread-execution";
-import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import { stopRequestedRunIds } from "@t3tools/client-runtime/state/thread-workflows";
-import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
-import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
+} from "@d4research/client-runtime/state/thread-execution";
+import { derivePendingThreadRequests } from "@d4research/client-runtime/state/thread-requests";
+import { stopRequestedRunIds } from "@d4research/client-runtime/state/thread-workflows";
+import { isCompleteTurnItemRow } from "@d4research/client-runtime/state/threads";
+import { workspacePreparationRetryRunIds } from "@d4research/client-runtime/state/turn-item-presentation";
 import { hasThreadStartCheckpoint } from "../ChatView.logic";
 
 // ChatView reads these through useThreadStructureValue and useQuietThreadVisibleTurnItemsValue,

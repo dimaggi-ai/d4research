@@ -1,4 +1,4 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   type ComposerContextId,
@@ -7,16 +7,16 @@ import {
   ReviewCommentContextRecord,
   type ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   formatComposerContextReference,
   reidentifyComposerContext,
-} from "@t3tools/shared/composerContextReferences";
+} from "@d4research/shared/composerContextReferences";
 import {
   buildReviewCommentContextRecord,
   relocateReviewComment,
   type ReviewCommentTarget,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@d4research/shared/reviewCommentFormat";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 

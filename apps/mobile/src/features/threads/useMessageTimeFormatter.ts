@@ -1,7 +1,7 @@
 import { requireNativeModule } from "expo";
 import { useEffect, useMemo, useState } from "react";
 import { AppState, Platform } from "react-native";
-import { createMessageTimeFormatter } from "@t3tools/shared/messageTimestamp";
+import { createMessageTimeFormatter } from "@d4research/shared/messageTimestamp";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 
 function systemUses24HourClock() {

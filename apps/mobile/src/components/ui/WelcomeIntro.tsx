@@ -24,7 +24,7 @@ import {
   maxLoadWait,
   motion,
   splashLift,
-} from "@t3tools/client-runtime/welcome-motion";
+} from "@d4research/client-runtime/welcome-motion";
 
 import { useLaunchSplashHidden } from "../../lib/launch-splash";
 import { useControlTheme } from "./useControlTheme";

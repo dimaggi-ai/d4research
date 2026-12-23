@@ -4,7 +4,7 @@ import {
   ThreadId,
   type OrchestrationV2ThreadShell,
   type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

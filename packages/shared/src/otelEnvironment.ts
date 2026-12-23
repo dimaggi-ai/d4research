@@ -12,7 +12,7 @@ import {
   type OtlpEndpointSource,
   type ServerTelemetryStatus,
   type TelemetryTier,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
 

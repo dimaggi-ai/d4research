@@ -56,7 +56,7 @@ export default defineConfig({
       },
       {
         label: "Android app",
-        href: "https://play.google.com/store/apps/details?id=com.t3tools.t3code",
+        href: "https://play.google.com/store/apps/details?id=ai.dimaggi.d4research",
       },
       { label: "Terms", href: "https://t3.codes/terms-of-service" },
       { label: "Privacy", href: "https://t3.codes/privacy-policy" },

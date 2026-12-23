@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@d4research/contracts";
 import { eq } from "drizzle-orm";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -24,7 +24,7 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
       const iphone = Story.Device.ios("ios-1", {
         label: "Julius iPhone",
         appVersion: "2.4.0",
-        bundleId: "com.t3tools.t3code",
+        bundleId: "ai.dimaggi.d4research",
         apsEnvironment: "production",
         pushToken: "apns-push-1",
         pushToStartToken: "apns-pts-1",
@@ -97,14 +97,14 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
       const box = Story.Host.ref("env-apns-1");
       const prodPhone = Story.Device.ios("ios-prod", {
         label: "Prod iPhone",
-        bundleId: "com.t3tools.t3code",
+        bundleId: "ai.dimaggi.d4research",
         apsEnvironment: "production",
         pushToken: "push-prod-1",
         pushToStartToken: "pts-prod-1",
       });
       const pushOnlyPad = Story.Device.ios("ios-push-only", {
         label: "Push-only iPad",
-        bundleId: "com.t3tools.t3code.dev",
+        bundleId: "ai.dimaggi.d4research.dev",
         apsEnvironment: "sandbox",
         pushToken: "push-only-1",
         preferences: { liveActivitiesEnabled: false },
@@ -172,7 +172,7 @@ describe("Spec: Agent Activity, Mobile Devices, APNs, FCM, and Pruning", () => {
               req.url.includes("api.push.apple.com/3/device/la-prod-token-1"),
             );
             expect(prodUpdate?.headers["apns-topic"]).toBe(
-              "com.t3tools.t3code.push-type.liveactivity",
+              "ai.dimaggi.d4research.push-type.liveactivity",
             );
             expect(
               state.ctx.http.apnsRequests.filter((req) => req.url.includes("push-quiet-1")),

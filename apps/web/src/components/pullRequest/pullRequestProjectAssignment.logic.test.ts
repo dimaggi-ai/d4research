@@ -2,12 +2,12 @@ import {
   type EnvironmentId,
   type ProjectId,
   type PullRequestProviderSummary,
-} from "@t3tools/contracts";
+} from "@d4research/contracts";
 import {
   assignProjectsToEnvironments,
   rememberPullRequestHosts,
   type AssignableProject,
-} from "@t3tools/client-runtime/pull-request-list-merge";
+} from "@d4research/client-runtime/pull-request-list-merge";
 import { describe, expect, it } from "vite-plus/test";
 
 import { resolvePickableEnvironments } from "./pullRequestProjectAssignment.logic";

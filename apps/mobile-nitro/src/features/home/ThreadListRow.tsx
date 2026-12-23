@@ -1,20 +1,20 @@
 import { ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
-import { toServerClock } from "@t3tools/client-runtime/clock";
-import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
-import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
+import { toServerClock } from "@d4research/client-runtime/clock";
+import { issueChoiceLabels } from "@d4research/client-runtime/issue-presentation";
+import { offersLinkedEnvironments } from "@d4research/client-runtime/link-request";
+import { canShareWithGuest } from "@d4research/client-runtime/state/guest-share";
 import {
   formatWorkingDurationLabel,
   resolveThreadWorkingStartedAt,
   threadRuntimeCanArchive,
   workingDurationShownMs,
-} from "@t3tools/client-runtime/state/models";
-import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
-import { canMarkThreadUnread } from "@t3tools/client-runtime/state/thread-selection";
+} from "@d4research/client-runtime/state/models";
+import { threadCanChangeProject } from "@d4research/client-runtime/state/peerLinks";
+import { canMarkThreadUnread } from "@d4research/client-runtime/state/thread-selection";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@d4research/client-runtime/state/shell";
 import {
   layoutThreadListRowMenuActions,
   resolveThreadListProviderDrivers,
@@ -35,34 +35,34 @@ import {
   type ThreadListStatus,
   type ThreadListThreadRow,
   type ThreadListVariant,
-} from "@t3tools/client-runtime/state/thread-list";
+} from "@d4research/client-runtime/state/thread-list";
 import {
   threadGroupRowLayout,
   type ThreadGroupRow,
-} from "@t3tools/client-runtime/state/thread-groups";
-import type { ThreadListProvider } from "@t3tools/client-runtime/state/thread-list-environments";
+} from "@d4research/client-runtime/state/thread-groups";
+import type { ThreadListProvider } from "@d4research/client-runtime/state/thread-list-environments";
 import {
   providerInstanceNameLabel,
   type ThreadRowProviderInstance,
-} from "@t3tools/client-runtime/state/thread-provider-instance";
-import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
-import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import { shouldRecedeThreadListRow } from "@t3tools/client-runtime/state/thread-status";
-import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
+} from "@d4research/client-runtime/state/thread-provider-instance";
+import type { EnvironmentThreadSearchMatch } from "@d4research/client-runtime/state/thread-search";
+import { canSnooze } from "@d4research/client-runtime/state/thread-settled";
+import { shouldRecedeThreadListRow } from "@d4research/client-runtime/state/thread-status";
+import { threadChipCopyTarget } from "@d4research/client-runtime/thread-reference";
 import {
   isDefaultSidebarRowLayout,
   MOBILE_DEFAULT_STORED_LAYOUT,
   type SidebarRowLayout,
-} from "@t3tools/client-runtime/thread-row-layout";
+} from "@d4research/client-runtime/thread-row-layout";
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ThreadGroup,
-} from "@t3tools/contracts";
-import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
-import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
+} from "@d4research/contracts";
+import type { SnoozePresetSetting } from "@d4research/contracts/settings";
+import { findSearchTokenRanges, splitSearchText } from "@d4research/shared/paletteSearch";
 import { msg, type Msg } from "gt-i18n";
-import { sameProjects } from "@t3tools/client-runtime/state/project-grouping";
+import { sameProjects } from "@d4research/client-runtime/state/project-grouping";
 import { memo, type ReactNode, useRef } from "react";
 import { useNavigation } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";

@@ -3,7 +3,7 @@ import {
   formatRelativeTimeSentence,
   msUntilRelativeTimeChange,
   type RelativeTimeSentence,
-} from "@t3tools/client-runtime/relative-time";
+} from "@d4research/client-runtime/relative-time";
 import { useMessages } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 

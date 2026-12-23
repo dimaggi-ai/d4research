@@ -4,8 +4,8 @@ import {
   type AuthSessionState,
   EnvironmentId,
   ProjectWriteFileError,
-} from "@t3tools/contracts";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
+} from "@d4research/contracts";
+import { fileContentRevision } from "@d4research/shared/fileContentRevision";
 import { Cause } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { StrictMode } from "react";
@@ -16,7 +16,7 @@ const { runAtomCommand, sessionState, disk } = vi.hoisted(() => ({
   sessionState: { atom: null as unknown },
   disk: { text: "read" },
 }));
-vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
+vi.mock(import("@d4research/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   runAtomCommand: runAtomCommand as never,
 }));

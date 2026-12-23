@@ -21,7 +21,7 @@ Keep the same checkout, machine and Node version through the comparison.
 ```sh
 bash release-ops/merge-upstream.sh prepare   # fetch upstream, build rebranded branch
 bash release-ops/merge-upstream.sh preview   # inspect conflicts, leaks and fork changes to recheck
-bash release-ops/merge-upstream.sh merge     # real merge; settles routine conflicts and lists the rest
+bash release-ops/merge-upstream.sh merge     # merge without committing; settles routine conflicts and lists the rest
 # … resolve conflicts (rules below) …
 bash release-ops/merge-upstream.sh rename    # re-neutralize old names in resolved files
 vp i                                        # refresh dependencies after resolution
@@ -95,6 +95,9 @@ conflicts that have one right answer and lists the rest:
 
 Git's `rerere` then replays resolutions you already made, for example after
 `git merge --abort`. Check replayed files before staging them.
+
+`merge` leaves the result uncommitted, even without conflicts. A clean merge can
+still use a name that our side stopped importing, so run the type checks first.
 
 Before committing, run `bash release-ops/merge-upstream.sh audit`. For each file
 both sides changed, it lists the upstream lines that the merged file lacks. Check

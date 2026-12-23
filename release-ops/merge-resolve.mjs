@@ -345,6 +345,11 @@ function settleSources(git, paths) {
 
 /** Lists upstream lines that an automatic merge would keep but the working tree lacks. */
 function audit(git) {
+  if (!NodeFS.existsSync(git("rev-parse", "--git-path", "MERGE_HEAD").trim())) {
+    console.error("No merge in progress. Run audit before committing the merge.");
+    process.exitCode = 1;
+    return;
+  }
   const [ours, theirs] = ["HEAD", "MERGE_HEAD"];
   const base = git("merge-base", ours, theirs).trim();
   const changed = (side) =>

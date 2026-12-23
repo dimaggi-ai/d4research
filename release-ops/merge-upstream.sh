@@ -14,7 +14,7 @@
 # Usage:
 #   bash release-ops/merge-upstream.sh prepare [upstream-ref]  # build rebranded upstream branch
 #   bash release-ops/merge-upstream.sh preview                 # dry-run merge, count conflicts + leaks, list affected fork changes
-#   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch, then run resolve
+#   bash release-ops/merge-upstream.sh merge                   # merge the prepared branch without committing, then run resolve
 #   bash release-ops/merge-upstream.sh resolve                 # settle conflicts that have one right answer, list the rest
 #   bash release-ops/merge-upstream.sh audit                   # list upstream lines the resolved tree leaves out
 #   bash release-ops/merge-upstream.sh rename [path...]        # apply rename map to working tree (idempotent)
@@ -310,18 +310,24 @@ cmd_merge() {
   echo "merging $REBRAND_BRANCH into $(git branch --show-current)…"
   # rerere replays resolutions recorded in an earlier merge; zdiff3 also shows the common base.
   git config rerere.enabled true
-  git -c merge.conflictStyle=zdiff3 -c merge.renameLimit=20000 merge --no-ff "$REBRAND_BRANCH" || {
-    # Git also exits nonzero when it could not start the merge.
-    git rev-parse --verify --quiet MERGE_HEAD >/dev/null || exit 1
-    cmd_resolve
-    echo ""
-    echo "Resolve the files listed above, then run:"
-    echo "  bash release-ops/merge-upstream.sh rename   # re-neutralize any old names"
-    echo "  bash release-ops/merge-upstream.sh check    # gate before committing"
-    echo "See docs/operations/upstream-merge.md for the resolution rules."
-    exit 1
-  }
-  echo "Run bash release-ops/merge-upstream.sh check after installing updated dependencies."
+  # Never commits: a merge without conflicts can still use a name our side stopped importing.
+  local conflicts=0
+  git -c merge.conflictStyle=zdiff3 -c merge.renameLimit=20000 \
+    merge --no-ff --no-commit "$REBRAND_BRANCH" || conflicts=1
+  # Git also exits nonzero when it could not start the merge.
+  git rev-parse --verify --quiet MERGE_HEAD >/dev/null || exit "$conflicts"
+  [ "$conflicts" -eq 0 ] || cmd_resolve
+  echo ""
+  [ "$conflicts" -eq 0 ] || echo "Resolve the files listed above."
+  echo "Before committing the merge, run:"
+  echo "  bash release-ops/merge-upstream.sh rename   # re-neutralize any old names"
+  echo "  vp i                                        # refresh dependencies"
+  echo "  effect-tsgo tsrs --noEmit                   # in each package; finds names we no longer import"
+  echo "  vp run i18n:generate                        # in apps/web and apps/mobile, then vp fmt"
+  echo "  bash release-ops/merge-upstream.sh audit    # upstream lines the result lacks"
+  echo "  bash release-ops/merge-upstream.sh check    # map, names and client replay"
+  echo "See docs/operations/upstream-merge.md for the resolution rules."
+  return "$conflicts"
 }
 
 cmd_resolve() {

@@ -253,6 +253,15 @@ parentPort.on("message", (request) => {
     parentPort.close();
     return;
   }
+  if (request.type === "commit") {
+    // Nobody waits for this reply, so a failed COMMIT must not leave its snapshot open.
+    try {
+      db.exec("COMMIT");
+    } catch {
+      try { db.exec("ROLLBACK"); } catch {}
+    }
+    return;
+  }
   const { id, values, raw, safeIntegers, received, savepoints, batch } = request;
   let sql = request.sql;
   let operation = "open";
@@ -482,7 +491,8 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
       }
     | undefined;
   let nextRequestId = 0;
-  // Materialize nested savepoints with the next statement; empty jobs need no worker round trip.
+  // Materialize nested savepoints, and a reader's BEGIN, with the next statement; empty jobs need no
+  // worker round trip. A deferred BEGIN takes its snapshot at the first read either way.
   const pendingSavepoints: string[] = [];
   // A replacement writer would lose the pragmas callers set on it, such as foreign_keys.
   let writerStopped: string | undefined;
@@ -667,7 +677,7 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
         // Read snapshots need deferred BEGIN; readonly connections reject IMMEDIATE and EXCLUSIVE.
         const statement = readOnly && /^\s*BEGIN\b/i.test(sql) ? "BEGIN" : sql;
         const effect = Effect.suspend(() => {
-          if (!readOnly && /^SAVEPOINT effect_sql_\d+$/.test(statement)) {
+          if (readOnly ? statement === "BEGIN" : /^SAVEPOINT effect_sql_\d+$/.test(statement)) {
             pendingSavepoints.push(statement);
             return Effect.succeed([]);
           }
@@ -679,7 +689,18 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
               return Effect.succeed([]);
             }
           }
-          if (statement === "COMMIT" || statement === "ROLLBACK") pendingSavepoints.length = 0;
+          if (statement === "COMMIT" || statement === "ROLLBACK") {
+            const unsent = readOnly && pendingSavepoints.length > 0;
+            pendingSavepoints.length = 0;
+            if (unsent) return Effect.succeed([]);
+            // An idle worker runs messages in order, so the reader's next user still follows this
+            // COMMIT. A busy one keeps its slot until it answers, leaving idle readers to others.
+            if (readOnly && statement === "COMMIT" && pending.size === 0) {
+              // oxlint-disable-next-line unicorn/require-post-message-target-origin -- Node workers do not accept a target origin.
+              if (stoppedMessage === undefined) worker.postMessage({ type: "commit" });
+              return Effect.succeed([]);
+            }
+          }
           return quietRollback(
             statement,
             request({

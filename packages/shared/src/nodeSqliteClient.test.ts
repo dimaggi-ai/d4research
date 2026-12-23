@@ -483,6 +483,33 @@ it.effect("lets the writer commit while a read-only transaction is open", () =>
   ),
 );
 
+it.effect("opens and closes a read-only transaction without waiting on the reader", () =>
+  withReaderClient((sql) =>
+    Effect.gen(function* () {
+      yield* countEntries(sql).pipe(SqliteClient.readOnly);
+      using messages = vi.spyOn(startedWorkers.at(-1)!, "postMessage");
+      yield* sql.withTransaction(Effect.void).pipe(SqliteClient.readOnly);
+      assert.equal(messages.mock.calls.length, 0);
+
+      const twice = Effect.all([countEntries(sql), countEntries(sql)]);
+      assert.deepEqual(yield* sql.withTransaction(twice).pipe(SqliteClient.readOnly), [1, 1]);
+      assert.deepEqual(
+        messages.mock.calls.map(([message]) => message.savepoints ?? message.type),
+        [["BEGIN"], [], "commit"],
+      );
+
+      // The snapshot must end after a commit, a failed read and a caller's own failure alike.
+      yield* sql`INSERT INTO entries VALUES ('second')`;
+      const missing = Effect.andThen(countEntries(sql), sql`SELECT missing FROM entries`);
+      const stopped = Effect.andThen(countEntries(sql), Effect.fail("stop"));
+      yield* sql.withTransaction(missing).pipe(SqliteClient.readOnly, Effect.flip);
+      yield* sql.withTransaction(stopped).pipe(SqliteClient.readOnly, Effect.flip);
+      yield* sql`INSERT INTO entries VALUES ('third')`;
+      assert.equal(yield* sql.withTransaction(countEntries(sql)).pipe(SqliteClient.readOnly), 3);
+    }),
+  ),
+);
+
 it.effect("serves another read while a read-only transaction is open", () =>
   withReaderClient((sql) =>
     Effect.gen(function* () {

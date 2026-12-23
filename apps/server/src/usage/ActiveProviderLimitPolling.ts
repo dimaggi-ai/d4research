@@ -7,6 +7,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
 import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { UsageLimitHistory } from "./UsageLimitHistory.ts";
 import { providerHistoryPoints } from "./UsageLimitHistoryCollector.ts";
 
@@ -21,6 +22,10 @@ export class ActiveProviderLimitSchedule {
     else this.threads.delete(threadId);
     const after = new Set(this.threads.values());
     return [...new Set([...before, ...after])].filter((id) => before.has(id) !== after.has(id));
+  }
+
+  follows(threadId: string, instanceId: ProviderInstanceId): boolean {
+    return this.threads.get(threadId) === instanceId;
   }
 
   requested(instanceId: ProviderInstanceId, now: number): void {
@@ -84,6 +89,13 @@ export const layer = Layer.effectDiscard(
       ),
       Stream.runForEach((event) =>
         Effect.gen(function* () {
+          // Most updates only move a run along; the thread still works on the same account.
+          if (
+            event.type === "run.updated" &&
+            ThreadManagementService.isActiveRun(event.payload) &&
+            schedule.follows(event.threadId, event.payload.providerInstanceId)
+          )
+            return;
           const thread = yield* service.getThreadShell(event.threadId);
           if (!thread) return;
           const running = event.type !== "thread.deleted" && thread.activeRunId !== null;

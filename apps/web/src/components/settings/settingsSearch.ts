@@ -712,20 +712,6 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "linked-environments-beta",
-    title: msg("Linked environments"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta link another machine vps peer agents work there delegate")],
-  },
-  {
-    id: "prompt-suggestions-beta",
-    title: msg("Suggest next prompt"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta tab autocomplete predict next message claude codex ghost text")],
-  },
-  {
     id: "workflows-beta",
     title: msg("Workflows"),
     to: "/settings/labs",
@@ -926,6 +912,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "auto-settle-merged-threads",
     title: msg("Auto-settle merged threads"),
     to: "/settings/threads",
+    targetId: "auto-settle-inactive-threads",
     searchTerms: [msg("pull request merge closed automatically sidebar")],
     requiresThreadAutoSettlement: true,
     scope: "project-defaults",
@@ -961,27 +948,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("notification sound quiet completion finished approval input failure")],
   },
   {
-    id: "host-request-notifications",
-    title: msg("T3 Connect join requests"),
-    to: "/settings/general",
-    desktopOnly: true,
-    searchTerms: [msg("Notifications"), msg("Add machine")],
-  },
-  {
     id: "in-app-notifications",
     title: msg("In-app notifications"),
     to: "/settings/general",
     searchTerms: [msg("notification toast popup completion input approval failure")],
-  },
-  {
-    id: "telemetry",
-    title: msg("Telemetry"),
-    to: "/settings/general",
-    searchTerms: [
-      msg(
-        "privacy analytics usage data tracking opt out diagnostics crash reports off minimal full",
-      ),
-    ],
   },
   {
     id: "language",
@@ -1284,23 +1254,11 @@ const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
-    id: "mobile-app",
-    title: msg("Mobile app"),
-    to: "/settings/about",
-    searchTerms: [msg("phone tablet iPhone iPad iOS Android App Store Google Play QR")],
-  },
-  {
     id: "welcome-page",
     title: msg("Welcome page"),
     to: "/settings/about",
     primaryEnvironmentOnly: true,
     searchTerms: [msg("onboarding setup first run getting started agents import projects")],
-  },
-  {
-    id: "privacy-policy",
-    title: msg("Privacy policy"),
-    to: "/settings/about",
-    searchTerms: [msg("Legal"), msg("telemetry analytics usage data tracking legal opt out")],
   },
   {
     id: "diagnostics",

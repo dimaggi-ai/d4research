@@ -79,8 +79,7 @@ export function mergeCatalogs(base, ours, theirs) {
     else if (!(key in base) || !same(value, base[key])) merged[key] = value;
   }
   for (const [key, value] of Object.entries(theirs)) {
-    if (key in ours) continue;
-    if (!(key in base) || !same(value, base[key])) merged[key] = value;
+    if (!(key in ours) && !(key in base)) merged[key] = value;
   }
   return merged;
 }

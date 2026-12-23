@@ -16,11 +16,8 @@ import {
   agentOpenFailureMessage,
   agentUnavailableMessage,
   actionFullText,
-  actionTargetThread,
-  actionHeading,
   approveLabel,
   guardNotice,
-  launchTag,
   agentActivityLabel,
   agentWatchLabel,
   niaPresence,
@@ -28,6 +25,11 @@ import {
 import { NiaAvatar } from "./NiaAvatar";
 import { routineScheduleLabel } from "./niaRoutines.logic";
 import { useAtomValue } from "@effect/atom-react";
+import {
+  actionHeading,
+  actionTargetThread,
+  launchTag,
+} from "@d4research/client-runtime/d4-agent-action";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import {
   ProjectId,
@@ -603,7 +605,9 @@ function AgentActionRecord({
   const [editedText, setEditedText] = useState<string | null>(null);
   const tag = launchTag(record.type);
   const project = useProject(
-    tag === null ? null : scopeProjectRef(environmentId, ProjectId.make(record.targetId)),
+    tag === null && record.type !== "schedule"
+      ? null
+      : scopeProjectRef(environmentId, ProjectId.make(record.targetId)),
   );
   const targetThreadId = actionTargetThread(record);
   const targetThread = useThreadShell(

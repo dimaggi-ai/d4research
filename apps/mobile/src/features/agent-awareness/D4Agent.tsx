@@ -20,10 +20,14 @@ import {
   agentOpenFailureMessage,
   agentUnavailableMessage,
   actionFullText,
-  actionHeading,
   approveLabel,
-  launchTag,
+  postTime,
 } from "./d4AgentPresentation";
+import {
+  actionHeading,
+  actionTargetThread,
+  launchTag,
+} from "@d4research/client-runtime/d4-agent-action";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { useLinkTo, useNavigation } from "@react-navigation/native";
@@ -416,7 +420,7 @@ function D4AgentPanelContent({
           <Text className={EYEBROW}>{gt`Reminders`}</Text>
           {reminders.map((reminder) => (
             <View key={reminder.id} className={ROW_CARD}>
-              <Text className={LABEL}>{new Date(reminder.at).toLocaleString()}</Text>
+              <Text className={LABEL}>{postTime(reminder.at)}</Text>
               <Text selectable className={BODY}>
                 {reminder.text}
               </Text>
@@ -445,7 +449,7 @@ function D4AgentPanelContent({
           <Text className={EYEBROW}>Task updates</Text>
           {notices.slice(0, 20).map((notice) => (
             <View key={notice.id} className={ROW_CARD}>
-              <Text className={LABEL}>{new Date(notice.createdAt).toLocaleString()}</Text>
+              <Text className={LABEL}>{postTime(notice.createdAt)}</Text>
               <Text selectable className={BODY}>
                 {notice.text}
               </Text>
@@ -475,7 +479,7 @@ function D4AgentPanelContent({
           {overviews.slice(0, 10).map((item) => (
             <View key={item.id} className={ROW_CARD}>
               <Text className={LABEL}>
-                {DateTime.toDate(item.startedAt ?? item.updatedAt).toLocaleString()}
+                {postTime(DateTime.formatIso(item.startedAt ?? item.updatedAt))}
               </Text>
               <Text selectable className={BODY}>
                 {item.detail ?? item.summary}
@@ -529,7 +533,13 @@ function AgentActionRecord({
   const tag = launchTag(record.type);
   const gt = useGT();
   const project = useProject(
-    tag === null ? null : scopeProjectRef(environmentId, ProjectId.make(record.targetId)),
+    tag === null && record.type !== "schedule"
+      ? null
+      : scopeProjectRef(environmentId, ProjectId.make(record.targetId)),
+  );
+  const targetThreadId = actionTargetThread(record);
+  const targetThread = useThreadShell(
+    targetThreadId === null ? null : { environmentId, threadId: targetThreadId },
   );
   // A pending card shows the full action up front, so it can be approved in place.
   const pending = record.status === "pending";
@@ -555,9 +565,10 @@ function AgentActionRecord({
     allowed && !busy && detail.data?.id === record.id && detail.data.status === "pending";
   const sendAction = detail.data?.action.type === "send" ? detail.data.action : null;
   const switchAction = detail.data?.action.type === "switch-context" ? detail.data.action : null;
-  const heading = actionHeading(record, project?.title);
+  const heading = actionHeading(record, project?.title, targetThread?.title);
   const fullText = detail.data ? actionFullText(detail.data.action) : null;
-  const createdThreadId = record.threadId;
+  // Launch cards link the thread they created; thread actions link the thread they act on.
+  const linkedThreadId = record.threadId ?? (targetThread ? targetThreadId : null);
   const launch = detail.data?.launch;
   const finalText = editedText ?? sendAction?.text ?? "";
   const launchAction =
@@ -699,7 +710,7 @@ function AgentActionRecord({
       <Text className={cn("font-t3-bold text-foreground", pending ? "text-base" : "text-sm")}>
         {heading.title}
       </Text>
-      <Text className={LABEL}>{new Date(record.createdAt).toLocaleString()}</Text>
+      <Text className={LABEL}>{postTime(record.createdAt)}</Text>
       {record.failure ? (
         <Text selectable className={ALERT}>
           Failed · {record.failure}
@@ -839,13 +850,13 @@ function AgentActionRecord({
           Could not restore this thread.
         </Text>
       ) : null}
-      {createdThreadId ? (
+      {linkedThreadId ? (
         <Pressable
           accessibilityRole="link"
           className="self-start py-1"
           onPress={() =>
             linkTo(
-              `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(createdThreadId)}`,
+              `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(linkedThreadId)}`,
             )
           }
         >

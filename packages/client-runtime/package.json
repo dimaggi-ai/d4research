@@ -254,6 +254,7 @@
     "./composer-editor/selection": "./src/composerEditor/selection.ts",
     "./composer-editor/attachment-insertion": "./src/composerEditor/attachmentInsertion.ts",
     "./composer-editor/markdown-math": "./src/composerEditor/markdownMath.ts",
+    "./d4-agent-action": "./src/d4-agent-action.ts",
     "./d4-agent-timeline": "./src/d4-agent-timeline.ts",
     "./state/agent-monitor": "./src/state/agentMonitor.ts",
     "./niaServers": "./src/niaServers.ts",

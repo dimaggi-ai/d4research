@@ -1,3 +1,4 @@
+import { launchTag } from "@d4research/client-runtime/d4-agent-action";
 import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import type {
   D4AgentAction,
@@ -75,32 +76,6 @@ export function actionFullText(action: D4AgentAction): string | null {
   if (action.type === "pc") return action.command;
   if (action.type === "answer") return JSON.stringify(action.answers);
   return null;
-}
-
-// Context switches carry a readable server-filled preview; launches name their project; other
-// actions show their raw target.
-export function actionHeading(
-  record: Pick<D4AgentActionSummary, "type" | "targetId" | "preview">,
-  projectTitle?: string,
-): { title: string; detail: string } {
-  if (record.type === "switch-context") return { title: record.preview, detail: "" };
-  if (launchTag(record.type) !== null)
-    return { title: projectTitle ?? record.targetId, detail: record.preview };
-  if (record.type === "continue-on") return { title: "Switch model", detail: record.preview };
-  return { title: `${record.type} · ${record.targetId}`, detail: record.preview };
-}
-
-/** The tag of an action that creates a thread, or null for every other action. */
-export function launchTag(type: D4AgentActionSummary["type"]): string | null {
-  return type === "prepare-routine"
-    ? "Prepare routine"
-    : type === "start"
-      ? "New thread"
-      : type === "research"
-        ? "Research"
-        : type === "pipeline"
-          ? "Pipeline"
-          : null;
 }
 
 export function approveLabel(type: D4AgentActionSummary["type"]): string {

@@ -6,7 +6,6 @@ import {
   agentOpenFailureMessage,
   agentUnavailableMessage,
   projectBelongsToAgentContext,
-  actionHeading,
   niaFileLinkRoute,
 } from "./d4AgentPresentation";
 import { ENRICHED_INLINE_FILE_LINK_REGEX } from "../../lib/enrichedLinkPresentation";
@@ -89,20 +88,6 @@ it("shows all projects in Global and only explicit mappings in work contexts", (
   expect(projectBelongsToAgentContext(workProject, "Dimaggi", mappings)).toBe(false);
   expect(projectBelongsToAgentContext(personalProject, "Personal", mappings)).toBe(true);
 });
-it("headlines a context switch with its target instead of the raw id", () => {
-  expect(
-    actionHeading({
-      type: "switch-context",
-      targetId: "thread-1",
-      preview: "Switch to Dimaggi: Provider setup",
-    }),
-  ).toEqual({ title: "Switch to Dimaggi: Provider setup", detail: "" });
-  expect(actionHeading({ type: "send", targetId: "thread-1", preview: "Draft" })).toEqual({
-    title: "send · thread-1",
-    detail: "Draft",
-  });
-});
-
 it("labels system services, OS updates, and doctor checks", () => {
   const labels = {
     "system-units": "System services",

@@ -11,7 +11,8 @@ import {
   playNotificationSound,
 } from "../../threadNotifications";
 import { toastManager } from "../ui/toast";
-import { actionHeading, guardNotice } from "./d4AgentPresentation";
+import { actionHeading } from "@d4research/client-runtime/d4-agent-action";
+import { guardNotice } from "./d4AgentPresentation";
 import { useD4AgentState } from "./useD4AgentState";
 
 export function NiaGuardNotifications() {

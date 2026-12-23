@@ -1117,7 +1117,7 @@ export const layer = Layer.effect(
         LEFT JOIN orchestration_v2_projection_messages message ON message.message_id = pending.message_id
         LEFT JOIN orchestration_v2_projection_runs run ON run.run_id = message.run_id
         WHERE pending.status = 'running'
-      `;
+      `.pipe(NodeSqliteClient.readOnly);
       let changed = false;
       for (const row of pending) {
         const terminal =
@@ -1136,8 +1136,11 @@ export const layer = Layer.effect(
         `;
         if (settled.length > 0) changed = true;
       }
-      const cutoff = iso(DateTime.subtract(yield* localNow, { days: 7 }));
-      yield* sql`DELETE FROM scheduled_task_runs WHERE completed_at < ${cutoff}`;
+      // completedRuns skips expired rows itself, so they only need clearing as new ones settle.
+      if (changed || recoverMissing) {
+        const cutoff = iso(DateTime.subtract(yield* localNow, { days: 7 }));
+        yield* sql`DELETE FROM scheduled_task_runs WHERE completed_at < ${cutoff}`;
+      }
       if (changed) yield* notifyChanged;
     });
 
@@ -2186,6 +2189,11 @@ export const layer = Layer.effect(
     yield* reconcileRuns(true);
     if (Option.isSome(eventSink) && afterSequence !== undefined) {
       yield* eventSink.value.stream({ afterSequence, eventType: "run.updated" }).pipe(
+        Stream.filter(
+          ({ event }) =>
+            event.type === "run.updated" &&
+            ThreadManagementService.isTerminalRunStatus(event.payload.status),
+        ),
         Stream.runForEach(() =>
           reconcileRuns(false).pipe(
             Effect.catch((cause) =>

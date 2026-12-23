@@ -6,6 +6,7 @@ import {
   type ProjectMemorySaveInput,
   type ThreadId,
 } from "@d4research/contracts";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
@@ -53,7 +54,9 @@ export const projectForThread = Effect.fn("ProjectMemory.projectForThread")(func
 const requireProject = Effect.fn("ProjectMemory.requireProject")(function* (projectId: ProjectId) {
   const sql = yield* SqlClient.SqlClient;
   const rows =
-    yield* sql`SELECT project_id FROM projection_projects WHERE project_id = ${projectId} AND deleted_at IS NULL`;
+    yield* sql`SELECT project_id FROM projection_projects WHERE project_id = ${projectId} AND deleted_at IS NULL`.pipe(
+      NodeSqliteClient.readOnly,
+    );
   if (!rows.length) return yield* new ProjectMemoryError({ message: "Project not found." });
 });
 
@@ -62,7 +65,9 @@ export const list = Effect.fn("ProjectMemory.list")(function* (projectId: Projec
   const sql = yield* SqlClient.SqlClient;
   return yield* sql<
     Omit<ProjectMemory, "content">
-  >`SELECT name, description, updated_at AS "updatedAt" FROM project_memories WHERE project_id = ${projectId} ORDER BY name`;
+  >`SELECT name, description, updated_at AS "updatedAt" FROM project_memories WHERE project_id = ${projectId} ORDER BY name`.pipe(
+    NodeSqliteClient.readOnly,
+  );
 }, Effect.mapError(fail));
 
 export const read = Effect.fn("ProjectMemory.read")(function* (projectId: ProjectId, name: string) {

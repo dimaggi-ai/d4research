@@ -267,6 +267,9 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
       await drawer.waitFor();
       // Terminal setup can move focus and dismiss a freshly reopened menu.
       await drawer.getByRole("textbox", { name: "Terminal input", exact: true }).waitFor();
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute("aria-label") === "Terminal input",
+      );
       await terminal.waitFor({ state: "detached" });
       await chat.getByRole("button", { name: "More", exact: true }).click();
       await terminal.click();

@@ -8,7 +8,11 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { chromium } from "playwright-core";
 
-export async function runProductionBrowserSuite(specs) {
+export async function runProductionBrowserSuite(allSpecs) {
+  const only = process.argv.slice(2);
+  const unknown = only.filter((name) => !allSpecs.some((spec) => spec.name === name));
+  if (unknown.length > 0) throw new Error(`Unknown browser case: ${unknown.join(", ")}`);
+  const specs = only.length === 0 ? allSpecs : allSpecs.filter(({ name }) => only.includes(name));
   const root = NodeURL.fileURLToPath(new URL("../../../", import.meta.url));
   const baseDir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d4-browser-test."));
   const artifactDir = process.env.T3_UI_ARTIFACT_DIR ?? NodePath.join(baseDir, "artifacts");

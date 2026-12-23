@@ -26,6 +26,9 @@ the normal web unit-test command does not run them.
 the corresponding tests to reject them. CI runs these checks too, so removing an
 important assertion cannot silently turn a regression test into a passing smoke test.
 
+To repeat single cases, pass their names:
+`node apps/web/e2e/ui-regressions.e2e.mjs mobile-queue-while-running`.
+
 Each case has a 90-second deadline. Failures produce a nonzero exit status.
 Screenshots, traces, console logs, server logs, and `results.json` go to the printed
 artifact directory, or to `T3_UI_ARTIFACT_DIR` when set. CI uploads these artifacts

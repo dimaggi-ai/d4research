@@ -3078,7 +3078,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setComposerTrigger(detectComposerTrigger(nextPrompt, nextPrompt.length));
     scheduleComposerFocus();
   };
-  useStableCallback(setPromptFromTraits);
   const editPromptFromTraitsStable = useStableCallback((edit: (prompt: string) => string) =>
     setPromptFromTraits(edit(promptRef.current)),
   );

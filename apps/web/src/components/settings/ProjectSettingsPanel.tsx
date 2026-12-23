@@ -331,9 +331,6 @@ function ProjectDetail({
       )
       .catch(reportLinkFailure);
   };
-  useOrchestrationCommand(projectEnvironment.update, {
-    reportFailure: false,
-  });
   const deleteProject = useOrchestrationCommand(projectEnvironment.delete, {
     reportFailure: false,
   });

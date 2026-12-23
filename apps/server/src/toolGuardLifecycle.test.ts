@@ -781,8 +781,8 @@ describe("managed OpenCode plugin", () => {
     mode: string | undefined,
     reply: string,
     binary: "stub" | "" = "stub",
-    /** The directory of a tg becomes a relative PATH entry. */
-    relativePath = false,
+    /** The directory of a tg becomes a relative PATH entry, or the first one. */
+    path?: "relative" | "first",
   ) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-oc-plugin-"));
     const argvLog = NodePath.join(root, "argv.json");
@@ -815,8 +815,10 @@ describe("managed OpenCode plugin", () => {
     else process.env.T3RESEARCH_TOOL_GUARD_MODE = mode;
     process.env.T3RESEARCH_TOOL_GUARD_BIN = binary === "stub" ? link : "";
     process.env.TG_BIN = stub;
-    if (relativePath) {
+    if (path === "relative") {
       process.env.PATH = NodePath.relative(process.cwd(), NodePath.dirname(link));
+    } else if (path === "first") {
+      process.env.PATH = `${NodePath.dirname(link)}${NodePath.delimiter}${saved.path}`;
     }
     try {
       // The plugin reads its mode when OpenCode imports it.
@@ -903,9 +905,18 @@ describe("managed OpenCode plugin", () => {
   });
 
   it("never runs a tg from a relative PATH entry, which points into the project", async () => {
-    const plugin = await loadPlugin("enforcement", verdict("allow"), "", true);
+    const plugin = await loadPlugin("enforcement", verdict("allow"), "", "relative");
     await expect(plugin.run!()).rejects.toThrow(/was not found/);
     await expect(plugin.argv()).rejects.toThrow();
+  });
+
+  it("protects tg in every PATH directory when it finds Core there", async () => {
+    const plugin = await loadPlugin("enforcement", verdict("allow"), "", "first");
+    await plugin.run!();
+    const argv = await plugin.argv();
+    for (const dir of process.env.PATH!.split(NodePath.delimiter).filter(NodePath.isAbsolute)) {
+      expect(argv[argv.indexOf(NodePath.join(dir, "tg")) - 1]).toBe("-protect-path");
+    }
   });
 
   it("records without blocking in shadow mode", async () => {

@@ -2,10 +2,10 @@
 
 ## Tool Guard hook hardening, December 22
 
-- Tool Guard denies every guarded call when Core is 0.8.1 or older. These versions answer an
-  option they do not know with an allow, so the guard looked enabled and checked nothing. In
-  enforcement mode every wrapper now passes its fail-closed option first, and the bash wrapper
-  reads `tg hook -h` and names the cause. d4research needs Core 0.9.0 or a build from source.
+- In enforcement mode Tool Guard denies every guarded call when Core is 0.8.1 or older. These
+  versions answer an option they do not know with an allow, so the guard looked enabled and checked
+  nothing. Every wrapper now passes its fail-closed option first, and the bash wrapper reads
+  `tg hook -h` and names the cause. d4research needs Core 0.9.0 or a build from source.
 - The bash hooks take `timeout`, `perl` and `jq` only from system directories. `/usr/local/bin` is
   not one of them, because Homebrew on an Intel Mac makes it writable for the user. `tg` and
   `decide` are still found through the original `PATH`, their paths are protected, and a relative

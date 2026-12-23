@@ -79,28 +79,35 @@ rules:
     conditions:
       and:
         - or:
-            # Programs, files and code that read the environment.
+            # env and printenv, and files with such a name. Not an option such as --env-file.
             - field: parameters.command
               operator: regex
-              value: '(^|[^\w.-])(env|printenv)([^\w.-]|$)|\benv\.(txt|json|ya?ml|sh)\b|\.(env|netrc|npmrc|pypirc)\b|\.aws/credentials\b|/environ\b|\b(python[\d.]*|node|bun|deno|ruby|perl|php)\b[\s\S]*\b(environ|getenv)\b'
+              value: '(^|[^\w-]|(^|[^-])-)(env|printenv)\b|\.(netrc|npmrc|pypirc)\b|\.aws/credentials\b|/proc/\S+/environ\b'
+            # A bare set prints every variable.
+            - field: parameters.command
+              operator: regex
+              value: '\bset([''"\x60]|\s*(\d*[|;&)>]|#|\\|\n|$))'
+            # So does a bare export, declare or typeset, also with -p or -x.
+            - field: parameters.command
+              operator: regex
+              value: '(^|[;&{\n]|\|\s|\b(then|do|else)\s)\s*(export|declare|typeset)(\s+-\w+)*\s*(\d*[|;&>\n]|$)'
+            - field: parameters.command
+              operator: regex
+              value: '([$<]\(\s*|(^|[;&\n])\s*\(\s*|sh\s+(-\w+\s+)*-\w*c\s+[''"]?)(export|declare|typeset)(\s+-\w+)*\s*([''")|;&>\n]|$)'
             # Names that mark a value as a secret.
             - field: parameters.command
               operator: regex
-              value: '\$\{?[A-Za-z0-9_]*(KEY|PASSWD|BEARER|PAT(_|\b)|AUTH(ORIZATION)?(_HEADER)?\b)|TOKEN|SECRET|PASSWORD|CREDENTIAL'
-            # A bare set, export, declare or typeset prints every variable. So does the -p option.
-            # Only where a command starts, also inside $( ), backquotes, bash -c and eval.
+              value: '\$\{?\w*(KEY|PASSWD|BEARER|_PAT(_|\b)|AUTH(ORIZATION)?(_HEADER)?\b)|TOKEN|SECRET|PASSWORD|CREDENTIAL'
+            # Python code on the command line that reads the environment.
             - field: parameters.command
               operator: regex
-              value: '(^|[;&{)\n\x60]|\|\||\|\s|[$<>]\(|!\s|(\b\w+=|[<>])\S+\s|\b(if|elif|while|until|then|do|else|sudo|command|builtin|time|coproc)\s|\b(eval|trap|(su|(ba|da|z|k|a)?sh|SHELL\}?"?)\s([^|;&\n]*\s)?-\w*c)\s+[''"]?)[\s(\\]*(set(\s|\\\n)*(\d*[|;&>#\n)''"\x60]|$)|(export|declare|typeset)(\s+-\w+)*(\s|\\\n)*(\d*[|;&>#\n''"]|$))'
-            - field: parameters.command
-              operator: regex
-              value: '\b(export|declare|typeset)\s+-\w*p\w*\b|(^|[$<>;&|\n])\s*\(\s*(export|declare|typeset)(\s+-\w+)*\s*\)|(^|[;&|{]\s*|[(\x60]|\b(do|then|else)\s+)[''"]set[''"]\s*\d*[|;&>)\x60]'
+              value: '\bpython[\d.]*\s+(-\S+\s+)*-\w*c\b[\s\S]*\b(environ|getenv)\b'
             # An SSH private key, or the whole .ssh folder, as input. Not a key that -i or -o only names.
             - field: parameters.command
               operator: regex
-              value: '([@<(]\s*|(-T|--(upload|post|body)-file)[\s=]\s*|\b(cat|base64|xxd|tar|zip|gzip)[ \t]+([^\s|;&<>)]+[ \t]+)*|\b(scp|rsync|sftp)[ \t]+((-\S*[^\sio]|-\S*[io][ \t]+\S+|[^-\s:|;&<>)][^\s:|;&<>)]*)[ \t]+)*)([''\"]?[^-\s:''\"][^\s:]*)?\.ssh(/(id_[\w-]*)?)?([^.\w/-]|$)'
+              value: '([@<(]\s*|(-T|--(upload|post|body)-file)[\s=]\s*|\b(cat|base64|xxd|tar|zip|gzip)[ \t]+([^\s|;&<>)]+[ \t]+)*|\b(scp|rsync|sftp)[ \t]+((--\S+|-\S*=\S*|-\S*[^\sio]|-\w*[io][ \t]+\S+|[^-\s:|;&<>)][^\s:|;&<>)]*)[ \t]+)*)([''"]?[^-\s:''"][^\s:]*)?\.ssh(/(id_[\w-]*)?)?([^.\w/-]|$)'
         - or:
-            # Programs that send data.
+            # Programs that send data. Not the folder .ssh.
             - field: parameters.command
               operator: regex
               value: '\b(curl|wget|nc|ncat|netcat|socat|scp|rsync|sftp)\b|(^|[^.\w])ssh\b|\bopenssl\s+s_client\b|/dev/(tcp|udp)/'

@@ -82,7 +82,10 @@ function protectedPaths(cwd) {
         } catch {}
       }
       for (const dir of (process.env.PATH || "").split(NodePath.delimiter)) {
-        if (NodePath.isAbsolute(dir)) extra.push(NodePath.join(dir, "decide"));
+        if (!NodePath.isAbsolute(dir)) continue;
+        extra.push(NodePath.join(dir, "decide"));
+        // A tg placed earlier on PATH would run on the next start.
+        if (!NodePath.isAbsolute(TG_RAW)) extra.push(NodePath.join(dir, TG_RAW));
       }
       return extra;
     })(),

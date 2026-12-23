@@ -199,8 +199,9 @@ whole `.ssh` folder used as input) and a program that sends data (`curl`, `wget`
 line (`python3 -c`, `node -e`). Code in a file or a here-document does not, because agents write
 and search source files that way. The rule compares text and does not follow the data: it misses a
 secret copied to another file by an earlier command, and it denies a harmless command that names
-both. The rules escalate (require human review) recursive/forced deletes, git history rewrites
-and pushes, GitHub publishing actions, npm publishes, and privileged Docker use.
+both, also when the word `set` only ends a quoted search text (`grep "set" file; curl ...`). The
+rules escalate (require human review) recursive/forced deletes, git history rewrites and pushes,
+GitHub publishing actions, npm publishes, and privileged Docker use.
 
 ## Managed lifecycle
 

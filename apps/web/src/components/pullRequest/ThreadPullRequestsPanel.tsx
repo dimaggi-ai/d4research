@@ -35,7 +35,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { LegendList } from "@legendapp/list/react";
-import { msg, T, useGT, useMessages, Var, select, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from "gt-react";
 import { memo, useCallback, useMemo, useState } from "react";
 
 import {

@@ -1,3 +1,4 @@
+import { Button } from "../../components/ui/Button";
 import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
 import type { EnvironmentId, RuntimeRequestId } from "@d4research/contracts/baseSchemas";
 import type {
@@ -20,7 +21,6 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@d4research/client-runtime/work-log/thread-feed";
 import { useEnvironmentScope } from "../../state/session";
-import { RequestActionButton } from "./RequestActionButton";
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;
@@ -132,7 +132,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
         {options
           .filter((option) => option.scope !== "project" || canRememberApproval)
           .map((option) => (
-            <RequestActionButton
+            <Button
               key={option.decision}
               label={option.scope === "project" ? m(PROJECT_APPROVAL_LABEL) : option.label}
               tone={
@@ -144,6 +144,7 @@ export function PendingApprovalCard(props: PendingApprovalCardProps) {
               }
               disabled={disabled || !props.canOperateThread}
               onPress={() => void props.onRespond(props.approval.requestId, option.decision)}
+              fullWidth
             />
           ))}
       </View>

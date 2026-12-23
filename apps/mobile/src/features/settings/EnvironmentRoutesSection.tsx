@@ -27,8 +27,8 @@ import {
 import * as Option from "effect/Option";
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import Reanimated from "react-native-reanimated";
-import { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Reanimated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+
 import { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { StatusPill } from "../../components/StatusPill";
@@ -39,10 +39,10 @@ import { environmentPresentations } from "../../state/presentation";
 import { environmentSession } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { connectionTone } from "../connection/connectionTone";
+import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SessionPermissions } from "./access/SessionPermissions";
 import { SettingsDragHandle } from "./components/SettingsDragHandle";
 import { SettingsSection } from "./components/SettingsSection";
-import { SettingsActionRow } from "./components/SettingsActionRow";
 
 const ICON_SIZE = Platform.OS === "android" ? 24 : 22;
 const REMOVE_SIZE = 20;
@@ -88,9 +88,7 @@ export function EnvironmentRoutesSection({
     null,
   );
   const [heights, setHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
-  // Each drop remounts the rows so the new order and the cleared drag offsets
-  // land in one frame. Kept rows would show their old offsets in their new
-  // slots until the animated style catches up, and the card flashes empty.
+  // Remount dropped rows so data order and cleared drag offsets change together without flashing.
   const [drops, setDrops] = useState(0);
   if (entry === undefined) return null;
 
@@ -164,15 +162,11 @@ export function EnvironmentRoutesSection({
       title={gt`Routes`}
       trailing={
         routes.length > 1 ? (
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            label={editing ? gt`Done` : gt`Edit`}
+            tone="text"
             onPress={() => setEditing((value) => !value)}
-            className="px-2 py-1 active:opacity-70"
-          >
-            <Text className="text-sm font-t3-medium text-foreground android:text-primary-text">
-              {editing ? gt`Done` : gt`Edit`}
-            </Text>
-          </Pressable>
+          />
         ) : undefined
       }
     >

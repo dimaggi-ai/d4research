@@ -27,7 +27,6 @@ import { appAtomRegistry } from "./atom-registry";
 import { environmentPresentations } from "./presentation";
 import { serverEnvironment } from "./server";
 import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
-import * as Option from "effect/Option";
 
 export interface EnvironmentUsageStatus {
   readonly environmentId: EnvironmentId;
@@ -56,7 +55,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
       const access = resolveUsageAccess(
         {
           connectionPhase: presentation.connection.phase,
-          session: Option.getOrNull(AsyncResult.value(sessionResult)),
+          session: AsyncResult.getOrElse(sessionResult, () => null),
           hasSessionError: sessionResult._tag === "Failure",
         },
         // English: the screen resolves it, and this atom outlives a language switch.
@@ -82,7 +81,7 @@ const usageByWindowAtom = Atom.family((windowKey: string) =>
           ),
         }),
       );
-      const summary = Option.getOrNull(AsyncResult.value(result));
+      const summary = AsyncResult.getOrElse(result, () => null);
       statuses.push({
         environmentId,
         label: presentation.entry.target.label,

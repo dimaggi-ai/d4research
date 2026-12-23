@@ -12,9 +12,10 @@ import { useNavigation } from "@react-navigation/native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppBar, listSearchMode } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { Button } from "../../components/ui/Button";
 import { T, useGT } from "gt-react-native";
 import { useMemo, useRef, type ComponentProps, useCallback } from "react";
-import { Platform, useWindowDimensions, View, Pressable } from "react-native";
+import { Platform, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
@@ -278,9 +279,9 @@ function ArchiveError(props: { readonly message: string; readonly onRetry: () =>
         <T>Could not load every archive</T>
       </Text>
       <Text className="mt-1 text-sm text-foreground-muted">{props.message}</Text>
-      <Pressable className="mt-3 self-start active:opacity-60" onPress={props.onRetry}>
-        <Text className="text-sm font-t3-bold text-danger-foreground">{gt`Try again`}</Text>
-      </Pressable>
+      <View className="mt-3">
+        <Button label={gt`Try again`} tone="secondary" onPress={props.onRetry} />
+      </View>
     </View>
   );
 }

@@ -1,7 +1,7 @@
 # T3 Code Mobile
 
 > [!NOTE]
-> To install the released app from the App Store or Google Play, see [Mobile app](../../docs/user/install.md#mobile-app). This guide covers building it from source.
+> This guide covers building the app from source. d4research has no App Store or Google Play listing.
 
 ## Quickstart
 
@@ -91,14 +91,6 @@ Build and run the local iOS preview app:
 ```bash
 vp run ios:preview
 ```
-
-Force the review diff highlighter engine:
-
-```bash
-EXPO_PUBLIC_REVIEW_HIGHLIGHTER_ENGINE=javascript vp run ios:dev
-```
-
-`javascript` is the default and recommended setting for the review diff screen. Set `EXPO_PUBLIC_REVIEW_HIGHLIGHTER_ENGINE=native` only when you explicitly want to test the native Shiki engine.
 
 Inspect the resolved Expo config for a variant:
 

@@ -21,13 +21,13 @@ import {
   useRef,
   useState,
   type Ref,
-  useEffect,
 } from "react";
 import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
 import * as Clipboard from "expo-clipboard";
+
 import { AppText } from "../../components/ui/AppText";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Sheet } from "../../components/ui/Sheet";
@@ -37,6 +37,7 @@ import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { usePreviewStreamAccess } from "../../state/preview";
 import { previewPromptText } from "./previewPromptText";
+
 import {
   previewStreamDocument,
   previewStreamMessage,
@@ -57,13 +58,15 @@ export interface PreviewPictureInPictureState {
 type NativeStreamBridge = {
   readonly ref?: Ref<PreviewStreamRef>;
   readonly onUnauthorized: () => void;
+  /** Asks for fresh access after a refusal, once `delayMs` has passed. */
+  readonly onRefused: (delayMs: number) => void;
   readonly onGone?: () => void;
   readonly onViewport?: (viewport: { readonly width: number; readonly height: number }) => void;
   /** The direction a drag scrolls the page, every few dozen pixels of it. */
   readonly onScrollDirection?: (direction: "up" | "down") => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
   readonly onPictureInPicture?: (state: PreviewPictureInPictureState, detail?: string) => void;
-  /** True while frames show, so commands reach the page. Pass a stable function. */
+  /** True while frames show, so commands reach the page. */
   readonly onStreamingChange?: (streaming: boolean) => void;
   readonly compact?: boolean;
   readonly pdfUri?: string | null;
@@ -82,7 +85,6 @@ async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean)
       endHandoff();
     }
     for (const asset of result.canceled ? [] : result.assets) {
-      // React Native's FormData uploads a file part from its URI.
       stagedUris.push(asset.uri);
       body.append("file", {
         uri: asset.uri,
@@ -135,10 +137,17 @@ export function PreviewStreamWebView(
       readonly paused?: boolean;
     },
 ) {
-  const { access, error, refresh } = usePreviewStreamAccess(props.environmentId);
+  const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
   const gt = useGT();
   if (access && !props.paused) {
-    return <AuthorizedPreviewStream {...props} access={access} onUnauthorized={refresh} />;
+    return (
+      <AuthorizedPreviewStream
+        {...props}
+        access={access}
+        onUnauthorized={refresh}
+        onRefused={retryAfter}
+      />
+    );
   }
   return (
     <View
@@ -184,14 +193,6 @@ function AuthorizedPreviewStream({
   }
   const processRetried = useRef(false);
   const unauthorized = useRef(0);
-  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the retry timer and cancels pending stream recovery on unmount.
-  useEffect(
-    () => () => {
-      if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
-    },
-    [],
-  );
   const configuration = JSON.stringify({
     access: props.access,
     threadId: props.threadId,
@@ -214,14 +215,7 @@ function AuthorizedPreviewStream({
       onUnauthorized={() => {
         const refusals = ++unauthorized.current;
         if (refusals >= MAX_REFUSALS) return false;
-        if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
-        refreshTimer.current = setTimeout(
-          () => {
-            refreshTimer.current = null;
-            props.onUnauthorized();
-          },
-          refusals === 1 ? 0 : 1_000 * 2 ** (refusals - 1),
-        );
+        props.onRefused(refusals === 1 ? 0 : 1_000 * 2 ** (refusals - 1));
         return true;
       }}
       onRetry={() => {
@@ -260,7 +254,7 @@ function PreviewStreamDocumentView({
   onRetry,
   onStreaming,
   onRecoverProcess,
-}: Omit<NativeStreamBridge, "onUnauthorized"> & {
+}: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
   readonly configuration: string;
   readonly interactive: boolean;
   readonly background: string;
@@ -274,11 +268,11 @@ function PreviewStreamDocumentView({
   const messages = useMessages();
   const active = useRef(false);
   const failed = useRef(false);
+  const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<"connecting" | "streaming" | "error">("connecting");
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [hostSetup, setHostSetup] = useState<PreviewStreamHostSetup | null>(null);
-  const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [control, setControl] = useState<PreviewStreamControl | null>(null);
   const dialogRef = useRef<PreviewStreamControl["dialog"]>(null);
   const [promptText, setPromptText] = useState("");
@@ -326,6 +320,7 @@ function PreviewStreamDocumentView({
   const fail = (message: string) => {
     if (!active.current || failed.current) return;
     failed.current = true;
+    clearBootstrapTimer();
     webView.current?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
     onStreamingChange?.(false);
     setControl(null);

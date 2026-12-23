@@ -105,7 +105,6 @@ export function prompt(request: TextInputDialogRequest): void {
   submitRequest({ kind: "text-input", request });
 }
 
-/** Android presenter for Dialog.alert, Dialog.confirm and Dialog.prompt; mounted once at the app root. */
 export function Host() {
   const m = useMessages();
   const presented = useSyncExternalStore(subscribe, getPresented, getPresented);
@@ -145,7 +144,7 @@ export function Host() {
         choiceList={presented.request.choiceList === true}
         dismissable={presented.request.options?.cancelable ?? false}
         onAlertAction={(action) => {
-          setPresented(null);
+          dismiss(presented.id);
           action.onPress?.();
         }}
         onCancel={handleCancel}
@@ -254,7 +253,6 @@ function DialogPresentation(props: DialogPresentationProps) {
                 singleLine
                 value={inputState}
                 selection={inputSelection}
-                onValueChange={props.onInputChange}
                 textStyle={inputTypography}
                 keyboardOptions={{ imeAction: "done" }}
                 keyboardActions={{
@@ -316,7 +314,6 @@ interface DialogPresentationProps {
   >;
   readonly inputInitialValue?: string;
   readonly inputPlaceholder?: string;
-  readonly onInputChange?: (value: string) => void;
   readonly onCancel: () => void;
   readonly onConfirm: (inputValue?: string) => void;
 }

@@ -56,7 +56,7 @@ function Host({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-function composerMainSurfaceClassName(className?: string) {
+export function composerMainSurfaceClassName(className?: string) {
   return cn(
     "group relative z-10 rounded-3xl p-px",
     "group-data-model-strip-transition/composer-surface:bg-(--chat-composer-glass-surface)/(--glass-opacity) group-data-model-strip-transition/composer-surface:glass-backdrop",

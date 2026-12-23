@@ -27,6 +27,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
+
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
@@ -38,7 +39,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
-import { RequestActionButton } from "./RequestActionButton";
 
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 const PRIVATE_SYMBOL: AppSymbolName = { ios: "checkmark.shield", android: "lock" };
@@ -312,9 +312,10 @@ function PendingSecretRequestForm(props: {
           {error}
         </Text>
       ) : null}
-      <RequestActionButton
+      <Button
         label={gt`Save securely`}
         tone="primary"
+        fullWidth
         disabled={submitting || !canSave}
         onPress={() => save(values)}
       />
@@ -334,18 +335,12 @@ function PendingSecretRequestForm(props: {
             {secretRequestPrivacyLabel(item, m)}
           </Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: submitting }}
+        <Button
+          label={gt({ context: "verb, refuses the secret request" })`Decline`}
+          tone="text"
           disabled={submitting}
-          hitSlop={8}
-          className="px-1 py-1 active:opacity-60 disabled:opacity-50"
           onPress={() => void send({ type: "decline" })}
-        >
-          <Text className="font-sans text-xs text-foreground-muted">
-            {gt({ context: "verb, refuses the secret request" })`Decline`}
-          </Text>
-        </Pressable>
+        />
       </View>
     </View>
   );

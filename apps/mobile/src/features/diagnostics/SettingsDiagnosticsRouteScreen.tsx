@@ -1,14 +1,21 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
+import { useAtomValue } from "@effect/atom-react";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT } from "gt-react-native";
-import { useState, useEffect } from "react";
-import { View, Platform } from "react-native";
+import { useState } from "react";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import {
@@ -16,10 +23,8 @@ import {
   parseStartupCrashRecords,
   type StartupCrashRecord,
 } from "./crash-log-model";
-import { SettingsActionRow } from "../settings/components/SettingsActionRow";
 
-// expo-updates keeps its persistent log this long. Reading any further back
-// returns nothing, so this is the whole available window.
+// expo-updates retains only seven days of logs.
 const LOG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 type CrashLogState =
@@ -27,41 +32,55 @@ type CrashLogState =
   | { readonly status: "unavailable" }
   | { readonly status: "ready"; readonly records: ReadonlyArray<StartupCrashRecord> };
 
+class CrashLogReadError extends Schema.TaggedError<CrashLogReadError>()("CrashLogReadError", {
+  cause: Schema.Defect(),
+}) {
+  override get message(): string {
+    return "Could not read the expo-updates log.";
+  }
+}
+
+// Not kept alive: each visit to the screen re-reads the log.
+const crashLogAtom = Atom.make(
+  Effect.tryPromise({
+    try: () => Updates.readLogEntriesAsync(LOG_WINDOW_MS),
+    catch: (cause) => new CrashLogReadError({ cause }),
+  }).pipe(
+    Effect.map((entries): CrashLogState => ({
+      status: "ready",
+      records: parseStartupCrashRecords(entries),
+    })),
+    Effect.catch((error) =>
+      Effect.logWarning("[diagnostics] could not read the expo-updates log", error).pipe(
+        Effect.as<CrashLogState>({ status: "unavailable" }),
+      ),
+    ),
+  ),
+).pipe(Atom.withLabel("mobile:diagnostics-crash-log"));
+
+const UNAVAILABLE_CRASH_LOG_ATOM = Atom.make(
+  AsyncResult.success<CrashLogState>({ status: "unavailable" }),
+);
+
+function useCrashLogState(): CrashLogState {
+  const result = useAtomValue(Updates.isEnabled ? crashLogAtom : UNAVAILABLE_CRASH_LOG_ATOM);
+  return AsyncResult.isSuccess(result) ? result.value : { status: "loading" };
+}
+
 function appIdentity() {
   return {
     version: Constants.expoConfig?.version ?? "0.0.0",
-    build:
-      (Platform.OS === "ios"
-        ? Constants.platform?.ios?.buildNumber
-        : Constants.platform?.android?.versionCode?.toString()) ?? "dev",
+    // The build number is assigned at build time, so expo-constants never sees it;
+    // only the installed binary knows its own.
+    build: Application.nativeBuildVersion ?? "dev",
   };
 }
 
 export function SettingsDiagnosticsRouteScreen() {
   const insets = useSafeAreaInsets();
+  const state = useCrashLogState();
   const gt = useGT();
-  const [state, setState] = useState<CrashLogState>(() =>
-    Updates.isEnabled ? { status: "loading" } : { status: "unavailable" },
-  );
   const [copied, setCopied] = useState(false);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read the native Expo update log for this mounted diagnostics screen and ignore late results.
-  useEffect(() => {
-    if (!Updates.isEnabled) return;
-    let cancelled = false;
-    Updates.readLogEntriesAsync(LOG_WINDOW_MS)
-      .then((entries) => {
-        if (cancelled) return;
-        setState({ status: "ready", records: parseStartupCrashRecords(entries) });
-      })
-      .catch((error: unknown) => {
-        console.warn("[diagnostics] could not read the expo-updates log", error);
-        if (!cancelled) setState({ status: "unavailable" });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const records = state.status === "ready" ? state.records : [];
   const copyReport = async () => {

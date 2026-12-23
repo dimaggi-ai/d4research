@@ -217,7 +217,7 @@ import { prepareQueuedMessageAttachments } from "./threadOutboxDelivery";
 const environmentId = EnvironmentId.make("environment-1");
 const draftKey = "environment-1:thread-1";
 const draftsUri = "file:///documents/composer-drafts/drafts.json";
-const config = { environment: { capabilities: { attachmentUploads: true } } };
+const config = { environment: { capabilities: {} } };
 const image: DraftComposerAttachment = {
   id: "image-1",
   type: "image",

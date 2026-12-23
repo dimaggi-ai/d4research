@@ -1,16 +1,10 @@
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
+import { settlePromise } from "@d4research/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import {
-  type ComponentType,
-  useLayoutEffect,
-  useRef,
-  useState,
-  memo,
-  useCallback,
-  useMemo,
-} from "react";
+import type { ComponentType } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -32,6 +26,7 @@ import {
 } from "../diffs/nativeReviewDiffSurface";
 import { createNativeReviewDiffTheme } from "../review/nativeReviewDiffAdapter";
 import { renderVisibleWhitespace } from "../review/reviewDiffRendering";
+import type { HighlightedToken } from "../../lib/highlights";
 import { cn } from "../../lib/cn";
 import type { ResolvedMobileCodeSurface } from "../../lib/appearancePreferences";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
@@ -43,14 +38,13 @@ import {
   nativeSourceRowId,
 } from "./nativeSourceFileAdapter";
 import { SourceText } from "@d4research/mobile-source-text";
+
 import {
   boundedSelectableSourceTokens,
   prepareSourceFileDocument,
   selectableSourceHtml,
 } from "./source-file-document";
 import { sourceHighlightAtom } from "./sourceHighlightingState";
-import { keyTextOccurrences } from "../review/textOccurrenceKeys";
-import type { ReviewHighlightedToken } from "../review/shikiReviewHighlighter";
 
 interface SourceFileSurfaceProps {
   readonly contents: string;
@@ -69,11 +63,11 @@ interface SourceFileSurfaceProps {
 
 type SourceHighlightStatus = "highlighting" | "ready" | "error";
 
-const HighlightedSourceLine = memo(function HighlightedSourceLine(props: {
+const HighlightedSourceLine = function HighlightedSourceLine(props: {
   readonly codeSurface: ResolvedMobileCodeSurface;
   readonly index: number;
   readonly line: string;
-  readonly tokens: ReadonlyArray<ReviewHighlightedToken> | null;
+  readonly tokens: ReadonlyArray<HighlightedToken> | null;
   readonly highlighted: boolean;
   readonly wordBreak: boolean;
   readonly onPress?: () => void;
@@ -165,20 +159,21 @@ const HighlightedSourceLine = memo(function HighlightedSourceLine(props: {
   ) : (
     row
   );
-});
+};
 
 function useSourceFileModel(props: SourceFileSurfaceProps) {
   const { themeAppearance: theme } = useAppearancePreferences();
-  const document = useMemo(() => prepareSourceFileDocument(props.contents), [props.contents]);
+  const document = prepareSourceFileDocument(props.contents);
   const { contents: normalizedContents, lines, rowsJson } = document;
   const targetIndex =
     props.initialLine !== null && props.initialLine !== undefined && props.initialLine > 0
       ? Math.min(Math.floor(props.initialLine) - 1, Math.max(0, lines.length - 1))
       : null;
-  const highlightAtom = useMemo(
-    () => sourceHighlightAtom({ path: props.path, contents: normalizedContents, theme }),
-    [normalizedContents, props.path, theme],
-  );
+  const highlightAtom = sourceHighlightAtom({
+    path: props.path,
+    contents: normalizedContents,
+    theme,
+  });
   const highlightResult = useAtomValue(highlightAtom);
   const tokens = AsyncResult.isSuccess(highlightResult) ? highlightResult.value : null;
   const status: SourceHighlightStatus = AsyncResult.isFailure(highlightResult)
@@ -209,15 +204,15 @@ function SourceHighlightStatusView(props: { readonly status: SourceHighlightStat
 
 function useSourceFileRefresh(onRefresh: SourceFileSurfaceProps["onRefresh"]) {
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
-  const handlePullToRefresh = useCallback(async () => {
+  const handlePullToRefresh = async () => {
     if (!onRefresh) {
       return;
     }
     setIsPullRefreshing(true);
-    await Promise.resolve()
-      .then(() => onRefresh?.())
-      .finally(() => setIsPullRefreshing(false));
-  }, [onRefresh]);
+    // RefreshControl only needs the spinner cleared; the caller surfaces its own errors.
+    await settlePromise(async () => onRefresh());
+    setIsPullRefreshing(false);
+  };
   return { isPullRefreshing, handlePullToRefresh };
 }
 
@@ -236,24 +231,13 @@ function NativeSourceFileSurface(
   const { width: viewportWidth } = useWindowDimensions();
   const { rowsJson, status, targetIndex, tokens } = useSourceFileModel(props);
   const { isPullRefreshing, handlePullToRefresh } = useSourceFileRefresh(onRefresh);
-  const tokensJson = useMemo(() => JSON.stringify(buildNativeSourceTokens(tokens)), [tokens]);
+  const tokensJson = JSON.stringify(buildNativeSourceTokens(tokens));
   const hasSelection = (selectedRowIds?.length ?? 0) > 0;
-  const selectedRowIdsJson = useMemo(
-    () =>
-      JSON.stringify(
-        hasSelection
-          ? selectedRowIds
-          : targetIndex === null
-            ? []
-            : [nativeSourceRowId(targetIndex)],
-      ),
-    [hasSelection, selectedRowIds, targetIndex],
+  const selectedRowIdsJson = JSON.stringify(
+    hasSelection ? selectedRowIds : targetIndex === null ? [] : [nativeSourceRowId(targetIndex)],
   );
-  const themeJson = useMemo(
-    () => JSON.stringify(createNativeReviewDiffTheme(themeAppearance, themeId, appTheme)),
-    [appTheme, themeAppearance, themeId],
-  );
-  const styleJson = useMemo(() => JSON.stringify(nativeSourceStyle), [nativeSourceStyle]);
+  const themeJson = JSON.stringify(createNativeReviewDiffTheme(themeAppearance, themeId, appTheme));
+  const styleJson = JSON.stringify(nativeSourceStyle);
   const contentWidth = codeWordBreak
     ? Math.max(240, viewportWidth - codeSurface.gutterWidth - 24)
     : NATIVE_SOURCE_CONTENT_WIDTH;
@@ -301,10 +285,7 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
   const foreground = appTheme["--color-foreground"];
   const { codeSurface, codeWordBreak, monoFontFamily } = useAppearanceCodeSurface();
   const { normalizedContents, lines, status, targetIndex, tokens } = useSourceFileModel(props);
-  const selectableTokens = useMemo(
-    () => (props.selectable ? boundedSelectableSourceTokens(tokens) : null),
-    [props.selectable, tokens],
-  );
+  const selectableTokens = props.selectable ? boundedSelectableSourceTokens(tokens) : null;
   const listRef = useRef<LegendListRef>(null);
   const { isPullRefreshing, handlePullToRefresh } = useSourceFileRefresh(props.onRefresh);
   const refreshControl = props.onRefresh ? (
@@ -364,36 +345,41 @@ function JavaScriptSourceFileSurface(props: SourceFileSurfaceProps) {
       }}
     >
       {selectableTokens
-        ? keyTextOccurrences(lines, (line) => line).map(({ value: line, key }, index) => {
-            const lineTokens = selectableTokens[index] ?? null;
-            const body =
-              lineTokens && lineTokens.length > 0
-                ? keyTextOccurrences(lineTokens, (token) => token.content).map(
-                    ({ value: token, key: tokenKey }) => (
-                      <SourceText
-                        key={tokenKey}
-                        style={{
-                          color: token.color ?? foreground,
-                          fontWeight:
-                            token.fontStyle !== null && (token.fontStyle & 2) === 2 ? "700" : "400",
-                          fontStyle:
-                            token.fontStyle !== null && (token.fontStyle & 1) === 1
-                              ? "italic"
-                              : "normal",
-                        }}
-                      >
-                        {token.content}
-                      </SourceText>
-                    ),
-                  )
-                : line;
-            return (
-              <SourceText key={key}>
-                {body}
-                {index < lines.length - 1 ? "\n" : ""}
-              </SourceText>
-            );
-          })
+        ? lines.map(
+            (
+              line,
+              index,
+            ) => /* oxlint-disable react/no-array-index-key -- Source lines and highlight tokens are stateless positions within the loaded file. */ {
+                const lineTokens = selectableTokens[index] ?? null;
+                const body =
+                  lineTokens && lineTokens.length > 0
+                    ? lineTokens.map((token, tokenIndex) => (
+                        <SourceText
+                          key={`${index}:${tokenIndex}`}
+                          style={{
+                            color: token.color ?? foreground,
+                            fontWeight:
+                              token.fontStyle !== null && (token.fontStyle & 2) === 2
+                                ? "700"
+                                : "400",
+                            fontStyle:
+                              token.fontStyle !== null && (token.fontStyle & 1) === 1
+                                ? "italic"
+                                : "normal",
+                          }}
+                        >
+                          {token.content}
+                        </SourceText>
+                      ))
+                    : line;
+                return (
+                  <SourceText key={index}>
+                    {body}
+                    {index < lines.length - 1 ? "\n" : ""}
+                  </SourceText>
+                );
+              } /* oxlint-enable react/no-array-index-key */,
+          )
         : normalizedContents}
     </SourceText>
   ) : null;

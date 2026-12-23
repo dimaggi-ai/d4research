@@ -1,4 +1,3 @@
-import { keyTextOccurrences } from "./textOccurrenceKeys";
 import { useMessages, useLocale } from "gt-react-native";
 import { memo, useMemo, useState } from "react";
 import { getFiletypeFromFileName } from "@pierre/diffs/utils/getFiletypeFromFileName";
@@ -6,8 +5,11 @@ import { ScrollView, StyleSheet, Text as NativeText, View, type ColorValue } fro
 import {
   isFileQuoteReviewComment,
   isFileReviewSectionId,
+  isUserAuthoredReviewComment,
   resolveReviewCommentSectionTitle,
 } from "@d4research/shared/reviewCommentFormat";
+import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
+import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
@@ -38,17 +40,14 @@ export interface ReviewCommentColors {
 export function useReviewCommentColors(): ReviewCommentColors {
   const theme = useUniwindTheme();
 
-  return useMemo(
-    () => ({
-      background: theme["--color-card"],
-      border: theme["--color-border"],
-      mutedBackground: theme["--color-subtle"],
-      text: theme["--color-foreground"],
-      mutedText: theme["--color-foreground-muted"],
-      codeBackground: theme["--color-md-code-bg"],
-    }),
-    [theme],
-  );
+  return {
+    background: theme["--color-card"],
+    border: theme["--color-border"],
+    mutedBackground: theme["--color-subtle"],
+    text: theme["--color-foreground"],
+    mutedText: theme["--color-foreground-muted"],
+    codeBackground: theme["--color-md-code-bg"],
+  };
 }
 
 export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
@@ -57,6 +56,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
 }) {
   const { codeSurface, nativeReviewDiffStyle } = useAppearanceCodeSurface();
   const messages = useMessages();
+  const markdownStyles = useMarkdownPreviewStyles();
   const { themeAppearance: appearanceScheme, themeId } = useAppearancePreferences();
   const appTheme = useUniwindTheme();
   const [NativeReviewDiffView] = useState(() => resolveNativeReviewDiffView());
@@ -129,10 +129,7 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
     () => JSON.stringify(nativeReviewDiffTheme),
     [nativeReviewDiffTheme],
   );
-  const nativeStyleJson = useMemo(
-    () => JSON.stringify({ ...nativeReviewDiffStyle, wordWrap: false }),
-    [nativeReviewDiffStyle],
-  );
+  const nativeStyleJson = JSON.stringify({ ...nativeReviewDiffStyle, wordWrap: false });
   const nativeDiffHeight = useMemo(
     () =>
       Math.min(
@@ -185,9 +182,11 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
       </View>
       {props.comment.text.length > 0 ? (
         <View className="px-3 py-3">
-          <Text selectable className="text-base leading-snug" style={{ color: props.colors.text }}>
-            {props.comment.text}
-          </Text>
+          <SelectableMarkdownText
+            markdown={props.comment.text}
+            userMessage={isUserAuthoredReviewComment(props.comment)}
+            textStyle={markdownStyles.nativeTextStyle}
+          />
         </View>
       ) : null}
       {shouldRenderNativeDiff ? (
@@ -233,15 +232,15 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
             }}
           >
             {snippetTokens
-              ? keyTextOccurrences(snippetTokens, (line) =>
-                  line.map((token) => token.content).join(""),
-                ).map(({ value: line, key }, lineIndex) => (
-                  <NativeText key={key}>
-                    {lineIndex > 0 ? "\n" : ""}
-                    {keyTextOccurrences(line, (token) => token.content).map(
-                      ({ value: token, key: tokenKey }) => (
+              ? snippetTokens.map(
+                  (line, lineIndex) => (
+                    /* oxlint-disable react/no-array-index-key -- Highlight tokens are stateless positions within this immutable snippet. */ <NativeText
+                      key={lineIndex}
+                    >
+                      {lineIndex > 0 ? "\n" : ""}
+                      {line.map((token, tokenIndex) => (
                         <NativeText
-                          key={tokenKey}
+                          key={tokenIndex}
                           style={{
                             color: token.color ?? props.colors.text,
                             fontStyle: (token.fontStyle ?? 0) & 1 ? "italic" : "normal",
@@ -250,10 +249,10 @@ export const ReviewCommentCard = memo(function ReviewCommentCard(props: {
                         >
                           {token.content}
                         </NativeText>
-                      ),
-                    )}
-                  </NativeText>
-                ))
+                      ))}
+                    </NativeText>
+                  ) /* oxlint-enable react/no-array-index-key */,
+                )
               : reviewCommentDiffText(props.comment.diff)}
           </NativeText>
         </ScrollView>

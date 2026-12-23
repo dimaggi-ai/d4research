@@ -94,6 +94,7 @@ function FileTreeStatus(props: {
   return null;
 }
 
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { type PreviewAction, subscribePreviewAction } from "../preview/previewActionBus";
 
 interface FileBrowserPanelProps {
@@ -174,10 +175,12 @@ function FileSearchField({
   const gt = useGT();
   return (
     <InputGroup variant="ghost" className="h-7 min-w-0 flex-1">
+      {/* Native search inputs clear on Escape even during IME composition. */}
       <InputGroupInput
         dir="ltr"
         ref={ref}
-        type="search"
+        type="text"
+        role="searchbox"
         name={props.name}
         size="sm"
         value={props.value}
@@ -189,7 +192,12 @@ function FileSearchField({
         onKeyDown={(event) => {
           if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
             return;
-          props.onValueChange("");
+          if (props.value || event.repeat) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (props.value) props.onValueChange("");
+            return;
+          }
           event.currentTarget.blur();
         }}
       />
@@ -252,6 +260,10 @@ export default function FileBrowserPanel({
     undefined,
     messages,
   );
+  const refreshEntries = useStableCallback(() => {
+    entriesQuery.refresh();
+    if (query.trim()) search.refresh();
+  });
   const onExpandedDirectoriesChange = useCallback((paths: readonly string[]) => {
     setExpandedDirectories((current) =>
       current.length === paths.length && current.every((path, i) => path === paths[i])
@@ -343,6 +355,7 @@ export default function FileBrowserPanel({
     searchInputRef.current?.focus();
     searchInputRef.current?.select();
   };
+  const view = useOwnerWindow();
   const onPanelAction = useEffectEvent((action: PreviewAction) => {
     if (action === "find" && active && searchInputRef.current?.getClientRects().length)
       focusSearch();
@@ -350,8 +363,8 @@ export default function FileBrowserPanel({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes the visible file panel to its find command
   useEffect(() => {
     if (!answersPanelFind) return;
-    return subscribePreviewAction(onPanelAction);
-  }, [answersPanelFind]);
+    return subscribePreviewAction(onPanelAction, view);
+  }, [answersPanelFind, view]);
   const selectedFiles = useMemo(
     () => selectedPaths.filter((path) => filePaths.has(path)),
     [filePaths, selectedPaths],
@@ -414,7 +427,7 @@ export default function FileBrowserPanel({
       setUndoableDelete((current) =>
         current === snapshot ? (failed.length > 0 ? failed : null) : current,
       );
-      entriesQuery.refresh();
+      refreshEntries();
       toastManager.add(
         failed.length > 0
           ? {
@@ -431,7 +444,7 @@ export default function FileBrowserPanel({
             },
       );
     },
-    [cwd, entriesQuery, environmentId, gt, writeFile],
+    [cwd, environmentId, gt, refreshEntries, writeFile],
   );
 
   /**
@@ -472,7 +485,7 @@ export default function FileBrowserPanel({
       setIsDeleting(false);
       setSelectedPaths([]);
       setUndoableDelete(snapshot);
-      entriesQuery.refresh();
+      refreshEntries();
       // Focus survives the rows unmounting, so the undo shortcut still has somewhere to land.
       panelRef.current?.focus({ preventScroll: true });
       if (failed.length > 0) {
@@ -502,11 +515,11 @@ export default function FileBrowserPanel({
     [
       cwd,
       deleteEntry,
-      entriesQuery,
       environmentId,
       filePaths,
       gt,
       isDeleting,
+      refreshEntries,
       restoreSnapshot,
       snapshotPaths,
     ],
@@ -606,13 +619,13 @@ export default function FileBrowserPanel({
   );
   const handleRefresh = useCallback(() => {
     setRefreshId((value) => value + 1);
-    entriesQuery.refresh();
+    refreshEntries();
     onRefreshSelectedFile?.();
-  }, [entriesQuery, onRefreshSelectedFile]);
+  }, [onRefreshSelectedFile, refreshEntries]);
   useWorkspaceMutationRefresh({
     enabled: active,
     mutationId: workspaceMutationId,
-    refresh: entriesQuery.refresh,
+    refresh: refreshEntries,
     resourceKey: `files:${environmentId}:${cwd}`,
   });
 
@@ -680,6 +693,7 @@ export default function FileBrowserPanel({
       onKeyDown={onPanelKeyDown}
       className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background outline-none"
       data-file-browser-panel={`${environmentId}:${cwd}`}
+      data-panel-find-responder={answersPanelFind ? "" : undefined}
     >
       {active ? (
         <FileTreeStatus
@@ -781,7 +795,10 @@ export default function FileBrowserPanel({
         <div className="p-4 text-xs text-muted-foreground">
           <T>Loading files…</T>
         </div>
-      ) : deferredQuery.trim() && !hostFolder && search.isPending ? (
+      ) : deferredQuery.trim() &&
+        !hostFolder &&
+        search.isPending &&
+        (search.entries.length === 0 || search.searchedQuery !== deferredQuery.trim()) ? (
         <div className="p-4 text-xs text-muted-foreground">
           <T>Searching files…</T>
         </div>

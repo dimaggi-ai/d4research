@@ -7,6 +7,7 @@ import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { Button } from "../../components/ui/Button";
 import { useAssetUrl } from "../../state/assets";
 import { assetImageSource } from "../../lib/assetImageSource";
 
@@ -21,18 +22,13 @@ export function ComposerQueuedEditBanner(props: {
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         <T>Editing queued message</T>
       </Text>
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        label={gt`Cancel`}
+        tone="text"
         accessibilityLabel={gt`Cancel editing queued message`}
         disabled={props.saving}
         onPress={props.onCancel}
-        hitSlop={8}
-        className="min-h-8 justify-center px-1 active:opacity-70 disabled:opacity-40"
-      >
-        <Text className="font-t3-medium text-xs text-primary">
-          <T>Cancel</T>
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }

@@ -2,12 +2,17 @@ import { AuthFilesystemReadScope } from "@d4research/contracts/auth";
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
+import {
+  isWorkspaceBrowserPreviewPath,
+  isWorkspaceImagePreviewPath,
+} from "@d4research/shared/filePreview";
+
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
+import { isVideoPreviewFile } from "./filePath";
 import { prepareSourceFileDocument } from "./source-file-document";
 import { sourceHighlightAtom } from "./sourceHighlightingState";
-import { isBrowserPreviewFile, isImagePreviewFile } from "./filePath";
-import type { ReviewDiffTheme } from "../review/shikiReviewHighlighter";
+import type { HighlightScheme } from "../../lib/highlights";
 
 const inFlightPreloads = new Map<string, Promise<void>>();
 const MAX_HIGHLIGHT_PRELOAD_CHARACTERS = 256 * 1024;
@@ -24,12 +29,13 @@ export function preloadWorkspaceFileContents(input: {
   readonly cwd: string;
   readonly environmentId: EnvironmentId;
   readonly relativePath: string;
-  readonly theme: ReviewDiffTheme;
+  readonly theme: HighlightScheme;
 }): void {
   if (
     !readEnvironmentScope(input.environmentId, AuthFilesystemReadScope) ||
-    isBrowserPreviewFile(input.relativePath) ||
-    isImagePreviewFile(input.relativePath)
+    isWorkspaceBrowserPreviewPath(input.relativePath) ||
+    isWorkspaceImagePreviewPath(input.relativePath) ||
+    isVideoPreviewFile(input.relativePath)
   ) {
     return;
   }

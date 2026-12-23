@@ -15,8 +15,7 @@ import { useStore } from "zustand";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { SidebarMenuButton } from "../ui/sidebar";
+import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { textDirection } from "~/textDirection";
 import {
@@ -73,7 +72,7 @@ export function SidebarThreadHeader({
     <div className="flex flex-col gap-2">
       <div className="isolate flex items-center gap-1">
         <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70 md:h-8">
-          <SearchIcon className="size-4 shrink-0 text-[var(--sidebar-icon-color)]" />
+          <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
           <SidebarSearchInput
             inputRef={searchInputRef}
             query={searchQuery}
@@ -157,10 +156,9 @@ function SidebarSearchInput({
   );
   const resultsVisible = props.resultKeys.length > 0;
   return (
-    <Input
+    <SidebarInput
       ref={inputRef}
       nativeInput
-      unstyled
       type="search"
       dir={textDirection(props.query) ?? "auto"}
       value={props.query}
@@ -176,7 +174,7 @@ function SidebarSearchInput({
       aria-activedescendant={
         resultsVisible && activeIndex >= 0 ? searchResultElementId(activeIndex) : undefined
       }
-      className="min-w-0 flex-1 [&_[data-slot=input]]:h-auto [&_[data-slot=input]]:p-0 [&_[data-slot=input]]:leading-normal [&_[data-slot=input]]:text-sm [&_[data-slot=input]]:font-medium [&_[data-slot=input]]:text-sidebar-foreground [&_[data-slot=input]]:placeholder:text-[var(--sidebar-icon-color)]"
+      className="min-w-0 flex-1"
     />
   );
 }

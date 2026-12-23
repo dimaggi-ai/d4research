@@ -28,7 +28,7 @@ export class MobileSecureStorage extends Context.Service<
   }
 >()("@d4research/mobile/persistence/mobile-secure-storage/MobileSecureStorage") {}
 
-export const make = MobileSecureStorage.of({
+const make = MobileSecureStorage.of({
   getItem: Effect.fn("MobileSecureStorage.getItem")((key) =>
     Effect.tryPromise({
       try: () => SecureStore.getItemAsync(key),

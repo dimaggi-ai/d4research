@@ -396,7 +396,7 @@ export function usePaginatedBranches(
   );
   const results = useAtomValue(pagesAtom);
   const values = results.flatMap((result) => {
-    const value = Option.getOrNull(AsyncResult.value(result));
+    const value = AsyncResult.getOrElse(result, () => null);
     return value === null ? [] : [value];
   });
   const first = values[0] ?? null;

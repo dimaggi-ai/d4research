@@ -3,9 +3,12 @@ import { render } from "../../../test/render";
 import "../../index.css";
 import { MarkdownTable } from "./MarkdownTable";
 
-it.each([320, 800])(
-  "wraps table prose, headers, and long tokens within a %ipx lane",
-  async (width) => {
+it.each([
+  { width: 320, reference: "T-1042", referenceWraps: false },
+  { width: 800, reference: "long_identifier_".repeat(16), referenceWraps: true },
+])(
+  "wraps table prose, headers, and long tokens within a $width px lane",
+  async ({ width, reference, referenceWraps }) => {
     const container = document.createElement("div");
     container.className = "chat-markdown";
     container.style.width = `${width}px`;
@@ -13,7 +16,7 @@ it.each([320, 800])(
       <MarkdownTable>
         <thead>
           <tr>
-            <th>A detailed heading that needs several lines in a narrow column</th>
+            <th>{"A detailed heading that needs several lines in a narrow column. ".repeat(3)}</th>
             <th>Reference</th>
           </tr>
         </thead>
@@ -21,7 +24,7 @@ it.each([320, 800])(
           <tr>
             <td>{"Readable prose should wrap at word boundaries. ".repeat(12)}</td>
             <td>
-              <code>{"long_identifier_".repeat(16)}</code>
+              <code>{reference}</code>
             </td>
           </tr>
         </tbody>
@@ -34,7 +37,9 @@ it.each([320, 800])(
       const range = document.createRange();
       range.selectNodeContents(cell.querySelector("code") ?? cell);
       const lines = new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top)));
-      expect(lines.size).toBeGreaterThan(1);
+      const wraps = cell.querySelector("code") === null || referenceWraps;
+      if (wraps) expect(lines.size).toBeGreaterThan(1);
+      else expect(lines.size).toBe(1);
       for (const rect of range.getClientRects()) {
         expect(rect.right).toBeLessThanOrEqual(cell.getBoundingClientRect().right + 1);
       }

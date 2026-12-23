@@ -30,7 +30,6 @@ import {
   autoConnectReport,
   devAutoConnectAttemptAtom,
   pairingLinksAllowed,
-  pairEnvironment,
 } from "./devAutoConnect";
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { leaveSettingsPage } from "../settings/settings-navigation";
@@ -73,7 +72,8 @@ type PairingFormProps = {
 function PairingForm({ routePairingUrl, routeFor, linked }: PairingFormProps) {
   const m = useMessages();
   const gt = useGT();
-  const { connectionPairingUrl, onChangeConnectionPairingUrl } = useRemoteConnections();
+  const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
+    useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [initialPairing] = useState(() => parsePairingUrl(routePairingUrl || connectionPairingUrl));
@@ -182,7 +182,7 @@ function PairingForm({ routePairingUrl, routeFor, linked }: PairingFormProps) {
     setSubmitError(null);
     setIsSubmitting(true);
     onChangeConnectionPairingUrl(pairingUrl);
-    const outcome = await pairEnvironment(pairingUrl, routeFor);
+    const outcome = await onConnectPress(pairingUrl, routeFor);
     if (!mountedRef.current) return;
     setIsSubmitting(false);
     setSubmitError(outcome.error);
@@ -193,7 +193,6 @@ function PairingForm({ routePairingUrl, routeFor, linked }: PairingFormProps) {
         : Haptics.NotificationFeedbackType.Error,
     );
     if (outcome.ok) {
-      onChangeConnectionPairingUrl("");
       // Replacing with Home would nest it inside any sheet below; return to the opener.
       if (!navigation.canGoBack()) {
         navigation.dispatch(StackActions.replace("Home"));

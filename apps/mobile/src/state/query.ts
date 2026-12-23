@@ -3,8 +3,8 @@ import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, useMessages } from "gt-react-native";
+
 import type { MessageResolver } from "../i18n/messages";
-import * as Option from "effect/Option";
 
 const EMPTY_ASYNC_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(false)).pipe(
   Atom.withLabel("mobile-environment-query:empty"),
@@ -12,12 +12,9 @@ const EMPTY_ASYNC_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(fals
 
 export interface EnvironmentQueryView<A> {
   readonly data: A | null;
-  readonly successResult: Extract<
-    AsyncResult.AsyncResult<A, unknown>,
-    { readonly _tag: "Success" }
-  > | null;
-  readonly failure: unknown;
+  readonly successResult: AsyncResult.Success<A, unknown> | null;
   readonly error: string | null;
+  readonly failure: unknown;
   readonly isPending: boolean;
   readonly isSuccess: boolean;
   readonly refresh: () => void;
@@ -45,7 +42,7 @@ export function useEnvironmentQuery<A, E>(
   const refresh = useAtomRefresh(selectedAtom);
   const resolve = useMessages();
   return {
-    data: Option.getOrNull(AsyncResult.value(result)),
+    data: AsyncResult.getOrElse(result, () => null),
     // Data may be structurally shared; only a settled success proves a new response.
     successResult: result._tag === "Success" && !result.waiting ? result : null,
     failure: result._tag === "Failure" ? Cause.squash(result.cause) : null,

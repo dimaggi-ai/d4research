@@ -1663,6 +1663,7 @@ function MultiRootFileBrowser(props: {
   onOpenFile: (path: string, workspaceRoot: string, tabMode?: FileTabMode) => void;
   onOpenFilePreview: (path: string, workspaceRoot: string) => void;
   onRefreshSelectedFile?: () => void;
+  answersPanelFind?: boolean;
 }) {
   const rootDisplayName = (root: ProjectWorkspace, index: number) =>
     index === 0 ? props.projectName : root.label?.trim() || workspaceDirectoryName(root.path);
@@ -1673,6 +1674,8 @@ function MultiRootFileBrowser(props: {
     FileBrowserLayout,
   );
   const collapsedRoots = useMemo(() => new Set(layout.collapsedRoots), [layout.collapsedRoots]);
+  const openRoots = props.roots.filter((root) => !collapsedRoots.has(root.workspaceRoot));
+  const findRoot = openRoots.find((root) => root.path === props.selectedCwd) ?? openRoots[0];
   const [dragWeights, setDragWeights] = useState<Record<string, number> | null>(null);
   const rootWeights = dragWeights ?? layout.rootWeights;
   const sectionElements = useRef(new Map<string, HTMLElement>());
@@ -1829,6 +1832,7 @@ function MultiRootFileBrowser(props: {
                       ? { onRefreshSelectedFile: props.onRefreshSelectedFile }
                       : {})}
                     workspaceMutationId={props.workspaceMutationId}
+                    answersPanelFind={Boolean(props.answersPanelFind) && root === findRoot}
                   />
                 </div>
               ) : null}
@@ -3151,6 +3155,7 @@ function FilePreviewPanelContent({
                   onOpenFile={(path, tabMode) => onOpenFile(path, activeCwd, tabMode)}
                   onOpenFilePreview={(path) => openMarkdownPreview(path, activeCwd)}
                   workspaceMutationId={workspaceMutationId}
+                  answersPanelFind
                 />
               ) : (
                 <MultiRootFileBrowser
@@ -3163,6 +3168,7 @@ function FilePreviewPanelContent({
                   selectedCwd={activeCwd}
                   selectedPath={relativePath}
                   workspaceMutationId={workspaceMutationId}
+                  answersPanelFind
                   onOpenFile={(path, rootPath, tabMode) => {
                     setSelectedRootCwd(rootPath);
                     onOpenFile(path, rootPath, tabMode);

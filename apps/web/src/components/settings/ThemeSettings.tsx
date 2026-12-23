@@ -1,9 +1,8 @@
-import { singleAppearanceOf } from "../../themePalette";
 import {
   CheckIcon,
   CopyIcon,
-  DownloadIcon,
   MoonIcon,
+  PaintbrushIcon,
   PenLineIcon,
   PlusIcon,
   SunIcon,
@@ -17,6 +16,7 @@ import { cn } from "../../lib/utils";
 import { textDirection } from "../../textDirection";
 import {
   getThemeDefinition,
+  singleAppearanceOf,
   getThemeModes,
   removeCustomThemes,
   serializeThemeFile,
@@ -568,8 +568,8 @@ export function ThemeLibrary({
 }) {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const environmentThemes = useEnvironmentThemeDefinitions();
   const openThemeEditor = useThemeEditorStore((store) => store.openThemeEditor);
+  const environmentThemes = useEnvironmentThemeDefinitions();
   const [themeRemovalTarget, setThemeRemovalTarget] = useState<{
     theme: ThemeDefinition;
     collectionThemes: ReadonlyArray<ThemeDefinition>;
@@ -718,11 +718,7 @@ export function ThemeLibrary({
   );
 
   const renderModeTiles = () => (
-    <div
-      aria-label={gt`Appearance mode`}
-      className="mx-auto grid w-full max-w-[56rem] grid-cols-3 gap-3 px-3 sm:px-4"
-      role="group"
-    >
+    <div aria-label={gt`Appearance mode`} className="grid w-full grid-cols-3 gap-3" role="group">
       {(["system", "light", "dark"] as const).map((mode) => {
         const isActive = appearanceMode === mode;
         return (
@@ -777,8 +773,8 @@ export function ThemeLibrary({
 
   const renderPairGrid = () => (
     <div
-      className="mx-auto grid w-full max-w-[56rem] gap-2 px-3 sm:px-4"
-      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 17rem), 1fr))" }}
+      className="grid w-full gap-2"
+      style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" }}
     >
       {STANDARD_THEME_CARDS.map((standardTheme) => (
         <ThemeLibraryCard
@@ -903,12 +899,12 @@ export function ThemeLibrary({
               })
             }
           >
-            <PlusIcon />
+            <PaintbrushIcon />
             <T>Create theme</T>
           </Button>
           <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
-            <DownloadIcon />
-            <T>Import theme</T>
+            <PlusIcon />
+            <T>Add theme</T>
           </Button>
         </div>
       </div>

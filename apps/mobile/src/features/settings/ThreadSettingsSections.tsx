@@ -115,6 +115,7 @@ export function SettingsLabsRouteScreen() {
           setting="backgroundCompactionEnabled"
           description={m(backgroundCompactionDescription)}
         />
+        <LegacySettingsSection />
       </ScrollView>
     </SettingsScreen>
   );
@@ -307,6 +308,32 @@ export function NewThreadSettingsSection() {
         }}
       />
     </SettingsSection>
+  );
+}
+
+function LegacySettingsSection() {
+  const gt = useGT();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const planModeEnabled =
+    AsyncResult.isSuccess(preferences) && preferences.value.planModeEnabled === true;
+
+  return (
+    <View className="gap-3">
+      <SettingsSection title={gt`Legacy`}>
+        <SettingsSwitchRow
+          icon="hammer"
+          label={gt`Plan Mode`}
+          value={planModeEnabled}
+          onValueChange={(value) => {
+            void savePreferences({ planModeEnabled: value });
+          }}
+        />
+      </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">
+        {gt`Opt into retired interfaces kept for compatibility. Plan Mode restores the Build/Plan control; otherwise every task runs in Build mode.`}
+      </Text>
+    </View>
   );
 }
 

@@ -47,7 +47,7 @@ function LinkedThreadComposer(props: {
   const gt = useGT();
   return (
     <div className="chat-composer-lane flex shrink-0 flex-col gap-1 pt-1.5 pb-4 sm:pt-2 sm:pb-5">
-      {props.notice ? <ComposerBannerStack items={[props.notice]} /> : null}
+      {props.notice ? <ComposerBannerStack items={[props.notice]} detached /> : null}
       <ComposerSurface.Shell>
         <ComposerSurface.Host>
           <div className="relative z-10">

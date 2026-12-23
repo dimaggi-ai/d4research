@@ -7,13 +7,13 @@ import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestration
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
 import { NativeChildWorkSheet } from "./NativeChildWorkSheet";
 import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
-import { RequestActionButton } from "./RequestActionButton";
 
 export function ProviderSubagentBar(props: {
   readonly provider: { readonly driver: string; readonly iconUrl?: string | undefined } | null;
@@ -80,11 +80,7 @@ export function ProviderSubagentBar(props: {
         />
       ) : null}
       {props.onOpenParent ? (
-        <RequestActionButton
-          label={gt`Open parent`}
-          tone="secondary"
-          onPress={props.onOpenParent}
-        />
+        <Button label={gt`Open parent`} tone="secondary" onPress={props.onOpenParent} />
       ) : null}
       {props.inspect && inspecting ? (
         <NativeChildWorkSheet {...props.inspect} onClose={() => setInspecting(false)} />

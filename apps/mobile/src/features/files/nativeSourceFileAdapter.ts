@@ -6,7 +6,7 @@ import type {
 import type { NativeReviewDiffCommentTarget } from "../review/nativeReviewDiffAdapter";
 import type { ReviewRenderableLineRow } from "../review/reviewModel";
 import type { ResolvedMobileCodeSurface } from "../../lib/appearancePreferences";
-import type { SourceHighlightTokens } from "./sourceHighlightingState";
+import type { HighlightedLines } from "../../lib/highlights";
 
 export const NATIVE_SOURCE_CONTENT_WIDTH = 32_000;
 
@@ -55,7 +55,7 @@ export function buildNativeSourceRows(
 }
 
 export function buildNativeSourceTokens(
-  tokenLines: SourceHighlightTokens | null,
+  tokenLines: HighlightedLines | null,
 ): Readonly<Record<string, ReadonlyArray<NativeReviewDiffToken>>> {
   if (tokenLines === null) {
     return {};

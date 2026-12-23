@@ -175,7 +175,7 @@ import { SettingsDecisionsRouteScreen } from "./features/settings/SettingsDecisi
 import { SettingsMemoryRouteScreen } from "./features/settings/SettingsMemoryRouteScreen";
 import { LocalDevelopmentScreen } from "./features/local-development/LocalDevelopmentScreen";
 import { getCompactBrandHeaderOptions } from "./components/CompactBrandTitle";
-import { SettingsLabsRouteScreen } from "./features/settings/SettingsThreadsRouteScreen";
+import { SettingsLabsRouteScreen } from "./features/settings/ThreadSettingsSections";
 import { ShowcaseCaptureCoordinator } from "./features/showcase/ShowcaseCaptureCoordinator";
 
 const settingsPage = () => pageRoute({ itemStyle: "standard" });

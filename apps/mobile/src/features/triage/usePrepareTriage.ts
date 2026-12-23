@@ -1,4 +1,6 @@
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import Constants from "expo-constants";
+
 import { authClientMetadata } from "../../lib/authClientMetadata";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -12,6 +14,6 @@ export function usePrepareTriage() {
   return (environmentId: EnvironmentId) =>
     prepare({
       environmentId,
-      input: { client: authClientMetadata() },
+      input: { client: authClientMetadata(Constants.expoConfig?.version) },
     });
 }

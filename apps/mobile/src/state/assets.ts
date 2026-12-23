@@ -22,7 +22,7 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { msg, useMessages } from "gt-react-native";
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import type { AssetResource } from "@d4research/contracts/assets";
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
@@ -30,6 +30,7 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
@@ -158,14 +159,14 @@ export function useRefreshAssetUrlSuccess(
     refresh: true,
     reportFailure: false,
   });
-  return useCallback(async () => {
+  return async () => {
     if (environmentId === null || resource === null || httpBaseUrl === null) return null;
     const state = assetUrlStateFromResult(
       await createUrl({ environmentId, input: { resource } }),
       httpBaseUrl,
     );
     return state._tag === "Success" ? state : null;
-  }, [createUrl, environmentId, httpBaseUrl, resource]);
+  };
 }
 
 /**

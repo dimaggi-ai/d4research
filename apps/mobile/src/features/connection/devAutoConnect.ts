@@ -1,55 +1,13 @@
-import {
-  type NavigationState,
-  type PartialState,
-  CommonActions,
-  StackActions,
-} from "@react-navigation/native";
+import type { NavigationState, PartialState } from "@react-navigation/native";
+import { CommonActions, StackActions } from "@react-navigation/native";
 import * as Atom from "effect/reactivity/Atom";
+
 import { findLinkedRoute, updateLinkedRoute } from "../../lib/appLinking";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as Cause from "effect/Cause";
-import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
-import * as Dialog from "../../components/ui/Dialog";
-import { connectPairingUrl as connectPairingUrlCommand } from "../../connection/onboarding";
-
-export interface PairingOutcome {
-  readonly ok: boolean;
-  /** Shown beside the pairing form; null when the failure got its own dialog. */
-  readonly error: string | null;
-}
-
-/** Pairs with the environment behind a pairing link and saves it. */
-export async function pairEnvironment(
-  pairingUrl: string,
-  expectedEnvironmentId?: EnvironmentId,
-): Promise<PairingOutcome> {
-  const result = await runAtomCommand(
-    appAtomRegistry,
-    connectPairingUrlCommand,
-    { pairingUrl, ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }) },
-    { reportFailure: false },
-  );
-  if (AsyncResult.isSuccess(result)) {
-    return { ok: true, error: null };
-  }
-  const error = Cause.squash(result.cause);
-  const message = error instanceof Error ? error.message : "Failed to pair with the environment.";
-  if (
-    error !== null &&
-    typeof error === "object" &&
-    "reason" in error &&
-    error.reason === "unsupported"
-  ) {
-    Dialog.alert("Client not supported", message);
-    return { ok: false, error: null };
-  }
-  return { ok: false, error: message };
-}
+import { pairEnvironment } from "../../state/use-remote-environment-registry";
 
 export type DevAutoConnectAttempt =
   | { readonly pairingUrl: string; readonly status: "connecting" }

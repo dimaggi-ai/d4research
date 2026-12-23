@@ -6,22 +6,15 @@ import {
 import * as Schema from "effect/Schema";
 import { type M, getMessages, useMessages, msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";
-import {
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useState,
-  type ComponentType,
-  useCallback,
-  useSyncExternalStore,
-  useMemo,
-} from "react";
+import { useContext, useEffect, useEffectEvent, useState, type ComponentType } from "react";
+
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import {
   downloadAndShareAttachment,
   nativeViewerErrorMessage,
   shareLocalAttachment,
 } from "../../lib/attachmentDownload";
+import { usePreviewPresentation } from "../../lib/previewPresentation";
 import { translatableError } from "@d4research/client-runtime/errors";
 import { refreshAssetUrl } from "../../state/assets";
 import {
@@ -38,8 +31,6 @@ import type {
   FilePreviewSource,
   FilePreviewViewerProps,
 } from "./FilePreviewModal.types";
-import { useNavigation } from "@react-navigation/native";
-import { Keyboard } from "react-native";
 
 interface FilePreviewSessionOptions {
   /** Opens before every image resolves; the viewer takes later URLs as they arrive. */
@@ -136,8 +127,6 @@ function ResolvedFilePreview(
   const { progressiveGallery, Viewer } = props;
   // Freeze the group at opening; streaming messages and URL refreshes must not reopen the viewer.
   const [items] = useState(() => filePreviewGallery(props.source, []));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Dismiss the native keyboard before presenting the document viewer.
-  useEffect(() => Keyboard.dismiss(), []);
   const selectedKey = filePreviewKey(props.source);
   const selectedIndex = items.findIndex((item) => filePreviewKey(item) === selectedKey);
   // Undefined while resolving, null once it cannot be.
@@ -261,41 +250,11 @@ function ResolvedFilePreview(
  */
 export function FilePreviewSession(props: FilePreviewModalProps & FilePreviewSessionOptions) {
   const group = useContext(FilePreviewGallery);
-  const source = useMemo(
-    () =>
-      props.source === null
-        ? null
-        : {
-            ...props.source,
-            gallery: filePreviewGallery(props.source, group),
-          },
-    [props.source, group],
-  );
-  const navigation = useNavigation();
-  const subscribeToFocus = useCallback(
-    (listener: () => void) => {
-      const offFocus = navigation.addListener("focus", listener);
-      const offBlur = navigation.addListener("blur", listener);
-      return () => {
-        offFocus();
-        offBlur();
-      };
-    },
-    [navigation],
-  );
-  // The v5 card host sits inside a legacy presentation envelope whose focus context
-  // can describe a different route. The preview belongs to this navigation route.
-  const isFocused = useSyncExternalStore(
-    subscribeToFocus,
-    navigation.isFocused,
-    navigation.isFocused,
-  );
-  const hasSource = props.source !== null;
-  const onRequestClose = useEffectEvent(props.onRequestClose);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Close the native document presentation when navigation loses focus.
-  useEffect(() => {
-    if (!isFocused && hasSource) onRequestClose();
-  }, [isFocused, hasSource]);
+  const source =
+    props.source === null
+      ? null
+      : { ...props.source, gallery: filePreviewGallery(props.source, group) };
+  usePreviewPresentation(source && filePreviewKey(source), props.onRequestClose);
   // A tap can land after the native viewer closed but before its close reached the caller, which
   // still holds the same item; that tap only opens a new viewer under a new key.
   // Only a viewer that presented and has since closed reopens; one still resolving never does.
@@ -324,7 +283,7 @@ export function FilePreviewSession(props: FilePreviewModalProps & FilePreviewSes
         : current,
     );
 
-  if (!source || !isFocused) return null;
+  if (!source) return null;
   return (
     <ResolvedFilePreview
       key={`${opening.count}:${filePreviewKey(source)}`}

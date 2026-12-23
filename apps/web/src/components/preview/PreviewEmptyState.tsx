@@ -16,7 +16,6 @@ interface Props {
   threadRef: ScopedThreadRef;
   environmentId: EnvironmentId;
   configuredUrls?: ReadonlyArray<string> | undefined;
-  recentlySeenUrls?: ReadonlyArray<string> | undefined;
   recentEntries: ReadonlyArray<BrowserHistoryEntry>;
   onRemoveRecent: (url: string) => void;
   onOpenUrl: (url: string) => void;
@@ -26,7 +25,6 @@ export function PreviewEmptyState({
   threadRef,
   environmentId,
   configuredUrls,
-  recentlySeenUrls,
   recentEntries,
   onRemoveRecent,
   onOpenUrl,
@@ -34,7 +32,6 @@ export function PreviewEmptyState({
   const servers = useDiscoveredLocalServers({
     environmentId,
     configuredUrls,
-    recentlySeenUrls,
   });
   const recents: BrowserHistoryEntry[] = [];
   for (const entry of recentEntries) {
@@ -63,7 +60,7 @@ export function PreviewEmptyState({
 
   return (
     <div className="scrollbar-gutter-both flex h-full min-h-0 overflow-y-auto px-5 py-8">
-      <div className="m-auto flex w-full max-w-xl flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
         {recents.length > 0 ? (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -96,15 +93,15 @@ export function PreviewEmptyState({
             <DiscoveryList>
               {servers.map((server) => (
                 <PreviewLocalServerCard
-                  threadRef={threadRef}
                   key={`${server.host}:${server.port}`}
+                  threadRef={threadRef}
                   server={server}
                   onOpen={() => onOpenUrl(server.requestedUrl)}
                 />
               ))}
             </DiscoveryList>
             <p className="px-1 text-xs text-muted-foreground">
-              <T>Select a listening port to open it in this browser tab.</T>
+              <T>Select a live local server to open it in this browser tab.</T>
             </p>
           </div>
         ) : null}

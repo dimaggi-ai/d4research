@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { observeResize } from "../../lib/observeResize";
 
 function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
@@ -15,17 +15,18 @@ function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
   range.selectNodeContents(editor);
   const bounds = range.getBoundingClientRect();
 
-  // Measure content, not the editor's minimum height. While resting, the
-  // prompt is unwrapped: compare its width with the expanded row so that
-  // moving the actions inline cannot make collapse and expansion oscillate.
+  // Measure against expanded width to prevent inline actions oscillating collapse.
   return bounds.height > lineHeight + 1 || bounds.width > expandedWidth + 1;
 }
 
-export function useComposerMultilinePrompt(body: HTMLElement | null): boolean {
+/** Whether the prompt wraps, and the ref callback that measures it on the composer body. */
+export function useComposerMultilinePrompt(): readonly [
+  boolean,
+  (body: HTMLElement | null) => (() => void) | undefined,
+] {
   const [isMultiline, setIsMultiline] = useState(false);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Observe DOM layout and mutations to track the rendered editor height.
-  useLayoutEffect(() => {
+  const measuredMultiline = useRef(false);
+  const observeBody = (body: HTMLElement | null) => {
     if (!body) return;
     // Measuring reads layout, so one measurement per frame runs after all of the frame's DOM
     // writes instead of forcing a layout after each mutation.
@@ -35,7 +36,9 @@ export function useComposerMultilinePrompt(body: HTMLElement | null): boolean {
       frame = requestAnimationFrame(() => {
         frame = null;
         const next = measureComposerMultilinePrompt(body);
-        if (next !== null) setIsMultiline(next);
+        if (next === null || next === measuredMultiline.current) return;
+        measuredMultiline.current = next;
+        setIsMultiline(next);
       });
     };
     measure();
@@ -48,7 +51,6 @@ export function useComposerMultilinePrompt(body: HTMLElement | null): boolean {
       stopObserving();
       mutationObserver.disconnect();
     };
-  }, [body]);
-
-  return isMultiline;
+  };
+  return [isMultiline, observeBody] as const;
 }

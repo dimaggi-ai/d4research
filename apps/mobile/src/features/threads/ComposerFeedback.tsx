@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { Button } from "../../components/ui/Button";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 
 export function ComposerFeedback({
@@ -50,15 +51,13 @@ export function ComposerFeedback({
           </Text>
         ) : null}
         {submission.status === "sent" ? (
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            label={gt`Copy ID`}
+            tone="text"
             onPress={() =>
               copyTextWithHaptic(submission.feedbackId, { target: "Codex feedback thread ID" })
             }
-            className="self-start py-1 active:opacity-60"
-          >
-            <Text className="text-sm text-foreground">{gt`Copy ID`}</Text>
-          </Pressable>
+          />
         ) : null}
       </View>
     </View>

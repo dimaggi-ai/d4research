@@ -7,8 +7,10 @@ import {
 } from "@d4research/client-runtime/state/vcs";
 import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import * as Atom from "effect/reactivity/Atom";
+import * as Haptics from "expo-haptics";
 import { msg, useMessages } from "gt-react-native";
 import { useSyncExternalStore } from "react";
+
 import type { MessageResolver } from "../i18n/messages";
 import { useAppForeground } from "../lib/appState";
 import { appAtomRegistry } from "./atom-registry";
@@ -60,6 +62,12 @@ export function showGitActionResult({
   threadRef,
   ...notification
 }: GitActionResultNotification & { readonly threadRef: ScopedThreadRef }): void {
+  // Best effort: devices without a haptics engine reject.
+  Haptics.notificationAsync(
+    notification.type === "success"
+      ? Haptics.NotificationFeedbackType.Success
+      : Haptics.NotificationFeedbackType.Error,
+  ).catch(() => undefined);
   const key = gitActionResultKey(threadRef);
   const results = new Map(appAtomRegistry.get(gitActionResultsAtom));
   const previous = results.get(key);

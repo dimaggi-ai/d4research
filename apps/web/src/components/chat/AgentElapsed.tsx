@@ -6,7 +6,7 @@ import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestration
 import { deriveSubagentElapsedMs } from "@d4research/shared/orchestrationTiming";
 import { msg, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
-import { useEffect, useRef } from "react";
+import { tickTextContent } from "~/lib/tickTextContent";
 
 function formatElapsedSeconds(totalSeconds: number, resolve: MessageResolver): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -61,40 +61,19 @@ export function BackgroundWorkStatus({ label, timing }: { label: string; timing:
 export function AgentElapsed({ agent, compact = false }: { agent: Timing; compact?: boolean }) {
   const m = useMessages();
   const format = compact ? formatCompactElapsedSeconds : formatElapsedSeconds;
-  const textRef = useRef<HTMLSpanElement>(null);
   const live = isOrchestrationV2WorkActive(agent.status);
-  const startedAt = agent.startedAt;
-  const completedAt = agent.completedAt;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the elapsed-time DOM text synchronized with the running clock.
-  useEffect(() => {
-    if (!startedAt) {
-      return;
-    }
-    const update = () => {
-      if (textRef.current) {
-        const elapsedMs = deriveSubagentElapsedMs(
-          { status: agent.status, startedAt, completedAt },
-          Date.now(),
-        );
-        const text = elapsedMs === null ? "" : format(elapsedMs / 1000, m);
-        if (textRef.current.textContent !== text) textRef.current.textContent = text;
-      }
-    };
-    update();
-    if (!live) return;
-    const id = setInterval(update, 1000);
-    return () => clearInterval(id);
-  }, [live, startedAt, completedAt, agent.status, format, m]);
-
-  const elapsedMs = deriveSubagentElapsedMs(agent, 0);
-  if (elapsedMs === null) {
+  const { status, startedAt, completedAt } = agent;
+  if (deriveSubagentElapsedMs(agent, 0) === null) {
     return null;
   }
   return (
-    <span ref={textRef} className="tabular-nums">
-      {format(elapsedMs / 1000, m)}
-    </span>
+    <span
+      ref={tickTextContent((nowMs) => {
+        const elapsedMs = deriveSubagentElapsedMs({ status, startedAt, completedAt }, nowMs);
+        return elapsedMs === null ? "" : format(elapsedMs / 1000, m);
+      }, live)}
+      className="tabular-nums"
+    />
   );
 }
 

@@ -2,19 +2,18 @@ import { useGT } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
-import { View, Platform } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SettingsScreen } from "./components/SettingsScreen";
-import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import {
   applyShowcaseLocalEnvironmentDisplayUrls,
   resolveShowcaseEnvironmentUpdateDisplayUrl,
 } from "../showcase/showcaseEnvironmentRows";
-import { NativeHeaderToolbar } from "../../native/NativeHeaderToolbar";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
+import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { cn } from "../../lib/cn";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
@@ -60,7 +59,6 @@ export function SettingsEnvironmentsRouteScreen() {
       ))}
     </View>
   );
-  const headerIconColor = useUniwindTheme()["--color-icon"];
 
   const openEnvironment = (environmentId: EnvironmentId) => {
     navigation.navigate("SettingsEnvironmentDetail", { environmentId });
@@ -100,16 +98,6 @@ export function SettingsEnvironmentsRouteScreen() {
         },
       ]}
     >
-      {Platform.OS !== "android" ? (
-        <NativeHeaderToolbar placement="right">
-          <NativeHeaderToolbar.Button
-            icon="plus"
-            onPress={() => navigation.navigate("SettingsEnvironmentNew")}
-            separateBackground
-            tintColor={headerIconColor}
-          />
-        </NativeHeaderToolbar>
-      ) : null}
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -167,6 +155,7 @@ export function SettingsEnvironmentsRouteScreen() {
             </Text>
           </View>
         )}
+        <PullRequestRoutingSettings />
       </ScrollView>
     </SettingsScreen>
   );

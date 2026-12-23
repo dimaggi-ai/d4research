@@ -4,8 +4,6 @@ import {
   isAssetAttachmentNotFoundFailure,
   runAttachmentUploadCycle,
   verifyPersistedAttachmentUpload,
-  clampFileAttachmentUploadBytes,
-  fileAttachmentTooLargeMessage,
 } from "@d4research/client-runtime/state/attachments";
 import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { msg } from "gt-react-native";
@@ -20,6 +18,7 @@ import {
 } from "@d4research/contracts/chatAttachment";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+
 import { appAtomRegistry } from "../state/atom-registry";
 import { assetEnvironment } from "../state/assets";
 import { attachmentEnvironment } from "../state/attachments";
@@ -44,29 +43,6 @@ export type UploadedMobileAttachment =
   | ChatImageAttachment
   | ChatFileAttachment;
 
-export function validateDraftFileAttachments(input: {
-  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
-  readonly serverConfig: {
-    readonly environment: {
-      readonly capabilities: {
-        readonly attachmentUploads?: boolean;
-        readonly fileAttachments?: { readonly maxUploadBytes: number };
-      };
-    };
-  } | null;
-}): string | null {
-  const files = input.attachments.filter((attachment) => attachment.type === "file");
-  if (files.length === 0) return null;
-  if (input.serverConfig === null) return "Server attachment support is still loading.";
-  const capabilities = input.serverConfig.environment.capabilities;
-  if (capabilities.attachmentUploads !== true || capabilities.fileAttachments === undefined) {
-    return "This server does not support file attachments.";
-  }
-  const maxBytes = clampFileAttachmentUploadBytes(capabilities.fileAttachments.maxUploadBytes);
-  const oversized = files.find((attachment) => attachment.sizeBytes > maxBytes);
-  return oversized ? fileAttachmentTooLargeMessage(oversized.name, maxBytes) : null;
-}
-
 export function withUploadedMobileAttachmentReferences(input: {
   readonly environmentId: EnvironmentId;
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
@@ -74,9 +50,7 @@ export function withUploadedMobileAttachmentReferences(input: {
 }): ReadonlyArray<DraftComposerAttachment> {
   return input.attachments.map((attachment, index) => {
     const uploaded = input.uploadedAttachments[index];
-    // A picture picked through Files stays `type: "file"` in the draft while it uploads as an
-    // image, so compare against the type it was actually sent under: comparing draft types
-    // drops the id, and the next send re-uploads bytes the server already holds.
+    // Files-picked images upload as images; compare wire types to retain uploaded ids and avoid re-uploading.
     const uploadedAs = isComposerImageAttachment(attachment) ? "image" : attachment.type;
     if (
       !uploaded ||
@@ -150,9 +124,8 @@ export type PrepareTurnAttachmentsResult =
   | PreparedTurnAttachments
   | { readonly status: "abandoned" };
 
-// Files may omit an image MIME type. Upload headers, input, and message references
-// must use the same inferred provider-supported value or ChatImageAttachment rejects it.
-export function composerAttachmentWireMimeType(attachment: DraftComposerAttachment): string {
+/** Promote Files-picked images consistently in headers, payloads and references or ChatImageAttachment rejects them. */
+function composerAttachmentWireMimeType(attachment: DraftComposerAttachment): string {
   if (!isComposerImageAttachment(attachment)) return attachment.mimeType;
   return supportedImageWireMimeType(attachment);
 }

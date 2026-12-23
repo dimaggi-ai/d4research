@@ -106,7 +106,6 @@ vi.mock("../layout/workspace/workspace-selection-store", () => ({
 vi.mock("./devAutoConnect", () => ({
   autoConnectReport: () => ({ connecting: false, error: null }),
   devAutoConnectAttemptAtom: {},
-  pairEnvironment: harness.connectPress,
   pairingLinksAllowed: () => __DEV__,
 }));
 vi.mock("../../state/use-remote-environment-registry", () => ({

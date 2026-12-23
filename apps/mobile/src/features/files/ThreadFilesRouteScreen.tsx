@@ -1,4 +1,3 @@
-/* oxlint-disable react/no-array-index-key -- Captured table rows and columns have stable positions and may contain identical values. */
 import { formatFilePathForClipboard } from "@d4research/client-runtime/media-actions";
 import { projectEntryPath, projectPanelPath } from "@d4research/client-runtime/project-entry-path";
 import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
@@ -12,10 +11,9 @@ import {
 } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
-import { Platform, View, ScrollView } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg from "react-native-svg";
-import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
 import type { AssetResource } from "@d4research/contracts/assets";
 import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
@@ -31,8 +29,10 @@ import {
   mediaMimeTypeFromExtension,
 } from "@d4research/shared/filePreview";
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
+
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
+import { DelimitedFilePreview } from "./DelimitedFilePreview";
 import { AudioFilePreview } from "./AudioFilePreview";
 import { EpubFilePreview } from "./EpubFilePreview";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -45,7 +45,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import type { MediaVideoPreviewSource } from "../../lib/videoPreviewSource";
 import { useMediaActions } from "../../state/mediaActions";
-import type { MediaActionsSource } from "../../lib/mediaActionsSource";
+import { type MediaActionsSource } from "../../lib/mediaActionsSource";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useFreshAssetUrl, useUnloadedAssetUrl } from "../../state/assets";
@@ -93,7 +93,6 @@ import {
 } from "./filePath";
 import { useWorkspaceFileAssetUrlState } from "./workspaceFileAssetUrl";
 import { MOBILE_FULL_FILE_MAX_BYTES, useFullFileText } from "./useFullFileText";
-import { AppText as Text } from "../../components/ui/AppText";
 
 function FilesBrowserHeader(props: {
   readonly projectName: string;
@@ -991,8 +990,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     </>
   );
 
-  const { refresh: refreshAssetPreview } = assetPreview;
-  const fileMenuActions = useMemo(() => {
+  const fileMenuActions = (() => {
     if (relativePath === null) return [];
     const canToggleMode = canPreview && !isImageFile && !isVideoFile && !isAudioFile && !isEpubFile;
     return [
@@ -1064,7 +1062,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
                 ),
             } as const,
           ]),
-      fileContents != null
+      fileContents !== null
         ? ({
             id: "copy-contents",
             title: fileTruncated ? gt`Copy preview` : gt`Copy contents`,
@@ -1115,40 +1113,13 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
             icon: "arrow.clockwise",
             inline: false,
             onPress: async () => {
-              if (isVideoFile || isAudioFile || isEpubFile) await refreshAssetPreview();
+              if (isVideoFile || isAudioFile || isEpubFile) await assetPreview.refresh();
               setPreviewRevision((current) => current + 1);
             },
           } as const)
         : null,
     ].filter((action) => action !== null);
-  }, [
-    appearance.codeWordBreak,
-    setCodeWordBreak,
-    assetPreviewUri,
-    refreshAssetPreview,
-    previewUri,
-    canPreview,
-    assetPreview.resource,
-    canSelectText,
-    cwd,
-    environmentId,
-    gt,
-    selectingText,
-    isAudioFile,
-    isEpubFile,
-    isBrowserFile,
-    isImageFile,
-    isVideoFile,
-    relativePath,
-    resolvedActiveMode,
-    mediaSource,
-    mediaActions.actions,
-    fileContents,
-    fileTruncated,
-    setModeOverride,
-    setFullScreenPreview,
-    setPreviewRevision,
-  ]);
+  })();
 
   const handleReturnToThread = () => {
     if (environmentId !== null && threadId !== null) {
@@ -1319,39 +1290,5 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
         </View>
       ) : null}
     </View>,
-  );
-}
-
-function DelimitedFilePreview(props: { readonly table: ReturnType<typeof parseDelimitedPreview> }) {
-  return (
-    <ScrollView className="flex-1">
-      {props.table.truncated ? (
-        <FilePreviewNotice>
-          Table limited to the first 100 rows and 30 columns. Source shows the rest.
-        </FilePreviewNotice>
-      ) : null}
-      <ScrollView horizontal>
-        <View>
-          {props.table.rows.map((row, rowIndex) => (
-            <View key={rowIndex} className={rowIndex === 0 ? "flex-row bg-subtle" : "flex-row"}>
-              {row.map((cell, columnIndex) => (
-                <View key={columnIndex} className="w-48 border-r border-b border-border px-3 py-2">
-                  <Text
-                    selectable
-                    className={
-                      rowIndex === 0
-                        ? "text-sm font-t3-semibold text-foreground"
-                        : "text-sm text-foreground"
-                    }
-                  >
-                    {cell}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-    </ScrollView>
   );
 }

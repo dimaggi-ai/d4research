@@ -1,12 +1,12 @@
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
+
 import { EmptyState } from "../../components/ui/EmptyState";
 import type { AssetUrlFailureReason } from "../../state/asset-url-state";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
-import { useCallback } from "react";
 
 export function WorkspaceFilePreviewError(props: {
   readonly environmentId: EnvironmentId | null;
@@ -17,10 +17,10 @@ export function WorkspaceFilePreviewError(props: {
   const gt = useGT();
   const environment = useEnvironmentPresentation(environmentId);
   const retryEnvironment = useRetryEnvironment();
-  const retryConnection = useCallback(() => {
+  const retryConnection = () => {
     if (environmentId !== null) void retryEnvironment(environmentId);
     onRetry();
-  }, [environmentId, onRetry, retryEnvironment]);
+  };
 
   if (props.reason === "disconnected") {
     return (

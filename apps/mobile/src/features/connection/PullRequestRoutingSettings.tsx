@@ -41,7 +41,7 @@ const options: ReadonlyArray<{
   },
 ];
 
-export function GitHubRoutingSettings() {
+export function PullRequestRoutingSettings() {
   const gt = useGT();
   const m = useMessages();
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);

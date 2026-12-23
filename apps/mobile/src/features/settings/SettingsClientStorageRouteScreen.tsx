@@ -7,10 +7,12 @@ import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMemo } from "react";
-import { View, Pressable } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import {
   clearClientCacheAtom,
   clientCacheSummaryAtom,
@@ -18,11 +20,10 @@ import {
 } from "../../state/client-cache-state";
 import { useServerConfigs } from "../../state/entities";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
+import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { formatBytes } from "@d4research/shared/formatBytes";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { SettingsActionRow } from "./components/SettingsActionRow";
 
 export function SettingsClientStorageRouteScreen() {
   const gt = useGT();
@@ -179,28 +180,15 @@ function CacheEnvironmentRow(props: {
 }) {
   const gt = useGT();
   return (
-    <View
-      className={
-        props.first
-          ? "flex-row items-center gap-3 p-4"
-          : "border-t border-border flex-row items-center gap-3 p-4"
-      }
-    >
-      <EnvironmentMachineSymbol kind={props.machine} size={22} tintColorClassName="accent-icon" />
-      <Text className="min-w-0 flex-1 text-base text-foreground" numberOfLines={1}>
-        {props.environmentLabel}
-      </Text>
-      <Pressable
-        accessibilityLabel={gt`Clear cache for ${{ environment: props.environmentLabel }}?`}
-        accessibilityRole="button"
+    <View className={props.first ? undefined : "border-t border-border"}>
+      <SettingsActionRow
+        icon={ENVIRONMENT_MACHINE_SYMBOLS[props.machine]}
+        label={props.environmentLabel}
+        description={gt`Clear ${{ size: formatBytes(props.environment.payloadBytes) }} of cached data`}
+        tone="danger"
         disabled={props.disabled}
         onPress={props.onClear}
-        className="rounded-full px-3 py-2 disabled:opacity-40"
-      >
-        <Text className="font-t3-medium tabular-nums text-danger-foreground" numberOfLines={1}>
-          {gt`Clear ${{ size: formatBytes(props.environment.payloadBytes) }}`}
-        </Text>
-      </Pressable>
+      />
     </View>
   );
 }

@@ -5,7 +5,6 @@ import type { ConfirmDialogRequest, TextInputDialogRequest } from "./Dialog.type
 
 export type { ConfirmDialogRequest, TextInputDialogRequest } from "./Dialog.types";
 
-/** Informational and multi-action alerts share the same platform presenter. */
 export function alert(...args: Parameters<typeof Alert.alert>): void {
   Alert.alert(...args);
 }
@@ -41,7 +40,6 @@ export async function prompt(request: TextInputDialogRequest): Promise<void> {
   );
 }
 
-/** iOS alerts are presented directly by React Native. */
 export function Host() {
   return null;
 }

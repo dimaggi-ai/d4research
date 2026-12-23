@@ -1,8 +1,8 @@
 import { T, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -10,6 +10,7 @@ import { FilePreviewLoading } from "./FilePreviewFeedback";
 import { LoadingStrip } from "../../components/ui/LoadingStrip";
 import { PdfPreview } from "../../components/PdfPreview";
 import { ControlPill } from "../../components/ui/ControlPill";
+import { useHardwareBack } from "../../lib/backHandler";
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { useCutWebViewLoad } from "../../lib/useCutWebViewLoad";
 import { isPdfPreviewUri } from "../../lib/pdfPreview";
@@ -54,6 +55,19 @@ function DocumentWebPreview(props: LoadHandlers & { readonly uri: string }) {
     if (!url || url.split("#", 1)[0] === props.uri.split("#", 1)[0]) props.onLoadError?.();
   };
   const cutLoad = useCutWebViewLoad(handleLoadError);
+
+  useHardwareBack(linkedPdf !== null, () => {
+    setLinkedPdf(null);
+    return true;
+  });
+
+  if (isPdfPreviewUri(props.uri)) {
+    return (
+      <View className="flex-1" style={{ paddingTop: headerInset }}>
+        <PdfPreview uri={props.uri} />
+      </View>
+    );
+  }
 
   return (
     <View className="relative flex-1 bg-card">

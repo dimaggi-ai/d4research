@@ -43,6 +43,7 @@ import {
   derivePendingUserInputProgress,
   answerContextRecords,
   projectPendingUserInputAnswer,
+  threadContextsReferencedByAnswer,
 } from "../../pendingUserInput";
 import {
   changeQuestionAttachmentPreparation,
@@ -624,7 +625,10 @@ export function usePendingThreadRequests(input: {
         const store = useComposerDraftStore.getState();
         store.addThreadContexts(
           composerDraftTarget,
-          store.getComposerDraft(questionTarget)?.threadContexts ?? [],
+          threadContextsReferencedByAnswer(
+            displacedAnswer ?? "",
+            store.getComposerDraft(questionTarget)?.threadContexts ?? [],
+          ),
           { appendReference: false },
         );
       }
@@ -716,7 +720,7 @@ export function usePendingThreadRequests(input: {
     }
     const { activePendingProgress, activePendingResolvedAnswers } =
       readPendingUserInputDraft(draftScope);
-    if (!activePendingProgress?.canAdvance) return;
+    if (!activePendingProgress) return;
     if (
       activeThreadId &&
       activePendingProgress.activeQuestion &&
@@ -749,6 +753,7 @@ export function usePendingThreadRequests(input: {
       }
       return;
     }
+    if (!activePendingProgress.canAdvance) return;
     setActivePendingUserInputQuestionIndex(activePendingProgress.questionIndex + 1);
   };
   const onAdvanceActivePendingUserInputStable = useStableCallback(onAdvanceActivePendingUserInput);

@@ -506,42 +506,11 @@ export function isTimelineMinimapTurnVisible(
   );
 }
 
-export function resolveTimelineMinimapCurrentIndex(
-  input:
-    | {
-        readonly visibleStart: number | null | undefined;
-        readonly visibleEnd: number | null | undefined;
-        readonly rowIndices: ReadonlyArray<number>;
-      }
-    | {
-        readonly scrollTop: number;
-        readonly scrollBottom: number;
-        readonly itemBounds: ReadonlyArray<{
-          readonly top: number | null;
-          readonly height: number | null;
-        }>;
-      },
-): number | null {
-  if ("itemBounds" in input) {
-    let precedingIndex: number | null = null;
-
-    for (const [index, item] of input.itemBounds.entries()) {
-      if (item.top === null) {
-        continue;
-      }
-      const inView =
-        item.top < input.scrollBottom && item.top + Math.max(1, item.height ?? 1) > input.scrollTop;
-      if (inView) {
-        return index;
-      }
-      if (item.top <= input.scrollTop) {
-        precedingIndex = index;
-      }
-    }
-
-    return precedingIndex;
-  }
-
+export function resolveTimelineMinimapCurrentIndex(input: {
+  readonly visibleStart: number | null | undefined;
+  readonly visibleEnd: number | null | undefined;
+  readonly rowIndices: ReadonlyArray<number>;
+}): number | null {
   const { rowIndices, visibleStart, visibleEnd } = input;
   if (visibleStart == null || visibleEnd == null) return null;
   // The turn starts are sorted. Prefer the first visible user message.
@@ -612,14 +581,6 @@ function maxIsoTimestamp(a: string | null, b: string | null): string | null {
   if (!Number.isFinite(aMs)) return b;
   if (!Number.isFinite(bMs)) return a;
   return bMs > aMs ? b : a;
-}
-
-export interface TimelineDurationMessage {
-  id: string;
-  role: "user" | "assistant" | "system";
-  createdAt: string;
-  updatedAt: string;
-  streaming: boolean;
 }
 
 export type TimelineLatestRun = Pick<
@@ -725,7 +686,6 @@ type MessagesTimelineRowContent =
       summaryKind: ToolGroupSummaryKind;
       toolSurface?: WorkLogEntry["toolSurface"];
       toolIcon?: WorkLogEntry["toolIcon"];
-      summaryToolIcon?: "browser" | "device" | "t3-code" | "pull-request";
       /** The group's tool source, so a client can show an icon the provider didn't send. */
       toolSourceKey?: string;
       hasFailure: boolean;
@@ -780,10 +740,8 @@ type MessagesTimelineRowContent =
       handoff?: TimelineHandoff | null;
       handoffExpanded?: boolean;
       delegate?: TimelineDelegate | null;
-      durationStart?: string;
       projectedItem?: OrchestrationV2ProjectedTurnItem;
       showAssistantMeta: boolean;
-      showAssistantTimestamp: boolean;
       /** The footer moved to an assistant-meta row below this run's trailing rows. */
       assistantMetaBelow?: boolean;
       suppressEmptyResponse?: boolean;
@@ -854,25 +812,6 @@ type MessagesTimelineRowContent =
 export interface StableMessagesTimelineRowsState {
   byId: ReadonlyMap<string, number>;
   result: MessagesTimelineRow[];
-}
-
-export function computeMessageDurationStart(
-  messages: ReadonlyArray<TimelineDurationMessage>,
-): Map<string, string> {
-  const result = new Map<string, string>();
-  let lastBoundary: string | null = null;
-
-  for (const message of messages) {
-    if (message.role === "user") {
-      lastBoundary = message.createdAt;
-    }
-    result.set(message.id, lastBoundary ?? message.createdAt);
-    if (message.role === "assistant" && !message.streaming) {
-      lastBoundary = message.updatedAt;
-    }
-  }
-
-  return result;
 }
 
 function workGroupId(timelineEntryId: string): string {
@@ -2068,7 +2007,6 @@ export function deriveMessagesTimelineRows(
     expandedWorkGroupIds?: ReadonlySet<string>;
     isWorking: boolean;
     expandedHandoffMessageIds?: ReadonlySet<MessageId>;
-    liveAgentTaskIds?: ReadonlySet<string> | undefined;
     threadStartCheckpointReady?: boolean;
     /** Native subagent work has no app run; runless entries form the live response. */
     runlessWorkActive?: boolean;
@@ -2128,10 +2066,6 @@ export function deriveMessagesTimelineRows(
     : new Map<MessageId, number>();
   const nextRows: MessagesTimelineRow[] = [];
   const delegateByMessageId = deriveTimelineDelegates(input.timelineEntries);
-  const durationStartByMessageId = computeMessageDurationStart(
-    timelineEntries.flatMap((entry) => (entry.kind === "message" ? [entry.message] : [])),
-  );
-
   const pendingSecrets: MessagesTimelineRow[] = [];
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
@@ -2800,13 +2734,6 @@ export function deriveMessagesTimelineRows(
           const latestToolEntry = visibleGroupedEntries.findLast(workLogEntryIsToolLike);
           const singleEntry =
             visibleGroupedEntries.length === 1 ? (visibleGroupedEntries[0] ?? null) : null;
-          const usesSingleToolCallLabel =
-            singleEntry !== null &&
-            workLogEntryIsToolLike(singleEntry) &&
-            toolGroupAction(singleEntry) !== "edit";
-          const summaryToolIcon = usesSingleToolCallLabel
-            ? resolveWorkEntryToolPresentation(singleEntry, "completed")?.icon
-            : undefined;
           nextRows.push({
             kind: "work-toggle",
             id: `work-toggle:${timelineEntry.id}`,
@@ -2816,16 +2743,13 @@ export function deriveMessagesTimelineRows(
             groupId,
             hiddenCount: visibleGroupedEntries.length,
             expanded,
-            summary: usesSingleToolCallLabel
-              ? (singleToolCallLabel(singleEntry, resolve) ??
-                workEntryDisplayLabel(singleEntry, undefined, resolve))
-              : singleEntry !== null && !workLogEntryIsToolLike(singleEntry)
+            summary:
+              singleEntry !== null && !workLogEntryIsToolLike(singleEntry)
                 ? singleEntry.label
                 : summarizeToolGroup(visibleGroupedEntries, resolve, input.locale).summary,
             summaryKind,
             ...(groupToolSurface ? { toolSurface: groupToolSurface } : {}),
             ...(groupToolIcon ? { toolIcon: groupToolIcon } : {}),
-            ...(summaryToolIcon ? { summaryToolIcon } : {}),
             ...(primarySourceKey ? { toolSourceKey: primarySourceKey } : {}),
             hasFailure:
               latestToolEntry !== undefined &&
@@ -2974,10 +2898,10 @@ export function deriveMessagesTimelineRows(
       timelineEntry.message.role === "assistant" &&
       runIdIsActiveResponse(timelineEntry.message.runId);
 
-    const isTerminalAssistantMessage =
+    const showAssistantMeta =
       timelineEntry.message.role === "assistant" &&
-      terminalAssistantMessageIds.has(timelineEntry.message.id);
-    const showAssistantMeta = isTerminalAssistantMessage && !assistantResponseStillInProgress;
+      terminalAssistantMessageIds.has(timelineEntry.message.id) &&
+      !assistantResponseStillInProgress;
 
     nextRows.push({
       kind: "message",
@@ -2990,16 +2914,10 @@ export function deriveMessagesTimelineRows(
           : null,
       handoffExpanded: input.expandedHandoffMessageIds?.has(timelineEntry.message.id) ?? false,
       delegate: delegateByMessageId.get(timelineEntry.message.id) ?? null,
-      durationStart:
-        durationStartByMessageId.get(timelineEntry.message.id) ?? timelineEntry.message.createdAt,
       ...(timelineEntry.projectedItem === undefined
         ? {}
         : { projectedItem: timelineEntry.projectedItem }),
       showAssistantMeta,
-      showAssistantTimestamp:
-        isTerminalAssistantMessage &&
-        assistantResponseStillInProgress &&
-        !timelineEntry.message.streaming,
       suppressEmptyResponse:
         timelineEntry.message.role === "assistant" &&
         timelineEntry.message.runId != null &&
@@ -3132,7 +3050,6 @@ export function deriveMessagesTimelineRows(
     nextRows.push({
       ...steer,
       showAssistantMeta: false,
-      showAssistantTimestamp: false,
       showAssistantCopyButton: false,
       assistantCopyStreaming: false,
       revertTurnCount: revertTurnCountByUserMessageId.get(steer.message.id),
@@ -3646,7 +3563,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       const bm = b as typeof a;
       return (
         a.message === bm.message &&
-        a.durationStart === bm.durationStart &&
         a.handoff?.target === bm.handoff?.target &&
         a.handoff?.kind === bm.handoff?.kind &&
         a.handoffExpanded === bm.handoffExpanded &&
@@ -3655,7 +3571,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.delegate?.substituted === bm.delegate?.substituted &&
         a.projectedItem === bm.projectedItem &&
         a.showAssistantMeta === bm.showAssistantMeta &&
-        a.showAssistantTimestamp === bm.showAssistantTimestamp &&
         a.assistantMetaBelow === bm.assistantMetaBelow &&
         a.suppressEmptyResponse === bm.suppressEmptyResponse &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&

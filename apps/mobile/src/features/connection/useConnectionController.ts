@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
-import { useMemo, useCallback } from "react";
+import { useCallback } from "react";
 import { environmentCatalog } from "../../connection/catalog";
 import {
   connectPairingUrl as connectPairingUrlAtom,
@@ -7,11 +7,10 @@ import {
 } from "../../connection/onboarding";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { unregisterEnvironmentApns } from "../agent-awareness/ApnsDeviceRegistration";
-import { useEnvironments } from "../../state/environments";
-import { projectWorkspaceEnvironment, type WorkspaceEnvironment } from "../../state/workspaceModel";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 
 export function useConnectionController() {
-  const { environments } = useEnvironments();
+  const connectedEnvironments = useWorkspaceEnvironments();
   const connectPairingUrlMutation = useAtomCommand(connectPairingUrlAtom, {
     reportFailure: false,
   });
@@ -24,14 +23,6 @@ export function useConnectionController() {
   const setEnvironmentPinnedMutation = useAtomCommand(
     environmentCatalog.setPinned,
     "environment pin",
-  );
-
-  const connectedEnvironments = useMemo<ReadonlyArray<WorkspaceEnvironment>>(
-    () =>
-      environments.map((environment) =>
-        projectWorkspaceEnvironment(environment.environmentId, environment),
-      ),
-    [environments],
   );
 
   const connectPairingUrl = useCallback(

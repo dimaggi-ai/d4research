@@ -1,5 +1,4 @@
 import type { NavigationState, PartialState } from "@react-navigation/native";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 
 const harness = vi.hoisted(() => ({
@@ -27,15 +26,8 @@ vi.mock("@react-navigation/native", () => ({
     replaceParams: (params: object) => ({ type: "REPLACE_PARAMS", payload: { params } }),
   },
 }));
-vi.mock("../../connection/onboarding", () => ({ connectPairingUrl: {} }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
-vi.mock("@d4research/client-runtime/state/runtime", () => ({
-  runAtomCommand: async (_registry: unknown, _command: unknown, input: { pairingUrl: string }) => {
-    const outcome = await harness.pair(input.pairingUrl);
-    return outcome.ok
-      ? AsyncResult.success(undefined)
-      : AsyncResult.fail(new Error(outcome.error ?? "Failed to pair with the environment."));
-  },
+vi.mock("../../state/use-remote-environment-registry", () => ({
+  pairEnvironment: harness.pair,
 }));
 vi.mock("../layout/workspace/workspace-selection-store", () => ({
   workspaceHasColumns: () => harness.columns,

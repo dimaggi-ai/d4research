@@ -21,10 +21,7 @@ type PreferencesUpdate =
       ) => Partial<MobilePreferences.Preferences>;
     };
 
-/**
- * Optimistic patches are kept separately so writes made while persistence is still loading cannot
- * be replaced by the eventual read result.
- */
+/** Keep optimistic patches separate so hydration cannot overwrite pending writes. */
 export function createMobilePreferencesState(
   runtime: Atom.AtomRuntime<MobilePreferences.MobilePreferencesStore>,
 ) {
@@ -125,7 +122,7 @@ export function createMobilePreferencesState(
 }
 
 const mobilePreferencesRuntime = Atom.runtime(Runtime.layer);
-export const mobilePreferencesState = createMobilePreferencesState(mobilePreferencesRuntime);
+const mobilePreferencesState = createMobilePreferencesState(mobilePreferencesRuntime);
 
 export const mobilePreferencesAtom = mobilePreferencesState.preferencesAtom;
 export const saveMobilePreferences = mobilePreferencesState.savePreferences;

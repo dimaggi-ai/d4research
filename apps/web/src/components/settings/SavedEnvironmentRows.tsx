@@ -234,9 +234,9 @@ export function SavedBackendListRow({
         : gt`Switched off`
   }${
     bundledUpdateAvailable
-      ? `\nUpdate available: this app's bundled server ${bundledRuntime.runtime.version}`
+      ? `\n${gt`Update available: this app's bundled server ${{ version: bundledRuntime.runtime.version }}`}`
       : versionMismatch
-        ? `\nUpdate available: ${versionMismatch.serverVersion} → ${versionMismatch.clientVersion}`
+        ? `\n${gt`Update available: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ clientVersion: versionMismatch.clientVersion }}`}`
         : ""
   }`;
 

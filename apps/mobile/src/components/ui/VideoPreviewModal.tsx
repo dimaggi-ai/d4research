@@ -1,16 +1,24 @@
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Dialog from "./Dialog";
 import { requireNativeModule } from "expo";
+import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, msg } from "gt-react-native";
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId } from "react";
+
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
+import { usePreviewPresentation, videoPreviewKey } from "../../lib/previewPresentation";
 import { fullscreenVideoClosed, fullscreenVideoOpened } from "../../lib/videoAudioSession";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import { mediaVideoPreviewUri, type VideoPreviewSource } from "../../lib/videoPreviewSource";
+import { refreshAssetUrl } from "../../state/assets";
 import { usePreparedConnection } from "../../state/session";
-import { useIsFocused } from "@react-navigation/native";
-import { Keyboard } from "react-native";
-import { useAssetUrlState, useRefreshAssetUrl } from "../../state/assets";
+import {
+  acquireAudioSession,
+  activateAudioSession,
+  isAudioSessionOwner,
+  releaseAudioSession,
+} from "../../lib/audioSession";
 
 export type { VideoPreviewSource } from "../../lib/videoPreviewSource";
 
@@ -22,6 +30,10 @@ const NativeControls = requireNativeModule<{
     identifier: string,
   ): Promise<void>;
   dismissVideo(identifier: string): Promise<void>;
+  addListener(
+    event: "videoPlaybackChange",
+    listener: (event: { identifier: string; isPlaying: boolean }) => void,
+  ): { remove(): void };
 }>("T3NativeControls");
 
 function NativeVideoPreview(props: {
@@ -36,70 +48,92 @@ function NativeVideoPreview(props: {
   const onRequestClose = useEffectEvent(props.onRequestClose);
   const environmentId =
     source.type === "media" && "environmentId" in source ? source.environmentId : null;
-  const resource = source.type === "media" && "resource" in source ? source.resource : null;
   const preparedConnection = usePreparedConnection(environmentId);
-  const assetUrl = useAssetUrlState(environmentId, resource);
-  const refreshAssetUrl = useEffectEvent(useRefreshAssetUrl(environmentId, resource));
   const name = source.type === "media" ? source.name : source.attachment.name;
-  // The first minted URL is kept so a background refresh does not restart playback.
-  const resolvedUrl =
-    source.type === "media"
-      ? mediaVideoPreviewUri(source, assetUrl._tag === "Success" ? assetUrl.url : null)
-      : null;
-  const [playbackUrl, setPlaybackUrl] = useState<string | null>(resolvedUrl);
-  const loadError =
-    resource !== null && playbackUrl === null
-      ? preparedConnection._tag === "None"
-        ? "Reconnect to this environment and open the video again."
-        : assetUrl._tag === "Failure"
-          ? "Could not load this video. Check the connection and try again."
-          : null
-      : null;
+  // Mints a fresh URL for each presentation: AVKit retains the URL and offers no retry,
+  // so a cached link that expired while the app was suspended would fail to play.
+  const resolvePlaybackUrl = useEffectEvent(async (): Promise<string> => {
+    if (source.type !== "media") throw new Error(m(msg("Could not load this video.")));
+    if (!("resource" in source)) return source.uri;
+    const url = await refreshAssetUrl(source.environmentId, source.resource).catch(() => null);
+    const playbackUrl = mediaVideoPreviewUri(source, url);
+    if (playbackUrl !== null) return playbackUrl;
+    throw new Error(
+      preparedConnection._tag === "None"
+        ? m(msg("Reconnect to this environment and open the video again."))
+        : m(msg("Could not load this video. Check the connection and try again.")),
+    );
+  });
+  const reauthorize = useEffectEvent(() => {
+    if (source.type === "media" && "resource" in source) {
+      void refreshAssetUrl(source.environmentId, source.resource).catch(() => {});
+    }
+  });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Dismiss the native keyboard before presenting the fullscreen player.
-  useEffect(() => Keyboard.dismiss(), []);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hold the native fullscreen audio session until the video preview unmounts.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- presents the native fullscreen video and owns its audio session and file lease until cleanup
   useEffect(() => {
-    fullscreenVideoOpened();
-    return () => fullscreenVideoClosed();
-  }, []);
-  if (playbackUrl === null && resolvedUrl !== null) setPlaybackUrl(resolvedUrl);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Present a native failure alert and close the unavailable video route.
-  useEffect(() => {
-    if (!loadError) return;
-    Dialog.alert("Could not open video", loadError);
-    onRequestClose();
-  }, [loadError]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Present and dismiss the native AVKit player while holding its local file lease.
-  useEffect(() => {
-    if (localAttachment === null && playbackUrl === null) return;
     const controller = new AbortController();
+    let token: ReturnType<typeof acquireAudioSession> | null = null;
+    const release = () => {
+      if (token) void releaseAudioSession(token).catch(() => {});
+      token = null;
+    };
+    const acquire = () => {
+      const next = acquireAudioSession("playback", () => {
+        release();
+        void NativeControls.dismissVideo(identifier).catch(() => {});
+      });
+      if (!isAudioSessionOwner(next)) {
+        void NativeControls.dismissVideo(identifier).catch(() => {});
+        return null;
+      }
+      token = next;
+      return next;
+    };
+    const subscription = NativeControls.addListener("videoPlaybackChange", (event) => {
+      if (event.identifier !== identifier || controller.signal.aborted) return;
+      if (event.isPlaying) {
+        if (!token) acquire();
+      } else release();
+    });
     let ready = false;
+    fullscreenVideoOpened();
     void (async () => {
       const file =
         localAttachment !== null
           ? await loadLocalAttachmentPreview(localAttachment, controller.signal)
           : null;
       if (localAttachment !== null && !file) return;
-      await (async () => {
-        if (controller.signal.aborted) return;
-        ready = true;
-        await NativeControls.presentVideo(
-          file?.uri ?? playbackUrl!,
-          name,
-          source.sourceIdentifier ?? "",
-          identifier,
-        );
-        if (!controller.signal.aborted) onRequestClose();
-      })().finally(() => {
-        // Native completion follows dismissal, so local playback keeps its file lease.
+      const uri = file?.uri ?? (await resolvePlaybackUrl());
+      if (controller.signal.aborted) {
         file?.dispose();
-      });
+        return;
+      }
+      const current = acquire();
+      if (
+        !current ||
+        !(await activateAudioSession(current, { nativePlayback: true })) ||
+        controller.signal.aborted
+      ) {
+        release();
+        file?.dispose();
+        if (!controller.signal.aborted) onRequestClose();
+        return;
+      }
+      ready = true;
+      const presented = await settlePromise(() =>
+        NativeControls.presentVideo(uri, name, source.sourceIdentifier ?? "", identifier),
+      );
+      // Native completion follows dismissal, so local playback keeps its file lease.
+      file?.dispose();
+      release();
+      if (AsyncResult.isFailure(presented)) throw squashAtomCommandFailure(presented);
+      if (!controller.signal.aborted) onRequestClose();
     })().catch((error: unknown) => {
+      release();
       if (controller.signal.aborted) return;
-      // AVKit gives no retry, so re-mint now; the cached URL may simply have expired.
-      if (ready) void refreshAssetUrl();
+      // AVKit gives no retry, so re-mint now; the minted URL may already be unusable.
+      if (ready) reauthorize();
       Dialog.alert(
         readMessages()(msg("Could not open video")),
         ready
@@ -116,9 +150,12 @@ function NativeVideoPreview(props: {
     });
     return () => {
       controller.abort();
+      fullscreenVideoClosed();
+      subscription.remove();
+      release();
       void NativeControls.dismissVideo(identifier).catch(() => undefined);
     };
-  }, [localAttachment, name, source.sourceIdentifier, playbackUrl, identifier]);
+  }, [localAttachment, name, source.sourceIdentifier, identifier]);
 
   return null;
 }
@@ -129,14 +166,10 @@ export function VideoPreviewModal(props: {
   /** Android only: iOS plays in AVKit, which has no app actions. */
   readonly onAttachFile?: AttachPreviewFile | undefined;
 }) {
-  const isFocused = useIsFocused();
-  const hasSource = props.source !== null;
-  const onRequestClose = useEffectEvent(props.onRequestClose);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Close the native video presentation when navigation loses focus.
-  useEffect(() => {
-    if (!isFocused && hasSource) onRequestClose();
-  }, [isFocused, hasSource]);
-
-  if (!props.source || !isFocused) return null;
+  usePreviewPresentation(
+    props.source === null ? null : videoPreviewKey(props.source),
+    props.onRequestClose,
+  );
+  if (!props.source) return null;
   return <NativeVideoPreview source={props.source} onRequestClose={props.onRequestClose} />;
 }

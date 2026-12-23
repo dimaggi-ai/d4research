@@ -53,9 +53,15 @@ function bannerPriority(item: ComposerBannerStackEntry) {
 interface ComposerBannerStackProps {
   readonly className?: string;
   readonly items: ReadonlyArray<ComposerBannerStackEntry>;
+  /** Whole cards that stand apart, for layouts where a notice must not touch or move the composer. */
+  readonly detached?: boolean;
 }
 
-export function ComposerBannerStack({ className, items }: ComposerBannerStackProps) {
+export function ComposerBannerStack({
+  className,
+  items,
+  detached = false,
+}: ComposerBannerStackProps) {
   const [stackExpanded, setStackExpanded] = useState(false);
   const noticesRef = useRef<HTMLDivElement>(null);
   const peekRef = useRef<HTMLButtonElement>(null);
@@ -100,6 +106,24 @@ export function ComposerBannerStack({ className, items }: ComposerBannerStackPro
   const orderedItems = items.toSorted((a, b) => bannerPriority(a) - bannerPriority(b));
   const frontItem = orderedItems[0];
   if (!frontItem) return null;
+  if (detached) {
+    return orderedItems.map((item) => (
+      <div
+        key={item.id}
+        data-composer-banner-stack="true"
+        className="transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none"
+      >
+        <ComposerBannerStackAlert
+          item={item}
+          attached={false}
+          exiting={false}
+          onDismissRequest={() => {
+            if ("onDismiss" in item) item.onDismiss?.();
+          }}
+        />
+      </div>
+    ));
+  }
   const stackedItems = orderedItems.slice(1);
   const hasStack = stackedItems.length > 0;
   const showCollapsedStackCap = hasStack && exitingItemId !== frontItem.id;
@@ -381,7 +405,7 @@ function ComposerBannerStackAlert({
   }
   return (
     <ComposerBanner.Root
-      role="alert"
+      role={item.variant === "error" || item.variant === "warning" ? "alert" : undefined}
       placement={attached ? "attached" : "floating"}
       variant={item.variant}
       density="comfortable"

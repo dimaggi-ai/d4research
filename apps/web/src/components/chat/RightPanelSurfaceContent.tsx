@@ -153,13 +153,18 @@ export function RightPanelSurfaceContent(props: RightPanelSurfaceContentProps) {
   const workspaceRootOf = (candidate: FilePanelSurface) =>
     (candidate.kind === "file" ? candidate.workspaceRoot : undefined) ?? files.workspaceRoot;
   const keptWorkspace = keptSurfaces.filter((candidate) => !isAttachmentSurface(candidate));
-  // Workspace file tabs share one panel, which shows the selected one or else the last document.
-  const workspaceSurface =
+  // File tabs of one folder share a panel, which shows the selected tab or else the last document.
+  const workspaceSurfaces =
     files.projectName === null || !files.workspaceRoot
-      ? null
-      : activeFile && !isAttachmentSurface(activeFile)
-        ? activeFile
-        : (keptWorkspace[0] ?? null);
+      ? []
+      : [
+          ...(activeFile && !isAttachmentSurface(activeFile) ? [activeFile] : []),
+          ...keptWorkspace,
+        ].filter(
+          (candidate, index, all) =>
+            all.findIndex((other) => workspaceRootOf(other) === workspaceRootOf(candidate)) ===
+            index,
+        );
   const keptAttachments = keptSurfaces.filter(isAttachmentSurface);
   const attachmentSurfaces =
     activeFile && isAttachmentSurface(activeFile) && !keptIds.includes(activeFile.id)
@@ -167,7 +172,7 @@ export function RightPanelSurfaceContent(props: RightPanelSurfaceContentProps) {
       : keptAttachments;
   // Ordered by key: React moves the nodes of keyed children that change order, and a moved
   // scroller starts over.
-  const panels = [...(workspaceSurface ? [workspaceSurface] : []), ...attachmentSurfaces]
+  const panels = [...workspaceSurfaces, ...attachmentSurfaces]
     .map((panel) => {
       const attachment = panel.kind === "file" ? panel.attachment : undefined;
       return {
@@ -265,10 +270,17 @@ function FilePanel(
         )
       }
       onAttachFile={files.onAttachFile}
-      onNavigateFolder={(relativePath, folderTrail, keepSource) =>
+      onNavigateFolder={(relativePath, folderTrail, keepSource, workspaceRoot) =>
         useRightPanelStore
           .getState()
-          .navigateFolder(threadRef, surface.id, relativePath, folderTrail, keepSource)
+          .navigateFolder(
+            threadRef,
+            surface.id,
+            relativePath,
+            folderTrail,
+            keepSource,
+            workspaceRoot === files.workspaceRoot ? null : workspaceRoot,
+          )
       }
       folderTrail={surface.folderTrail}
       onPendingChange={files.onPendingChange}

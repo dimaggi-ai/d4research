@@ -773,6 +773,12 @@ describe("rightPanelStore", () => {
       revealLine: null,
       revealRequestId: 1,
     });
+
+    // The explorer can show another folder than the tab it is in.
+    store.navigateFolder(refA, "file:apps/web/src", "docs", "docs", false, "/other");
+    expect(state().surfaces[1]).toMatchObject({ relativePath: "docs", workspaceRoot: "/other" });
+    store.navigateFolder(refA, state().activeSurfaceId!, "src", "src", false, null);
+    expect(state().activeSurfaceId).toBe("file:src");
   });
 
   it("replaces the standalone explorer with peer file surfaces", () => {

@@ -253,10 +253,9 @@ interface RightPanelStoreState {
     workspaceRoot?: string,
   ) => void;
   /**
-   * Moves the folder browser in `surfaceId` to `relativePath` in place, so walking
-   * the breadcrumbs does not leave a tab behind per folder. `""` is the workspace
-   * root, which is the files explorer. `folderTrail` is kept for the way back down.
-   * `keepSource` opens the folder beside the source tab instead, for a file preview.
+   * Moves the folder tab in place, so breadcrumbs leave no tab behind per folder; `""` is the
+   * explorer, and `folderTrail` is the way back down. `keepSource` opens it beside a file preview.
+   * `workspaceRoot` defaults to the source tab's; null is the thread's own folder.
    */
   navigateFolder: (
     ref: ScopedThreadRef,
@@ -264,7 +263,7 @@ interface RightPanelStoreState {
     relativePath: string,
     folderTrail: string,
     keepSource?: boolean,
-    workspaceRoot?: string,
+    workspaceRoot?: string | null,
   ) => void;
   openAttachment: (ref: ScopedThreadRef, attachment: ChatFileAttachment) => void;
   openPullRequest: (
@@ -1469,8 +1468,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             const index = current.surfaces.findIndex((surface) => surface.id === surfaceId);
             if (index < 0) return current;
             const source = current.surfaces[index]!;
-            const root =
-              workspaceRoot ?? (source.kind === "file" ? source.workspaceRoot : undefined);
+            const sourceRoot = source.kind === "file" ? source.workspaceRoot : undefined;
+            const root = workspaceRoot === undefined ? sourceRoot : (workspaceRoot ?? undefined);
             const trail = folderTrail === relativePath ? {} : { folderTrail };
             const target: RightPanelSurface =
               relativePath === "" && root === undefined

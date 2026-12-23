@@ -377,6 +377,51 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
+  it.effect("refreshes without starting Git until a config file behind the answer changes", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fileSystem
+        .makeTempDirectoryScoped({ prefix: "t3-repository-identity-refresh-" })
+        .pipe(Effect.flatMap(fileSystem.realPath));
+      const nested = path.join(cwd, "nested");
+      yield* fileSystem.makeDirectory(nested);
+      yield* git(cwd, ["init"]);
+      yield* git(cwd, ["remote", "add", "origin", "git@github.com:T3Tools/t3code.git"]);
+
+      const runner = yield* ProcessRunner.ProcessRunner;
+      let runs = 0;
+      const resolver = yield* RepositoryIdentityResolver.make().pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, {
+          run: (input) =>
+            Effect.suspend(() => {
+              runs++;
+              return runner.run(input);
+            }),
+        }),
+      );
+      const refresh = (folder: string) =>
+        Effect.map(
+          resolver.resolve(folder, { refresh: true }),
+          (identity) => identity?.canonicalKey,
+        );
+      expect(yield* refresh(cwd)).toBe("github.com/t3tools/t3code");
+
+      runs = 0;
+      expect(yield* refresh(cwd)).toBe("github.com/t3tools/t3code");
+      expect(runs).toBe(0);
+
+      yield* git(cwd, ["remote", "set-url", "origin", "git@github.com:T3Tools/moved.git"]);
+      expect(yield* refresh(cwd)).toBe("github.com/t3tools/moved");
+
+      // A folder below the root can become a repository without the root's config changing.
+      expect(yield* refresh(nested)).toBe("github.com/t3tools/moved");
+      yield* git(nested, ["init"]);
+      yield* git(nested, ["remote", "add", "origin", "git@github.com:T3Tools/nested.git"]);
+      expect(yield* refresh(nested)).toBe("github.com/t3tools/nested");
+    }).pipe(Effect.provide(ProcessRunner.layer)),
+  );
+
   it.effect("reports a fork's own remote as origin next to the upstream identity", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

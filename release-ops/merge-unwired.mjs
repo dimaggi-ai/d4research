@@ -18,8 +18,11 @@ const ROOTS = [
 const SOURCE = /\.tsx?$/;
 const SKIPPED = /\.(test|stories)\.|\.d\.ts$|\/i18n\/|\/dev\/|test-?utils|fixtures?/;
 const COMMENT = /\/\*.*?\*\/|(?<![:"'`])\/\/[^\n]*/gs;
+const MODULE_PATH = /\b(?:from|import)\s*\(?\s*"[^"]*"/g;
 const WORD = /[A-Za-z_$][\w$]*/g;
 const EXPORT = /^export (?:async )?(?:function\*?|const|class) (\w+)/gm;
+// A callback or method in a type, such as an option of a hook or an action of a store.
+const MEMBER = /^\s+(?:readonly )?(\w+)\??: [(<]/gm;
 // Server requests go through namespaces such as threadEnvironment.archive.
 const REQUEST =
   /\b([a-z]\w*(?:Environment|EnvironmentThreads|EnvironmentThreadDetails))\s*\.\s*(\w+)/g;
@@ -55,7 +58,8 @@ function index(sources) {
     map.set(key, paths);
   };
   for (const [path, source] of sources) {
-    const code = source.replace(COMMENT, "");
+    // A module is often named after its hook, so its path would count as a use of that hook.
+    const code = source.replace(COMMENT, "").replace(MODULE_PATH, "");
     for (const [word] of code.matchAll(WORD)) add(words, word, path);
     for (const [, scope, name] of code.matchAll(REQUEST)) add(requests, `${scope}.${name}`, path);
   }
@@ -73,6 +77,13 @@ export function findUnwired(ours, upstream) {
       const uses = own.words.get(name);
       if (uses === undefined || uses.size > 1 || uses.get(path) > 1) continue;
       const users = [...(theirs.words.get(name)?.keys() ?? [])].filter((user) => user !== path);
+      if (users.length > 0) found.set(`${name} (${path})`, users);
+    }
+    if (!theirs.sources.has(path)) continue;
+    for (const [, name] of source.matchAll(MEMBER)) {
+      const upstreamUses = theirs.words.get(name);
+      if (own.words.get(name)?.size !== 1 || !upstreamUses?.has(path)) continue;
+      const users = [...upstreamUses.keys()].filter((user) => user !== path);
       if (users.length > 0) found.set(`${name} (${path})`, users);
     }
   }

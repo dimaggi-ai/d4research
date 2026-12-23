@@ -1,8 +1,10 @@
+import { scopeThreadRef } from "@d4research/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { act, render } from "../../test/render";
 import { expect, it, vi } from "vite-plus/test";
 import { useVoiceConversation } from "./useVoiceConversation";
 
-it("keeps the microphone open across renders and stops it when its conversation unmounts", async () => {
+it("keeps the microphone open across renders and stops it when its conversation switches threads or unmounts", async () => {
   const stopTrack = vi.fn();
   const stopRecorder = vi.fn();
   const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop: stopTrack }] }));
@@ -44,9 +46,12 @@ it("keeps the microphone open across renders and stops it when its conversation 
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
   const container = document.createElement("div");
   document.body.append(container);
-  function Conversation({ revision }: { revision: number }) {
+  function Conversation({ revision, thread }: { revision: number; thread?: string }) {
     const voice = useVoiceConversation({
       messages: [],
+      threadRef: thread
+        ? scopeThreadRef(EnvironmentId.make("voice-env"), ThreadId.make(thread))
+        : null,
       onTranscript: () => true,
       onError: vi.fn(),
     });
@@ -65,9 +70,17 @@ it("keeps the microphone open across renders and stops it when its conversation 
     await screen.rerender(<Conversation revision={1} />);
     expect(container.textContent).toBe("1:listening");
     expect(stopTrack).not.toHaveBeenCalled();
-    await screen.unmount();
+    await screen.rerender(<Conversation revision={2} thread="first" />);
+    expect(container.textContent).toBe("2:listening");
+    await screen.rerender(<Conversation revision={3} thread="second" />);
+    expect(container.textContent).toBe("3:idle");
     expect(stopTrack).toHaveBeenCalledOnce();
     expect(stopRecorder).toHaveBeenCalledOnce();
+    await act(async () => container.querySelector("button")!.click());
+    expect(container.textContent).toBe("3:listening");
+    await screen.unmount();
+    expect(stopTrack).toHaveBeenCalledTimes(2);
+    expect(stopRecorder).toHaveBeenCalledTimes(2);
   } finally {
     container.remove();
     Object.defineProperty(navigator, "mediaDevices", {

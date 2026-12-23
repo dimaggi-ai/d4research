@@ -8736,10 +8736,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       AND status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
                   )
                   OR node.node_id IN (
-                    SELECT node_id FROM orchestration_v2_projection_runtime_requests
-                    WHERE thread_id = ${threadId} AND status = 'pending'
-                  )
-                  OR node.node_id IN (
                     SELECT item.node_id FROM orchestration_v2_projection_turn_items AS item
                     WHERE item.thread_id = ${threadId}
                       AND item.type IN ('command_execution', 'dynamic_tool', 'subagent')
@@ -8760,7 +8756,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               UNION ALL
               SELECT node.payload_json, node.started_at, node.node_id
               FROM orchestration_v2_projection_nodes AS node
-              WHERE node.thread_id = ${threadId}
+              -- The + makes this look nodes up by request, not walk the thread's settled nodes.
+              WHERE +node.thread_id = ${threadId}
                 AND node.status NOT IN ('pending', 'starting', 'running', 'waiting')
                 AND node.node_id IN (
                   SELECT node_id FROM orchestration_v2_projection_runtime_requests

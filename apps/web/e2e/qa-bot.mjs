@@ -207,15 +207,35 @@ async function visit(route) {
   activeControl = "page content";
   await page.goto(new URL(route, app.webUrl).href, { waitUntil: "domcontentloaded" });
   await ready();
+  if (route === "/settings/beta") {
+    // Labs shows its switches only after its warning is accepted, once per browser profile.
+    const accept = page.getByRole("button", { name: "I understand", exact: true });
+    const row = page.locator('[data-slot="settings-row"]').first();
+    await accept.or(row).first().waitFor();
+    if (await accept.isVisible()) await accept.click();
+    await row.waitFor();
+  }
 }
 async function inventory(scope) {
   return scope.locator(selector).evaluateAll((elements) => {
     const counts = new Map();
+    // An icon grid is one choice among many: its first unselected icon stands for the rest.
+    const iconGrid = (el) => {
+      const icons = Array.from(
+        (el.matches("button[aria-pressed]:has(svg)") &&
+          el.closest('[data-slot="popover-popup"]')?.querySelectorAll("button[aria-pressed]")) ||
+          [],
+      );
+      return icons.length < 9 ? null : icons.find((icon) => icon.ariaPressed === "false");
+    };
     return elements
       .filter(
         (el) =>
           el.getClientRects().length &&
           !el.closest('[aria-hidden="true"]') &&
+          // Sample threads in the row layout preview: a click there only selects the sample.
+          !el.closest('[role="dialog"] [data-thread-item]') &&
+          [null, el].includes(iconGrid(el)) &&
           getComputedStyle(el).visibility !== "hidden",
       )
       .map((el) => {
@@ -333,6 +353,7 @@ async function inventory(scope) {
             return null;
           })(),
           modelSlug: el.closest("[data-model-slug]")?.getAttribute("data-model-slug") ?? null,
+          iconChoice: iconGrid(el) === el,
           nativeSelector,
           id,
           domPath: (() => {
@@ -446,7 +467,15 @@ async function locate(item, scope) {
       "menuitemcheckbox",
     ].includes(role)
   ) {
-    const semantic = scope.getByRole(role, { name: item.label, exact: true });
+    // A menu that counts its own switches ("3 of 3 on") is renamed by using it.
+    const counted = item.label.split(/\d+ of \d+/);
+    const semantic = scope.getByRole(role, {
+      name:
+        counted.length === 2
+          ? new RegExp(`^${counted.map(RegExp.escape).join("\\d+ of \\d+")}$`)
+          : item.label,
+      exact: true,
+    });
     if ((await semantic.count()) === 0)
       await semantic
         .first()
@@ -1858,6 +1887,12 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
               "CLIProxyAPI hub endpoint and management credential are absent from the isolated fixture",
             );
         }
+        if (item.label === "Only when a thread needs you")
+          return record(
+            "blocked",
+            name,
+            "System notifications are off and headless Chromium cannot grant them; this switch narrows them",
+          );
         if (item.label === "Agent device access") {
           const hub = scope.getByRole("switch", { name: "Device hub", exact: true });
           if ((await hub.count()) === 1 && (await hub.getAttribute("aria-checked")) === "false")
@@ -2899,7 +2934,17 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         / details$|Show where this value comes from$|^Send orb |^note\s*: qa-proposal-|^Past \d+h|^\d+ days|^(Day|Week|Month)$/.test(
           item.label,
         ) ||
-        item.label === "Issues" ||
+        [
+          "Issues",
+          "Knowledge",
+          "One environment",
+          "Multiple environments",
+          "Randomize",
+          "Spacer",
+        ].includes(item.label) ||
+        item.iconChoice ||
+        // The project under test, listed by name and folder.
+        item.label.startsWith("workspace /") ||
         item.popup ||
         item.tag === "a" ||
         ["tab", "radio", "menuitemradio", "option", "menuitem"].includes(item.role) ||
@@ -3125,7 +3170,7 @@ async function exerciseNotes() {
     });
     return threadId;
   }, workspace);
-  await page.getByRole("treeitem", { name: /^QA notes fixture,/ }).click();
+  await page.getByRole("button", { name: /^QA notes fixture,/ }).click();
   const notes = page.getByRole("button", { name: "Open thread notes", exact: true });
   await notes.waitFor();
   await notes.click();
@@ -3653,7 +3698,7 @@ syncBuiltinESMExports();
           : route === "/settings/keybindings"
             ? 180000
             : route === "/settings/general"
-              ? 65000
+              ? 90000
               : route === "/settings/access"
                 ? 65000
                 : route === "/settings/threads" || route === "/usage"

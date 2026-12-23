@@ -75,14 +75,15 @@ export function findUnwired(ours, upstream) {
     for (const [, name] of source.matchAll(EXPORT)) {
       exported.add(name);
       const uses = own.words.get(name);
-      if (uses === undefined || uses.size > 1 || uses.get(path) > 1) continue;
+      if (uses?.size !== 1 || uses.get(path) !== 1) continue;
       const users = [...(theirs.words.get(name)?.keys() ?? [])].filter((user) => user !== path);
       if (users.length > 0) found.set(`${name} (${path})`, users);
     }
     if (!theirs.sources.has(path)) continue;
     for (const [, name] of source.matchAll(MEMBER)) {
+      const uses = own.words.get(name);
       const upstreamUses = theirs.words.get(name);
-      if (own.words.get(name)?.size !== 1 || !upstreamUses?.has(path)) continue;
+      if (uses?.size !== 1 || !uses.has(path) || !upstreamUses?.has(path)) continue;
       const users = [...upstreamUses.keys()].filter((user) => user !== path);
       if (users.length > 0) found.set(`${name} (${path})`, users);
     }

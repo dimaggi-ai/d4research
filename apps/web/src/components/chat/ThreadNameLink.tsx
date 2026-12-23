@@ -1,5 +1,9 @@
 import { threadReferenceRef } from "@d4research/client-runtime/thread-origin";
-import type { EnvironmentId, OrchestrationV2ThreadReference, ThreadId } from "@d4research/contracts";
+import type {
+  EnvironmentId,
+  OrchestrationV2ThreadReference,
+  ThreadId,
+} from "@d4research/contracts";
 import { useGT } from "gt-react";
 import { use, type KeyboardEvent } from "react";
 

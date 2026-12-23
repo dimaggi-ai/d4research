@@ -5,7 +5,10 @@ import type {
   ReviewDiffPreviewInput,
   ReviewDiffPreviewSource,
 } from "@d4research/contracts";
-import { reviewFileGroupSize, reviewFilePatchQueries } from "@d4research/client-runtime/state/review";
+import {
+  reviewFileGroupSize,
+  reviewFilePatchQueries,
+} from "@d4research/client-runtime/state/review";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

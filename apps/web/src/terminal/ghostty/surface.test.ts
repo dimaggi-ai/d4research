@@ -28,7 +28,8 @@ vi.mock("@d4research/terminal-ghostty/vendor/ghostty-vt.wasm?url", async () => (
   default: (await import("@d4research/terminal-ghostty/vendor/ghostty-vt.wasm?inline")).default,
 }));
 vi.mock("@d4research/terminal-ghostty/vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
-  default: (await import("@d4research/terminal-ghostty/vendor/ghostty-write-pty.wasm?inline")).default,
+  default: (await import("@d4research/terminal-ghostty/vendor/ghostty-write-pty.wasm?inline"))
+    .default,
 }));
 vi.mock("@d4research/terminal-ghostty/links", async (importOriginal) => {
   const links = await importOriginal<typeof import("@d4research/terminal-ghostty/links")>();

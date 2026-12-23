@@ -2,7 +2,12 @@ import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
+import {
+  environmentThreadDetails,
+  threadEnvironment,
+  useEnvironmentThread,
+} from "../../state/threads";
+import { useThreadOutline } from "../../state/use-thread-detail";
 import { useFocusEffect } from "@react-navigation/native";
 import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
 import { isAppActive, subscribeAppActive } from "../../lib/appState";
@@ -284,9 +289,9 @@ function NiaThreadRoute({
   const m = useMessages();
   const [activityOpen, setActivityOpen] = useState(false);
   const [toolCallsShown, setToolCallsShown] = useState(false);
-  const detail = useEnvironmentThread(environmentId, threadId);
-  const projection = Option.getOrNull(detail.data);
-  const thread = projection?.thread;
+  // The whole thread would redraw the screen with every streamed word.
+  const thread = useThreadOutline({ environmentId, threadId })?.projection.thread;
+  const history = useAtomValue(environmentThreadDetails.historyAtom({ environmentId, threadId }));
   const shell = useQuietThreadShell({ environmentId, threadId });
   const notice = threadId === state.threadId ? latestNiaNotice(state) : null;
   const unreadNotice =
@@ -323,7 +328,7 @@ function NiaThreadRoute({
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded. An
   // archived session opened by route is not the current context's, so it shows only itself.
   const earlierSessionsEnd =
-    current && !detail.history.hasMoreHistory && thread
+    current && !history.hasMoreHistory && thread
       ? DateTime.toEpochMillis(thread.createdAt)
       : undefined;
   const context = current

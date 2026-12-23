@@ -3471,7 +3471,7 @@ export function computeStableMessagesTimelineRows(
   previous: StableMessagesTimelineRowsState,
 ): StableMessagesTimelineRowsState {
   const sameOrder =
-    rows.length === previous.byId.size &&
+    rows.length === previous.result.length &&
     rows.every((row, index) => row.id === previous.result[index]?.id);
   const rebuiltIndex = sameOrder ? null : new Map<string, number>();
   let anyChanged = !sameOrder;

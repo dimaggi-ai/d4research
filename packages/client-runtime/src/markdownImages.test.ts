@@ -11,11 +11,12 @@ describe("classifyMarkdownImageSource", () => {
       "C:\\Users\\dara\\project\\images\\result.png",
     ],
     ["file:///workspace/project/image%20one.png", null, "/workspace/project/image one.png"],
+    ["~/Pictures/cat%20one.jpg", null, "~/Pictures/cat one.jpg"],
   ])("maps %s to a workspace file", (source, workspaceRoot, path) => {
     expect(classifyMarkdownImageSource(source, workspaceRoot)).toEqual({
       _tag: "WorkspaceFile",
       path,
-      ...(source.startsWith("file:") ? {} : { relative: true }),
+      ...(/^(file:|~\/)/.test(source) ? {} : { relative: true }),
     });
   });
 

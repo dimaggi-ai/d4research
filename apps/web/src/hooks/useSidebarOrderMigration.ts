@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   parseScopedThreadKey,
   scopeThreadRef,
   scopedThreadKey,
 } from "@d4research/client-runtime/environment";
 import { effectiveSnoozed } from "@d4research/client-runtime/state/thread-settled";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   planLegacySidebarOrderMigration,
   useSidebarThreadOrderStore,
@@ -19,17 +20,36 @@ import {
 import type { useThreadActions } from "./useThreadActions";
 import { toastManager } from "../components/ui/toast";
 
+function supportsActiveReorder(
+  configs: ReturnType<typeof useServerConfigs>,
+  environmentId: EnvironmentId,
+): boolean {
+  return configs.get(environmentId)?.environment.capabilities.threadActiveReorder === true;
+}
+
 export function useSidebarOrderMigration(
   reorderActiveThread: ReturnType<typeof useThreadActions>["reorderActiveThread"],
 ) {
-  const threads = useQuietThreadShells();
   const configs = useServerConfigs();
   const ready = useAllEnvironmentShellsBootstrapped();
   const liveSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   const attempted = useRef(false);
+  // The ref blocks a second attempt at once; the state then releases the thread subscription.
+  const [finished, setFinished] = useState(false);
+  const hasWork = useSidebarThreadOrderStore((store) => {
+    if (store.migrating) return false;
+    if (store.pendingMigration.length > 0) return true;
+    // Entries on servers that cannot store the order wait here until those servers upgrade.
+    return store.order.some((id) => {
+      const ref = parseScopedThreadKey(id);
+      return ref !== null && supportsActiveReorder(configs, ref.environmentId);
+    });
+  });
+  const enabled = ready && liveSnapshotsReady && hasWork && !finished;
+  const threads = useQuietThreadShells(false, enabled);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Migrate persisted local order to server thread keys only after live snapshots prevent overwriting remote changes.
   useEffect(() => {
-    if (!ready || !liveSnapshotsReady || attempted.current) return;
+    if (!enabled || attempted.current) return;
     const store = useSidebarThreadOrderStore.getState();
     if (store.migrating) return;
     if (store.order.length === 0 && store.pendingMigration.length === 0) return;
@@ -40,7 +60,7 @@ export function useSidebarOrderMigration(
         thread.pinnedAt == null &&
         thread.settledOverride !== "settled" &&
         !effectiveSnoozed(thread, { now }) &&
-        configs.get(thread.environmentId)?.environment.capabilities.threadActiveReorder === true,
+        supportsActiveReorder(configs, thread.environmentId),
     );
     const plan = planLegacySidebarOrderMigration({
       items: eligible.map((thread) => ({
@@ -89,8 +109,9 @@ export function useSidebarOrderMigration(
           description: "Your saved order is retained. Reopen the sidebar to retry.",
         });
       } finally {
+        setFinished(true);
         store.setMigrating(false);
       }
     })();
-  }, [configs, liveSnapshotsReady, ready, reorderActiveThread, threads]);
+  }, [configs, enabled, reorderActiveThread, threads]);
 }

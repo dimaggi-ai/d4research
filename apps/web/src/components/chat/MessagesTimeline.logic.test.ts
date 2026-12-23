@@ -5364,6 +5364,9 @@ describe("computeStableMessagesTimelineRows", () => {
 
     expect(reordered).not.toBe(initial);
     expect(reordered.result).toEqual([initial.result[1], initial.result[0]]);
+
+    const repeated = computeStableMessagesTimelineRows([firstRows[0]!, firstRows[0]!], initial);
+    expect(computeStableMessagesTimelineRows([firstRows[0]!], repeated).result).toHaveLength(1);
   });
 });
 

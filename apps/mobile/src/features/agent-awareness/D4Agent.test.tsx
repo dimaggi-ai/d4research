@@ -114,6 +114,7 @@ vi.mock("../../state/environments", () => ({
   useEnvironmentConnectionState: () => ({ data: { phase: mocks.connectionPhase } }),
 }));
 vi.mock("../../state/threads", () => ({
+  environmentThreadDetails: { historyAtom: () => "history" },
   environmentThreadShells: { threadShellAtom: () => "shell" },
   threadEnvironment: { visit: { kind: "visit" }, loadEarlierHistory: { kind: "load-earlier" } },
   useEnvironmentThread: (environmentId: EnvironmentId, threadId: ThreadId) => {
@@ -178,43 +179,48 @@ vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: {} }));
 vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   useAtomValue: (value: string) =>
-    value === "preferences"
-      ? { _tag: "Success", value: { toolCallVisibility: "showAll" } }
-      : value === "older-settled" || value === "row-permissions"
-        ? new Map()
-        : value === "list-environments"
-          ? {
-              providersByEnvironmentId: new Map(),
-              machineByEnvironmentId: new Map(),
-              settlementEnvironmentIds: new Set(),
-              snoozeEnvironmentIds: new Set(),
-              snoozePresetsByEnvironmentId: new Map(),
-              pinningEnvironmentIds: new Set(),
-              autoSettleOptOutEnvironmentIds: new Set(),
-              pinReorderEnvironmentIds: new Set(),
-              activeReorderEnvironmentIds: new Set(),
-              titleRegenerationEnvironmentIds: new Set(),
-            }
-          : value === mocks.configAtom
-            ? mocks.configLoaded
-              ? {
-                  settings: {
-                    ...DEFAULT_SERVER_SETTINGS,
-                    providerInstances: {
-                      "native-worker": { driver: ProviderDriverKind.make("codex"), enabled: true },
+    value === "history"
+      ? EMPTY_ENVIRONMENT_THREAD_STATE.history
+      : value === "preferences"
+        ? { _tag: "Success", value: { toolCallVisibility: "showAll" } }
+        : value === "older-settled" || value === "row-permissions"
+          ? new Map()
+          : value === "list-environments"
+            ? {
+                providersByEnvironmentId: new Map(),
+                machineByEnvironmentId: new Map(),
+                settlementEnvironmentIds: new Set(),
+                snoozeEnvironmentIds: new Set(),
+                snoozePresetsByEnvironmentId: new Map(),
+                pinningEnvironmentIds: new Set(),
+                autoSettleOptOutEnvironmentIds: new Set(),
+                pinReorderEnvironmentIds: new Set(),
+                activeReorderEnvironmentIds: new Set(),
+                titleRegenerationEnvironmentIds: new Set(),
+              }
+            : value === mocks.configAtom
+              ? mocks.configLoaded
+                ? {
+                    settings: {
+                      ...DEFAULT_SERVER_SETTINGS,
+                      providerInstances: {
+                        "native-worker": {
+                          driver: ProviderDriverKind.make("codex"),
+                          enabled: true,
+                        },
+                      },
+                      d4Agent: {
+                        ...DEFAULT_SERVER_SETTINGS.d4Agent,
+                        enabled: mocks.enabled,
+                        projectContexts: mocks.projectContexts,
+                        taskModelSelection: mocks.taskModelSelection,
+                      },
+                      agentMonitor: { enabled: mocks.monitorEnabled },
                     },
-                    d4Agent: {
-                      ...DEFAULT_SERVER_SETTINGS.d4Agent,
-                      enabled: mocks.enabled,
-                      projectContexts: mocks.projectContexts,
-                      taskModelSelection: mocks.taskModelSelection,
-                    },
-                    agentMonitor: { enabled: mocks.monitorEnabled },
-                  },
-                  providers: mocks.providers,
-                }
-              : null
-            : mocks.allowed,
+                    providers: mocks.providers,
+                  }
+                : null
+              : mocks.allowed,
 }));
 vi.mock("../../state/presentation", () => ({
   threadListEnvironmentsAtom: "list-environments",
@@ -845,6 +851,10 @@ vi.mock("../../state/session", () => ({
 vi.mock("../../state/use-thread-detail", () => ({
   useSelectedThreadDetailState: vi.fn(),
   useQuietThreadStructure: () => (mocks.projection ? { projection: mocks.projection } : null),
+  useThreadOutline: (ref: { environmentId: EnvironmentId; threadId: ThreadId }) => {
+    mocks.threadTarget(ref.environmentId, ref.threadId);
+    return mocks.projection ? { projection: mocks.projection } : null;
+  },
   useThreadDetailState: ({
     environmentId,
     threadId,

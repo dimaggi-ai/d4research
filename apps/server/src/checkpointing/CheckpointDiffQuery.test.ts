@@ -533,7 +533,7 @@ it.effect.each([
     threadDiffBytes: 10_000_000 + MARKER.length,
     threadDiffMarked: true,
     expected: [],
-    repositoryCalls: ["first numstat", "second numstat", "first numstat"],
+    repositoryCalls: ["first numstat", "second numstat"],
   },
   {
     name: "the only repository left holds nothing but a pull",
@@ -542,7 +542,7 @@ it.effect.each([
     threadDiffBytes: 10_000_000,
     threadDiffMarked: false,
     expected: [],
-    repositoryCalls: ["first numstat", "first numstat"],
+    repositoryCalls: ["first numstat"],
   },
   {
     name: "an earlier repository used the rest",
@@ -551,13 +551,7 @@ it.effect.each([
     threadDiffBytes: 10_000_000 - OWN_PATCH.length,
     threadDiffMarked: false,
     expected: [{ name: "first", diff: `${OWN_PATCH}${MARKER}` }],
-    repositoryCalls: [
-      "first numstat",
-      "second numstat",
-      "first numstat",
-      "first patch",
-      "second numstat",
-    ],
+    repositoryCalls: ["first numstat", "second numstat", "first patch"],
   },
 ] as const)("reads no repository patch once the diff budget is spent: $name", (testCase) => {
   const seed = defaultSeed();

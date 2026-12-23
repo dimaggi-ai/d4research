@@ -136,6 +136,7 @@ export const make = Effect.gen(function* () {
   // What a pull or rebase brought in is not the turn's work. Null keeps every changed file.
   const retainedFilePaths = Effect.fn("CheckpointDiffQuery.retainedFilePaths")(function* (
     comparison: Comparison,
+    knownNumstat?: string,
   ) {
     const authoredPaths = yield* checkpointStore
       .listAuthoredPaths(comparison)
@@ -143,7 +144,11 @@ export const make = Effect.gen(function* () {
     const files =
       authoredPaths === null
         ? []
-        : yield* checkpointStore.diffCheckpoints({ ...comparison, format: "numstat" }).pipe(
+        : yield* (
+            knownNumstat === undefined
+              ? checkpointStore.diffCheckpoints({ ...comparison, format: "numstat" })
+              : Effect.succeed(knownNumstat)
+          ).pipe(
             Effect.map(parseTurnDiffFilesFromNumstat),
             Effect.orElseSucceed(() => []),
           );
@@ -152,11 +157,13 @@ export const make = Effect.gen(function* () {
   });
 
   // Selects retained paths before generating a patch, so imported bulk cannot exhaust the limit.
+  // `knownNumstat` must be the numstat of this same comparison.
   const patchBetween = Effect.fn("CheckpointDiffQuery.patchBetween")(function* (
     comparison: Comparison,
     maxBytes: number,
+    knownNumstat?: string,
   ) {
-    const retainedFiles = yield* retainedFilePaths(comparison);
+    const retainedFiles = yield* retainedFilePaths(comparison, knownNumstat);
     const pathBatches = retainedFiles === null ? [undefined] : batchFilePaths(retainedFiles);
     let diff = "";
     let remainingBytes = maxBytes;
@@ -230,7 +237,7 @@ export const make = Effect.gen(function* () {
           ...(excludePaths === undefined ? {} : { excludePaths }),
         };
         return checkpointStore.diffCheckpoints({ ...comparison, format: "numstat" }).pipe(
-          Effect.map((numstat) => (numstat === "" ? [] : [{ scope, comparison }])),
+          Effect.map((numstat) => (numstat === "" ? [] : [{ scope, comparison, numstat }])),
           Effect.catch((cause) =>
             Effect.logWarning("checkpoint repository diff unavailable", {
               scopeId: scope.id,
@@ -241,12 +248,12 @@ export const make = Effect.gen(function* () {
       },
       { concurrency: REPOSITORY_DIFF_CONCURRENCY },
     );
-    for (const { scope, comparison } of changed.flat()) {
+    for (const { scope, comparison, numstat } of changed.flat()) {
       if (remainingBytes <= TRUNCATED_MARKER_BYTES) {
         const last = repositories.at(-1);
         if ((last?.diff ?? threadDiff).endsWith(CHECKPOINT_DIFF_TRUNCATED_MARKER)) break;
         // A numstat that lists only what a pull brought in leaves nothing out.
-        const retainedFiles = yield* retainedFilePaths(comparison);
+        const retainedFiles = yield* retainedFilePaths(comparison, numstat);
         if (retainedFiles?.length === 0) continue;
         // Appended past the budget, as the marker-only section was, so nothing is re-encoded.
         if (last === undefined) {
@@ -259,7 +266,7 @@ export const make = Effect.gen(function* () {
         }
         break;
       }
-      const diff = yield* patchBetween(comparison, remainingBytes).pipe(
+      const diff = yield* patchBetween(comparison, remainingBytes, numstat).pipe(
         Effect.catch((cause) =>
           Effect.logWarning("checkpoint repository diff unavailable", {
             scopeId: scope.id,

@@ -177,6 +177,15 @@ describe("deduped snapshot bodies", () => {
     });
     expect(restoreSnapshotBodies(deduped)).toEqual(projection);
     expect(restoreSnapshotBodies(projection)).toBe(projection);
+    const visibleOnly = restoreSnapshotBodies({ ...deduped, turnItems: projection.turnItems });
+    expect(visibleOnly.turnItems).toBe(projection.turnItems);
+    expect(visibleOnly.visibleTurnItems).toEqual(projection.visibleTurnItems);
+    const hiddenOnly = restoreSnapshotBodies({
+      ...deduped,
+      visibleTurnItems: projection.visibleTurnItems,
+    });
+    expect(hiddenOnly.visibleTurnItems).toBe(projection.visibleTurnItems);
+    expect(hiddenOnly.turnItems).toEqual(projection.turnItems);
   });
 
   it("keeps items shared with turnItems as one object, so the compact snapshot still applies", () => {

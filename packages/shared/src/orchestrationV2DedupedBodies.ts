@@ -173,32 +173,41 @@ function snapshotBodySource(projection: OrchestrationV2ThreadProjection): Dedupe
   };
 }
 
-/**
- * Inherited rows belong to another thread, whose records this projection lacks. Maps each item
- * once, so an item shared by `visibleTurnItems` and `turnItems` stays one object.
- */
+function mapChanged<T>(items: ReadonlyArray<T>, map: (item: T) => T): ReadonlyArray<T> {
+  let changed: T[] | undefined;
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index]!;
+    const next = map(item);
+    if (next === item) continue;
+    changed ??= items.slice();
+    changed[index] = next;
+  }
+  return changed ?? items;
+}
+
+// Inherited rows belong to another thread, whose records this projection lacks.
 function mapLocalTurnItems(
   projection: OrchestrationV2ThreadProjection,
   map: (item: OrchestrationV2TurnItem) => OrchestrationV2TurnItem,
 ): OrchestrationV2ThreadProjection {
-  const mapped = new Map<OrchestrationV2TurnItem, OrchestrationV2TurnItem>();
-  let changed = false;
-  const once = (item: OrchestrationV2TurnItem) => {
-    let next = mapped.get(item);
-    if (next === undefined) {
-      next = map(item);
-      mapped.set(item, next);
-      changed ||= next !== item;
-    }
+  // Only replacements need caching to preserve shared references across both lists.
+  let replacements: Map<OrchestrationV2TurnItem, OrchestrationV2TurnItem> | undefined;
+  const transform = (item: OrchestrationV2TurnItem) => {
+    const cached = replacements?.get(item);
+    if (cached) return cached;
+    const next = map(item);
+    if (next !== item) (replacements ??= new Map()).set(item, next);
     return next;
   };
-  const visibleTurnItems = projection.visibleTurnItems.map((row) => {
+  const visibleTurnItems = mapChanged(projection.visibleTurnItems, (row) => {
     if (row.visibility !== "local" && row.sourceThreadId !== projection.thread.id) return row;
-    const item = once(row.item);
+    const item = transform(row.item);
     return item === row.item ? row : { ...row, item };
   });
-  const turnItems = projection.turnItems.map(once);
-  return changed ? { ...projection, visibleTurnItems, turnItems } : projection;
+  const turnItems = mapChanged(projection.turnItems, transform);
+  return visibleTurnItems === projection.visibleTurnItems && turnItems === projection.turnItems
+    ? projection
+    : { ...projection, visibleTurnItems, turnItems };
 }
 
 export function dedupeSnapshotBodies(

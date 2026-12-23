@@ -308,12 +308,20 @@ export function useThreadIssueLinks(ref: ScopedThreadRef): ReadonlyArray<ThreadI
   return useAtomValue(threadIssueLinksAtom(threadKey(ref)));
 }
 
-/** Every thread shell, held through streaming ticks and recorded opens unless `live` is set. */
-export function useQuietThreadShells(live = false): ReadonlyArray<EnvironmentThreadShell> {
+/**
+ * Every thread shell, held through streaming ticks and recorded opens unless `live` is set.
+ * Empty, without a subscription, while not `enabled`.
+ */
+export function useQuietThreadShells(
+  live = false,
+  enabled = true,
+): ReadonlyArray<EnvironmentThreadShell> {
   return useAtomValue(
-    live
-      ? environmentThreadShells.visibleThreadShellsAtom
-      : environmentThreadShells.quietThreadShellsAtom,
+    !enabled
+      ? EMPTY_THREAD_SHELLS_ATOM
+      : live
+        ? environmentThreadShells.visibleThreadShellsAtom
+        : environmentThreadShells.quietThreadShellsAtom,
   );
 }
 

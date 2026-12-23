@@ -90,9 +90,7 @@ import {
   resolveProactiveTurnDiffAction,
   resolveDraftHeroState,
   resolveWorktreeSetupProgress,
-  isPaintOnlyThreadTimeline,
   MAX_HIDDEN_MOUNTED_TERMINAL_THREADS,
-  peekHeldThreadTimeline,
   peekRememberedThreadTimeline,
   reconcileMountedTerminalThreadIds,
   rememberReadyThreadTimeline,
@@ -126,7 +124,6 @@ import {
   shouldShowBranchMismatchBanner,
   shouldShowPlanFollowUpPrompt,
   shouldWriteThreadErrorToCurrentServerThread,
-  threadKeysShareEnvironment,
   timelineHasEphemeralPreviewUrls,
   waitForRevertedMessage,
   resolveProactiveSubagentsOfferRevision,
@@ -318,7 +315,7 @@ describe("resolveThreadMetadataUpdateForNextTurn", () => {
 
 it("only plays explicitly linked audio files still present in the checkpoint history", () => {
   using extract = vi.spyOn(markdownLinks, "extractMarkdownLinkHrefs");
-  const messages = [{ role: "assistant" as const, text: "[listen](/workspace/mix.WAV)" }];
+  const replies = [{ text: "[listen](/workspace/mix.WAV)" }];
   const file = { path: "mix.WAV", kind: "modified" as const, additions: 1, deletions: 0 };
   const added = { files: [file, { ...file, path: "other.mp3" }] };
   expect(
@@ -326,7 +323,6 @@ it("only plays explicitly linked audio files still present in the checkpoint his
       [{ files: [{ ...file, path: "file.ts" }] }],
       [
         {
-          role: "assistant",
           get text(): string {
             throw new Error("Scanned message text without an audio candidate");
           },
@@ -335,17 +331,17 @@ it("only plays explicitly linked audio files still present in the checkpoint his
       "/workspace",
     ),
   ).toEqual([]);
-  expect(collectAudioArtifactPaths([added], messages, "/workspace")).toEqual(["mix.WAV"]);
-  expect(collectAudioArtifactPaths([added], messages, "/workspace")).toEqual(["mix.WAV"]);
+  expect(collectAudioArtifactPaths([added], replies, "/workspace")).toEqual(["mix.WAV"]);
+  expect(collectAudioArtifactPaths([added], replies, "/workspace")).toEqual(["mix.WAV"]);
   expect(extract).toHaveBeenCalledOnce();
-  expect(collectAudioArtifactPaths([added], messages, "/other")).toEqual([]);
-  messages[0]!.text = "[second](/workspace/other.mp3)";
-  expect(collectAudioArtifactPaths([added], messages, "/workspace")).toEqual(["other.mp3"]);
-  messages[0]!.text = "[listen](/workspace/mix.WAV)";
+  expect(collectAudioArtifactPaths([added], replies, "/other")).toEqual([]);
+  replies[0]!.text = "[second](/workspace/other.mp3)";
+  expect(collectAudioArtifactPaths([added], replies, "/workspace")).toEqual(["other.mp3"]);
+  replies[0]!.text = "[listen](/workspace/mix.WAV)";
   expect(
     collectAudioArtifactPaths(
       [added, { files: [{ ...file, kind: "deleted" }] }],
-      messages,
+      replies,
       "/workspace",
     ),
   ).toEqual([]);
@@ -1275,64 +1271,6 @@ describe("resolveThreadSwitchTimeline", () => {
 
   const held = { threadKey: "env-1:thread-a", entries: ["a1", "a2"] };
 
-  it("keeps the previous thread's entries while the next thread is loading", () => {
-    expect(
-      resolveThreadSwitchTimeline({
-        loading: true,
-        activeThreadKey: "env-1:thread-b",
-        nextEntries: [],
-        lastReady: held,
-      }),
-    ).toEqual({ entries: ["a1", "a2"], displayThreadKey: "env-1:thread-a" });
-  });
-
-  it("shows the new thread once its detail is ready", () => {
-    expect(
-      resolveThreadSwitchTimeline({
-        loading: false,
-        activeThreadKey: "env-1:thread-b",
-        nextEntries: ["b1"],
-        lastReady: held,
-      }),
-    ).toEqual({ entries: ["b1"], displayThreadKey: "env-1:thread-b" });
-  });
-
-  it("does not invent a timeline on the first open of a thread", () => {
-    expect(
-      resolveThreadSwitchTimeline({
-        loading: true,
-        activeThreadKey: "env-1:thread-a",
-        nextEntries: [],
-        lastReady: null,
-      }),
-    ).toEqual({ entries: [], displayThreadKey: "env-1:thread-a" });
-  });
-
-  it("keeps the held thread workspace cwd with the snapshot", () => {
-    rememberReadyThreadTimeline({
-      ...held,
-      markdownCwd: "/repo/a",
-      workspaceRoot: "/repo/a",
-    });
-    expect(peekHeldThreadTimeline<string[]>()).toEqual({
-      ...held,
-      markdownCwd: "/repo/a",
-      workspaceRoot: "/repo/a",
-    });
-  });
-
-  it("survives a ChatView remount by remembering the last ready timeline", () => {
-    rememberReadyThreadTimeline(held);
-    expect(peekHeldThreadTimeline<string[]>()).toEqual(held);
-    expect(
-      resolveThreadSwitchTimeline({
-        loading: true,
-        activeThreadKey: "env-1:thread-b",
-        nextEntries: [],
-      }),
-    ).toEqual({ entries: ["a1", "a2"], displayThreadKey: "env-1:thread-a" });
-  });
-
   it("paints a remembered destination instead of the last-viewed thread", () => {
     rememberReadyThreadTimeline(held);
     rememberReadyThreadTimeline({ threadKey: "env-1:thread-b", entries: ["b1", "b2"] });
@@ -1343,46 +1281,7 @@ describe("resolveThreadSwitchTimeline", () => {
         activeThreadKey: "env-1:thread-a",
         nextEntries: [],
       }),
-    ).toEqual({ entries: ["a1", "a2"], displayThreadKey: "env-1:thread-a" });
-  });
-
-  it("prefers live entries over a remembered snapshot", () => {
-    rememberReadyThreadTimeline({ threadKey: "env-1:thread-b", entries: ["stale-b"] });
-    expect(
-      resolveThreadSwitchTimeline({
-        loading: false,
-        activeThreadKey: "env-1:thread-b",
-        nextEntries: ["fresh-b"],
-      }),
-    ).toEqual({ entries: ["fresh-b"], displayThreadKey: "env-1:thread-b" });
-  });
-
-  it("does not keep a remembered snapshot on a resolved empty thread", () => {
-    rememberReadyThreadTimeline(held);
-    expect(
-      resolveThreadSwitchTimeline({
-        loading: false,
-        activeThreadKey: "env-1:thread-a",
-        nextEntries: [],
-      }),
-    ).toEqual({ entries: [], displayThreadKey: "env-1:thread-a" });
-  });
-
-  it("does not hold another environment's timeline across a jump", () => {
-    expect(threadKeysShareEnvironment("env-1:thread-a", "env-2:thread-b")).toBe(false);
-    expect(
-      resolveThreadSwitchTimeline({
-        loading: true,
-        activeThreadKey: "env-2:thread-b",
-        nextEntries: [],
-        lastReady: held,
-      }),
-    ).toEqual({ entries: [], displayThreadKey: "env-2:thread-b" });
-  });
-
-  it("treats a foreign held timeline as paint-only", () => {
-    expect(isPaintOnlyThreadTimeline("env-1:thread-a", "env-1:thread-b")).toBe(true);
-    expect(isPaintOnlyThreadTimeline("env-1:thread-b", "env-1:thread-b")).toBe(false);
+    ).toEqual(["a1", "a2"]);
   });
 
   it("does not remember a timeline that still has handoff blob previews", () => {

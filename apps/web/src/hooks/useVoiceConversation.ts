@@ -1,4 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { ScopedThreadRef } from "@d4research/contracts";
+
+import { useTimelineVisibleTurnItems } from "../state/entities";
 import type { ChatMessage } from "../types";
 
 const DEFAULT_VOICE_GATEWAY_URL = "http://127.0.0.1:8093";
@@ -190,8 +193,13 @@ export interface SpokenVoiceReply {
   readonly summarized: boolean;
 }
 
+type VoiceMessage = Pick<ChatMessage, "role" | "text" | "streaming"> & { readonly id: string };
+
 export function useVoiceConversation(options: {
-  messages: readonly (Pick<ChatMessage, "role" | "text" | "streaming"> & { readonly id: string })[];
+  /** The thread whose replies are spoken. It is read only while a conversation runs. */
+  threadRef?: ScopedThreadRef | null;
+  /** The conversation itself, for a surface that already holds it. */
+  messages?: readonly VoiceMessage[];
   onTranscript: (transcript: string) => boolean;
   onError: (message: string) => void;
   /** Preferred summarizer for long replies; the voice gateway and an excerpt are fallbacks. */
@@ -207,9 +215,18 @@ export function useVoiceConversation(options: {
   toggleConversation: () => void;
   stopConversation: () => void;
 } {
-  const { messages, onError, onTranscript, summarize } = options;
+  const { onError, onTranscript, summarize } = options;
   const [status, setStatus] = useState<VoiceConversationStatus>("idle");
   const [active, setActive] = useState(false);
+  const threadItems = useTimelineVisibleTurnItems(active ? (options.threadRef ?? null) : null);
+  const messages =
+    options.messages ??
+    threadItems.flatMap(({ item }): VoiceMessage[] =>
+      item.type === "assistant_message"
+        ? [{ id: item.messageId, role: "assistant", text: item.text, streaming: item.streaming }]
+        : [],
+    );
+  const messagesRef = useRef(messages);
   const [hasOriginalReply, setHasOriginalReply] = useState(false);
   const [heard, setHeard] = useState<string | null>(null);
   const [spoken, setSpoken] = useState<SpokenVoiceReply | null>(null);
@@ -375,7 +392,9 @@ export function useVoiceConversation(options: {
 
   const expectAssistantReply = () => {
     pendingAssistantIdsRef.current = new Set(
-      messages.filter((message) => message.role === "assistant").map((message) => message.id),
+      messagesRef.current
+        .filter((message) => message.role === "assistant")
+        .map((message) => message.id),
     );
   };
 
@@ -501,6 +520,11 @@ export function useVoiceConversation(options: {
     unlockPlayback();
     void startListeningRef.current();
   };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Recorder callbacks outlive the render that started them and need the replies known when speech ends.
+  useLayoutEffect(() => {
+    messagesRef.current = messages;
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Start audio playback when the pending assistant reply finishes streaming.
   useEffect(() => {

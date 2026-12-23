@@ -124,10 +124,6 @@ import {
   type ProviderInstanceEntry,
 } from "../providerInstances";
 
-import { type OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
-
-import { parseScopedThreadKey } from "@d4research/client-runtime/environment";
-
 import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts";
 
 import { isDevPipelinePrompt } from "../devPipeline";
@@ -397,16 +393,10 @@ export function resolveDraftHeroState(input: {
   );
 }
 
-/**
- * Remounting LegendList (or handing it an empty first paint) punches a hole
- * through the chat pane — white in light mode — so cmd+1/2/3 spam flashes even
- * when the destination is already cached.
- */
+/** Remounting or initially emptying LegendList flashes the chat pane, even for cached threads. */
 export type HeldThreadTimeline<T extends readonly unknown[]> = {
   threadKey: string | null;
   entries: T;
-  markdownCwd?: string | null;
-  workspaceRoot?: string | null;
 };
 
 const MAX_REMEMBERED_THREAD_TIMELINES = 16;
@@ -414,8 +404,6 @@ const MAX_REMEMBERED_THREAD_TIMELINES = 16;
 let rememberedThreadTimelines = new Map<string, HeldThreadTimeline<readonly unknown[]>>();
 
 let rememberedThreadTimelineOrder: string[] = [];
-
-let lastReadyThreadKey: string | null = null;
 
 function rememberThreadTimelineEntries(held: HeldThreadTimeline<readonly unknown[]>): void {
   if (held.threadKey === null) {
@@ -432,7 +420,6 @@ function rememberThreadTimelineEntries(held: HeldThreadTimeline<readonly unknown
       rememberedThreadTimelines.delete(evicted);
     }
   }
-  lastReadyThreadKey = held.threadKey;
 }
 
 export function rememberReadyThreadTimeline<T extends readonly unknown[]>(
@@ -453,41 +440,9 @@ export function peekRememberedThreadTimeline<T extends readonly unknown[]>(
   return (rememberedThreadTimelines.get(threadKey)?.entries as T | undefined) ?? null;
 }
 
-export function peekHeldThreadTimeline<
-  T extends readonly unknown[],
->(): HeldThreadTimeline<T> | null {
-  if (lastReadyThreadKey === null) {
-    return null;
-  }
-  const held = rememberedThreadTimelines.get(lastReadyThreadKey);
-  if (held === undefined || held.entries.length === 0) {
-    return null;
-  }
-  return held as HeldThreadTimeline<T>;
-}
-
 export function resetHeldThreadTimeline(): void {
   rememberedThreadTimelines = new Map();
   rememberedThreadTimelineOrder = [];
-  lastReadyThreadKey = null;
-}
-
-export function threadKeysShareEnvironment(left: string | null, right: string | null): boolean {
-  if (left === null || right === null) {
-    return false;
-  }
-  const leftRef = parseScopedThreadKey(left);
-  const rightRef = parseScopedThreadKey(right);
-  return leftRef !== null && rightRef !== null && leftRef.environmentId === rightRef.environmentId;
-}
-
-export function isPaintOnlyThreadTimeline(
-  displayThreadKey: string | null,
-  activeThreadKey: string | null,
-): boolean {
-  return (
-    displayThreadKey !== null && activeThreadKey !== null && displayThreadKey !== activeThreadKey
-  );
 }
 
 export function resolveThreadSwitchTimeline<T extends readonly unknown[]>(input: {
@@ -495,30 +450,18 @@ export function resolveThreadSwitchTimeline<T extends readonly unknown[]>(input:
   activeThreadKey: string | null;
   nextEntries: T;
   rememberedForActive?: T | null;
-  lastReady?: HeldThreadTimeline<T> | null;
-}): { entries: T; displayThreadKey: string | null } {
+}): T {
   if (input.nextEntries.length > 0) {
-    return { entries: input.nextEntries, displayThreadKey: input.activeThreadKey };
+    return input.nextEntries;
   }
 
   const rememberedForActive =
     input.rememberedForActive ?? peekRememberedThreadTimeline<T>(input.activeThreadKey);
   if (input.loading && rememberedForActive !== null && rememberedForActive.length > 0) {
-    return { entries: rememberedForActive, displayThreadKey: input.activeThreadKey };
+    return rememberedForActive;
   }
 
-  const lastReady = input.lastReady ?? peekHeldThreadTimeline<T>();
-  if (
-    input.loading &&
-    lastReady !== null &&
-    lastReady.threadKey !== null &&
-    lastReady.threadKey !== input.activeThreadKey &&
-    lastReady.entries.length > 0 &&
-    threadKeysShareEnvironment(lastReady.threadKey, input.activeThreadKey)
-  ) {
-    return { entries: lastReady.entries, displayThreadKey: lastReady.threadKey };
-  }
-  return { entries: input.nextEntries, displayThreadKey: input.activeThreadKey };
+  return input.nextEntries;
 }
 
 export function resolveDraftPromotionNavigationTarget(input: {
@@ -774,9 +717,9 @@ export function audioArtifactDismissKey(threadId: string, path: string): string 
   return `${threadId}::${path}`;
 }
 
-type AudioMessage = Pick<ChatMessage, "role" | "text">;
+type AudioReply = Pick<ChatMessage, "text">;
 const messageAudioLinks = new WeakMap<
-  AudioMessage,
+  AudioReply,
   {
     readonly text: string;
     readonly root: string | undefined;
@@ -784,7 +727,7 @@ const messageAudioLinks = new WeakMap<
   }
 >();
 
-function audioLinksForMessage(message: AudioMessage, root: string | undefined) {
+function audioLinksForReply(message: AudioReply, root: string | undefined) {
   const cached = messageAudioLinks.get(message);
   const text = message.text;
   if (cached && cached.text === text && cached.root === root) return cached.paths;
@@ -797,23 +740,25 @@ function audioLinksForMessage(message: AudioMessage, root: string | undefined) {
   return paths;
 }
 
+export function hasAudioArtifact(
+  summaries: ReadonlyArray<Pick<TurnDiffSummary, "files">>,
+): boolean {
+  return summaries.some((summary) =>
+    summary.files.some((file) => file.kind !== "deleted" && isAudioArtifactPath(file.path)),
+  );
+}
+
 export function collectAudioArtifactPaths(
   summaries: ReadonlyArray<Pick<TurnDiffSummary, "files">>,
-  messages: ReadonlyArray<Pick<ChatMessage, "role" | "text">>,
+  replies: ReadonlyArray<AudioReply>,
   workspaceRoot: string | undefined,
 ): string[] {
   // A changed sound asset is not a recording delivered to the user. Require
   // an explicit assistant link as a checkpoint entry.
-  if (
-    !summaries.some((summary) =>
-      summary.files.some((file) => file.kind !== "deleted" && isAudioArtifactPath(file.path)),
-    )
-  )
-    return [];
+  if (!hasAudioArtifact(summaries)) return [];
   const linkedPaths = new Set<string>();
-  for (const message of messages) {
-    if (message.role !== "assistant") continue;
-    for (const path of audioLinksForMessage(message, workspaceRoot)) linkedPaths.add(path);
+  for (const reply of replies) {
+    for (const path of audioLinksForReply(reply, workspaceRoot)) linkedPaths.add(path);
   }
   const paths = new Set<string>();
   for (const summary of summaries) {
@@ -1625,7 +1570,7 @@ export function createLocalDispatchSnapshot(
  * turn items avoids dropping steer rows in that gap.
  */
 export function deriveCommittedServerUserMessageIds(
-  visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  visibleTurnItems: ThreadStructure["visibleTurnItems"],
 ): ReadonlySet<ChatMessage["id"]> {
   return new Set(
     visibleTurnItems.flatMap((row) =>

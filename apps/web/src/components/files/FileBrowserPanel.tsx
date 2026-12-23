@@ -4,7 +4,6 @@ import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { joinHostPath } from "./filePath";
 import type { EnvironmentId, GitFileChange, ProjectEntry } from "@d4research/contracts";
 import { serializeComposerFileLink } from "@d4research/shared/composerTrigger";
-import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
 import { resolveEventKeys } from "@d4research/shared/keybindingMatching";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon, Trash2Icon, XIcon } from "lucide-react";
 import {
@@ -16,7 +15,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { T, useGT, useMessages } from "gt-react";
+import { T, part, plural, useGT, useMessages } from "gt-react";
 import { type Ref, useEffectEvent } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -25,12 +24,16 @@ import { toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useComposerHandleContext } from "~/composerHandleContext";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
 import { cn, isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
+import { isMarkdownPreviewFile } from "./filePreviewMode";
 import { useFileCopy } from "./useFileCopy";
-import { useFileContextMenu } from "~/fileContextMenu";
+import { useFileDownload } from "./useFileDownload";
+import { type FileContextMenuAction, useFileContextMenu } from "~/fileContextMenu";
+import type { FileTabMode } from "~/rightPanelStore";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useProjectPathSearch } from "~/state/queries";
@@ -99,7 +102,8 @@ interface FileBrowserPanelProps {
   projectName: string;
   selectedPath: string | null;
   selectedPathRevealId: number;
-  onOpenFile: (relativePath: string) => void;
+  onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
+  onOpenFilePreview?: (relativePath: string) => void;
   /**
    * Set when `cwd` is a host folder outside the workspace rather than the
    * workspace root. Entries then open and mention as host paths. A host folder can
@@ -216,6 +220,7 @@ export default function FileBrowserPanel({
   selectedPath: requestedPath,
   selectedPathRevealId,
   onOpenFile,
+  onOpenFilePreview,
   onRefreshSelectedFile,
   workspaceMutationId = null,
   hostFolder = false,
@@ -230,6 +235,7 @@ export default function FileBrowserPanel({
   const { resolvedTheme } = useTheme();
   const composerRef = useComposerHandleContext();
   const fileContextMenu = useFileContextMenu(environmentId);
+  const downloadFile = useFileDownload(environmentId);
   const copyFile = useFileCopy(environmentId);
   const entriesQuery = useProjectEntriesQuery(environmentId, cwd, "", active);
   const [expandedDirectories, setExpandedDirectories] = useState<readonly string[]>([]);
@@ -370,7 +376,10 @@ export default function FileBrowserPanel({
       let bytes = 0;
       const snapshot: { relativePath: string; contents: string }[] = [];
       for (const relativePath of paths) {
-        const result = await readFileOnce({ environmentId, input: { cwd, relativePath } });
+        const result = await readFileOnce({
+          environmentId,
+          input: { cwd, relativePath: projectPanelPath(relativePath) },
+        });
         // A binary or over-long file comes back truncated or not at all; either way what we hold is
         // not the file, so there is nothing honest to put back.
         if (result._tag === "Failure" || result.value.truncated) return null;
@@ -390,7 +399,11 @@ export default function FileBrowserPanel({
         snapshot.map((file) =>
           writeFile({
             environmentId,
-            input: { cwd, relativePath: file.relativePath, contents: file.contents },
+            input: {
+              cwd,
+              relativePath: projectPanelPath(file.relativePath),
+              contents: file.contents,
+            },
           }),
         ),
       );
@@ -402,19 +415,19 @@ export default function FileBrowserPanel({
         failed.length > 0
           ? {
               type: "error",
-              title: `Could not restore ${failed.length} of ${snapshot.length}`,
-              description: "The rest were written back.",
+              title: gt`Could not restore ${{ failed: failed.length }} of ${{ total: snapshot.length }}`,
+              description: gt`The rest were written back.`,
             }
           : {
               type: "success",
               title:
                 snapshot.length === 1
-                  ? `Restored ${snapshot[0]?.relativePath}`
-                  : `Restored ${snapshot.length} files`,
+                  ? gt`Restored ${{ path: snapshot[0]!.relativePath }}`
+                  : gt`${plural({ count: snapshot.length }, { one: part`Restored ${{ count: snapshot.length }} file`, other: part`Restored ${{ count: snapshot.length }} files` })}`,
             },
       );
     },
-    [cwd, entriesQuery, environmentId, writeFile],
+    [cwd, entriesQuery, environmentId, gt, writeFile],
   );
 
   /**
@@ -432,15 +445,17 @@ export default function FileBrowserPanel({
       const snapshot = await snapshotPaths(paths);
       const confirmed = await api.dialogs.confirm(
         [
-          paths.length === 1 ? `Delete ${paths[0]}?` : `Delete ${paths.length} selected entries?`,
+          paths.length === 1
+            ? gt`Delete ${{ path: paths[0]! }}?`
+            : gt`${plural({ count: paths.length }, { one: part`Delete ${{ count: paths.length }} selected entry?`, other: part`Delete ${{ count: paths.length }} selected entries?` })}`,
           ...(paths.length === 1 ? [] : listedPaths),
-          ...(remainingCount > 0 ? [`• and ${remainingCount} more`] : []),
+          ...(remainingCount > 0 ? [`• ${gt`and ${{ count: remainingCount }} more`}`] : []),
           directories.length > 0
-            ? "This removes them from disk, folders with everything inside them."
-            : "This removes them from disk.",
+            ? gt`This removes them from disk, folders with everything inside them.`
+            : gt`This removes them from disk.`,
           snapshot === null
-            ? "This cannot be undone."
-            : `Undo with ${UNDO_SHORTCUT_LABEL} while the file list has focus.`,
+            ? gt`This cannot be undone.`
+            : gt`Undo with ${{ shortcut: UNDO_SHORTCUT_LABEL }} while the file list has focus.`,
         ].join("\n"),
         { variant: "destructive" },
       );
@@ -459,19 +474,22 @@ export default function FileBrowserPanel({
       if (failed.length > 0) {
         toastManager.add({
           type: "error",
-          title: `Could not delete ${failed.length} of ${paths.length}`,
-          description: "Refresh the file list and try again.",
+          title: gt`Could not delete ${{ failed: failed.length }} of ${{ total: paths.length }}`,
+          description: gt`Refresh the file list and try again.`,
         });
         return;
       }
       toastManager.add({
         type: "success",
-        title: paths.length === 1 ? `Deleted ${paths[0]}` : `Deleted ${paths.length} entries`,
+        title:
+          paths.length === 1
+            ? gt`Deleted ${{ path: paths[0]! }}`
+            : gt`${plural({ count: paths.length }, { one: part`Deleted ${{ count: paths.length }} entry`, other: part`Deleted ${{ count: paths.length }} entries` })}`,
         ...(snapshot === null
           ? {}
           : {
               actionProps: {
-                children: "Undo",
+                children: gt`Undo`,
                 onClick: () => void restoreSnapshot(snapshot),
               },
             }),
@@ -483,34 +501,45 @@ export default function FileBrowserPanel({
       entriesQuery,
       environmentId,
       filePaths,
+      gt,
       isDeleting,
       restoreSnapshot,
       snapshotPaths,
     ],
   );
 
-  const showEntryContextMenu = useCallback(
+  const showEntryContextMenu = useStableCallback(
     async (relativePath: string, position: { x: number; y: number }) => {
       const api = readLocalApi();
       if (!api) return;
       const mention = serializeComposerFileLink(
-        hostFolder ? joinHostPath(cwd, relativePath) : relativePath,
+        hostFolder ? hostEntryPath(relativePath) : relativePath,
       );
-      const absolutePath = resolvePathLinkTarget(relativePath, cwd);
-      // Folders share the environment open/reveal actions, but cannot become composer mentions.
       const isFile = filePaths.has(relativePath);
-      const fileTarget = { environmentId, filePath: relativePath, workspaceRoot: cwd };
+      const canOpenPreview =
+        onOpenFilePreview !== undefined && isFile && isMarkdownPreviewFile(relativePath);
+      const fileTarget = {
+        environmentId,
+        filePath: relativePath,
+        workspaceRoot: cwd,
+        isDirectory: !isFile,
+      };
       const fileMenuItems = fileContextMenu.buildItems(fileTarget);
       const clicked = await api.contextMenu.show(
         [
+          ...(isFile ? [{ id: "open-in-new-tab", label: gt`Open in new tab` }] : []),
+          ...(canOpenPreview ? [{ id: "open-preview", label: gt`Open preview` }] : []),
           ...fileMenuItems,
-          ...(isFile && copyFile ? [{ id: "copy-file", label: gt`Copy file` }] : []),
-          ...(isFile ? [{ id: "copy-mention", label: "Copy mention" }] : []),
-          { id: "copy-absolute-path", label: "Copy absolute path" },
-          ...(isFile ? [{ id: "add-to-chat", label: "Add to chat" }] : []),
+          ...(downloadFile && isFile
+            ? [{ id: "download", label: gt({ context: "verb, saves a file" })`Download` }]
+            : []),
+          ...(copyFile && isFile ? [{ id: "copy-file", label: gt`Copy file` }] : []),
+          { id: "copy-path", label: gt`Copy path` },
+          { id: "copy-mention", label: gt`Copy mention` },
+          { id: "add-to-chat", label: gt`Add to chat` },
           {
             id: "delete",
-            label: isFile ? "Delete file" : "Delete folder",
+            label: isFile ? gt`Delete file` : gt`Delete folder`,
             destructive: true,
             icon: "trash",
           },
@@ -518,42 +547,37 @@ export default function FileBrowserPanel({
         position,
       );
       if (clicked === null) return;
-      if (clicked === "open" || clicked === "reveal-in-folder" || clicked?.startsWith("editor:")) {
-        await fileContextMenu.activate(
-          clicked as Parameters<typeof fileContextMenu.activate>[0],
-          fileTarget,
-        );
+      // Open-with submenu ids are absent from the top-level item list.
+      const isFileMenuAction =
+        fileMenuItems.some((entry) => entry.id === clicked) || clicked.startsWith("editor:");
+      if (isFileMenuAction) {
+        await fileContextMenu.activate(clicked as FileContextMenuAction, fileTarget);
+        return;
+      }
+      if (clicked === "open-in-new-tab") {
+        onOpenFile(panelPath(relativePath), "kept");
+        return;
+      }
+      if (clicked === "open-preview") {
+        onOpenFilePreview?.(panelPath(relativePath));
+        return;
+      }
+      if (clicked === "download") {
+        downloadFile?.(cwd, projectPanelPath(relativePath));
         return;
       }
       if (clicked === "copy-file") {
-        copyFile?.(cwd, relativePath);
+        copyFile?.(cwd, projectPanelPath(relativePath));
         return;
       }
-      if (clicked === "copy-mention") {
+      if (clicked === "copy-path" || clicked === "copy-mention") {
+        const copyingPath = clicked === "copy-path";
         try {
-          await writeTextToClipboard(mention);
-          toastManager.add({ type: "success", title: "Mention copied", description: relativePath });
+          await writeTextToClipboard(copyingPath ? joinHostPath(cwd, relativePath) : mention);
         } catch (error) {
           toastManager.add({
             type: "error",
-            title: "Failed to copy mention",
-            description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
-          });
-        }
-        return;
-      }
-      if (clicked === "copy-absolute-path") {
-        try {
-          await writeTextToClipboard(absolutePath);
-          toastManager.add({
-            type: "success",
-            title: "Absolute path copied",
-            description: absolutePath,
-          });
-        } catch (error) {
-          toastManager.add({
-            type: "error",
-            title: "Failed to copy absolute path",
+            title: copyingPath ? gt`Failed to copy path` : gt`Failed to copy mention`,
             description: thrownErrorMessage(error, messages) ?? gt`An error occurred.`,
           });
         }
@@ -564,29 +588,17 @@ export default function FileBrowserPanel({
         return;
       }
       if (clicked !== "add-to-chat") return;
-      const inserted = composerRef?.current?.insertTextAtEnd(`${mention} `, {
-        ensureLeadingBoundary: true,
+      const composer = composerRef?.current;
+      const inserted = composer?.insertTextAtEnd(`${mention} `, { ensureLeadingBoundary: true });
+      if (inserted) return;
+      toastManager.add({
+        type: "error",
+        title: gt`Unable to add to chat`,
+        description: composer
+          ? gt`The chat isn't ready to accept input right now.`
+          : gt`Open a chat for this project and try again.`,
       });
-      if (!inserted) {
-        toastManager.add({
-          type: "error",
-          title: "Unable to add to chat",
-          description: "The chat isn't ready to accept input right now.",
-        });
-      }
     },
-    [
-      composerRef,
-      copyFile,
-      cwd,
-      deletePaths,
-      environmentId,
-      fileContextMenu,
-      filePaths,
-      gt,
-      hostFolder,
-      messages,
-    ],
   );
   const handleRefresh = useCallback(() => {
     setRefreshId((value) => value + 1);
@@ -604,6 +616,14 @@ export default function FileBrowserPanel({
     () => deletePaths(selectedFiles),
     [deletePaths, selectedFiles],
   );
+
+  const deleteSelectedLabel = gt`${plural(
+    { count: selectedFiles.length },
+    {
+      one: part`Delete ${{ count: selectedFiles.length }} selected file`,
+      other: part`Delete ${{ count: selectedFiles.length }} selected files`,
+    },
+  )}`;
 
   // Scoped to this panel rather than the window: Backspace is a text key everywhere else, and the
   // editor owns undo while it has focus.
@@ -712,7 +732,7 @@ export default function FileBrowserPanel({
         {selectedFiles.length > 0 ? (
           <>
             <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-              {selectedFiles.length} selected
+              {gt`${{ count: selectedFiles.length }} selected`}{" "}
             </span>
             <Tooltip>
               <TooltipTrigger
@@ -738,7 +758,7 @@ export default function FileBrowserPanel({
                     variant="ghost"
                     size="icon-xs"
                     className="text-destructive hover:text-destructive"
-                    aria-label={`Delete ${selectedFiles.length} selected files`}
+                    aria-label={deleteSelectedLabel}
                     disabled={isDeleting}
                     onClick={() => void deleteSelectedFiles()}
                   />
@@ -746,9 +766,7 @@ export default function FileBrowserPanel({
               >
                 <Trash2Icon className={cn(isDeleting && "animate-pulse")} />
               </TooltipTrigger>
-              <TooltipPopup>
-                Delete {selectedFiles.length} selected file{selectedFiles.length === 1 ? "" : "s"}
-              </TooltipPopup>
+              <TooltipPopup>{deleteSelectedLabel}</TooltipPopup>
             </Tooltip>
           </>
         ) : null}
@@ -782,7 +800,7 @@ export default function FileBrowserPanel({
           selectedPathRevealId={selectedPathRevealId}
           selectedPaths={selectedPaths}
           resolvedTheme={resolvedTheme}
-          onOpenFile={(path) => onOpenFile(panelPath(path))}
+          onOpenFile={(path, tabMode) => onOpenFile(panelPath(path), tabMode)}
           {...(hostFolder ? { mentionPath: hostEntryPath } : {})}
           onSelectionChange={setSelectedPaths}
           onDeleteSelected={deleteSelectedFiles}

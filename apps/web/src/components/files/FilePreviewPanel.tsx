@@ -1668,7 +1668,8 @@ function MultiRootFileBrowser(props: {
   projectName: string;
   revealRequestId: number;
   workspaceMutationId: string | null;
-  onOpenFile: (path: string, workspaceRoot: string) => void;
+  onOpenFile: (path: string, workspaceRoot: string, tabMode?: FileTabMode) => void;
+  onOpenFilePreview: (path: string, workspaceRoot: string) => void;
   onRefreshSelectedFile?: () => void;
 }) {
   const rootDisplayName = (root: ProjectWorkspace, index: number) =>
@@ -1830,7 +1831,8 @@ function MultiRootFileBrowser(props: {
                       props.selectedCwd === root.path ? (props.selectedPath ?? null) : null
                     }
                     selectedPathRevealId={props.revealRequestId}
-                    onOpenFile={(path) => props.onOpenFile(path, root.path)}
+                    onOpenFile={(path, tabMode) => props.onOpenFile(path, root.path, tabMode)}
+                    onOpenFilePreview={(path) => props.onOpenFilePreview(path, root.path)}
                     {...(props.onRefreshSelectedFile && props.selectedCwd === root.path
                       ? { onRefreshSelectedFile: props.onRefreshSelectedFile }
                       : {})}
@@ -2288,6 +2290,10 @@ function FilePreviewPanelContent({
       : tableDelimiter
         ? setRenderTablePreferred
         : setRenderBrowserFilePreferred;
+  const openMarkdownPreview = (path: string, workspaceRoot: string) => {
+    setRenderMarkdownPreferred(true);
+    onOpenFile(path, workspaceRoot);
+  };
   const canOpenInBrowser =
     canOperatePreview &&
     previewPath !== null &&
@@ -3132,6 +3138,7 @@ function FilePreviewPanelContent({
                   selectedCwd={activeCwd}
                   selectedPath={relativePath}
                   onOpenFile={onOpenFile}
+                  onOpenFilePreview={openMarkdownPreview}
                   onRefreshSelectedFile={refreshSelectedFile}
                   workspaceMutationId={workspaceMutationId}
                 />
@@ -3149,7 +3156,8 @@ function FilePreviewPanelContent({
                   hostFolder
                   selectedPath={trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)}
                   selectedPathRevealId={revealRequestId}
-                  onOpenFile={(path) => onOpenFile(path, activeCwd)}
+                  onOpenFile={(path, tabMode) => onOpenFile(path, activeCwd, tabMode)}
+                  onOpenFilePreview={(path) => openMarkdownPreview(path, activeCwd)}
                   workspaceMutationId={workspaceMutationId}
                 />
               ) : (
@@ -3163,9 +3171,13 @@ function FilePreviewPanelContent({
                   selectedCwd={activeCwd}
                   selectedPath={relativePath}
                   workspaceMutationId={workspaceMutationId}
-                  onOpenFile={(path, rootPath) => {
+                  onOpenFile={(path, rootPath, tabMode) => {
                     setSelectedRootCwd(rootPath);
-                    onOpenFile(path, rootPath);
+                    onOpenFile(path, rootPath, tabMode);
+                  }}
+                  onOpenFilePreview={(path, rootPath) => {
+                    setSelectedRootCwd(rootPath);
+                    openMarkdownPreview(path, rootPath);
                   }}
                 />
               )}

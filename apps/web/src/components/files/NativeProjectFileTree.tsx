@@ -12,6 +12,7 @@ import { PierreEntryIcon } from "~/components/chat/PierreEntryIcon";
 import { cn } from "~/lib/utils";
 import { observeResize } from "~/lib/observeResize";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import type { FileTabMode } from "~/rightPanelStore";
 import * as Schema from "effect/Schema";
 
 const ExpandedFileDirectories = Schema.Array(Schema.String);
@@ -181,7 +182,7 @@ export function NativeProjectFileTree(props: {
   selectedPathRevealId: number;
   selectedPaths: ReadonlyArray<string>;
   resolvedTheme: "light" | "dark";
-  onOpenFile: (path: string) => void;
+  onOpenFile: (path: string, tabMode: FileTabMode) => void;
   mentionPath?: (path: string) => string;
   onSelectionChange: (paths: ReadonlyArray<string>) => void;
   onDeleteSelected: () => void | Promise<void>;
@@ -340,7 +341,7 @@ export function NativeProjectFileTree(props: {
         return;
       }
       props.onSelectionChange([path]);
-      props.onOpenFile(path);
+      props.onOpenFile(path, event.detail >= 2 ? "kept" : "preview");
     },
     [props, visibleFiles],
   );
@@ -351,6 +352,18 @@ export function NativeProjectFileTree(props: {
     event.preventDefault();
     const rect = event.currentTarget.getBoundingClientRect();
     props.onContextMenu(path, { x: rect.left, y: rect.bottom });
+  };
+
+  const startMentionDrag = (event: React.DragEvent<HTMLElement>, path: string) => {
+    const paths = selectedPathSet.has(path) ? props.selectedPaths : [path];
+    const mentions = paths
+      .map((dragged) => composerMentionFromTreePath(props.mentionPath?.(dragged) ?? dragged))
+      .filter(Boolean)
+      .join(" ");
+    if (!mentions) return;
+    draggingRef.current = true;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(COMPOSER_MENTION_DRAG_TYPE, mentions);
   };
 
   const renderRow = ({ node, depth }: VisibleProjectTreeRow, index: number): React.ReactNode => {
@@ -369,6 +382,7 @@ export function NativeProjectFileTree(props: {
         <button
           key={`directory:${node.path}`}
           type="button"
+          draggable
           role="treeitem"
           aria-level={depth + 1}
           aria-expanded={isExpanded}
@@ -396,6 +410,10 @@ export function NativeProjectFileTree(props: {
             }
             openRowMenuFromKeyboard(event, node.path);
           }}
+          onDragEnd={() => {
+            draggingRef.current = false;
+          }}
+          onDragStart={(event) => startMentionDrag(event, node.path)}
           onContextMenu={(event) => {
             event.preventDefault();
             props.onContextMenu(node.path, { x: event.clientX, y: event.clientY });
@@ -446,17 +464,7 @@ export function NativeProjectFileTree(props: {
               onDragEnd={() => {
                 draggingRef.current = false;
               }}
-              onDragStart={(event) => {
-                const paths = selectedPathSet.has(node.path) ? props.selectedPaths : [node.path];
-                const mentions = paths
-                  .map((path) => composerMentionFromTreePath(props.mentionPath?.(path) ?? path))
-                  .filter(Boolean)
-                  .join(" ");
-                if (!mentions) return;
-                draggingRef.current = true;
-                event.dataTransfer.effectAllowed = "move";
-                event.dataTransfer.setData(COMPOSER_MENTION_DRAG_TYPE, mentions);
-              }}
+              onDragStart={(event) => startMentionDrag(event, node.path)}
             />
           }
         >

@@ -241,7 +241,7 @@ export function shouldOpenProactiveTurnDiff(input: {
   );
 }
 export function resolveProactiveTurnDiffAction(input: {
-  checkpoint: Pick<TurnDiffSummary, "status" | "files" | "repositories"> | undefined;
+  checkpoint: Pick<TurnDiffSummary, "status" | "files" | "filesTotal" | "repositories"> | undefined;
   isGitRepo: boolean | undefined;
   activeSurfaceKind?: RightPanelSurface["kind"] | null;
 }): "defer" | "ignore" | "open" {

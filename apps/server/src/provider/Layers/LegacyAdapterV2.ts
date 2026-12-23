@@ -19,7 +19,9 @@ import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { providerMessageTextWithAttachmentPaths } from "@d4research/provider-core/server/attachmentPrompt";
 import * as V2 from "@d4research/provider-core/server/ProviderAdapter";
+import type * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import { lacksReadOnlySandbox } from "../advisorySandbox.ts";
 import type { ProviderAdapterShape } from "../Services/ProviderAdapter.ts";
 import type { ProviderAdapterError } from "../Errors.ts";
@@ -473,6 +475,10 @@ export function makeLegacyTurnTranslator(
 export function makeLegacyAdapterV2(
   adapter: ProviderAdapterShape<ProviderAdapterError>,
   instanceId: ProviderInstanceId,
+  host: Pick<
+    ProviderHost.ProviderHost["Service"],
+    "resolveAttachmentPath" | "resolveExtractedTextPath"
+  >,
 ): V2.ProviderAdapter["Service"] {
   const driver = adapter.provider;
   const capabilities = legacyAdapterCapabilities(adapter);
@@ -667,10 +673,16 @@ export function makeLegacyAdapterV2(
             Effect.gen(function* () {
               translator = makeLegacyTurnTranslator(args, driver);
               nativeTurnId = undefined;
+              const text = yield* providerMessageTextWithAttachmentPaths({
+                text: args.message.text,
+                attachments: args.message.attachments,
+                resolveAttachmentPath: host.resolveAttachmentPath,
+                resolveExtractedTextPath: host.resolveExtractedTextPath,
+              });
               const send = adapter
                 .sendTurn({
                   threadId: input.threadId,
-                  input: args.message.text,
+                  input: text,
                   attachments: args.message.attachments,
                   modelSelection: args.modelSelection,
                   interactionMode: args.runtimePolicy.interactionMode,

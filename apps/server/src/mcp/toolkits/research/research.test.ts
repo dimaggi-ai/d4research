@@ -446,7 +446,10 @@ describe("research delegate handler", () => {
       const registryLayer = Layer.succeed(
         ProviderAdapterRegistry,
         ProviderAdapterRegistry.of({
-          get: () => Effect.succeed(makeLegacyAdapterV2(adapter, instanceId)),
+          get: () =>
+            Effect.succeed(
+              makeLegacyAdapterV2(adapter, instanceId, { resolveAttachmentPath: () => null }),
+            ),
 
           list: () => Effect.succeed([instanceId]),
         }),
@@ -813,6 +816,7 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
   });
   const turns = yield* Ref.make<ReadonlyArray<{ items: ReadonlyArray<unknown> }>>([]);
   const sentAttachments = yield* Ref.make<ReadonlyArray<unknown>>([]);
+  const sentText = yield* Ref.make("");
   const adapter = {
     provider,
     capabilities: { sessionModelSwitch: "in-session" },
@@ -820,11 +824,13 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
     streamEvents: Stream.fromPubSub(runtimeEvents),
     sendTurn: (sendInput: {
       readonly threadId: ThreadId;
+      readonly input?: string | undefined;
       readonly attachments?: ReadonlyArray<unknown>;
     }) =>
       options.failTurns === true || options.failNextTurn?.()
         ? Effect.die("delegate session crashed")
         : Ref.set(sentAttachments, sendInput.attachments ?? []).pipe(
+            Effect.andThen(Ref.set(sentText, sendInput.input ?? "")),
             Effect.andThen(
               Ref.update(turns, (all) => [
                 ...all,
@@ -887,7 +893,12 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
     Layer.succeed(
       ProviderAdapterRegistry,
       ProviderAdapterRegistry.of({
-        get: () => Effect.succeed(makeLegacyAdapterV2(adapter, instanceId)),
+        get: () =>
+          Effect.succeed(
+            makeLegacyAdapterV2(adapter, instanceId, {
+              resolveAttachmentPath: ({ name }) => `/attachments/${name}`,
+            }),
+          ),
 
         list: () => Effect.succeed([instanceId]),
       }),
@@ -940,7 +951,7 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
     client: undefined,
     requestNamespace: "provider-session",
   };
-  return { layer, invocation, sentAttachments, turns };
+  return { layer, invocation, sentAttachments, sentText, turns };
 });
 
 it("requires the actual approved test through delegation and detects changes after review", async () => {
@@ -1144,6 +1155,8 @@ describe("inline delegation shares the pipeline delegation budget", () => {
       }).pipe(Effect.provide(harness.layer));
 
       expect(yield* Ref.get(harness.sentAttachments)).toEqual([attachment]);
+      // Agy takes text only, so the saved path is all it gets of the file.
+      expect(yield* Ref.get(harness.sentText)).toContain("/attachments/screenshot.png");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
   });
 

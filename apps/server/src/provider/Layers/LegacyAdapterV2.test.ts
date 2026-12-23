@@ -99,6 +99,7 @@ describe("custom-provider V2 event bridge", () => {
           streamEvents: Stream.never,
         },
         ProviderInstanceId.make(kind),
+        { resolveAttachmentPath: () => null },
       );
       return Effect.scoped(
         Effect.gen(function* () {
@@ -162,6 +163,7 @@ describe("custom-provider V2 event bridge", () => {
             streamEvents: Stream.never,
           },
           instanceId,
+          { resolveAttachmentPath: () => null },
         );
         const modelSelection = { instanceId, model: "model" };
         const runtimePolicy = {

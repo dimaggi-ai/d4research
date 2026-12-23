@@ -84,6 +84,7 @@ export const JunieDriver: ProviderDriver<JunieSettings, JunieDriverEnv> = {
       Effect.gen(function* () {
         const crypto = yield* SecureRandom.SecureRandom;
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const host = yield* ProviderHost.ProviderHost;
 
         const eventLoggers = yield* ProviderEventLoggers;
         const processEnv = yield* mergeProviderInstanceEnvironment(environment);
@@ -153,7 +154,7 @@ export const JunieDriver: ProviderDriver<JunieSettings, JunieDriverEnv> = {
           accentColor,
           enabled,
           snapshot,
-          orchestrationAdapter: makeLegacyAdapterV2(adapter, instanceId),
+          orchestrationAdapter: makeLegacyAdapterV2(adapter, instanceId, host),
           textGeneration,
         } satisfies ProviderInstance;
       }),

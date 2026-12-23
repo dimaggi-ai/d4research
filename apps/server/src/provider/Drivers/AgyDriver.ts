@@ -74,6 +74,7 @@ export const AgyDriver: ProviderDriver<AgySettings, AgyDriverEnv> = {
     ({ instanceId, displayName, accentColor, environment, enabled, config }) =>
       Effect.gen(function* () {
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const host = yield* ProviderHost.ProviderHost;
         const httpClient = yield* HttpClient.HttpClient;
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -159,7 +160,7 @@ export const AgyDriver: ProviderDriver<AgySettings, AgyDriverEnv> = {
           accentColor,
           enabled,
           snapshot,
-          orchestrationAdapter: makeLegacyAdapterV2(adapter, instanceId),
+          orchestrationAdapter: makeLegacyAdapterV2(adapter, instanceId, host),
           textGeneration,
         } satisfies ProviderInstance;
       }),

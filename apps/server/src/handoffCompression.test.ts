@@ -142,6 +142,7 @@ function registryLayerFor(adapter: ReturnType<typeof mockAdapter>) {
             makeLegacyAdapterV2(
               adapter as unknown as ProviderAdapterShape<ProviderAdapterError>,
               MOCK_INSTANCE,
+              { resolveAttachmentPath: () => null },
             ),
           )
         : Effect.fail({
@@ -160,6 +161,7 @@ function singleAdapterRegistryLayer(adapter: ReturnType<typeof mockAdapter>) {
         makeLegacyAdapterV2(
           adapter as unknown as ProviderAdapterShape<ProviderAdapterError>,
           MOCK_INSTANCE,
+          { resolveAttachmentPath: () => null },
         ),
       ),
 

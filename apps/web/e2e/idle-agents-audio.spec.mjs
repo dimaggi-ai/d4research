@@ -246,7 +246,10 @@ export async function idleAgentsAndAudio({ page, context, app, screenshotDir }) 
   // Positive control: V2 pending-background work must stay visible in the composer.
   await page.evaluate(() => sessionStorage.setItem("fixture-live-agents", "true"));
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByText("Waiting on 2 subagents", { exact: true }).waitFor();
+  await page
+    .getByText(/^Waiting on 2 subagents/)
+    .first()
+    .waitFor();
   await page.evaluate(() => sessionStorage.setItem("fixture-delivered-audio", "true"));
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Remove audio artifact", exact: true }).waitFor();

@@ -812,7 +812,6 @@ import {
 } from "./chat/ResearchProgressBanner";
 import { PipelineResumeBanner } from "./chat/PipelineResumeBanner";
 import { ThreadSyncStatusPill } from "./chat/ThreadSyncStatusPill";
-import { DiffWorkerPoolProvider } from "./DiffWorkerPoolProvider";
 import { SystemPanel } from "./SystemPanel";
 import { resolveThreadPr } from "./ThreadStatusIndicators";
 
@@ -1597,7 +1596,7 @@ function makeModelDisabledReason(
 
 const ignoreComposerFocus = () => {};
 
-function ChatViewContent(props: ChatViewProps) {
+export default function ChatView(props: ChatViewProps) {
   const view = useOwnerWindow();
   const gt = useGT();
   const messages = useMessages();
@@ -11475,12 +11474,4 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
 
 function pickedModelSelectionInput(modelSelection: ModelSelection | undefined) {
   return modelSelection === undefined ? {} : { modelSelection };
-}
-
-export default function ChatView(props: ChatViewProps) {
-  return (
-    <DiffWorkerPoolProvider>
-      <ChatViewContent {...props} />
-    </DiffWorkerPoolProvider>
-  );
 }

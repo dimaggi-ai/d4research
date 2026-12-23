@@ -21,16 +21,29 @@ const insert = Effect.fnUntraced(function* (input: {
   completedAt?: number | null;
   status?: string;
   ordinal?: number;
+  archived?: boolean;
 }) {
   const sql = yield* SqlClient.SqlClient;
   const completedAt = input.completedAt === undefined ? now : input.completedAt;
   const startedAt = input.startedAt === undefined ? now - 300_000 : input.startedAt;
+  const threadId = input.threadId ?? input.id;
+  const endedAt = iso(completedAt ?? now);
+  yield* sql`
+    INSERT INTO orchestration_v2_projection_threads (
+      thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+      created_at, updated_at, archived_at, payload_json
+    ) VALUES (
+      ${threadId}, 'project', 'Thread', 'codex', 'full-access', 'default',
+      ${iso(now - 30 * day)}, ${endedAt}, ${input.archived === true ? endedAt : null}, '{}'
+    )
+    ON CONFLICT (thread_id) DO UPDATE SET updated_at = MAX(updated_at, excluded.updated_at)
+  `;
   yield* sql`
     INSERT INTO orchestration_v2_projection_runs (
       run_id, thread_id, ordinal, provider, provider_instance_id, status,
       requested_at, completed_at, payload_json
     ) VALUES (
-      ${input.id}, ${input.threadId ?? input.id}, ${input.ordinal ?? 1}, 'codex', 'codex',
+      ${input.id}, ${threadId}, ${input.ordinal ?? 1}, 'codex', 'codex',
       ${input.status ?? "completed"}, ${iso(now - day)},
       ${completedAt === null ? null : iso(completedAt)},
       ${encode({ startedAt: startedAt === null ? null : iso(startedAt) })}
@@ -227,6 +240,7 @@ it.effect("readIdle returns latest ended runs idle for the given time within sev
       completedAt: now - 3 * hour,
     });
     yield* insert({ id: "newer", threadId: "shared", ordinal: 2, completedAt: now - 10_000 });
+    yield* insert({ id: "archived", completedAt: now - 2 * hour, archived: true });
     yield* insert({ id: "scheduled", completedAt: now - 2 * hour });
     const sql = yield* SqlClient.SqlClient;
     yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json)

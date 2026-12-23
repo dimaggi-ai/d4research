@@ -122,8 +122,8 @@ export const scanWaitingThreads = Effect.fn("D4Agent.scanWaitingThreads")(
     ]);
     const seeding = state.forgottenReported === undefined;
     const previous = state.forgottenReported ?? {};
-    // A marker whose run left the idle list (a newer run, or past seven days)
-    // can never match again, so it is dropped here.
+    // A marker whose run left the idle list (a newer run, past seven days, or an archived
+    // thread) is dropped here.
     const idleRun = new Map<string, string>(idle.map((run) => [run.threadId, run.runId]));
     const reported = Object.fromEntries(
       Object.entries(previous).filter(

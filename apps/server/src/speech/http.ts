@@ -1,17 +1,18 @@
-import { decodeSpeechUpload } from "@d4research/shared/speech";
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
+} from "@d4research/contracts/auth";
+import {
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
-  type EnvironmentSpeechModels,
-  type SpeechSynthesisCatalog,
   EnvironmentVoiceBodyLimit,
-  SpeechSynthesisError,
-  TextGenerationError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
+import { TextGenerationError } from "@d4research/contracts/git";
+import { SpeechSynthesisError, type SpeechSynthesisCatalog } from "@d4research/contracts/readAloud";
+import type { EnvironmentSpeechModels } from "@d4research/contracts/speech";
+import { decodeSpeechUpload } from "@d4research/shared/speech";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,7 +20,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-
 import {
   annotateEnvironmentRequest,
   failEnvironmentInternal,

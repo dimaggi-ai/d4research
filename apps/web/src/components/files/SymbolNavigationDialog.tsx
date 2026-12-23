@@ -1,8 +1,7 @@
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
-import type { ProjectCodeSearchMatch } from "@d4research/contracts";
+import type { ProjectCodeSearchMatch } from "@d4research/contracts/project";
 import { Braces, FileCode2, Search } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-
 import { cn } from "~/lib/utils";
 import { Dialog, DialogPopup } from "~/components/ui/dialog";
 

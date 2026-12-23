@@ -1,7 +1,7 @@
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationPlatform,
-} from "@d4research/contracts";
+} from "@d4research/contracts/desktopAppActivation";
 import * as Schema from "effect/Schema";
 import { FolderPlusIcon } from "lucide-react";
 import { useGT } from "gt-react";

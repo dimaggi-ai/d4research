@@ -1,12 +1,11 @@
-import { EnvironmentId, type ServerConfig, ThreadId, TurnItemId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
 import type { RelayEnvironmentStatusResponse } from "@d4research/contracts/relay";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
-
 import { BearerConnectionProfile } from "./connection/catalog.ts";
 import { BearerConnectionTarget, RelayConnectionTarget } from "./connection/model.ts";
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
-import type { RelayDiscoveredEnvironment } from "./linkRequest.ts";
 import {
   ANOTHER_ADDRESS,
   linkableMachines,
@@ -18,6 +17,7 @@ import {
   linkRequestTarget,
   linkRequestTargetName,
   staleLinkChoices,
+  type RelayDiscoveredEnvironment,
 } from "./linkRequest.ts";
 
 const item = {

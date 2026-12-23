@@ -6,19 +6,18 @@ import * as NodePath from "node:path";
 import * as NetService from "@d4research/shared/Net";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { afterAll, assert, describe, it } from "@effect/vitest";
-import * as ByteSize from "effect/ByteSize";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
-
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { createDevRunnerEnv, resolveModePortOffsets, runDevRunnerWithInput } from "./dev-runner.ts";
+import * as ByteSize from "effect/ByteSize";
+import * as FileSystem from "effect/FileSystem";
+import * as Logger from "effect/Logger";
 
 const emptyConfigLayer = ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }));
 const netServiceLayer = Layer.succeed(NetService.NetService, {

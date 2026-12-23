@@ -1,15 +1,15 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   COMPOSER_CONTEXT_LABEL_MAX_CHARS,
   ComposerContextId,
   type ComposerContextKind,
   type ComposerContextRecord,
   type ElementContextDetails,
-  type EnvironmentId,
   type KnownComposerContextRecord,
-  type ScopedThreadRef,
   type EnvironmentContextRecord,
   type ThreadContextRecord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 
 import type { Nodes } from "mdast";
 import remarkParse from "remark-parse";
@@ -630,10 +630,10 @@ export function threadContextsOutsideEnvironment(input: {
 }
 
 export function remapComposerContextAttachments(
-  context: import("@d4research/contracts").OrchestrationMessageContext | undefined,
+  context: import("@d4research/contracts/composerContext").OrchestrationMessageContext | undefined,
   before: ReadonlyArray<{ readonly id?: string | undefined }>,
   after: ReadonlyArray<{ readonly id: string }>,
-): import("@d4research/contracts").OrchestrationMessageContext | undefined {
+): import("@d4research/contracts/composerContext").OrchestrationMessageContext | undefined {
   if (context === undefined) return undefined;
   const ids = new Map(
     before.flatMap((attachment, index) => {

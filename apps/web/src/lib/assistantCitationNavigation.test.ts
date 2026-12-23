@@ -3,11 +3,9 @@ import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   ASSISTANT_CITATION_MAX_ID_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
   type AssistantCitation,
-} from "@d4research/contracts";
+} from "@d4research/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   createMemoryHistory,
   createRootRoute,

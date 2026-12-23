@@ -4,17 +4,17 @@ import {
   AuthMcpClientAccess,
   AuthMcpClientRegistration,
   AuthMcpRegistrationError,
-  EnvironmentHttpApi,
   mcpClientScopes,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as McpOAuth from "./McpOAuth.ts";
 import { renderErrorPage } from "./mcpOAuthHtml.ts";

@@ -1,4 +1,4 @@
-import type { UsageLimitHistoryPoint } from "@d4research/contracts";
+import type { UsageLimitHistoryPoint } from "@d4research/contracts/usageLimitHistory";
 
 export interface HistoryAxisTick {
   /** Milliseconds since the epoch, always inside the chart's range. */

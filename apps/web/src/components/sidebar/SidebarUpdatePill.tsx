@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { managedUpdatesDenial } from "@d4research/client-runtime/contract-labels";
-import { type DesktopBridge, type DesktopUpdateState } from "@d4research/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@d4research/contracts/ipc";
 import { desktopDownloadPage } from "@d4research/shared/cliRelease";
 import * as Schema from "effect/Schema";
 import { ArrowUpCircleIcon, TriangleAlertIcon, XIcon } from "lucide-react";

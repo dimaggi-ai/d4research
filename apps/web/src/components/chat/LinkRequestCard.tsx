@@ -1,4 +1,4 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ANOTHER_ADDRESS,
@@ -20,12 +20,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@d4research/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -126,7 +123,7 @@ function PendingLinkRequest(props: {
       setDeclining(false),
     );
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => linkRequestFailureMessage(failure, messages),
         setError,
@@ -329,7 +326,7 @@ function LinkRequestDialog(props: {
       // The card switches to its answered row once the item updates.
       close();
     } else if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => linkRequestFailureMessage(failure, messages),
         setError,

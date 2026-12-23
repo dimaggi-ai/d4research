@@ -1,15 +1,14 @@
+import { CommandId, MessageId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Actor,
+  OrchestrationV2CreationSource,
+} from "@d4research/contracts/orchestrationV2";
 import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2Actor,
-  type OrchestrationV2CreationSource,
   PipelineRunResumeError,
   type PipelineRunResumeResult,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pipelineRunResume";
 import { pendingPipelineResume } from "@d4research/shared/pipelineRunResume";
 import * as Effect from "effect/Effect";
-
 import * as D4AgentStore from "../d4Agent/D4AgentStore.ts";
 import {
   describeTaskScopeRefusal,

@@ -1,11 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  MessageId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ThreadProjection,
-} from "@d4research/contracts";
+import { CommandId, MessageId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -1,4 +1,21 @@
-import type { SpeechSynthesisProvider, SpeechSynthesisRequest } from "@d4research/contracts";
+import {
+  EnvironmentInternalError,
+  EnvironmentRequestInvalidError,
+} from "@d4research/contracts/environmentHttp";
+import {
+  type SpeechSynthesisProvider,
+  type SpeechSynthesisRequest,
+  SPEECH_SYNTHESIS_AUDIO_PATH,
+  SpeechSynthesisError,
+} from "@d4research/contracts/readAloud";
+import {
+  SPEECH_STREAM_PATH,
+  type EnvironmentSpeechModelDownload,
+  type SpeechAcceleration,
+  type SpeechModelUnloadTimeout,
+  type SpeechTranscriptionOptions,
+  type SpeechPostProcessingOptions,
+} from "@d4research/contracts/speech";
 import {
   encodeSpeechPcmRequest,
   speechPcm16ToFloat32,
@@ -8,21 +25,6 @@ import { msg } from "gt-i18n";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import {
-  EnvironmentInternalError,
-  EnvironmentRequestInvalidError,
-  SPEECH_STREAM_PATH,
-  SPEECH_SYNTHESIS_AUDIO_PATH,
-  SpeechSynthesisError,
-} from "@d4research/contracts";
-import type {
-  EnvironmentSpeechModelDownload,
-  SpeechAcceleration,
-  SpeechModelUnloadTimeout,
-  SpeechTranscriptionOptions,
-  SpeechPostProcessingOptions,
-} from "@d4research/contracts";
-
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
 import { translatableError } from "../errors/translatable.ts";

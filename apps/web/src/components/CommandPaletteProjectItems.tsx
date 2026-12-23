@@ -1,4 +1,5 @@
-import type { EnvironmentId, EnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import { groupIconFallbacks } from "@d4research/client-runtime/state/project-grouping";
 import { projectSearchPathTerm } from "@d4research/shared/paletteSearch";
 import { mSource, T, useGT } from "gt-react";

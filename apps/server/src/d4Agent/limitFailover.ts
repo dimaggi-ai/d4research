@@ -1,11 +1,8 @@
-import {
-  canStartProviderTurn,
-  ProviderInstanceId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-} from "@d4research/contracts";
+import { canStartProviderTurn, type ServerProvider } from "@d4research/contracts/server";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import type { ServerProviderUsageWindow } from "@d4research/contracts/providerUsageLimits";
 import { exhaustedUsageWindow, paceOf, windowLimitsModel } from "@d4research/shared/usageLimits";
 
 /** Runs on the user's own machines and has no quota. The app's Fallback model setting overrides it. */

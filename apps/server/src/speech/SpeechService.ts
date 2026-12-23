@@ -7,7 +7,7 @@ import {
   type SpeechAudioEncoding,
   type SpeechModelUnloadTimeout,
   type SpeechTranscriptionOptions,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import { makeVoiceDecoder } from "@d4research/shared/m4a";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { speechPcm16ToFloat32 } from "@d4research/shared/speech";

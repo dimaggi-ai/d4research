@@ -5,7 +5,7 @@ import {
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
 } from "@d4research/client-runtime/state/thread-execution";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,
@@ -14,7 +14,6 @@ import {
 } from "@d4research/shared/usageLimits";
 import * as Clipboard from "expo-clipboard";
 import { useMessages, T, useGT } from "gt-react-native";
-
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";

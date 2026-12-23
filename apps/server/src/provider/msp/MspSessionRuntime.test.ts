@@ -2,8 +2,8 @@ import * as Layer from "effect/Layer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it, assert } from "@effect/vitest";
-import { Effect } from "effect";
-import { ChildProcessSpawner } from "effect/process";
+import * as Effect from "effect/Effect";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeMuseMspRuntime } from "./MspSessionRuntime.ts";
 import { makeMockMuse } from "./mspTestUtils.ts";
 

@@ -1,5 +1,6 @@
 import { providerClients } from "@d4research/client-runtime/provider-clients";
-import type { EnvironmentId, UsageLimitsReport } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@d4research/contracts/providerUsageLimits";
 import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
 

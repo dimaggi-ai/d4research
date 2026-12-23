@@ -1,5 +1,6 @@
 import { orderPinnedEnvironmentsFirst } from "@d4research/client-runtime/state/presentation";
-import type { EnvironmentId, EnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

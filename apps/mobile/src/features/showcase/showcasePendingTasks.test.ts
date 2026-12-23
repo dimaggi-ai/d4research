@@ -1,7 +1,7 @@
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { assert, it } from "@effect/vitest";
-
 import {
   buildShowcasePendingTasks,
   SHOWCASE_PENDING_TASK_DEFINITIONS,

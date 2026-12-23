@@ -2,12 +2,13 @@ import { offersLinkedEnvironments } from "@d4research/client-runtime/link-reques
 import { sessionDeniesScope } from "@d4research/client-runtime/state/session";
 import {
   AuthOrchestrationOperateScope,
-  type AuthSessionState,
-  type EnvironmentId,
-  type ServerConfig,
   sessionGrantsScope,
-} from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+  type AuthSessionState,
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { canShareWithGuest } from "@d4research/client-runtime/state/guest-share";
 

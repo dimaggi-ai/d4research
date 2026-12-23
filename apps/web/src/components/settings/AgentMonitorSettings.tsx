@@ -2,11 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import {
   ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
+  type ServerSettings,
+} from "@d4research/contracts/settings";
+import {
   resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
-  type ModelSelection,
-  type ServerSettings,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   agentMonitorLabel,
   monitorAttentionThreads,

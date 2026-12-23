@@ -7,7 +7,7 @@ import type {
   DevicePlatform,
   DevicePlatformAvailability,
   DeviceSummary,
-} from "@d4research/contracts";
+} from "@d4research/contracts/device";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

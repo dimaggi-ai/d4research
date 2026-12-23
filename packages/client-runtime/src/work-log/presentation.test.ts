@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@d4research/contracts";
+import { ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { mSource, type M } from "gt-i18n";
 

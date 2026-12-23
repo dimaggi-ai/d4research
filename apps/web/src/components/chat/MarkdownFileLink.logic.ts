@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { splitFilePathPosition } from "@d4research/shared/fileLinks";
 import { type M, msg } from "gt-react";
 

@@ -1,4 +1,5 @@
-import { type EnvironmentId, sessionGrantsScope } from "@d4research/contracts";
+import { sessionGrantsScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   AUTH_SCOPE_OPTIONS,
   sessionPermissionsUnavailableMessage,

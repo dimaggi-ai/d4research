@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- `node:crypto` names the backup of an undecryptable catalog by its content.
 import * as NodeCrypto from "node:crypto";
-
 import {
   BearerConnectionCredential,
   BearerConnectionProfile,
@@ -13,7 +12,7 @@ import {
   ConnectionCatalogDocument as RuntimeConnectionCatalogDocument,
   type ConnectionCatalogDocument as RuntimeConnectionCatalogDocumentType,
 } from "@d4research/client-runtime/platform";
-import type { PersistedSavedEnvironmentRecord } from "@d4research/contracts";
+import type { PersistedSavedEnvironmentRecord } from "@d4research/contracts/ipc";
 import { fromLenientJson } from "@d4research/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -25,7 +24,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";

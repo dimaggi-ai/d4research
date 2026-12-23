@@ -5,9 +5,9 @@ import {
   type PipelineTargetPolicy,
   type ResearchPromptFile,
   type ResearchScenario,
-  type ProviderInteractionMode,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
+import type { ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
+import type { ServerProvider } from "@d4research/contracts/server";
 
 export const nanoWatchPrompt = `worker !piStrata:glimmer-local/muse-glimmer-1.5
 plan !agy:gemini-4-neon-high

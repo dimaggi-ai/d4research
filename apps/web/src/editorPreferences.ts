@@ -1,10 +1,9 @@
 import {
   AuthOrchestrationOperateScope,
-  EDITORS,
-  EditorId,
   EnvironmentAuthorizationError,
-  EnvironmentId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { EDITORS, EditorId } from "@d4research/contracts/editor";
 import {
   mapAtomCommandResult,
   type AtomCommandFailure,
@@ -14,7 +13,7 @@ import { parseFileUrlHref, splitFilePathPosition } from "@d4research/shared/file
 import { safeDecodeURIComponent } from "@d4research/shared/markdownLinks";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, msg } from "gt-react";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
 import { markedTextEnglish, type MarkedText } from "@d4research/client-runtime/errors";

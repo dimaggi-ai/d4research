@@ -1,9 +1,5 @@
-import {
-  ProjectId,
-  type D4AgentSettings,
-  type D4BrainContext,
-  type ThreadId,
-} from "@d4research/contracts";
+import { ProjectId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { D4AgentSettings, D4BrainContext } from "@d4research/contracts/d4Agent";
 import { projectContentInScope } from "./brainScope.ts";
 
 export interface AgentReference {

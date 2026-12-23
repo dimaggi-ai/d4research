@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AgySettings, ProviderInstanceId } from "@d4research/contracts";
+import { AgySettings } from "@d4research/contracts/settings";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

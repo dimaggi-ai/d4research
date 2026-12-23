@@ -1,12 +1,9 @@
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import type { ThreadGuestMessage, ThreadGuestShare } from "@d4research/contracts/guestShare";
+import { isCompactionCommandMessage } from "@d4research/contracts/orchestrationV2";
 import {
-  isCompactionCommandMessage,
-  type RunId,
-  type ThreadGuestMessage,
-  type ThreadGuestShare,
-} from "@d4research/contracts";
-import {
-  isAsyncFeedMessage,
   LIVE_ACTIVITY_ROW_ID,
+  terminalAnswerIds,
   type ThreadFeedEntry,
 } from "@d4research/client-runtime/work-log/thread-feed";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -91,18 +88,10 @@ export function createThreadFeedGrouping() {
       readonly failedRunIds?: ReadonlySet<RunId>;
     },
   ): ReadonlyArray<GroupedThreadFeedRow> => {
-    // Folding can hide the last answer. Only that answer owns the run's footer.
-    const lastAnswer = new Map<RunId, string>();
-    for (const entry of options.unfoldedFeed ?? feed) {
-      if (
-        entry.type === "message" &&
-        entry.message.role === "assistant" &&
-        entry.message.runId &&
-        !isAsyncFeedMessage(entry.message)
-      ) {
-        lastAnswer.set(entry.message.runId, entry.message.id);
-      }
-    }
+    // Folding can hide the last answer. Only that answer owns the response's footer.
+    const terminalAnswers = terminalAnswerIds(
+      options.unfoldedFeed ?? feed.filter((entry) => entry.type === "message"),
+    );
     const groupingMessage = (index: number) => {
       const entry = feed[index];
       return entry?.type === "message" &&
@@ -124,15 +113,11 @@ export function createThreadFeedGrouping() {
             );
       const assistant =
         entry.type === "message" && entry.message.role === "assistant" ? entry.message : null;
-      const runId = assistant?.runId ?? null;
-      // A synthetic message was added to the feed on its own, so it is its own final reply.
-      const terminalAssistant =
-        assistant !== null &&
-        (runId === null
-          ? assistant.projectedItem?.visibility === "synthetic"
-          : lastAnswer.get(runId) === assistant.id);
+      const terminalAssistant = assistant !== null && terminalAnswers.has(assistant.id);
       const failedRun =
-        terminalAssistant && runId !== null && options.failedRunIds?.has(runId) === true;
+        terminalAssistant &&
+        assistant.runId !== null &&
+        options.failedRunIds?.has(assistant.runId) === true;
       const previous = rows.get(entry);
       if (
         previous?.terminalAssistant === terminalAssistant &&

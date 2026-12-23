@@ -1,15 +1,26 @@
 import {
   CommandId,
   MessageId,
-  type OrchestrationV2Run,
-  ProjectId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type RunId,
-  ScheduledTask,
-  ScheduledTaskError,
   ScheduledTaskId,
   ThreadId,
+  ProjectId,
+  type RunId,
+} from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts/chatAttachment";
+import {
+  managedPolicyDeniedMessage,
+  managedRuntimeModeDenial,
+} from "@d4research/contracts/managedPolicy";
+import {
+  type OrchestrationV2Run,
+  OrchestrationV2ThreadReference,
+} from "@d4research/contracts/orchestrationV2";
+import {
+  ScheduledTask,
+  ScheduledTaskError,
   ScheduledTaskWebhookDeliveryId,
+  scheduledTaskEffectiveSendMode,
+  scheduledTaskThreadMode,
   type ScheduledTaskDeleteInput,
   type ScheduledTaskDeleteResult,
   type ScheduledTaskGetWebhookDeliveryInput,
@@ -18,7 +29,6 @@ import {
   type ScheduledTaskListWebhookDeliveriesResult,
   type ScheduledTaskRotateWebhookTokenInput,
   type ScheduledTaskWebhookDeliveryOutcome,
-  OrchestrationV2ThreadReference,
   type ScheduledTaskWebhookFilter,
   type ScheduledTaskListResult,
   type ScheduledTaskMutationResult,
@@ -27,11 +37,7 @@ import {
   type ScheduledTaskSetEnabledInput,
   type ScheduledTaskThreadMode,
   type ScheduledTaskUpsertInput,
-  managedPolicyDeniedMessage,
-  scheduledTaskEffectiveSendMode,
-  scheduledTaskThreadMode,
-  managedRuntimeModeDenial,
-} from "@d4research/contracts";
+} from "@d4research/contracts/scheduledTask";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -57,8 +63,6 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-
-import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
@@ -106,6 +110,7 @@ import {
 import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookFilter.ts";
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
 import { routineSpan } from "@d4research/shared/observability";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 

@@ -1,7 +1,7 @@
 import {
   PULL_REQUEST_CHANGE_BATCH_LIMIT,
   type PullRequestLabelCandidate,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 
 /** Picks that differ from the host, keyed by candidate. Nothing is sent until the picker closes. */

@@ -1,17 +1,19 @@
 import { RegistryContext } from "@effect/atom-react";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import {
   AVAILABLE_CONNECTION_STATE,
   type SupervisorConnectionState,
 } from "@d4research/client-runtime/connection";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

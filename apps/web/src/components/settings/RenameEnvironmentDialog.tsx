@@ -1,9 +1,7 @@
-import {
-  AuthSettingsWriteScope,
-  ENVIRONMENT_NAME_MAX_LENGTH,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@d4research/contracts/environment";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 

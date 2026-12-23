@@ -1,7 +1,8 @@
 import * as NodeNet from "node:net";
 
 import { it as effectIt } from "@effect/vitest";
-import { ThreadId, type DiscoveredLocalServer } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@d4research/contracts/preview";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -14,7 +15,7 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { expect, vi } from "vite-plus/test";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as FfiRs from "ffi-rs";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";

@@ -1,4 +1,4 @@
-import type { ProviderInstanceEnvironment } from "@d4research/contracts";
+import type { ProviderInstanceEnvironment } from "@d4research/contracts/providerInstance";
 import { stripAppImageRuntimeEnv } from "@d4research/shared/appImageRuntimeEnv";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { vendorCliInstallDirectories } from "@d4research/shared/vendorCliInstall";

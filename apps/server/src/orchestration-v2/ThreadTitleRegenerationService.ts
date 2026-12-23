@@ -3,15 +3,17 @@ import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { isAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
 import {
   CommandId,
-  type ChatAttachment,
   type MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
   type RunId,
-  type ServerSettingsError,
-  TextGenerationError,
   type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import { TextGenerationError } from "@d4research/contracts/git";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+} from "@d4research/contracts/orchestrationV2";
+import type { ServerSettingsError } from "@d4research/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

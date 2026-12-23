@@ -2,17 +2,16 @@ import { assert, describe, it, vi } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
-  type ChatAttachment,
   EventId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
-  TextGenerationError,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import { TextGenerationError } from "@d4research/contracts/git";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

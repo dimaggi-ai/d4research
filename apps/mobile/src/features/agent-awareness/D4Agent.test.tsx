@@ -1,14 +1,17 @@
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
-import type { ThreadComposerSlotProps } from "../threads/threadScreenSlots";
+import {
+  type ThreadComposerSlotProps,
+  ThreadFeedItemsMapContext,
+  ThreadScreenSlotsContext,
+} from "../threads/threadScreenSlots";
 import * as DateTime from "effect/DateTime";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@d4research/client-runtime/state/threads";
 import { IDLE_THREAD_SELECTION } from "@d4research/client-runtime/state/thread-selection";
 import type { ThreadFeedProps } from "../threads/ThreadFeed";
 import { environmentProjects } from "../../state/projects";
-import { AtomRegistry } from "effect/reactivity";
-import { ThreadFeedItemsMapContext, ThreadScreenSlotsContext } from "../threads/threadScreenSlots";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { ThreadSelectionParamsContext } from "../../state/use-thread-selection";
 import { makeRawThreadShell, makeThreadShellFixture } from "../../test-fixtures";
 import { HomeScreen } from "../home/HomeScreen";
@@ -22,22 +25,25 @@ import * as Cause from "effect/Cause";
 import {
   D4AgentError,
   DEFAULT_D4_AGENT_TASK_MODEL_SELECTION,
-  DEFAULT_SERVER_SETTINGS,
+  type D4AgentSettings,
+  type D4AgentActionRecord,
+  type D4AgentState,
+} from "@d4research/contracts/d4Agent";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import {
   EnvironmentId,
   ThreadId,
   MessageId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type D4AgentSettings,
-  type D4AgentActionRecord,
-  type D4AgentState,
-  type ModelSelection,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { latestNiaNotice } from "./d4AgentPresentation";
 
 const mocks = vi.hoisted(() => ({

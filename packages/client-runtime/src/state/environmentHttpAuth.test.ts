@@ -1,17 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION_TEXT,
-  ProjectId,
-  ThreadId,
-  type AuthSessionState,
+} from "@d4research/contracts/environment";
+import type { AuthSessionState } from "@d4research/contracts/auth";
+import {
   type OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadDetailSnapshot,
   OrchestrationV2ThreadBoundedSnapshot,
   OrchestrationV2ThreadTranscript,
   type OrchestrationV2ThreadHistoryPage,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -21,9 +21,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import type { HttpClient } from "effect/http";
-import { AsyncResult } from "effect/reactivity";
-
+import type * as HttpClient from "effect/http/HttpClient";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import {
   ConnectionTransientError,
@@ -32,7 +31,7 @@ import {
   type PreparedHttpAuthorization,
 } from "../connection/model.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
-import { type RemoteEnvironmentRequestError } from "../rpc/http.ts";
+import type { RemoteEnvironmentRequestError } from "../rpc/http.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
 import { fetchEnvironmentSessionState, sessionDeniesScope } from "./session.ts";

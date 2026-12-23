@@ -1,9 +1,8 @@
-import type { ProjectFileLocation, ProjectLocateFileInput } from "@d4research/contracts";
+import type { ProjectFileLocation, ProjectLocateFileInput } from "@d4research/contracts/project";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 
 const MAX_WORKTREES = 64;

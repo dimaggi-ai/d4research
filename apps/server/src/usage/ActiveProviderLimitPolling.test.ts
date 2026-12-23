@@ -1,15 +1,11 @@
 import * as Deferred from "effect/Deferred";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  EventId,
-  MessageId,
-  RunId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-} from "@d4research/contracts";
+import { EventId, MessageId, RunId, ThreadId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";

@@ -1,10 +1,12 @@
-import type { ServerSettings, ThreadId } from "@d4research/contracts";
+import type { ServerSettings } from "@d4research/contracts/settings";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   appendEnabledSkillsContext,
   mergeEnabledSkillNames,
   extractTrailingEnabledSkillsContext,
 } from "@d4research/shared/enabledSkillsContext";
-import { Effect, FileSystem } from "effect";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import { readSkillsInventory, type SkillsInventoryRoot } from "../skillsInventory.ts";
 
 /** Preserve the accepted skill snapshot when a provider-bound prompt is expanded. */

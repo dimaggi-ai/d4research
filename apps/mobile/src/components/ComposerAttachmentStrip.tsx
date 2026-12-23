@@ -8,9 +8,7 @@ import { imageMimeType } from "@d4research/shared/image";
 import { voiceMessageDuration } from "@d4research/shared/speech";
 import { ThreadInlineFilePreview } from "../features/threads/ThreadInlineFilePreview";
 import { videoMimeType } from "@d4research/shared/video";
-import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
-
 import { AppText as Text } from "./ui/AppText";
 import { AppActivityIndicator } from "./ui/AppActivityIndicator";
 import { PierreEntryIcon } from "./PierreEntryIcon";
@@ -23,16 +21,17 @@ import {
 import { resolveOwnedComposerAttachmentFileUri } from "../lib/composerAttachmentFiles";
 import { rememberDraftImage } from "../lib/sentImageHandoff";
 import { VideoAttachmentTile } from "./VideoAttachmentTile";
-import { type MediaActionsSource } from "../lib/mediaActionsSource";
+import type { MediaActionsSource } from "../lib/mediaActionsSource";
 import { PresentationSource } from "./ui/NativePresentation";
-import { FilePreviewModal, type FilePreviewSource } from "./ui/FilePreviewModal";
-import { VideoPreviewModal, type VideoPreviewSource } from "./ui/VideoPreviewModal";
+import { type FilePreviewSource, FilePreviewModal } from "./ui/FilePreviewModal";
 import { isPdfFile } from "../lib/filePreview";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   retryComposerAttachmentUpload,
   useComposerAttachmentUploadState,
 } from "../state/composer-attachment-uploads";
+import { useEffect, useMemo, useState } from "react";
+import { VideoPreviewModal, type VideoPreviewSource } from "./ui/VideoPreviewModal";
 
 export interface ComposerAttachmentStripProps {
   readonly environmentId?: EnvironmentId;

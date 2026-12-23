@@ -1,5 +1,14 @@
-import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
-import { pipe } from "effect/Function";
+import {
+  resolveProviderProbeTimeoutMs,
+  buildServerProvider,
+  COMPACT_SLASH_COMMAND,
+  DEFAULT_TIMEOUT_MS,
+  providerModelsFromSettings,
+  providerProbeEnvironment,
+  spawnAndCollect,
+  type ServerProviderDraft,
+} from "@d4research/provider-core/server/snapshotProbe";
+import * as Function from "effect/Function";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -20,24 +29,21 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as CodexClient from "effect-codex-app-server/client";
 import type * as CodexSchema from "effect-codex-app-server/schema";
 import * as CodexErrors from "effect-codex-app-server/errors";
-
+import {
+  type CustomModelSetting,
+  type ModelCapabilities,
+  type ProviderOptionDescriptor,
+  PREFERRED_DEFAULT_CODEX_MODELS,
+} from "@d4research/contracts/model";
+import { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import type {
-  CodexSettings,
-  CustomModelSetting,
   ServerProvider,
   ServerProviderState,
-  ModelCapabilities,
-  ProviderOptionDescriptor,
   ServerProviderModel,
   ServerProviderSkill,
   ServerProviderUsage,
-} from "@d4research/contracts";
-import {
-  PREFERRED_DEFAULT_CODEX_MODELS,
-  RuntimeMode,
-  ServerSettingsError,
-} from "@d4research/contracts";
-
+} from "@d4research/contracts/server";
+import { type CodexSettings, ServerSettingsError } from "@d4research/contracts/settings";
 import { codexModelFamily, createModelCapabilities } from "@d4research/shared/model";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
 import {
@@ -45,15 +51,6 @@ import {
   codexUsesStrictConfig,
   resolveCodexLaunchArgs,
 } from "./codexLaunchArgs.ts";
-import {
-  buildServerProvider,
-  COMPACT_SLASH_COMMAND,
-  DEFAULT_TIMEOUT_MS,
-  providerModelsFromSettings,
-  providerProbeEnvironment,
-  spawnAndCollect,
-  type ServerProviderDraft,
-} from "@d4research/provider-core/server/snapshotProbe";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import { makeUnavailableUsageLimits } from "@d4research/provider-core/server/usageLimits";
 import {
@@ -1447,7 +1444,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
       : CODEX_PRESENTATION,
     enabled: codexSettings.enabled,
     checkedAt,
-    models: pipe(
+    models: Function.pipe(
       appendCustomCodexModels(snapshot.models ?? [], codexSettings.customModels),
       applyPreferredCodexDefaultModel,
       (models) => applyConfiguredCodexServiceTier(models, snapshot.serviceTier),

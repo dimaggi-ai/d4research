@@ -1,6 +1,3 @@
-import { measureRestingComposerControls } from "./chat/restingComposerControlsMeasurement";
-import { resolveRestingComposerControlsNaturalWidth } from "./composerFooterLayout";
-import { cn } from "~/lib/utils";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
@@ -9,35 +6,25 @@ import {
   writeTextToClipboard,
 } from "../hooks/useCopyToClipboard";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { formatFilePathForClipboard } from "@d4research/client-runtime/media-actions";
 import { readLocalApi } from "../localApi";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { type M, msg, T, useGT, useMessages } from "gt-react";
 import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@d4research/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ProjectWorkspace,
-  ProjectWorkspaceColor,
-  ThreadId,
-} from "@d4research/contracts";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   FolderGit2Icon,
   FolderGitIcon,
   FolderIcon,
-  NotebookPenIcon,
   PlusIcon,
   ScaleIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  NotebookPenIcon,
 } from "lucide-react";
-import { type M, msg, T, useGT, useMessages } from "gt-react";
 import {
   Fragment,
   type Ref,
@@ -48,14 +35,12 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-
 import { useAtomValue } from "@effect/atom-react";
 import {
   useComposerDraftStore,
   type ComposerThreadTarget,
   type DraftId,
 } from "../composerDraftStore";
-import { useOpenDirectoryCommandPalette } from "../commandPaletteContext";
 import {
   handleHighlightedPinKeyDown,
   isPinnedSectionBoundary,
@@ -64,25 +49,14 @@ import {
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { ProjectPinButton } from "./ProjectPinButton";
 import { useProject } from "../state/entities";
 import { environmentThreadShells } from "../state/threads";
-import { useIsMobile } from "../hooks/useMediaQuery";
-import { projectEnvironment } from "../state/projects";
-import { useAtomCommand } from "../state/use-atom-command";
-
-import {
-  PROJECT_WORKSPACE_COLORS,
-  resolveWorkspaceColor,
-  workspaceBadgeClassName,
-  workspaceDisplayName,
-} from "../lib/projectWorkspacePresentation";
-import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import {
   ADD_TO_MACHINE_LABEL_CLASS,
   type EnvMode,
   type EnvironmentOption,
-  isExplicitWorkspaceModeSelectionReason,
   type PreviousWorktreeSeed,
   resolveContextStripLabelsCompact,
   resolveCurrentWorkspaceLabel,
@@ -91,6 +65,7 @@ import {
   resolvePreviousWorktreeLabel,
   resolvePreviousWorktreeSeed,
   shouldShowEnvironmentIndicator,
+  isExplicitWorkspaceModeSelectionReason,
 } from "./BranchToolbar.logic";
 import {
   BranchToolbarBranchSelector,
@@ -101,9 +76,8 @@ import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
-
-import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
+import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
@@ -124,8 +98,31 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "./ui/menu";
-import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
+import { MiddleTruncate } from "./ui/middle-truncate";
+import { useComposerMenuProps } from "./chat/composerEventScope";
+import { cn } from "~/lib/utils";
+import { observeResize } from "~/lib/observeResize";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { textDirection } from "~/textDirection";
+import { measureRestingComposerControls } from "./chat/restingComposerControlsMeasurement";
+import { resolveRestingComposerControlsNaturalWidth } from "./composerFooterLayout";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@d4research/client-runtime/state/runtime";
+import type { ProjectWorkspace, ProjectWorkspaceColor } from "@d4research/contracts/project";
+import { useOpenDirectoryCommandPalette } from "../commandPaletteContext";
+import { useIsMobile } from "../hooks/useMediaQuery";
+import { projectEnvironment } from "../state/projects";
+import { useAtomCommand } from "../state/use-atom-command";
+import {
+  PROJECT_WORKSPACE_COLORS,
+  resolveWorkspaceColor,
+  workspaceBadgeClassName,
+  workspaceDisplayName,
+} from "../lib/projectWorkspacePresentation";
+import { Button } from "./ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
 import {
   Dialog,
@@ -138,11 +135,6 @@ import {
 } from "./ui/dialog";
 import { Textarea } from "./ui/textarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-import { MiddleTruncate } from "./ui/middle-truncate";
-import { useComposerMenuProps } from "./chat/composerEventScope";
-import { observeResize } from "~/lib/observeResize";
-import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-import { textDirection } from "~/textDirection";
 
 const isClipboardApiUnavailableError = Schema.is(ClipboardApiUnavailableError);
 const isClipboardWriteError = Schema.is(ClipboardWriteError);

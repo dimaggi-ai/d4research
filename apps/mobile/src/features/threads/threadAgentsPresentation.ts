@@ -14,8 +14,8 @@ import { REASONING_EFFORT_OPTION_IDS } from "@d4research/client-runtime/state/th
 import {
   orchestrationV2SubagentDisplayStatus,
   type OrchestrationV2Subagent,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { resolveSelectableModel } from "@d4research/shared/model";
 import { mSource, msg } from "gt-react-native";
 

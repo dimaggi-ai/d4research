@@ -1,46 +1,47 @@
-import { describe, expect, it } from "@effect/vitest";
+import { expect, it, describe } from "@effect/vitest";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import {
+  type ProjectWriteFileInput,
+  ProjectReadFileError,
+  ProjectReadFileInput,
+  ProjectReadFileResult,
+} from "@d4research/contracts/project";
+import type { ReviewDiffPreviewInput } from "@d4research/contracts/review";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import {
+  AVAILABLE_CONNECTION_STATE,
+  PrimaryConnectionTarget,
+  type PreparedConnection,
+  type SupervisorConnectionState,
+  BearerConnectionTarget,
+} from "../connection/model.ts";
+import * as EnvironmentRegistry from "../connection/registry.ts";
+import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { createProjectEnvironmentAtoms } from "./projectCommands.ts";
+import { createReviewEnvironmentAtoms } from "./review.ts";
 import {
   AuthFilesystemWriteScope,
   AuthFilesystemReadScope,
   type AuthEnvironmentScope,
-  EnvironmentId,
-  ProjectId,
-  ProjectReadFileError,
-  ProjectReadFileInput,
-  ProjectReadFileResult,
-  type ProjectWriteFileInput,
-  type ReviewDiffPreviewInput,
-  ThreadId,
   type AuthSessionState,
-  type ScopedProjectRef,
-  WS_METHODS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
 import { vi } from "vite-plus/test";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as DateTime from "effect/DateTime";
-import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as SubscriptionRef from "effect/SubscriptionRef";
-import * as Stream from "effect/Stream";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
-import {
-  AVAILABLE_CONNECTION_STATE,
-  BearerConnectionTarget,
-  PrimaryConnectionTarget,
-  type PreparedConnection,
-  type SupervisorConnectionState,
-} from "../connection/model.ts";
-
-import * as EnvironmentRegistry from "../connection/registry.ts";
-import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { RpcSession } from "../rpc/session.ts";
 import type { EnvironmentProject } from "./models.ts";
-import { createProjectEnvironmentAtoms } from "./projectCommands.ts";
-import { createReviewEnvironmentAtoms } from "./review.ts";
 
 const decodeReadFileInput = Schema.decodeUnknownSync(ProjectReadFileInput);
 const decodeReadFileResult = Schema.decodeUnknownSync(ProjectReadFileResult);

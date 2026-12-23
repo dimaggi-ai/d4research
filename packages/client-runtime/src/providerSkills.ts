@@ -1,15 +1,15 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@d4research/contracts/project";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
-  type EnvironmentId,
-  type ProjectReadFileResult,
   isProviderWorkspaceSnapshotCurrent,
   isProviderWorkspaceSnapshotPending,
   PROVIDER_WORKSPACE_SNAPSHOT_TTL_MS,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+} from "@d4research/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 
 import { deadlineStore } from "./clock.ts";
 import { maskMarkdownFrontmatter } from "@d4research/shared/markdownFrontmatter";

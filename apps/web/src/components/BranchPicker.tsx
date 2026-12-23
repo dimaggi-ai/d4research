@@ -1,5 +1,5 @@
 import { useLegendListRef } from "~/hooks/useLegendListRef";
-import type { VcsRef } from "@d4research/contracts";
+import type { VcsRef } from "@d4research/contracts/git";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { T, useGT } from "gt-react";

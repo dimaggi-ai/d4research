@@ -3,7 +3,6 @@ import { useId, useState } from "react";
 import { Platform, View } from "react-native";
 import { FormSheet, ScreenStack, ScreenStackHeaderRightView } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
-
 import { nativeHeaderScrollEdgeEffects } from "../../native/StackHeader";
 import { NativeHeader, NativeScreen } from "../../native/ThemedScreenStack";
 import { AppActivityIndicator } from "./AppActivityIndicator";
@@ -31,9 +30,10 @@ export function Sheet(props: SheetProps) {
   const containerStyle = useResolveClassNames("bg-sheet");
   const { colors } = useControlTheme();
   const screenId = useId();
-  const [isOpen, setIsOpen] = useState(true);
+  const [kept, setKept] = useState(true);
+  const isOpen = kept && props.open !== false;
   const close = () => {
-    if (!props.dismissDisabled) setIsOpen(false);
+    if (!props.dismissDisabled) setKept(false);
   };
 
   const { confirm, page } = props;
@@ -57,6 +57,7 @@ export function Sheet(props: SheetProps) {
       // The header holds the close button, so the Duo needs no rail inside this sheet.
       prefersHorizontalBars
       nativeContainerStyle={containerStyle}
+      onDidAppear={props.onShown}
       onDismiss={props.onClose}
       onNativeDismiss={props.onClose}
     >

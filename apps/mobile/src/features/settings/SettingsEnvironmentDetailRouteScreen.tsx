@@ -5,21 +5,17 @@ import { T, useGT, useMessages, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import {
-  AuthProvidersManageScope,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope, AuthOrchestrationReadScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { managedUpdatesDenial } from "@d4research/client-runtime/contract-labels";
 import { sessionPermissionsUnavailableMessage } from "@d4research/shared/authScopeOptions";
-import { AsyncResult } from "effect/reactivity";
-import { useEffect, useRef, useState } from "react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useRef, useState, useEffect } from "react";
 import { View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
@@ -30,16 +26,17 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
 import { EnvironmentRoutesSection } from "./EnvironmentRoutesSection";
-import { SettingsActionRow } from "./components/SettingsActionRow";
+import { ListRow } from "../../components/ui/ListRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import {
   canMaintainEnvironment,
   canUpdateEnvironmentProvider,
-  findEnvironmentUpdate,
   supportsEnvironmentUpdate,
+  findEnvironmentUpdate,
 } from "./environment-maintenance";
+import { SettingsActionRow } from "./components/SettingsActionRow";
 
 export function SettingsEnvironmentDetailRouteScreen({
   route,
@@ -253,6 +250,14 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
               }
             />
+            <SettingsSection>
+              <ListRow
+                icon="person.2"
+                label={gt`Sharing & access`}
+                description={gt`Pairing links and the clients that can connect.`}
+                onPress={() => navigation.navigate("SettingsAccess", { environmentId })}
+              />
+            </SettingsSection>
             {!connected ? (
               <Text className="px-2 text-sm text-foreground-muted">
                 <T>Connect this environment to manage it.</T>

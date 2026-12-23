@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@d4research/contracts";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { canonicalRepositoryPath } from "@d4research/shared/git";
 import {
   buildCommitUrl,

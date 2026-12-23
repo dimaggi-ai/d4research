@@ -1,13 +1,14 @@
 import * as NodeOS from "node:os";
-import {
-  MUSE_REASONING_EFFORTS,
-  type MuseSettings,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import { MUSE_REASONING_EFFORTS, type MuseSettings } from "@d4research/contracts/settings";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import { createModelCapabilities } from "@d4research/shared/model";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
-import { DateTime, Effect, FileSystem, Result } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Result from "effect/Result";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   buildServerProvider,
   isCommandMissingCause,

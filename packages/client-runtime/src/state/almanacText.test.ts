@@ -1,6 +1,5 @@
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
-
 import { joinDocument } from "./almanac.ts";
 import { splitNote, wholeNote } from "./almanacText.ts";
 

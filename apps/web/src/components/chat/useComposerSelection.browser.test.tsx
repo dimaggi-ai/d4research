@@ -1,18 +1,14 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import type { AtomCommandResult } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@d4research/contracts/settings";
 import { createModelSelection } from "@d4research/shared/model";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

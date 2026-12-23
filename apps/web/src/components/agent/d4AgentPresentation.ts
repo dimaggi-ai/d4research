@@ -1,14 +1,14 @@
 import { launchTag } from "@d4research/client-runtime/d4-agent-action";
-import type {
-  D4AgentAction,
-  D4AgentActionSummary,
-  D4AgentState,
-  D4AgentSystemCheck,
-  D4BrainContext,
-  ProjectId,
-  D4AgentSettings,
-} from "@d4research/contracts";
-import { D4AgentError } from "@d4research/contracts";
+import {
+  type D4AgentAction,
+  type D4AgentActionSummary,
+  type D4AgentState,
+  type D4AgentSystemCheck,
+  type D4BrainContext,
+  type D4AgentSettings,
+  D4AgentError,
+} from "@d4research/contracts/d4Agent";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import {
   threadRuntimeIsActive,

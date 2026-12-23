@@ -1,7 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { describe, expect, it } from "@effect/vitest";
-import { ANTIGRAVITY_DEFAULT_MODEL, type ChatAttachment } from "@d4research/contracts";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@d4research/contracts/model";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

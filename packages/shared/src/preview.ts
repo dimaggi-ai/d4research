@@ -1,6 +1,5 @@
-import type { BrowserSearchEngine } from "@d4research/contracts";
+import type { BrowserSearchEngine } from "@d4research/contracts/settings";
 import * as Schema from "effect/Schema";
-
 import { isLocalLoopbackHost, isWildcardHost, normalizeHostname } from "./hostClassification.ts";
 import { environmentGatewayPath, environmentResourceUrl } from "./environmentGateway.ts";
 

@@ -15,22 +15,22 @@ import { D4AgentSessions } from "./D4AgentSessions";
 import * as Cause from "effect/Cause";
 import {
   D4AgentError,
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-  RuntimeRequestId,
   DEFAULT_D4_AGENT_TASK_MODEL_SELECTION,
-  ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ServerProvider,
-  type ModelSelection,
   type D4AgentSettings,
   type D4AgentActionRecord,
   type D4AgentState,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import {
+  EnvironmentId,
+  ThreadId,
+  RuntimeRequestId,
+  ProjectId,
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 
 const mocks = vi.hoisted(() => ({
   insertionText: "Timeline citation",

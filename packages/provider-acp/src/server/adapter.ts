@@ -1,9 +1,15 @@
 import { makeVoiceDecoder, hasM4aHeader } from "@d4research/shared/m4a";
 import { encodeSpeechWav } from "@d4research/shared/speech";
+import { mcpServerVariableRecord, type ResolvedMcpServer } from "@d4research/contracts/agentTools";
+import type {
+  MessageId,
+  ProviderThreadId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
-  type ChatAttachment,
-  type MessageId,
-  type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PendingBackgroundTask,
@@ -21,24 +27,25 @@ import {
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserInputQuestion,
   type OrchestrationV2WebSearchResult,
+  parseGoalCommand,
+} from "@d4research/contracts/orchestrationV2";
+import type {
+  ProviderInstanceId,
+  ProviderDriverKind,
+} from "@d4research/contracts/providerInstance";
+import {
   type ProviderApprovalDecision,
   type ProviderApprovalOption,
-  type ProviderInstanceId,
   type ProviderInteractionMode,
-  type ProviderDriverKind,
   type ProviderRequestKind,
-  type ProviderThreadId,
   type ProviderUserInputAnswers,
   type RuntimeMode,
-  mcpServerVariableRecord,
-  type ResolvedMcpServer,
-  type RuntimeRequestId,
-  type ThreadTokenUsageSnapshot,
-  type ThreadId,
   isRuntimeModeAbove,
-  parseGoalCommand,
-  type TurnTokenUsage,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
+import type {
+  ThreadTokenUsageSnapshot,
+  TurnTokenUsage,
+} from "@d4research/contracts/providerRuntime";
 import { imageMimeTypeFromBytes } from "@d4research/shared/image";
 import { AgentScope, AgentScopeThreadId } from "@d4research/shared/AgentScope";
 import { parseGrepOutput } from "@d4research/shared/grepOutput";
@@ -86,9 +93,7 @@ import * as Struct from "effect/Struct";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpProtocol from "effect-acp/protocol";
 import type * as EffectAcpSchema from "effect-acp/compat";
-
 import {
   commandDescription,
   formatReadToolLabel,
@@ -169,9 +174,9 @@ import { buildRuntimeInstructions } from "@d4research/provider-core/server/runti
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import type * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import {
-  type BackgroundWork,
   type BackgroundWorkReport,
   backgroundWorkNotification,
+  type BackgroundWork,
 } from "@d4research/provider-core/server/notification";
 import {
   makeProviderFailure,
@@ -189,6 +194,7 @@ import {
   subagentThreadTitle,
 } from "@d4research/provider-core/server/subagentProjection";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import type * as EffectAcpProtocol from "effect-acp/protocol";
 
 export const ACP_PROTOCOL = "acp.ndjson-jsonrpc" as const;
 
@@ -7583,7 +7589,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             // The row shows one truncated line, so the names come first.
             title: `MCP servers skipped: ${names.join(", ")}`,
             description:
-              "This agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
+              "This agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. Local command servers and signed-in servers routed through the MCP gateway still work.",
           });
         });
 

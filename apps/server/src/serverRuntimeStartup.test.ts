@@ -3,15 +3,14 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
-  GitCommandError,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   TrimmedNonEmptyString,
-  VcsProcessSpawnError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { GitCommandError } from "@d4research/contracts/git";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import { VcsProcessSpawnError } from "@d4research/contracts/vcs";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import * as TestSourceControlHost from "@d4research/source-control-testing/TestSourceControlHost";
@@ -22,7 +21,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
@@ -31,7 +30,6 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as TestClock from "effect/testing/TestClock";
-
 import * as ProviderTurnStartServiceTestkit from "../testkit/ProviderTurnStartFixtures.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
@@ -69,9 +67,6 @@ import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolve
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
-import * as ModelManifest from "./provider/ModelManifest.ts";
-import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
-import { ResearchDelegationBudgetLive } from "./mcp/toolkits/research/budget.ts";
 import { ServerActivation } from "./serverActivation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -83,6 +78,9 @@ import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import { ThreadWorktreeRestore } from "./workspace/restoreMissingWorktree.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
+import * as ModelManifest from "./provider/ModelManifest.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
+import { ResearchDelegationBudgetLive } from "./mcp/toolkits/research/budget.ts";
 
 const layerUnusedVcsProcess = Layer.succeed(
   VcsProcess.VcsProcess,

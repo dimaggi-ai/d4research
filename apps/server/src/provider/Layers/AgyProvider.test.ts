@@ -3,14 +3,12 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AgySettings } from "@d4research/contracts";
+import { AgySettings } from "@d4research/contracts/settings";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-
 import {
   checkAgyProviderStatus,
   parseAgyModelsOutput,

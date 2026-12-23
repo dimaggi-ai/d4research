@@ -2,16 +2,17 @@ import type { ChatViewComposerHandle } from "../ChatView";
 import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
 import {
   D4AgentError,
-  DEFAULT_SERVER_SETTINGS,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   resolveD4AgentTaskModelSelection,
   supportsD4AgentDriver,
   type D4AgentState,
-  type EnvironmentId,
-  type ModelSelection,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+} from "@d4research/contracts/chatAttachment";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   agentDraftMovedNotice,
   agentDraftOrigin,

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useEffect, useState } from "react";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";

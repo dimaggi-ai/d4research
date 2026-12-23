@@ -1,6 +1,5 @@
-import { EnvironmentAuthInvalidError } from "@d4research/contracts";
+import { EnvironmentAuthInvalidError } from "@d4research/contracts/environmentHttp";
 import { describe, expect, it } from "@effect/vitest";
-
 import {
   isHostCredentialRefusal,
   mapRemoteDpopEnvironmentError,

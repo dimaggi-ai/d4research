@@ -1,10 +1,14 @@
-import { resolvePullRequestAuthorFilter, SourceControlProviderKind } from "@d4research/contracts";
+import {
+  resolvePullRequestAuthorFilter,
+  type PullRequestCapabilities,
+  type PullRequestViewerPermissions,
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
 import { rollupCheckStatuses } from "@d4research/source-control-core/server/pullRequestChecks";
-import type { PullRequestCapabilities, PullRequestViewerPermissions } from "@d4research/contracts";
 
 import * as AzureDevOpsPullRequestCli from "./AzureDevOpsPullRequestCli.ts";
 import {

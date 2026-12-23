@@ -1,6 +1,7 @@
-import { ClaudeSettings, ProviderDriverKind, type ServerProvider } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { ClaudeSettings } from "@d4research/contracts/settings";
 import * as Cache from "effect/Cache";
-import * as Digest from "effect/crypto/Digest";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -13,10 +14,9 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeUnavailableUsageLimits } from "@d4research/provider-core/server/usageLimits";
-
 import { makeClaudeTextGeneration } from "../../textGeneration/ClaudeTextGeneration.ts";
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
@@ -34,15 +34,14 @@ import { ProviderDriverError } from "../Errors.ts";
 import { claudeUsageReader } from "./claudeUsage.ts";
 import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claudeUsageLimits.ts";
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
-import { readOllamaUsageLimits } from "../ollamaUsageLimits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
   checkClaudeProviderStatus,
-  claudeUsesLocalOllama,
   makePendingClaudeProvider,
   probeClaudeCapabilities,
   probeClaudeWorkspaceSnapshot,
   type ClaudeCapabilitiesProbe,
+  claudeUsesLocalOllama,
 } from "../ClaudeProvider.ts";
 import { makeManagedServerProvider } from "@d4research/provider-core/server/managedProvider";
 import * as ModelCatalog from "@d4research/provider-core/server/ModelCatalog";
@@ -75,6 +74,8 @@ import {
 import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
+import * as Digest from "effect/crypto/Digest";
+import { readOllamaUsageLimits } from "../ollamaUsageLimits.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("claudeAgent");

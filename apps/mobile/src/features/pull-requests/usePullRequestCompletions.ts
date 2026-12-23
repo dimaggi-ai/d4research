@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
   debouncedPullRequestCompletionSearch,
   detectPullRequestComposerTrigger,

@@ -1,7 +1,7 @@
-import { ProviderDriverKind, type ServerProvider } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Ref from "effect/Ref";
@@ -10,7 +10,6 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
@@ -31,7 +30,6 @@ import type { ProviderUsageLimitsReport } from "@d4research/provider-core/server
 import { makeUsageLimits } from "@d4research/provider-core/server/usageLimits";
 import { enrichMuseSnapshot, latestMuseVersion, museMaintenance } from "./maintenance.ts";
 import { museUsageReader } from "./usage.ts";
-import { withoutExpiredMuseWindows } from "./usageLimits.ts";
 import type * as MuseUsageHome from "./MuseUsageHome.ts";
 import {
   defaultProviderContinuationIdentity,
@@ -49,6 +47,8 @@ import {
   type ProviderSnapshotSettings,
 } from "@d4research/provider-core/server/snapshotSettings";
 import { withInstanceIdentity } from "@d4research/provider-core/server/instanceIdentity";
+import * as DateTime from "effect/DateTime";
+import { withoutExpiredMuseWindows } from "./usageLimits.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("muse");
 const decodeMuseSettings = Schema.decodeSync(MuseSettings);

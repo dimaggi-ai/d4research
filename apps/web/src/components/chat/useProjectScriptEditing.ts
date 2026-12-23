@@ -1,15 +1,11 @@
 import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
-import type {
-  KeybindingCommand,
-  ProjectId,
-  ProjectScript,
-  EnvironmentId,
-  ServerSettings,
-} from "@d4research/contracts";
-import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@d4research/contracts";
-import type { UnifiedSettings } from "@d4research/contracts/settings";
+import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@d4research/contracts/auth";
+import type { ProjectId, EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { KeybindingCommand } from "@d4research/contracts/keybindings";
+import type { ProjectScript } from "@d4research/contracts/project";
+import type { ServerSettings, UnifiedSettings } from "@d4research/contracts/settings";
 import {
   isAtomCommandInterrupted,
   mapAtomCommandResult,
@@ -19,7 +15,7 @@ import {
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
 import { resolveProjectScripts } from "@d4research/shared/projectScripts";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {

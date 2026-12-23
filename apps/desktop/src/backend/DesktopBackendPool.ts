@@ -1,7 +1,7 @@
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/desktopBootstrap";
 import * as NetService from "@d4research/shared/Net";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -21,8 +21,8 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 import { msg } from "gt-i18n";
 
 import * as FileSystem from "effect/FileSystem";
-import { HttpClient } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as DesktopBackendConfiguration from "./DesktopBackendConfiguration.ts";
 import * as DesktopBackendManager from "./DesktopBackendManager.ts";

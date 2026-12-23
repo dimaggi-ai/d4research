@@ -2,26 +2,23 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import type { InteractionUpdate, RunResult, SteerAckOutcome } from "@cursor/sdk";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ProviderSessionId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   ProviderReplayEntry,
-  ProviderSessionId,
-  ThreadId,
-  type ModelSelection,
   type ProviderReplayTranscript,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-
 import * as TestProviderHost from "@d4research/provider-testing/TestProviderHost";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import { ProviderAdapterDriverCreateError } from "@d4research/provider-core/server/adapterDriver";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
-import { withoutSessionContext } from "../../../testkit/sessionContext.ts";
 import * as CursorAgentSdk from "@d4research/provider-cursor/server/CursorAgentSdk";
 import {
   CURSOR_DEFAULT_INSTANCE_ID,
@@ -31,6 +28,7 @@ import {
 } from "@d4research/provider-cursor/testing";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import type { RuntimePolicyV2Override } from "../RuntimePolicy.ts";
+import { withoutSessionContext } from "../../../testkit/sessionContext.ts";
 
 const CursorAgentSdkReplayTranscript = Schema.Struct({
   provider: Schema.Literal(CursorAgentSdk.CURSOR_PROVIDER),

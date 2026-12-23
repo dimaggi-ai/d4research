@@ -1,5 +1,5 @@
 import { sha256Hex } from "@d4research/shared/hash";
-import type { ResearchScenario } from "@d4research/contracts";
+import type { ResearchScenario } from "@d4research/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

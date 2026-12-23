@@ -1,5 +1,5 @@
 import { T } from "gt-react-native";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 

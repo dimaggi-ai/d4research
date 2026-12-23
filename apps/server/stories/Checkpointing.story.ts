@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderSessionId } from "@d4research/contracts";
+import { ProviderSessionId } from "@d4research/contracts/baseSchemas";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";

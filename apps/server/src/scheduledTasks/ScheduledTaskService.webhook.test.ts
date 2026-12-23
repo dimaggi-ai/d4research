@@ -2,12 +2,10 @@
 import * as NodeCrypto from "node:crypto";
 
 import { assert, it } from "@effect/vitest";
-import {
-  type ManagedPolicyDocument,
-  ScheduledTaskUpsertInput,
-  SecretRequestError,
-  ThreadId,
-} from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ManagedPolicyDocument } from "@d4research/contracts/managedPolicy";
+import { ScheduledTaskUpsertInput } from "@d4research/contracts/scheduledTask";
+import { SecretRequestError } from "@d4research/contracts/secretRequest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

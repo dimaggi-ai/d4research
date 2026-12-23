@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
 import { groupIconFallbacks } from "@d4research/client-runtime/state/project-grouping";
-import type { ContextMenuSource } from "@d4research/contracts";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
 import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState } from "react";

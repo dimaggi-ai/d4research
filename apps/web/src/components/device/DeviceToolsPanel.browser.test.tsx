@@ -1,7 +1,6 @@
-import type { DeviceSummary } from "@d4research/contracts";
+import type { DeviceSummary } from "@d4research/contracts/device";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
-
 import { act, render } from "../../../test/render";
 import { DeviceToolsPanel } from "./DeviceToolsPanel";
 import type { DeviceControls } from "./useDeviceControls";

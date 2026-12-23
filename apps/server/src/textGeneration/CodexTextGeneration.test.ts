@@ -12,7 +12,8 @@ import * as Scope from "effect/Scope";
 import { createModelSelection } from "@d4research/shared/model";
 import { expect } from "vite-plus/test";
 
-import { CodexSettings, ProviderInstanceId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { CodexSettings } from "@d4research/contracts/settings";
 
 import * as ServerConfig from "../config.ts";
 import { makeProcessProbe, processProbeSource } from "../testUtils/processProbe.ts";

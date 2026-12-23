@@ -1,11 +1,10 @@
 import {
   CommandId,
-  D4AgentError,
-  type D4BrainContext,
   type ProjectId,
   type RunId,
   type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { D4AgentError, type D4BrainContext } from "@d4research/contracts/d4Agent";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

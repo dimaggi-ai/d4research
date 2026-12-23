@@ -4,7 +4,7 @@ import { expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
-import type { ServerProvider } from "@d4research/contracts";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

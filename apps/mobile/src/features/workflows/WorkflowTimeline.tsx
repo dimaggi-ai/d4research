@@ -11,7 +11,7 @@ import {
   type WorkflowFeedRow,
   type WorkflowRunNode,
 } from "@d4research/client-runtime/workflows";
-import type { WorkflowQuestion } from "@d4research/contracts";
+import type { WorkflowQuestion } from "@d4research/contracts/workflow";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

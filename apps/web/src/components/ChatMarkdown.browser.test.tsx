@@ -1,7 +1,8 @@
-import { DEFAULT_READ_ALOUD_SETTINGS, EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_READ_ALOUD_SETTINGS } from "@d4research/contracts/readAloud";
 import { splitMarkdown } from "@d4research/shared/markdownChunks";
 import { readAloudText } from "@d4research/shared/read-aloud";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
@@ -115,7 +116,7 @@ vi.mock(import("../state/server"), async (original) => {
   };
 });
 vi.mock(import("../state/session"), async (original) => {
-  const { AuthStandardClientScopes } = await import("@d4research/contracts");
+  const { AuthStandardClientScopes } = await import("@d4research/contracts/auth");
   const granted = new Set<string>(AuthStandardClientScopes);
   const hasScope = (environmentId: unknown, scope: string) =>
     environmentId !== null && granted.has(scope);

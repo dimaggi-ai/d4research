@@ -1,10 +1,10 @@
 // oxlint-disable effecttsgo/global-date -- Tests exercise the local calendar's DST boundary.
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   CALM_HOST_PRESSURE,
-  EnvironmentId,
-  type HostPressure,
   severeHostPressureKinds,
-} from "@d4research/contracts";
+  type HostPressure,
+} from "@d4research/contracts/resourceTelemetry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { hideHostPressure, shownHostPressureKinds } from "./hostPressureDismissals.ts";

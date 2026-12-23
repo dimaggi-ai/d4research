@@ -1,8 +1,5 @@
-import type {
-  EnvironmentId,
-  PullRequestRef,
-  PullRequestStackMembership,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestRef, PullRequestStackMembership } from "@d4research/contracts/pullRequest";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { usePullRequestStack } from "~/state/usePullRequestStack";

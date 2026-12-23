@@ -2,8 +2,9 @@ import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { scopedSettingsTargetMember } from "./scopedSettings";
-import { AuthSettingsWriteScope } from "@d4research/contracts";
-import { EnvironmentId, type T3ProjectFileScript } from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { T3ProjectFileScript } from "@d4research/contracts/t3ProjectFile";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

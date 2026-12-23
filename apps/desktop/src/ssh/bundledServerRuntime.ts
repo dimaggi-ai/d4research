@@ -1,4 +1,4 @@
-import { BundledServerRuntime } from "@d4research/contracts";
+import { BundledServerRuntime } from "@d4research/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";

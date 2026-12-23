@@ -1,14 +1,14 @@
-import { AuthOrchestrationOperateScope, ServerProvider } from "@d4research/contracts";
-import * as Schema from "effect/Schema";
-import { CLI_RELEASES_PAGE_URL } from "@d4research/shared/cliRelease";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-
 import {
   canMaintainEnvironment,
-  canUpdateEnvironmentProvider,
   findEnvironmentUpdate,
+  canUpdateEnvironmentProvider,
   supportsEnvironmentUpdate,
 } from "./environment-maintenance";
+import { ServerProvider } from "@d4research/contracts/server";
+import * as Schema from "effect/Schema";
+import { CLI_RELEASES_PAGE_URL } from "@d4research/shared/cliRelease";
 
 const provider = Schema.decodeSync(ServerProvider)({
   instanceId: "codex-personal",

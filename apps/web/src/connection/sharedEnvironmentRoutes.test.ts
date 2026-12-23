@@ -7,7 +7,7 @@ import {
   BearerConnectionTarget,
   type PreparedConnection,
 } from "@d4research/client-runtime/connection";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { sharedEnvironmentPublication, type SharedHostConnection } from "./sharedEnvironmentRoutes";
 

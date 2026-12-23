@@ -1,4 +1,4 @@
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@d4research/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@d4research/contracts/ipc";
 import { makeLocalFileTracer, makeTraceSink } from "@d4research/shared/observability";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -16,7 +16,6 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as Tracer from "effect/Tracer";
-
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
 const DESKTOP_LOG_FILE_MAX_BYTES = 10 * 1024 * 1024;

@@ -1,10 +1,9 @@
-import * as PlatformError from "effect/PlatformError";
-import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { ConnectionCatalogDocument } from "@d4research/client-runtime/platform";
-import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PersistedSavedEnvironmentRecord } from "@d4research/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Base64 from "effect/encoding/Base64";
 import * as FileSystem from "effect/FileSystem";
@@ -13,12 +12,13 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
 import * as DesktopSavedEnvironments from "../settings/DesktopSavedEnvironments.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopConnectionCatalogStore from "./DesktopConnectionCatalogStore.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import * as PlatformError from "effect/PlatformError";
+import * as HostProcess from "@d4research/shared/HostProcess";
 
 const textDecoder = new TextDecoder();
 const textEncoder = new TextEncoder();

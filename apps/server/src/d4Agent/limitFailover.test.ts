@@ -1,11 +1,8 @@
 import { assert, it } from "@effect/vitest";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ModelSelection,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-} from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ServerProviderUsageWindow } from "@d4research/contracts/providerUsageLimits";
 import {
   burningLimits,
   failoverText,

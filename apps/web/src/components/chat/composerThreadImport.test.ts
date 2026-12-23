@@ -1,6 +1,5 @@
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {
   importComposerThreadAttachment,

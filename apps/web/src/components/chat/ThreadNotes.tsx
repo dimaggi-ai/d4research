@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FileTextIcon, RefreshCwIcon } from "lucide-react";
-import { AuthFilesystemReadScope, type EnvironmentId, type ThreadId } from "@d4research/contracts";
+import { AuthFilesystemReadScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { notesList, notesRead } from "../../rpc/notes";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";

@@ -4,14 +4,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import { HttpClient } from "effect/http";
-import type { ServerProvider } from "@d4research/contracts";
+import * as HttpClient from "effect/http/HttpClient";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   deriveResearchProviderCandidatesFromProviders,
   resolveResearchDirective,
   type ResearchModelDirective,
 } from "@d4research/shared/researchPipeline";
-
 import * as ServerConfig from "../../../config.ts";
 import { ProjectionStoreV2 } from "../../../orchestration-v2/ProjectionStore.ts";
 import { ProjectStoreV2 } from "../../../orchestration-v2/ProjectStore.ts";

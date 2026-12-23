@@ -1,9 +1,6 @@
-import type {
-  D4AgentSettings,
-  D4BrainContext,
-  ProjectId,
-  ScheduledTaskSchedule,
-} from "@d4research/contracts";
+import type { D4AgentSettings, D4BrainContext } from "@d4research/contracts/d4Agent";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScheduledTaskSchedule } from "@d4research/contracts/scheduledTask";
 
 export function routineInContext(
   projectId: ProjectId,

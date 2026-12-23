@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { D4AgentMcpServer } from "@d4research/contracts";
-
+import type { D4AgentMcpServer } from "@d4research/contracts/d4Agent";
 import {
   EMPTY_NIA_MCP_SERVER_DRAFT,
   NIA_MCP_HIDDEN_VALUE,

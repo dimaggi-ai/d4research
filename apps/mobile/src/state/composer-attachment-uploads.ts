@@ -1,15 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
+  ATTACHMENT_UPLOADS_PER_ENVIRONMENT,
   attachmentUploadError,
   createAttachmentUploadRegistry,
 } from "@d4research/client-runtime/state/attachment-uploads";
 import { verifyPersistedAttachmentUpload } from "@d4research/client-runtime/state/attachments";
-import { Atom } from "effect/reactivity";
-
+import * as Atom from "effect/reactivity/Atom";
 import { uploadComposerAttachment } from "../lib/attachmentUpload";
 import { retainComposerAttachmentFileForPreview } from "../lib/composerAttachmentPreviewRetention";
 import {
@@ -26,7 +27,6 @@ import { appAtomRegistry } from "./atom-registry";
 import { assetEnvironment } from "./assets";
 import { environmentServerConfigsAtom } from "./server";
 import { threadOutboxManager, modifyThreadOutboxMessage } from "./thread-outbox";
-import { flattenQueuedThreadMessages, type QueuedThreadMessage } from "./thread-outbox-model";
 import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
 import {
   ComposerDraftPersistenceError,
@@ -39,6 +39,7 @@ import {
 } from "./use-composer-drafts";
 import { environmentSession, readEnvironmentScope, sessionHasScope } from "./session";
 import { workspaceConnections } from "./workspace";
+import { flattenQueuedThreadMessages, type QueuedThreadMessage } from "./thread-outbox-model";
 
 const isComposerDraftPersistenceError = Schema.is(ComposerDraftPersistenceError);
 
@@ -255,7 +256,7 @@ const createComposerUploadRegistry = () =>
   createAttachmentUploadRegistry<ComposerAttachmentUploadRequest>({
     key: (request) => composerAttachmentUploadKey(request.environmentId, request.attachment.id),
     environmentId: (request) => request.environmentId,
-    concurrencyPerEnvironment: 3,
+    concurrencyPerEnvironment: ATTACHMENT_UPLOADS_PER_ENVIRONMENT,
     address: ({ environmentId }) =>
       Option.getOrUndefined(
         appAtomRegistry.get(environmentSession.preparedConnectionValueAtom(environmentId)),

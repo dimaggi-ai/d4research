@@ -1,24 +1,22 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import type { ManagedPolicyDocument } from "@d4research/contracts/managedPolicy";
+import type { ProviderReplayTranscript } from "@d4research/contracts/orchestrationV2";
 import type {
-  ManagedPolicyDocument,
   ProviderDriverKind,
   ProviderInstanceId,
-  ProviderReplayTranscript,
-  ResponseStreamingMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ResponseStreamingMode } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import type * as Scope from "effect/Scope";
 import type * as SqlClient from "effect/sql/SqlClient";
-import type { MigrationError } from "effect/sql/Migrator";
-import type { SqlError } from "effect/sql/SqlError";
-
+import type * as Migrator from "effect/sql/Migrator";
+import type * as SqlError from "effect/sql/SqlError";
 import { checkpointWorkspace } from "@d4research/provider-testing/replayWorkspace";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
@@ -32,14 +30,8 @@ import * as PreviewAgentActivity from "../src/preview/PreviewAgentActivity.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
 import * as WorktreeSetupTracker from "../src/project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "../src/provider/ProviderInstallationGate.ts";
-import * as ModelManifest from "../src/provider/ModelManifest.ts";
-import * as ProviderRegistryMock from "../src/provider/testUtils/providerRegistryMock.ts";
-import { ResearchDelegationBudgetLive } from "../src/mcp/toolkits/research/budget.ts";
 import * as ProviderInstanceRegistry from "../src/provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
-import * as D4AgentContext from "../src/d4Agent/D4AgentContext.ts";
-import * as GitWorkflow from "../src/git/GitWorkflowService.ts";
-import * as ProjectService from "../src/project/ProjectService.ts";
 import * as SourceControlProviderRegistry from "../src/sourceControl/SourceControlProviderRegistry.ts";
 import * as TextGeneration from "../src/textGeneration/TextGeneration.ts";
 import * as VcsDriverRegistry from "../src/vcs/VcsDriverRegistry.ts";
@@ -71,6 +63,13 @@ import {
   makeProviderReplayGate,
   type ProviderReplayGate,
 } from "@d4research/provider-testing/replayGate";
+import * as Schema from "effect/Schema";
+import * as ModelManifest from "../src/provider/ModelManifest.ts";
+import * as ProviderRegistryMock from "../src/provider/testUtils/providerRegistryMock.ts";
+import { ResearchDelegationBudgetLive } from "../src/mcp/toolkits/research/budget.ts";
+import * as D4AgentContext from "../src/d4Agent/D4AgentContext.ts";
+import * as GitWorkflow from "../src/git/GitWorkflowService.ts";
+import * as ProjectService from "../src/project/ProjectService.ts";
 
 export function makeReplayServerConfig(
   scenario: string,
@@ -193,7 +192,7 @@ export const enabledInstanceSettings = (variant: {
 export interface ProviderReplayLayerOptions {
   readonly databaseLayer?: Layer.Layer<
     SqlClient.SqlClient,
-    MigrationError | PlatformError.PlatformError | SqlError | Schema.SchemaError
+    Migrator.MigrationError | PlatformError.PlatformError | SqlError.SqlError | Schema.SchemaError
   >;
   /** d4research: replaces the harness settings, such as to share one settings store with a test. */
   readonly layerServerSettings?: Layer.Layer<ServerSettings.ServerSettingsService>;
@@ -242,9 +241,9 @@ export function runOrchestratorV2ProviderReplayScenario<
   | Orchestrator.OrchestratorV2Error
   | OrchestratorV2ScenarioStepError
   | Error
-  | MigrationError
+  | Migrator.MigrationError
   | PlatformError.PlatformError
-  | SqlError
+  | SqlError.SqlError
   | Schema.SchemaError,
   never
 > {
@@ -277,7 +276,11 @@ export function layerProviderReplay<Transcript extends ProviderReplayTranscript,
   | EventSink.EventSinkV2
   | CommandOutputRecorder.CommandOutputRecorder
   | ProviderSessionManager.ProviderSessionManagerV2,
-  Error | MigrationError | PlatformError.PlatformError | SqlError | Schema.SchemaError
+  | Error
+  | Migrator.MigrationError
+  | PlatformError.PlatformError
+  | SqlError.SqlError
+  | Schema.SchemaError
 > {
   const layerRegistry = harness.makeProviderAdapterRegistryLayer(
     scenario.transcript,

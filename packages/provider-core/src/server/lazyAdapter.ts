@@ -1,9 +1,9 @@
-import {
-  type OrchestrationV2ProviderCapabilities,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  TextGenerationError,
-} from "@d4research/contracts";
+import { TextGenerationError } from "@d4research/contracts/git";
+import type { OrchestrationV2ProviderCapabilities } from "@d4research/contracts/orchestrationV2";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
 import * as Cache from "effect/Cache";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

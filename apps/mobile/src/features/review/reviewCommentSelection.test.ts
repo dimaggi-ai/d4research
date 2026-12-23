@@ -1,7 +1,7 @@
 import {
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 import { upgradeLegacyContextMessage } from "@d4research/shared/composerContextLegacy";
 import { isUserAuthoredReviewComment } from "@d4research/shared/reviewCommentFormat";

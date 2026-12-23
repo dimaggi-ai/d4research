@@ -1,9 +1,9 @@
-import { readTimelinePosition } from "./timelineScrollAnchoring";
-import { rememberTimelinePosition } from "./timelineScrollAnchoring";
-import { MessageId, RunId } from "@d4research/contracts";
+import { MessageId, RunId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import {
   observeTimelineRun,
+  readTimelinePosition,
+  rememberTimelinePosition,
   resolveDisclosureRevealScrollDelta,
   getAnchoredTurnMetrics,
   getRowBottom,

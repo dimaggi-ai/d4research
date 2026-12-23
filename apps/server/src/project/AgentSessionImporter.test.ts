@@ -1,21 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import {
-  type AgentSessionSource,
-  type ServerSettingsError,
-  EventId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  MessageId,
-  RunId,
-  ThreadId,
-  type ApplicationStoredEvent,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ProviderThread,
-} from "@d4research/contracts";
+import type { AgentSessionSource } from "@d4research/contracts/agentSessions";
+import type { ApplicationStoredEvent } from "@d4research/contracts/applicationEvent";
+import { EventId, ProjectId, MessageId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ProviderThread,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerSettingsError } from "@d4research/contracts/settings";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as AcpRegistryRuntimeCoordinator from "@d4research/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
@@ -580,7 +575,7 @@ it.effect("counts only new threads when re-importing cached and recovered transc
       recovered,
       { _tag: "Duplicate", source: duplicate },
       fresh,
-      { _tag: "Skipped" },
+      { _tag: "Skipped", reason: "limit" },
     ]);
 
     expect(yield* repeated.run).toEqual({ importedCount: 1, skippedCount: 1 });

@@ -1,8 +1,6 @@
-import type {
-  OrchestrationV2ThreadShell,
-  ProjectWorkspace,
-  ThreadWorkspaceSelection,
-} from "@d4research/contracts";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
+import type { ProjectWorkspace } from "@d4research/contracts/project";
+import type { ThreadWorkspaceSelection } from "@d4research/contracts/threadWorkspace";
 
 export const PRIMARY_WORKSPACE_BUSY_MESSAGE =
   "The primary checkout cannot change while this thread has active or background work. Wait for it to finish or press Stop first.";

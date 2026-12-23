@@ -1,10 +1,8 @@
-import { trimUnescapedCliArgEdges } from "@d4research/contracts";
+import { trimUnescapedCliArgEdges } from "@d4research/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@d4research/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-
 import type { McpProviderSessionConfig } from "@d4research/provider-core/server/mcpSession";
-import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
 import {
   PI_T3_MCP_EXTENSION_FILENAME,
   PI_T3_MCP_EXTENSION_SOURCE,
@@ -16,6 +14,7 @@ import {
   T3_PI_TOOL_POLICY_ENV,
   T3_PI_ADDITIONAL_INSTRUCTIONS_ENV,
 } from "./mcpExtensionSource.ts";
+import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
 
 const RESERVED_PI_LAUNCH_ARGUMENTS = new Set([
   "--continue",

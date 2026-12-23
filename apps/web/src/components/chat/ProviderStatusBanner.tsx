@@ -1,11 +1,9 @@
 import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  isManagedDriverAllowed,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@d4research/contracts/managedPolicy";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";

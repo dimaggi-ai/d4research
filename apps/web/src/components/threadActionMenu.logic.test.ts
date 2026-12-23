@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { ContextMenuItem } from "@d4research/contracts";
-
-import { ACCENT_COLOR_OPTIONS } from "~/lib/accentColors";
+import type { ContextMenuItem } from "@d4research/contracts/ipc";
 import {
-  buildDraftActionMenuItems,
   buildSidebarThreadMenuItems,
   buildThreadActionMenuItems,
   type ThreadActionMenuState,
+  buildDraftActionMenuItems,
 } from "./threadActionMenu.logic";
+import { ACCENT_COLOR_OPTIONS } from "~/lib/accentColors";
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,

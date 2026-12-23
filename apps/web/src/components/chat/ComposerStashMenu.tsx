@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { composerModelMentionsToPlainText } from "@d4research/client-runtime/composer-model-mentions";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { graphemePrefix } from "@d4research/shared/graphemes";
 import { mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BookmarkIcon, FileIcon, FileTextIcon } from "lucide-react";

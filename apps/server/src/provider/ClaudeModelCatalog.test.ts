@@ -1,10 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
-import { type ModelSelection, ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
-
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
-  BUNDLED_MODEL_MANIFEST,
   resolveProviderCatalog,
   type ModelManifestData,
+  BUNDLED_MODEL_MANIFEST,
 } from "./ModelManifest.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,

@@ -1,12 +1,10 @@
 import type {
-  ThreadPullRequestSnapshot,
   ThreadLinkedPullRequest,
-  ThreadPullRequestKey,
   ThreadPullRequestLink,
-} from "@d4research/contracts";
-
+  ThreadPullRequestSnapshot,
+  ThreadPullRequestKey,
+} from "@d4research/contracts/threadPullRequest";
 import { parseUrl } from "./url.ts";
-
 import { parseChangeRequestUrl } from "./changeRequestUrl.ts";
 import { canonicalRepositoryKey } from "./sourceControl.ts";
 

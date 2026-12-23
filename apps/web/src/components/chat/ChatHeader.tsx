@@ -1,10 +1,6 @@
-import { ThreadNotesButton } from "./ThreadNotes";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
@@ -31,13 +27,10 @@ import {
 import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Badge } from "../ui/badge";
-import { Button } from "../ui/button";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
-import { isElectron } from "~/env";
-import { textDirection } from "~/textDirection";
 import { useProjects } from "../../state/entities";
 import { useProjectIconFallbacks } from "../../state/projects";
 import { threadEnvironment } from "../../state/threads";
@@ -54,10 +47,14 @@ import {
   WorkspaceBreadcrumbText,
 } from "../WorkspaceBreadcrumb";
 import { observeResize } from "~/lib/observeResize";
-import { GuestShareIndicator } from "./GuestShareControls";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { useClientSettings } from "../../hooks/useSettings";
+import { GuestShareIndicator } from "./GuestShareControls";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ThreadNotesButton } from "./ThreadNotes";
+import { Button } from "../ui/button";
+import { isElectron } from "~/env";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 interface ChatHeaderProps {

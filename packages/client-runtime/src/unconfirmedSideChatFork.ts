@@ -1,11 +1,7 @@
-import {
-  canonicalJsonDigest,
-  CommandId,
-  MessageId,
-  type OrchestrationMessageContext,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@d4research/contracts";
+import { CommandId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { canonicalJsonDigest } from "@d4research/contracts/canonicalDigest";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { remapComposerContextAttachments } from "@d4research/shared/composerContextReferences";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

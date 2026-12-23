@@ -1,4 +1,5 @@
-import { EnvironmentId, type ServerConfig } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { clampFileAttachmentUploadBytes } from "@d4research/client-runtime/state/attachments";
 import type { AttachmentUploadStatus } from "@d4research/client-runtime/state/attachment-uploads";
 import { mSource, msg } from "gt-react-native";

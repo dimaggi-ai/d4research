@@ -6,17 +6,13 @@ import {
 } from "@d4research/client-runtime/connection";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@d4research/shared/cliRelease";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Atom } from "effect/reactivity";
-
+import * as Atom from "effect/reactivity/Atom";
 import { APP_VERSION } from "~/branding";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";
-import { sshServerUpdateTarget } from "~/state/bundledServerUpdate.logic";
-import { useBundledServerRuntime } from "~/state/desktopUpdate";
 import { useEnvironments } from "~/state/environments";
-import { isNpmReleasePublished } from "~/state/npmRelease";
 import { environmentIdsKey } from "~/state/environmentAtomList";
-import { npmReleaseAtom } from "~/state/npmRelease";
+import { npmReleaseAtom, isNpmReleasePublished } from "~/state/npmRelease";
 import { environmentUpdateStatesAtom, serverEnvironment } from "~/state/server";
 import { environmentSessionStatesAtom } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -49,6 +45,8 @@ import {
   waitForServerUpdateHandoff,
   waitForUpdateRestart,
 } from "./updateEverythingRun";
+import { sshServerUpdateTarget } from "~/state/bundledServerUpdate.logic";
+import { useBundledServerRuntime } from "~/state/desktopUpdate";
 
 const UPDATE_RESTART_DELAY_MS = 5_000;
 

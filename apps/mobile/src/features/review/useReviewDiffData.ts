@@ -15,13 +15,13 @@ import {
   type ReviewSectionItem,
 } from "./reviewModel";
 
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
 import {
   REVIEW_FILE_GROUP_LIMIT,
-  type EnvironmentId,
-  type OrchestrationMessageContext,
   type ReviewDiffFileStat,
   type ReviewDiffPreviewSource,
-} from "@d4research/contracts";
+} from "@d4research/contracts/review";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

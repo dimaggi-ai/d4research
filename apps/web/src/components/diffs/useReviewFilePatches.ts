@@ -1,10 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import type {
-  EnvironmentId,
-  ReviewDiffPreviewInput,
-  ReviewDiffPreviewSource,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ReviewDiffPreviewInput, ReviewDiffPreviewSource } from "@d4research/contracts/review";
 import {
   reviewFileGroupSize,
   reviewFilePatchQueries,

@@ -1,5 +1,6 @@
-import { RunId, type OrchestrationV2Run } from "@d4research/contracts";
-import { DateTime } from "effect";
+import { RunId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@d4research/contracts/orchestrationV2";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

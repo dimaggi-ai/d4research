@@ -1,4 +1,4 @@
-import type { EnvironmentContextRecord } from "@d4research/contracts";
+import type { EnvironmentContextRecord } from "@d4research/contracts/composerContext";
 
 import { useGT } from "gt-react";
 

@@ -5,8 +5,8 @@ import {
   ProviderSessionId,
   ProviderTurnId,
   ThreadId,
-  type OrchestrationV2ProviderTurn,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProviderTurn } from "@d4research/contracts/orchestrationV2";
 import * as AdapterHarness from "@d4research/provider-testing/adapterHarness";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

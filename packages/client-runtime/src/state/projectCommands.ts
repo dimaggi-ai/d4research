@@ -1,20 +1,17 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
-import {
-  type EnvironmentId,
-  ProjectId,
-  type ProjectReadFileResult,
-  type ScopedProjectRef,
-  WS_METHODS,
-} from "@d4research/contracts";
+import { type EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import type { ProjectReadFileResult } from "@d4research/contracts/project";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Atom, AtomRegistry } from "effect/reactivity";
-
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   type EnvironmentRpcInput,
   type EnvironmentRpcSuccess,
@@ -32,12 +29,12 @@ import {
 } from "./runtime.ts";
 import { createProject, deleteProject, updateProject } from "../operations/commands.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
 import {
   normalizeProjectPathForComparison,
   resolveWorkspaceFilePath,
 } from "@d4research/shared/path";
+import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 
 export type {
   CreateProjectInput,

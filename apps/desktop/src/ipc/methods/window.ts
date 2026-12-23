@@ -1,21 +1,19 @@
+import { EDITORS, EditorId, REMOTE_CAPABLE_EDITOR_IDS } from "@d4research/contracts/editor";
 import {
   ContextMenuItemSchema,
   ContextMenuSource,
   DesktopAppBrandingSchema,
-  DatabaseMigrationProgress,
   DesktopEnvironmentBootstrapSchema,
   DesktopMediaReadSchema,
   DesktopThemeSchema,
-  EDITORS,
-  EditorId,
   PickedThemeFileSchema,
   PickFolderOptionsSchema,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-  REMOTE_CAPABLE_EDITOR_IDS,
   SystemSettingsPaneSchema,
   type DesktopEnvironmentBootstrap,
   type PickedThemeFile,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
+import { DatabaseMigrationProgress } from "@d4research/contracts/server";
 import { PROJECT_FAVICON_EXTENSIONS } from "@d4research/shared/projectFavicon";
 import { resolveEditorCommand } from "@d4research/shared/editor";
 import * as HostProcess from "@d4research/shared/HostProcess";
@@ -26,7 +24,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Ref from "effect/Ref";
 import * as DesktopState from "../../app/DesktopState.ts";
-
 import * as DesktopBackendConfiguration from "../../backend/DesktopBackendConfiguration.ts";
 import * as DesktopBackendManager from "../../backend/DesktopBackendManager.ts";
 import * as DesktopBackendPool from "../../backend/DesktopBackendPool.ts";

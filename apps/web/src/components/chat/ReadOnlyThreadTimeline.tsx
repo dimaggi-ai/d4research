@@ -5,11 +5,11 @@ import {
   deriveThreadStructureRuntime,
 } from "@d4research/client-runtime/state/thread-execution";
 import { createQuestionHistoryProjector } from "@d4research/client-runtime/state/thread-requests";
-import {
-  EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadProjection,
-} from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
 import { useRef, useState, type ReactNode } from "react";
 
 import { useIncrementalTimelineEntries } from "~/hooks/useIncrementalTimelineEntries";

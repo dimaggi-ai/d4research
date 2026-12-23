@@ -1,4 +1,4 @@
-import type { ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

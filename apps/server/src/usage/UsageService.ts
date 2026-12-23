@@ -1,22 +1,26 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure usage summary builder.
 import * as NodeCrypto from "node:crypto";
 import {
-  ClaudeSettings,
   defaultInstanceIdForDriver,
-  providerInstanceConfigEnabledFlag,
-  type ProviderInstanceConfig,
   ProviderInstanceId,
+  type ProviderInstanceConfig,
+} from "@d4research/contracts/providerInstance";
+import {
+  providerInstanceConfigEnabledFlag,
   resolveProviderInstanceEnabled,
-  type UsageAccessRequest,
-  USAGE_CONTRACT_VERSION,
   type ServerSettings as ServerSettingsValue,
+  ClaudeSettings,
+} from "@d4research/contracts/settings";
+import {
+  type UsageAccessRequest,
   type UsageProviderKind,
-  type UsagePricing,
   type UsageSource,
-  UsageSummary,
+  type UsagePricing,
   type UsageSummaryInput,
+  USAGE_CONTRACT_VERSION,
+  UsageSummary,
   UsageReadError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -33,8 +37,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpClient, HttpClientResponse } from "effect/http";
-
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import {
   ATOMIC_WRITE_TEMP_PREFIX,
   writeFileStringAtomically,

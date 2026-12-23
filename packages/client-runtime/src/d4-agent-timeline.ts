@@ -4,13 +4,15 @@ import {
   type D4AgentState,
   isD4OverviewSilentReply,
   type D4BrainContext,
+} from "@d4research/contracts/d4Agent";
+import {
   type EnvironmentId,
   MessageId,
-  type OrchestrationV2ProjectedTurnItem,
   type RunId,
   type ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import { formatThreadLink } from "@d4research/shared/threadLinks";
 import type { ThreadStructureVisibleTurnItem } from "./state/models.ts";
 import * as DateTime from "effect/DateTime";

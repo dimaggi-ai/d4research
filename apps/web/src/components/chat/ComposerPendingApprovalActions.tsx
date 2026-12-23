@@ -1,10 +1,9 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type RuntimeRequestId,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@d4research/contracts/baseSchemas";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@d4research/contracts/providerPolicy";
 import { PROJECT_APPROVAL_LABEL } from "@d4research/client-runtime/state/thread-requests";
 import { msg, useGT, useMessages } from "gt-react";
 import { memo } from "react";

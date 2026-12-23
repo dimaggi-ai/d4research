@@ -1,11 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  EnvironmentHttpApi,
-  EnvironmentId,
-  type AuthMcpClientAccess,
-  type ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+import type { AuthMcpClientAccess } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

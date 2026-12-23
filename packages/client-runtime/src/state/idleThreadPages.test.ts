@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { threadsThatWentIdle } from "./idleThreadPages.ts";

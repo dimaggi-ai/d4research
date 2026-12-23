@@ -1,11 +1,8 @@
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ScopedProjectRef,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
 
 type ComposerModelSelectionState = Pick<

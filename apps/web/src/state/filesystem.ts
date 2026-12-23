@@ -2,7 +2,7 @@ import {
   createFilesystemEnvironmentAtoms,
   resolveFilesystemReadAccess,
 } from "@d4research/client-runtime/state/filesystem";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useMessages } from "gt-react";

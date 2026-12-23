@@ -22,18 +22,19 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { msg, useMessages } from "gt-react-native";
-import { useCallback, useState } from "react";
-import type { AssetResource, EnvironmentId } from "@d4research/contracts";
+import { useState, useCallback } from "react";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { Atom, AsyncResult } from "effect/reactivity";
-
-import { appAtomRegistry } from "./atom-registry";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { projectFaviconDatabaseCache } from "../lib/projectFaviconDatabaseCache";
 import { type AssetUrlState, deriveAssetUrlState } from "./asset-url-state";
+import { appAtomRegistry } from "./atom-registry";
 import { environmentProjectCloneListAtom } from "./projectClones";
 import { environmentSession, usePreparedConnection } from "./session";
 import { useEnvironmentConnection } from "./presentation";

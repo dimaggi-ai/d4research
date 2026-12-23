@@ -1,5 +1,5 @@
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { isLoopbackHost } from "@d4research/shared/preview";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";

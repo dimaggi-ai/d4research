@@ -4,12 +4,11 @@ import * as Path from "effect/Path";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";
 import YAML from "yaml";
-
 import type {
   ToolGuardPolicy,
   ToolGuardPolicyRule,
   ToolGuardPolicyCondition,
-} from "@d4research/contracts";
+} from "@d4research/contracts/toolGuardPolicy";
 import * as ServerConfig from "./config.ts";
 import { managedToolGuardPaths } from "./toolGuardLifecycle.ts";
 

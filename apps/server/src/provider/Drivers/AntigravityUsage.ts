@@ -1,8 +1,6 @@
-import {
-  type AntigravitySettings,
-  ProviderInstanceId,
-  UsageReadError,
-} from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { AntigravitySettings } from "@d4research/contracts/settings";
+import { UsageReadError } from "@d4research/contracts/usage";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import type {

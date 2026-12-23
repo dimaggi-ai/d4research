@@ -1,4 +1,11 @@
-import { SourceControlProviderKind } from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import {
+  type PullRequestReviewCapabilities,
+  type PullRequestReviewerCapabilities,
+  PullRequestOperationError,
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
@@ -12,14 +19,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import type {
-  OrchestrationProjectShell,
-  PullRequestReviewCapabilities,
-  PullRequestReviewerCapabilities,
-} from "@d4research/contracts";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
-import { ProjectId, PullRequestOperationError } from "@d4research/contracts";
 
 import * as FeatureFlags from "@d4research/shared/FeatureFlags";
 import { driver as bitbucketDriver } from "@d4research/source-control-bitbucket/server/driver";
@@ -1938,7 +1940,7 @@ it.effect("asks on its own for a repository a search could not vouch for", () =>
       {
         projectId: "p2" as ProjectId,
         projectTitle: "docs",
-        message: "acme/docs could not be read.",
+        message: "acme/docs could not be read due to a rate limit. Try again later.",
         reason: "rate-limited",
       },
     ]);

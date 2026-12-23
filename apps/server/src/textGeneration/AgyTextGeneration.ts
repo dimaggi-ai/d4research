@@ -1,13 +1,15 @@
 import { TranscriptionPostProcessingOutput } from "@d4research/provider-core/server/textGenerationOperations";
-import { type AgySettings, TextGenerationError, type ModelSelection } from "@d4research/contracts";
+import type { AgySettings } from "@d4research/contracts/settings";
+import { TextGenerationError } from "@d4research/contracts/git";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import { tokenizeCliArgs } from "@d4research/shared/cliArgs";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@d4research/shared/git";
 import { extractJsonObject } from "@d4research/shared/schemaJson";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TextGeneration from "./TextGeneration.ts";
 import {
   buildBranchNamePrompt,

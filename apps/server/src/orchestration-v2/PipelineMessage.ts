@@ -1,4 +1,8 @@
-import type { DevSettings, ResearchSettings, PipelineTargetPolicy } from "@d4research/contracts";
+import type {
+  DevSettings,
+  ResearchSettings,
+  PipelineTargetPolicy,
+} from "@d4research/contracts/settings";
 import {
   expandDevPipelinePrompt,
   parseDevTrigger,

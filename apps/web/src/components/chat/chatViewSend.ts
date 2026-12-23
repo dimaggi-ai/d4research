@@ -1,20 +1,12 @@
-import {
-  CommandId,
-  type ComposerContextRecord,
-  type EnvironmentId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type ProviderInteractionMode,
-  type ScopedThreadRef,
-  type ThreadId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type ResponseContextRecord,
-} from "@d4research/contracts";
+import { CommandId, type EnvironmentId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   wasBootstrapThreadDeleted,
   wasBootstrapThreadNotCreated,
 } from "@d4research/client-runtime/errors";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, getMessages, msg, plural, part } from "gt-react";
 import {
   squashAtomCommandFailure,
@@ -23,12 +15,12 @@ import {
 import { readLocalApi } from "../../localApi";
 import {
   getUploadedAttachments,
-  readAttachmentUpload,
   refreshExpiredAttachmentUploads,
+  readAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
-import { type ChatMessage } from "../../types";
-import { newThreadId, randomUUID } from "~/lib/utils";
+import type { ChatMessage } from "../../types";
+import { randomUUID, newThreadId } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   type ComposerFileAttachment,
@@ -39,47 +31,53 @@ import {
   DraftId,
 } from "../../composerDraftStore";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@d4research/shared/composerContextReferences";
-import { serializeLegacyContextMessage } from "@d4research/shared/composerContextLegacySend";
 import { createModelSelection } from "@d4research/shared/model";
 import type { ProviderInstanceEntry } from "../../providerInstances";
-import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { environmentServerConfigsAtom } from "../../state/server";
-import {
-  environmentFileUploadLimit,
-  fileAttachmentCapabilityBlockReason,
-} from "./composerAttachmentFiles";
 import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
 import {
-  cloneComposerImageForRetry,
-  type ComposerSendSnapshot,
   formatOutgoingPrompt,
   getAntigravitySendBlockReason,
+  cloneComposerImageForRetry,
+  type ComposerSendSnapshot,
   readFileAsDataUrl,
   prepareRevertedMessageAttachments,
-  resolveComposerInteractionMode,
   waitForRevertedMessage,
+  resolveComposerInteractionMode,
   withMessageContext,
 } from "../ChatView.logic";
 import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
 import {
   asKnownContextRecord,
-  copyableAttachmentContextRecord,
   fileContextReference,
   imageContextReference,
-  responseContextReference,
   reviewCommentContextId,
   reviewCommentContextReference,
   reviewCommentFromRecord,
   terminalContextDraftFromRecord,
   terminalContextReference,
+  copyableAttachmentContextRecord,
+  responseContextReference,
 } from "../../lib/composerContextRecords";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
-  collectInlineContextIds,
   formatInlineContextReference,
+  collectInlineContextIds,
 } from "@d4research/client-runtime/composer-editor/inline-context-references";
+import type {
+  ComposerContextRecord,
+  OrchestrationMessageContext,
+  ResponseContextRecord,
+} from "@d4research/contracts/composerContext";
+import type { ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
+import { serializeLegacyContextMessage } from "@d4research/shared/composerContextLegacySend";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { environmentServerConfigsAtom } from "../../state/server";
+import {
+  environmentFileUploadLimit,
+  fileAttachmentCapabilityBlockReason,
+} from "./composerAttachmentFiles";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,

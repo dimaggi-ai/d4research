@@ -1,8 +1,10 @@
-import { projectCloneDisplayName, type ProjectCloneSnapshot } from "@d4research/contracts";
+import {
+  projectCloneDisplayName,
+  type ProjectCloneSnapshot,
+} from "@d4research/contracts/projectClone";
 import { projectCloneProgressSummary } from "@d4research/client-runtime/contract-labels";
 import { T, useGT, useMessages, Var } from "gt-react-native";
-import { Pressable, View } from "react-native";
-
+import { View, Pressable } from "react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { cn } from "../../lib/cn";
 import { AppText as Text } from "../../components/ui/AppText";

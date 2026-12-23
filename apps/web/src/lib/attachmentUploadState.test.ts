@@ -1,6 +1,5 @@
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-
 import { attachmentUploadBlockReason } from "./attachmentUploadState";
 
 const environmentId = EnvironmentId.make("environment-1");

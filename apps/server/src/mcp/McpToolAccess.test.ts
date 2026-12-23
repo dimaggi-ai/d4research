@@ -1,24 +1,21 @@
-import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
-import * as AgentStore from "../d4Agent/D4AgentStore.ts";
-import { readThread } from "./threadAccess.ts";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
   MessageId,
   NodeId,
-  OrchestratorMcpEnvironmentTarget,
-  OrchestratorMcpFailure,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderInteractionMode,
   ProviderThreadId,
   RunId,
-  RuntimeMode,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import {
+  OrchestratorMcpEnvironmentTarget,
+  OrchestratorMcpFailure,
+} from "@d4research/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -28,10 +25,11 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
-
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
-
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
@@ -42,6 +40,9 @@ import * as McpHttpServer from "./McpHttpServer.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
+import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
+import * as AgentStore from "../d4Agent/D4AgentStore.ts";
+import { readThread } from "./threadAccess.ts";
 
 const EPOCH = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
 const here = EnvironmentId.make("environment");

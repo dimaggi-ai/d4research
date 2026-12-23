@@ -1,6 +1,6 @@
-import { environmentGatewayPath } from "@d4research/shared/environmentGateway";
 import { MarkedText, markedTextEnglish, translatableMessage } from "../errors/translatable.ts";
 import { msg } from "gt-i18n";
+import type { EnvironmentScopeRequiredError } from "@d4research/contracts/environmentConnectHttp";
 import {
   EnvironmentHttpApi,
   EnvironmentHttpCommonError,
@@ -9,8 +9,7 @@ import {
   type EnvironmentOperationForbiddenError,
   type EnvironmentRequestInvalidError,
   type EnvironmentResourceNotFoundError,
-  type EnvironmentScopeRequiredError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
 import * as HttpObservability from "@d4research/shared/httpObservability";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -18,8 +17,11 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientError } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
+import { environmentGatewayPath } from "@d4research/shared/environmentGateway";
 
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
 

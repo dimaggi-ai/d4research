@@ -1,4 +1,4 @@
-import type { ServerProviderUsage } from "@d4research/contracts";
+import type { ServerProviderUsage } from "@d4research/contracts/server";
 import * as DateTime from "effect/DateTime";
 
 const RATE_LIMIT_PHRASES = [

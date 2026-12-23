@@ -3,14 +3,16 @@ import {
   CheckpointRef,
   CheckpointScopeId,
   NodeId,
-  OrchestrationV2Checkpoint,
-  OrchestrationV2CheckpointScope,
-  type OrchestrationV2AppThread,
-  type ProjectId,
   ProviderThreadId,
   RunId,
   ThreadId,
-} from "@d4research/contracts";
+  type ProjectId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  OrchestrationV2Checkpoint,
+  OrchestrationV2CheckpointScope,
+  type OrchestrationV2AppThread,
+} from "@d4research/contracts/orchestrationV2";
 import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

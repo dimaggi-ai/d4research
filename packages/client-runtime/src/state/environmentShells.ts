@@ -1,15 +1,13 @@
-import { mSource, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
 import {
   ORCHESTRATION_V2_WS_METHODS,
-  type EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-  type ThreadPullRequestLink,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
@@ -28,7 +26,6 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as SynchronizedRef from "effect/SynchronizedRef";
-
 import { observeServerTime } from "../clock.ts";
 import { connectionProjectionPhase, type PreparedConnection } from "../connection/model.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -46,11 +43,11 @@ import type { RpcSession } from "../rpc/session.ts";
 import * as ShellSnapshotLoader from "./shellSnapshotHttp.ts";
 import type { DeferredShellSnapshot } from "./shellPullRequests.ts";
 import {
-  createShellStreamEventReducer,
   type ShellStreamEvent,
   mergeShellSnapshotProjects,
   reuseUnchangedThreadShells,
   sameThreadPullRequests,
+  createShellStreamEventReducer,
 } from "./shellReducer.ts";
 import { followStreamInEnvironment } from "./runtime.ts";
 

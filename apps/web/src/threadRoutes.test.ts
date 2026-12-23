@@ -5,7 +5,7 @@ import {
   type EnvironmentThreadState,
   ThreadSyncError,
 } from "@d4research/client-runtime/state/threads";
-import { ThreadId } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { makeThreadProjectionFixture } from "./test-fixtures";

@@ -1,4 +1,5 @@
-import type { DesktopPreviewFavicon, PreviewSessionSnapshot } from "@d4research/contracts";
+import type { DesktopPreviewFavicon } from "@d4research/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import { renderToStaticMarkup } from "../../test/renderToStaticMarkup";
 import { OwnerWindowContext } from "~/lib/ownerWindow";

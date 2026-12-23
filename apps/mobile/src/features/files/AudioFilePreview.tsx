@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useAudioPlayerStatus } from "expo-audio";
 import { T, useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState, useMemo } from "react";

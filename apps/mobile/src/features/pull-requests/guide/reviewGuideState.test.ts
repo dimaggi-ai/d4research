@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  IsoDateTime,
-  ProviderInstanceId,
-  type PullRequestReviewGuideResult,
-} from "@d4research/contracts";
+import { IsoDateTime } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { PullRequestReviewGuideResult } from "@d4research/contracts/pullRequestReviewGuide";
 import { reviewGuideState } from "@d4research/client-runtime/review-guide-tour";
 import { guideNoticeState } from "./reviewGuideState";
 

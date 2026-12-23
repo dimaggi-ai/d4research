@@ -1,4 +1,4 @@
-import { DesktopCopyFileInputSchema, DesktopCopyFileResultSchema } from "@d4research/contracts";
+import { DesktopCopyFileInputSchema, DesktopCopyFileResultSchema } from "@d4research/contracts/ipc";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";

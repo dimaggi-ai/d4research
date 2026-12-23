@@ -1,10 +1,10 @@
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import type {
   OrchestrationV2DomainEvent,
   OrchestrationV2Run,
   OrchestrationV2ThreadProjection,
   OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";

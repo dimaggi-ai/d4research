@@ -3,9 +3,10 @@ import type {
   PreparedConnection,
 } from "@d4research/client-runtime/connection";
 import { connectionCatalogDisplayUrl } from "@d4research/client-runtime/connection";
-import type { EnvironmentId, ServerConfig } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { SavedRemoteConnection } from "../lib/connection";
 import type { EnvironmentRuntimeState } from "./remote-runtime-types";

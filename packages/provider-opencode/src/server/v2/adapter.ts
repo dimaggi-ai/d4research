@@ -17,11 +17,22 @@ import {
 } from "@opencode/client/effect";
 import * as Shell from "@opencode/schema/shell";
 import { Mcp } from "@opencode/schema/mcp";
+import { mcpServerVariableRecord } from "@d4research/contracts/agentTools";
+import {
+  type MessageId,
+  type PlanId,
+  type RunId,
+  type RuntimeRequestId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  type ChatAttachment,
+} from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
   isOrchestrationV2WorkActive,
   parseGoalCommand,
-  type ChatAttachment,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
@@ -35,16 +46,9 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserInputQuestion,
-  type MessageId,
-  type ModelSelection,
-  type PlanId,
-  type ProviderApprovalDecision,
-  mcpServerVariableRecord,
-  type ProviderInstanceId,
-  type RunId,
-  type RuntimeRequestId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -1995,17 +1999,18 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
 
     const syncRoster = Effect.fnUntraced(function* (state: ThreadState) {
       const sessions = sessionsOf(state);
-      const roster: Array<import("@d4research/contracts").OrchestrationV2PendingBackgroundTask> =
-        runningCalls(state)
-          .filter((call) => call.background)
-          .map((call) => ({
-            taskId: call.nativeId,
-            kind: "subagent" as const,
-            ...(call.title?.trim() ? { description: call.title.trim() } : {}),
-            ...(call.child?.subagent === undefined
-              ? {}
-              : { childThreadId: call.child.subagent.appThread.id }),
-          }));
+      const roster: Array<
+        import("@d4research/contracts/orchestrationV2").OrchestrationV2PendingBackgroundTask
+      > = runningCalls(state)
+        .filter((call) => call.background)
+        .map((call) => ({
+          taskId: call.nativeId,
+          kind: "subagent" as const,
+          ...(call.title?.trim() ? { description: call.title.trim() } : {}),
+          ...(call.child?.subagent === undefined
+            ? {}
+            : { childThreadId: call.child.subagent.appThread.id }),
+        }));
       for (const [taskId, shell] of shells) {
         if (shell.running && sessions.includes(shell.state)) {
           roster.push({

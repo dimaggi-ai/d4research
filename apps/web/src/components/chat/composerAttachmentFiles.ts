@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  type ServerConfig,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
+import type { ServerConfig } from "@d4research/contracts/server";
 import {
   indirectUploadRoute,
   type IndirectUploadRoute,

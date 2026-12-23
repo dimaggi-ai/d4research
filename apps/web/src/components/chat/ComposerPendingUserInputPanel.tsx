@@ -1,7 +1,7 @@
-import { type RuntimeRequestId, type ScopedThreadRef } from "@d4research/contracts";
+import type { RuntimeRequestId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { markdownFieldsDirection, markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
-import { CheckIcon } from "lucide-react";
 import {
   memo,
   use,
@@ -15,7 +15,7 @@ import {
 import { flushSync } from "react-dom";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
-import { type PendingUserInput } from "../../session-logic";
+import type { PendingUserInput } from "../../session-logic";
 import type { PendingUserInputDraftAnswer } from "@d4research/client-runtime/state/pending-user-input";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
 import { CheckboxMark } from "../ui/checkbox";
@@ -26,6 +26,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
+import { CheckIcon } from "lucide-react";
 
 interface PendingUserInputPanelProps {
   pendingUserInputs: PendingUserInput[];

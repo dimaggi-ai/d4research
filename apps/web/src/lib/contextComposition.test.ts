@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { PreviewAnnotationPayload } from "@d4research/contracts";
-
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
 import type { ReviewCommentContext } from "../reviewCommentContext";
 import { parseDevTrigger } from "../devPipeline";
 import { appendEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";

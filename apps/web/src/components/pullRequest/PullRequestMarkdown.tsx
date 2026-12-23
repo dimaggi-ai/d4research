@@ -4,13 +4,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { markdownImageSourceFragment } from "@d4research/client-runtime/markdown-images";
 import { makePullRequestMediaKindAtom } from "@d4research/client-runtime/pull-request-markdown";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 

@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

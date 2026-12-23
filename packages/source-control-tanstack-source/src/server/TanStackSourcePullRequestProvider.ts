@@ -3,7 +3,7 @@ import {
   type PullRequestCapabilities,
   type PullRequestListState,
   type PullRequestViewerPermissions,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { normalizeHost } from "@d4research/source-control-core/server/pullRequestUtils";
 import {
   PullRequestProviderError,

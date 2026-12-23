@@ -4,19 +4,13 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type PeerFilesError,
-  type PeerRelayReply,
-  type PeerRelayRequest,
-} from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PeerFilesError, PeerRelayReply, PeerRelayRequest } from "@d4research/contracts/peers";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-
 import * as ServerConfig from "../config.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";

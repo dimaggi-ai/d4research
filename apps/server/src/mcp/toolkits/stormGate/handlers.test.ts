@@ -1,8 +1,9 @@
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 import * as Agent from "../../../storm-gate/StormGateService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import { layerInProcessMcpServer, toolkitRegistration } from "../../McpHttpServer.ts";

@@ -4,7 +4,7 @@ import {
   type UsageResolution,
   type UsageSource,
   type UsageSummaryInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 
 import { sourceIdentity } from "./usageMerge.ts";
 

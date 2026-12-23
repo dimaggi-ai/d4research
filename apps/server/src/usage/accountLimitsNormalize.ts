@@ -1,6 +1,6 @@
 // Fold Claude SDK windows and Codex live/transcript snapshots into the shared
 // AccountLimitsWindow shape so provider field names stay at this boundary.
-import type { AccountLimitsWindow } from "@d4research/contracts";
+import type { AccountLimitsWindow } from "@d4research/contracts/accountLimits";
 import * as DateTime from "effect/DateTime";
 
 const FIVE_HOUR_MINUTES = 5 * 60;

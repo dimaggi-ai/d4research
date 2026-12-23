@@ -1,4 +1,4 @@
-import type { ProjectId } from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import type {
   SidebarProjectSortOrder,
   SidebarThreadSortOrder,

@@ -1,33 +1,16 @@
-import { PermissionChecklist } from "../permissions/PermissionChecklist";
+import { PermissionChecklist, PermissionContinueButton } from "../permissions/PermissionChecklist";
+import { usePermissionStatus } from "../permissions/usePermissionStatus";
 import { browserImportFailureMessage } from "@d4research/client-runtime/contract-labels";
+import {
+  BROWSER_IMPORT_FAILURE_COPY,
+  type BrowserImportSource,
+} from "@d4research/contracts/browserImport";
+import { ArrowDownIcon, ArrowRightIcon, CheckIcon, HardDriveIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
-
-import { PermissionContinueButton } from "../permissions/PermissionChecklist";
-
-import { usePermissionStatus } from "../permissions/usePermissionStatus";
-
-import { type BrowserImportSource } from "@d4research/contracts";
-
-import { BROWSER_IMPORT_FAILURE_COPY } from "@d4research/contracts";
-
-import { ArrowDownIcon } from "lucide-react";
-
-import { ArrowRightIcon } from "lucide-react";
-
-import { CheckIcon } from "lucide-react";
-
-import { HardDriveIcon } from "lucide-react";
-
-import { useRef } from "react";
-
-import { useState } from "react";
-
-import { cn } from "~/lib/utils";
-
-import { randomUUID } from "~/lib/utils";
-
+import { cn, randomUUID } from "~/lib/utils";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -41,36 +24,23 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Spinner } from "../ui/spinner";
-
-import { initialWizardStep } from "./browserImportWizard.logic";
-
-import { initialTargetSelection } from "./browserImportWizard.logic";
-
-import { canCloseWizard } from "./browserImportWizard.logic";
-
-import { isRetryableReason } from "./browserImportWizard.logic";
-
-import { formatSkippedDomains } from "./browserImportWizard.logic";
-
-import { fullDiskAccessRecheckStep } from "./browserImportWizard.logic";
-
-import { outcomeToStep } from "./browserImportWizard.logic";
-
-import { refreshedSourceProfileDirectory } from "./browserImportWizard.logic";
-
-import { refreshedSourceStep } from "./browserImportWizard.logic";
-
-import { resolveWizardTarget } from "./browserImportWizard.logic";
-
-import { type ImportOutcome } from "./browserImportWizard.logic";
-
-import { type WizardTarget } from "./browserImportWizard.logic";
-
-import { type WizardTargetProfile } from "./browserImportWizard.logic";
-
-import { type WizardTargetSelection } from "./browserImportWizard.logic";
-
-import { type WizardStep } from "./browserImportWizard.logic";
+import {
+  initialWizardStep,
+  initialTargetSelection,
+  canCloseWizard,
+  isRetryableReason,
+  formatSkippedDomains,
+  fullDiskAccessRecheckStep,
+  outcomeToStep,
+  refreshedSourceProfileDirectory,
+  refreshedSourceStep,
+  resolveWizardTarget,
+  type ImportOutcome,
+  type WizardTarget,
+  type WizardTargetProfile,
+  type WizardTargetSelection,
+  type WizardStep,
+} from "./browserImportWizard.logic";
 
 export type { WizardTarget } from "./browserImportWizard.logic";
 

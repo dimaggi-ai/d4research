@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  generateSpreadPinOrderKeys,
-  pinOrderKeyBetween,
-} from "@d4research/client-runtime/state/thread-sort";
-import type { EnvironmentId } from "@d4research/contracts";
-
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   computeThreadMoveAvailability,
   createThreadMovePlanner,
   type OrderRow,
 } from "./threadOrder";
+import {
+  generateSpreadPinOrderKeys,
+  pinOrderKeyBetween,
+} from "@d4research/client-runtime/state/thread-sort";
 
 function makeRow(id: string, environmentId: string, key: string | null, pinned: boolean): OrderRow {
   return {

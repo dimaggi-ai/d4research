@@ -1,11 +1,9 @@
 import {
   ProjectMemoryError,
-  type MessageId,
-  type ProjectId,
   type ProjectMemory,
   type ProjectMemorySaveInput,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/projectMemory";
+import type { MessageId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";

@@ -1,7 +1,7 @@
 import { orderDiffFilesForReview } from "@d4research/client-runtime/diff-file-order";
 import type { ChangeRequestTerminology } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-import type { PullRequestDiffResult } from "@d4research/contracts";
+import type { PullRequestDiffResult } from "@d4research/contracts/pullRequest";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

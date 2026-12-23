@@ -1,13 +1,13 @@
 import { expect, it } from "@effect/vitest";
-import { ProjectId, ThreadId } from "@d4research/contracts";
+import { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
-import * as SqlClient from "effect/sql/SqlClient";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as IdleCompaction from "./IdleCompaction.ts";
 
 const dependencies = Layer.merge(

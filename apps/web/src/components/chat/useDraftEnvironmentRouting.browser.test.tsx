@@ -3,10 +3,14 @@ import type { EnvironmentProject } from "@d4research/client-runtime/state/shell"
 import { PrimaryConnectionTarget } from "@d4research/client-runtime/connection";
 import { chooseLoadBalancedEnvironment } from "@d4research/client-runtime/load-balancing";
 import * as Option from "effect/Option";
-import type { VcsListRefsInput, VcsRef } from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { VcsListRefsInput, VcsRef } from "@d4research/contracts/git";
+import type { ProjectReadFileResult } from "@d4research/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentPresentation } from "../../state/environments";
-import type { ProjectReadFileResult, ServerProvider } from "@d4research/contracts";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -14,13 +18,6 @@ import {
 } from "@d4research/client-runtime/environment";
 import { createModelSelection } from "@d4research/shared/model";
 import { DEFAULT_UNIFIED_SETTINGS } from "@d4research/contracts/settings";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 

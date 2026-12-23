@@ -9,7 +9,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { D4BrainContext } from "@d4research/contracts";
+import type { D4BrainContext } from "@d4research/contracts/d4Agent";
 import { createScopedBrain } from "./scopedBrain.ts";
 
 const REFUSAL = "Context operation refused; inspect the selected scope configuration.";

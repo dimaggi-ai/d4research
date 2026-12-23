@@ -2,11 +2,11 @@ import { act, render, type Screen } from "../../test/render";
 import {
   AuthOrchestrationOperateScope,
   AuthSettingsWriteScope,
-  EnvironmentId,
   type AuthEnvironmentScope,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

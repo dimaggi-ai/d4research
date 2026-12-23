@@ -3,17 +3,19 @@
 // no analytics export, so every report stays on this machine and its card settles as not sent.
 import {
   type AgentFeedbackAnswerInput,
-  type AgentFeedbackMode,
   type AgentFeedbackPreview,
   type AgentFeedbackRequestStatus,
-  AgentFeedbackRequestError,
   type AgentFeedbackTrace,
+  AgentFeedbackRequestError,
+} from "@d4research/contracts/agentFeedback";
+import {
   CommandId,
+  TurnItemId,
   type NodeId,
   type RunId,
   type ThreadId,
-  TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { AgentFeedbackMode } from "@d4research/contracts/settings";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -21,7 +23,6 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
-
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Settings from "../serverSettings.ts";
 import {

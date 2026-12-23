@@ -1,23 +1,21 @@
 import { graphemeSegmenter } from "@d4research/shared/graphemes";
-
+import { type CommandId, type EventId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ThreadEnvMode } from "@d4research/contracts/environment";
 import {
-  type CommandId,
-  type EventId,
   MAX_SCRIPT_ID_LENGTH,
-  type ModelSelection,
-  type ProjectIconOverride,
-  ProjectId,
-  type ProjectScript,
-  type ProjectWorkspace,
-  type ProjectTrackedFolder,
   SCRIPT_RUN_COMMAND_PATTERN,
-  type ThreadEnvMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/keybindings";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  ProjectIconOverride,
+  ProjectScript,
+  ProjectTrackedFolder,
+  ProjectWorkspace,
+} from "@d4research/contracts/project";
 import { countProjectMonogramGraphemes } from "@d4research/shared/projectMonogram";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-
 import type { UnsequencedProjectEvent } from "../persistence/OrchestrationEventStore.ts";
 import type { ProjectRow } from "./ProjectStore.ts";
 

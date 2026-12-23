@@ -1,7 +1,7 @@
 import type {
   PullRequestFileViewedState,
   PullRequestFilesViewedResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 
 export type FileViewedStates = ReadonlyMap<string, PullRequestFileViewedState>;
 

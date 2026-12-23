@@ -1,6 +1,5 @@
-import type { DesktopDiscoveredSshHost } from "@d4research/contracts";
+import type { DesktopDiscoveredSshHost } from "@d4research/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
-
 import { filterDiscoveredSshHosts } from "./desktopSshHosts";
 
 describe("filterDiscoveredSshHosts", () => {

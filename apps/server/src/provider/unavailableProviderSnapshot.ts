@@ -1,8 +1,8 @@
 import {
   ProviderDriverKind,
   type ProviderInstanceId,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

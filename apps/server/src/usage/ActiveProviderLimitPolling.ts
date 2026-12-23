@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

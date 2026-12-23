@@ -1,14 +1,14 @@
 import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
   ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import {
   type ProviderInstallCancelInput,
   type ProviderInstallState,
-  type ProviderInstanceId,
-  ProviderSetupError,
   type ProviderSetupInput,
-} from "@d4research/contracts";
+  ProviderSetupError,
+} from "@d4research/contracts/providerSetup";
+import { AntigravitySettings, ClaudeSettings, CodexSettings } from "@d4research/contracts/settings";
 import { resolveCommandPath } from "@d4research/shared/shell";
 import type { VendorCliInstallDriver } from "@d4research/shared/vendorCliInstall";
 import * as Context from "effect/Context";

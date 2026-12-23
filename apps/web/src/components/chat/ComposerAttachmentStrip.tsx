@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
-  EnvironmentId,
-  ScopedThreadRef,
   SnapShotSource,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { formatAttachmentSize } from "@d4research/client-runtime/state/attachments";
 import { voiceMessageDuration } from "@d4research/shared/speech";
 import { useFormattingLocale } from "~/i18n/I18nProvider";

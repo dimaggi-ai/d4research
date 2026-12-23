@@ -1,7 +1,6 @@
 import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
-import { ComposerContextId } from "@d4research/contracts";
+import { ComposerContextId } from "@d4research/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
-
 import { maskPrompt, PROMPT_TIDY_MAX_CHARS, restorePrompt, tidyPrompt } from "./promptTidy";
 
 /** A model that edits only the prose and echoes placeholders back in place. */

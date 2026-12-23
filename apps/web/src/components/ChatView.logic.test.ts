@@ -1,6 +1,4 @@
-import { ProviderThreadId, ProviderSessionId } from "@d4research/contracts";
-import * as markdownLinks from "@d4research/shared/markdownLinks";
-import { deriveRevertTurnCountByUserMessageId } from "../session-logic";
+import { deriveRevertTurnCountByUserMessageId, derivePhase } from "../session-logic";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import { rewindFileRestore } from "@d4research/client-runtime/state/thread-repositories";
 import { rewindToMessage } from "./chat/chatViewSend";
@@ -18,6 +16,23 @@ import {
   threadContextRecord,
 } from "@d4research/shared/composerContextReferences";
 import {
+  planComposerTurn,
+  deriveAvailableRevertTurnCounts,
+  hasThreadStartCheckpoint,
+  snapshotComposerSend,
+  resolveProactiveSubagentsOfferRevision,
+  resolveProactiveTurnDiffRevision,
+  resolveThreadErrorBanner,
+  getAntigravitySendBlockReason,
+  resolveComposerProviderSelection,
+  peekRememberedThreadTimeline,
+  rememberReadyThreadTimeline,
+  resetHeldThreadTimeline,
+  resolveThreadSwitchTimeline,
+  createLocalDispatchSnapshot,
+  deriveLockedProvider,
+  hasServerAcknowledgedLocalDispatch,
+  waitForRevertedMessage,
   collectAudioArtifactPaths,
   prepareRevertedMessageAttachments,
   shouldRetargetThreadPullRequestPanel,
@@ -25,79 +40,24 @@ import {
   mergeDirectPreviewAnnotation,
   resolveVisibleWorktreeSetup,
   boundAttachmentIds,
-  planComposerTurn,
   deriveTimelineWorking,
-  snapshotComposerSend,
   withMessageContext,
-  deriveAvailableRevertTurnCounts,
-  resolveProactiveTurnDiffRevision,
-} from "./ChatView.logic";
-import {
   isThreadEnvironmentLocked,
   recallCheckoutIsRepo,
   rememberCheckoutIsRepo,
-  resolveThreadErrorBanner,
-} from "./ChatView.logic";
-import { threadShellHasStarted } from "./ChatView.logic";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  ProviderDriverKind,
-  type ServerProvider,
-} from "@d4research/contracts";
-import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "../providerInstances";
-import type { RightPanelSurface } from "../rightPanelStore";
-import {
-  ensureInlineContextReferences,
-  formatInlineContextReference,
-} from "@d4research/client-runtime/composer-editor/inline-context-references";
-import {
-  CheckpointId,
-  CheckpointScopeId,
-  ContextHandoffId,
-  CommandId,
-  EnvironmentId,
-  NodeId,
-  TurnItemId,
-  MessageId,
-  ProjectId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  ProviderInstanceId,
-  ThreadId,
-  RunId,
-  type OrchestrationV2ProjectedTurnItem,
-  type WorktreeSetupSnapshot,
-} from "@d4research/contracts";
-import type { CodexArtifactTemplate } from "@d4research/shared/codexArtifactTemplates";
-import * as DateTime from "effect/DateTime";
-import * as Option from "effect/Option";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentThreadDetails } from "../state/threads";
-
-import type { Thread, TurnDiffSummary } from "../types";
-import { DraftId, hydrateImagesFromPersisted, useComposerDraftStore } from "../composerDraftStore";
-import { derivePhase } from "../session-logic";
-import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
-import {
+  threadShellHasStarted,
   agentControlledBrowserCloseConfirmation,
-  getAntigravitySendBlockReason,
   resolveBackgroundDraftWorkspaceOptions,
   resolveComposerInteractionMode,
   restorePlanFollowUpComposer,
-  resolveComposerProviderSelection,
   resolveProactiveTurnDiffAction,
   resolveDraftHeroState,
   resolveWorktreeSetupProgress,
   MAX_HIDDEN_MOUNTED_TERMINAL_THREADS,
-  peekRememberedThreadTimeline,
   reconcileMountedTerminalThreadIds,
-  rememberReadyThreadTimeline,
-  resetHeldThreadTimeline,
   resolveDraftPromotionNavigationTarget,
   resolveSendEnvMode,
   resolveThreadMetadataUpdateForNextTurn,
-  resolveThreadSwitchTimeline,
   codexArtifactTemplatePromptToAppend,
   shouldDockDraftHeroForSubmission,
   shouldReleaseTimelineAnchorForToolActivity,
@@ -107,14 +67,11 @@ import {
   shouldRenderPreviewMiniPlayer,
   branchMismatchKey,
   buildExpiredTerminalContextToastCopy,
-  createLocalDispatchSnapshot,
   deriveCommittedServerUserMessageIds,
   deriveComposerSendState,
-  deriveLockedProvider,
   dismissBranchMismatchForSession,
   getStartedThreadModelChangeBlockReason,
   hasCompactableConversation,
-  hasServerAcknowledgedLocalDispatch,
   isBranchMismatchDismissedForSession,
   resolveEffectiveInteractionMode,
   startNewThreadForProject,
@@ -122,14 +79,50 @@ import {
   shouldShowPlanFollowUpPrompt,
   shouldWriteThreadErrorToCurrentServerThread,
   timelineHasEphemeralPreviewUrls,
-  waitForRevertedMessage,
-  resolveProactiveSubagentsOfferRevision,
-  hasThreadStartCheckpoint,
 } from "./ChatView.logic";
 import {
   deriveProactiveSubagentsKey,
   reconcileProjectedSubagent,
 } from "./chat/threadSubagentsPanel.logic";
+import {
+  NodeId,
+  TurnItemId,
+  CheckpointId,
+  CheckpointScopeId,
+  ContextHandoffId,
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ProviderSessionId,
+  ProviderThreadId,
+  ThreadId,
+  RunId,
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import * as DateTime from "effect/DateTime";
+import { deriveProviderInstanceEntries, NO_PROVIDER_MODEL_SELECTION } from "../providerInstances";
+import {
+  ensureInlineContextReferences,
+  formatInlineContextReference,
+} from "@d4research/client-runtime/composer-editor/inline-context-references";
+import * as Option from "effect/Option";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import { environmentThreadDetails } from "../state/threads";
+import type { Thread, TurnDiffSummary } from "../types";
+import { useComposerDraftStore, DraftId, hydrateImagesFromPersisted } from "../composerDraftStore";
+import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
+import * as markdownLinks from "@d4research/shared/markdownLinks";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@d4research/contracts/model";
+import type { RightPanelSurface } from "../rightPanelStore";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
+import type { CodexArtifactTemplate } from "@d4research/shared/codexArtifactTemplates";
 
 const environmentId = EnvironmentId.make("environment-local");
 const projectId = ProjectId.make("project-1");

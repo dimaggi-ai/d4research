@@ -1,12 +1,11 @@
+import type { ManagedPolicySetting } from "@d4research/contracts/managedPolicy";
+import { isRuntimeModeAbove, type RuntimeMode } from "@d4research/contracts/providerPolicy";
 import {
   DEFAULT_SERVER_SETTINGS,
-  isRuntimeModeAbove,
-  type ManagedPolicySetting,
   ProjectSettingsOverrides,
-  type RuntimeMode,
   ServerSettings,
   withIdleCompaction,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";

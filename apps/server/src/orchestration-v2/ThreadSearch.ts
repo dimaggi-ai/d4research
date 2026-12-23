@@ -1,28 +1,27 @@
 import { graphemeBounds } from "@d4research/shared/graphemes";
-import * as D4AgentStore from "../d4Agent/D4AgentStore.ts";
-import * as Option from "effect/Option";
-
+import { IsoDateTime, MessageId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ThreadIssueLink } from "@d4research/contracts/issue";
 import {
-  IsoDateTime,
-  MessageId,
-  OrchestrationThreadSearchSource,
   OrchestrationV2AppThreadJson,
   OrchestrationV2ThreadOpens,
-  ThreadLinkedPullRequest,
-  ThreadIssueLink,
-  ThreadPullRequestLink,
-  type OrchestrationSearchThreadsInput,
-  type OrchestrationSearchThreadsResult,
   type OrchestrationV2SearchThreadsInput,
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ThreadShellSnapshot,
-  ProjectId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@d4research/contracts/threadPullRequest";
+import {
+  OrchestrationThreadSearchSource,
+  type OrchestrationSearchThreadsInput,
+  type OrchestrationSearchThreadsResult,
+} from "@d4research/contracts/threadSearch";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
@@ -49,6 +48,7 @@ import {
 } from "./messageSearchIndex.ts";
 import { loadOlderSettledThreadsPage } from "./ShellStream.ts";
 import { withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlToken.ts";
+import * as D4AgentStore from "../d4Agent/D4AgentStore.ts";
 
 // When the user last wrote in the thread aliased `threads`, as the clients
 // rank recency; agent notices and scheduled task prompts in the user role do not count.
@@ -328,6 +328,9 @@ function sliceWithoutMarks(text: string, start: number, end: number): string {
         // A fence may run to the end of a block; an unmatched inline mark is literal text.
         hidden.add(index);
       }
+    } else if (context[at - 1] === "/" && context[at + 2] === "/") {
+      // A globstar in a path like src/**/a.ts is literal.
+      continue;
     } else if (opener !== undefined && /\S/.test(context[at - 1] ?? " ")) {
       hidden.add(opener).add(index);
       opener = undefined;

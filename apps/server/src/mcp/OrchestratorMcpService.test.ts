@@ -1,5 +1,3 @@
-import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
-import * as AgentStore from "../d4Agent/D4AgentStore.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -8,17 +6,22 @@ import {
   ContextTransferId,
   EnvironmentId,
   EventId,
-  type ExecutionEnvironmentDescriptor,
-  GitCommandError,
-  isLiveSubagentShell,
   MessageId,
-  type ModelSelection,
   NodeId,
-  ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
-  type OrchestratorMcpCapabilitiesResult,
-  type OrchestratorMcpThreadListResult,
-  type Project,
-  OrchestratorMcpTarget,
+  ScheduledTaskId,
+  ProjectId,
+  ProviderSessionId,
+  ProviderThreadId,
+  ProviderTurnId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
+import { GitCommandError } from "@d4research/contracts/git";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  isLiveSubagentShell,
   type OrchestrationV2ContextTransfer,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
@@ -27,23 +30,20 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadShellSnapshot,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-  ScheduledTaskId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ProviderThreadId,
-  ProviderTurnId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import {
+  ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+  OrchestratorMcpTarget,
+  type OrchestratorMcpCapabilitiesResult,
+  type OrchestratorMcpThreadListResult,
+} from "@d4research/contracts/orchestratorMcp";
+import type { Project } from "@d4research/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@d4research/contracts/scheduledTask";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import { checkpointWorkspace } from "@d4research/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
@@ -62,8 +62,6 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import * as SqlClient from "effect/sql/SqlClient";
-
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -104,6 +102,9 @@ import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.t
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode, taskPrompt } from "./delegatedTaskModes.ts";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
+import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
+import * as AgentStore from "../d4Agent/D4AgentStore.ts";
+import * as SqlClient from "effect/sql/SqlClient";
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 

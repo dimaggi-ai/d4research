@@ -1,12 +1,12 @@
+import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@d4research/contracts/desktopBootstrap";
+import type { ServerSelfUpdateCapability } from "@d4research/contracts/environment";
 import {
-  DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   ServerSelfUpdateError,
-  type ServerSelfUpdateCapability,
   type ServerSelfUpdateInput,
   type ServerSelfUpdateProgressEvent,
   type ServerSelfUpdateProgressStage,
   type ServerSelfUpdateResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -20,14 +20,12 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
-
+import * as HttpClient from "effect/http/HttpClient";
 import {
   CLI_RELEASE_BASE_URL_ENV,
   cliReleaseChannelOf,
   crossesReleaseTrack,
 } from "@d4research/shared/cliRelease";
-
 import packageJson from "../../package.json" with { type: "json" };
 import { resolveMirrorVersion, resolveNewestVersion } from "../cli/update.ts";
 import * as ServerConfig from "../config.ts";

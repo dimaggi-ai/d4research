@@ -1,4 +1,5 @@
-import { ThreadId, type D4AgentActionSummary } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { D4AgentActionSummary } from "@d4research/contracts/d4Agent";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 

@@ -1,10 +1,10 @@
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
 import type {
-  ModelSelection,
   OrchestrationV2TurnItemStatus,
   OrchestrationV2ThreadShell,
-  OrchestrationProjectShell,
-  ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { formatModelSlugName, resolveSelectableModel } from "@d4research/shared/model";
 import { fileDisplayName } from "@d4research/shared/path";
 import { graphemeCutIndex, trimCutPrefix } from "@d4research/shared/String";

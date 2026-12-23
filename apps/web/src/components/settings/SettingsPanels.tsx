@@ -1,20 +1,6 @@
-import { providerInstanceEntriesFor } from "../../providerInstances";
-import { SettledThreadCleanupSection } from "./StorageSettings";
-import { IdleCompactionSettings } from "./IdleCompactionSettings";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
-import { AgentMonitorSettings } from "./AgentMonitorSettings";
-import { resolveOpenInOptions } from "../chat/OpenInPicker";
-import { usePreferredEditor } from "../../editorPreferences";
-import { primaryServerAvailableEditorsAtom } from "../../state/server";
-import {
-  NumberField,
-  NumberFieldDecrement,
-  NumberFieldGroup,
-  NumberFieldIncrement,
-  NumberFieldInput,
-} from "../ui/number-field";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import {
@@ -25,31 +11,30 @@ import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import type { DesktopUpdateChannel } from "@d4research/contracts/ipc";
 import {
-  AgentFeedbackMode,
-  type DesktopUpdateChannel,
-  type EditorId,
-  IDLE_COMPACTION_MODES,
-  type IdleCompactionMode,
-  globalIdleCompaction,
   ProviderDriverKind,
   type ProviderInstanceId,
-  type SidebarProjectGroupingMode,
-  type SidebarAutoSettleMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
 import {
+  AgentFeedbackMode,
+  IDLE_COMPACTION_MODES,
+  globalIdleCompaction,
   DEFAULT_UNIFIED_SETTINGS,
-  type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
+  SidebarProjectSortOrder,
+  ScreenReaderAnnouncements,
+  ToolCallVisibility,
+  type IdleCompactionMode,
+  type SidebarProjectGroupingMode,
+  type DiffLayout,
   type ResponseStreamingMode,
   type QuitConfirmationMode,
-  SidebarProjectSortOrder,
+  type SidebarAutoSettleMode,
   DEFAULT_HANDOFF_LOCAL_MODEL,
   DEFAULT_HANDOFF_MAX_INPUT_CHARACTERS,
   DEFAULT_HANDOFF_MAX_OUTPUT_CHARACTERS,
-  ScreenReaderAnnouncements,
-  ToolCallVisibility,
 } from "@d4research/contracts/settings";
 import {
   managedUpdatesDenial,
@@ -97,9 +82,9 @@ import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
-  getCustomModelOptionsByInstance,
   resolveAppModelSelectionState,
   selectsPlanAgent,
+  getCustomModelOptionsByInstance,
 } from "../../modelSelection";
 import { useTextGenerationTargets } from "../../textGenerators";
 import { ensureLocalApi, readLocalApi } from "../../localApi";
@@ -117,7 +102,7 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "../../state/environments";
-import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
+import { EMPTY_SERVER_PROVIDERS, primaryServerAvailableEditorsAtom } from "../../state/server";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
@@ -135,12 +120,12 @@ import {
   getChangedBrowserSettingLabels,
   getChangedTypographySettingLabels,
   hasChangedBackgroundActivitySettings,
-  hasChangedThreadSettlingSettings,
   isProjectGroupingEnabled,
   projectGroupingModeFromToggle,
   readLastEnabledProjectGroupingMode,
   rememberEnabledProjectGroupingMode,
   syncAutoSettleDaysField,
+  hasChangedThreadSettlingSettings,
 } from "./SettingsPanels.logic";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
@@ -155,7 +140,7 @@ import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { PullRequestLinksOpenInAppSetting } from "./IntegrationsSettings";
-import { StorageCleanupSections } from "./StorageSettings";
+import { StorageCleanupSections, SettledThreadCleanupSection } from "./StorageSettings";
 import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentSessionStatesAtom } from "~/state/session";
@@ -165,6 +150,19 @@ import { confirmAndInstallLocalUpdate, downloadLocalUpdate } from "../sidebar/Si
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
+import { providerInstanceEntriesFor } from "../../providerInstances";
+import { IdleCompactionSettings } from "./IdleCompactionSettings";
+import { AgentMonitorSettings } from "./AgentMonitorSettings";
+import { resolveOpenInOptions } from "../chat/OpenInPicker";
+import { usePreferredEditor } from "../../editorPreferences";
+import {
+  NumberField,
+  NumberFieldDecrement,
+  NumberFieldGroup,
+  NumberFieldIncrement,
+  NumberFieldInput,
+} from "../ui/number-field";
+import type { EditorId } from "@d4research/contracts/editor";
 
 const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
   turn: msg("Wait for the full response"),

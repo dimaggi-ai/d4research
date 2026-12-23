@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type { SourceControlDefinition } from "@d4research/client-runtime/source-control-clients";
 import * as Equal from "effect/Equal";
 import { T } from "gt-react";

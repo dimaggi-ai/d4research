@@ -1,6 +1,8 @@
-import { ComposerContextId, type ComposerContextRecord } from "@d4research/contracts";
+import {
+  ComposerContextId,
+  type ComposerContextRecord,
+} from "@d4research/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
-
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";
 import { formatComposerContextReference } from "./composerContextReferences.ts";
 import { serializeLegacyContextMessage } from "./composerContextLegacySend.ts";

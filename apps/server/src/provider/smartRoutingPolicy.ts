@@ -1,4 +1,4 @@
-import type { ProviderRoute } from "@d4research/contracts";
+import type { ProviderRoute } from "@d4research/contracts/providerRouting";
 
 export interface RecentRouteOutcome {
   readonly latencyMs: number | null;

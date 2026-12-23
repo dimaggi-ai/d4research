@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
-import { DEFAULT_READ_ALOUD_SETTINGS, EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_READ_ALOUD_SETTINGS } from "@d4research/contracts/readAloud";
 import { readAloudTapAtShown } from "@d4research/shared/read-aloud";
 import {
   appleSystemSpeechRate,

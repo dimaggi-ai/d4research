@@ -20,7 +20,7 @@ import {
   type IssueTrackerConnectInput,
   type IssueTrackerConnection,
   type IssueTrackerConnectionList,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import {
   isStandaloneIssueTracker,
   type IssueTrackerCredential,

@@ -1,14 +1,15 @@
-import {
-  type AlmanacBrowseInput,
-  type AlmanacReadInput,
-  type AlmanacReadResult,
-  type AlmanacSearchInput,
-  type EnvironmentId,
-  WS_METHODS,
-} from "@d4research/contracts";
+import type {
+  AlmanacBrowseInput,
+  AlmanacReadInput,
+  AlmanacReadResult,
+  AlmanacSearchInput,
+} from "@d4research/contracts/almanac";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
-
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 

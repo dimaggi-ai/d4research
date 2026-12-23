@@ -1,9 +1,6 @@
 import { graphemePrefix } from "@d4research/shared/graphemes";
-import {
-  ProviderSetupError,
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-} from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthMethod } from "@d4research/contracts/providerSetup";
 import type { AcpRegistrySettings } from "../settings.ts";
 import * as NodeUtil from "node:util";
 import * as Cause from "effect/Cause";

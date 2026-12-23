@@ -5,14 +5,16 @@ import {
   CheckpointScopeId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2Checkpoint,
-  type OrchestrationV2Run,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Checkpoint,
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

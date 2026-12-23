@@ -1,16 +1,16 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { SecretReference } from "@d4research/contracts/secretReference";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
-  type EnvironmentId,
-  isSecretReference,
-  type ProviderInstanceId,
-  type SecretReference,
-  type ServerProvider,
   TextGeneratorConfig,
   type TextGeneratorModel,
   type TextGeneratorUpdate,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
+import { isSecretReference } from "@d4research/contracts/settingsSecretValue";
 import { pickModelSelection } from "@d4research/shared/model";
 import { foldSearchText } from "@d4research/shared/path";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { formatEnvironmentQueryError } from "~/state/query";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

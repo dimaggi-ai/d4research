@@ -5,15 +5,15 @@ import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { workflowRunsAboutPullRequest } from "@d4research/client-runtime/workflows";
 import { useAtomCommand } from "~/state/use-atom-command";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import {
-  type EnvironmentId,
   type PullRequestComment,
   type PullRequestDetailView,
   type PullRequestRef,
   type PullRequestConversationThread,
-  type ScopedThreadRef,
   pullRequestConversationThreads,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import {
   ArrowDownUpIcon,
   ChevronDownIcon,

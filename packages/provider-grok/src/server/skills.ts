@@ -1,6 +1,9 @@
-import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
+import {
+  resolveProviderProbeTimeoutMs,
+  spawnAndCollect,
+} from "@d4research/provider-core/server/snapshotProbe";
 // The CLI catalog honors ignored/disabled skills and nested plugin skills that flat scans miss.
-import type { ServerProviderSkill } from "@d4research/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import type { GrokSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -9,8 +12,6 @@ import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import { SKILL_MENTION_PATTERN } from "@d4research/shared/composerInlineTokens";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
-
-import { spawnAndCollect } from "@d4research/provider-core/server/snapshotProbe";
 import { grokProbeEnvironment } from "./probeEnvironment.ts";
 
 const GROK_SKILLS_PROBE_TIMEOUT_MS = 4_000;

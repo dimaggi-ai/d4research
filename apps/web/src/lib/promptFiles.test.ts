@@ -1,9 +1,8 @@
 import {
   RESEARCH_PROMPT_FILE_MAX_CHARS,
   RESEARCH_PROMPT_FILE_MAX_COUNT,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
-
 import { mergePromptFiles } from "./promptFiles";
 
 describe("mergePromptFiles", () => {

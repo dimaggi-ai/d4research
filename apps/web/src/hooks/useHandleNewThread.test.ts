@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { EnvironmentId, ProjectId, RuntimeMode } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;
@@ -181,9 +182,8 @@ vi.mock("@d4research/client-runtime/environment", () => ({
   scopeProjectRef: (environmentId: string, projectId: string) => ({ environmentId, projectId }),
   scopeThreadRef: (environmentId: string, threadId: string) => ({ environmentId, threadId }),
 }));
-vi.mock("@d4research/contracts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@d4research/contracts")>()),
-  DEFAULT_RUNTIME_MODE: "default",
+vi.mock("@d4research/contracts/settings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@d4research/contracts/settings")>()),
   DEFAULT_SERVER_SETTINGS: {},
 }));
 vi.mock("@d4research/shared/projectSettings", () => ({

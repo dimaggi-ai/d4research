@@ -1,19 +1,18 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import {
   AuthAccessWriteScope,
-  type AuthEnvironmentScope,
-  type AuthMcpClientAccess,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  AuthAccessReadScope,
   AuthStandardClientScopes,
   AuthTerminalOperateScope,
-  type ExecutionEnvironmentDescriptor,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+  type AuthEnvironmentScope,
+  type AuthMcpClientAccess,
+  AuthAccessReadScope,
+} from "@d4research/contracts/auth";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -24,8 +23,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestClock from "effect/testing/TestClock";
-import { Toolkit } from "effect/ai";
-
+import * as Toolkit from "effect/ai/Toolkit";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
@@ -42,6 +40,7 @@ import {
   type ServedPeer,
   servePeer,
 } from "./PeerLinks.testkit.ts";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 
 const laptop = descriptorOf("environment-laptop", "Laptop");
 const box = descriptorOf("environment-box", "Box", {

@@ -1,4 +1,3 @@
-import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
 import * as Layer from "effect/Layer";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
@@ -49,7 +48,6 @@ import {
   detachClaudeCompactionTask,
   isUnusedClaudeCompaction,
 } from "./claudePreparedCompaction.ts";
-
 import { imageMimeTypeFromBytes } from "@d4research/shared/image";
 import { viewedImagePreviewPath } from "@d4research/shared/mediaPreview";
 import { pastedUrl } from "@d4research/shared/oauthCallback";
@@ -69,13 +67,13 @@ import {
 } from "../../provider/CodexMcpElicitation.ts";
 import {
   type CanUseTool,
-  type HookCallback,
   type ElicitationRequest,
   type ElicitationResult,
   type EffortLevel,
   type ForkSessionOptions,
   getSubagentMessages,
   type GetSubagentMessagesOptions,
+  type HookCallback,
   type McpServerStatus as ClaudeMcpServerStatus,
   query,
   resolveSettings as resolveClaudeSettings,
@@ -118,7 +116,6 @@ import * as SpawnWorker from "../../process/SpawnWorker.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { routineSpan } from "@d4research/shared/observability";
 import { applyClaudePromptEffortPrefix, SLASH_COMMAND_PATTERN } from "@d4research/shared/model";
-import { parseToolGuardReview, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { quoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import { compareSemverVersions, parseSemver } from "@d4research/shared/semver";
 import {
@@ -126,21 +123,27 @@ import {
   CLAUDE_RESUME_COMPACTION_NEVER_ANSWER,
   formatClaudeResumeCompactionQuestion,
 } from "@d4research/shared/claudeCompaction";
+import { mcpServerVariableRecord, type ResolvedMcpServer } from "@d4research/contracts/agentTools";
 import {
-  type AgentFeedbackMode,
+  TrimmedNonEmptyString,
+  type MessageId,
+  type ProviderThreadId,
+  type RunId,
+  type ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import {
   type ChatAttachment,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  ClaudeSettings,
-  TrimmedNonEmptyString,
+} from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
   isCompactionCommandMessage,
   parseGoalCommand,
-  type MessageId,
-  mcpServerVariableRecord,
-  type ModelSelection,
+  OrchestrationV2ProviderGoal,
+  isDelegatedAppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderFailure,
-  OrchestrationV2ProviderGoal,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2PlanStep,
   type OrchestrationV2PendingBackgroundTask,
@@ -156,25 +159,23 @@ import {
   type OrchestrationV2WorkflowRunHandles,
   type OrchestrationV2TurnItem,
   type OrchestrationV2WebSearchResult,
-  type ProviderApprovalDecision,
-  type ProviderApprovalFullAccessOverride,
-  ProviderMcpSignInError,
-  type ProviderApprovalOption,
-  type ProviderApprovalPushHooks,
-  type ProviderInstanceId,
-  type ProviderRuntimeModeLimitReason,
-  type ProviderRequestKind,
-  type ProviderUserInputAnswers,
-  type ProviderThreadId,
-  type RunId,
-  type ResolvedMcpServer,
-  type ThreadId,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderMcpSignInError } from "@d4research/contracts/provider";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalFullAccessOverride,
+  ProviderApprovalOption,
+  ProviderApprovalPushHooks,
+  ProviderRequestKind,
+  ProviderUserInputAnswers,
+} from "@d4research/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimitReason } from "@d4research/contracts/server";
+import {
+  type AgentFeedbackMode,
+  ClaudeSettings,
   resolveIdleCompaction,
-  type D4AgentMcpServer,
-  d4AgentMcpPairRecord,
-  isDelegatedAppThread,
-} from "@d4research/contracts";
-
+} from "@d4research/contracts/settings";
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure note filter.
 import * as NodeCrypto from "node:crypto";
@@ -199,11 +200,11 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Scheduler from "effect/Scheduler";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as McpGateway from "../../mcp/McpGateway.ts";
 import { prepareClaudeStdio } from "./ClaudeStdio.ts";
@@ -240,9 +241,9 @@ import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
-import { spawnAndCollect } from "@d4research/provider-core/server/snapshotProbe";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
+import { spawnAndCollect } from "@d4research/provider-core/server/snapshotProbe";
 import { signalProcessGroup } from "@d4research/provider-core/server/processGroup";
 import {
   claudeLocalSettingsDirectory,
@@ -308,7 +309,6 @@ import {
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@d4research/provider-core/server/subagentProjection";
-
 import {
   CLAUDE_DEFAULT_INSTANCE_ID,
   CLAUDE_PROVIDER,
@@ -335,6 +335,9 @@ import {
   resolveClaudeModeAvailability,
   type ClaudeBypassAvailability,
 } from "./ClaudeModeAvailability.ts";
+import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
+import { parseToolGuardReview, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import { type D4AgentMcpServer, d4AgentMcpPairRecord } from "@d4research/contracts/d4Agent";
 
 export {
   CLAUDE_DEFAULT_INSTANCE_ID,
@@ -2000,7 +2003,7 @@ export const makeClaudeQueryRunner = (
         settings &&
         (yield* settings.getSettings.pipe(Effect.orElseSucceed(() => undefined)));
       const stdio =
-        routes && session && catalogDirectory && current?.mcpGatewayEnabled && originalServers
+        routes && session && catalogDirectory && current && originalServers
           ? yield* prepareClaudeStdio({
               session,
               options: { ...queryOptions, mcpServers: originalServers },
@@ -2046,10 +2049,7 @@ export const makeClaudeQueryRunner = (
               ([name]) => name !== CLAUDE_T3_MCP_SERVER && input.retryMcpInBackground?.(name),
             )
           : [];
-      // Stop the routes now. The CLI can still read its settings until it exits.
-      const closeStdio = Effect.sync(() =>
-        spawnedProcess && !processExited ? stdio?.closeRoutes() : stdio?.close(),
-      );
+      const closeStdio = Effect.sync(() => stdio?.close());
       const spawnClaudeCodeProcess = (spawnOptions: ClaudeSpawnOptions) => {
         const child = spawnProcess(spawnOptions);
         spawnedProcess = child;
@@ -2090,7 +2090,6 @@ export const makeClaudeQueryRunner = (
                 prompt,
                 options: {
                   ...options,
-                  ...(stdio?.settings ? { settings: stdio.settings } : {}),
                   ...(background.length > 0 && {
                     mcpServersDelivery: "initialize" as const,
                     mcpServers: Object.fromEntries(background),
@@ -2157,12 +2156,6 @@ export const makeClaudeQueryRunner = (
                     // A timed-out registration reopens the CLI, which boots before it registers again.
                     Effect.ensuring(Effect.suspend(() => onStartupPhase(undefined))),
                   );
-                  if (stdio?.late && !processExited) {
-                    // User commands normally connect without holding up the first turn.
-                    void queryRuntime
-                      .setMcpServers({ ...foreground, ...stdio.late })
-                      .catch(() => {});
-                  }
                   if (failed.length > 0) {
                     yield* Effect.logWarning("orchestration-v2.claude-mcp-servers-unavailable", {
                       threadId: input.threadId,
@@ -5348,6 +5341,9 @@ function claudeToolUseBlocksFromAssistantMessage(
 
 type ClaudeToolPresentation = ReturnType<typeof mcpToolPresentation>;
 
+const claudeMcpPresentationName = (toolName: string) =>
+  toolName.replace(/^mcp__claude_ai_/u, "mcp__");
+
 function claudeToolPresentationsFromAssistantMessage(
   message: SDKMessage,
 ): ReadonlyMap<string, ClaudeToolPresentation> {
@@ -5357,7 +5353,7 @@ function claudeToolPresentationsFromAssistantMessage(
   const toolNames = new Map(
     claudeToolUseBlocksFromAssistantMessage(message).map((tool) => [
       tool.id,
-      tool.name.replace(/^mcp__claude_ai_/u, "mcp__"),
+      claudeMcpPresentationName(tool.name),
     ]),
   );
   for (const entry of meta) {
@@ -6357,6 +6353,8 @@ interface ClaudeLiveQueryContext {
   readonly program: string | undefined;
   readonly startedWithApiModelId: string;
   readonly closed: Deferred.Deferred<void, never>;
+  // The process is gone, but handling its exit can still wait for a replay to finish.
+  streamEnded: boolean;
   lastTurn: ActiveClaudeTurnContext | null;
   // "early" echoes on the first frame; "acknowledged" confirms uuid acceptance, but resume turns can still precede the prompt.
   promptEchoMode: "unknown" | "acknowledged" | "early" | "result_only";
@@ -8985,6 +8983,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly toolNonExecutionKind?: string;
           readonly providerSucceeded?: boolean;
         }) => {
+          // Claude sends display metadata only with the finished message, after the row is showing.
+          const presentation =
+            input.presentation ??
+            mcpToolPresentation({ toolName: claudeMcpPresentationName(input.toolName) });
           const completedAt = input.status === "running" ? null : input.updatedAt;
           const nodeId = idAllocator.derive.nodeFromProviderItem({
             driver: CLAUDE_PROVIDER,
@@ -9051,7 +9053,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 ? formatReadToolLabel(readPath)
                 : (searchTitle ??
                   dynamicToolTitle(input.toolName, nativeToolInput) ??
-                  input.presentation?.title ??
+                  presentation.title ??
                   null),
             startedAt: input.startedAt,
             completedAt,
@@ -9147,12 +9149,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   : {
                       ...itemBase,
                       type: "dynamic_tool",
-                      ...(input.presentation?.toolIcon === undefined
+                      ...(presentation.toolIcon === undefined
                         ? {}
-                        : { toolIcon: input.presentation.toolIcon }),
-                      ...(input.presentation?.toolSource === undefined
+                        : { toolIcon: presentation.toolIcon }),
+                      ...(presentation.toolSource === undefined
                         ? {}
-                        : { toolSource: input.presentation.toolSource }),
+                        : { toolSource: presentation.toolSource }),
                       toolName: input.toolName,
                       ...(viewedImagePath === undefined ? {} : { viewedImagePath }),
                       input: claudeNativeToolInputValue(input.toolInput),
@@ -10988,11 +10990,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               nativeItemId: toolUse.id,
               toolName: toolUse.name,
               toolInput: claudeNativeToolInputFromUnknown(toolUse.input),
-              presentation:
-                presentations.get(toolUse.id) ??
-                mcpToolPresentation({
-                  toolName: toolUse.name.replace(/^mcp__claude_ai_/u, "mcp__"),
-                }),
+              presentation: presentations.get(toolUse.id),
               startedAt: at,
             });
           }
@@ -11779,7 +11777,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           input.context.pendingSteers.clear();
           const currentQuery = yield* Ref.get(queryContext);
           for (const [, { messageId, liveQuery }] of droppedSteers) {
-            if (input.status !== "interrupted" && liveQuery !== currentQuery) continue;
+            const exited = liveQuery !== currentQuery || liveQuery.streamEnded;
+            if (input.status !== "interrupted" && exited) continue;
             yield* emitSteerStatus(
               input.context,
               messageId,
@@ -12182,6 +12181,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           } else {
             settledTurnByNativeThread.delete(input.context.nativeThreadId);
           }
+          // A held result keeps the turn open, and Claude can still abort it for the next steer.
+          yield* Ref.update(steeredTurns, (current) => {
+            const next = new Set(current);
+            next.delete(input.context.providerTurnId);
+            return next;
+          });
           yield* Ref.update(interruptedTurns, (current) => {
             const next = new Set(current);
             next.delete(input.context.providerTurnId);
@@ -14538,11 +14543,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               toolName: toolUse.name,
               toolInput: nativeToolInput,
               parentToolUseId: parentToolUseIdFromSdkMessage(message),
-              presentation:
-                toolPresentations.get(toolUse.id) ??
-                mcpToolPresentation({
-                  toolName: toolUse.name.replace(/^mcp__claude_ai_/u, "mcp__"),
-                }),
+              presentation: toolPresentations.get(toolUse.id),
             });
             const heldPlan = heldProposedPlansByToolUseId.get(toolUse.id);
             if (heldPlan !== undefined) {
@@ -14895,11 +14896,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               );
               return;
             }
-            yield* Ref.update(steeredTurns, (current) => {
-              const next = new Set(current);
-              next.delete(context.providerTurnId);
-              return next;
-            });
             for (const taskId of context.subagentsByTaskId.keys()) {
               const model = yield* transcriptModel(context, liveQuery.nativeThreadId, taskId);
               const status = (yield* Ref.get(sessionSubagentsByTaskId)).get(taskId)?.task.status;
@@ -15024,6 +15020,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               status === "completed" &&
               terminalFailure === null &&
               context.pendingSteers.size > 0 &&
+              !liveQuery.streamEnded &&
               claudeEchoedPromptUuids(message).length > 0
             ) {
               context.heldResult = message;
@@ -16744,6 +16741,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             permissionMode: queryOptions.permissionMode,
             stopping: false,
             exitCause: undefined,
+            streamEnded: false,
             handedOffSubagents: new Set(),
             subagentsFromEarlierProcesses: new Set(
               [...(yield* Ref.get(sessionSubagentsByTaskId)).values()].filter(
@@ -16901,6 +16899,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               ),
             ),
             Effect.exit,
+            Effect.tap(() => Effect.sync(() => (context.streamEnded = true))),
             Effect.flatMap(
               Effect.fnUntraced(function* (exit: ClaudeQueryStreamExit) {
                 if (exit._tag === "Failure") {
@@ -17726,48 +17725,51 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             if (liveSteerSelection !== undefined) {
               yield* applySelectionLive(existing, liveSteerSelection);
             }
-            // The turn can end while the message is prepared or the selection changes.
-            // A steer offered then would start a new turn the orchestrator never
-            // asked for, so the steer fails and the orchestrator starts the follow-up turn.
-            if (
-              (yield* Ref.get(activeTurn))?.providerTurnId !== turnInput.providerTurnId ||
-              (yield* Ref.get(queryContext)) !== existing ||
-              // No yield between this check and the set below.
-              currentTurn.steersClosed
-            ) {
-              return yield* new ProviderAdapter.ProviderAdapterProtocolError({
-                driver: CLAUDE_PROVIDER,
-                detail: `Claude provider turn ${turnInput.providerTurnId} ended before the steer was sent.`,
-              });
-            }
-            // Register before offering: Claude can start the steer and end the turn before offer returns.
             const messageId = turnInput.message.messageId;
             const requeuedIfUnread = turnInput.requeuedIfUnread === true;
-            currentTurn.steerUuids.add(steerUuid);
-            currentTurn.pendingSteers.set(steerUuid, {
-              messageId,
-              text: turnInput.message.text,
-              requeuedIfUnread,
-              direct:
-                turnInput.message.scheduledTaskId === undefined &&
-                turnInput.message.createdBy === "user" &&
-                (turnInput.message.creationSource === "web" ||
-                  turnInput.message.creationSource === "mobile"),
-              liveQuery: existing,
-              pdfReservation,
-              appContextOffered,
-              appContextBefore,
-            });
-            yield* Ref.update(steeredTurns, (current) => {
-              const next = new Set(current);
-              next.add(turnInput.providerTurnId);
-              return next;
-            });
-            yield* emitSteerStatus(currentTurn, messageId, "pending");
+            // The turn can end while the message is prepared or the selection changes, and Claude
+            // would run a steer sent after that as a turn nobody asked for. Check, register and send
+            // in one scheduler step, so an ending turn never settles a steer Claude did not get.
+            const send = Effect.gen(function* () {
+              if (
+                (yield* Ref.get(activeTurn))?.providerTurnId !== turnInput.providerTurnId ||
+                (yield* Ref.get(queryContext)) !== existing ||
+                existing.streamEnded ||
+                currentTurn.steersClosed
+              ) {
+                // Its item is still pending, so it becomes the next turn even after a restart.
+                return yield* new ProviderAdapter.ProviderAdapterSteerDeclinedError({
+                  driver: CLAUDE_PROVIDER,
+                  providerThreadId: turnInput.providerThread.id,
+                  providerTurnId: turnInput.providerTurnId,
+                });
+              }
+              // Register before offering: Claude can start the steer and end the turn before offer returns.
+              currentTurn.steerUuids.add(steerUuid);
+              currentTurn.pendingSteers.set(steerUuid, {
+                messageId,
+                text: turnInput.message.text,
+                requeuedIfUnread,
+                direct:
+                  turnInput.message.scheduledTaskId === undefined &&
+                  turnInput.message.createdBy === "user" &&
+                  (turnInput.message.creationSource === "web" ||
+                    turnInput.message.creationSource === "mobile"),
+                liveQuery: existing,
+                pdfReservation,
+                appContextOffered,
+                appContextBefore,
+              });
+              yield* Ref.update(steeredTurns, (current) => {
+                const next = new Set(current);
+                next.add(turnInput.providerTurnId);
+                return next;
+              });
+              yield* emitSteerStatus(currentTurn, messageId, "pending");
+              yield* existing.query.offer(userMessage, commitOffer);
+            }).pipe(Effect.provideService(Scheduler.MaxOpsBeforeYield, Number.POSITIVE_INFINITY));
             yield* Effect.uninterruptibleMask((restore) =>
-              restore(existing.query.offer(userMessage, commitOffer)).pipe(
-                Effect.tap(() => Effect.sync(commitOffer)),
-              ),
+              restore(send).pipe(Effect.tap(() => Effect.sync(commitOffer))),
             ).pipe(
               Effect.onError(() =>
                 currentTurn.pendingSteers.delete(steerUuid)
@@ -18459,6 +18461,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             return false;
           }),
           hasPendingBackgroundWorkForThread,
+          owesBackgroundWake: Effect.fnUntraced(function* (providerThread) {
+            const nativeThreadId = providerThread.nativeThreadRef?.nativeId;
+            if (nativeThreadId == null) return false;
+            const owed = yield* owedWakeTasksForNativeThread(
+              resolveAdoptedNativeThreadId(nativeThreadId),
+            );
+            return owed.length > 0;
+          }),
           ensureThread: Effect.fn("ClaudeAdapter.ensureThread")(
             function* (threadInput: ProviderAdapter.ProviderAdapterEnsureThreadInput) {
               const createdAt = yield* DateTime.now;

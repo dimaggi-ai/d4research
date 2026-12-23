@@ -1,18 +1,10 @@
-import { ProviderDriverKind } from "@d4research/contracts";
-import { ProviderInstanceId } from "@d4research/contracts";
-import { type ServerProvider } from "@d4research/contracts";
-import { ProviderInstanceCard } from "./ProviderInstanceCard";
-import { vi } from "vite-plus/test";
-import { ProviderDetailsButton } from "./ProviderInstanceCard";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "../../../test/renderToStaticMarkup";
-import { describe, expect, it } from "vite-plus/test";
-import { SecretProviderId } from "@d4research/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  nextProviderEnvironmentWithFieldSecret,
-  nextProviderEnvironmentWithFieldValue,
-} from "./ProviderInstanceCard";
+import { renderToStaticMarkup } from "../../../test/renderToStaticMarkup";
+import { ProviderDetailsButton, ProviderInstanceCard } from "./ProviderInstanceCard";
 
 describe("ProviderDetailsButton", () => {
   it.each([
@@ -115,57 +107,5 @@ describe("ProviderInstanceCard status", () => {
       expect(markup).toContain("Unavailable");
       expect(markup).toContain("is not a symlink");
     }
-  });
-});
-
-describe("provider environment helpers", () => {
-  const cursorApiKeyField = {
-    name: "CURSOR_API_KEY",
-    label: "Cursor API key",
-    sensitive: true,
-  };
-
-  it("writes dedicated provider secrets as sensitive environment variables", () => {
-    expect(
-      nextProviderEnvironmentWithFieldValue(
-        [{ name: "EXTRA_FLAG", value: "1", sensitive: false }],
-        cursorApiKeyField,
-        "  cursor-key  ",
-      ),
-    ).toEqual([
-      { name: "EXTRA_FLAG", value: "1", sensitive: false },
-      { name: "CURSOR_API_KEY", value: "cursor-key", sensitive: true },
-    ]);
-  });
-
-  it("replaces redacted provider secrets without preserving redaction markers", () => {
-    expect(
-      nextProviderEnvironmentWithFieldValue(
-        [
-          {
-            name: "CURSOR_API_KEY",
-            value: "",
-            sensitive: true,
-            valueRedacted: true,
-          },
-        ],
-        cursorApiKeyField,
-        "new-key",
-      ),
-    ).toEqual([{ name: "CURSOR_API_KEY", value: "new-key", sensitive: true }]);
-  });
-
-  it("points a stored provider secret at a secret provider and drops the stored value", () => {
-    const secret = {
-      provider: SecretProviderId.make("personal"),
-      reference: "op://Private/Cursor/credential",
-    };
-    const stored = [{ name: "CURSOR_API_KEY", value: "", sensitive: true, valueRedacted: true }];
-    const referenced = nextProviderEnvironmentWithFieldSecret(stored, cursorApiKeyField, secret);
-
-    expect(referenced).toEqual([{ name: "CURSOR_API_KEY", value: secret, sensitive: true }]);
-    expect(
-      nextProviderEnvironmentWithFieldSecret(referenced, cursorApiKeyField, undefined),
-    ).toEqual([]);
   });
 });

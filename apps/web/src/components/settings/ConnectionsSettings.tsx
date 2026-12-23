@@ -1,9 +1,14 @@
-import { connectionStatusText } from "@d4research/client-runtime/connection";
-import { EnvironmentRow } from "./EnvironmentRow";
 import {
-  isHostPrimaryConnectionTarget,
-  isSharedHostConnectionTarget,
-} from "@d4research/client-runtime/connection";
+  type AccessClientSession,
+  canRevokeOtherClients,
+  delegatableScopes,
+  endpointDefaultPreferenceKey,
+  environmentAccessLists,
+  isTailscaleHttpsEndpoint,
+  revokedOtherClientsMessage,
+  selectPairingEndpoint,
+  summarizeAuthorizedClients,
+} from "@d4research/client-runtime/environment-access";
 import { errorDisplayMessage, thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { managedCapabilityDenial } from "@d4research/client-runtime/contract-labels";
 import { SessionPermissions } from "./SessionPermissions";
@@ -11,22 +16,18 @@ import { useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { Fragment, type ReactNode, useState } from "react";
-import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import {
   AuthAccessReadScope,
   AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
-  allowsPreviewTunnel,
-  isManagedSettingPath,
-  type AuthClientSession,
-  type AuthPairingLink,
   type AuthPairingCredentialResult,
-  type AdvertisedEndpoint,
-  type DesktopServerExposureState,
-  type DesktopWslState,
-  EnvironmentId,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { DesktopServerExposureState, DesktopWslState } from "@d4research/contracts/ipc";
+import { allowsPreviewTunnel, isManagedSettingPath } from "@d4research/contracts/managedPolicy";
+import type { AdvertisedEndpoint } from "@d4research/contracts/remoteAccess";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { orderPinnedEnvironmentsFirst } from "@d4research/client-runtime/state/presentation";
 import {
   isAtomCommandInterrupted,
@@ -34,19 +35,18 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
-
 import { isPinnedSectionBoundary, useSetEnvironmentPinned } from "../../hooks/useEnvironmentPin";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import {
   applyWslEnableSelection,
+  isServerNetworkAccessible,
   isWslSettingsRowVisible,
-  missingTailscaleEndpointDescription,
+  isTailscaleDetectionSkipped,
   resolveLocalVersionStatusLabel,
   resolveTailscaleServeBaseUrl,
 } from "./ConnectionsSettings.logic";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
 import { useAccessEnvironment } from "./useAccessEnvironment";
-import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { ManagedByOrganization } from "../ManagedPolicy";
 import { LocalEnvironmentSetting } from "./LocalEnvironmentSetting";
@@ -93,7 +93,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { type ServerClientSessionRecord } from "~/environments/primary";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { useUiStateStore } from "~/uiStateStore";
 import {
@@ -122,6 +121,7 @@ import {
   usePrimaryEnvironment,
 } from "~/state/environments";
 import { requestConfirmDialog } from "~/confirmDialog";
+import { useUpdateEnvironmentSettings } from "~/hooks/useSettings";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom, serverEnvironment } from "~/state/server";
@@ -132,17 +132,6 @@ import {
   type ServerUpdateTarget,
 } from "../ServerUpdateAction";
 import {
-  sortDesktopPairingLinks,
-  summarizeAuthorizedClients,
-  sortDesktopClientSessions,
-  toDesktopPairingLinkRecord,
-  toDesktopClientSessionRecord,
-  selectPairingEndpoint,
-  isServerNetworkAccessible,
-  isTailscaleHttpsEndpoint,
-  endpointDefaultPreferenceKey,
-} from "./ConnectionsSettings.logic";
-import {
   AdvertisedEndpointListRow,
   AuthorizedClientsHeaderAction,
   NetworkAccessDescription,
@@ -151,10 +140,16 @@ import {
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
 import {
   LocalEnvironmentMcpUrlRow,
-  RemoteEnvironmentRows,
   SavedBackendListRow,
+  RemoteEnvironmentRows,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
+import {
+  connectionStatusText,
+  isHostPrimaryConnectionTarget,
+  isSharedHostConnectionTarget,
+} from "@d4research/client-runtime/connection";
+import { EnvironmentRow } from "./EnvironmentRow";
 const DEFAULT_TAILSCALE_SERVE_PORT = 443;
 const EMPTY_ADVERTISED_ENDPOINTS: ReadonlyArray<AdvertisedEndpoint> = [];
 
@@ -291,9 +286,6 @@ function ConnectionsSettingsContent({
   const isPrimaryAccess =
     accessEnvironmentId !== null && accessEnvironmentId === primaryEnvironmentId;
   const accessSessionState = useEnvironmentSessionState(accessEnvironmentId);
-  const currentSessionScopes = accessSessionState.data?.authenticated
-    ? (accessSessionState.data.permissions ?? accessSessionState.data.scopes ?? null)
-    : null;
   const currentAuthPolicy = desktopBridge ? null : (accessSessionState.data?.auth.policy ?? null);
   const savedEnvironments = environments.filter(
     (environment) => !isHostPrimaryConnectionTarget(environment.entry.target),
@@ -409,8 +401,10 @@ function ConnectionsSettingsContent({
     | { readonly kind: "wsl-only"; readonly nextValue: boolean };
   const [pendingWslChange, setPendingWslChange] = useState<PendingWslChange | null>(null);
   const isWslConfirmDialogOpen = pendingWslChange !== null;
-  const [pendingTailscaleServeEndpoint, setPendingTailscaleServeEndpoint] =
-    useState<AdvertisedEndpoint | null>(null);
+  // A null endpoint means Tailscale is not detected yet; enabling Serve starts detection.
+  const [pendingTailscaleServeSetup, setPendingTailscaleServeSetup] = useState<{
+    readonly endpoint: AdvertisedEndpoint | null;
+  } | null>(null);
   const [disableTailscaleServeDialogOpen, setDisableTailscaleServeDialogOpen] = useState(false);
   const [tailscaleServePortInput, setTailscaleServePortInput] = useState(
     String(DEFAULT_TAILSCALE_SERVE_PORT),
@@ -477,24 +471,12 @@ function ConnectionsSettingsContent({
     desktopAccessManagementMutationError ?? authAccessChanges.error;
   const isLoadingDesktopAccessManagement =
     authAccessChanges.isPending && authAccessChanges.data === null;
-  const desktopPairingLinks = (() => {
-    const event = authAccessChanges.data;
-    if (event?.type !== "snapshot") return [];
-    return sortDesktopPairingLinks(
-      event.payload.pairingLinks.map((pairingLink: AuthPairingLink) =>
-        toDesktopPairingLinkRecord(pairingLink),
-      ),
-    );
-  })();
-  const desktopClientSessions = (() => {
-    const event = authAccessChanges.data;
-    if (event?.type !== "snapshot") return [];
-    return sortDesktopClientSessions(
-      event.payload.clientSessions.map((clientSession: AuthClientSession) =>
-        toDesktopClientSessionRecord(clientSession),
-      ),
-    );
-  })();
+  const accessLists =
+    authAccessChanges.data?.type === "snapshot"
+      ? environmentAccessLists(authAccessChanges.data.payload)
+      : null;
+  const visibleDesktopPairingLinks = accessLists?.pairingLinks ?? [];
+  const desktopClientSessions = accessLists?.clientSessions ?? [];
   const isLocalBackendNetworkAccessible = desktopBridge
     ? desktopServerExposureState?.mode === "network-accessible"
     : isServerNetworkAccessible({
@@ -510,7 +492,7 @@ function ConnectionsSettingsContent({
     parsedTailscaleServePort <= 65_535;
 
   const pendingTailscaleServeBaseUrl = resolveTailscaleServeBaseUrl(
-    pendingTailscaleServeEndpoint,
+    pendingTailscaleServeSetup?.endpoint ?? null,
     parsedTailscaleServePort,
     isTailscaleServePortValid,
   );
@@ -569,7 +551,7 @@ function ConnectionsSettingsContent({
         port: parsedTailscaleServePort,
       });
       refreshDesktopNetworkAccessState();
-      setPendingTailscaleServeEndpoint(null);
+      setPendingTailscaleServeSetup(null);
     });
     if (settled._tag === "Failure") {
       const error = Cause.squash(settled.cause);
@@ -589,11 +571,11 @@ function ConnectionsSettingsContent({
     setIsUpdatingTailscaleServe(false);
   };
 
-  const handleStartTailscaleServeSetup = (endpoint: AdvertisedEndpoint) => {
+  const handleStartTailscaleServeSetup = (endpoint: AdvertisedEndpoint | null) => {
     setTailscaleServePortInput(
       String(desktopServerExposureState?.tailscaleServePort ?? DEFAULT_TAILSCALE_SERVE_PORT),
     );
-    setPendingTailscaleServeEndpoint(endpoint);
+    setPendingTailscaleServeSetup({ endpoint });
   };
 
   const handleConfirmTailscaleServeDisable = async () => {
@@ -662,9 +644,7 @@ function ConnectionsSettingsContent({
     setRevokingDesktopPairingLinkId(null);
   };
 
-  const handleRevokeDesktopClientSession = async (
-    sessionId: ServerClientSessionRecord["sessionId"],
-  ) => {
+  const handleRevokeDesktopClientSession = async (sessionId: AccessClientSession["sessionId"]) => {
     if (
       accessEnvironmentId === null ||
       !readEnvironmentScope(accessEnvironmentId, AuthAccessWriteScope)
@@ -703,15 +683,7 @@ function ConnectionsSettingsContent({
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title:
-          result.value === 1
-            ? gt`Revoked 1 other client`
-            : gt`${plural(
-                { count: result.value },
-                {
-                  other: part`Revoked ${{ count: result.value }} clients`,
-                },
-              )}`,
+        title: revokedOtherClientsMessage(result.value, m),
         description: gt`Other paired clients will need a new pairing link before reconnecting.`,
       });
     } else if (!isAtomCommandInterrupted(result)) {
@@ -786,9 +758,8 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     if (confirmed === true) await removeSavedBackend(environment);
   };
 
-  const visibleDesktopPairingLinks = desktopPairingLinks;
   const updateAccessSettings = useUpdateEnvironmentSettings(accessEnvironmentId);
-  const requestRevokeClientSession = (sessionId: ServerClientSessionRecord["sessionId"]) => {
+  const requestRevokeClientSession = (sessionId: AccessClientSession["sessionId"]) => {
     void handleRevokeDesktopClientSession(sessionId);
   };
   const requestRevokeOtherClients = () => {
@@ -1093,6 +1064,8 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
   };
 
   const tailscaleEnabled = desktopServerExposureState?.tailscaleServeEnabled === true;
+  const canSetUpTailscaleServe =
+    tailscaleHttpsEndpoint !== null || isTailscaleDetectionSkipped(desktopServerExposureState);
   const renderTailscaleRow = () => (
     <SettingsRow
       title={searchableSetting("tailscale-https").title}
@@ -1101,17 +1074,17 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           ? tailscaleHttpsEndpoint.httpBaseUrl
           : tailscaleEnabled
             ? gt`Not connected`
-            : tailscaleHttpsEndpoint
+            : canSetUpTailscaleServe
               ? gt`Use Tailscale Serve to expose this backend through a MagicDNS HTTPS URL.`
-              : missingTailscaleEndpointDescription(desktopServerExposureState, m)
+              : gt`Start Tailscale to set up HTTPS access through MagicDNS.`
       }
       control={
         <Switch
           checked={tailscaleEnabled}
-          disabled={isUpdatingTailscaleServe || (!tailscaleEnabled && !tailscaleHttpsEndpoint)}
+          disabled={isUpdatingTailscaleServe || (!tailscaleEnabled && !canSetUpTailscaleServe)}
           onCheckedChange={(checked) => {
-            if (!checked) handleStartTailscaleServeDisable();
-            else if (tailscaleHttpsEndpoint) handleStartTailscaleServeSetup(tailscaleHttpsEndpoint);
+            if (checked) handleStartTailscaleServeSetup(tailscaleHttpsEndpoint);
+            else handleStartTailscaleServeDisable();
           }}
           aria-label={gt`Enable Tailscale HTTPS`}
         />
@@ -1127,6 +1100,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     clientSessions: typeof desktopClientSessions,
   ) => (
     <PairingClientsList
+      environmentId={accessEnvironmentId}
       servedByEnvironment={isPrimaryAccess}
       endpointUrl={desktopServerExposureState?.endpointUrl}
       endpoints={visibleDesktopAdvertisedEndpoints}
@@ -1141,7 +1115,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
       onRevokePairingLink={handleRevokeDesktopPairingLink}
       onRevokeClientSession={requestRevokeClientSession}
       canRevoke={canWriteAccess}
-      delegatableScopes={currentSessionScopes ?? []}
+      delegatableScopes={delegatableScopes(accessSessionState.data)}
     />
   );
   const renderAuthorizedClients = () => (
@@ -1439,15 +1413,11 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 canWriteAccess ? (
                   <AuthorizedClientsHeaderAction
                     environmentId={accessEnvironmentId}
-                    delegatableScopes={currentSessionScopes ?? []}
+                    delegatableScopes={delegatableScopes(accessSessionState.data)}
                     onPairingLinkCreated={handlePairingLinkCreated}
-                    clientSessions={
-                      canReadAccess &&
-                      authAccessChanges.error === null &&
-                      authAccessChanges.data?.type === "snapshot"
-                        ? desktopClientSessions
-                        : null
-                    }
+                    canRevokeOthers={canRevokeOtherClients(
+                      canReadAccess && authAccessChanges.error === null ? accessLists : null,
+                    )}
                     isRevokingOtherClients={isRevokingOtherDesktopClients}
                     onRevokeOtherClients={requestRevokeOtherClients}
                   />
@@ -1671,10 +1641,10 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             </AlertDialogPopup>
           </AlertDialog>
           <Dialog
-            open={pendingTailscaleServeEndpoint !== null}
+            open={pendingTailscaleServeSetup !== null}
             onOpenChange={(open) => {
               if (isUpdatingTailscaleServe) return;
-              if (!open) setPendingTailscaleServeEndpoint(null);
+              if (!open) setPendingTailscaleServeSetup(null);
             }}
           >
             <DialogPopup className="max-w-md">

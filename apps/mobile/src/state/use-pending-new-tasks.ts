@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react-native";
 import { useMemo } from "react";
 import { threadKey } from "@d4research/client-runtime/state/entities";

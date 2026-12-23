@@ -1,12 +1,11 @@
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import type {
-  ModelSelection,
   OrchestrationV2ModelSwitch,
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-  ProviderInstanceId,
-  ServerProvider,
-  ServerProviderModel,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@d4research/contracts/server";
 import {
   DEFAULT_VARIANT_CHOICE_ID,
   getModelSelectionStringOptionValue,

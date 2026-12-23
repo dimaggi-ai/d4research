@@ -1,13 +1,11 @@
-import { AuthAdministrativeScopes } from "@d4research/contracts";
 import {
   AuthAccessTokenType,
-  AuthEnvironmentScopes,
-  DELEGATED_PERMISSIONS_HEADER,
-  AuthGrantScope,
   AuthAccessWriteScope,
   AuthMcpClientAccess,
   AuthOrchestrationOperateScope,
   AuthStandardClientScopes,
+  authScopeResponse,
+  mcpClientScopes,
   type AuthAccessTokenResult,
   type AuthBrowserSessionResult,
   type AuthClientMetadata,
@@ -16,20 +14,25 @@ import {
   type AuthEnvironmentScope,
   type AuthPairingLink,
   type AuthPairingCredentialResult,
-  type AuthSessionId,
   type AuthSessionState,
-  authScopeResponse,
   type ServerAuthDescriptor,
   type ServerAuthSessionMethod,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
-  DpopFailureReason,
+  AuthAdministrativeScopes,
+  AuthEnvironmentScopes,
+  AuthGrantScope,
+  expandLegacyClientScopeRequest,
+} from "@d4research/contracts/auth";
+import {
+  type AuthSessionId,
   type DpopFailureReason as DpopFailureReasonType,
+  DpopFailureReason,
+} from "@d4research/contracts/baseSchemas";
+import {
   EnvironmentAuthCredentialFailureReason,
   type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
-  mcpClientScopes,
-  expandLegacyClientScopeRequest,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
 import { isLocalLoopbackHost } from "@d4research/shared/hostClassification";
 import { encodeOAuthScope } from "@d4research/shared/oauthScope";
 import * as Context from "effect/Context";
@@ -44,7 +47,6 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
-
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerConfig from "../config.ts";
 import * as EnvironmentAuthPolicy from "./EnvironmentAuthPolicy.ts";
@@ -62,6 +64,7 @@ import {
   PEER_LINK_PAIRING_SUBJECT_PREFIX,
 } from "../persistence/AuthPairingLinks.ts";
 import { requestUrl } from "../requestUrl.ts";
+import { DELEGATED_PERMISSIONS_HEADER } from "@d4research/contracts/environmentSharing";
 
 const DEFAULT_SESSION_SUBJECT = "cli-issued-session";
 export const INTERNAL_ADMINISTRATIVE_BOOTSTRAP_SUBJECT = "administrative-bootstrap";

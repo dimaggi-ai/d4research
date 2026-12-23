@@ -1,12 +1,10 @@
 import { assert, it } from "@effect/vitest";
-import {
-  D4AgentError,
-  ProjectId,
-  ThreadId,
-  RunId,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2ThreadProjection,
-} from "@d4research/contracts";
+import { D4AgentError } from "@d4research/contracts/d4Agent";
+import { ProjectId, ThreadId, RunId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadShell,
+  OrchestrationV2ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

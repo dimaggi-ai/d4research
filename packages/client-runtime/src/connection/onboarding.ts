@@ -1,10 +1,8 @@
 import { msg } from "gt-i18n";
 import { detailFromError, translatableDetail } from "../errors/translatable.ts";
-import type {
-  DesktopSshEnvironmentTarget,
-  EnvironmentId,
-  ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
+import type { DesktopSshEnvironmentTarget } from "@d4research/contracts/ipc";
 import { resolveRemotePairingTarget } from "@d4research/shared/remote";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -14,7 +12,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as HttpClient from "effect/http/HttpClient";
-
 import { bootstrapRemoteBearerSession } from "../authorization/remote.ts";
 import { deriveWsBaseUrl, normalizeHttpBaseUrl } from "../environment/endpoint.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";

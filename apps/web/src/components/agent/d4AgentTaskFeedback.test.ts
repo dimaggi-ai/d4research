@@ -1,9 +1,6 @@
-import {
-  D4AgentError,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { D4AgentError } from "@d4research/contracts/d4Agent";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import { d4AgentTaskFailureMessage } from "./d4AgentTaskFeedback";
 

@@ -1,5 +1,6 @@
-import type { EnvironmentId, ServerConfig } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import type { NetworkStatus } from "../connection/model.ts";

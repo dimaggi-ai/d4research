@@ -1,11 +1,11 @@
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
 import {
   defaultInstanceIdForDriver,
-  PROVIDER_DISPLAY_NAMES,
-  type ModelSelection,
   type ProviderDriverKind,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { graphemeCutIndex } from "@d4research/shared/String";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 
 function humanizeSlug(slug: string): string {
   return slug

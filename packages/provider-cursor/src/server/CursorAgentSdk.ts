@@ -10,12 +10,9 @@ import type {
   SteerAckOutcome,
 } from "@cursor/sdk";
 import * as NodeAsyncHooks from "node:async_hooks";
-import {
-  NonNegativeInt,
-  type OrchestrationV2ProviderSession,
-  ProviderDriverKind,
-  type ThreadId,
-} from "@d4research/contracts";
+import { NonNegativeInt, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProviderSession } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

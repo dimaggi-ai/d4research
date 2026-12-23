@@ -3,17 +3,17 @@ import { MspError } from "@muse-code/sdk";
 import {
   EnvironmentId,
   MessageId,
-  MUSE_DEFAULT_MODEL,
   NodeId,
-  type OrchestrationV2ProviderThread,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { MUSE_DEFAULT_MODEL } from "@d4research/contracts/model";
+import type { OrchestrationV2ProviderThread } from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
@@ -29,9 +29,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-
 import { makeMuseAdapter } from "./adapter.ts";
 import {
   ENABLED_MUSE_SETTINGS,
@@ -43,8 +41,8 @@ import {
   type FakeMuse,
 } from "./fakeMuseHost.ts";
 import type { MuseItem, MuseSubscriptionUsage } from "./protocol.ts";
-import { museWorkspaceRoot } from "./sdk.ts";
-import type { MuseSdkHostOptions } from "./sdk.ts";
+import { museWorkspaceRoot, type MuseSdkHostOptions } from "./sdk.ts";
+import * as Schema from "effect/Schema";
 import { MuseSettings } from "../settings.ts";
 
 const decodeMuseSettings = Schema.decodeEffect(MuseSettings);

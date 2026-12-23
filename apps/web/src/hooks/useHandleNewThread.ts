@@ -3,13 +3,11 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@d4research/client-runtime/environment";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ScopedProjectRef,
-  type T3ProjectFile,
-  type ThreadGroup,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import type { ThreadGroup } from "@d4research/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import type { T3ProjectFile } from "@d4research/contracts/t3ProjectFile";
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import {
   composerDraftHasUserContent,
@@ -61,10 +59,10 @@ import * as Schema from "effect/Schema";
 import { useAtomValue } from "@effect/atom-react";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
 import { useThreadRouteTarget } from "./useThreadRouteTarget";
-import { toastManager } from "../components/ui/toast";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";
 import { resolveProjectDefaultProviderModelSelection } from "../providerInstances";
 import { resolveNewThreadModelSelection } from "@d4research/shared/usageLimits";
+import { toastManager } from "../components/ui/toast";
 
 export const LAST_USED_PROJECT_STORAGE_KEY = "t3code:last-used-project:v1";
 export const lastUsedProjectKeySchema = Schema.NullOr(Schema.String);

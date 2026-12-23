@@ -1,8 +1,6 @@
-import {
-  type AgySettings,
-  type ModelCapabilities,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import type { AgySettings } from "@d4research/contracts/settings";
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import { createModelCapabilities } from "@d4research/shared/model";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
@@ -10,8 +8,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { ChildProcess } from "effect/process";
-
+import * as ChildProcess from "effect/process/ChildProcess";
 import {
   buildServerProvider,
   isCommandMissingCause,

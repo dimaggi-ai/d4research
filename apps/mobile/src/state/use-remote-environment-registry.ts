@@ -1,11 +1,10 @@
 import * as Dialog from "../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import { useMessages, msg, type M } from "gt-react-native";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { useCallback } from "react";
-
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useConnectionController } from "../features/connection/useConnectionController";
 import { useRetryEnvironment } from "../features/connection/useRetryEnvironment";
 import { environmentPresentations } from "./presentation";
@@ -20,6 +19,7 @@ import {
   createSavedEnvironmentLabelsAtom,
 } from "./remote-environment-projections";
 import { serverEnvironment } from "./server";
+import { useCallback } from "react";
 
 const connectionPairingUrlAtom = Atom.make("").pipe(
   Atom.keepAlive,

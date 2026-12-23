@@ -1,15 +1,11 @@
 // oxlint-disable effecttsgo/global-console-in-effect, effecttsgo/global-console, effecttsgo/global-date-in-effect, effecttsgo/global-json-in-effect, effecttsgo/process-env-in-effect -- a maintainer QA script that prints progress and reads its options from the shell
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AgySettings,
-  JunieSettings,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderRuntimeEvent,
-  type ProviderSendTurnInput,
-  ThreadId,
-} from "@d4research/contracts";
+import { AgySettings, JunieSettings } from "@d4research/contracts/settings";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import type { ProviderSendTurnInput } from "@d4research/contracts/provider";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -17,7 +13,6 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
 import { ServerConfig } from "../apps/server/src/config.ts";
 import * as McpProviderSessions from "../packages/provider-core/src/server/McpProviderSessions.ts";
 import { makeAgyAdapter } from "../apps/server/src/provider/Layers/AgyAdapter.ts";

@@ -1,11 +1,13 @@
-import * as C from "@d4research/contracts";
-import { Tool, Toolkit } from "effect/ai";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import * as C from "@d4research/contracts/stormGate";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Schema from "effect/Schema";
 import * as Service from "../../../storm-gate/StormGateService.ts";
 import * as Invocation from "../../McpInvocationContext.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 const common = {
-  failure: Schema.Union([C.StormGateError, C.OrchestratorMcpFailure]),
+  failure: Schema.Union([C.StormGateError, OrchestratorMcpFailure]),
   dependencies: [
     Service.StormGateAgent,
     Invocation.McpInvocationContext,

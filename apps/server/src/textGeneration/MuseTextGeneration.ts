@@ -2,9 +2,14 @@ import { TranscriptionPostProcessingOutput } from "@d4research/provider-core/ser
 import * as SecureRandom from "effect/crypto/SecureRandom";
 // oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodePath from "node:path";
-import { Deferred, Effect, FileSystem, Schema } from "effect";
-import { ChildProcessSpawner } from "effect/process";
-import { type MuseSettings, type ModelSelection, TextGenerationError } from "@d4research/contracts";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Schema from "effect/Schema";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type { MuseSettings } from "@d4research/contracts/settings";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { TextGenerationError } from "@d4research/contracts/git";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@d4research/shared/git";
 import { extractJsonObject } from "@d4research/shared/schemaJson";
 import * as TextGeneration from "./TextGeneration.ts";

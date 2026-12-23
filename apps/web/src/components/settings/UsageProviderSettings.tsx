@@ -1,4 +1,5 @@
-import type { EnvironmentId, UnifiedSettings } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { UnifiedSettings } from "@d4research/contracts/settings";
 import { T, useGT, Var } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";

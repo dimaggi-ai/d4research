@@ -1,24 +1,24 @@
 import {
   AuthAccessWriteScope,
+  AuthMcpRegistrationError,
+  AuthMcpTokenError,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  MCP_PEER_LINK_SOFTWARE_ID,
+  mcpClientScopes,
+  parseMcpApprovalCode,
   type AuthMcpApprovalDecision,
   type AuthMcpAuthorizationRequest,
   type AuthMcpAuthorizationServerMetadata,
   type AuthMcpClientRegistration,
   type AuthMcpProtectedResourceMetadata,
-  AuthMcpRegistrationError,
-  AuthMcpTokenError,
   type AuthMcpTokenRequest,
   type AuthMcpTokenResult,
   type AuthMcpClientAccess,
   type AuthEnvironmentScope,
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  managedCapabilityDenial,
-  MCP_PEER_LINK_SOFTWARE_ID,
-  mcpClientScopes,
-  parseMcpApprovalCode,
-  type RuntimeMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { managedCapabilityDenial } from "@d4research/contracts/managedPolicy";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { encodeOAuthScope } from "@d4research/shared/oauthScope";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -30,8 +30,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import { HttpServerRequest } from "effect/http";
-
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";

@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
   PreviewStreamControl,
   PreviewStreamEvents,

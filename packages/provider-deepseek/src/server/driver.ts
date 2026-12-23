@@ -1,8 +1,6 @@
-import {
-  ProviderDriverKind,
-  TextGenerationError,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { TextGenerationError } from "@d4research/contracts/git";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Stream from "effect/Stream";

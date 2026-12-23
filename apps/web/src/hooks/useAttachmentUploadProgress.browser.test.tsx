@@ -1,6 +1,5 @@
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, fakeTimers, render } from "../../test/render";
 import type { AttachmentUploadState } from "../lib/attachmentUploadState";
 import { useAttachmentUploadProgress } from "./useAttachmentUploadProgress";

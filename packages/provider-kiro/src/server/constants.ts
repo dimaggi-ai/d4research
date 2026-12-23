@@ -1,4 +1,5 @@
-import type { OrchestrationV2ProviderCapabilities, RuntimeMode } from "@d4research/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@d4research/contracts/orchestrationV2";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { AcpProviderCapabilities } from "@d4research/provider-acp/server/capabilities";
 
 /**

@@ -3,7 +3,7 @@ import { sha256Hex } from "@d4research/shared/hash";
 import * as NodeChildProcess from "node:child_process";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect FileSystem does not expose filesystem capacity (statfs).
 import * as NodeFSP from "node:fs/promises";
-import type { D4AgentSystemCheck } from "@d4research/contracts";
+import type { D4AgentSystemCheck } from "@d4research/contracts/d4Agent";
 import * as Clock from "effect/Clock";
 import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";

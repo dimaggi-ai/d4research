@@ -1,40 +1,45 @@
-import type { ProjectWorkspace } from "@d4research/contracts";
 import { msg } from "gt-i18n";
 import { translatableMessage } from "../errors/translatable.ts";
 import { remapComposerContextAttachments } from "@d4research/shared/composerContextReferences";
+import type { ThreadToolOverrides } from "@d4research/contracts/agentTools";
 import {
-  type ThreadLinkedPullRequest,
   CommandId,
   CheckpointId,
   CheckpointScopeId,
+  MessageId,
+  type NodeId,
+  type PlanId,
+  type ProjectId,
+  type RunId,
+  type RuntimeRequestId,
+  type ThreadId,
+  type GuestMessageId,
+} from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment, UploadChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ThreadEnvMode } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2CheckpointUnavailableError,
-  WS_METHODS,
-  type ChatAttachment,
-  MessageId,
-  type ModelSelection,
-  type NodeId,
   type OrchestrationV2Command,
   type OrchestrationV2CreationSource,
   type OrchestrationV2GetThreadProjectionInput,
-  type PlanId,
-  type ProjectId,
-  type ProjectIconOverride,
-  type ProjectScript,
-  type ProjectTrackedFolder,
-  type ProviderApprovalDecision,
-  type ProviderInteractionMode,
-  type ProviderUserInputAnswers,
-  type RunId,
-  type RuntimeMode,
-  type RuntimeRequestId,
   type ThreadGroup,
-  type ThreadId,
-  type ThreadToolOverrides,
-  type ThreadEnvMode,
-  type UploadChatAttachment,
-  type GuestMessageId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type {
+  ProjectIconOverride,
+  ProjectScript,
+  ProjectTrackedFolder,
+  ProjectWorkspace,
+} from "@d4research/contracts/project";
+import type {
+  ProviderApprovalDecision,
+  ProviderInteractionMode,
+  ProviderUserInputAnswers,
+  RuntimeMode,
+} from "@d4research/contracts/providerPolicy";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import type { ThreadLinkedPullRequest } from "@d4research/contracts/threadPullRequest";
 import { derivePendingBackgroundWork } from "@d4research/shared/orchestrationV2PendingBackgroundWork";
 import { visibleThreadPullRequests } from "@d4research/shared/threadPullRequests";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -44,7 +49,6 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import {
   currentSession,
@@ -165,7 +169,7 @@ export type MarkThreadUnreadInput = ThreadCommandInput;
 
 export interface UpdateThreadMetadataInput extends ThreadCommandInput {
   readonly limitRecovery?:
-    | import("@d4research/contracts").OrchestrationV2LimitRecoveryUpdate
+    | import("@d4research/contracts/orchestrationV2").OrchestrationV2LimitRecoveryUpdate
     | null;
   readonly title?: string;
   readonly modelSelection?: ModelSelection;
@@ -239,8 +243,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
     readonly role: "user";
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment | UploadChatAttachment>;
-    readonly context?: import("@d4research/contracts").OrchestrationMessageContext;
-    readonly idleCompaction?: import("@d4research/contracts").OrchestrationV2IdleCompaction;
+    readonly context?: import("@d4research/contracts/composerContext").OrchestrationMessageContext;
+    readonly idleCompaction?: import("@d4research/contracts/orchestrationV2").OrchestrationV2IdleCompaction;
   };
   readonly modelSelection?: ModelSelection;
   readonly titleSeed?: string;
@@ -278,7 +282,7 @@ export interface RespondToThreadUserInputInput extends ThreadCommandInput {
   readonly requestId: RuntimeRequestId;
   readonly answers: ProviderUserInputAnswers;
   readonly modelSelection?: ModelSelection;
-  readonly attachmentsByQuestionId?: import("@d4research/contracts").UserInputAttachments;
+  readonly attachmentsByQuestionId?: import("@d4research/contracts/providerPolicy").UserInputAttachments;
 }
 
 export interface DismissThreadUserInputInput extends ThreadCommandInput {
@@ -346,7 +350,7 @@ export interface EditQueuedRunInput extends ThreadCommandInput {
   readonly edit?: {
     readonly messageId: MessageId;
     readonly attachments: ReadonlyArray<ChatAttachment | UploadChatAttachment>;
-    readonly context?: import("@d4research/contracts").OrchestrationMessageContext;
+    readonly context?: import("@d4research/contracts/composerContext").OrchestrationMessageContext;
   };
 }
 

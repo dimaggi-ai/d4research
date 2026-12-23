@@ -4,10 +4,9 @@ import {
   activeD4AgentMcpServers,
   DEFAULT_D4_AGENT_SETTINGS,
   type D4AgentMcpServer,
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   codexThreadRuntimeParams,
   buildCodexTurnStartParams,

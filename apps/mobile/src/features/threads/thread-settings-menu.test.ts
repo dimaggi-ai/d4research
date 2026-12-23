@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import { ProviderInstanceId, type ProviderOptionDescriptor } from "@d4research/contracts";
-
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
 import { buildThreadSettingsMenu, type ThreadSettingsMenuEvent } from "./thread-settings-menu";
 

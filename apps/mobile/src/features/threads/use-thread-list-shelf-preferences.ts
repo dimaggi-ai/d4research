@@ -1,9 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toggleThreadGroupCollapse } from "@d4research/client-runtime/state/thread-groups";
 import type { ThreadListGroupHeading } from "@d4research/client-runtime/state/thread-list";
-import { AsyncResult } from "effect/reactivity";
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
-
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useMemo, useCallback, useLayoutEffect, useRef } from "react";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 

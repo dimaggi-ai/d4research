@@ -1,10 +1,10 @@
 import { managedCapabilityDenial } from "@d4research/client-runtime/contract-labels";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import {
-  AuthTerminalOperateScope,
-  type WorktreeLayoutCommand,
-  type WorktreeLayoutCommandKind,
-} from "@d4research/contracts";
+import { AuthTerminalOperateScope } from "@d4research/contracts/auth";
+import type {
+  WorktreeLayoutCommand,
+  WorktreeLayoutCommandKind,
+} from "@d4research/contracts/workspaceFolders";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

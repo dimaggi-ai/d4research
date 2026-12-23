@@ -1,4 +1,4 @@
-import type { OrchestrationV2CommandOutputFrame } from "@d4research/contracts";
+import type { OrchestrationV2CommandOutputFrame } from "@d4research/contracts/orchestrationV2";
 import {
   appendTerminalOutput,
   EMPTY_TERMINAL_OUTPUT,

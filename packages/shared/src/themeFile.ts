@@ -1,4 +1,4 @@
-import { THEME_CSS_MAX_LENGTH } from "@d4research/contracts";
+import { THEME_CSS_MAX_LENGTH } from "@d4research/contracts/server";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 

@@ -1,4 +1,5 @@
-import type { PullRequestSummary, ThreadPullRequestLink } from "@d4research/contracts";
+import type { PullRequestSummary } from "@d4research/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import { graphemeCutIndex } from "@d4research/shared/String";
 import {
   makeThreadPullRequests,

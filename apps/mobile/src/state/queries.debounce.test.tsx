@@ -1,14 +1,12 @@
-import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type OrchestrationSearchThreadsResult,
-} from "@d4research/contracts";
+import { AuthFilesystemReadScope } from "@d4research/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationSearchThreadsResult } from "@d4research/contracts/threadSearch";
 import { RegistryContext } from "@effect/atom-react";
 import { nextShownOrder, type ShownOrder } from "@d4research/client-runtime/state/thread-search";
 import type { VcsRefTarget } from "@d4research/client-runtime/state/vcs";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { act, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

@@ -9,7 +9,7 @@ import {
   noIssuePicks,
 } from "@d4research/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@d4research/client-runtime/pull-request-selection";
-import type { IssueLabelCandidate } from "@d4research/contracts";
+import type { IssueLabelCandidate } from "@d4research/contracts/issue";
 import { withTextDirectionMark } from "@d4research/shared/textDirection";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useEffectEvent, useEffect, useState } from "react";

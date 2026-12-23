@@ -1,5 +1,6 @@
 import type { ConnectionCatalogEntry } from "@d4research/client-runtime/connection";
-import type { BundledServerRuntime, ServerConfig } from "@d4research/contracts";
+import type { BundledServerRuntime } from "@d4research/contracts/ipc";
+import type { ServerConfig } from "@d4research/contracts/server";
 import * as Option from "effect/Option";
 
 export function sshServerUpdateTarget(entry: ConnectionCatalogEntry) {

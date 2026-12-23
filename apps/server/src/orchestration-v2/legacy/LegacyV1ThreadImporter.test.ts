@@ -1,11 +1,9 @@
 import { assert, it } from "@effect/vitest";
+import { EventId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   ComposerContextId,
-  EventId,
   type OrchestrationMessageContext,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -14,7 +12,6 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import * as TestClock from "effect/testing/TestClock";
-
 import { listLinkedPullRequestThreads } from "../../pullRequest/linkedThreads.ts";
 import * as EventSink from "../EventSink.ts";
 import * as EventStore from "../EventStore.ts";
@@ -22,8 +19,8 @@ import * as LegacyV1ThreadImporter from "./LegacyV1ThreadImporter.ts";
 import * as ProjectionMaintenance from "../ProjectionMaintenance.ts";
 import * as ProjectionReplay from "../../../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "../ProjectionStore.ts";
-
 import { layerReaderDatabase } from "../../persistence/testkit/SqliteRouting.ts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 
 const layerDatabase = layerReaderDatabase;
 const layerEventStoreProvided = EventStore.layer.pipe(Layer.provideMerge(layerDatabase));

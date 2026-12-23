@@ -1,32 +1,33 @@
-import { useAtomValue } from "@effect/atom-react";
-import type { ProjectEntriesChangedEvent, ProjectFileChangedEvent } from "@d4research/contracts";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
+import { useAtomValue } from "@effect/atom-react";
 import { useMessages, msg } from "gt-react";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
-  type ProjectFileLocation,
   type ProjectListEntriesResult,
-  type ProjectLocateFileResult,
-  ProjectReadFileError,
   type ProjectReadFileResult,
-  T3_PROJECT_FILE_NAME,
-} from "@d4research/contracts";
+  ProjectReadFileError,
+  type ProjectEntriesChangedEvent,
+  type ProjectFileChangedEvent,
+  type ProjectFileLocation,
+  type ProjectLocateFileResult,
+} from "@d4research/contracts/project";
+import { T3_PROJECT_FILE_NAME } from "@d4research/contracts/t3ProjectFile";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { useCallback, useEffect, useRef } from "react";
-import { filePreviewKind } from "@d4research/shared/filePreview";
-
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
 import type { OptimisticProjectFile } from "@d4research/client-runtime/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
-import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import { revisionedQuery } from "@d4research/client-runtime/state/revisionedQuery";
 import { fileContentRevision } from "@d4research/shared/fileContentRevision";
+import { useCallback, useEffect, useRef } from "react";
+import { filePreviewKind } from "@d4research/shared/filePreview";
+import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 
 const EMPTY_PROJECT_FILE_PATH = "";
 const FILE_REVISION_CHECK_INTERVAL_MS = 10_000;

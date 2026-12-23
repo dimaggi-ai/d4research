@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { persistClientSettingsUpdate, useClientSettings } from "./useSettings";
 import type { ProviderAppearance } from "../providerAppearance";
 import { toastManager } from "../components/ui/toast";

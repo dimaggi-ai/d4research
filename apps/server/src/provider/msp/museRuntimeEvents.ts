@@ -1,15 +1,19 @@
 import {
   ProviderItemId,
   EventId,
-  ProviderDriverKind,
   RuntimeItemId,
   TurnId,
-  type ItemLifecyclePayload,
-  type ProviderInstanceId,
-  type ProviderRuntimeEvent,
   type ThreadId,
-  type TurnTokenUsage,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type {
+  ItemLifecyclePayload,
+  ProviderRuntimeEvent,
+  TurnTokenUsage,
+} from "@d4research/contracts/providerRuntime";
 import type { Item, MspNotification, TokenUsage, TurnError } from "./MspProtocol.ts";
 
 export interface MuseEventContext {

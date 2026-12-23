@@ -6,14 +6,13 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  type OrchestrationV2ThreadProjection,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-  WorktreeMcpHandoffInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { WorktreeMcpHandoffInput } from "@d4research/contracts/worktreeMcp";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";

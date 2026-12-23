@@ -1,13 +1,10 @@
+import type { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import {
   pendingWorktreeSetupStage,
   WORKTREE_SETUP_STAGE_ORDER,
-  type EnvironmentId,
-  type RunId,
-  type ScopedThreadRef,
-  type ThreadId,
   type WorktreeSetupSnapshot,
-} from "@d4research/contracts";
-import type { ThreadStructure } from "@d4research/client-runtime/state/models";
+} from "@d4research/contracts/worktreeSetup";
 import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useThreadStructureValue } from "../../state/entities";
@@ -25,6 +22,7 @@ import {
   type HeldWorktreeSetup,
 } from "../ChatView.logic";
 import { worktreeSetupAgentStarted } from "@d4research/client-runtime/worktree-setup";
+import type { ThreadStructure } from "@d4research/client-runtime/state/models";
 
 /** Runs with a workspace preparation retry in flight, across ChatView instances. */
 const retryingWorkspacePreparationRunIds = new Set<RunId>();

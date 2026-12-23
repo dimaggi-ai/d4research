@@ -1,8 +1,3 @@
-import {
-  buildProviderHandoffPromptText,
-  appendProviderHandoffContext,
-} from "@d4research/shared/providerHandoffPrompt";
-import { appendEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
 import { AudioPreview } from "../files/AudioPreview";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { RegistryContext } from "@effect/atom-react";
@@ -10,22 +5,23 @@ import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
-  ComposerContextId,
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   TurnItemId,
   ScheduledTaskId,
   ThreadId,
-  type OrchestrationV2Subagent,
+} from "@d4research/contracts/baseSchemas";
+import {
+  ComposerContextId,
   type ResponseContextRecord,
-  DEFAULT_CLIENT_SETTINGS,
-} from "@d4research/contracts";
-import { type LegendListRef } from "@legendapp/list/react";
+} from "@d4research/contracts/composerContext";
+import type { OrchestrationV2Subagent } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
+import type { LegendListRef } from "@legendapp/list/react";
 import {
   createRef,
   Profiler,
@@ -36,9 +32,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import * as DateTime from "effect/DateTime";
-import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
-
 import "~/index.css";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
@@ -67,6 +64,11 @@ import { collectThreadFindRanges } from "./threadFindHighlights";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { rememberTimelinePosition } from "./timelineScrollAnchoring";
 import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
+import {
+  buildProviderHandoffPromptText,
+  appendProviderHandoffContext,
+} from "@d4research/shared/providerHandoffPrompt";
+import { appendEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
 
 const environmentQuery = vi.hoisted(() => ({
   error: "Pull request not found" as string | null,

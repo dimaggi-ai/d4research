@@ -1,8 +1,4 @@
-import type { ProviderInstanceId } from "@d4research/contracts";
 import { type CSSProperties, memo } from "react";
-
-import { useClientSettings } from "../../hooks/useSettings";
-
 import {
   normalizeProviderAccentColor,
   providerAccentForegroundColor,
@@ -10,20 +6,21 @@ import {
   providerInstanceInitials,
   providerInstanceTabMetrics,
 } from "@d4research/client-runtime/state/provider-instance-display";
-
-import { ProviderDriverKind } from "@d4research/contracts";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
 import {
   AnthropicIcon,
   AntigravityIcon,
   ClaudeAI,
   Icon,
-  JunieIcon,
-  MuseIcon,
   OllamaIcon,
   OpenAI,
   OpenRouterIcon,
+  JunieIcon,
+  MuseIcon,
 } from "../Icons";
-
 import { cn } from "~/lib/utils";
 import { providerClients } from "../settings/providerDriverMeta";
 import { ProviderPackageIcon } from "./ProviderPackageIcon";
@@ -32,6 +29,7 @@ import {
   officialAcpRegistryIconUrlForAgentId,
   resolveOfficialAcpRegistryIconUrl,
 } from "../settings/AcpRegistryIcon";
+import { useClientSettings } from "../../hooks/useSettings";
 
 export const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {
   [ProviderDriverKind.make("codex")]: OpenAI,

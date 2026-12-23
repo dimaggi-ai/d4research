@@ -1,6 +1,7 @@
 import { expect } from "vite-plus/test";
 import { it } from "@effect/vitest";
-import { Effect, Option } from "effect";
+import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as NodeWorkerThreads from "node:worker_threads";
 import { javascriptTestDocument } from "./javascriptTest";
 function workerSource(code: string) {

@@ -1,7 +1,7 @@
 import { loadOrCreateAgentAwarenessDeviceId } from "../../persistence/imperative";
 import { deliverMonitorNotification } from "./monitorNotificationDelivery";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Notifications from "expo-notifications";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";

@@ -3,10 +3,8 @@ import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@d4research/client-runtime/state/entities";
 import { threadWokeAt } from "@d4research/client-runtime/state/thread-settled";
 import { createThreadVisitTracker } from "@d4research/client-runtime/state/thread-visits";
-import { type ScopedThreadRef } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
-import { useEffect } from "react";
-
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 import { environmentCatalog } from "../../connection/catalog";
 import { useThreadHtmlPreviewTheme } from "../../hooks/useHtmlRenderTheme";
 import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
@@ -14,6 +12,7 @@ import { useOwnerWindow } from "../../lib/ownerWindow";
 import { useUiStateStore } from "../../uiStateStore";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { threadOpens } from "~/state/threadOpens";
+import { useEffect } from "react";
 
 // A thread pop-out is viewed through its own window, so each window has its own tracker.
 const threadVisitTrackers = new WeakMap<Window, ReturnType<typeof createThreadVisitTracker>>();

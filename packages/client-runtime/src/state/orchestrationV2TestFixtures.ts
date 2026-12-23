@@ -1,15 +1,12 @@
-import {
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+import { MessageId, ProjectId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 export const v2Now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");

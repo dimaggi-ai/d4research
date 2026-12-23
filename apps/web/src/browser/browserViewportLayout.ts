@@ -4,7 +4,7 @@ import {
   PREVIEW_VIEWPORT_MIN_DIMENSION,
   type PreviewViewportSetting,
   type PreviewViewportSize,
-} from "@d4research/contracts";
+} from "@d4research/contracts/preview";
 
 export interface BrowserViewportLayout {
   readonly canvasWidth: number;

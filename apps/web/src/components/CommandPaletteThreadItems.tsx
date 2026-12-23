@@ -13,10 +13,10 @@ import {
   pickedQuery,
   rankMessageMatches,
 } from "@d4research/shared/paletteSearch";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { MessageSquareIcon } from "lucide-react";
 import { createContext, use, useState } from "react";
 import { useGT, useMessages } from "gt-react";

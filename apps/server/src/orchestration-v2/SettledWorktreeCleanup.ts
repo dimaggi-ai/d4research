@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadShell } from "@d4research/contracts";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { threadHasQueuedTurnStart } from "./ThreadSettlementService.ts";
 

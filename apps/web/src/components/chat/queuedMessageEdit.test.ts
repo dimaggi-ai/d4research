@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  MessageId,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-} from "@d4research/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import {
   environmentContextRecord,

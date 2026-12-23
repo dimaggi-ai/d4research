@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@d4research/contracts";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { normalizeSearchQuery, scoreQueryMatch } from "@d4research/shared/searchRanking";
 
 export interface FileTreeNode {

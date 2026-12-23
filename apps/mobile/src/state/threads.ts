@@ -1,21 +1,19 @@
-import * as Option from "effect/Option";
 import { createChildThreadApprovalsAtom } from "@d4research/client-runtime/state/thread-requests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import {
   createEnvironmentThreadDetailAtoms,
   createEnvironmentThreadShellAtoms,
   createEnvironmentThreadStateAtoms,
-  EMPTY_ENVIRONMENT_THREAD_STATE,
-  type EnvironmentThreadState,
   startIdleThreadPageSaver,
   createOlderSettledThreadAtoms,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
+  EMPTY_ENVIRONMENT_THREAD_STATE,
+  type EnvironmentThreadState,
 } from "@d4research/client-runtime/state/threads";
 import { createSteadyShellAtoms } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
-
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -29,6 +27,8 @@ import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
 import { threadOutboxManager } from "./thread-outbox";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,

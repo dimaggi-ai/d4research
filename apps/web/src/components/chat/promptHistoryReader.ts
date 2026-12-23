@@ -1,7 +1,6 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { isCompleteTurnItemRow } from "@d4research/client-runtime/state/threads";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { deriveTimelineEntriesFromVisibleTurnItems, type TimelineEntry } from "../../session-logic";
 import type { useQuietThreadVisibleTurnItems } from "../../state/entities";

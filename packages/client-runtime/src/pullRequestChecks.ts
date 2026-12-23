@@ -1,4 +1,8 @@
-import type { PullRequestCheck, PullRequestChecks, PullRequestDetail } from "@d4research/contracts";
+import type {
+  PullRequestCheck,
+  PullRequestChecks,
+  PullRequestDetail,
+} from "@d4research/contracts/pullRequest";
 
 export function resolvePullRequestDetailChecks(
   detail: PullRequestDetail | null,

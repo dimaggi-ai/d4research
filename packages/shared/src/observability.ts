@@ -11,8 +11,8 @@ import * as References from "effect/References";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
 import * as Tracer from "effect/Tracer";
-import { OtlpResource, OtlpTracer } from "effect/observability";
-
+import * as OtlpResource from "effect/observability/OtlpResource";
+import * as OtlpTracer from "effect/observability/OtlpTracer";
 import { makeAsyncRotatingFileSink } from "./logging.ts";
 import { keepRoutineSample, ROUTINE_ATTRIBUTE, SLOW_ROUTINE_SPAN_NANOS } from "./routineSpan.ts";
 

@@ -1,8 +1,6 @@
 import * as NodeSqlite from "node:sqlite";
-
 import { assert, it, vi } from "@effect/vitest";
 import {
-  D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   EnvironmentId,
   EventId,
   GuestShareId,
@@ -13,16 +11,9 @@ import {
   CheckpointScopeId,
   ContextHandoffId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationV2DelegatedFrom,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadShellSnapshot,
   NodeId,
   PlanId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
@@ -31,9 +22,17 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  type OrchestrationV2DelegatedFrom,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2ThreadHistoryPage,
+  type OrchestrationV2ThreadShellSnapshot,
   isLiveSubagentShell,
   isListedThreadLineage,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
@@ -54,7 +53,6 @@ import {
 } from "@d4research/provider-core/server/handoffBudget";
 import { projectThreadAwarenessV2 } from "@d4research/shared/agentAwareness";
 import { MCP_APP_OUTPUT_KEY } from "@d4research/shared/mcpApp";
-
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
@@ -72,7 +70,6 @@ import {
 } from "./threadHistoryPaging.ts";
 import { buildBoundedThreadStreamSnapshot } from "./ThreadStream.ts";
 import { PULL_REQUEST_WATCH_CANDIDATE_CONDITION } from "./pullRequestWatch.ts";
-
 import { layerReaderDatabase, traceSqlRouting } from "../persistence/testkit/SqliteRouting.ts";
 import {
   makeMessage,
@@ -89,6 +86,7 @@ import {
   threadCreatedEvent,
   turnItemUpdatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
+import { D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX } from "@d4research/contracts/d4Agent";
 
 declare module "node:sqlite" {
   interface StatementSync {
@@ -11549,11 +11547,26 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           ),
         );
 
-        const run1Items = yield* store.getProviderSwitchHistory(threadId, [run1]);
+        const traced = traceSqlStatements();
+        const run1Items = yield* store
+          .getProviderSwitchHistory(threadId, [run1])
+          .pipe(Effect.withTracer(traced.tracer));
         assert.lengthOf(run1Items, 2);
         assert.equal(run1Items[0]?.id, msgId);
         assert.isFalse("skipped" in run1Items[0]!);
         assert.deepEqual(run1Items[1], { id: reasoningId, skipped: true });
+        // Rows are picked on the index alone: measuring them here would read a long thread's pages.
+        const query = traced.statements.find((statement) => statement.includes("AS eligible"));
+        assert.isDefined(query);
+        const plan = (yield* (yield* SqlClient.SqlClient).unsafe<{ readonly detail: string }>(
+          `EXPLAIN QUERY PLAN ${query}`,
+        ))
+          .map((row) => row.detail)
+          .join("\n");
+        assert.include(
+          plan,
+          "COVERING INDEX orchestration_v2_projection_turn_items_fold_run_idx (run_id=?)",
+        );
         assert.deepEqual(yield* store.getProviderSwitchHistory(threadId, []), []);
         // Exceeds SQLite's default 32,766 bound-parameter limit.
         const manyRunIds = [
@@ -11568,6 +11581,34 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         assert.deepEqual(
           (yield* store.getTurnStartHistory(threadId, manyRunIds)).map((item) => item.id),
           [msgId],
+        );
+
+        // One command more than a handoff can hold: the oldest keeps its place, unread.
+        const run3 = RunId.make("run:provider-switch-history:3");
+        const commandIds = Array.from({ length: 257 }, (_, index) =>
+          TurnItemId.make(`item:provider-switch-history:command:${index}`),
+        );
+        yield* Effect.forEach(commandIds, (id, index) =>
+          store.apply(
+            turnItemUpdatedEvent(
+              `event:provider-switch-history:command:${index}`,
+              makeTurnItem(threadId, id, at, {
+                type: "command_execution",
+                runId: run3,
+                ordinal: 4 + index,
+                input: "true",
+              }),
+            ),
+          ),
+        );
+        const commands = yield* store.getProviderSwitchHistory(threadId, [null, run3]);
+        assert.deepEqual(
+          commands.map((item) => item.id),
+          commandIds,
+        );
+        assert.deepEqual(
+          commands.filter((item) => "unread" in item).map((item) => item.id),
+          commandIds.slice(0, 1),
         );
       }),
   );

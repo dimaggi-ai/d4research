@@ -1,4 +1,4 @@
-import type { ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import { restoreHistoryPageBodies } from "@d4research/shared/orchestrationV2DedupedBodies";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

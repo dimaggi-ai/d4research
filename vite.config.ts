@@ -1,10 +1,10 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 import * as NodeURL from "node:url";
-import { REACT_COMPILER_FORK_EXCEPTIONS } from "./apps/web/reactCompilerForkExceptions.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
+import { REACT_COMPILER_FORK_EXCEPTIONS } from "./apps/web/reactCompilerForkExceptions.ts";
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -55,6 +55,11 @@ const RESTRICTED_IMPORT_PATHS = [
     name: "@d4research/client-runtime",
     message:
       "Import from an explicit @d4research/client-runtime/* subpath. The package has no root export.",
+  },
+  {
+    name: "@d4research/contracts",
+    message:
+      "Import from an explicit @d4research/contracts/* subpath. The package has no root export: a barrel loads every schema.",
   },
   {
     name: "@pierre/diffs/react",
@@ -216,7 +221,7 @@ const EFFECT_RULES = {
   "effecttsgo/prefer-effect-number": "off",
   "effecttsgo/prefer-effect-record": "off",
   "effecttsgo/prefer-effect-string": "off",
-  "effecttsgo/prefer-namespace-import": "off",
+  "effecttsgo/prefer-namespace-import": "error",
   "effecttsgo/prefer-schema-over-json": "off",
   "effecttsgo/prefer-schema-tagged-error": "error",
   "effecttsgo/prefer-schema-type-property": "error",

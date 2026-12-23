@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import type { ThreadPullRequestLink } from "@d4research/contracts";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {

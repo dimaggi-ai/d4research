@@ -1,10 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@d4research/contracts/settings";
 import { isAgentMcpServerOff } from "@d4research/shared/agentTools";
 import { describe, expect, it } from "vite-plus/test";
 

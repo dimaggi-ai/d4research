@@ -1,6 +1,6 @@
-import { ProviderInstanceId, RunId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { RunId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-
 import type { ThreadRuntimeSummary } from "@d4research/client-runtime/state/models";
 import { threadCanArchive } from "./threadArchive";
 

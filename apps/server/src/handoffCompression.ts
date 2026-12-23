@@ -2,8 +2,8 @@ import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import { type ProviderInstanceId, ThreadId } from "@d4research/contracts";
-
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   askLocalJudge,
   DEFAULT_LOCAL_JUDGE_BASE_URL,

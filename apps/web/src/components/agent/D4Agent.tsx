@@ -31,14 +31,12 @@ import {
   launchTag,
 } from "@d4research/client-runtime/d4-agent-action";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
-import {
-  ProjectId,
-  type D4AgentActionSummary,
-  type D4AgentScopeReview,
-  type D4AgentScopeReviewer,
-  type EnvironmentId,
-  type ThreadId,
-} from "@d4research/contracts";
+import { ProjectId, type EnvironmentId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  D4AgentActionSummary,
+  D4AgentScopeReview,
+  D4AgentScopeReviewer,
+} from "@d4research/contracts/d4Agent";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { HistoryIcon } from "lucide-react";

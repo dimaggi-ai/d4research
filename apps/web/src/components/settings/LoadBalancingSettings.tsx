@@ -1,4 +1,4 @@
-import { resolveEnvironmentMachineKind } from "@d4research/contracts";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 import {

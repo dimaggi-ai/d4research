@@ -1,11 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import * as NodeUtil from "node:util";
-
-import { ExternalLauncherBrowserSpawnError } from "@d4research/contracts";
+import { ExternalLauncherBrowserSpawnError } from "@d4research/contracts/editor";
 import * as Cause from "effect/Cause";
-import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -13,7 +10,6 @@ import * as Tracer from "effect/Tracer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestConsole from "effect/testing/TestConsole";
-
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerConfig from "./config.ts";
@@ -29,6 +25,8 @@ import {
   maybeOpenBrowser,
   openStartupBrowser,
 } from "./serverRuntimeStartup.ts";
+import * as NodeUtil from "node:util";
+import * as Console from "effect/Console";
 
 interface ExportedRequest {
   readonly url: string;

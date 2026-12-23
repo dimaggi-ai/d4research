@@ -4,19 +4,13 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  type EnvironmentId,
-  type ModelSelection,
-  type ThreadId,
-} from "@d4research/contracts";
-
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import * as Dialog from "../components/ui/Dialog";
 import { type M, msg } from "gt-react-native";
 import { appAtomRegistry } from "./atom-registry";
-import { serverEnvironment } from "./server";
 import { activeComposerDraftKey, getQueuedRunEdit, isQueuedRunEditSaving } from "./queued-run-edit";
 import { readEnvironmentScope } from "./session";
 import { environmentThreadShells, threadEnvironment } from "./threads";
@@ -24,6 +18,8 @@ import {
   releaseComposerDraftModelSelection,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@d4research/contracts/providerPolicy";
+import { serverEnvironment } from "./server";
 
 /** Sets an existing thread's pick on the thread, so any next turn runs on it. */
 export function selectThreadModel(

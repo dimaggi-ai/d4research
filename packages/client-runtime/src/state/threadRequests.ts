@@ -1,19 +1,19 @@
+import type { EnvironmentId, ThreadId, RuntimeRequestId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import type {
-  EnvironmentId,
-  ModelSelection,
-  ScopedThreadRef,
-  ThreadId,
   OrchestrationV2ThreadProjection,
   OrchestrationV2RuntimeRequest,
   OrchestrationV2UserInputQuestion,
+} from "@d4research/contracts/orchestrationV2";
+import type {
   ProviderApprovalFullAccessOverride,
   ProviderApprovalOption,
   ProviderApprovalPushHooks,
   ProviderApprovalDecision,
   ProviderRequestKind,
-  RuntimeRequestId,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+} from "@d4research/contracts/providerPolicy";
+import * as Atom from "effect/reactivity/Atom";
 import { parseThreadKey, threadKey } from "./entities.ts";
 import {
   getProjectionArrayReplacementIndex,

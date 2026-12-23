@@ -7,7 +7,7 @@ import type {
   UsageModelSelector,
   UsageResolution,
   UsageTokenTotals,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 
 import { EMPTY_TOTALS, type UsageRecord } from "@d4research/provider-core/server/usage";
 import { formatUsageDay } from "@d4research/shared/usageFormat";

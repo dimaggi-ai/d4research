@@ -8,15 +8,16 @@ import {
   CommandId,
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadDetailSnapshot,
-  type ThreadPullRequestLink,
-  type VcsListRefsResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadDetailSnapshot,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import { describe, expect, it, vi } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -24,10 +25,10 @@ import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-
 import * as MobileDatabase from "../persistence/mobile-database";
 import { setListScrolling } from "../lib/list-scroll-activity";
 import * as EnvironmentCacheStore from "./environment-cache-store";
+import type { VcsListRefsResult } from "@d4research/contracts/git";
 
 const make = () => EnvironmentCacheStore.make(async (text) => text);
 

@@ -1,10 +1,6 @@
-import {
-  CommandId,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  type ThreadId,
-  type ThreadWorkspaceDestination,
-} from "@d4research/contracts";
+import { CommandId, ProjectId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
+import type { ThreadWorkspaceDestination } from "@d4research/contracts/rpc";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as KeyedLock from "@d4research/shared/KeyedLock";

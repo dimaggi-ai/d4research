@@ -1,18 +1,4 @@
 import { graphemePrefix } from "@d4research/shared/graphemes";
-import { StormGateToolkit } from "./toolkits/stormGate/tools.ts";
-import * as StormGateHandlers from "./toolkits/stormGate/handlers.ts";
-import { isAllowedTaskMcpRequest, makeTaskScopeValidator } from "../d4Agent/D4AgentTaskScope.ts";
-import { ServerSettingsService } from "../serverSettings.ts";
-import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
-import { isAllowedAgentMcpRequest } from "../d4Agent/policy.ts";
-import { D4AgentToolkit } from "./toolkits/d4Agent/tools.ts";
-import * as D4AgentHandlers from "./toolkits/d4Agent/handlers.ts";
-import {
-  MemoryToolkit as ProjectMemoryToolkit,
-  MemoryHandlersLive as ProjectMemoryHandlersLive,
-} from "./toolkits/memory.ts";
-import { WorkspaceToolkit, WorkspaceHandlersLive } from "./toolkits/workspace.ts";
-import { PeersToolkit, PeersHandlersLive } from "./toolkits/peers.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -34,20 +20,23 @@ import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
-import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
-import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import {
-  AuthSessionId,
-  DeviceToolError,
-  managedCapabilityDenial,
-  OrchestratorMcpFailure,
-  PreviewAutomationError,
-  ProviderInteractionMode,
-  RuntimeMode,
-  OrchestrationV2LinkedSender,
-  ThreadId,
-} from "@d4research/contracts";
-
+import * as AiError from "effect/ai/AiError";
+import * as McpProtocol from "effect/ai/McpProtocol";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import { AuthSessionId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { DeviceToolError } from "@d4research/contracts/device";
+import { managedCapabilityDenial } from "@d4research/contracts/managedPolicy";
+import { OrchestrationV2LinkedSender } from "@d4research/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import { PreviewAutomationError } from "@d4research/contracts/previewAutomation";
+import { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import packageJson from "../../package.json" with { type: "json" };
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
@@ -87,12 +76,6 @@ import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
-import { DecisionToolkit } from "./toolkits/decision/tools.ts";
-import * as DecisionHandlers from "./toolkits/decision/handlers.ts";
-import * as DecisionService from "../decision/DecisionService.ts";
-import { UsageToolkit } from "./toolkits/usage/tools.ts";
-import * as UsageHandlers from "./toolkits/usage/handlers.ts";
-import * as UsageSnapshots from "../usage/UsageSnapshots.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
@@ -116,14 +99,6 @@ import {
   PreviewSnapshotToolkit,
   PreviewStandardToolkit,
 } from "./toolkits/preview/tools.ts";
-import { AlmanacToolkitHandlersLive } from "./toolkits/almanac/handlers.ts";
-import { AlmanacToolkit } from "./toolkits/almanac/tools.ts";
-import { ResearchToolkitHandlersLive } from "./toolkits/research/handlers.ts";
-import { ResearchToolkit } from "./toolkits/research/tools.ts";
-import { SkillsToolkitHandlersLive } from "./toolkits/skills/handlers.ts";
-import { SkillsToolkit } from "./toolkits/skills/tools.ts";
-import { PipelinesToolkitHandlersLive } from "./toolkits/pipelines/handlers.ts";
-import { PipelinesToolkit } from "./toolkits/pipelines/tools.ts";
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
@@ -146,6 +121,34 @@ import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolki
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
 import { routineSpan } from "@d4research/shared/observability";
+import { StormGateToolkit } from "./toolkits/stormGate/tools.ts";
+import * as StormGateHandlers from "./toolkits/stormGate/handlers.ts";
+import { isAllowedTaskMcpRequest, makeTaskScopeValidator } from "../d4Agent/D4AgentTaskScope.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
+import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
+import { isAllowedAgentMcpRequest } from "../d4Agent/policy.ts";
+import { D4AgentToolkit } from "./toolkits/d4Agent/tools.ts";
+import * as D4AgentHandlers from "./toolkits/d4Agent/handlers.ts";
+import {
+  MemoryToolkit as ProjectMemoryToolkit,
+  MemoryHandlersLive as ProjectMemoryHandlersLive,
+} from "./toolkits/memory.ts";
+import { WorkspaceToolkit, WorkspaceHandlersLive } from "./toolkits/workspace.ts";
+import { PeersToolkit, PeersHandlersLive } from "./toolkits/peers.ts";
+import { DecisionToolkit } from "./toolkits/decision/tools.ts";
+import * as DecisionHandlers from "./toolkits/decision/handlers.ts";
+import * as DecisionService from "../decision/DecisionService.ts";
+import { UsageToolkit } from "./toolkits/usage/tools.ts";
+import * as UsageHandlers from "./toolkits/usage/handlers.ts";
+import * as UsageSnapshots from "../usage/UsageSnapshots.ts";
+import { AlmanacToolkitHandlersLive } from "./toolkits/almanac/handlers.ts";
+import { AlmanacToolkit } from "./toolkits/almanac/tools.ts";
+import { ResearchToolkitHandlersLive } from "./toolkits/research/handlers.ts";
+import { ResearchToolkit } from "./toolkits/research/tools.ts";
+import { SkillsToolkitHandlersLive } from "./toolkits/skills/handlers.ts";
+import { SkillsToolkit } from "./toolkits/skills/tools.ts";
+import { PipelinesToolkitHandlersLive } from "./toolkits/pipelines/handlers.ts";
+import { PipelinesToolkit } from "./toolkits/pipelines/tools.ts";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(

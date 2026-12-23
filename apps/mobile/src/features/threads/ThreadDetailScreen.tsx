@@ -1,9 +1,10 @@
-import type { ProviderInteractionMode } from "@d4research/contracts";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
-import { runIsSilent } from "@d4research/client-runtime/d4-agent-timeline";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
-import { FORK_UNAVAILABLE } from "@d4research/client-runtime/state/composer-dispatch";
+import {
+  FORK_UNAVAILABLE,
+  type ActiveTurnComposerAction,
+} from "@d4research/client-runtime/state/composer-dispatch";
 import { watchShownPage } from "./threadForkNavigation";
 import { useForkFromRun } from "./useForkFromRun";
 import { useOpenThreadInspector } from "./thread-inspector-navigation";
@@ -14,8 +15,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mobilePreferencesAtom } from "../../state/preferences";
@@ -43,7 +44,7 @@ import {
 } from "@d4research/client-runtime/state/thread-settled";
 import type { WorktreeSetupCardProps } from "./worktree-setup-card";
 import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
-import { type EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
+import type { EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 import type { ThreadStructureVisibleTurnItem } from "@d4research/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import type { HandoffEndpoints } from "@d4research/client-runtime/handoff";
@@ -63,15 +64,21 @@ import {
   deriveContentSideInsets,
   type NativeLayoutMetrics,
 } from "../../lib/reserved-regions";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import type {
   EnvironmentId,
   MessageId,
   RuntimeRequestId,
-  ScopedThreadRef,
-  ServerConfig as T3ServerConfig,
-  UsageLimitsReport,
   RunId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import {
+  isProviderNativeSubagentThread,
+  type OrchestrationV2ProviderSession,
+} from "@d4research/contracts/orchestrationV2";
+import type { UsageLimitsReport } from "@d4research/contracts/providerUsageLimits";
+import type { ServerConfig as T3ServerConfig } from "@d4research/contracts/server";
 import {
   appendCodexArtifactTemplateUsePrompt,
   type CodexArtifactTemplate,
@@ -92,23 +99,16 @@ import {
   splitPendingBackgroundWork,
   presentProviderGoal,
   providerGoalControls,
-} from "@d4research/client-runtime/state/thread-execution";
-import { resolveSubagentPillSegment } from "@d4research/client-runtime/state/thread-subagents";
-import {
   formatModelSelectionEffort,
   type ProviderSubagentStatus,
+  type RunStopPresentation,
 } from "@d4research/client-runtime/state/thread-execution";
+import { resolveSubagentPillSegment } from "@d4research/client-runtime/state/thread-subagents";
 import { formatModelSlugName, resolveSelectableModel } from "@d4research/shared/model";
-import {
-  AuthOrchestrationOperateScope,
-  isProviderNativeSubagentThread,
-} from "@d4research/contracts";
 import { getQueuedRunEdit, type QueuedRunEdit } from "../../state/queued-run-edit";
 import type { FollowUpBehavior } from "../../lib/followUpBehavior";
-import type { ActiveTurnComposerAction } from "@d4research/client-runtime/state/composer-dispatch";
 import * as Haptics from "expo-haptics";
 import {
-  use,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -117,8 +117,8 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentProps,
+  use,
 } from "react";
-import { ThreadFeedItemsMapContext, ThreadScreenSlotsContext } from "./threadScreenSlots";
 import { useGT, useLocale, useMessages, plural, part } from "gt-react-native";
 import {
   AppState,
@@ -135,7 +135,8 @@ import {
   useKeyboardState,
   useReanimatedKeyboardAnimation,
 } from "react-native-keyboard-controller";
-import Animated, {
+import Animated from "react-native-reanimated";
+import {
   Easing,
   FadeInDown,
   FadeOut,
@@ -172,7 +173,6 @@ import { assistantCitationDraftWithinLimit } from "../../lib/composerContext";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
 import type { ComposerMediaSource } from "../../lib/composerImages";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
-import type { AssistantCitation } from "@d4research/contracts";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -208,16 +208,15 @@ import { orchestrationEnvironment } from "../../state/orchestration";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScopeDenied } from "../../state/session";
 import type { PendingUserInputDraftAnswer } from "@d4research/client-runtime/state/pending-user-input";
-import type { RunStopPresentation } from "@d4research/client-runtime/state/thread-execution";
 import {
   buildThreadFeed,
-  threadFeedRunIsUnsettled,
   createThreadFeedCache,
   threadFeedEntryMatchesSource,
   type PendingApproval,
   type PendingUserInput,
   type ThreadFeedEntry,
   type ThreadFeedLatestRun,
+  threadFeedRunIsUnsettled,
 } from "@d4research/client-runtime/work-log/thread-feed";
 import { acknowledgedThreadMessagesAtom } from "../../state/acknowledged-thread-messages";
 import { pendingThreadCreationMessage } from "../../state/pending-thread-creation";
@@ -256,7 +255,6 @@ import {
   USER_INPUT_TOGGLE_DURATION_MS,
 } from "./pendingUserInputLayout";
 import { useComposerBottomInset } from "../../components/ComposerSurface";
-import { composerOverlayHeight, feedBottomInset } from "./composerInset";
 import {
   COMPOSER_COLLAPSED_CHROME,
   ThreadComposer,
@@ -275,9 +273,13 @@ import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
 import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
-import type { OrchestrationV2ProviderSession } from "@d4research/contracts";
 import { threadOpens } from "../../state/threadOpens";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
+import type { ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
+import { runIsSilent } from "@d4research/client-runtime/d4-agent-timeline";
+import * as Option from "effect/Option";
+import { ThreadFeedItemsMapContext, ThreadScreenSlotsContext } from "./threadScreenSlots";
+import { composerOverlayHeight, feedBottomInset } from "./composerInset";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {

@@ -1,15 +1,7 @@
-import * as D4AgentModule from "../d4Agent/D4Agent.ts";
-import * as StormGateService from "../storm-gate/StormGateService.ts";
-import { ResearchDelegationBudget } from "../mcp/toolkits/research/budget.ts";
-import { PeerThreadMessaging } from "../peers/PeerThreadMessaging.ts";
-import { Peers } from "../peers/Peers.ts";
-import { ThreadWorkspaces } from "../workspace/ThreadWorkspaces.ts";
-import { UsageLimitSources } from "../usage/UsageLimitSources.ts";
-import { UsageService } from "../usage/UsageService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as SecretResolverCore from "@d4research/secret-provider-core/server/SecretResolver";
 import * as FeatureFlags from "@d4research/shared/FeatureFlags";
@@ -20,9 +12,10 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
-import { McpSchema, McpServer } from "effect/ai";
-import { HttpClient, HttpClientResponse } from "effect/http";
-
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as AssetSigner from "../assets/AssetSigner.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
@@ -111,8 +104,16 @@ import * as ModelManifest from "./ModelManifest.ts";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
-import { AlmanacService } from "../almanac/AlmanacService.ts";
 import budget from "./agentContextBudget.json" with { type: "json" };
+import * as D4AgentModule from "../d4Agent/D4Agent.ts";
+import * as StormGateService from "../storm-gate/StormGateService.ts";
+import { ResearchDelegationBudget } from "../mcp/toolkits/research/budget.ts";
+import { PeerThreadMessaging } from "../peers/PeerThreadMessaging.ts";
+import { Peers } from "../peers/Peers.ts";
+import { ThreadWorkspaces } from "../workspace/ThreadWorkspaces.ts";
+import { UsageLimitSources } from "../usage/UsageLimitSources.ts";
+import { UsageService } from "../usage/UsageService.ts";
+import { AlmanacService } from "../almanac/AlmanacService.ts";
 
 const layerOfflineHttpClient = Layer.succeed(
   HttpClient.HttpClient,

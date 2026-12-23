@@ -5,23 +5,26 @@ import {
 } from "@d4research/client-runtime/state/attachments";
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   EnvironmentId,
   IsoDateTime,
   MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
   ProjectId,
+  ThreadId,
+  type ProjectId as ProjectIdType,
+} from "@d4research/contracts/baseSchemas";
+import { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import {
+  ModelSelection,
+  type ModelSelection as ModelSelectionType,
+} from "@d4research/contracts/modelSelection";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
   ProviderInteractionMode,
   RuntimeMode,
-  ThreadId,
-  type ModelSelection as ModelSelectionType,
-  type ProjectId as ProjectIdType,
   type ProviderInteractionMode as ProviderInteractionModeType,
   type RuntimeMode as RuntimeModeType,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
+import type { ServerProvider, ServerProviderModel } from "@d4research/contracts/server";
 import {
   shouldRetryThreadOutboxDelivery,
   type ThreadOutboxDeliveryAction,

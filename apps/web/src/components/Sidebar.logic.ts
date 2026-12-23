@@ -1,11 +1,10 @@
-import { resolveThreadWorkPhase } from "@d4research/client-runtime/state/thread-execution";
 import { scopeThreadRef, scopedThreadKey } from "@d4research/client-runtime/environment";
 import {
   resolveThreadConnectionStatus,
   resolveThreadWorkingStartedAt,
 } from "@d4research/client-runtime/state/models";
 import { isShownUnderParent } from "@d4research/client-runtime/state/threads";
-import { type ThreadListSection } from "@d4research/client-runtime/state/thread-list";
+import type { ThreadListSection } from "@d4research/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
@@ -21,19 +20,15 @@ import {
   isAtomCommandInterrupted,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  type ContextMenuItem,
-  type EnvironmentId,
-  type ProjectId,
-  type ResolvedKeybindingsConfig,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ContextMenuItem } from "@d4research/contracts/ipc";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
 import type {
   SidebarProjectSortOrder,
   SidebarThreadSortOrder,
 } from "@d4research/contracts/settings";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   effectiveSnoozed,
   hasUnseenRunFailure,
@@ -67,6 +62,7 @@ import {
   isRecentThreadSwitcherOpen,
   subscribeToRecentThreadSwitcherOpen,
 } from "./recentThreads/recentThreadVisitsStore";
+import { resolveThreadWorkPhase } from "@d4research/client-runtime/state/thread-execution";
 
 export function shouldNavigateAfterThreadPark(input: {
   readonly threadKey: string;

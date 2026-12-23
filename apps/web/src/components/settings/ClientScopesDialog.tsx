@@ -8,9 +8,9 @@ import {
   AuthTerminalReadScope,
   AuthStandardClientScopes,
   type AuthEnvironmentScope,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
 import { AUTH_SCOPE_OPTIONS } from "@d4research/shared/authScopeOptions";
-import { togglePairingScopeSelection } from "./ConnectionsSettings.logic";
+import { togglePairingScopeSelection } from "@d4research/client-runtime/environment-access";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import {

@@ -6,13 +6,10 @@ import {
   groupIconSvg,
   groupIconColorLabels,
 } from "@d4research/client-runtime/thread-group-editor";
-import {
-  ProjectIconColor,
-  type ProjectIconOverride,
-  type ThreadGroup,
-} from "@d4research/contracts";
+import type { ThreadGroup } from "@d4research/contracts/orchestrationV2";
+import { ProjectIconColor, type ProjectIconOverride } from "@d4research/contracts/project";
 import { PROJECT_ICON_COLORS } from "@d4research/shared/mobileTheme";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";

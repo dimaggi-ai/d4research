@@ -1,13 +1,13 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { formatConjunctionList } from "@d4research/client-runtime/list-format";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
 import {
   defaultInstanceIdForDriver,
-  PROVIDER_DISPLAY_NAMES,
-  type EnvironmentId,
   type ProviderDriverKind,
   type ProviderInstanceId,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

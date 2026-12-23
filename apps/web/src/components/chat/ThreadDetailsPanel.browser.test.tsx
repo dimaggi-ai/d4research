@@ -1,19 +1,15 @@
 import { RegistryContext } from "@effect/atom-react";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
-import {
-  AuthSourceControlWriteScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type AuthSessionState,
-  type ScopedThreadRef,
-  ThreadIssueLink,
-  type ThreadPullRequestLink,
-  type VcsRef,
-} from "@d4research/contracts";
+import { AuthSourceControlWriteScope, type AuthSessionState } from "@d4research/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { VcsRef } from "@d4research/contracts/git";
+import { ThreadIssueLink } from "@d4research/contracts/issue";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

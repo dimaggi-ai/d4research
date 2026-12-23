@@ -1,14 +1,13 @@
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
-import {
-  ProviderDriverKind,
-  type ModelCapabilities,
-  type ProviderOptionDescriptor,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSkill,
-  type ServerProviderSlashCommand,
-  settingsSecretLiteral,
-} from "@d4research/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@d4research/contracts/model";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderSkill,
+  ServerProviderSlashCommand,
+} from "@d4research/contracts/server";
+import { settingsSecretLiteral } from "@d4research/contracts/settingsSecretValue";
 import type { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";

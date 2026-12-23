@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { LOCAL_DEVICE_HOST_ID } from "@d4research/contracts";
+import { LOCAL_DEVICE_HOST_ID } from "@d4research/contracts/device";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

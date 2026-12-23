@@ -1,17 +1,18 @@
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   repositoryGroupingKeyOf,
-  type EnvironmentId,
-  type ModelSelection,
-  type PullRequestLinkedThreadsResult,
   type RepositoryIdentity,
-  type ServerProvider,
-  type ThreadLinkedPullRequest,
-  type ThreadId,
-  type ThreadPullRequestLink,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { PullRequestLinkedThreadsResult } from "@d4research/contracts/pullRequest";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@d4research/contracts/threadPullRequest";
 import { canonicalRepositoryPath } from "@d4research/shared/git";
 import { resolveSelectableModel, type SelectableModelOption } from "@d4research/shared/model";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import type {
   NewThreadLink,
   PromptLinkPullRequest,

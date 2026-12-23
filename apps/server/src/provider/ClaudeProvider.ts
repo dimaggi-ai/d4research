@@ -1,13 +1,24 @@
-import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
 import {
-  type ClaudeSettings,
-  type ModelCapabilities,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-  type ServerProviderUsage,
-  type ServerProviderResetCredits,
-} from "@d4research/contracts";
+  resolveProviderProbeTimeoutMs,
+  buildServerProvider,
+  COMPACT_SLASH_COMMAND,
+  DEFAULT_TIMEOUT_MS,
+  isCommandMissingCause,
+  parseCliVersionResult,
+  providerModelsFromSettings,
+  providerProbeEnvironment,
+  spawnAndCollect,
+  type ServerProviderDraft,
+} from "@d4research/provider-core/server/snapshotProbe";
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import type { ServerProviderResetCredits } from "@d4research/contracts/providerUsageLimits";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderSlashCommand,
+  ServerProviderUsage,
+} from "@d4research/contracts/server";
+import type { ClaudeSettings } from "@d4research/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -15,12 +26,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Result from "effect/Result";
 import * as Ref from "effect/Ref";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { createModelCapabilities, readCustomModelEntries } from "@d4research/shared/model";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { parseCliArgs } from "@d4research/shared/cliArgs";
@@ -37,18 +48,6 @@ import type {
   SettingSource,
   SpawnOptions as ClaudeSpawnOptions,
 } from "@anthropic-ai/claude-agent-sdk";
-
-import {
-  buildServerProvider,
-  COMPACT_SLASH_COMMAND,
-  DEFAULT_TIMEOUT_MS,
-  isCommandMissingCause,
-  parseCliVersionResult,
-  providerModelsFromSettings,
-  providerProbeEnvironment,
-  spawnAndCollect,
-  type ServerProviderDraft,
-} from "@d4research/provider-core/server/snapshotProbe";
 import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
 import {
   claudeSignedOutMessage,
@@ -82,6 +81,10 @@ import {
   resolveClaudeUpdateRequiredModels,
   withUltracodeToggle,
 } from "./ClaudeModelCatalog.ts";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 const DEFAULT_CLAUDE_MODEL_CAPABILITIES: ModelCapabilities = createModelCapabilities({
   optionDescriptors: [],

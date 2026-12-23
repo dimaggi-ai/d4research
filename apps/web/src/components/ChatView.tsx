@@ -1,31 +1,107 @@
 import {
-  announcedRun,
-  isDetailBehindShell,
-} from "@d4research/client-runtime/state/thread-activity-announcement";
-import { useComposerSelection } from "./chat/useComposerSelection";
-import {
   composerRequiresModifier,
   composerShortcutEmpty,
 } from "@d4research/client-runtime/composer-shortcut-context";
+import {
+  thrownErrorMessage,
+  wasBootstrapThreadDeleted,
+  wasLaunchThreadIdTaken,
+} from "@d4research/client-runtime/errors";
+import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { resolveThreadOrigin } from "@d4research/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
-import { isCommandPaletteOpen } from "../commandPaletteBus";
-import { useThreadPopoutStore } from "../threadPopoutStore";
+import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
+import { workspaceAreaProps } from "../lib/workspaceFocus";
 import {
-  resolveIdleCompaction,
-  type ToolCallVisibility,
-  type UnifiedSettings,
-} from "@d4research/contracts/settings";
-import { canResumeThread } from "@d4research/client-runtime/state/thread-execution";
-import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
-import type { ThreadContextRecord } from "@d4research/contracts";
-import { formatAssistantCitationForComposer } from "../composer-logic";
-
-import { useCitedHistory } from "./chat/citationProcedure";
+  resolveNewThreadModelSelection,
+  isUsageLimitsCommand,
+} from "@d4research/shared/usageLimits";
+import { queuedRunEditBlockedReason } from "@d4research/client-runtime/queued-run-edit";
+import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
+import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
+import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import {
-  resolveWorkflowOpening,
-  workflowOpeningParentThreadId,
-} from "@d4research/client-runtime/state/subagentRuntime";
+  announcedRun,
+  isDetailBehindShell,
+} from "@d4research/client-runtime/state/thread-activity-announcement";
+import {
+  deriveAvailableRevertTurnCounts,
+  presentThreadShellFromProjection,
+  isThreadEnvironmentLocked,
+  resolveDraftHeroState,
+  resolveThreadErrorBanner,
+  recallCheckoutIsRepo,
+  rememberCheckoutIsRepo,
+  buildLocalDraftThread,
+  deriveCommittedServerUserMessageIds,
+  deriveTimelineWorking,
+  dismissBranchMismatchForSession,
+  shouldRenderPreviewMiniPlayer,
+  deriveLockedProvider,
+  resolveFileAttachmentUrl,
+  resolveComposerProviderSelection,
+  resolveThreadMetadataUpdateForNextTurn,
+  resolveSendEnvMode,
+  startNewThreadForProject,
+  codexArtifactTemplatePromptToAppend,
+  shouldRefocusComposerOnWindowFocus,
+  hasCompactableConversation,
+  formatOutgoingPrompt,
+  pickedModelSelectionInput,
+  snapshotComposerSend,
+  boundAttachmentIds,
+  optimisticMessageAttachments,
+  deriveComposerSendTitle,
+  planComposerTurn,
+  mergeDirectPreviewAnnotation,
+  resolveBackgroundDraftWorkspaceOptions,
+  shouldDockDraftHeroForSubmission,
+  shouldShowPlanFollowUpPrompt,
+  restorePlanFollowUpComposer,
+  buildExpiredTerminalContextToastCopy,
+  deriveComposerSendState,
+  resolveComposerInteractionMode,
+  revokeBlobPreviewUrl,
+  waitForStartedServerThread,
+  deriveThreadPipelineKind,
+  NO_PROVIDER_HANDOFF,
+  outgoingMessageLengthError,
+  applyProviderHandoffToMessage,
+  resolveProviderHandoff,
+  type ProviderHandoffResolution,
+} from "./ChatView.logic";
+import { usePullRequestDraftThread } from "./chat/usePullRequestDraftThread";
+import { usePullRequestLinking } from "../hooks/usePullRequestLinking";
+import { environmentFileUploadLimit, composerImageDedupKey } from "./chat/composerAttachmentFiles";
+import { useComposerSelection } from "./chat/useComposerSelection";
+import { useComposerFocus } from "./chat/useComposerFocus";
+import { useProjectCloneBanner } from "./chat/useProjectCloneBanner";
+import { useAttachmentPreviewHandoff } from "./chat/useAttachmentPreviewHandoff";
+import {
+  applyOptimisticUserMessagesAction,
+  createOptimisticBlobPreviews,
+  emptyOptimisticUserMessages,
+  reconcileOptimisticUserMessages,
+} from "./chat/optimisticUserMessages";
+import { useTimelineRewind } from "./chat/useTimelineRewind";
+import { useThreadLifecycle } from "./chat/useThreadLifecycle";
+import { useRightPanelActions } from "./chat/useRightPanelActions";
+import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
+import { useComposerResume } from "./chat/useComposerResume";
+import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
+import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
+import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
+import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
+import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
+import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
+import { useStableCallback } from "../hooks/useStableCallback";
+import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
+import {
+  ThreadDetailsPanelHost,
+  ThreadFilePreviewDialogHost,
+  ThreadRightPanelSurfaceContent,
+  ThreadWorkspaceMutationIdProvider,
+} from "./chat/ThreadWorkspaceReaders";
 import {
   filterNonRolledBackSubagentShells,
   partitionProjectionSubagents,
@@ -35,160 +111,69 @@ import {
   hasActiveFamilySubagents,
 } from "./chat/threadSubagentsPanel.logic";
 import {
-  useDescendantSubagentShells,
-  useReopenedRemoteTasks,
-  useQuietThreadProjection,
-  useThreadHasSubagents,
-} from "../state/entities";
-import { useStore } from "zustand";
-import { shallow } from "zustand/shallow";
-import { filterTerminalContextsWithText } from "../lib/terminalContext";
-import { use } from "react";
-import { BackgroundThreadContext } from "./chat/backgroundThread";
-import {
-  ThreadHandoffFollower,
-  threadHandoffSendBlockReason,
-  useThreadHandoffBannerItem,
-} from "./chat/ThreadHandoffBanner";
-import {
-  isClearComposerCommand,
-  isForkComposerCommand,
-  parseSideChatCommand,
-} from "@d4research/shared/composerTrigger";
-import { D4AgentPanel } from "./agent/D4Agent";
-import { Suspense } from "react";
-import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
-import { ThreadFind, ThreadFindCanvas } from "./chat/ThreadFindProvider";
-import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/threadFindStore";
-import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { msg, part as gtPart, plural, useGT, useMessages } from "gt-react";
-import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-import { pendingDraftWork } from "./chat/pendingDraftWork";
-import { invalidatePendingSubmit } from "./chat/preparingComposerImages";
-import { queuedRunEditBlockedReason } from "@d4research/client-runtime/queued-run-edit";
-import { configuredHostedAppUrl } from "../hostedPairing";
-import {
-  deriveAvailableRevertTurnCounts,
-  formatOutgoingPrompt,
-  pickedModelSelectionInput,
-} from "./ChatView.logic";
-import { useComposerFocus } from "./chat/useComposerFocus";
-import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
-import { workspaceAreaProps } from "../lib/workspaceFocus";
-import { buildThreadRouteParams } from "../threadRoutes";
-import {
-  snapshotComposerSend,
-  boundAttachmentIds,
-  optimisticMessageAttachments,
-  presentThreadShellFromProjection,
-  deriveComposerSendTitle,
-  planComposerTurn,
-} from "./ChatView.logic";
-import { useThreadUpdatedAt, useThreadLastVisitedAt } from "../state/entities";
-import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
-import {
-  approvalRedirectNotice,
-  composerDraftContentChanged,
-  loadBalancingSendWarning,
-  multipleModelSendBlock,
-  referencedThreadContexts,
-} from "./chat/composerSend.logic";
-import {
-  cancelHeldComposerSend,
-  countPreparingComposerImages,
-  holdComposerSend,
-  useComposerSendHeld,
-  watchComposerSendEdits,
-} from "./chat/preparingComposerImages";
-import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
-import { createPromptHistoryReader } from "./chat/promptHistoryReader";
-import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
-import { planAdvanceToNextThread } from "../advanceToNextThread";
-import { draftSendGroup } from "../lib/draftThreadGroup";
-import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
-import { ensureWorktreeLayoutApproved } from "../worktreeLayoutApproval";
-import { usePullRequestLinking } from "../hooks/usePullRequestLinking";
-import { useLinkedEnvironments } from "../state/peerLinks";
-import { isSkillReloadCommand } from "@d4research/client-runtime/providerSkills";
-import * as Equal from "effect/Equal";
-import {
-  copyFailedMessage,
-  draftFanoutSelectionsAtom,
-  draftSendState,
-  liveAttachmentCapabilities,
-  type MultipleModelTarget,
-  prepareTurnAttachments,
-  resolveMultipleModelTargets,
-  restoreComposerDraft,
-  turnMessageBody,
-  withReplyReference,
-} from "./chat/chatViewSend";
-import { useMultipleModelSend } from "./chat/useMultipleModelSend";
-import { trimMessageText } from "@d4research/shared/model";
-
-import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
-import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
-import {
-  mergeDirectPreviewAnnotation,
-  resolveBackgroundDraftWorkspaceOptions,
-  resolveDraftHeroState,
-  shouldDockDraftHeroForSubmission,
-} from "./ChatView.logic";
-import { shouldShowPlanFollowUpPrompt, restorePlanFollowUpComposer } from "./ChatView.logic";
-import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
-import { isThreadEnvironmentLocked, resolveThreadErrorBanner } from "./ChatView.logic";
-import { useQueuedRunEdit } from "./chat/useQueuedRunEdit";
-import { useTimelineRewind } from "./chat/useTimelineRewind";
-import { useComposerResume } from "./chat/useComposerResume";
-import { usePullRequestDraftThread } from "./chat/usePullRequestDraftThread";
-import { useLocalThreadErrors } from "./chat/useLocalThreadErrors";
-
-import { useStableComposerBannerItems } from "./chat/useStableComposerBannerItems";
-import { recallCheckoutIsRepo, rememberCheckoutIsRepo } from "./ChatView.logic";
-import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnvironments";
-import { useStableCallback } from "../hooks/useStableCallback";
-import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
-import { ChatWorkspaceHeader } from "./chat/ChatWorkspaceHeader";
+  subagentRequest,
+  codexFeedbackMessage,
+  isCompleteTurnItemRow,
+  resolveThreadSyncPhase,
+  shouldShowLoadEarlierControl,
+  type CodexFeedbackSubmission,
+  resolveLatestForkTarget,
+  parseCodexFeedbackCommand,
+  submitCodexFeedback,
+} from "@d4research/client-runtime/state/threads";
 import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
-import {
-  applyOptimisticUserMessagesAction,
-  createOptimisticBlobPreviews,
-  emptyOptimisticUserMessages,
-  reconcileOptimisticUserMessages,
-} from "./chat/optimisticUserMessages";
-import { useAttachmentPreviewHandoff } from "./chat/useAttachmentPreviewHandoff";
-import { useProjectCloneBanner } from "./chat/useProjectCloneBanner";
-import {
-  type EnvironmentUnavailableState,
-  useSystemComposerBanners,
-} from "./chat/useSystemComposerBanners";
-import { useLocalDispatchState } from "./chat/useLocalDispatchState";
-import { useThreadLifecycle } from "./chat/useThreadLifecycle";
-import { ThreadNow } from "./chat/ThreadNow";
 import { isScratchProject } from "@d4research/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@d4research/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@d4research/shared/threadPullRequests";
-import type { UsageLimitSourceSnapshots } from "@d4research/contracts";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
 import {
-  isUsageLimitsCommand,
-  resolveNewThreadModelSelection,
-} from "@d4research/shared/usageLimits";
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+  AuthPreviewOperateScope,
+  AuthTerminalOperateScope,
+  AuthTerminalReadScope,
+} from "@d4research/contracts/auth";
+import type { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@d4research/contracts/chatAttachment";
+import type {
+  ResponseContextRecord,
+  ThreadContextRecord,
+} from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  missingWorkspacePath,
+  WORKSPACE_MISSING_ERROR_CODE,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
+import type { UsageLimitSourceSnapshots } from "@d4research/contracts/providerUsageLimits";
+import type { ServerProvider } from "@d4research/contracts/server";
+import {
+  resolveIdleCompaction,
+  type ToolCallVisibility,
+  type UnifiedSettings,
+} from "@d4research/contracts/settings";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
+import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
 import {
   armFreshSession,
   disarmFreshSession,
-  readFreshSessionArm,
   useFreshSessionArmed,
+  readFreshSessionArm,
 } from "./chat/freshSessionArms";
+import {
+  cancelHeldComposerSend,
+  countPreparingComposerImages,
+  invalidatePendingSubmit,
+  useComposerSendHeld,
+  holdComposerSend,
+  watchComposerSendEdits,
+} from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
-import {
-  ThreadDetailsPanelHost,
-  ThreadFilePreviewDialogHost,
-  ThreadRightPanelSurfaceContent,
-  ThreadWorkspaceMutationIdProvider,
-} from "./chat/ThreadWorkspaceReaders";
 import {
   runStateSelector,
   selectCompactionRows,
@@ -197,89 +182,46 @@ import {
   selectPendingBackgroundTasks,
   selectPendingHandoffSource,
   selectPendingRequests,
-  selectResearchDelegations,
   selectRowCounts,
   selectStopRequestedRunIds,
   selectThreadStartCheckpointInFullHistory,
   selectThreadStartCheckpointInPagedHistory,
+  selectResearchDelegations,
 } from "./chat/threadSelections";
 import {
+  useChatShortcuts,
   type ChatShortcutCommands,
   type ChatShortcutHandler,
-  useChatShortcuts,
 } from "./chat/useChatShortcuts";
+import { threadCanStartHandoff } from "@d4research/client-runtime/state/peerLinks";
+import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
+import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
-  AuthOrchestrationOperateScope,
-  AuthSourceControlWriteScope,
-  AuthPreviewOperateScope,
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  missingWorkspacePath,
-  WORKSPACE_MISSING_ERROR_CODE,
-  type AssistantCitation,
-  type ResponseContextRecord,
-  type ChatFileAttachment,
-  DEFAULT_MODEL,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type PreviewAnnotationPayload,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ScopedThreadRef,
-  type ThreadId,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@d4research/contracts";
-import {
-  getUploadedAttachments,
-  readAttachmentUpload,
-  refreshExpiredAttachmentUploads,
-  releaseDraftAttachments,
-  retryAttachmentUpload,
-  startAttachmentUpload,
-} from "../lib/attachmentUploadQueue";
-import {
-  wasBootstrapThreadDeleted,
-  wasLaunchThreadIdTaken,
-} from "@d4research/client-runtime/errors";
-import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
-import {
-  declinePendingApprovals,
-  sendApprovalFeedback,
-} from "@d4research/client-runtime/state/thread-requests";
-import { subagentRequest } from "@d4research/client-runtime/state/threads";
-import {
+  canResumeThread,
   deriveProviderExtensionStatuses,
   deriveReportedModelSelection,
   formatModelSelectionEffort,
+  presentProviderStarting,
+  pendingProviderStartup,
   shellPendingBackgroundTasks,
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
-  pendingProviderStartup,
-  presentProviderStarting,
 } from "@d4research/client-runtime/state/thread-execution";
+import {
+  resolveWorkflowOpening,
+  workflowOpeningParentThreadId,
+} from "@d4research/client-runtime/state/subagentRuntime";
 import {
   getUserQueuedThreadRuns,
   hasPendingMergeBack,
-  statusPingDispatchMode,
   threadCanSteer,
   threadSupportsProviderHandoff,
+  statusPingDispatchMode,
 } from "@d4research/client-runtime/state/thread-workflows";
-import { registerThreadStatusPing, THREAD_STATUS_PING_PROMPT } from "./chat/threadStatusPing";
 import { resolvePendingHandoff } from "@d4research/client-runtime/handoff";
 import { HandoffRow, PendingMergeBackRow } from "./chat/V2LifecycleRow";
-import {
-  codexFeedbackMessage,
-  isCompleteTurnItemRow,
-  resolveThreadSyncPhase,
-  parseCodexFeedbackCommand,
-  shouldShowLoadEarlierControl,
-  submitCodexFeedback,
-  type CodexFeedbackSubmission,
-  resolveLatestForkTarget,
-} from "@d4research/client-runtime/state/threads";
 import {
   parseScopedThreadKey,
   scopedThreadKey,
@@ -287,103 +229,90 @@ import {
   scopeThreadRef,
 } from "@d4research/client-runtime/environment";
 import {
-  createModelSelection,
   formatModelSlugName,
-  pickedTurnModelSelection,
   resolveSelectableModel,
+  trimMessageText,
+  createModelSelection,
+  pickedTurnModelSelection,
 } from "@d4research/shared/model";
 import { projectScriptCwd, resolveProjectScripts } from "@d4research/shared/projectScripts";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
-import { sourceControlRepositorySelector } from "@d4research/shared/sourceControl";
-import { truncate } from "@d4research/shared/String";
-import { pendingPipelineResume } from "@d4research/shared/pipelineRunResume";
-import { resolveThreadReferenceCopyTarget } from "@d4research/client-runtime/thread-reference";
-import { extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
-import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
+import { backgroundWorkHoldsCompletion } from "@d4research/shared/orchestrationV2PendingBackgroundWork";
+import { orchestrationV2WorktreePending } from "@d4research/shared/orchestrationV2ThreadError";
 import { resolveTerminalSessionLabel } from "@d4research/shared/terminalLabelsCopy";
 import { useAtomValue } from "@effect/atom-react";
 import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type SetStateAction,
+  use,
   useEffect,
-  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
+  Suspense,
+  useImperativeHandle,
+  type ReactNode,
+  type RefObject,
+  useEffectEvent,
 } from "react";
+import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { orchestrationV2WorktreePending } from "@d4research/shared/orchestrationV2ThreadError";
-import { AsyncResult } from "effect/reactivity";
-import { type ReactNode, type RefObject, useEffectEvent } from "react";
-
-import { isMacPlatform } from "../lib/utils";
 import {
   assistantCitationFromLocation,
   selectAssistantCitationHref,
   selectAssistantCitationKey,
   useSideChatCitationReveal,
 } from "../lib/assistantCitationNavigation";
-import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
-import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
-import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import {
   isAtomCommandInterrupted,
   mapAtomCommandResult,
-  settlePromise,
   squashAtomCommandFailure,
   type AtomCommandResult,
+  settlePromise,
 } from "@d4research/client-runtime/state/runtime";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { isElectron } from "../env";
-
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import {
+  formatAssistantCitationForComposer,
   type ComposerSubmissionIntent,
   collapseExpandedComposerCursor,
   parseStandaloneComposerSlashCommand,
   describeStagedHandoffBanner,
 } from "../composer-logic";
 import {
-  derivePhase,
-  deriveActivePlanState,
-  deriveActiveWorkStartedAt,
   deriveTimelineEntriesFromVisibleTurnItems,
+  derivePhase,
+  deriveActiveWorkStartedAt,
   deriveCanInterruptRunningThread,
-  findLatestProposedPlan,
   findLatestTaskList,
-  hasActionableProposedPlan,
   isLatestRunSettled,
+  deriveActivePlanState,
+  findLatestProposedPlan,
+  hasActionableProposedPlan,
 } from "../session-logic";
-import { type LegendListRef } from "@legendapp/list/react";
+import type { LegendListRef } from "@legendapp/list/react";
 import { useThreadChatGitStatus, useWorkspaceVisit } from "../hooks/useWorkspaceRevision";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
-import {
-  buildPlanImplementationThreadTitle,
-  buildPlanImplementationPrompt,
-  resolvePlanFollowUpSubmission,
-} from "../proposedPlan";
+import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useTheme } from "../hooks/useTheme";
-import { namedClipboardTarget, writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
-import { usePreviewPanelInlineSize } from "../hooks/usePreviewPanelInlineSize";
-import { resolveThreadWorkspaces } from "@d4research/shared/threadWorkspaces";
 import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   withoutConversationSurfaces,
-  fileSurfaceId,
   useRightPanelStore,
+  fileSurfaceId,
 } from "../rightPanelStore";
 import { isPreviewSupportedInRuntime, useThreadPreviewState } from "../previewStateStore";
-import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
-import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
-import { ThreadPreviewMiniPlayer } from "./preview/ThreadPreviewMiniPlayer";
 import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
 import {
   createChatCanvasStore,
@@ -397,36 +326,36 @@ import {
   usePreviewMiniPlayerStore,
 } from "../previewMiniPlayerStore";
 import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.logic";
-import { RightPanelTabs } from "./RightPanelTabs";
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
-import { useDeviceState } from "~/state/device";
+import { GuestPendingMessages } from "./chat/GuestShareControls";
+import {
+  ThreadHandoffFollower,
+  threadHandoffSendBlockReason,
+  useThreadHandoffBannerItem,
+} from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
+import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
-import { GitBranchIcon, ArrowRightLeftIcon } from "lucide-react";
-import { useOwnerWindow } from "~/lib/ownerWindow";
-import { cn } from "~/lib/utils";
-import { stackedThreadToast, toastManager } from "./ui/toast";
+import { cn, newMessageId, newThreadId } from "~/lib/utils";
+import { toastManager, stackedThreadToast } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
-import { newMessageId, newThreadId } from "~/lib/utils";
 import { isInSideChatPane, type SideChatParentPanel } from "~/lib/sideChatPane";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   lockSelectionDuringTimelineDrag,
   TIMELINE_SELECTION_DRAG_LOCK_CLASS,
 } from "~/lib/timelineSelectionDragLock";
-import { useBrowserHistoryStore } from "~/browserHistoryStore";
-import { isModelPickerOpen } from "../modelPickerVisibility";
 import {
-  applyProviderInstanceSettings,
-  deriveProviderInstanceEntries,
   NO_PROVIDER_MODEL_SELECTION,
   resolveProjectDefaultProviderModelSelection,
   shouldShowInstanceBadge,
+  applyProviderInstanceSettings,
+  deriveProviderInstanceEntries,
   sortProviderInstanceEntries,
 } from "../providerInstances";
-import { resolveUnstartedThreadModelSelection } from "@d4research/client-runtime/state/unstarted-thread-model";
 import {
   useClientSettings,
   useClientSettingsHydrated,
@@ -438,72 +367,54 @@ import { usePanelAnimationSettings, usePanelPresence } from "../panelAnimations"
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useWorktreeRepositoryChoices } from "../hooks/useWorktreeRepositoryChoices";
 import {
-  readWorktreeBaseBranch,
   useRememberedWorktreeRepositories,
+  readWorktreeBaseBranch,
 } from "../worktreeRepositoryChoiceStore";
-import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
-
 import { isPreviewFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
 import { draftModelSelectionApplies, threadHasStarted } from "../lib/chatThreadActions";
 import { readNewThreadProjectRef } from "../lib/newThreadProject";
-
-import { type TerminalLaunchContext, useChatTerminalActions } from "./chat/useChatTerminalActions";
-import { useRightPanelActions } from "./chat/useRightPanelActions";
-
-import {
-  derivePhysicalProjectKey,
-  deriveLogicalProjectKeyFromSettings,
-  selectProjectGroupingSettings,
-} from "../logicalProject";
-
 import {
   isSameFileDropTarget,
   useSidebarPendingFileDropStore,
 } from "../sidebarPendingFileDropStore";
 import {
+  composerDraftHasNonPromptContent,
+  type ComposerFileAttachment,
+  type ComposerImageAttachment,
+  type DraftThreadEnvMode,
+  composerTargetKey,
+  useComposerDraftStore,
+  DraftId,
   beginBackgroundDraftSubmissionByRef,
   clearBackgroundDraftSubmissionByRef,
   finalizePromotedDraftThreadByRef,
   markPromotedDraftThreadByRef,
   restoreFailedDraftThread,
   checkoutPullRequestUrlToLink,
-  composerDraftHasNonPromptContent,
   composerDraftHasUserContent,
-  type ComposerFileAttachment,
-  type ComposerImageAttachment,
-  type DraftThreadEnvMode,
-  useComposerDraftStore,
-  DraftId,
-  composerTargetKey,
 } from "../composerDraftStore";
-import { type TerminalContextDraft } from "../lib/terminalContext";
-import { ensureInlineContextReferences } from "@d4research/client-runtime/composer-editor/inline-context-references";
-
-import {
-  buildMessageContext,
-  previewAnnotationContextReference,
-} from "../lib/composerContextRecords";
-
+import { type TerminalContextDraft, filterTerminalContextsWithText } from "../lib/terminalContext";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useKnownTerminalSessions, useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
 import { filesystemEnvironment } from "../state/filesystem";
-import { threadCanStartHandoff } from "@d4research/client-runtime/state/peerLinks";
-import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
-import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
-import { GuestPendingMessages } from "./chat/GuestShareControls";
 import { useEnvironmentScope } from "~/state/session";
 import {
   primaryServerKeybindingsAtom,
   providersIgnoringCheckedAtAtom,
   serverEnvironment,
 } from "../state/server";
-import { FORK_UNAVAILABLE } from "@d4research/client-runtime/state/composer-dispatch";
+import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
+import {
+  FORK_UNAVAILABLE,
+  type ComposerDispatchMode,
+} from "@d4research/client-runtime/state/composer-dispatch";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import {
   resolveProviderMentionSkillsForCwd,
   resolveProvidersForCwd,
+  isSkillReloadCommand,
 } from "@d4research/client-runtime/providerSkills";
 import { vcsEnvironment } from "../state/vcs";
 import {
@@ -520,21 +431,28 @@ import {
   useThreadOutline,
   useThreadNodes,
   useThreadStructureValue,
+  useQuietThreadProjection,
   useQuietThreadVisibleTurnItemsValue,
-  useProjects,
+  useThreadUpdatedAt,
+  useThreadLastVisitedAt,
+  useQuietThreadVisibleTurnItems,
   useThreadError,
   useThreadStatus,
   useThreadHistory,
+  useDescendantSubagentShells,
   useQuietThreadShell,
   useQuietThreadShellSelector,
-  useQuietThreadVisibleTurnItems,
-  useThreadPlanProjection,
+  useReopenedRemoteTasks,
   useThreadCheckpointSummaries,
+  useThreadHasSubagents,
+  useProjects,
+  useThreadPlanProjection,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
+import { pendingDraftWork } from "./chat/pendingDraftWork";
 import {
   BranchRestoreConfirmHost,
   DeviceSetupDialogHost,
@@ -543,29 +461,30 @@ import {
   RevertConfirmHost,
 } from "./chat/ChatOverlayHosts";
 import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
+import { useCitedHistory } from "./chat/citationProcedure";
 import type {
   MessagesTimelineHistoryControls,
   TimelineTurnNavigation,
 } from "./chat/MessagesTimeline";
 import { ThreadTimeline, type TimelineItemsMapper } from "./chat/ThreadTimeline";
-import { useTimelineFollow } from "./chat/useTimelineFollow";
+import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader, chatHeaderControlsInset } from "./chat/ChatHeader";
-import {
-  PanelLayoutControls,
-  ThreadPanelHeaderControl,
-  WorkspaceTitlebarControls,
-} from "./chat/PanelLayoutControls";
-import { type ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@d4research/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
-import { type PanelLayoutControlsProps } from "./chat/PanelLayoutControls";
+import {
+  PanelLayoutControls,
+  type PanelLayoutControlsProps,
+  ThreadPanelHeaderControl,
+  WorkspaceTitlebarControls,
+} from "./chat/PanelLayoutControls";
+import type { ExpandedImagePreview } from "./chat/ExpandedImagePreview";
 import { NoActiveThreadState } from "./NoActiveThreadState";
 import {
   offersWorkspaceModes,
@@ -576,16 +495,16 @@ import {
 } from "./BranchToolbar.logic";
 import {
   getProviderStatusDismissalKey,
+  shouldShowProviderStatusBanner,
   useProviderStatusBannerDismissed,
   dismissProviderStatusBannerForSession,
   ProviderStatusBanner,
-  shouldShowProviderStatusBanner,
 } from "./chat/ProviderStatusBanner";
 import {
-  dismissThreadErrorBannerForSession,
   getThreadErrorBannerKey,
   isThreadErrorBannerDismissedForSession,
   shouldShowThreadErrorBanner,
+  dismissThreadErrorBannerForSession,
   ThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
@@ -593,10 +512,9 @@ import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullReq
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
-import { useAgentOpenedPreviews } from "./preview/useAgentOpenedPreviews";
 import type { ComposerBannerStackItem } from "./chat/ComposerBannerStack";
+import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { ComposerSurface } from "./chat/ComposerSurface";
-import { hasAvailableCompactionProvider } from "./chat/ContextWindowMeter.logic";
 import {
   deriveLatestContextWindowSnapshot,
   hasDismissedResumeCompaction,
@@ -605,64 +523,137 @@ import {
   resumeCompactionAvailableAtMs,
 } from "@d4research/client-runtime/state/context-window";
 import {
-  DRAFT_HERO_TRANSITION_ANIMATION_ID,
-  DRAFT_HERO_TRANSITION_EASING,
   MOBILE_COMPOSER_VIEW_TRANSITION_NAME,
   MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME,
+  DRAFT_HERO_TRANSITION_ANIMATION_ID,
+  DRAFT_HERO_TRANSITION_EASING,
   runMobileComposerTransition,
 } from "./chat/draftHeroTransition";
-import type { ComposerDispatchMode } from "@d4research/client-runtime/state/composer-dispatch";
-import {
-  buildExpiredTerminalContextToastCopy,
-  buildLocalDraftThread,
-  deriveCommittedServerUserMessageIds,
-  deriveComposerSendState,
-  deriveTimelineWorking,
-  dismissBranchMismatchForSession,
-  shouldRenderPreviewMiniPlayer,
-  deriveLockedProvider,
-  resolveFileAttachmentUrl,
-  resolveComposerInteractionMode,
-  resolveComposerProviderSelection,
-  resolveThreadMetadataUpdateForNextTurn,
-  resolveSendEnvMode,
-  revokeBlobPreviewUrl,
-  startNewThreadForProject,
-  codexArtifactTemplatePromptToAppend,
-  waitForStartedServerThread,
-  shouldRefocusComposerOnWindowFocus,
-  hasCompactableConversation,
-  deriveThreadPipelineKind,
-  NO_PROVIDER_HANDOFF,
-  outgoingMessageLengthError,
-  applyProviderHandoffToMessage,
-  resolveProviderHandoff,
-  type ProviderHandoffResolution,
-} from "./ChatView.logic";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
 import { useComposerHandleContext } from "../composerHandleContext";
-import { RightPanelSheet } from "./RightPanelSheet";
-import { composerImageDedupKey, environmentFileUploadLimit } from "./chat/composerAttachmentFiles";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentPresentations } from "../state/presentation";
-
 import { assetEnvironment } from "../state/assets";
-import { readPreparedConnection, usePreparedConnection } from "../state/session";
-import { readEnvironmentScope } from "../state/session";
+import {
+  readEnvironmentScope,
+  readPreparedConnection,
+  usePreparedConnection,
+} from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
+import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
+import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
+import { useDraftEnvironmentRouting } from "./chat/useDraftEnvironmentRouting";
+import { extensionStatusBannerItem } from "./chat/ThreadActivityBanners";
+import { ThreadNow } from "./chat/ThreadNow";
+import { resolveUnstartedThreadModelSelection } from "@d4research/client-runtime/state/unstarted-thread-model";
+import { useTimelineFollow } from "./chat/useTimelineFollow";
+import {
+  type EnvironmentUnavailableState,
+  useSystemComposerBanners,
+} from "./chat/useSystemComposerBanners";
+import { useLocalDispatchState } from "./chat/useLocalDispatchState";
+import {
+  draftFanoutSelectionsAtom,
+  draftSendState,
+  copyFailedMessage,
+  liveAttachmentCapabilities,
+  type MultipleModelTarget,
+  prepareTurnAttachments,
+  resolveMultipleModelTargets,
+  restoreComposerDraft,
+  turnMessageBody,
+  withReplyReference,
+} from "./chat/chatViewSend";
+import { useThreadPopoutStore } from "../threadPopoutStore";
+import { shallow } from "zustand/shallow";
+import {
+  isClearComposerCommand,
+  isForkComposerCommand,
+  parseSideChatCommand,
+} from "@d4research/shared/composerTrigger";
+import { D4AgentPanel } from "./agent/D4Agent";
+import { buildPhysicalToLogicalProjectKeyMap } from "../sidebarProjectGrouping";
+import { configuredHostedAppUrl } from "../hostedPairing";
+import { buildThreadRouteParams } from "../threadRoutes";
+import {
+  approvalRedirectNotice,
+  composerDraftContentChanged,
+  loadBalancingSendWarning,
+  multipleModelSendBlock,
+  referencedThreadContexts,
+} from "./chat/composerSend.logic";
+import { createPromptHistoryReader } from "./chat/promptHistoryReader";
+import { planAdvanceToNextThread } from "../advanceToNextThread";
+import { draftSendGroup } from "../lib/draftThreadGroup";
+import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
+import { ensureWorktreeLayoutApproved } from "../worktreeLayoutApproval";
+import { useLinkedEnvironments } from "../state/peerLinks";
+import * as Equal from "effect/Equal";
+import { useMultipleModelSend } from "./chat/useMultipleModelSend";
+import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
+import { useLocalThreadErrors } from "./chat/useLocalThreadErrors";
+import { useStableComposerBannerItems } from "./chat/useStableComposerBannerItems";
+import { ChatWorkspaceHeader } from "./chat/ChatWorkspaceHeader";
+import { DEFAULT_MODEL } from "@d4research/contracts/model";
+import {
+  getUploadedAttachments,
+  readAttachmentUpload,
+  refreshExpiredAttachmentUploads,
+  releaseDraftAttachments,
+  retryAttachmentUpload,
+  startAttachmentUpload,
+} from "../lib/attachmentUploadQueue";
+import {
+  declinePendingApprovals,
+  sendApprovalFeedback,
+} from "@d4research/client-runtime/state/thread-requests";
+import { registerThreadStatusPing, THREAD_STATUS_PING_PROMPT } from "./chat/threadStatusPing";
+import { sourceControlRepositorySelector } from "@d4research/shared/sourceControl";
+import { truncate } from "@d4research/shared/String";
+import { pendingPipelineResume } from "@d4research/shared/pipelineRunResume";
+import { resolveThreadReferenceCopyTarget } from "@d4research/client-runtime/thread-reference";
+import { isMacPlatform } from "../lib/utils";
+import {
+  buildPlanImplementationThreadTitle,
+  buildPlanImplementationPrompt,
+  resolvePlanFollowUpSubmission,
+} from "../proposedPlan";
+import { namedClipboardTarget, writeTextToClipboard } from "../hooks/useCopyToClipboard";
+import { usePreviewPanelInlineSize } from "../hooks/usePreviewPanelInlineSize";
+import { resolveThreadWorkspaces } from "@d4research/shared/threadWorkspaces";
+import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
+import { ThreadPreviewMiniPlayer } from "./preview/ThreadPreviewMiniPlayer";
+import { RightPanelTabs } from "./RightPanelTabs";
+import { useDeviceState } from "~/state/device";
+import { GitBranchIcon, ArrowRightLeftIcon } from "lucide-react";
+import { useBrowserHistoryStore } from "~/browserHistoryStore";
+import { isModelPickerOpen } from "../modelPickerVisibility";
+import { useOpenPanelPullRequestUrl } from "../hooks/useOpenPanelPullRequestUrl";
+import {
+  derivePhysicalProjectKey,
+  deriveLogicalProjectKeyFromSettings,
+  selectProjectGroupingSettings,
+} from "../logicalProject";
+import { ensureInlineContextReferences } from "@d4research/client-runtime/composer-editor/inline-context-references";
+import {
+  buildMessageContext,
+  previewAnnotationContextReference,
+} from "../lib/composerContextRecords";
+import { useAgentOpenedPreviews } from "./preview/useAgentOpenedPreviews";
+import { hasAvailableCompactionProvider } from "./chat/ContextWindowMeter.logic";
+import { RightPanelSheet } from "./RightPanelSheet";
+import { environmentPresentations } from "../state/presentation";
 import { Button } from "./ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
-import * as Option from "effect/Option";
 import PlanSidebar from "./PlanSidebar";
 import { mergeEnabledSkillNames } from "@d4research/shared/enabledSkillsContext";
 import { researchActivitiesFromTurnItems } from "../researchTimeline";
 import { listDevScenarios, providerDriverSupportsPipelineOrchestration } from "../devPipeline";
 import { lazyWithReload } from "../lazyWithReload";
-import { type ElementContextDraft } from "../lib/elementContext";
-import { type PastedContextDraft } from "../lib/pastedContext";
+import type { ElementContextDraft } from "../lib/elementContext";
+import type { PastedContextDraft } from "../lib/pastedContext";
 import { composeUserMessageContexts } from "../lib/userMessageContextComposition";
 import {
   buildResearchMarkdownExport,
@@ -6773,6 +6764,9 @@ export default function ChatView(props: ChatViewProps) {
         message.inputIntent === "queued_turn" &&
         !serverProjection?.messages.some((committed) => committed.id === message.id),
     );
+  const threadOwesWorkStable = useStableCallback(
+    () => hasQueuedTurns || backgroundWorkHoldsCompletion(pendingBackgroundTasks),
+  );
   // Read from the projection the footer renders, so the scroll below sees the new message.
   const pendingGuestMessageIds =
     serverProjection?.thread.guestShare?.messages.flatMap((message) =>
@@ -7670,6 +7664,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadShell={activeThreadShell}
                                 readPromptHistory={readPromptHistoryStable}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
+                                threadOwesWork={threadOwesWorkStable}
                                 isServerThread={isServerThread}
                                 isLocalDraftThread={isLocalDraftThread}
                                 forceExpandedOnMobile={

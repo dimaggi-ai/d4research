@@ -12,11 +12,12 @@ import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import { imageMimeTypeFromBytes } from "@d4research/shared/image";
 import { formatReadToolLabel, formatSearchToolLabel } from "@d4research/shared/toolActivity";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import { mcpServerVariableRecord } from "@d4research/contracts/agentTools";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
-  defaultInstanceIdForDriver,
-  type ChatAttachment,
-  type ModelSelection,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
@@ -27,11 +28,12 @@ import {
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
-  mcpServerVariableRecord,
+} from "@d4research/contracts/orchestrationV2";
+import {
+  defaultInstanceIdForDriver,
   type ProviderInstanceId,
-  type ServerProviderModel,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import * as Cache from "effect/Cache";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

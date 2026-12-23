@@ -12,16 +12,15 @@ import {
   speechModelDownloadErrorDetail,
 } from "@d4research/client-runtime/voice-input";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@d4research/contracts/auth";
 import {
-  AuthFilesystemReadScope,
-  AuthSettingsWriteScope,
   READ_ALOUD_SPEEDS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
+  WORD_TIMING_MODEL_ID,
   type ReadAloudSettings,
   type SpeechSynthesisCatalog,
   type SpeechSynthesisModelInstall,
-  WORD_TIMING_MODEL_ID,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
 import { foldSearchText } from "@d4research/shared/path";
 import {
   getClientSettings,

@@ -1,16 +1,13 @@
-import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts/ipc";
 import {
-  sourceControlClients,
   type SourceControlDefinition,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
+  sourceControlClients,
 } from "@d4research/client-runtime/source-control-clients";
-
 import { type M, mSource, getMessages, msg } from "gt-react";
-
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import type { MessageResolver } from "~/i18n/messages";
 import { readLocalApi } from "~/localApi";
-
 import { toastManager } from "../ui/toast";
 
 export type PullRequestLinkContextMenuAction = "copy-link" | "open-external";

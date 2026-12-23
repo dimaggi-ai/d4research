@@ -3,18 +3,14 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@d4research/client-runtime/environment";
+import { EventId, ProviderThreadId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
 import {
-  EventId,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadLaunchInput,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderThreadId,
-  ThreadId,
-  TurnItemId,
-  WS_METHODS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
@@ -27,7 +23,6 @@ import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
-
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";

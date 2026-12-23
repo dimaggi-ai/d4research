@@ -1,15 +1,13 @@
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { arrayElementsEqual } from "@d4research/client-runtime/state/entities";
 import { agentProjectIdAtom } from "../../state/projects";
 import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
-import { use } from "react";
+import { use, useMemo, useState } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNavigation } from "@react-navigation/native";
-import { useMemo, useState } from "react";
 import { Platform } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
-
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { pickableProjectGroups } from "@d4research/client-runtime/state/project-grouping";
 import {
@@ -19,7 +17,6 @@ import {
   type ThreadSelectionState,
 } from "@d4research/client-runtime/state/thread-selection";
 import { useRememberThreadSearch } from "./useThreadSearchHistory";
-
 import { useProjects } from "../../state/entities";
 import { readNewThreadProject } from "../../state/new-thread-project";
 import { threadListEnvironmentsAtom } from "../../state/presentation";

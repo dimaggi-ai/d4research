@@ -1,5 +1,6 @@
 import { graphemePrefixByCodePoints } from "@d4research/shared/graphemes";
-import type { RunId, ScreenReaderAnnouncements } from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import type { ScreenReaderAnnouncements } from "@d4research/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import { workEntryFileAction } from "@d4research/client-runtime/work-log/presentation";
 import { searchToolLabelParts } from "@d4research/shared/toolActivity";

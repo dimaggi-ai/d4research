@@ -1,4 +1,5 @@
-import { CommandId, MessageId, type OrchestrationV2Command } from "@d4research/contracts";
+import { CommandId, MessageId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2Command } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import type * as ProjectionStore from "./ProjectionStore.ts";
 

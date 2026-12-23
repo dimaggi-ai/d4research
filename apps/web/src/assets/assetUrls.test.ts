@@ -1,7 +1,9 @@
-import { EnvironmentId, ThreadId, type AssetResource } from "@d4research/contracts";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { AssetResource } from "@d4research/contracts/assets";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
-
 import { makeRevisionedAssetUrlFamily } from "@d4research/client-runtime/state/assets";
 
 const environmentId = EnvironmentId.make("environment-1");

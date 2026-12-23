@@ -1,11 +1,9 @@
-import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
   type CodexSteerState,
   type CodexSteerUpdate,
 } from "./CodexSteerReceipts.ts";
-import { pipe } from "effect/Function";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
 import {
@@ -50,25 +48,57 @@ import {
   activeCodexUsageLimit,
   type CodexRateLimitSnapshot,
 } from "../../provider/codexUsageLimits.ts";
+import { mcpServerVariableRecord, type ResolvedMcpServer } from "@d4research/contracts/agentTools";
 import {
-  type AgentFeedbackMode,
-  codexMcpToolApprovalKey,
-  CodexSettings,
-  isOrchestrationV2WorkActive,
-  type OrchestrationV2GoalCommand,
-  mcpServerVariableRecord,
-  OrchestrationV2ProviderGoal,
-  parseGoalCommand,
-  ProviderMcpSignInError,
-  ProviderSetupError,
-  type ServerProviderAuth,
-  type ServerProviderCompatibilityAdvisory,
-  d4AgentMcpPairRecord,
-  type ServerProviderModel,
-  isDelegatedAppThread,
   ThreadId,
   type TurnItemId,
-} from "@d4research/contracts";
+  type ProviderThreadId,
+  type ProviderTurnId,
+} from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  isOrchestrationV2WorkActive,
+  OrchestrationV2ProviderGoal,
+  parseGoalCommand,
+  isDelegatedAppThread,
+  type OrchestrationV2GoalCommand,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2PlanArtifact,
+  type OrchestrationV2ProviderFailure,
+  type OrchestrationV2ProviderRetry,
+  type OrchestrationV2ProviderSession,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderTurn,
+  type OrchestrationV2PlanStep,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderMcpSignInError } from "@d4research/contracts/provider";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type {
+  ProviderUserInputAnswers,
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+  ProviderApprovalPushHooks,
+  ProviderRequestKind,
+  RuntimeMode,
+} from "@d4research/contracts/providerPolicy";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
+import type {
+  ServerProviderAuth,
+  ServerProviderCompatibilityAdvisory,
+  ServerProviderModel,
+} from "@d4research/contracts/server";
+import {
+  type AgentFeedbackMode,
+  type CodexMcpToolApproval,
+  codexMcpToolApprovalKey,
+  CodexSettings,
+} from "@d4research/contracts/settings";
 import { imageMimeTypeFromBytes } from "@d4research/shared/image";
 import { SKILL_MENTION_PATTERN } from "@d4research/shared/composerInlineTokens";
 import { trackAgentProcess, AgentScope } from "@d4research/shared/AgentScope";
@@ -83,42 +113,9 @@ import { appendGeneratedImageEmbeds } from "@d4research/shared/generatedImageMar
 import { parseSemver } from "@d4research/shared/semver";
 import { quoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
-import {
-  sharedToolGuardEnvironment,
-  toolGuardEnvironment,
-} from "@d4research/shared/toolGuardRuntime";
-import { openGuardReview } from "../../provider/ToolGuardReview.ts";
 import { mcpToolResultOutput } from "@d4research/shared/toolOutput";
 import { terminalOutputPlainText } from "@d4research/shared/terminalOutput";
 import { oauthCallbackUrl } from "@d4research/shared/oauthCallback";
-import type {
-  ChatAttachment,
-  CodexMcpToolApproval,
-  OrchestrationV2AppThread,
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2ExecutionNode,
-  ModelSelection,
-  OrchestrationV2PlanArtifact,
-  OrchestrationV2ProviderFailure,
-  OrchestrationV2ProviderRetry,
-  OrchestrationV2ProviderSession,
-  OrchestrationV2ProviderThread,
-  OrchestrationV2ProviderTurn,
-  OrchestrationV2PlanStep,
-  OrchestrationV2RuntimeRequest,
-  OrchestrationV2Subagent,
-  OrchestrationV2TurnItem,
-  ProviderUserInputAnswers,
-  ProviderApprovalDecision,
-  ProviderApprovalOption,
-  ProviderApprovalPushHooks,
-  ProviderRequestKind,
-  ProviderThreadId,
-  ProviderTurnId,
-  ProviderInstanceId,
-  ResolvedMcpServer,
-  RuntimeMode,
-} from "@d4research/contracts";
 import * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
@@ -142,9 +139,10 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   attachmentFileExtension,
   resolveAttachmentPath,
@@ -219,7 +217,6 @@ import {
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import { buildWorkspaceInstructions } from "@d4research/provider-core/server/runtimeInstructions";
-
 import {
   CODEX_DRIVER_KIND,
   CodexAppServerClientFactory,
@@ -229,6 +226,13 @@ import {
   type CodexAppServerClientOpenInput,
   enabledSkillNames,
 } from "./CodexAdapterSupport.ts";
+import { D4_AGENT_PREFIX, D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
+import { d4AgentMcpPairRecord } from "@d4research/contracts/d4Agent";
+import {
+  sharedToolGuardEnvironment,
+  toolGuardEnvironment,
+} from "@d4research/shared/toolGuardRuntime";
+import { openGuardReview } from "../../provider/ToolGuardReview.ts";
 
 const CODEX_PROVIDER = CODEX_DRIVER_KIND;
 
@@ -2346,7 +2350,7 @@ function redactCodexProtocolValue(value: unknown): unknown {
       return value;
     }
     try {
-      return pipe(
+      return Function.pipe(
         JSON.parse(trimmed) as unknown,
         boundProviderEventForLogging,
         redactCodexProtocolValue,

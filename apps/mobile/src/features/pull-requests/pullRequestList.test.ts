@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  EnvironmentId,
-  SourceControlProviderKind,
-  type PullRequestListEntry,
-  type PullRequestListResult,
-} from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type {
+  PullRequestListEntry,
+  PullRequestListResult,
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import {
   appendPullRequestListPage,
   DEFAULT_PR_LIST_CONTROLS,

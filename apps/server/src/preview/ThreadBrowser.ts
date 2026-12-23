@@ -1,9 +1,9 @@
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { PreviewError } from "@d4research/contracts/preview";
 import {
   type BrowserLinkTarget,
   DEFAULT_BROWSER_LINK_TARGET,
-  type PreviewError,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import {
   CLIENT_SETTINGS_FILE_NAME,
   decodeClientSettingsJson,

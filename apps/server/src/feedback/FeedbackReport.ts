@@ -1,4 +1,4 @@
-import { AgentFeedbackKind, AgentFeedbackTrace } from "@d4research/contracts";
+import { AgentFeedbackKind, AgentFeedbackTrace } from "@d4research/contracts/agentFeedback";
 import { resolveT3McpToolId } from "@d4research/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

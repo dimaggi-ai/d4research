@@ -1,4 +1,4 @@
-import { CommandId } from "@d4research/contracts";
+import { CommandId } from "@d4research/contracts/baseSchemas";
 import { randomUuidV4 } from "@d4research/provider-core/server/randomUuid";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import * as DateTime from "effect/DateTime";

@@ -1,13 +1,11 @@
-import {
-  SecretReference,
-  type EnvironmentId,
-  type SecretProviderConfig,
-  type SecretProviderId,
-  type SecretProviderKind,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { SecretReference, type SecretProviderId } from "@d4research/contracts/secretReference";
+import type { SecretProviderConfig, SecretProviderKind } from "@d4research/contracts/settings";
 import { builtInSecretProviderDefinitions } from "@d4research/secret-provider-definitions/registry";
-import { invalidSecretReferenceText } from "@d4research/client-runtime/secret-request";
-import { hasFeatureFlag } from "@d4research/client-runtime/state/server";
+import {
+  invalidSecretReferenceText,
+  supportsSecretReferences,
+} from "@d4research/client-runtime/secret-request";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -42,7 +40,7 @@ export function useSecretSources(environmentId: EnvironmentId): ReadonlyArray<Se
   const providers = useEnvironmentSettings(environmentId, (settings) => settings.secretProviders);
   const supported = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
-    (config) => hasFeatureFlag(config, "secretProviders") && config?.secretReferences === true,
+    supportsSecretReferences,
   );
   if (!supported) return NO_SECRET_SOURCES;
   return (Object.entries(providers) as Array<[SecretProviderId, SecretProviderConfig]>)

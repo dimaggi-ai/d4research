@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import * as TestSourceControlHost from "@d4research/source-control-testing/TestSourceControlHost";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as GitHubAgentEnvironment from "./gitHubAgentEnvironment.ts";
 import * as GitHubCredentials from "./GitHubCredentials.ts";

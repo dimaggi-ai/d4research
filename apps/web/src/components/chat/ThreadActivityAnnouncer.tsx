@@ -1,4 +1,4 @@
-import type { ScreenReaderAnnouncements } from "@d4research/contracts";
+import type { ScreenReaderAnnouncements } from "@d4research/contracts/settings";
 import { memo, useEffect, useRef } from "react";
 
 import { useLiveRegion } from "../../hooks/useLiveRegion";

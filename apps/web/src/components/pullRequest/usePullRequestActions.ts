@@ -5,17 +5,15 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
 import type {
-  EnvironmentId,
-  ProjectId,
   PullRequestAction,
   PullRequestDetail,
   PullRequestMergeMethod,
   PullRequestRef,
   PullRequestSummary,
-  ScopedProjectRef,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { useMessages, msg, select, plural, part } from "gt-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";

@@ -1,10 +1,16 @@
-import { keyTextOccurrences } from "../review/textOccurrenceKeys";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
-import type { ComponentType } from "react";
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import {
+  type ComponentType,
+  useLayoutEffect,
+  useRef,
+  useState,
+  memo,
+  useCallback,
+  useMemo,
+} from "react";
 import {
   Platform,
   Pressable,
@@ -26,7 +32,6 @@ import {
 } from "../diffs/nativeReviewDiffSurface";
 import { createNativeReviewDiffTheme } from "../review/nativeReviewDiffAdapter";
 import { renderVisibleWhitespace } from "../review/reviewDiffRendering";
-import type { ReviewHighlightedToken } from "../review/shikiReviewHighlighter";
 import { cn } from "../../lib/cn";
 import type { ResolvedMobileCodeSurface } from "../../lib/appearancePreferences";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
@@ -38,13 +43,14 @@ import {
   nativeSourceRowId,
 } from "./nativeSourceFileAdapter";
 import { SourceText } from "@d4research/mobile-source-text";
-
 import {
   boundedSelectableSourceTokens,
   prepareSourceFileDocument,
   selectableSourceHtml,
 } from "./source-file-document";
 import { sourceHighlightAtom } from "./sourceHighlightingState";
+import { keyTextOccurrences } from "../review/textOccurrenceKeys";
+import type { ReviewHighlightedToken } from "../review/shikiReviewHighlighter";
 
 interface SourceFileSurfaceProps {
   readonly contents: string;

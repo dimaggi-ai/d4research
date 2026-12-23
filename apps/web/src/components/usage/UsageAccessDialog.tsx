@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderUsageAccess,
   withProviderUsageAccess,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
 import { resolveProviderInstanceDisplayName } from "@d4research/client-runtime/state/provider-instance-display";
 import { usageAccessReadsLabel } from "@d4research/client-runtime/state/usage-access";
 import {

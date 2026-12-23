@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import type { VcsStatusResult } from "@d4research/contracts";
+import type { VcsStatusResult } from "@d4research/contracts/git";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { msg, plural, part, select } from "gt-react-native";

@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@d4research/contracts";
+import type { DesktopUpdateChannel, DesktopUpdateReleaseNote } from "@d4research/contracts/ipc";
 
 import { desktopUpdateChannelOf } from "@d4research/shared/cliRelease";
 

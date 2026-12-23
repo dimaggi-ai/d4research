@@ -1,4 +1,4 @@
-import type { IssueState, IssueTrackerKind } from "@d4research/contracts";
+import type { IssueState, IssueTrackerKind } from "@d4research/contracts/issue";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { CircleCheckIcon, CircleDotIcon, CircleSlashIcon, TicketIcon } from "lucide-react";
 

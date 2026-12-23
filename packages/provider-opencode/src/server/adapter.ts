@@ -1,5 +1,3 @@
-import { D4_AGENT_PREFIX } from "@d4research/provider-core/server/d4AgentPolicy";
-import { niaPermissions, prepareNiaRuntime, requireNiaMcp } from "./nia.ts";
 import type {
   Event as OpenCodeEvent,
   Message as OpenCodeMessage,
@@ -15,34 +13,38 @@ import * as HostProcess from "@d4research/shared/HostProcess";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { getModelSelectionStringOptionValue, trimMessageText } from "@d4research/shared/model";
 import { causeErrorTag } from "@d4research/shared/observability";
+import { mcpServerVariableRecord } from "@d4research/contracts/agentTools";
+import type {
+  PlanId,
+  ProviderSessionId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2PlanStep,
+  OrchestrationV2ProviderFailure,
+  OrchestrationV2ProviderRef,
+  OrchestrationV2ProviderRetry,
+  OrchestrationV2ProviderSession,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2Subagent,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
 import {
-  type AgentFeedbackMode,
   defaultInstanceIdForDriver,
-  type ModelSelection,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2PlanStep,
-  type OrchestrationV2ProviderFailure,
-  type OrchestrationV2ProviderRef,
-  type OrchestrationV2ProviderRetry,
-  type OrchestrationV2ProviderSession,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2RuntimeRequest,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2TurnItem,
-  type PlanId,
   ProviderDriverKind,
-  ProviderSetupError,
   type ProviderInstanceId,
-  type ProviderRequestKind,
-  type ProviderSessionId,
-  mcpServerVariableRecord,
-  type RuntimeRequestId,
-  type ThreadId,
-  settingsSecretLiteral,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ProviderRequestKind } from "@d4research/contracts/providerPolicy";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
+import type { AgentFeedbackMode } from "@d4research/contracts/settings";
+import { settingsSecretLiteral } from "@d4research/contracts/settingsSecretValue";
 import type { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
@@ -51,7 +53,6 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
@@ -62,7 +63,6 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-
 import { brokenVersionDetail } from "@d4research/provider-core/server/compatibility";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import { mcpToolPresentation } from "@d4research/provider-core/server/mcpToolPresentation";
@@ -96,6 +96,9 @@ import {
   subagentThreadTitle,
 } from "@d4research/provider-core/server/subagentProjection";
 import { openCodeCommandFailed, openCodeToolOutput, openCodeToolTurnItem } from "./toolItems.ts";
+import { D4_AGENT_PREFIX } from "@d4research/provider-core/server/d4AgentPolicy";
+import { niaPermissions, prepareNiaRuntime, requireNiaMcp } from "./nia.ts";
+import * as Path from "effect/Path";
 
 export const OPENCODE_PROVIDER = ProviderDriverKind.make("opencode");
 export const OPENCODE_DEFAULT_INSTANCE_ID = defaultInstanceIdForDriver(OPENCODE_PROVIDER);

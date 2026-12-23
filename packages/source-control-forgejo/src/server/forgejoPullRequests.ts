@@ -1,7 +1,6 @@
-import { SourceControlProviderKind } from "@d4research/contracts";
+import { SourceControlProviderKind, type ChangeRequest } from "@d4research/contracts/sourceControl";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
-import type { ChangeRequest } from "@d4research/contracts";
 
 /** Forgejo marks a draft by its title; these are its default `WORK_IN_PROGRESS_PREFIXES`. */
 const FORGEJO_WIP_PREFIX = /^\s*(?:\[WIP\]|WIP:)\s*/iu;

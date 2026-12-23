@@ -1,17 +1,16 @@
 import { resolveInteractionMode } from "../mcp/delegatedTaskModes.ts";
-import {
-  OrchestratorMcpFailure,
-  isProviderNativeSubagentThread,
-  type PeerRelayReply,
-  type PeerThreadOperation,
-  type PeerThreadReply,
-} from "@d4research/contracts";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import { isProviderNativeSubagentThread } from "@d4research/contracts/orchestrationV2";
+import type {
+  PeerRelayReply,
+  PeerThreadOperation,
+  PeerThreadReply,
+} from "@d4research/contracts/peers";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";

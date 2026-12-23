@@ -2,14 +2,14 @@ import {
   UsageLimitHistory as History,
   type UsageLimitHistoryInput,
   type UsageLimitHistoryPoint,
-  UsageReadError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usageLimitHistory";
+import { UsageReadError } from "@d4research/contracts/usage";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { SqlClient } from "effect/sql";
+import * as SqlClient from "effect/sql/SqlClient";
 
 const decodeHistory = Schema.decodeUnknownEffect(History);
 

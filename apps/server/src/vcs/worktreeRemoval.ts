@@ -1,4 +1,4 @@
-import { GitCommandError } from "@d4research/contracts";
+import { GitCommandError } from "@d4research/contracts/git";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

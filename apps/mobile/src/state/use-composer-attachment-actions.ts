@@ -3,7 +3,8 @@ import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { useMessages, msg } from "gt-react-native";
 import { useRef } from "react";
 
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type ServerConfig } from "@d4research/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { clampFileAttachmentUploadBytes } from "@d4research/client-runtime/state/attachments";
 import { nextPastedTextFileName } from "@d4research/client-runtime/text-paste";
 import { imageMimeType } from "@d4research/shared/image";

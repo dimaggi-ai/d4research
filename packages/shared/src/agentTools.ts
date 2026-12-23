@@ -1,4 +1,5 @@
-import type { ServerSettings, ThreadToolOverrides } from "@d4research/contracts";
+import type { ThreadToolOverrides } from "@d4research/contracts/agentTools";
+import type { ServerSettings } from "@d4research/contracts/settings";
 
 import { mergeProjectDisabledSkills } from "./projectSettings.ts";
 

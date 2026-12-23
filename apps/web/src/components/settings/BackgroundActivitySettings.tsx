@@ -2,8 +2,10 @@ import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
 import { SettingsIcon } from "lucide-react";
 import { msg, plural, T, useGT, useMessages, type Msg } from "gt-react";
 import { useRef, useState } from "react";
-import { type BackgroundActivityProfile } from "@d4research/contracts";
-import { DEFAULT_UNIFIED_SETTINGS } from "@d4research/contracts/settings";
+import {
+  type BackgroundActivityProfile,
+  DEFAULT_UNIFIED_SETTINGS,
+} from "@d4research/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@d4research/shared/backgroundActivitySettings";
 import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";

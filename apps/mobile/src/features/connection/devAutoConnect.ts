@@ -1,17 +1,21 @@
-import type { NavigationState, PartialState } from "@react-navigation/native";
-import { CommonActions, StackActions } from "@react-navigation/native";
-import { Atom, AsyncResult } from "effect/reactivity";
-import * as Cause from "effect/Cause";
-import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId } from "@d4research/contracts";
-import * as Dialog from "../../components/ui/Dialog";
-import { connectPairingUrl as connectPairingUrlCommand } from "../../connection/onboarding";
-
+import {
+  type NavigationState,
+  type PartialState,
+  CommonActions,
+  StackActions,
+} from "@react-navigation/native";
+import * as Atom from "effect/reactivity/Atom";
 import { findLinkedRoute, updateLinkedRoute } from "../../lib/appLinking";
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Cause from "effect/Cause";
+import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as Dialog from "../../components/ui/Dialog";
+import { connectPairingUrl as connectPairingUrlCommand } from "../../connection/onboarding";
 
 export interface PairingOutcome {
   readonly ok: boolean;

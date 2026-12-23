@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@d4research/contracts";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import { createEnvironmentRpcQueryAtomFamily } from "@d4research/client-runtime/state/runtime";
 import { connectionAtomRuntime } from "../connection/runtime";
 

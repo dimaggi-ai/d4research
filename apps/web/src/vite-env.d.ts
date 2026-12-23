@@ -1,7 +1,8 @@
 /// <reference types="vite-plus/test/matchers" />
 /// <reference types="vite-plus/client" />
 
-import type { DesktopBridge, ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { DesktopBridge } from "@d4research/contracts/ipc";
 
 interface ImportMetaEnv {
   readonly VITE_HTTP_URL: string;

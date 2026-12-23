@@ -1,4 +1,5 @@
-import type { ProjectWorkspace, VcsRef } from "@d4research/contracts";
+import type { ProjectWorkspace } from "@d4research/contracts/project";
+import type { VcsRef } from "@d4research/contracts/git";
 
 export interface FileWorktreeOption {
   readonly path: string;

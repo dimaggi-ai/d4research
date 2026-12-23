@@ -1,8 +1,5 @@
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type PullRequestProviderSummary,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestProviderSummary } from "@d4research/contracts/pullRequest";
 import {
   assignProjectsToEnvironments,
   rememberPullRequestHosts,

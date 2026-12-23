@@ -7,33 +7,34 @@ import {
   createScopeStopper,
   exitSignalFromCause,
 } from "@d4research/shared/AgentScope";
-import { parseToolGuardReview, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
 import { commandDescription } from "@d4research/shared/toolActivity";
 import { readToolOutputImage } from "@d4research/shared/toolOutput";
 import { viewedImagePreviewPath } from "@d4research/shared/mediaPreview";
 import * as Predicate from "effect/Predicate";
+import type { MessageId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2ProviderFailure,
+  OrchestrationV2ProviderRef,
+  OrchestrationV2ProviderRetry,
+  OrchestrationV2ProviderSession,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2Subagent,
+  OrchestrationV2TurnItem,
+  OrchestrationV2UserInputQuestion,
+  OrchestrationV2ProviderTurnTokenUsage,
+} from "@d4research/contracts/orchestrationV2";
 import {
   ProviderDriverKind,
-  type ChatAttachment,
-  type ModelSelection,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2ProviderFailure,
-  type OrchestrationV2ProviderRef,
-  type OrchestrationV2ProviderRetry,
-  type OrchestrationV2ProviderSession,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2RuntimeRequest,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2UserInputQuestion,
-  type ProviderApprovalDecision,
   type ProviderInstanceId,
-  type MessageId,
-  type OrchestrationV2ProviderTurnTokenUsage,
-  type TurnTokenUsage,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
+import type { TurnTokenUsage } from "@d4research/contracts/providerRuntime";
 import type { PiSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -51,7 +52,6 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import {
   canSuggestPrompt,
@@ -109,6 +109,7 @@ import {
   PI_T3_SERVICE_TIER_COMMAND,
 } from "./mcpExtensionSource.ts";
 import { PI_STANDARD_SERVICE_TIER } from "./modelCapabilities.ts";
+import { parseToolGuardReview, toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 
 export const PI_PROVIDER = ProviderDriverKind.make("pi");
 const PI_DRIVER_KIND = PI_PROVIDER;

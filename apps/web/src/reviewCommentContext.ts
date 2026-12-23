@@ -1,5 +1,6 @@
 import type { FileDiffMetadata, SelectedLineRange, SelectionSide } from "@pierre/diffs";
-import { PullRequestContextMetadata, type PullRequestReviewPosition } from "@d4research/contracts";
+import { PullRequestContextMetadata } from "@d4research/contracts/composerContext";
+import type { PullRequestReviewPosition } from "@d4research/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 import { quoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import {

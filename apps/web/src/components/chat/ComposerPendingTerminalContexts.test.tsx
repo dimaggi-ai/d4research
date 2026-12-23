@@ -1,7 +1,6 @@
-import { ThreadId } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import { renderToStaticMarkup } from "../../../test/renderToStaticMarkup";
 import { describe, expect, it } from "vite-plus/test";
-
 import { ComposerPendingTerminalContextChip } from "./ComposerPendingTerminalContexts";
 
 describe("ComposerPendingTerminalContextChip", () => {

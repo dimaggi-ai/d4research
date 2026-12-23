@@ -1,11 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import {
-  RunId,
-  ThreadId,
-  TurnItemId,
-  MessageId,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+import { RunId, ThreadId, TurnItemId, MessageId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { selectAppProviderHistory } from "./appProviderHistory.ts";
 const now = DateTime.makeUnsafe("2026-10-24T12:00:00Z");

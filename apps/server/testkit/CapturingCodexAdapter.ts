@@ -1,15 +1,16 @@
 import {
   MessageId,
-  type ModelSelection,
-  type OrchestrationV2ProviderSession,
-  type OrchestrationV2ProviderThread,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
-  type ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+  type ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2ProviderSession,
+  OrchestrationV2ProviderThread,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

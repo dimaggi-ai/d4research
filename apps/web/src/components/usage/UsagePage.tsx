@@ -3,13 +3,13 @@ import { usesChatGptSharing } from "@d4research/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
   type UsageProviderKind,
   type UsageSummaryInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 import { CircleAlertIcon, ChevronDownIcon, InfoIcon, SlidersHorizontalIcon } from "lucide-react";
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -22,7 +22,6 @@ import {
   usageEnvironmentProgress,
   usageLoadingState,
 } from "@d4research/client-runtime/state/usage-progress";
-
 import {
   isCompatibleUsageContractVersion,
   isModelCostUnknown,
@@ -30,7 +29,6 @@ import {
   type HourlyTotals,
   type MergedUsage,
 } from "@d4research/shared/usageMerge";
-
 import { cn } from "../../lib/utils";
 import {
   handleHighlightedPinKeyDown,
@@ -61,8 +59,8 @@ import {
   makeWindow,
 } from "@d4research/shared/usageFormat";
 import {
-  formatCacheSavings,
   formatUsageContractMismatch,
+  formatCacheSavings,
   usageSourceMessages,
 } from "@d4research/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";

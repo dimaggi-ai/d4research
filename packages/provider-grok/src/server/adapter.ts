@@ -3,41 +3,6 @@ import {
   XAiPromptFailureText,
   isXAiTaskCompletedWakeNotification,
   xAiRateLimitedErrorCode,
-} from "./xaiAcpExtension.ts";
-import { discoverGrokSkills, leadingGrokSkillMention } from "./skills.ts";
-import * as HostProcess from "@d4research/shared/HostProcess";
-import { resolveSelfInvocation, type SelfInvocation } from "@d4research/shared/nodeRuntime";
-import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
-import {
-  defaultInstanceIdForDriver,
-  ProviderDriverKind,
-  type OrchestrationV2ProviderCapabilities,
-  type RuntimeMode,
-} from "@d4research/contracts";
-import { GrokSettings } from "../settings.ts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
-import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
-import type * as Scope from "effect/Scope";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
-import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
-
-import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
-import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
-import { makeAcpNativeLoggerFactory } from "@d4research/provider-acp/server/nativeLogging";
-import {
-  applyGrokAcpModelSelection,
-  currentGrokModelIdFromSessionSetup,
-  GROK_DEFAULT_MODEL_SLUG,
-  grokApprovalOptions,
-  makeGrokAcpRuntime,
-  resolveGrokAcpBaseModelId,
-} from "./acpSupport.ts";
-import { grokReasoningOptionsFromModel } from "./status.ts";
-import {
   extractGrokPlanMarkdownFromToolCallData,
   extractXAiAcpBackgroundToolMutation,
   extractXAiAcpSubagentEndNotice,
@@ -59,6 +24,38 @@ import {
   XAiAskUserQuestionRequest,
   XAiExitPlanModeRequest,
 } from "./xaiAcpExtension.ts";
+import { discoverGrokSkills, leadingGrokSkillMention } from "./skills.ts";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { resolveSelfInvocation, type SelfInvocation } from "@d4research/shared/nodeRuntime";
+import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
+import {
+  defaultInstanceIdForDriver,
+  ProviderDriverKind,
+} from "@d4research/contracts/providerInstance";
+import type { OrchestrationV2ProviderCapabilities } from "@d4research/contracts/orchestrationV2";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import { GrokSettings } from "../settings.ts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as EffectAcpErrors from "effect-acp/errors";
+import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
+import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
+import { makeAcpNativeLoggerFactory } from "@d4research/provider-acp/server/nativeLogging";
+import {
+  applyGrokAcpModelSelection,
+  currentGrokModelIdFromSessionSetup,
+  GROK_DEFAULT_MODEL_SLUG,
+  grokApprovalOptions,
+  makeGrokAcpRuntime,
+  resolveGrokAcpBaseModelId,
+} from "./acpSupport.ts";
+import { grokReasoningOptionsFromModel } from "./status.ts";
 import { mergeProviderInstanceEnvironment } from "@d4research/provider-core/server/instanceEnvironment";
 import { acpPermissionDisposition } from "@d4research/provider-acp/server/clientPolicy";
 import {

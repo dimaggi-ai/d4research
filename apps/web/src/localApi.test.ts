@@ -1,6 +1,9 @@
-import { type DesktopBridge } from "@d4research/contracts";
-import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts";
-import { type ConfirmDialogOptions, type ContextMenuItem } from "@d4research/contracts";
+import type {
+  DesktopBridge,
+  ConfirmDialogOptions,
+  ContextMenuItem,
+} from "@d4research/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const showContextMenuFallbackMock =

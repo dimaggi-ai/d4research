@@ -1,5 +1,5 @@
 import { toServerClock } from "@d4research/client-runtime/clock";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { formatDuration } from "@d4research/shared/orchestrationTimingCopy";
 import { type M, msg } from "gt-react";
 

@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import { AuthFilesystemReadScope, type EnvironmentId } from "@d4research/contracts";
+import { AuthFilesystemReadScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useGT } from "gt-react";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";

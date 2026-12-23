@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useGT } from "gt-react";
-import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { SettingsRow, SettingResetButton, SettingsSection } from "./settingsLayout";

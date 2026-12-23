@@ -3,7 +3,7 @@ import {
   resolveNewThreadProject,
 } from "@d4research/client-runtime/state/new-thread-project";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 
 import { appAtomRegistry } from "./atom-registry";
 import { connectedEnvironmentIdsAtom } from "./presentation";

@@ -1,14 +1,13 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { enrichProviderSnapshotWithVersionAdvisory } from "@d4research/provider-core/server/maintenanceResolver";
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -18,6 +17,8 @@ import * as Sink from "effect/Sink";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Layer from "effect/Layer";
 
 const snapshot: ServerProvider = {
   instanceId: ProviderInstanceId.make("claude"),

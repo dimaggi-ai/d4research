@@ -1,10 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerSettings,
-} from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@d4research/contracts/settings";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { vi } from "vite-plus/test";
@@ -12,7 +9,6 @@ import * as Pipelines from "./D4AgentPipelines.ts";
 import * as Settings from "../serverSettings.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
-
 import { nanoWatchPrompt } from "@d4research/shared/devPipeline";
 import preset from "../../../../docs/operations/nano-watch.json" with { type: "json" };
 

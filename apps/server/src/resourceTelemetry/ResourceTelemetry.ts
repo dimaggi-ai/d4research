@@ -1,12 +1,12 @@
+import type { HostPowerSnapshot } from "@d4research/contracts/background";
 import type {
   DesktopHostTelemetrySnapshot,
-  HostPowerSnapshot,
   ResourceMonitorSnapshotEvent,
   ResourceTelemetryHealth,
   ResourceTelemetryHistoryInput,
   ResourceTelemetryRetryResult,
   ResourceTelemetrySnapshot,
-} from "@d4research/contracts";
+} from "@d4research/contracts/resourceTelemetry";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

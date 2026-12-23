@@ -1,4 +1,5 @@
-import type { EnvironmentId, SshDeviceHostConfig } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SshDeviceHostConfig } from "@d4research/contracts/device";
 import { msg } from "gt-react";
 
 import { translatableError } from "@d4research/client-runtime/errors";

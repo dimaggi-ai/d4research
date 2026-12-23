@@ -1,8 +1,6 @@
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  type ServerSelfUpdateCapability,
-} from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerSelfUpdateCapability } from "@d4research/contracts/environment";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

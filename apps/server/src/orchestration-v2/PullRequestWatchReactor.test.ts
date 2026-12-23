@@ -4,18 +4,19 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
-  IssueTrackerKind,
   MessageId,
-  type ModelSelection,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import { IssueTrackerKind } from "@d4research/contracts/issue";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import {
   type PullRequestComment,
   type PullRequestDetail,
   PullRequestOperationError,
-  SourceControlProviderKind,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import { fakePullRequestProvider } from "@d4research/source-control-testing/fakeSourceControlDriver";
 import * as DateTime from "effect/DateTime";

@@ -1,4 +1,5 @@
-import type { ClaudeSettings, ProviderInstanceEnvironment } from "@d4research/contracts";
+import type { ProviderInstanceEnvironment } from "@d4research/contracts/providerInstance";
+import type { ClaudeSettings } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

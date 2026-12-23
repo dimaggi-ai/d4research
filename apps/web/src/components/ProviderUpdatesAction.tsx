@@ -1,7 +1,8 @@
 import { useAtomSet } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { AuthProvidersManageScope, PROVIDER_DISPLAY_NAMES } from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
 import {
   isAtomCommandInterrupted,
   settlePromise,

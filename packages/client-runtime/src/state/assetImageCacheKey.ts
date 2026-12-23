@@ -1,8 +1,5 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-} from "@d4research/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import { sourceControlClients } from "../sourceControlClients.ts";
 

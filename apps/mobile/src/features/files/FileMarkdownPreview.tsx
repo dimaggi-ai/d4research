@@ -1,10 +1,10 @@
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { resolveMobileMarkdownMediaSource } from "../../lib/markdownMediaSource";
 import { getBrowseDirectoryPath } from "@d4research/client-runtime/state/projects";
 import { maskMarkdownFrontmatter } from "@d4research/shared/markdownFrontmatter";
-import { StackActions, useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import { useCallback, useMemo, useState } from "react";
+import { useState, useCallback, useMemo } from "react";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import {
@@ -14,7 +14,6 @@ import {
 } from "@d4research/shared/markdownChunks";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { RefreshControl } from "../../components/ui/RefreshControl";
-
 import { tryOpenWebLink } from "../../lib/openExternalUrl";
 import { resolveNativeMarkdownTypography } from "../../lib/appearancePreferences";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";

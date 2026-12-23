@@ -1,19 +1,13 @@
-import { FolderPlusIcon } from "lucide-react";
-import { resolveEnvModeLabel } from "../BranchToolbar.logic";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useComposerMenuState } from "../chat/useComposerMenuState";
-
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@d4research/contracts/settings";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { mapAtomCommandResult, settlePromise } from "@d4research/client-runtime/state/runtime";
 import { scopeProjectRef, scopeThreadRef } from "@d4research/client-runtime/environment";
 import { planProjectRemoval } from "@d4research/client-runtime/state/projects";
-import {
-  type EnvironmentId,
-  type ProjectWorkspace,
-  type SidebarProjectGroupingMode,
-} from "@d4research/contracts";
 import {
   checkProjectAccess,
   reportProjectFailure,
@@ -21,13 +15,10 @@ import {
   type ProjectGroupUpdate,
 } from "../../hooks/useProjectGroupUpdate";
 import { Navigate, useLocation, useNavigate } from "@tanstack/react-router";
-import { InfoIcon, Trash2Icon } from "lucide-react";
+import { InfoIcon, Trash2Icon, FolderPlusIcon } from "lucide-react";
 import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
-import { useOpenDirectoryCommandPalette } from "../../commandPaletteContext";
-import { cn } from "../../lib/utils";
 import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
@@ -41,7 +32,6 @@ import {
 } from "../../sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { readThreadShells, waitForProjectRemoval } from "../../state/entities";
-import { linkProjects } from "../../projectLinks";
 import { refreshProjectFaviconUrl } from "../../state/assets";
 import { projectEnvironment } from "../../state/projects";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -63,8 +53,6 @@ import {
 } from "./ProjectFaviconPickerDialog";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
-import { useAccentColorStore } from "../../accentColorStore";
-import { ACCENT_COLOR_OPTIONS, accentColorLabel, resolveAccentHex } from "../../lib/accentColors";
 import { ProjectRepositoriesSettings } from "./ProjectRepositoriesSettings";
 import { ProjectWorktreeLayoutSettings } from "./ProjectWorktreeLayoutSettings";
 import {
@@ -81,6 +69,13 @@ import { shellSnapshotSequence } from "@d4research/client-runtime/state/shell";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipPath } from "../ui/tooltip";
+import { resolveEnvModeLabel } from "../BranchToolbar.logic";
+import type { ProjectWorkspace } from "@d4research/contracts/project";
+import { useOpenDirectoryCommandPalette } from "../../commandPaletteContext";
+import { cn } from "../../lib/utils";
+import { linkProjects } from "../../projectLinks";
+import { useAccentColorStore } from "../../accentColorStore";
+import { ACCENT_COLOR_OPTIONS, accentColorLabel, resolveAccentHex } from "../../lib/accentColors";
 
 function pathIsPrimary(path: string, primaryPath: string): boolean {
   return path === primaryPath;

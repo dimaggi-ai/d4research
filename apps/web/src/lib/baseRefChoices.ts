@@ -1,4 +1,4 @@
-import type { VcsRef } from "@d4research/contracts";
+import type { VcsRef } from "@d4research/contracts/git";
 import { refSearchMatches } from "@d4research/shared/git";
 
 export interface BaseRefChoice {

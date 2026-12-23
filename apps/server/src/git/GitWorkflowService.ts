@@ -2,10 +2,30 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
-
+import { trimAsciiWhitespace } from "@d4research/contracts/baseSchemas";
 import {
   GitManagerError,
   GitCommandError,
+  type VcsSwitchRefInput,
+  type VcsSwitchRefResult,
+  type VcsCreateRefInput,
+  type VcsCreateRefResult,
+  type VcsCreateWorktreeInput,
+  type VcsCreateWorktreeResult,
+  type VcsListRefsInput,
+  type VcsListRefsResult,
+  type GitManagerServiceError,
+  type GitPreparePullRequestThreadInput,
+  type GitPreparePullRequestThreadResult,
+  type GitPullRequestRefInput,
+  type VcsPullResult,
+  type GitResolvePullRequestResult,
+  type GitRunStackedActionInput,
+  type GitRunStackedActionResult,
+  type VcsStatusInput,
+  type VcsStatusLocalResult,
+  type VcsStatusRemoteResult,
+  type VcsStatusResult,
   type GitCommitStagedInput,
   type GitCommitStagedResult,
   type GitDetailedStatusResult,
@@ -22,41 +42,19 @@ import {
   type GitResolveConflictInput,
   type GitStageFilesInput,
   type GitUnstageFilesInput,
-  type VcsSwitchRefInput,
-  type VcsSwitchRefResult,
-  type VcsCreateRefInput,
-  type VcsCreateRefResult,
-  type VcsCreateWorktreeInput,
-  type VcsCreateWorktreeResult,
   type VcsFetchResult,
-  type VcsListRefsInput,
-  type VcsListRefsResult,
-  type GitManagerServiceError,
-  type VcsError,
-  type GitPreparePullRequestThreadInput,
-  type GitPreparePullRequestThreadResult,
-  type GitPullRequestRefInput,
-  type VcsPullResult,
-  type GitResolvePullRequestResult,
-  type GitRunStackedActionInput,
-  type GitRunStackedActionResult,
-  type VcsStatusInput,
-  type VcsStatusLocalResult,
-  type VcsStatusRemoteResult,
-  type VcsStatusResult,
-} from "@d4research/contracts";
-
-import { trimAsciiWhitespace } from "@d4research/contracts";
+} from "@d4research/contracts/git";
+import type { VcsError } from "@d4research/contracts/vcs";
 import * as GitManager from "./GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
+import { withGitActionLease, withGitCheckoutLease } from "../workspace/workspaceLease.ts";
 import {
   GIT_HISTORY_FORMAT,
   parseGitCommitFiles,
   parseGitHistory,
   parseGitHistoryCommit,
 } from "./GitHistory.ts";
-import { withGitActionLease, withGitCheckoutLease } from "../workspace/workspaceLease.ts";
 
 export interface GitWorkflowCheckoutOptions {
   /** Runs inside the checkout lease before changing HEAD. */

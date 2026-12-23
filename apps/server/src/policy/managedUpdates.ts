@@ -2,7 +2,7 @@ import {
   managedNightlyDeniedMessage,
   managedUpdatesMessage,
   type ManagedPolicyDocument,
-} from "@d4research/contracts";
+} from "@d4research/contracts/managedPolicy";
 import type { CliReleaseChannel } from "@d4research/shared/cliRelease";
 
 /**

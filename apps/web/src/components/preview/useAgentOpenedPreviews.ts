@@ -1,4 +1,5 @@
-import type { DeviceServiceState, ScopedThreadRef } from "@d4research/contracts";
+import type { DeviceServiceState } from "@d4research/contracts/device";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { useEffect, useRef } from "react";
 import { useClientSettings } from "../../hooks/useSettings";

@@ -1,15 +1,16 @@
+import type { AssetImageDimensions, AssetResource } from "@d4research/contracts/assets";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
+  type OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import {
   isToolLifecycleItemType,
-  type AssetImageDimensions,
-  type AssetResource,
   type RuntimeItemStatus,
   type ToolActivitySource,
   type ToolActivitySurface,
   type ToolActivityIcon,
-  type OrchestrationV2TurnItem,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerRuntime";
 import type { ToolCallVisibility } from "@d4research/contracts/settings";
 import {
   resolveT3McpSummaryAction,
@@ -170,7 +171,7 @@ export function providerErrorPresentation(
 }
 
 export interface WorkLogPresentationEntry {
-  readonly questionAnswer?: import("@d4research/contracts").UserInputAttachmentAnswerPayload;
+  readonly questionAnswer?: import("@d4research/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   readonly id: string;
   readonly createdAt: string;
   readonly label: string;

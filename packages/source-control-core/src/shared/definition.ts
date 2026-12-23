@@ -1,15 +1,16 @@
+import { TrimmedNonEmptyString, TrimmedString } from "@d4research/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
+import type {
+  PullRequestAction,
+  PullRequestActor,
+  PullRequestReviewVerdict,
+} from "@d4research/contracts/pullRequest";
+import { secretSetting } from "@d4research/contracts/settings";
+import { SettingsSecretValue } from "@d4research/contracts/settingsSecretValue";
 import {
-  type PullRequestAction,
-  type PullRequestActor,
-  type PullRequestReviewVerdict,
-  type RepositoryIdentity,
-  secretSetting,
-  SettingsSecretValue,
   SourceControlProviderKind,
   type SourceControlProviderInfo,
-  TrimmedNonEmptyString,
-  TrimmedString,
-} from "@d4research/contracts";
+} from "@d4research/contracts/sourceControl";
 import {
   canonicalRepositoryPath,
   normalizeGitRemoteUrl,

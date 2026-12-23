@@ -1,6 +1,5 @@
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
-
 import { resolveProviderInstanceAcpRegistryIconUrl } from "./ProviderInstanceIcon";
 
 describe("resolveProviderInstanceAcpRegistryIconUrl", () => {

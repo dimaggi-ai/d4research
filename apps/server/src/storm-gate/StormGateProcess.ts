@@ -10,12 +10,8 @@ import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
-
-import {
-  StormGateError,
-  type StormGateSettings,
-  type StormGateStatus,
-} from "@d4research/contracts";
+import { StormGateError, type StormGateStatus } from "@d4research/contracts/stormGate";
+import type { StormGateSettings } from "@d4research/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -23,7 +19,6 @@ import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
-
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";

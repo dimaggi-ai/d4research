@@ -3,7 +3,7 @@ import {
   D4BrainContext,
   isD4OverviewSilentReply as isSilentReply,
   type D4AgentSettings,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
 import { sha256Hex } from "@d4research/shared/hash";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";

@@ -1,12 +1,11 @@
+import { EnvironmentAuthorizationError } from "@d4research/contracts/auth";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentAuthorizationError,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import * as Cause from "effect/Cause";

@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, ScheduledTaskId } from "@d4research/contracts";
+import { EnvironmentId, ScheduledTaskId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -7,17 +8,15 @@ import {
   redirect,
   type ParsedLocation,
 } from "@tanstack/react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-
-import { resolveSettingsScope } from "./settingsScope";
+import { describe, expect, it, afterEach, beforeEach, vi } from "vite-plus/test";
 import {
   redirectSettingsEntry,
   retainSettingsScope,
   validateSettingsRouteSearch,
 } from "./settingsScopeNavigation";
-
 import { Route as ProvidersRoute } from "../../routes/_chat.settings.providers";
 import { validateScheduledTasksSearch } from "./scheduledTasksSettings.logic";
+import { resolveSettingsScope } from "./settingsScope";
 
 const checkoutSearch = {
   project: "repository:t3code",

@@ -1,18 +1,17 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
+  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
-
 import {
+  buildIncomingShareDraft,
+  hasIncomingShareContent,
   isOwnedShareFileUri,
   isShareFileUriUnderOwnedRoots,
   selectIncomingShareAttachments,
   selectIncomingShareAttachmentsForServer,
-  buildIncomingShareDraft,
-  hasIncomingShareContent,
 } from "./incoming-share-model";
 
 const nativeImage = vi.hoisted(() => ({

@@ -1,9 +1,12 @@
 import type { ProviderMentionSkill } from "@d4research/client-runtime/providerSkills";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
+import {
+  resolvePathLinkTarget,
+  buildFileLinkParentSuffixByPath,
+  fileLinkLabel,
+} from "@d4research/shared/fileLinks";
 import { clientHostEnvironmentAtom } from "../state/clientHostEnvironment";
-import { buildFileLinkParentSuffixByPath, fileLinkLabel } from "@d4research/shared/fileLinks";
 import {
   isMarkdownFileLinkLabel,
   isWindowsDrivePathHref,
@@ -19,20 +22,29 @@ import {
 } from "@d4research/shared/markdownLinks";
 import { maskMarkdownFrontmatter } from "@d4research/shared/markdownFrontmatter";
 import {
-  isAbsolutePath,
   isHostPath,
   isWindowsDrivePath,
   resolveWorkspaceFilePath,
+  isAbsolutePath,
 } from "@d4research/shared/path";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import {
+  SOURCE_CONTROL_MEDIA_ASSET,
+  AssetWorkspaceAssetNotFoundError,
+} from "@d4research/contracts/assets";
+import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
-  SOURCE_CONTROL_MEDIA_ASSET,
-} from "@d4research/contracts";
+  AuthPreviewOperateScope,
+} from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { EditorId } from "@d4research/contracts/editor";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2MessageMediaSizes } from "@d4research/contracts/orchestrationV2";
+import type { ServerConfig } from "@d4research/contracts/server";
+import type { ThreadPullRequestKey } from "@d4research/contracts/threadPullRequest";
 import { chatMarkdownImageSource } from "@d4research/shared/markdownHast";
 import { useAtomValue } from "@effect/atom-react";
-
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextClipboardHtml,
@@ -56,24 +68,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  AssetWorkspaceAssetNotFoundError,
-  AuthPreviewOperateScope,
-  type EditorId,
-  type EnvironmentId,
-  type OrchestrationV2MessageMediaSizes,
-  type ProjectId,
-  type ServerConfig,
-  type ScopedThreadRef,
-  type ThreadPullRequestKey,
-} from "@d4research/contracts";
-import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import type {
-  CodexArtifactTemplate,
-  CodexArtifactTemplateKind,
+import {
+  type CodexArtifactTemplate,
+  type CodexArtifactTemplateKind,
+  artifactTemplateFromHastProperties,
 } from "@d4research/shared/codexArtifactTemplates";
 import { codexArtifactTemplatePresentationLabel } from "@d4research/shared/codexArtifactTemplatesCopy";
 import {
@@ -87,8 +89,10 @@ import { HostImageUrlContext } from "./chat/hostImageUrl";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
-import React, {
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import React from "react";
+import {
   Suspense,
   type ComponentProps,
   type ClipboardEvent as ReactClipboardEvent,
@@ -108,7 +112,6 @@ import { parseWorkflowRunHref } from "@d4research/shared/workflowRunLinks";
 import { Link } from "@tanstack/react-router";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink, threadLinkOrigins } from "./chat/MarkdownThreadLink";
-import { artifactTemplateFromHastProperties } from "@d4research/shared/codexArtifactTemplates";
 import {
   decodeMarkdownLinkEscapes,
   renderCodexInlineDirectivesAsMarkdown,
@@ -120,7 +123,7 @@ import {
 } from "./chat/ExpandedImagePreview";
 import { ExpandedImageDialog } from "./chat/ExpandedImageDialog";
 import { markdownImageGallery } from "./chat/markdownImageGallery";
-import { type MediaActionSource } from "./media/MediaActions";
+import type { MediaActionSource } from "./media/MediaActions";
 import { useFileCopy } from "./files/useFileCopy";
 import { useFileDownload } from "./files/useFileDownload";
 import { resolveProtocolRelativeMediaUrl } from "./media/mediaContent";
@@ -153,9 +156,9 @@ import {
   normalizeMarkdownLinkHrefKey,
   resolveInlineCodeFileLinkMeta,
   resolveMarkdownFileLinkMeta,
-  resolveMarkdownFilePanelTarget,
   rewriteMarkdownFileUriHref,
   type MarkdownFileLinkMeta,
+  resolveMarkdownFilePanelTarget,
   type MarkdownWorkspaceRootCandidate,
 } from "../markdown-links";
 import {
@@ -198,13 +201,13 @@ import {
   findAgentReplyFile,
   type AgentDirectoryGroup,
   needsWorkspaceBasenameLookup,
-  pickWorkspacePathMatch,
-  stripRepeatedWorkspacePrefix,
   pickCaseInsensitiveLinkMatch,
   pickProjectLinkMatch,
   pickWorkspaceLinkMatch,
   WORKSPACE_BASENAME_LOOKUP_LIMIT,
   workspaceLinkLookupQuery,
+  pickWorkspacePathMatch,
+  stripRepeatedWorkspacePrefix,
 } from "@d4research/client-runtime/workspace-basename-lookup";
 import { resolvePullRequestPreviewTarget } from "@d4research/client-runtime/change-request-links";
 import {
@@ -234,6 +237,7 @@ import { resolveLinkTarget } from "../browser/browserLinkTarget";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
+import { MarkdownFindContext } from "./chat/markdownFindContext";
 import { createMarkdownRenderer, type MarkdownParseOptions } from "./chat/markdownRenderer";
 import type { MarkdownExtensions } from "../markdown/wordsHast";
 import {
@@ -2529,7 +2533,7 @@ function parseOptions(
 ): MarkdownParseOptions {
   let byFlags = markdownOptions.get(extensions);
   if (!byFlags) markdownOptions.set(extensions, (byFlags = new Map()));
-  const key = `${+flags.math}${+flags.breaks}${+flags.escapeHtml}${+flags.insights}${+flags.questions}${+flags.speechOffsets}${+flags.localFileLinks}`;
+  const key = `${+flags.math}${+flags.breaks}${+flags.escapeHtml}${+flags.insights}${+flags.questions}${+flags.speechOffsets}${+flags.localFileLinks}${+flags.mathSearch}`;
   let options = byFlags.get(key);
   if (!options) byFlags.set(key, (options = { ...flags, extensions }));
   return options;
@@ -2770,12 +2774,14 @@ function ChatMarkdown({
       { text, inline, ...props },
       canSplitStreamingBlocks ? streamingBlocks : undefined,
     );
+  const searching = use(MarkdownFindContext);
   const Root = inline ? "span" : "div";
   const bindMarkdownRef = (node: HTMLElement | null) => {
     markdownRef.current = node;
   };
   const markdown = parseOptions(extensions, {
     math: componentState.mathEnabled,
+    mathSearch: searching && componentState.mathEnabled && /[$\\]/.test(text),
     localFileLinks: !componentState.sourceControlContent,
     breaks: lineBreaks,
     escapeHtml: !parseRawHtml,

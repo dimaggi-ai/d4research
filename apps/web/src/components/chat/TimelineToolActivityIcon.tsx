@@ -1,6 +1,6 @@
 import type { WorkEntryIconName } from "@d4research/client-runtime/work-log/entry-icon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { type ToolActivityIcon } from "@d4research/contracts";
+import type { ToolActivityIcon } from "@d4research/contracts/providerRuntime";
 import { toolActivityFaviconUrl } from "@d4research/shared/favicon";
 import { getProjectFaviconCacheKey } from "@d4research/shared/projectFavicon";
 import { use, useState } from "react";

@@ -1,4 +1,8 @@
-import type { ModelSelection, ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
 import {
   resolveSelectableProviderInstanceEntry,
   type ProviderInstanceEntry,

@@ -1,8 +1,8 @@
-import {
-  WS_METHODS,
-  type BundledServerRuntime,
-  type DesktopBundledServerUpdateInput,
-} from "@d4research/contracts";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import type {
+  BundledServerRuntime,
+  DesktopBundledServerUpdateInput,
+} from "@d4research/contracts/ipc";
 import { EnvironmentRegistry } from "@d4research/client-runtime/connection";
 import { subscribe } from "@d4research/client-runtime/rpc";
 import { createRuntimeCommand } from "@d4research/client-runtime/state/runtime";

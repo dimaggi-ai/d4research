@@ -1,12 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  SecretProviderId,
-  SecretProviderKind,
-  type SecretReference,
-  type ServerSettings,
-} from "@d4research/contracts";
+import { SecretProviderId, type SecretReference } from "@d4research/contracts/secretReference";
+import { SecretProviderKind, type ServerSettings } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

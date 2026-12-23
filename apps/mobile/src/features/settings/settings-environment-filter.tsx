@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { buildProjectGroups } from "@d4research/client-runtime/state/project-grouping";
 import { isSettingsScopeConfigPending } from "@d4research/client-runtime/state/shared-settings";
 import { useLocale, useMessages } from "gt-react-native";

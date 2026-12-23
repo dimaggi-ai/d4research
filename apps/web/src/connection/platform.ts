@@ -23,15 +23,15 @@ import {
 import { bootstrapRemoteBearerSession } from "@d4research/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@d4research/client-runtime/environment";
 import { clearIssueCommentDraftsEnvironment } from "@d4research/client-runtime/state/issues";
+import { AuthStandardClientScopes } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthStandardClientScopes,
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
   type DesktopSshEnvironmentBootstrap,
   type DesktopSshEnvironmentTarget,
-  type EnvironmentId,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -41,8 +41,8 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
-
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import { APP_VERSION } from "../branding";
 import { readDesktopPrimaryBearerToken } from "../environments/primary/desktopAuth";
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 import {
@@ -50,8 +50,6 @@ import {
   type PrimaryEnvironmentTarget,
 } from "../environments/primary/target";
 import { clearComposerDraftsEnvironment } from "../composerDraftStore";
-import { APP_VERSION } from "../branding";
-import { clientPresentationMetadata } from "./clientMetadata";
 import { isHostedStaticApp } from "../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -62,6 +60,7 @@ import {
 } from "./desktopLocal";
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
+import { clientPresentationMetadata } from "./clientMetadata";
 import { translatableDetail } from "@d4research/client-runtime/errors";
 
 function currentNetworkStatus(): "unknown" | "offline" | "online" {

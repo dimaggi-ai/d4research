@@ -1,3 +1,4 @@
+import type { ApplicationProjectEvent } from "@d4research/contracts/applicationEvent";
 import {
   CheckpointId,
   CheckpointRef,
@@ -8,18 +9,21 @@ import {
   NodeId,
   PlanId,
   ProjectId,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
   RunId,
   ThreadId,
   TurnItemId,
-  type ApplicationProjectEvent,
+} from "@d4research/contracts/baseSchemas";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import {
+  ProviderInstanceId,
   type ProviderDriverKind,
-  type OrchestrationV2DomainEvent,
-  type RepositoryIdentity,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import {
   diagnosticOutput,

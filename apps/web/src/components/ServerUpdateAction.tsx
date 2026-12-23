@@ -1,22 +1,23 @@
-import { useEnvironment } from "~/state/environments";
-import type { BundledServerRuntime, DesktopSshEnvironmentTarget } from "@d4research/contracts";
-import { updateBundledServer, useResolveBundledServerUpdate } from "~/state/bundledServerUpdate";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthEnvironmentMaintainScope,
-  type AuthSessionState,
   sessionGrantsScope,
-} from "@d4research/contracts";
-import { managedUpdatesDenial } from "@d4research/client-runtime/contract-labels";
-import type { AsyncResult } from "effect/reactivity";
-import { environmentSession } from "~/state/session";
+  type AuthSessionState,
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  DesktopUpdateChannel,
-  EnvironmentId,
   ServerInstallation,
   ServerSelfUpdateCapability,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
+import type {
+  DesktopUpdateChannel,
+  BundledServerRuntime,
+  DesktopSshEnvironmentTarget,
+} from "@d4research/contracts/ipc";
+import { managedUpdatesDenial } from "@d4research/client-runtime/contract-labels";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import { environmentSession } from "~/state/session";
 import {
   serverUpdateFailureText,
   type ServerUpdateStage,
@@ -31,7 +32,6 @@ import { CircleArrowUpIcon } from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
 import { type M, mSource, msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
-
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { serverEnvironment, updateOutdatedServer } from "~/state/server";
@@ -46,6 +46,8 @@ import { crossesReleaseTrack } from "@d4research/shared/cliRelease";
 import { Button } from "./ui/button";
 import { toastManager } from "./ui/toast";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { useEnvironment } from "~/state/environments";
+import { updateBundledServer, useResolveBundledServerUpdate } from "~/state/bundledServerUpdate";
 
 const UPDATE_STAGE_LABELS: Record<ServerUpdateStage, string> = {
   downloading: msg("Downloading…"),

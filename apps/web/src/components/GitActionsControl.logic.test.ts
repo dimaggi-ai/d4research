@@ -1,4 +1,4 @@
-import { type VcsStatusResult } from "@d4research/contracts";
+import type { VcsStatusResult } from "@d4research/contracts/git";
 import { resolveAutoFeatureBranchName } from "@d4research/shared/git";
 import { assert, describe, it } from "vite-plus/test";
 import {

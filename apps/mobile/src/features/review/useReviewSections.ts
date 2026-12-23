@@ -5,12 +5,14 @@ import {
   revisionedQuery,
   workingTreeStatusRevision,
 } from "@d4research/client-runtime/state/revisionedQuery";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useMemo } from "react";
 import { msg, useMessages } from "gt-react-native";
 
 import { deriveThreadCheckpointSummaries } from "@d4research/client-runtime/state/thread-checkpoints";
-import type { EnvironmentId, ReviewDiffPreviewSource, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ReviewDiffPreviewSource } from "@d4research/contracts/review";
 
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useCheckpointDiff } from "../../state/queries";

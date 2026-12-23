@@ -1,9 +1,7 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
-
 import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
-
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
 const domTests = ["src/preview/PickPreload.test.ts"];
 

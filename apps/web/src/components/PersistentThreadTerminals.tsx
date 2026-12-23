@@ -1,10 +1,7 @@
-import {
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
+import { AuthTerminalOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@d4research/shared/projectScripts";
 import { resolveTerminalSessionLabel } from "@d4research/shared/terminalLabelsCopy";

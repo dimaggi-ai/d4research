@@ -2,16 +2,17 @@
 // flags (O_NOFOLLOW, O_NONBLOCK) the FileSystem service does not expose.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-
 import {
-  type DefaultAppearancePreference,
   EnvironmentTheme,
-  type ServerSettingsError,
   EnvironmentThemeFile,
-  EnvironmentThemeId,
   environmentThemeFileHasColors,
   THEME_CSS_MAX_LENGTH,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
+import { EnvironmentThemeId } from "@d4research/contracts/environmentTheme";
+import type {
+  DefaultAppearancePreference,
+  ServerSettingsError,
+} from "@d4research/contracts/settings";
 import { fromJsonStringPretty } from "@d4research/shared/schemaJson";
 import type { StoredSidebarRowLayout } from "@d4research/shared/sidebarRowLayout";
 import { themeCssLoadsRemoteFiles } from "@d4research/shared/themeCss";
@@ -38,7 +39,6 @@ import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { lock } from "proper-lockfile";
-
 import * as ServerConfig from "./config.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import { watchDirectoryPath } from "./watchDirectoryReplacements.ts";

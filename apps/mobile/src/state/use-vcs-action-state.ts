@@ -5,11 +5,10 @@ import {
   type VcsActionState,
   type VcsActionTarget,
 } from "@d4research/client-runtime/state/vcs";
-import type { ScopedThreadRef } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useMessages } from "gt-react-native";
 import { useSyncExternalStore } from "react";
-
 import type { MessageResolver } from "../i18n/messages";
 import { useAppForeground } from "../lib/appState";
 import { appAtomRegistry } from "./atom-registry";

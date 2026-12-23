@@ -4,7 +4,7 @@ import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { isSkillReloadCommand } from "@d4research/client-runtime/providerSkills";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -12,17 +12,15 @@ import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@d4research/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@d4research/client-runtime/text-paste";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, MessageId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type ProviderInteractionMode,
-  type ServerConfig as T3ServerConfig,
-  type UsageLimitsReport,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { UsageLimitsReport } from "@d4research/contracts/providerUsageLimits";
+import type { ServerConfig as T3ServerConfig } from "@d4research/contracts/server";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,
@@ -32,8 +30,9 @@ import { isForkComposerCommand } from "@d4research/shared/composerTrigger";
 import { voiceMessageDuration } from "@d4research/shared/speech";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages } from "gt-react-native";
-import type { ComponentProps, ReactNode } from "react";
 import {
+  type ComponentProps,
+  type ReactNode,
   use,
   useCallback,
   useEffect,
@@ -51,7 +50,8 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, {
+import Animated from "react-native-reanimated";
+import {
   type AnimatedRef,
   FadeIn,
   FadeOut,
@@ -75,7 +75,6 @@ import {
   useComposerDraftResetGeneration,
   waitForComposerContextImport,
 } from "../../state/use-composer-drafts";
-import { PromptTidyAction, usePromptTidy } from "../prompt-tidy/PromptTidyAction";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   getQueuedRunEdit,
@@ -88,14 +87,12 @@ import { useMentionableEnvironments } from "../../state/environments";
 import { useLinkedEnvironments } from "../../state/peerLinks";
 import { useEnvironmentScopeDenied } from "../../state/session";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
-
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAddSecretSheet } from "./ComposerAddSecretSheet";
 import { useSecurePastedKeys } from "./useSecurePastedKeys";
 import { pastedSecretReferenceFiles } from "@d4research/client-runtime/secret-request";
-import { ThreadContextPicker } from "./ThreadContextPicker";
 import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
@@ -165,6 +162,9 @@ import {
   useThreadSettingsSheetPresentation,
   type NavigationWithFinishTransitioning,
 } from "./use-thread-settings-sheet-presentation";
+import type { ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
+import { PromptTidyAction, usePromptTidy } from "../prompt-tidy/PromptTidyAction";
+import { ThreadContextPicker } from "./ThreadContextPicker";
 
 export const COMPOSER_COLLAPSED_CHROME = 60;
 

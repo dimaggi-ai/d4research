@@ -1,10 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Application from "expo-application";
 import * as Notifications from "expo-notifications";
 import { useEffect, useMemo } from "react";
 import { AppState, Platform } from "react-native";
-
 import { hasApnsRegistration, setHasApnsRegistration } from "../../persistence/apns-registration";
 import { loadOrCreateAgentAwarenessDeviceId } from "../../persistence/imperative";
 import { useEnvironments } from "../../state/environments";

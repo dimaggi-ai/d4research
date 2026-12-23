@@ -5,7 +5,7 @@ import {
   strokeBounds,
   type StrokeGeometry,
 } from "~/lib/annotationStroke";
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@d4research/contracts";
+import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@d4research/contracts/ipc";
 import { resolveEventKeys } from "@d4research/shared/keybindingMatching";
 import { useGT } from "gt-react";
 import { EraserIcon, MoveUpRightIcon, PencilIcon, TypeIcon, Undo2Icon } from "lucide-react";

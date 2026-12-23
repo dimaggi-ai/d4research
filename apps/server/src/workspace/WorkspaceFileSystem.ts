@@ -1,47 +1,46 @@
 // oxlint-disable effecttsgo/node-builtin-import -- contained reads and writes open with O_NOFOLLOW and O_NONBLOCK, which Effect's FileSystem cannot pass
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
-
 import type {
-  ProjectDeleteEntryInput,
-  ProjectDeleteEntryResult,
-  ProjectFileChangedEvent,
   FilesystemEntryMetadata,
   FilesystemGetMetadataInput,
   FilesystemGetMetadataResult,
+} from "@d4research/contracts/filesystem";
+import type {
   ProjectReadFileInput,
   ProjectReadFileResult,
   ProjectWriteFileInput,
   ProjectWriteFileResult,
-} from "@d4research/contracts";
+  ProjectDeleteEntryInput,
+  ProjectDeleteEntryResult,
+  ProjectFileChangedEvent,
+} from "@d4research/contracts/project";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import { fileContentRevision } from "@d4research/shared/fileContentRevision";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { isNetworkPath } from "@d4research/shared/path";
-import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
-import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Queue from "effect/Queue";
-
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
-
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import { fileHeaderMimeType } from "./fileHeaderMimeType.ts";
 import { toHostDrivePath } from "./hostDrivePath.ts";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 
 const PROJECT_READ_FILE_MAX_BYTES = 1024 * 1024;
 // A file that was opened below the read limit can grow past it while somebody types.

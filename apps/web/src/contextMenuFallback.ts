@@ -1,4 +1,4 @@
-import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts/ipc";
 import { type M, mSource, msg } from "gt-react";
 
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";

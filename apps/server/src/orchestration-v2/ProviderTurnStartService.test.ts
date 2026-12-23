@@ -1,6 +1,6 @@
 import * as D4AgentStore from "../d4Agent/D4AgentStore.ts";
 import { taskScopeHash } from "../d4Agent/brainScope.ts";
-import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts";
+import { DEFAULT_D4_AGENT_SETTINGS, D4AgentError } from "@d4research/contracts/d4Agent";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import {
   serializeAssistantCitation,
@@ -11,7 +11,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it, vi } from "vite-plus/test";
 import { it as effectIt } from "@effect/vitest";
 import {
-  D4AgentError,
   CheckpointScopeId,
   CommandId,
   ContextHandoffId,
@@ -21,9 +20,6 @@ import {
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSetupError,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
@@ -31,10 +27,14 @@ import {
   TurnItemId,
   ProjectId,
   EnvironmentId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts/chatAttachment";
+import {
   type OrchestrationV2ThreadProjection,
   OrchestrationV2DomainEvent,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -48,7 +48,6 @@ import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-
 import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
 import { NIA_USER_INSTRUCTIONS } from "@d4research/provider-core/server/d4AgentPolicy";
 import * as ServerConfig from "../config.ts";

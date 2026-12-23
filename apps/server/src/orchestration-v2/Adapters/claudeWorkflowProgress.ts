@@ -3,7 +3,7 @@ import type {
   OrchestrationV2WorkflowAgent,
   OrchestrationV2WorkflowPhase,
   OrchestrationV2WorkflowRunHandles,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 
 import { field, text } from "../unknownField.ts";
 

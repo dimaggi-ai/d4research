@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { messageMatcher } from "@d4research/shared/paletteSearch";
 import { countThreadSearchOccurrences } from "@d4research/shared/threadSearch";
 import { describe, expect, it, vi } from "vite-plus/test";

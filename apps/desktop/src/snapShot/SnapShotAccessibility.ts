@@ -3,7 +3,7 @@
 import {
   SNAP_SHOT_ACCESSIBLE_TEXT_MAX_CHARS,
   type SnapShotAccessibility,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
 import type * as Electron from "electron";
 
 import {

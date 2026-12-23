@@ -1,17 +1,18 @@
 import {
   ApprovalRequestId,
-  type GrokSettings,
   EventId,
-  type ProviderApprovalDecision,
-  type ProviderRuntimeEvent,
-  type ProviderSession,
-  type ProviderUserInputAnswers,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RuntimeRequestId,
   type ThreadId,
   TurnId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { GrokSettings } from "@d4research/contracts/settings";
+import type {
+  ProviderApprovalDecision,
+  ProviderUserInputAnswers,
+} from "@d4research/contracts/providerPolicy";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import type { ProviderSession } from "@d4research/contracts/provider";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
 import { stableStringify } from "@d4research/shared/relaySigning";
@@ -37,7 +38,6 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
-
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import { ServerConfig } from "../../config.ts";
 import { buildRuntimeInstructions } from "@d4research/provider-core/server/runtimeInstructions";
@@ -48,6 +48,7 @@ import {
   ProviderAdapterRequestError,
   ProviderAdapterSessionNotFoundError,
   ProviderAdapterValidationError,
+  type ProviderAdapterError,
 } from "../Errors.ts";
 import { mapAcpToAdapterError } from "../acp/AcpAdapterSupport.ts";
 import type * as AcpSessionRuntime from "@d4research/provider-acp/server/AcpSessionRuntime";
@@ -88,7 +89,6 @@ import {
   XAiExitPlanModeRequest,
 } from "@d4research/provider-grok/server/xaiAcpExtension";
 import type { ProviderAdapterShape } from "../Services/ProviderAdapter.ts";
-import type { ProviderAdapterError } from "../Errors.ts";
 type GrokAdapterShape = ProviderAdapterShape<ProviderAdapterError>;
 import type { EventNdjsonLogger } from "@d4research/provider-core/server/ProviderEventLoggers";
 import { makeEventNdjsonLogger } from "../EventNdjsonLogger.ts";

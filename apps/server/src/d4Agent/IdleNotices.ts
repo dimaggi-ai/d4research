@@ -2,14 +2,12 @@ import {
   isDelegatedAppThread,
   isListedThreadLineage,
   type OrchestrationV2ThreadShell,
-  type D4AgentSettings,
-  type D4AgentTranscriptEntry,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { D4AgentSettings, D4AgentTranscriptEntry } from "@d4research/contracts/d4Agent";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { formatThreadLink } from "@d4research/shared/threadLinks";
-
 import type { ThreadManagementService } from "../orchestration-v2/ThreadManagementService.ts";
 import type { D4AgentStore } from "./D4AgentStore.ts";
 import * as Overview from "./overview.ts";

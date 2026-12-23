@@ -1,13 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useMessages } from "gt-react";
 
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ServerProvider,
-  UsageLimitSourceSnapshots,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { UsageLimitSourceSnapshots } from "@d4research/contracts/providerUsageLimits";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { collectProviderUsageLimits, hasProviderUsageLimits } from "@d4research/shared/usageLimits";
 import { useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";

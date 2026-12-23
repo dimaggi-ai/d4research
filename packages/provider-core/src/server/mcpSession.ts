@@ -1,11 +1,7 @@
-import type {
-  EnvironmentId,
-  OrchestrationV2AppThread,
-  ProjectId,
-  ProviderInstanceId,
-  ResolvedMcpServer,
-  ThreadId,
-} from "@d4research/contracts";
+import type { ResolvedMcpServer } from "@d4research/contracts/agentTools";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2AppThread } from "@d4research/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import type * as Effect from "effect/Effect";
 
 /**
@@ -80,7 +76,7 @@ export interface McpProviderSessionConfig {
     | { readonly id: ProjectId; readonly servers: ReadonlySet<string> }
     | undefined;
   /**
-   * Labs MCP gateway: whether T3 must sign this routed server in again before it can serve it.
+   * MCP gateway: whether T3 must sign this routed server in again before it can serve it.
    * Only then should Settings offer sign-in for a failed startup.
    */
   readonly gatewaySignInRequired?: (server: string) => Effect.Effect<boolean>;

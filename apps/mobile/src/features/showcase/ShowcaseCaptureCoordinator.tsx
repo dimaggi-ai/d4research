@@ -1,22 +1,17 @@
 import { getMessages } from "gt-react-native";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, View } from "react-native";
 import {
   CommonActions,
+  StackActions,
   type NavigationState,
   type PartialState,
-  StackActions,
   useNavigation,
 } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
-
-import { useConnectionController } from "../connection/useConnectionController";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { MobileThemeId } from "../../lib/mobileTheme";
-import { useProjects, useThreadShells } from "../../state/entities";
 import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import { holdEditingQueuedMessage } from "../../state/use-thread-outbox";
-import { useWorkspaceState } from "../../state/workspace";
 import {
   applyNativeShowcaseOrientation,
   getNativeShowcaseOrientation,
@@ -26,19 +21,23 @@ import {
   markNativeShowcaseReady,
   type ShowcaseScene,
 } from "./nativeShowcaseScene";
+import { buildShowcaseAgentActivity } from "./showcaseAgentActivity";
 import {
   buildShowcasePendingTasks,
   SHOWCASE_PENDING_TASK_DEFINITIONS,
 } from "./showcasePendingTasks";
-import { buildShowcaseAgentActivity } from "./showcaseAgentActivity";
-import { retryShowcaseOperation } from "./showcaseRetry";
 import {
   clearShowcaseRenderSignal,
+  subscribeToShowcaseRenderSignal,
   getShowcaseRenderSignal,
   isShowcaseNativeContentReady,
-  subscribeToShowcaseRenderSignal,
 } from "./showcaseRenderSignal";
+import { retryShowcaseOperation } from "./showcaseRetry";
 import { stageShowcaseAgentActivity } from "./stageShowcaseAgentActivity";
+import { useConnectionController } from "../connection/useConnectionController";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { useProjects, useThreadShells } from "../../state/entities";
+import { useWorkspaceState } from "../../state/workspace";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 const SHOWCASE_THREAD_ID = "remote-command-center";

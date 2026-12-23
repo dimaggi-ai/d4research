@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProjectId, ProjectMemorySaveInput, ThreadId, MessageId } from "@d4research/contracts";
+import { ProjectId, ThreadId, MessageId } from "@d4research/contracts/baseSchemas";
+import { ProjectMemorySaveInput } from "@d4research/contracts/projectMemory";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";

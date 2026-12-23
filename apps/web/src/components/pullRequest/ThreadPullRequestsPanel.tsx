@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
-import type {
-  PullRequestRef,
-  EnvironmentId,
-  PullRequestSummary,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-} from "@d4research/contracts";
+import * as Atom from "effect/reactivity/Atom";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PullRequestRef, PullRequestSummary } from "@d4research/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import {
   sourceControlClients,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
@@ -16,11 +13,11 @@ import {
   type LinkedPullRequestSort,
   type PullRequestListLine,
   type PullRequestRankStatus,
-  normalizeThreadPullRequestKey,
   pullRequestListLines,
   resolveThreadPullRequestChains,
   sortPullRequestListLines,
   visibleThreadPullRequests,
+  normalizeThreadPullRequestKey,
 } from "@d4research/client-runtime/thread-pull-requests";
 import { canStartThreadPullRequestWatch } from "@d4research/client-runtime/thread-pull-request-compatibility";
 import * as Schema from "effect/Schema";
@@ -36,8 +33,7 @@ import {
 } from "lucide-react";
 import { LegendList } from "@legendapp/list/react";
 import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from "gt-react";
-import { memo, useCallback, useMemo, useState } from "react";
-
+import { memo, useState, useCallback, useMemo } from "react";
 import {
   COMPOSER_PULL_REQUEST_DRAG_TYPE,
   encodePullRequestDragPayload,
@@ -66,8 +62,6 @@ import { ThreadDetailsIssueRows } from "../chat/ThreadDetailsIssueRows";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { MiddleTruncate } from "../ui/middle-truncate";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { threadPullRequestsOverview } from "./threadPullRequestsOverview";
 import { openLinkPullRequestDialog } from "./LinkPullRequestDialog";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import type { PullRequestFilterOption } from "./PullRequestListFilters";
@@ -92,9 +86,10 @@ import {
   PullRequestSpeedModeContext,
   usePullRequestSpeedMode,
 } from "./PullRequestSpeedActions";
-
 import { changeRequestTermKind } from "./changeRequestTerm";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { threadPullRequestsOverview } from "./threadPullRequestsOverview";
 
 const SOURCE_LABELS: Record<ThreadPullRequestLink["source"], string | Msg> = {
   manual: msg("Linked by you"),

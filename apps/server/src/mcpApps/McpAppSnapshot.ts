@@ -1,4 +1,4 @@
-import type { ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   injectMcpAppCsp,
   MCP_APP_MAX_HTML_BYTES,

@@ -1,11 +1,9 @@
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
   type OrchestrationMessageContext,
-  type ServerProviderSkill,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import { collectComposerInlineTokens } from "@d4research/shared/composerInlineTokens";
 import { markdownMathRanges } from "@d4research/shared/markdownMath";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";

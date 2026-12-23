@@ -6,8 +6,8 @@ import {
   DesktopBrowserCommand,
   DesktopBrowserEvent,
   type DesktopBrowserCommand as DesktopBrowserCommandType,
-  type PreviewAutomationLoadError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/desktopBrowser";
+import type { PreviewAutomationLoadError } from "@d4research/contracts/previewAutomation";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

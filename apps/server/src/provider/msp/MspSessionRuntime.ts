@@ -2,9 +2,15 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 // oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { Effect, FileSystem, Queue, Schema, Stream } from "effect";
-import { ChildProcess, type ChildProcessSpawner } from "effect/process";
-import type { MuseSettings, RuntimeMode } from "@d4research/contracts";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type { MuseSettings } from "@d4research/contracts/settings";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
 import { toolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 import {
@@ -134,13 +140,14 @@ export const makeMuseMspRuntime = Effect.fn("makeMuseMspRuntime")(function* (
         ...(input.config !== undefined && sessionMcpGranted ? { config: input.config } : {}),
       };
       const result = yield* command("session/start", params).pipe(
-        Effect.catchTag("MspRpcError", (error) =>
-          ceiling(error)
-            ? warning().pipe(
-                Effect.andThen(command("session/start", { ...params, approvalMode: null })),
-              )
-            : Effect.fail(error),
-        ),
+        Effect.catchTags({
+          MspRpcError: (error) =>
+            ceiling(error)
+              ? warning().pipe(
+                  Effect.andThen(command("session/start", { ...params, approvalMode: null })),
+                )
+              : Effect.fail(error),
+        }),
       );
       return yield* decode(Msp.SessionStartResult, result);
     }),
@@ -157,9 +164,9 @@ export const makeMuseMspRuntime = Effect.fn("makeMuseMspRuntime")(function* (
         excludeItems: true,
       }).pipe(Effect.flatMap((value) => decode(Msp.SessionResumeResult, value)));
       yield* command("session/setApprovalMode", { sessionId: input.sessionId, mode }).pipe(
-        Effect.catchTag("MspRpcError", (error) =>
-          ceiling(error) ? warning() : Effect.fail(error),
-        ),
+        Effect.catchTags({
+          MspRpcError: (error) => (ceiling(error) ? warning() : Effect.fail(error)),
+        }),
       );
       return result;
     }),

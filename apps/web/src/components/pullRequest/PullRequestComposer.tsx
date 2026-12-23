@@ -1,5 +1,6 @@
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestRef } from "@d4research/contracts/pullRequest";
 import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import { T, useGT, plural, part, select } from "gt-react";
 import { useRef, useState } from "react";

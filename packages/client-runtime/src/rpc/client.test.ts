@@ -1,10 +1,10 @@
-import {
-  EnvironmentId,
-  type ServerSelfUpdateProgressEvent,
-  type ServerConfig,
-  type ServerLifecycleStreamEvent,
-  WS_METHODS,
-} from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import type {
+  ServerConfig,
+  ServerLifecycleStreamEvent,
+  ServerSelfUpdateProgressEvent,
+} from "@d4research/contracts/server";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -18,8 +18,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
-import { RpcClientError } from "effect/rpc";
-
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import {
   AVAILABLE_CONNECTION_STATE,
   PrimaryConnectionTarget,
@@ -27,9 +26,9 @@ import {
   type SupervisorConnectionState,
 } from "../connection/model.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { runStream, subscribe, refreshVcsBranch } from "./client.ts";
 import * as RpcSession from "./session.ts";
 import type { WsRpcProtocolClient } from "./protocol.ts";
-import { runStream, subscribe, refreshVcsBranch } from "./client.ts";
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-1"),

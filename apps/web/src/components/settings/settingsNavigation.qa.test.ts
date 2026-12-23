@@ -19,7 +19,7 @@ const D4_SETTINGS_SCREENS = [
 const DETAIL_PAGES: ReadonlySet<string> = new Set(["/settings/diagnostics"]);
 
 describe("settings navigation QA", () => {
-  const destinations = settingsNavGroups(true, true).flatMap((group) => group.paths);
+  const destinations = settingsNavGroups(true).flatMap((group) => group.paths);
 
   it("registers each d4research settings screen once in the sidebar", () => {
     expect(destinations).toEqual(expect.arrayContaining([...D4_SETTINGS_SCREENS]));
@@ -47,7 +47,6 @@ describe("settings navigation QA", () => {
       hasTextGeneratorsEnvironment: true,
       hasPrimaryEnvironment: true,
       hasSecretProvidersEnvironment: true,
-      hasMcpGatewayEnvironment: true,
     });
     expect(settingsForThisPlatform(everyItem).filter((item) => !visible.has(item.to))).toEqual([]);
   });

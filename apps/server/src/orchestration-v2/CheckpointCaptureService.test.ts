@@ -1,7 +1,3 @@
-import { tryRunInlineResearchTurn } from "./InlineResearchTurn.ts";
-import { OrchestrationEventStore } from "../persistence/OrchestrationEventStore.ts";
-import * as Stream from "effect/Stream";
-import { InlineDelegationRunner } from "../mcp/toolkits/research/inlineDelegation.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -11,16 +7,17 @@ import {
   CheckpointScopeId,
   MessageId,
   NodeId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Run,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
-  RunAttemptId,
   ThreadId,
-} from "@d4research/contracts";
+  RunAttemptId,
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Run,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -29,7 +26,6 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
-
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -66,6 +62,10 @@ import {
   makeRootTurnNode,
   workspaceFoldersTestLayer,
 } from "../../testkit/CheckpointFixtures.ts";
+import { tryRunInlineResearchTurn } from "./InlineResearchTurn.ts";
+import { OrchestrationEventStore } from "../persistence/OrchestrationEventStore.ts";
+import * as Stream from "effect/Stream";
+import { InlineDelegationRunner } from "../mcp/toolkits/research/inlineDelegation.ts";
 
 // `git -C <cwd> -c <config> log ...` reads as `log`.
 const gitSubcommand = (args: ReadonlyArray<string>) => {

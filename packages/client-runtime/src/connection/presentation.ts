@@ -1,9 +1,7 @@
-import type { ServerConfig } from "@d4research/contracts";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { isLocalLoopbackHost } from "@d4research/shared/hostClassification";
 import * as Option from "effect/Option";
-import { mSource, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
-
+import { mSource, msg, type M } from "gt-i18n";
 import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
 import type { ConnectionCatalogEntry } from "./catalog.ts";
 import type { ConnectionTarget, SupervisorConnectionState } from "./model.ts";

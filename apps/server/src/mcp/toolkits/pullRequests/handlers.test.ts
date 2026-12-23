@@ -3,26 +3,28 @@ import {
   EnvironmentId,
   GitRefName,
   ProjectId,
-  ProviderInstanceId,
-  PullRequestOperationError,
   RunId,
-  SourceControlProviderKind,
   ThreadId,
-  type OrchestrationProjectShell,
-  type OrchestrationV2ServerCommand as OrchestrationCommand,
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import type { OrchestrationV2ServerCommand as OrchestrationCommand } from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import {
+  PullRequestOperationError,
   type PullRequestActionInput,
   type PullRequestActivity,
   type PullRequestDetail,
   type PullRequestDiffResult,
   type PullRequestListInput,
   type PullRequestRef,
-  type PullRequestReviewGuideResult,
   type PullRequestSubmitReviewInput,
   type PullRequestSummary,
   type PullRequestThreadComment,
-  type RuntimeMode,
-  type ThreadPullRequestLink,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
+import type { PullRequestReviewGuideResult } from "@d4research/contracts/pullRequestReviewGuide";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import { describe, expect, it } from "@effect/vitest";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
@@ -32,7 +34,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { McpSchema, type Tool } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import type * as Tool from "effect/ai/Tool";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import {

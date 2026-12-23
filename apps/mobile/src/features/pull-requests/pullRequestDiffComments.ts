@@ -2,7 +2,7 @@ import type {
   PullRequestDiffSide,
   PullRequestReviewPosition,
   PullRequestReviewThread,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { mSource, msg, plural, part } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";

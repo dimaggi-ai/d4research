@@ -7,13 +7,14 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it, assert } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  type ProviderRuntimeEvent,
-} from "@d4research/contracts";
-import { Effect, FileSystem, Layer, Queue, Stream } from "effect";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import { describe } from "vite-plus/test";
 import { ServerConfig } from "../../config.ts";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";

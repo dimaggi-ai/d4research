@@ -1,4 +1,4 @@
-import type { ProviderAuthResponse } from "@d4research/contracts";
+import type { ProviderAuthResponse } from "@d4research/contracts/providerSetup";
 import { useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { GhosttyTerminalSurface } from "@d4research/terminal-ghostty/surface";

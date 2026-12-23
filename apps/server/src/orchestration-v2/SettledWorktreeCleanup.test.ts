@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+import { ProjectId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { isSettledWorktreeExpired } from "./SettledWorktreeCleanup.ts";
 const NOW_MS = Date.parse("2026-06-10T12:00:00.000Z");

@@ -6,7 +6,8 @@ import {
   issueCommentDraftAtom,
 } from "@d4research/client-runtime/state/issues";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId, IssueCommentAudience, IssueRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { IssueCommentAudience, IssueRef } from "@d4research/contracts/issue";
 import { useMessages, msg, useGT } from "gt-react";
 import { ArrowUpIcon, ChevronDownIcon } from "lucide-react";
 import { useContext, useRef } from "react";

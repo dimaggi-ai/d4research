@@ -1,5 +1,5 @@
 import { createRef, type ReactNode } from "react";
-import { EnvironmentId, ProjectId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { PullRequestReviewForm } from "./PullRequestReviewForm";

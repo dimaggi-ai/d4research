@@ -1,10 +1,10 @@
 import { translatableError, thrownErrorMessage } from "@d4research/client-runtime/errors";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   type DeviceHostSummary,
   type DevicePlatformAvailability,
-  type EnvironmentId,
   SshDeviceHostConfig,
-} from "@d4research/contracts";
+} from "@d4research/contracts/device";
 import * as Schema from "effect/Schema";
 import { getMessages, msg } from "gt-react";
 

@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ProviderReplayEntry } from "@d4research/contracts";
+import type { ProviderReplayEntry } from "@d4research/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -9,14 +10,13 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import type * as EffectAcpClient from "effect-acp/client";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
-
 import { ACP_PROTOCOL, type AcpAdapterRuntimeInput } from "./server/adapter.ts";
 import type {
-  AcpProcessGroupTerminationError,
   AcpSessionActivationOptions,
   AcpSessionRuntime,
   AcpSessionRuntimeEvent,
   AcpSessionRuntimeStartResult,
+  AcpProcessGroupTerminationError,
 } from "./server/AcpSessionRuntime.ts";
 import { parseSessionModeState, type AcpSessionModeState } from "./server/runtimeModel.ts";
 

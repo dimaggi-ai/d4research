@@ -1,8 +1,5 @@
-import {
-  canStartProviderTurn,
-  supportsD4AgentDriver,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { canStartProviderTurn, type ServerProvider } from "@d4research/contracts/server";
+import { supportsD4AgentDriver } from "@d4research/contracts/d4Agent";
 
 // This is a snapshot of configured runtimes, not an inventory of paid subscriptions.
 // Keep account identifiers, credential fingerprints and runtime paths out of Nia's context.

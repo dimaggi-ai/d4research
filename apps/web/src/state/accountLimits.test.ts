@@ -1,11 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import type {
-  AccountLimitsSnapshot,
-  EnvironmentId,
-  ServerProvider,
-  UsageProviderKind,
-} from "@d4research/contracts";
-
+import type { AccountLimitsSnapshot } from "@d4research/contracts/accountLimits";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { UsageProviderKind } from "@d4research/contracts/usage";
 import { type EnvironmentLimitsStatus, mergeEnvironmentLimits } from "./accountLimits";
 
 const snapshot = (

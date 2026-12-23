@@ -1,15 +1,12 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type {
-  ModelSelection,
-  PipelineTargetPolicy,
-  ProviderOptionDescriptor,
-  RuntimeMode,
-} from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { PipelineTargetPolicy } from "@d4research/contracts/settings";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
 } from "@d4research/shared/model";
-
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
 
 // ultracode triggers a workflow rather than a reasoning level. Hide it from

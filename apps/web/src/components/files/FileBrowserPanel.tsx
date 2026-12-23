@@ -1,43 +1,44 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { projectEntryPath, projectPanelPath } from "@d4research/client-runtime/project-entry-path";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
-import { joinHostPath } from "./filePath";
-import type { EnvironmentId, GitFileChange, ProjectEntry } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { serializeComposerFileLink } from "@d4research/shared/composerTrigger";
 import { resolveEventKeys } from "@d4research/shared/keybindingMatching";
+import { T, useGT, useMessages, part, plural } from "gt-react";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon, Trash2Icon, XIcon } from "lucide-react";
 import {
-  useCallback,
-  useDeferredValue,
+  type Ref,
   useEffect,
-  useMemo,
+  useEffectEvent,
   useRef,
   useState,
+  useCallback,
+  useDeferredValue,
+  useMemo,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { T, part, plural, useGT, useMessages } from "gt-react";
-import { type Ref, useEffectEvent } from "react";
-
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupInput } from "~/components/ui/input-group";
 import { toastManager } from "~/components/ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { useComposerHandleContext } from "~/composerHandleContext";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useTheme } from "~/hooks/useTheme";
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
-import { cn, isMacPlatform } from "~/lib/utils";
+import { useFileContextMenu, type FileContextMenuAction } from "~/fileContextMenu";
 import { readLocalApi } from "~/localApi";
+import { joinHostPath } from "./filePath";
 import { isMarkdownPreviewFile } from "./filePreviewMode";
 import { useFileCopy } from "./useFileCopy";
 import { useFileDownload } from "./useFileDownload";
-import { type FileContextMenuAction, useFileContextMenu } from "~/fileContextMenu";
+import { useProjectPathSearch } from "~/state/queries";
 import type { FileTabMode } from "~/rightPanelStore";
+import { isMacPlatform, cn } from "~/lib/utils";
+import type { GitFileChange } from "@d4research/contracts/git";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { projectEnvironment } from "~/state/projects";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { useProjectPathSearch } from "~/state/queries";
-
 import { NativeProjectFileTree } from "./NativeProjectFileTree";
 import { useProjectEntriesQuery } from "./projectFilesQueryState";
 import { mergeDirectoryListings } from "./directoryListings";

@@ -1,4 +1,4 @@
-import type { ToolActivityIcon, ToolActivitySource } from "@d4research/contracts";
+import type { ToolActivityIcon, ToolActivitySource } from "@d4research/contracts/providerRuntime";
 import {
   isT3McpServerName,
   resolveT3McpToolDefinition,

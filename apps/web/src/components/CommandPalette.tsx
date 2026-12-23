@@ -1,12 +1,9 @@
-import { ProjectFavicon } from "./ProjectFavicon";
-import { isHostPrimaryConnectionTarget } from "@d4research/client-runtime/connection";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 import { ThreadContextDragGhost } from "./chat/ThreadContextDragGhost";
 import { threadPullRequestLinkMode } from "@d4research/client-runtime/thread-pull-request-compatibility";
 import { visibleThreadPullRequests } from "@d4research/shared/threadPullRequests";
-
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -35,8 +32,10 @@ import {
   type AddProjectRemoteSourceReadiness,
 } from "@d4research/client-runtime/operations/projects";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import { connectionStatusText } from "@d4research/client-runtime/connection";
-import { ensureBrowseDirectoryPath } from "@d4research/client-runtime/state/projects";
+import {
+  connectionStatusText,
+  isHostPrimaryConnectionTarget,
+} from "@d4research/client-runtime/connection";
 import {
   canPreloadBrowsePath,
   createBrowseNavigationCoordinator,
@@ -53,19 +52,17 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
-  type DesktopWslState,
-  type EnvironmentId,
-  type FilesystemBrowseResult,
-  SourceControlProviderKind,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-  type Project,
-  resolveEnvironmentMachineKind,
-  type ScopedProjectRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import type { FilesystemBrowseResult } from "@d4research/contracts/filesystem";
+import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@d4research/contracts/ipc";
+import type { Project } from "@d4research/contracts/project";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
-  ActivityIcon,
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
@@ -92,17 +89,15 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  ActivityIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
-import { threadStatusPing } from "./chat/threadStatusPing";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
   useDeferredValue,
   useEffect,
-  useEffectEvent,
-  useLayoutEffect,
   useId,
   useImperativeHandle,
   useReducer,
@@ -111,13 +106,14 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useEffectEvent,
+  useLayoutEffect,
 } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
 import { useStore } from "zustand";
-
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
-import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
+import { isDesktopLocalConnectionTarget, desktopLocalBackendId } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
@@ -136,11 +132,10 @@ import {
 import { updateClientSettings, useClientSettings } from "../hooks/useSettings";
 import { useStableCallback } from "../hooks/useStableCallback";
 import { readLocalApi } from "../localApi";
-import { desktopLocalBackendId } from "../connection/desktopLocal";
 import { filesystemEnvironment, useFilesystemReadAccess } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { useEnvironmentQuery } from "../state/query";
-import { serverEnvironment } from "../state/server";
+import { serverEnvironment, primaryServerKeybindingsAtom } from "../state/server";
 import { threadEnvironment } from "../state/threads";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { sourceControlEnvironment } from "../state/sourceControl";
@@ -171,7 +166,6 @@ import {
   useThreadHasSubagents,
   waitForProject,
 } from "../state/entities";
-import { linkProjects } from "../projectLinks";
 import { visibleLinkedThreads } from "@d4research/client-runtime/state/threads";
 import { filterSearchableThreads } from "@d4research/client-runtime/state/thread-search";
 import {
@@ -192,6 +186,7 @@ import {
   isUnrepresentablePickedProjectPath,
   isUnsupportedWindowsProjectPath,
   resolveProjectPathForDispatch,
+  ensureBrowseDirectoryPath,
 } from "@d4research/client-runtime/state/projects";
 import { resolvePastedPath } from "@d4research/shared/path";
 import {
@@ -306,7 +301,6 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
-import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
 import { Button } from "./ui/button";
@@ -317,10 +311,6 @@ import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { pickableProjectGroups } from "@d4research/client-runtime/state/project-grouping";
 import { projectHasReadyProvider } from "@d4research/client-runtime/state/new-thread-project";
 import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
-import {
-  OpenAddProjectCommandPaletteProvider,
-  type OpenDirectoryCommandPaletteOptions,
-} from "../commandPaletteContext";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
@@ -328,6 +318,13 @@ import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@d4research/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { ProjectFavicon } from "./ProjectFavicon";
+import { threadStatusPing } from "./chat/threadStatusPing";
+import { linkProjects } from "../projectLinks";
+import {
+  OpenAddProjectCommandPaletteProvider,
+  type OpenDirectoryCommandPaletteOptions,
+} from "../commandPaletteContext";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
@@ -2018,7 +2015,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:link-pull-request",
-      searchTerms: ["link", "pull request", "pr", "attach", "stack"],
+      searchTerms: ["link", "pull request", "pr", "merge request", "mr", "attach", "stack"],
       title: gt`Link pull request to thread`,
       icon: <PullRequestGlyph.link className={ITEM_ICON_CLASS} />,
       run: async () => {
@@ -2028,7 +2025,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:open-thread-pull-requests",
-      searchTerms: ["pull requests", "issues", "linked", "stack", "prs"],
+      searchTerms: ["pull requests", "merge requests", "issues", "linked", "stack", "prs", "mrs"],
       title: gt`Show linked items`,
       disabled:
         visibleThreadPullRequests(activeThread.pullRequests).length === 0 &&

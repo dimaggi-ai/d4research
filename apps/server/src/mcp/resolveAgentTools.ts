@@ -2,14 +2,14 @@ import {
   type AgentToolsList,
   type AgentToolsMcpServer,
   type AgentToolsSkill,
-  mcpServerTransportSummary,
-  type ProjectId,
-  type ProviderInstanceId,
   type ResolvedMcpServer,
-  type ServerProvider,
-  type ServerSettings,
   type ThreadToolOverrides,
-} from "@d4research/contracts";
+  mcpServerTransportSummary,
+} from "@d4research/contracts/agentTools";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import {
   applyThreadToolOverrides,
   isSkillDisabled,

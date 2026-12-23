@@ -1,19 +1,14 @@
 // oxlint-disable effecttsgo/node-builtin-import -- CLI integration uses temporary Node paths.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration uses temporary Node paths.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  EventId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2AppThread,
-  type ProjectId,
-} from "@d4research/contracts";
+import { CommandId, EventId, ThreadId, type ProjectId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2AppThread } from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NetService from "@d4research/shared/Net";
 import * as DateTime from "effect/DateTime";
@@ -22,8 +17,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
-
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { runCliWith } from "../binCli.ts";
 import * as ServerConfig from "../config.ts";

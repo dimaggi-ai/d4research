@@ -2,7 +2,7 @@ import { useD4AgentState } from "../agent-awareness/useD4AgentState";
 import { NIA_SERVERS } from "@d4research/client-runtime/niaServers";
 import { fetchEnvironmentSkillsInventory } from "@d4research/client-runtime/state/skills";
 import { connectionAtomRuntime } from "../../connection/runtime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentSession, usePreparedConnection } from "../../state/session";
@@ -12,12 +12,14 @@ import { ModelPickerSheet } from "./PickerSheet";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  resolveD4AgentTaskModelSelection,
-  supportsD4AgentDriver,
-  type EnvironmentId,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
+import {
+  resolveD4AgentTaskModelSelection,
+  supportsD4AgentDriver,
+} from "@d4research/contracts/d4Agent";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   agentMonitorLabel,
   monitorAttentionThreads,

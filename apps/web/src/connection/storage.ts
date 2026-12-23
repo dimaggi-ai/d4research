@@ -39,7 +39,9 @@ import {
   pullRequestRoutingPermissionFor,
 } from "@d4research/client-runtime/connection";
 import { EnvironmentQueryStore } from "@d4research/client-runtime/state/query-persistence";
-import { EnvironmentId, ServerConfig, ThreadId, VcsListRefsResult } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { VcsListRefsResult } from "@d4research/contracts/git";
+import { ServerConfig } from "@d4research/contracts/server";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

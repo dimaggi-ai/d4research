@@ -1,5 +1,5 @@
 import type { ClientSettings } from "@d4research/contracts/settings";
-import type { ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 
 export type ProviderAppearance = ClientSettings["providerAppearance"][ProviderInstanceId];
 

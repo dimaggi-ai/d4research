@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { AgentMonitorReport } from "@d4research/contracts";
+import type { AgentMonitorReport } from "@d4research/contracts/agentMonitor";
 import {
   agentMonitorLabel,
   monitorAttentionThreads,

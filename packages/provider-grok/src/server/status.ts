@@ -1,12 +1,21 @@
-import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
 import {
-  type CustomModelSetting,
-  type ModelCapabilities,
-  type ServerProvider,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-  type ServerProviderSlashCommand,
-} from "@d4research/contracts";
+  resolveProviderProbeTimeoutMs,
+  AUTH_PROBE_TIMEOUT_MS,
+  buildServerProvider,
+  COMPACT_SLASH_COMMAND,
+  isCommandMissingCause,
+  parseCliVersionResult,
+  providerModelsFromSettings,
+  spawnAndCollect,
+  type ServerProviderDraft,
+} from "@d4research/provider-core/server/snapshotProbe";
+import type { CustomModelSetting, ModelCapabilities } from "@d4research/contracts/model";
+import type {
+  ServerProvider,
+  ServerProviderAuth,
+  ServerProviderModel,
+  ServerProviderSlashCommand,
+} from "@d4research/contracts/server";
 import type { GrokSettings } from "../settings.ts";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import { causeErrorTag } from "@d4research/shared/observability";
@@ -22,18 +31,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { createModelCapabilities } from "@d4research/shared/model";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
-
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";
-import {
-  AUTH_PROBE_TIMEOUT_MS,
-  buildServerProvider,
-  COMPACT_SLASH_COMMAND,
-  isCommandMissingCause,
-  parseCliVersionResult,
-  providerModelsFromSettings,
-  spawnAndCollect,
-  type ServerProviderDraft,
-} from "@d4research/provider-core/server/snapshotProbe";
 import {
   enrichProviderSnapshotWithVersionAdvisory,
   type ProviderMaintenanceCapabilities,

@@ -1,7 +1,7 @@
-import type { D4AgentAction, D4AgentGuardVerdict, DecisionQuestion } from "@d4research/contracts";
+import type { D4AgentAction, D4AgentGuardVerdict } from "@d4research/contracts/d4Agent";
+import type { DecisionQuestion } from "@d4research/contracts/decisionMcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-
 import type { DecisionService } from "../decision/DecisionService.ts";
 import { classifyHostReadOnly } from "./hostReadOnly.ts";
 

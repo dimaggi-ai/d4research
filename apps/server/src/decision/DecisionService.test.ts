@@ -1,7 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { ServerSettingsService } from "../serverSettings.ts";

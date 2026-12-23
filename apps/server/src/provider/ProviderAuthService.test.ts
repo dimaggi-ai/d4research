@@ -3,17 +3,17 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   EventId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
-  ProviderSetupError,
   ProviderThreadId,
   ThreadId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ProviderSession,
-  type ProviderAuthState,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ProviderSession,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthState } from "@d4research/contracts/providerSetup";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

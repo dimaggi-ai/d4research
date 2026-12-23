@@ -1,7 +1,7 @@
 import { act, render, stubGlobal } from "../../../test/render";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type {
   CommunicationSelection,
   ThreadCommunication,

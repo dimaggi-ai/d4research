@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
   BrowserNavigationTarget,
-  EnvironmentId,
   PreviewUrlResolution,
-} from "@d4research/contracts";
+} from "@d4research/contracts/previewAutomation";
 import { isLoopbackHost, normalizePreviewUrl } from "@d4research/shared/preview";
 import {
   isLocalLoopbackHost,

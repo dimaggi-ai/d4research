@@ -9,8 +9,12 @@ import type { EnvironmentServerConfig } from "@d4research/client-runtime/connect
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { threadRuntimeCanArchive } from "@d4research/client-runtime/state/models";
 import { hasUnseenCompletion } from "@d4research/client-runtime/state/thread-status";
-import type { Dispatch } from "react";
-import type { ComposerThreadTarget } from "../../composerDraftStore";
+import { type Dispatch, type SetStateAction, useRef, useState } from "react";
+import {
+  type ComposerThreadTarget,
+  composerDraftHasUserContent,
+  useComposerDraftStore,
+} from "../../composerDraftStore";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import {
   isThreadWokeUnseen,
@@ -19,6 +23,7 @@ import {
   shouldShowBranchMismatchBanner,
   chatActionErrorMessage,
   makeThreadErrorSetter,
+  pickedModelSelectionInput,
 } from "../ChatView.logic";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useDeadlinePassed, useNowAfter } from "../../hooks/useDeadline";
@@ -26,18 +31,17 @@ import type { usePendingThreadRequests } from "./usePendingThreadRequests";
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ScopedThreadRef,
-  type ThreadId,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { effectiveSnoozed, threadWokeAt } from "@d4research/client-runtime/state/thread-settled";
 import {
   BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
   type BackgroundWorkStopRequest,
   isBackgroundWorkStopPending,
+  type RunStopPresentation,
 } from "@d4research/client-runtime/state/thread-execution";
 import { useMarkThreadVisited, useThreadActions } from "../../hooks/useThreadActions";
 import { settleAndAdvance } from "../../settleAndAdvance";
@@ -46,7 +50,6 @@ import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./composerFocusRedirect";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { canMarkLatestRunUnread } from "../threadActionMenu.logic";
 import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
-import { type SetStateAction, useRef, useState } from "react";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
@@ -59,19 +62,16 @@ import { AlarmClockIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { titleRegenerationToast } from "../threadTitleRegenerationToast";
 import { newMessageId } from "~/lib/utils";
-import { pickedModelSelectionInput } from "../ChatView.logic";
-import { pickedTurnModelSelection } from "@d4research/shared/model";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { getClientSettings } from "../../hooks/useSettings";
 import { eventDocument, useOwnerWindow } from "../../lib/ownerWindow";
 import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
 import { threadPopoutsSupported } from "../../threadPopoutStore";
-import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { readLinkedThreadOpen } from "../../state/linkedThreadView";
 import { threadTitlesRead } from "../../state/orchestration";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
-import { threadEnvironment } from "../../state/threads";
+import { threadEnvironment, environmentThreadDetails } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
@@ -96,15 +96,14 @@ import {
 } from "./ThreadActivityBanners";
 import { useForceStopThread } from "./useForceStopThread";
 import { useAtomValue } from "@effect/atom-react";
-import type { RunStopPresentation } from "@d4research/client-runtime/state/thread-execution";
-import { Atom } from "effect/reactivity";
-import { environmentThreadDetails } from "../../state/threads";
+import * as Atom from "effect/reactivity/Atom";
 import {
   type SideThreadOpenIntent,
   sideThreadKindOf,
 } from "@d4research/client-runtime/side-thread";
 import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
+import { pickedTurnModelSelection } from "@d4research/shared/model";
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 
 function actionErrorMessage(error: unknown, m: M): string {

@@ -1,6 +1,7 @@
 import { buildServerProvider } from "@d4research/provider-core/server/snapshotProbe";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { providerDecisionContext } from "./providerContext.ts";
 
 const now = Date.parse("2026-10-28T12:00:00Z");

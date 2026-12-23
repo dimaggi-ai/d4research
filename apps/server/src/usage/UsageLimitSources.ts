@@ -1,16 +1,18 @@
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import {
-  DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   HttpQuotaResponse,
   UsageLimitSourceError,
   type UsageLimitSourceConsumeResetCreditInput,
   type ProviderConsumeResetCreditResult,
-  type ProviderDriverKind,
-  type ServerSettings,
-  UsageLimitSourceConfig,
-  settingsSecretLiteral,
-  type UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerUsageLimits";
+import {
+  DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
+  UsageLimitSourceConfig,
+  type ServerSettings,
+} from "@d4research/contracts/settings";
+import { settingsSecretLiteral } from "@d4research/contracts/settingsSecretValue";
+import type { UsageLimitSourceId } from "@d4research/contracts/usageLimitSourceId";
 import { resolveServerBackgroundActivitySettings } from "@d4research/shared/backgroundActivitySettings";
 import { hubRoutes, windowLimitsModel } from "@d4research/shared/usageLimits";
 import * as Context from "effect/Context";
@@ -25,7 +27,10 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as HttpClientError from "effect/http/HttpClientError";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as SecretResolver from "@d4research/secret-provider-core/server/SecretResolver";

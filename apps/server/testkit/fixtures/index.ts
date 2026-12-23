@@ -1,5 +1,4 @@
-import { ProviderDriverKind } from "@d4research/contracts";
-
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { claudeBackgroundSubagentAfterRootInput } from "./claude_background_subagent_after_root/input.ts";
 import { assertClaudeBackgroundSubagentAfterRootOutput } from "./claude_background_subagent_after_root/output.ts";
 import { claudeBackgroundTaskAfterRootInput } from "./claude_background_task_after_root/input.ts";
@@ -45,12 +44,6 @@ import { assertClaudeSendUserMessageOutput } from "./claude_send_user_message/ou
 import { claudeResultIsErrorInput } from "./claude_result_is_error/input.ts";
 import { assertClaudeResultIsErrorOutput } from "./claude_result_is_error/output.ts";
 import { assertClaudeUsageLimitOutput } from "./usage_limit/claude_output.ts";
-import { grokAutoBlockedCommandInput } from "./grok_auto_blocked_command/input.ts";
-import { assertGrokAutoBlockedCommandOutput } from "./grok_auto_blocked_command/output.ts";
-import { grokPromptErrorInput } from "./grok_prompt_error/input.ts";
-import { assertGrokPromptErrorOutput } from "./grok_prompt_error/output.ts";
-import { grokSubagentLineageInput } from "./grok_subagent_lineage/input.ts";
-import { assertGrokSubagentLineageOutput } from "./grok_subagent_lineage/output.ts";
 import { kiroCompactionInput } from "./kiro_compaction/input.ts";
 import { kiroForkFromTurnInput } from "./kiro_fork_from_turn/input.ts";
 import { assertKiroForkFromTurnOutput } from "./kiro_fork_from_turn/output.ts";
@@ -200,9 +193,9 @@ import { assertToolCallReadOnlyClaudeOutput } from "./tool_call_read_only/claude
 import { assertToolCallReadOnlyCursorOutput } from "./tool_call_read_only/cursor_output.ts";
 import { toolCallReadOnlyInput } from "./tool_call_read_only/input.ts";
 import {
-  assertToolCallReadOnlyOnRequestGrokOutput,
   assertToolCallReadOnlyOnRequestKiroOutput,
   assertToolCallReadOnlyOnRequestOutput,
+  assertToolCallReadOnlyOnRequestGrokOutput,
 } from "./tool_call_read_only_on_request/output.ts";
 import {
   toolCallReadOnlyOnRequestInput,
@@ -252,7 +245,6 @@ import {
   CODEX_MODEL_SELECTION,
   CURSOR_MODEL_SELECTION,
   FX_MODEL_SELECTION,
-  GROK_MODEL_SELECTION,
   KIRO_MODEL_SELECTION,
   MUSE_MODEL_SELECTION,
   OPENCODE_MODEL_SELECTION,
@@ -265,7 +257,14 @@ import {
   RESTRICTED_GRANULAR_POLICY,
   type OrchestratorReplayFixture,
   WORKSPACE_NEVER_POLICY,
+  GROK_MODEL_SELECTION,
 } from "./shared.ts";
+import { grokAutoBlockedCommandInput } from "./grok_auto_blocked_command/input.ts";
+import { assertGrokAutoBlockedCommandOutput } from "./grok_auto_blocked_command/output.ts";
+import { grokPromptErrorInput } from "./grok_prompt_error/input.ts";
+import { assertGrokPromptErrorOutput } from "./grok_prompt_error/output.ts";
+import { grokSubagentLineageInput } from "./grok_subagent_lineage/input.ts";
+import { assertGrokSubagentLineageOutput } from "./grok_subagent_lineage/output.ts";
 
 export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixture> = [
   {

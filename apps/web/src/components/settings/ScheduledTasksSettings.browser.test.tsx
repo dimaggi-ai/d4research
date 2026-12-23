@@ -1,18 +1,18 @@
 import { RegistryContext } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
-  DEFAULT_UNIFIED_SETTINGS,
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ServerProvider,
-  type UnifiedSettings,
   ScheduledTaskId,
   ThreadId,
-  type ScheduledTask,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ScheduledTask } from "@d4research/contracts/scheduledTask";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@d4research/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

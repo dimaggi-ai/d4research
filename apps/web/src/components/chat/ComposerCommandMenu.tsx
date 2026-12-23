@@ -1,30 +1,28 @@
 import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
+import type { ComposerPathSearchTarget } from "@d4research/client-runtime/state/threads";
 import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@d4research/client-runtime/providerSkills";
-import type { ComposerPathSearchTarget } from "@d4research/client-runtime/state/threads";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@d4research/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ProjectEntry } from "@d4research/contracts/project";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@d4research/contracts/server";
 import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ProjectEntry,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type PullRequestContextMetadata,
-  type ScopedThreadRef,
-  type ServerProviderSkill,
-  type ServerProviderSlashCommand,
-} from "@d4research/contracts";
-import {
-  ArrowRightIcon,
   BlocksIcon,
-  BotIcon,
   FolderIcon,
   MessagesSquareIcon,
   PackageIcon,
   SettingsIcon,
   UserRoundIcon,
   type LucideIcon,
+  ArrowRightIcon,
+  BotIcon,
 } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
@@ -36,17 +34,17 @@ import {
   useState,
   type RefObject,
 } from "react";
+import type { ComposerSlashCommand, ComposerTriggerKind } from "../../composer-logic";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
-import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
-import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
-import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Badge } from "../ui/badge";
-import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } from "../ui/command";
+import { Command, CommandGroup, CommandItem, CommandList, CommandGroupLabel } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
+import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
+import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
 export type ComposerCommandItem =
   | {

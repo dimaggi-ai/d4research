@@ -1,4 +1,4 @@
-import type { ApnsRegistration } from "@d4research/contracts";
+import type { ApnsRegistration } from "@d4research/contracts/apns";
 
 export type ApnsDeviceRegistrationInput = ApnsRegistration;
 

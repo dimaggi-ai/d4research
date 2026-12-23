@@ -1,4 +1,8 @@
-import type { OrchestrationV2Run, OrchestrationV2TurnItem, RunId } from "@d4research/contracts";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import type { RunId } from "@d4research/contracts/baseSchemas";
 import { historicalMessage } from "@d4research/provider-core/server/handoffBudget";
 
 export function selectAppProviderHistory(

@@ -7,9 +7,10 @@ import {
   type DeviceStreamStatus,
 } from "@d4research/client-runtime/device/stream";
 import type { DeviceHubAccess } from "@d4research/client-runtime/state/deviceHubAccess";
-import type { DevicePlatform, EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { DevicePlatform } from "@d4research/contracts/device";
 import type { M } from "gt-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { refreshDeviceHubAccess } from "~/state/device";
 import { deviceStreamScreenAtom } from "./deviceStreamScreen";

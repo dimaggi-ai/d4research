@@ -9,8 +9,9 @@ import {
   type CommunicationSelection,
   type CommunicationParticipant,
 } from "@d4research/client-runtime/state/thread-communication";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo, useState } from "react";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useQuietThreadShells, useThreadProjection } from "../../state/entities";

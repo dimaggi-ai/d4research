@@ -1,7 +1,8 @@
 import { act, render as renderComponent, type Screen } from "../../../test/render";
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, type D4AgentState } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { D4AgentState } from "@d4research/contracts/d4Agent";
 import { NiaTasksSheet } from "./NiaRoutines";
 import { useNiaRoutineDraft } from "./useNiaRoutineDraft";
 

@@ -1,4 +1,5 @@
-import type { AlmanacBrowseResult, EnvironmentId } from "@d4research/contracts";
+import type { AlmanacBrowseResult } from "@d4research/contracts/almanac";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useState, type ReactNode } from "react";
 import { almanac } from "../../../state/almanac";
 import { useEnvironmentQuery } from "../../../state/query";

@@ -1,10 +1,12 @@
-import type { D4AgentAction, D4AgentTaskPlan } from "@d4research/contracts";
+import type { D4AgentAction, D4AgentTaskPlan } from "@d4research/contracts/d4Agent";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 type StartAction = Extract<D4AgentAction, { type: "start" }>;
 

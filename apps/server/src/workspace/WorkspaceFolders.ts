@@ -1,21 +1,23 @@
 import { graphemePrefix } from "@d4research/shared/graphemes";
 
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import {
   PROJECT_TRACKED_FOLDERS_MAX,
-  type ProjectId,
   type ProjectTrackedFolder,
+} from "@d4research/contracts/project";
+import { T3_PROJECT_FILE_NAME } from "@d4research/contracts/t3ProjectFile";
+import {
   type TaskFolder,
   type WorkspaceFolder,
-  WorkspaceFoldersError,
   type WorkspaceListFoldersInput,
   type WorkspaceListFoldersResult,
   type WorkspaceScanFoldersInput,
   type WorkspaceScanFoldersResult,
-} from "@d4research/contracts";
+  WorkspaceFoldersError,
+} from "@d4research/contracts/workspaceFolders";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { fromLenientJson } from "@d4research/shared/schemaJson";
-import { T3_PROJECT_FILE_NAME } from "@d4research/contracts";
 import { parseT3ProjectFile } from "@d4research/shared/t3ProjectFile";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

@@ -12,22 +12,22 @@ import {
   type PreviewStreamInput,
   type PreviewStreamSelectMenu,
 } from "@d4research/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PreviewStreamHostSetup } from "@d4research/contracts/preview";
 import {
-  useEffect,
   useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type Ref,
+  useEffect,
 } from "react";
 import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
 import * as Clipboard from "expo-clipboard";
-
 import { AppText } from "../../components/ui/AppText";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Sheet } from "../../components/ui/Sheet";
@@ -37,7 +37,6 @@ import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
 import { usePreviewStreamAccess } from "../../state/preview";
 import { previewPromptText } from "./previewPromptText";
-
 import {
   previewStreamDocument,
   previewStreamMessage,

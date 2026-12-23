@@ -2,8 +2,8 @@ import { it as effectIt } from "@effect/vitest";
 import {
   DEFAULT_BROWSER_PROFILE_ID,
   INCOGNITO_BROWSER_PROFILE_ID,
-  PreviewCaptureFailure,
-} from "@d4research/contracts";
+} from "@d4research/contracts/browserProfile";
+import { PreviewCaptureFailure } from "@d4research/contracts/previewCapture";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";

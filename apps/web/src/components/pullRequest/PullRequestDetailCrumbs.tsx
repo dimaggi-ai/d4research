@@ -1,17 +1,15 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { type M, useMessages, T, useGT, select } from "gt-react";
 import { ArrowLeftIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { openOnHostLabel, showPullRequestLinkContextMenu } from "./pullRequestLinkContextMenu";
-
 import { changeRequestTermKind } from "./changeRequestTerm";
 
 interface CrumbsPullRequest {

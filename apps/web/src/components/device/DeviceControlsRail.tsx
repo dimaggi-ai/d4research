@@ -1,4 +1,4 @@
-import type { DeviceHostSummary, DevicePlatform } from "@d4research/contracts";
+import type { DeviceHostSummary, DevicePlatform } from "@d4research/contracts/device";
 import {
   Camera,
   ChevronLeft,

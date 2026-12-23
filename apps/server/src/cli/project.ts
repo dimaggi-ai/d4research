@@ -1,13 +1,13 @@
+import { CommandId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthAdministrativeScopes,
-  CommandId,
   EnvironmentHttpCommonError,
   EnvironmentRequestInvalidError,
+} from "@d4research/contracts/environmentHttp";
+import {
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectMutation,
   type ProjectSnapshot,
-  ProjectId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { normalizeFileMetadataPath } from "@d4research/shared/path";
@@ -21,17 +21,20 @@ import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
-import { HttpClient, HttpClientError } from "effect/http";
-
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
-
 import * as ServerConfig from "../config.ts";
 import { graphemePrefix } from "@d4research/shared/graphemes";
 import { projectMutationOperation } from "../project/ProjectMutation.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { type CliAuthLocationFlags, projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import * as RunningServer from "./runningServer.ts";
+import { AuthAdministrativeScopes } from "@d4research/contracts/auth";
 
 type ProjectMutationTarget = {
   readonly id: ProjectId;

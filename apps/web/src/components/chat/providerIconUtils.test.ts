@@ -1,6 +1,5 @@
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
-
 import { AntigravityIcon, JunieIcon } from "../Icons";
 import { PROVIDER_ICON_BY_PROVIDER } from "./ProviderInstanceIcon";
 import { getDisplayModelName, getProviderRowLabel } from "./providerIconUtils";

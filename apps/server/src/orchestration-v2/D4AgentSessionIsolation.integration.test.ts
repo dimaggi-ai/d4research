@@ -7,19 +7,18 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
   ContextHandoffId,
-  DEFAULT_D4_AGENT_SETTINGS,
   EventId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
   ThreadId,
   TurnItemId,
-  type AgentMonitorUpdate,
-  type OrchestrationV2ProviderThread,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts/d4Agent";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { AgentMonitorUpdate } from "@d4research/contracts/agentMonitor";
+import type { OrchestrationV2ProviderThread } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

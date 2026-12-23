@@ -1,7 +1,7 @@
-import type { DesktopWslState } from "@d4research/contracts";
-import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import type { DesktopWslState } from "@d4research/contracts/ipc";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
-
 import { desktopWslAccessStateAtom, desktopWslStateAtom } from "./desktopWslState";
 
 const ubuntuOnly: DesktopWslState = {

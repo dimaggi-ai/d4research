@@ -1,6 +1,6 @@
-import { ProviderDriverKind, RuntimeRequestId, TurnId } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { RuntimeRequestId, TurnId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   makeAcpAssistantItemEvent,
   makeAcpContentDeltaEvent,

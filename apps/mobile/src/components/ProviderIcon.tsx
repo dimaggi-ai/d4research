@@ -10,7 +10,7 @@ import {
 import { useId, useState } from "react";
 
 export { providerInstanceNameLabel } from "@d4research/client-runtime/state/thread-provider-instance";
-import { resolveOfficialAcpRegistryIconUrl } from "@d4research/contracts";
+import { resolveOfficialAcpRegistryIconUrl } from "@d4research/contracts/acpRegistry";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
 import { getProviderClient, xaiIcon } from "@d4research/client-runtime/provider-clients";

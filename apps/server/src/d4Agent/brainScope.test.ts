@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { DEFAULT_D4_AGENT_SETTINGS, ProjectId } from "@d4research/contracts";
+import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts/d4Agent";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
 import { contextScopeHash, projectActionInScope } from "./brainScope.ts";
 
 const yb = ProjectId.make("yb");

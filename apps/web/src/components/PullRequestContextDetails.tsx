@@ -1,4 +1,4 @@
-import type { PullRequestContextMetadata } from "@d4research/contracts";
+import type { PullRequestContextMetadata } from "@d4research/contracts/composerContext";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { useGT, useMessages, select } from "gt-react";
 import { ArrowRightIcon } from "lucide-react";

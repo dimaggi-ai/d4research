@@ -1,4 +1,4 @@
-import type { ReadAloudSettings } from "@d4research/contracts";
+import type { ReadAloudSettings } from "@d4research/contracts/readAloud";
 import { CpuIcon, Volume2Icon, VolumeXIcon } from "lucide-react";
 
 /** Hosted providers that older settings may name are not offered, so they show as off. */

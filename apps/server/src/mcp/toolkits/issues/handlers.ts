@@ -1,12 +1,11 @@
+import type { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   IssueOperationError,
   threadIssueKeysEqual,
   type IssueDetail,
   type IssueRef,
-  type OrchestrationV2ThreadShell,
-  type ProjectId,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

@@ -1,5 +1,5 @@
 import { PROJECT_ICON_COLORS } from "./projectIconColors";
-import type { ProjectIconColor } from "@d4research/contracts";
+import type { ProjectIconColor } from "@d4research/contracts/project";
 import { projectMonogram } from "@d4research/shared/projectMonogram";
 
 export interface ProjectIdentity {

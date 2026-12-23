@@ -1,14 +1,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it, assert } from "@effect/vitest";
-import {
-  ApprovalRequestId,
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  type ProviderRuntimeEvent,
-} from "@d4research/contracts";
-import { Effect, Layer, Queue, Stream } from "effect";
+import { ApprovalRequestId, EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import { ServerConfig } from "../../config.ts";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { makeMockMuse } from "../msp/mspTestUtils.ts";

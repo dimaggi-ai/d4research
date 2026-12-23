@@ -1,6 +1,5 @@
-import type { DpopFailureReason } from "@d4research/contracts";
+import type { DpopFailureReason } from "@d4research/contracts/baseSchemas";
 import { msg } from "gt-i18n";
-
 import type { MarkedText } from "../errors/translatable.ts";
 
 const DPOP_CLOCK_HINT = msg(

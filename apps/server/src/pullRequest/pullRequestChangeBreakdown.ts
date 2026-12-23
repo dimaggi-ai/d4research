@@ -1,4 +1,4 @@
-import type { PullRequestChangeBreakdown } from "@d4research/contracts";
+import type { PullRequestChangeBreakdown } from "@d4research/contracts/pullRequest";
 import { summarizeChangedFiles } from "@d4research/shared/changedFileKind";
 import type { ProviderFileStats } from "@d4research/source-control-core/server/PullRequestProvider";
 

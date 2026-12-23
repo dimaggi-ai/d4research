@@ -9,12 +9,12 @@ import {
   type RuntimeSubagent,
   type WorkflowOpening,
 } from "@d4research/client-runtime/state/subagentRuntime";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
-  ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
 import { useState } from "react";
 

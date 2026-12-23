@@ -1,4 +1,5 @@
-import type { ContextMenuItem, ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ContextMenuItem } from "@d4research/contracts/ipc";
 import {
   ArchiveIcon,
   CheckIcon,

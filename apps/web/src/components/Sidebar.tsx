@@ -2,7 +2,11 @@ import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { type EnvironmentId, type ScopedProjectRef } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
+import type { ThreadGroup } from "@d4research/contracts/orchestrationV2";
 import {
   dropThreadContext,
   endThreadContextDrag,
@@ -12,7 +16,7 @@ import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import {
   DndContext,
@@ -74,35 +78,25 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@d4research/client-runtime/environment";
-import {
-  AuthOrchestrationOperateScope,
-  type ContextMenuSource,
-  PROJECT_JUMP_KEYBINDING_COMMANDS,
-  type ScopedThreadRef,
-  type ThreadGroup,
-  type ThreadId,
-} from "@d4research/contracts";
 import { resolveListedAncestorThreadRef } from "@d4research/client-runtime/state/threads";
-
-import { ChevronDownIcon, PlusIcon, FolderIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import { ChevronDownIcon, ListFilterIcon, PlusIcon, FolderIcon, SettingsIcon } from "lucide-react";
 import {
   memo,
   useEffect,
   useLayoutEffect,
-  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  useReducer,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { flushSync } from "react-dom";
 import { useStore } from "zustand";
 import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
-
 import {
   isAtomCommandInterrupted,
   settlePromise,
@@ -114,14 +108,14 @@ import { groupIconColor } from "../projectIconColors";
 import {
   resolveShortcutCommand,
   shortcutLabelForCommand,
-  projectAssignIndexFromCommand,
-  projectJumpIndexFromCommand,
   threadJumpCommandForIndex,
   threadJumpIndexFromCommand,
   threadTraversalDirectionFromCommand,
+  projectAssignIndexFromCommand,
+  projectJumpIndexFromCommand,
 } from "../keybindings";
 import { isModelPickerOpen } from "../modelPickerVisibility";
-import { isMacPlatform } from "~/lib/utils";
+import { isMacPlatform, cn } from "~/lib/utils";
 import { readLocalApi } from "../localApi";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
@@ -136,9 +130,9 @@ import {
   projectGroupsSpanEnvironments,
   resolveSidebarProjectScope,
   filterSidebarProjectScopeKeysByEnvironment,
-  resolveSidebarProjectScopeKeys,
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
+  resolveSidebarProjectScopeKeys,
 } from "../sidebarProjectGrouping";
 import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
 import {
@@ -178,9 +172,9 @@ import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
 import {
+  threadEnvironment,
   environmentThreadShells,
   normalNavigationQuietThreadShellsAtom,
-  threadEnvironment,
 } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
@@ -203,8 +197,6 @@ import {
 } from "../threadRoutes";
 import type { SidebarThreadSummary } from "../types";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
-import { cn } from "~/lib/utils";
-import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
 import {
   buildDraftActionMenuItems,
   buildGroupMenuItems,
@@ -242,10 +234,10 @@ import {
   useSnoozeWakeClock,
   threadShortcutContext,
   useThreadJumpHintsVisible,
-  filterSidebarProjectScopeItems,
-  reduceSidebarProjectScopeMenuState,
   type SidebarListItem,
   type SidebarSection,
+  filterSidebarProjectScopeItems,
+  reduceSidebarProjectScopeMenuState,
 } from "./Sidebar.logic";
 import {
   createSidebarCollisionDetection,
@@ -287,44 +279,13 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
-import { SidebarEnvironmentFilter } from "./sidebar/SidebarEnvironmentFilter";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
-import {
-  SidebarProjectFolderHeader,
-  sidebarFolderRowId,
-} from "./sidebar/SidebarProjectFolderHeader";
-import { ResumeSessionsSection } from "./sidebar/ResumeSessionsSection";
-import { D4AgentEntries } from "./agent/D4Agent";
-import { isProjectPinShortcut } from "./ProjectPinButton";
-import { ProjectFavicon } from "./ProjectFavicon";
-import {
-  Combobox,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxPopup,
-  ComboboxSearchInput,
-  ComboboxTrigger,
-  useComboboxFilter,
-} from "./ui/combobox";
-import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import {
   composerDraftHasUserContent,
   DraftId,
   useComposerDraftStore,
   usePromotingDraftThreadKeys,
 } from "../composerDraftStore";
-import { applySidebarThreadOrder, useSidebarThreadOrderStore } from "../sidebarThreadOrderStore";
-import { useSidebarOrderMigration } from "../hooks/useSidebarOrderMigration";
-import { useSidebarProjectScope } from "../hooks/useSidebarProjectScope";
-import { projectSlotNumber, useProjectSlotStore } from "../projectSlotStore";
-import { Kbd } from "./ui/kbd";
-import {
-  readThreadAccentColor,
-  setThreadAccentColor,
-  useAccentColorStore,
-} from "../accentColorStore";
-import { projectAccentStyle } from "../lib/accentColors";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
@@ -346,10 +307,43 @@ import {
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
 import {
+  SidebarProjectFolderHeader,
+  sidebarFolderRowId,
+} from "./sidebar/SidebarProjectFolderHeader";
+import {
   SidebarDragBoundary,
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+import { PROJECT_JUMP_KEYBINDING_COMMANDS } from "@d4research/contracts/keybindings";
+import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
+import { SidebarEnvironmentFilter } from "./sidebar/SidebarEnvironmentFilter";
+import { ResumeSessionsSection } from "./sidebar/ResumeSessionsSection";
+import { D4AgentEntries } from "./agent/D4Agent";
+import { isProjectPinShortcut } from "./ProjectPinButton";
+import { ProjectFavicon } from "./ProjectFavicon";
+import {
+  Combobox,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxPopup,
+  ComboboxSearchInput,
+  ComboboxTrigger,
+  useComboboxFilter,
+} from "./ui/combobox";
+import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
+import { applySidebarThreadOrder, useSidebarThreadOrderStore } from "../sidebarThreadOrderStore";
+import { useSidebarOrderMigration } from "../hooks/useSidebarOrderMigration";
+import { useSidebarProjectScope } from "../hooks/useSidebarProjectScope";
+import { projectSlotNumber, useProjectSlotStore } from "../projectSlotStore";
+import { Kbd } from "./ui/kbd";
+import {
+  readThreadAccentColor,
+  setThreadAccentColor,
+  useAccentColorStore,
+} from "../accentColorStore";
+import { projectAccentStyle } from "../lib/accentColors";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {

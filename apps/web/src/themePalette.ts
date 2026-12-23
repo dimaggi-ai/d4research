@@ -1,17 +1,15 @@
-import type { EnvironmentTheme } from "@d4research/contracts";
+import type { EnvironmentTheme } from "@d4research/contracts/server";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react";
-
 import type { MessageResolver } from "./i18n/messages";
 import {
   canonicalizeThemeDefinition as canonicalizeSharedThemeDefinition,
   createVividThemeColors,
   formatThemeColorNumber,
   getDefaultThemeColors,
-  getStandardThemeColors as getSharedStandardThemeColors,
   isThemeColor,
   mixThemeRgbColors,
   parseThemeColor,
@@ -24,6 +22,7 @@ import {
   THEME_BLACK_FOREGROUND,
   THEME_WHITE_FOREGROUND,
   type ThemeRgbColor,
+  getStandardThemeColors as getSharedStandardThemeColors,
 } from "@d4research/shared/themeColors";
 import {
   getThemeColorsForMode,
@@ -63,7 +62,6 @@ import {
   contextChipColorVariable,
   type ContextChipAccentKind,
 } from "./lib/contextChipAccents";
-
 import {
   markedTextEnglish,
   translatableError,

@@ -4,8 +4,8 @@ import {
   fileDiffRows,
   rowsToPatch,
 } from "@d4research/client-runtime/review-guide-tour";
-import { EnvironmentId } from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it } from "vite-plus/test";
 
 import { createGitDiffFileContentsLoader } from "~/lib/diffFileContents";

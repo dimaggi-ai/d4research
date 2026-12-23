@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { type PreviewViewportSetting } from "@d4research/contracts";
+import type { PreviewViewportSetting } from "@d4research/contracts/preview";
 
 const mocks = vi.hoisted(() => ({
   resize: Symbol("preview-resize"),

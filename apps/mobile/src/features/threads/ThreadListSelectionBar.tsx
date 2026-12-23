@@ -19,7 +19,7 @@ import {
   type BulkThreadActionsPlan,
   type ThreadSelectionState,
 } from "@d4research/client-runtime/state/thread-selection";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 import * as Haptics from "expo-haptics";
 import { part, plural, useGT, useMessages } from "gt-react-native";

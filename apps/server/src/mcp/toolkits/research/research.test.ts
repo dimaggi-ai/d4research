@@ -19,24 +19,24 @@ import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
   DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RESEARCH_DELEGATION_BUDGET_PER_TURN,
   RESEARCH_STEP_VISIT_LIMIT,
+} from "@d4research/contracts/settings";
+import {
+  EnvironmentId,
+  ProjectId,
   ThreadId,
   TurnId,
-  type ServerProvider,
-} from "@d4research/contracts";
-
+  EventId,
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   RESEARCH_RETAINED_RUN_LIMIT,
   ResearchDelegationBudget,
   ResearchDelegationBudgetLive,
 } from "./budget.ts";
 import * as Cause from "effect/Cause";
-
 import {
   type DelegateThreadSnapshot,
   buildDelegateThreadId,
@@ -69,8 +69,8 @@ import {
   ProjectionStoreThreadNotFoundError,
 } from "../../../orchestration-v2/ProjectionStore.ts";
 import { ProjectStoreV2 } from "../../../orchestration-v2/ProjectStore.ts";
-import { DateTime } from "effect";
-import { EventId, OrchestrationV2AppThread } from "@d4research/contracts";
+import * as DateTime from "effect/DateTime";
+import { OrchestrationV2AppThread } from "@d4research/contracts/orchestrationV2";
 type ProjectionThreadCheckpointContext = {
   threadId: ThreadId;
   projectId: ProjectId;

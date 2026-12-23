@@ -5,7 +5,7 @@ import {
   createThreadRowProviderInstanceResolver,
   type ThreadRowProviderInstance,
 } from "@d4research/client-runtime/state/thread-provider-instance";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 import type { ThreadListProvider } from "../../state/thread-list-environments";
 

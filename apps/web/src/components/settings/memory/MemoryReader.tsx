@@ -1,6 +1,7 @@
 import { useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
-import type { AlmanacMemory, EnvironmentId } from "@d4research/contracts";
+import type { AlmanacMemory } from "@d4research/contracts/almanac";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   dayLabel,
   splitNote,

@@ -1,4 +1,4 @@
-import type { UsageLimitHistoryPoint } from "@d4research/contracts";
+import type { UsageLimitHistoryPoint } from "@d4research/contracts/usageLimitHistory";
 
 /** Solid lines connect measured values, including resets. Gaps get dashed bridges. */
 export function historySegments(

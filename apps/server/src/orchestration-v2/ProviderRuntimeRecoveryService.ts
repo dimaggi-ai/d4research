@@ -1,17 +1,19 @@
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import {
   CommandId,
-  isProviderNativeSubagentThread,
-  type OrchestrationV2DomainEvent,
+  ThreadId,
   type ProviderThreadId,
   type RunAttemptId,
   type RunId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  isProviderNativeSubagentThread,
+  isOrchestrationV2WorkActive,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2RestartCancelledBackgroundWork,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
-  isOrchestrationV2WorkActive,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

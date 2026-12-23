@@ -1,7 +1,6 @@
 import * as NodeOS from "node:os";
 import * as NodePerfHooks from "node:perf_hooks";
-
-import type { ServerEventLoopStall } from "@d4research/contracts";
+import type { ServerEventLoopStall } from "@d4research/contracts/server";
 import { RotatingFileSink, RotatingFileSinkError } from "@d4research/shared/logging";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -14,7 +13,6 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
-
 import * as ServerConfig from "../config.ts";
 import * as Metrics from "./Metrics.ts";
 

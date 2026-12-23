@@ -1,7 +1,7 @@
 import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type DesktopEnvironmentBootstrap,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import * as Schema from "effect/Schema";
 
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";

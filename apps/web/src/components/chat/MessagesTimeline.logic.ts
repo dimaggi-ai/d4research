@@ -10,11 +10,11 @@ import {
   worktreeSetupAgentStarted,
   worktreeSetupSettledTurn,
 } from "@d4research/client-runtime/worktree-setup";
-import { resolveUserMessagePresentation } from "@d4research/client-runtime/user-message";
 import {
-  assistantCitationLabel,
-  collectAssistantCitations,
-} from "@d4research/shared/assistantCitations";
+  resolveUserMessagePresentation,
+  IDLE_COMPACTING_LABELS,
+  IDLE_COMPACTION_TITLES,
+} from "@d4research/client-runtime/user-message";
 import {
   isLiveSubagentTurnItem,
   countLiveSubagentTurnItems,
@@ -24,10 +24,6 @@ import {
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
 import { claudeResumeCompactionAge } from "@d4research/shared/claudeCompaction";
-import {
-  IDLE_COMPACTING_LABELS,
-  IDLE_COMPACTION_TITLES,
-} from "@d4research/client-runtime/user-message";
 import type { HandoffTimelineRun } from "@d4research/client-runtime/handoff";
 import { renderCodexDirectivesForCopy } from "~/markdown/markdownText";
 import {
@@ -68,22 +64,24 @@ import {
   type TimelineEntry,
   type WorkLogEntry,
 } from "../../session-logic";
-import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
+import type { ChatMessage, ProposedPlan, TurnDiffSummary } from "../../types";
+import {
+  type MessageId,
+  type RunAttemptId,
+  type RuntimeRequestId,
+  type ThreadId,
+  type TurnItemId,
+  RunId,
+} from "@d4research/contracts/baseSchemas";
 import {
   idleCompactionOf,
   isCompactionCommandMessage,
   isOrchestrationV2WorkActive,
-  type MessageId,
   type OrchestrationV2IdleCompaction,
   type OrchestrationV2ThreadReference,
-  type WorktreeSetupSnapshot,
   type OrchestrationV2ProjectedTurnItem,
-  type RunAttemptId,
-  type RuntimeRequestId,
-  RunId,
-  type ThreadId,
-  type TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import type { ThreadRunSummary } from "@d4research/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@d4research/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@d4research/contracts/settings";
@@ -105,6 +103,10 @@ import {
   formatSearchToolLabel,
 } from "@d4research/shared/toolActivityCopy";
 import { isHostPath } from "@d4research/shared/path";
+import {
+  assistantCitationLabel,
+  collectAssistantCitations,
+} from "@d4research/shared/assistantCitations";
 
 export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "message") {

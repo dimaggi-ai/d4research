@@ -1,12 +1,12 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  SourceControlProviderKind,
-  type PullRequestActivity,
-  type PullRequestDetail,
-  type PullRequestRef,
-} from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type {
+  PullRequestActivity,
+  PullRequestDetail,
+  PullRequestRef,
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

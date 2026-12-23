@@ -1,12 +1,8 @@
-import {
-  isProviderCheckoutInvestigationCapable,
-  type ProviderInstanceId,
-  textGeneratorForSelection,
-  type UnifiedSettings,
-} from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { isProviderCheckoutInvestigationCapable } from "@d4research/contracts/server";
+import { textGeneratorForSelection, type UnifiedSettings } from "@d4research/contracts/settings";
 import { useGT } from "gt-react";
-
-import { getClientSettings, mergeEnvironmentSettings } from "../../hooks/useSettings";
+import { mergeEnvironmentSettings, getClientSettings } from "../../hooks/useSettings";
 import {
   getCustomModelOptionsByInstance,
   getTextGenerationModelOptionsByInstance,

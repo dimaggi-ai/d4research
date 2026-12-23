@@ -1,6 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { ThreadId } from "@d4research/contracts";
-
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   CheckpointRefUnavailableError,
   CheckpointTurnRangeUnavailableError,

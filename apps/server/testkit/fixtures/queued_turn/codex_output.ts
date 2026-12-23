@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest";
-import type { ProviderReplayTranscript } from "@d4research/contracts";
+import type { ProviderReplayTranscript } from "@d4research/contracts/orchestrationV2";
 
 import type { OrchestratorV2ScenarioResult } from "../../OrchestratorScenario.ts";
 import { assertMultiTurnOutput } from "../multi_turn/codex_output.ts";

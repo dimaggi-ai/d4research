@@ -1,7 +1,7 @@
-import { AuthOrchestrationReadScope, EnvironmentHttpApi } from "@d4research/contracts";
+import { AuthOrchestrationReadScope } from "@d4research/contracts/auth";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-
 import { annotateEnvironmentRequest, requireEnvironmentScope } from "../auth/http.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 

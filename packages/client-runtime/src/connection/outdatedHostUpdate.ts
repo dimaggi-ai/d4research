@@ -1,13 +1,12 @@
 import { msg } from "gt-i18n";
 import { MarkedText, translatableMessage } from "../errors/translatable.ts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
-  type EnvironmentId,
   type ExecutionEnvironmentDescriptor,
-  type ServerSelfUpdateInput,
-  type ServerSelfUpdateResult,
-  WS_METHODS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import type { ServerSelfUpdateInput, ServerSelfUpdateResult } from "@d4research/contracts/server";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,7 +20,6 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
-
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import { makeWsRpcProtocolClient, PING_TIMEOUT } from "../rpc/protocol.ts";
 import {

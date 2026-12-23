@@ -1,18 +1,15 @@
-import { modelPickerJumpIndexFromCommand } from "./keybindings";
-import { modelPickerJumpCommandForIndex } from "./keybindings";
 import { assert, describe, it } from "vite-plus/test";
 import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,
   mergeWithDefaultKeybindings,
 } from "@d4research/shared/keybindings";
-
-import {
-  type KeybindingCommand,
-  type KeybindingShortcut,
-  type KeybindingWhenNode,
-  type ResolvedKeybindingsConfig,
-} from "@d4research/contracts";
+import type {
+  KeybindingCommand,
+  KeybindingShortcut,
+  KeybindingWhenNode,
+  ResolvedKeybindingsConfig,
+} from "@d4research/contracts/keybindings";
 import {
   findStepFromShortcut,
   formatShortcutLabel,
@@ -24,12 +21,14 @@ import {
   isTerminalSplitShortcut,
   resolveChatShortcutCommand,
   resolveShortcutCommand,
-  resolveTextInputShortcutCommand,
   shouldShowThreadJumpHintsForModifiers,
   shortcutContextForCommand,
   shortcutLabelForCommand,
   terminalNavigationShortcutData,
   type ShortcutEventLike,
+  modelPickerJumpIndexFromCommand,
+  modelPickerJumpCommandForIndex,
+  resolveTextInputShortcutCommand,
 } from "./keybindings";
 
 function event(overrides: Partial<ShortcutEventLike> = {}): ShortcutEventLike {

@@ -5,15 +5,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import {
-  DEFAULT_SERVER_SETTINGS,
-  SecretProviderId,
-  SecretProviderKind,
-  VcsProcessTimeoutError,
-} from "@d4research/contracts";
+import { SecretProviderId } from "@d4research/contracts/secretReference";
+import { DEFAULT_SERVER_SETTINGS, SecretProviderKind } from "@d4research/contracts/settings";
+import { VcsProcessTimeoutError } from "@d4research/contracts/vcs";
 import type * as SourceControlHost from "@d4research/source-control-core/server/SourceControlHost";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import * as TestSourceControlHost from "@d4research/source-control-testing/TestSourceControlHost";

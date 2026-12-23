@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SecretReference } from "@d4research/contracts/secretReference";
 import {
   isSecretReference,
-  type EnvironmentId,
-  type SecretReference,
   type SettingsSecretValue,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settingsSecretValue";
 import { T, useGT, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";

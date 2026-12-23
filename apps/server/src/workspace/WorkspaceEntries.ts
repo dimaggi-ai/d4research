@@ -1,36 +1,32 @@
 // oxlint-disable effecttsgo/node-builtin-import -- listing needs Dirents from readdir and Promise-based stat/realpath inside async scans
 import * as NodeFSP from "node:fs/promises";
-
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as PlatformError from "effect/PlatformError";
-import * as Queue from "effect/Queue";
 import * as RcMap from "effect/RcMap";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
-
 import type {
   FilesystemBrowseInput,
   FilesystemBrowseResult,
+} from "@d4research/contracts/filesystem";
+import type {
   ProjectEntry,
-  ProjectEntriesChangedEvent,
   ProjectListEntriesInput,
   ProjectListEntriesResult,
   ProjectListIgnoredFilesInput,
   ProjectListIgnoredFilesResult,
   ProjectSearchContentsInput,
   ProjectSearchContentsResult,
-  ProjectSearchCodeInput,
-  ProjectSearchCodeResult,
   ProjectSearchEntriesInput,
   ProjectSearchEntriesResult,
-} from "@d4research/contracts";
+  ProjectEntriesChangedEvent,
+  ProjectSearchCodeInput,
+  ProjectSearchCodeResult,
+} from "@d4research/contracts/project";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import {
   isExplicitRelativePath,
@@ -38,11 +34,14 @@ import {
   isWindowsAbsolutePath,
 } from "@d4research/shared/path";
 import { PATH_QUERY_PREFIX_PATTERN } from "@d4research/shared/searchRanking";
-
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";
+import * as FileSystem from "effect/FileSystem";
+import * as PlatformError from "effect/PlatformError";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 
 const MAX_IGNORED_WORKSPACE_ENTRIES = 10_000;

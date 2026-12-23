@@ -4,8 +4,8 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import {
   derivePendingThreadRequests,
   makeThreadRequestsResolvedAnnouncer,

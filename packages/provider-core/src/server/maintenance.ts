@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@d4research/contracts";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import type * as Effect from "effect/Effect";
 
 export interface ProviderMaintenanceCapabilities {

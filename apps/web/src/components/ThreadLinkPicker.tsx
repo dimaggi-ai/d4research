@@ -11,14 +11,10 @@ import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
 } from "@d4research/client-runtime/thread-pull-requests";
-import {
-  type EnvironmentId,
-  type ThreadId,
-  type ThreadIssueLink,
-  type ThreadPullRequestLink,
-  threadIssueKeysEqual,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { type ThreadIssueLink, threadIssueKeysEqual } from "@d4research/contracts/issue";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
+import * as Atom from "effect/reactivity/Atom";
 import { CheckIcon, MessageSquareIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";

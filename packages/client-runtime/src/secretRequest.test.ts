@@ -1,10 +1,7 @@
-import {
-  SecretProviderId,
-  SecretProviderKind,
-  SecretRequestError,
-  ThreadId,
-  TurnItemId,
-} from "@d4research/contracts";
+import { ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import { SecretProviderId } from "@d4research/contracts/secretReference";
+import { SecretRequestError } from "@d4research/contracts/secretRequest";
+import { SecretProviderKind } from "@d4research/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

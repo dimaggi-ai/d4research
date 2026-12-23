@@ -1,4 +1,5 @@
-import type { ModelSelection, OrchestrationV2ProviderCapabilities } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2ProviderCapabilities } from "@d4research/contracts/orchestrationV2";
 
 export interface ProviderSelectionTransitionInput {
   readonly current: ModelSelection;

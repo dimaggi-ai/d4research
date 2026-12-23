@@ -1,17 +1,18 @@
+import { AuthStandardClientScopes, type AuthEnvironmentScope } from "@d4research/contracts/auth";
+import { ClientActivityReportInput } from "@d4research/contracts/background";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthStandardClientScopes,
-  ClientActivityReportInput,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
+  type ExecutionEnvironmentDescriptor,
+} from "@d4research/contracts/environment";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import {
   ServerConfig,
   ServerConfigStreamEvent,
-  WS_METHODS,
-  type AuthEnvironmentScope,
-  type ExecutionEnvironmentDescriptor,
   type ServerConfig as ServerConfigType,
   type ServerConfigStreamEvent as ServerConfigStreamEventType,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

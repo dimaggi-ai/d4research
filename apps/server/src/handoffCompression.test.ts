@@ -6,15 +6,15 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
-import { TestClock } from "effect/testing";
-import { ProviderDriverKind, ProviderInstanceId, ThreadId, TurnId } from "@d4research/contracts";
-
+import * as TestClock from "effect/testing/TestClock";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId, TurnId, EventId } from "@d4research/contracts/baseSchemas";
 import type { ProviderAdapterError } from "./provider/Errors.ts";
 import type { ProviderAdapterShape } from "./provider/Services/ProviderAdapter.ts";
 import { ProviderAdapterRegistryV2 as ProviderAdapterRegistry } from "./orchestration-v2/ProviderAdapterRegistry.ts";
 import { makeLegacyAdapterV2 } from "./provider/Layers/LegacyAdapterV2.ts";
 import * as PubSub from "effect/PubSub";
-import { EventId, type ProviderRuntimeEvent } from "@d4research/contracts";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
 import {
   assembleHandoffCompaction,
   compressHandoffContext,

@@ -1,4 +1,5 @@
-import type { ClaudeSettings, ProviderRuntimeModeLimitReason } from "@d4research/contracts";
+import type { ProviderRuntimeModeLimitReason } from "@d4research/contracts/server";
+import type { ClaudeSettings } from "@d4research/contracts/settings";
 import { fromLenientJson } from "@d4research/shared/schemaJson";
 import { resolveSettings as resolveClaudeSettings } from "@anthropic-ai/claude-agent-sdk";
 import * as Effect from "effect/Effect";

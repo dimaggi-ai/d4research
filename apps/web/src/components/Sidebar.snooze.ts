@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type { TimestampFormat } from "@d4research/contracts/settings";
 import { mSource, msg } from "gt-react";
 import {

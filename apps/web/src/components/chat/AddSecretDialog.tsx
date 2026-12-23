@@ -8,12 +8,10 @@ import {
   type SecretRequestSource,
 } from "@d4research/client-runtime/secret-request";
 import { hasFeatureFlag } from "@d4research/client-runtime/state/server";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SecretProviderId } from "@d4research/contracts/secretReference";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";

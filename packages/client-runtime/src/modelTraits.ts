@@ -1,8 +1,5 @@
-import type {
-  ModelSelection,
-  ProviderOptionChoice,
-  ProviderOptionDescriptor,
-} from "@d4research/contracts";
+import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,

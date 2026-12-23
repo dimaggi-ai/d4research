@@ -1,7 +1,6 @@
-import type { VcsListRefsResult } from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { VcsListRefsResult } from "@d4research/contracts/git";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
-
 import { isPaginatedBranchesNextPagePending } from "./paginatedBranches";
 
 const FIRST_PAGE: VcsListRefsResult = {

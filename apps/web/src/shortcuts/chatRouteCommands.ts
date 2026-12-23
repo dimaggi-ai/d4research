@@ -1,8 +1,6 @@
-import {
-  AuthPreviewOperateScope,
-  type EnvironmentId,
-  type ScopedProjectRef,
-} from "@d4research/contracts";
+import { AuthPreviewOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg, mSource, type M } from "gt-react";
 

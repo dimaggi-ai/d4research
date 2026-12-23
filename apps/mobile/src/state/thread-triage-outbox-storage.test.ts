@@ -1,4 +1,4 @@
-import { CommandId, EnvironmentId, ThreadId } from "@d4research/contracts";
+import { CommandId, EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

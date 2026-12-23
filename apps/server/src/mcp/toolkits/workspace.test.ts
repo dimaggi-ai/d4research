@@ -1,21 +1,18 @@
 import * as McpToolAccess from "../McpToolAccess.ts";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  RunId,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import { EnvironmentId, ProjectId, ThreadId, RunId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 import { GitWorkflowService } from "../../git/GitWorkflowService.ts";
 import { ThreadManagementService } from "../../orchestration-v2/ThreadManagementService.ts";
 import { ProjectService } from "../../project/ProjectService.ts";

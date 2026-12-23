@@ -1,5 +1,4 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
-
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useTimelineVisibleTurnItems } from "../../state/entities";
 import type { TurnDiffSummary } from "../../types";

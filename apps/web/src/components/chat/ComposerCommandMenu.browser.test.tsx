@@ -1,10 +1,8 @@
 import "../../index.css";
-
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { useRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
-
 import { render } from "../../../test/render";
 import { ComposerCommandMenu } from "./ComposerCommandMenu";
 

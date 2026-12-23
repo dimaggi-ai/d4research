@@ -1,8 +1,6 @@
-import type {
-  ComposerContextClipboardFragment,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-} from "@d4research/contracts";
+import type { ComposerContextClipboardFragment } from "@d4research/contracts/composerContextClipboard";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
 import { hostedThreadLink } from "@d4research/shared/threadLinks";
 

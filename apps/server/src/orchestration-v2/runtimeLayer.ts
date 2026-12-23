@@ -476,7 +476,13 @@ export const layerProduction = Layer.mergeAll(
     Layer.provide(Layer.merge(layerThreadManagementProvided, layerOrchestratorProvided)),
   ),
   IdleCompactionWorker.workerLive.pipe(
-    Layer.provide(Layer.mergeAll(IdleCompaction.layer, layerThreadManagementProvided)),
+    Layer.provide(
+      Layer.mergeAll(
+        IdleCompaction.layer,
+        layerThreadManagementProvided,
+        layerProviderSessionManagerProvided,
+      ),
+    ),
   ),
   layerAgentSessionScannerProvided,
   layerAgentSessionImporterProvided,

@@ -1,4 +1,4 @@
-import type { OrchestrationV2FileSearchResult } from "@d4research/contracts";
+import type { OrchestrationV2FileSearchResult } from "@d4research/contracts/orchestrationV2";
 import { groupFileSearchResults } from "@d4research/client-runtime/work-log/item-detail";
 import { splitSearchText, type SearchRange } from "@d4research/shared/paletteSearch";
 import { useGT, plural, part as gtPart } from "gt-react";

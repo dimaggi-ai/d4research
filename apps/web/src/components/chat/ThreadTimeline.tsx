@@ -1,9 +1,4 @@
-import { runIsSilent } from "@d4research/client-runtime/d4-agent-timeline";
-import type {
-  OrchestrationV2ProjectedTurnItem,
-  RunId,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
 import type { TimelineEntriesInput, TimelineEntry } from "../../session-logic";
@@ -17,6 +12,9 @@ import {
 import { FileLinkOpenerContext } from "../files/fileLinkOpener";
 import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { runIsSilent } from "@d4research/client-runtime/d4-agent-timeline";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
+import type { RunId } from "@d4research/contracts/baseSchemas";
 
 export type TimelineItemsMapper = (
   items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,

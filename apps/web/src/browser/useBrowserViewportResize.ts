@@ -1,4 +1,4 @@
-import type { PreviewViewportSetting, PreviewViewportSize } from "@d4research/contracts";
+import type { PreviewViewportSetting, PreviewViewportSize } from "@d4research/contracts/preview";
 import {
   useEffect,
   useLayoutEffect,

@@ -1,29 +1,11 @@
 import { copySnapshot } from "./copySnapshot";
+import { composerRequiresModifier } from "@d4research/client-runtime/composer-shortcut-context";
+import { voiceMessageDuration } from "@d4research/shared/speech";
 import { readVoiceRecording, saveVoiceRecording } from "../../lib/voiceRecordingStore";
-import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
-import {
-  legacyThreadPullRequestKey,
-  threadPullRequestKeyOf,
-} from "@d4research/client-runtime/thread-pull-requests";
 import { VoiceInputSetup } from "./VoiceInputSetup";
-import { useDictationShortcut } from "../../speech/useDictationShortcut";
-import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
-import {
-  useEnvironmentSpeechInput,
-  type VoiceInputPersistentDraft,
-} from "../../speech/useEnvironmentSpeechInput";
-import { ComposerSpeechControls } from "./ComposerSpeechButton";
-import { splitTransferredFiles } from "./workspaceFileDrop";
-import {
-  extendReplacementRangeForTrailingSpace,
-  isPathSuggestionCurrent,
-} from "../../composer-logic";
-import type { EnvironmentContextRecord } from "@d4research/contracts";
-import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
-import { readPromptUltrathink } from "./TraitsPicker";
-import { offersLinkedEnvironmentsAtom, useLinkedEnvironments } from "~/state/peerLinks";
-import { threadOpens } from "~/state/threadOpens";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
+import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
+import type { ComposerAttachmentInsertion } from "@d4research/client-runtime/composer-editor/attachment-insertion";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { isPreviewFocused } from "../../lib/previewFocus";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
@@ -35,74 +17,72 @@ import {
   resolveRuntimeModeOptions,
   runtimeModeDenial,
 } from "./runtimeModeConfig";
-import {
-  RuntimeModeLimitsTargetContext,
-  runtimeModeLimitsTarget,
-  useProviderRuntimeModeLimits,
-} from "../../state/runtimeModeLimits";
-import { useEnvironmentScope } from "../../state/session";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import {
+  usePrimaryEnvironmentId,
   useEnvironmentIdentities,
   useEnvironmentMachines,
-  usePrimaryEnvironmentId,
 } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
-import {
-  composerPullRequestsFromLinks,
-  filterComposerPullRequestMatches,
-  withLinkedComposerPullRequestsFirst,
-} from "@d4research/shared/composerPullRequestMatches";
 import {
   importPastedComposerText,
   type PastedComposerClipboard,
   readPastedComposerClipboard,
   readPastedPlainText,
 } from "../composerInlineTokenPaste";
-import { type ElementContextDraft } from "../../lib/elementContext";
 import {
-  questionAttachmentDraftId,
-  useQuestionAttachmentPreparation,
   createPendingUserInputVoicePersistentDraft,
+  questionAttachmentDraftId,
   trackOpenQuestionAttachmentDraft,
   trackPendingUserInputRequest,
+  useQuestionAttachmentPreparation,
 } from "../../questionAttachments";
-import type {
-  KeybindingCommand,
-  AssistantCitation,
-  ResponseContextRecord,
-  ChatAttachment as ContractChatAttachment,
-  ComposerContextId,
-  ChatFileAttachment,
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  PullRequestListInput,
-  PreviewAnnotationPayload,
-  ThreadContextRecord,
-  ProviderInteractionMode,
-  ResolvedKeybindingsConfig,
-  RuntimeMode,
-  RuntimeRequestId,
-  ScopedThreadRef,
-  ServerProvider,
-  ThreadId,
-} from "@d4research/contracts";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
 import {
-  AuthProvidersManageScope,
-  EnvironmentRequestInvalidError,
   AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
-  ProviderDriverKind,
-  ProviderInstanceId,
+  AuthProvidersManageScope,
+} from "@d4research/contracts/auth";
+import type {
+  EnvironmentId,
+  ProjectId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  type ChatAttachment as ContractChatAttachment,
+  type ChatFileAttachment,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+} from "@d4research/contracts/chatAttachment";
+import type {
+  ComposerContextId,
+  ResponseContextRecord,
+  ThreadContextRecord,
+  EnvironmentContextRecord,
+  ComposerContextRecord,
+} from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { EnvironmentRequestInvalidError } from "@d4research/contracts/environmentHttp";
+import {
+  type PreviewAnnotationPayload,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
+import type {
+  KeybindingCommand,
+  ResolvedKeybindingsConfig,
+} from "@d4research/contracts/keybindings";
+import { clampManagedRuntimeMode } from "@d4research/contracts/managedPolicy";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2Run } from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode, ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import type {
   EnvironmentConnectionPresentation,
   IndirectUploadRoute,
+  PreparedConnection,
 } from "@d4research/client-runtime/connection";
 import {
   isAtomCommandInterrupted,
@@ -110,6 +90,7 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
+import { formatComposerModelMention } from "@d4research/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@d4research/client-runtime/text-paste";
 import {
   detectPastedSecrets,
@@ -118,23 +99,17 @@ import {
   secretRequestFailureMessage,
   type PastedSecretSource,
 } from "@d4research/client-runtime/secret-request";
+import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
 import { serializeComposerFileLink } from "@d4research/shared/composerTrigger";
 import { type FolderDropTarget, folderDropTarget, resolveLocalFilePath } from "./folderDrop";
 import { wslImagePasteReader } from "./composerFocusRedirect";
+import { splitTransferredFiles } from "./workspaceFileDrop";
 import { createModelSelection, normalizeModelSlug } from "@d4research/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@d4research/shared/usageLimits";
-import { createPortal, flushSync } from "react-dom";
-import { useOpenPrLink } from "~/lib/openPullRequestLink";
-import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
-import { useDebouncedValue, useThreadSearch } from "~/state/queries";
-import { useEnvironmentQuery } from "~/state/query";
 import {
   lazy,
-  Suspense,
   memo,
-  type ComponentProps,
-  type ReactNode,
-  type Ref,
+  Suspense,
   use,
   useEffect,
   useEffectEvent,
@@ -143,29 +118,28 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
   useSyncExternalStore,
 } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { createPortal, flushSync } from "react-dom";
 import {
   clampCollapsedComposerCursor,
   type ComposerTrigger,
   type ComposerSubmissionIntent,
   collapseExpandedComposerCursor,
   composerSubmissionIntentForKey,
+  sendAndNextChordMeanings,
   composerStateAtPromptEnd,
   detectComposerTrigger,
   expandCollapsedComposerCursor,
   formatAssistantCitationForComposer,
+  isPathSuggestionCurrent,
+  extendReplacementRangeForTrailingSpace,
   replaceTextRange,
 } from "../../composer-logic";
-import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
-import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
-import { useFreshSessionArmed } from "./freshSessionArms";
-import { scopedThreadKey, scopeThreadRef } from "@d4research/client-runtime/environment";
-import { formatComposerModelMention } from "@d4research/client-runtime/composer-model-mentions";
-import { matchComposerModelItems } from "./composerModelMentions";
-import { Kbd } from "../ui/kbd";
-import { DISCONNECTED_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import {
   deriveComposerSendState,
   getAntigravitySendBlockReason,
@@ -173,7 +147,7 @@ import {
   resolveComposerProviderSelection,
   threadShellHasStarted,
 } from "../ChatView.logic";
-import { threadHasStarted } from "../../lib/chatThreadActions";
+import { threadHasStarted, draftModelSelectionApplies } from "../../lib/chatThreadActions";
 import {
   dataTransferHasComposerMention,
   makeComposerMentionDragHandlers,
@@ -202,53 +176,36 @@ import {
 import { buildDraftThreadRouteParams, buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerStashBadge } from "./ComposerStashBadge";
 import { ComposerStashMenu } from "./ComposerStashMenu";
-import {
-  ComposerCommandMenuLayer,
-  DeferredComposerCommandMenuLayer,
-} from "./ComposerCommandMenuLayer";
-import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";
-
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
-import {
-  ComposerTasksBadge,
-  ComposerTasksContent,
-  ComposerTasksDrawer,
-  type ComposerTaskStep,
-  type ComposerTasksProgress,
-} from "./ComposerTasksBadge";
-import { ComposerActivityRow } from "./ComposerActivityStatus";
 import {
   type QueuedAttachmentContextBinding,
   reconcileAttachmentContextReferences,
   useRetainedContextPayloads,
 } from "./composerContextUndo";
-import type { ThreadSyncPhase } from "@d4research/client-runtime/state/threads";
 import { ComposerBanner } from "./ComposerBanner";
-import { ComposerSurface } from "./ComposerSurface";
-import { ComposerFooter } from "./ComposerFooter";
-import {
-  ComposerBannerStack,
-  type ComposerBannerStackContent,
-  type ComposerBannerStackItem,
-} from "./ComposerBannerStack";
 import { ReadAloudBar } from "./ReadAloudBar";
-import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
-import { prepareImageForAttachment } from "../../lib/imageCompression";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import {
+  ComposerBannerStack,
+  type ComposerBannerStackItem,
+  type ComposerBannerStackContent,
+} from "./ComposerBannerStack";
+import {
   attachmentsToReleaseOnUploadCapabilityLoss,
-  composerOtherFilesForPresentation,
   classifyComposerAttachmentFile,
-  readComposerImageBytes,
+  composerOtherFilesForPresentation,
   fileAttachmentCapabilityBlockReason,
   fileAttachmentStagingLimit,
   isPreviewableComposerVideo,
   clipboardHtmlImageContent,
-  clipboardImageNotReady,
   imagesToAttachBesidePastedText,
   shouldHandleComposerAttachmentPaste,
+  readComposerImageBytes,
+  clipboardImageNotReady,
 } from "./composerAttachmentFiles";
+import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
+import { prepareImageForAttachment } from "../../lib/imageCompression";
 import {
   releaseAttachmentUpload,
   releaseDraftAttachment,
@@ -256,49 +213,32 @@ import {
   useAttachmentUploadStore,
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
+import { useDictationShortcut } from "../../speech/useDictationShortcut";
+import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import {
-  isTextLikeFile,
-  makePastedContext,
-  PASTED_CONTEXT_MAX_CHARS,
-  PASTED_CONTEXT_MAX_COUNT,
-  type PastedContextDraft,
-  pastedTextLabel,
-  readableTextFile,
-  readPastedContextFiles,
-  shouldConvertPasteToContext,
-} from "../../lib/pastedContext";
+  useEnvironmentSpeechInput,
+  type VoiceInputPersistentDraft,
+} from "../../speech/useEnvironmentSpeechInput";
+import { ComposerSpeechControls } from "./ComposerSpeechButton";
+import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
+import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
+import type { TerminalContextDraft, TerminalContextSelection } from "../../lib/terminalContext";
 import {
-  getPendingSnapShotAnimations,
-  pendingSnapShotAnimationIdsForTarget,
-  subscribeToPendingSnapShotAnimations,
-} from "../../lib/snapShotAnimation";
-import type { ShortcutMatchContext } from "../../keybindings";
-import {
-  type TerminalContextDraft,
-  type TerminalContextSelection,
-} from "../../lib/terminalContext";
-import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
-import { useComposerPathSearch } from "../../lib/composerPathSearchState";
-import {
+  environmentContextRecord,
   formatComposerContextReference,
   toKindScopedComposerContextId,
 } from "@d4research/shared/composerContextReferences";
 import {
-  resolveRestingComposerControlsLayout,
-  shouldAnimateComposerRestingTransition,
   shouldUseCompactComposerPrimaryActions,
   shouldUseCompactComposerFooter,
+  resolveRestingComposerControlsLayout,
+  shouldAnimateComposerRestingTransition,
 } from "../composerFooterLayout";
-import { measureRestingComposerControls } from "./restingComposerControlsMeasurement";
-import {
-  type ComposerCitationCommentRequest,
-  type ComposerPromptEditorHandle,
-  ComposerPromptEditor,
-} from "../ComposerPromptEditor";
 import {
   ComposerContextActionsContext,
   composerContextRecordsFromDraft,
 } from "../composerContextPresentation";
+import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import {
   collectInlineContextIds,
   type ComposerContextReference,
@@ -317,30 +257,142 @@ import {
   reviewCommentContextRecord,
   terminalContextReference,
   terminalContextRecord,
-  threadContextRecord,
   threadContextReference,
   environmentContextReference,
+  threadContextRecord,
 } from "~/lib/composerContextRecords";
-import { environmentContextRecord } from "@d4research/shared/composerContextReferences";
+import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
+import { useThreadContextDrop, threadContextDropTargetProps } from "./threadContextDrag";
+import { droppedThreadContextRecord } from "./threadContextDrop.logic";
+import { readThreadShell, useProjects, useVisibleThreadShells } from "~/state/entities";
+import { useLinkedEnvironments, offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
+import { encodeComposerContextFragment } from "@d4research/shared/composerContextClipboard";
+import { threadContextAttachment } from "~/lib/threadContextAttachment";
+import {
+  type ComposerCommandItem,
+  ComposerCommandMenu,
+  composerSuggestionOptionId,
+} from "./ComposerCommandMenu";
+import {
+  ComposerAttachButton,
+  ComposerAttachInput,
+  ComposerAttachmentFileList,
+  ComposerAttachmentMediaRow,
+  ComposerFilePreviewDialog,
+  ComposerQueuedAttachmentRow,
+  ComposerRestingImagePreviews,
+} from "./ComposerAttachmentStrip";
+import {
+  CollapsedComposerStopAction,
+  ComposerPrimaryActions,
+  type ComposerStopHandle,
+} from "./ComposerPrimaryActions";
+import { FileLinkOpenerContext } from "../files/fileLinkOpener";
+import { openFileLinkFromChat } from "../files/FilePreviewDialog";
+import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
+import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
+import {
+  getComposerPromptInjectionState,
+  getComposerReasoningStep,
+  getComposerProviderState,
+  renderProviderTraitsMenuContent,
+  renderProviderTraitsPicker,
+} from "./composerProviderState";
+import { readPromptUltrathink } from "./TraitsPicker";
+import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
+import {
+  buildAttachmentVideoPreview,
+  buildExpandedImagePreview,
+  type ExpandedImagePreview,
+} from "./ExpandedImagePreview";
+import { cn, isMacPlatform, randomUUID } from "~/lib/utils";
+import {
+  getComposerPromptLengthValidationMessage,
+  getComposerSubmissionValidationMessage,
+  isComposerSubmissionBlocked,
+  submitComposerDraft,
+} from "./composerSubmission";
+import { ComposerPromptLengthValidation } from "./ComposerPromptLengthValidation";
+import { pendingDraftWork } from "./pendingDraftWork";
+import { importComposerThreadAttachment } from "./composerThreadImport";
+import { observeResize } from "~/lib/observeResize";
+import {
+  legacyThreadPullRequestKey,
+  threadPullRequestKeyOf,
+} from "@d4research/client-runtime/thread-pull-requests";
+import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
+import { threadOpens } from "~/state/threadOpens";
+import {
+  RuntimeModeLimitsTargetContext,
+  runtimeModeLimitsTarget,
+  useProviderRuntimeModeLimits,
+} from "../../state/runtimeModeLimits";
+import {
+  useEnvironmentScope,
+  usePreparedConnection,
+  readEnvironmentScope,
+} from "../../state/session";
+import {
+  composerPullRequestsFromLinks,
+  filterComposerPullRequestMatches,
+  withLinkedComposerPullRequestsFirst,
+} from "@d4research/shared/composerPullRequestMatches";
+import type { ElementContextDraft } from "../../lib/elementContext";
+import type { PullRequestListInput } from "@d4research/contracts/pullRequest";
+import { useDebouncedValue, useThreadSearch } from "~/state/queries";
+import { useEnvironmentQuery } from "~/state/query";
+import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
+import { useFreshSessionArmed } from "./freshSessionArms";
+import { matchComposerModelItems } from "./composerModelMentions";
+import { Kbd } from "../ui/kbd";
+import { DISCONNECTED_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
+import {
+  ComposerCommandMenuLayer,
+  DeferredComposerCommandMenuLayer,
+} from "./ComposerCommandMenuLayer";
+import { type QueuedMessageStashMove, useComposerStash } from "./useComposerStash";
+import {
+  ComposerTasksBadge,
+  ComposerTasksContent,
+  ComposerTasksDrawer,
+  type ComposerTaskStep,
+  type ComposerTasksProgress,
+} from "./ComposerTasksBadge";
+import { ComposerActivityRow } from "./ComposerActivityStatus";
+import type { ThreadSyncPhase } from "@d4research/client-runtime/state/threads";
+import { ComposerSurface } from "./ComposerSurface";
+import { ComposerFooter } from "./ComposerFooter";
+import {
+  isTextLikeFile,
+  makePastedContext,
+  PASTED_CONTEXT_MAX_CHARS,
+  PASTED_CONTEXT_MAX_COUNT,
+  type PastedContextDraft,
+  pastedTextLabel,
+  readableTextFile,
+  readPastedContextFiles,
+  shouldConvertPasteToContext,
+} from "../../lib/pastedContext";
+import {
+  getPendingSnapShotAnimations,
+  pendingSnapShotAnimationIdsForTarget,
+  subscribeToPendingSnapShotAnimations,
+} from "../../lib/snapShotAnimation";
+import { useComposerPathSearch } from "../../lib/composerPathSearchState";
+import { measureRestingComposerControls } from "./restingComposerControlsMeasurement";
+import {
+  type ComposerCitationCommentRequest,
+  type ComposerPromptEditorHandle,
+  ComposerPromptEditor,
+} from "../ComposerPromptEditor";
 import {
   matchComposerEnvironmentItems,
   matchComposerProjectItems,
   matchComposerThreadItems,
 } from "@d4research/client-runtime/composerThreadItems";
-import { useThreadContextDrop, threadContextDropTargetProps } from "./threadContextDrag";
-import { readThreadShell, useProjects, useVisibleThreadShells } from "~/state/entities";
-import { droppedThreadContextRecord } from "./threadContextDrop.logic";
-import { encodeComposerContextFragment } from "@d4research/shared/composerContextClipboard";
 import { useComposerContextImport } from "./useComposerContextImport";
-import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
-import type {
-  ComposerContextRecord,
-  OrchestrationV2Run,
-  ThreadPullRequestLink,
-} from "@d4research/contracts";
-import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import { readPreparedConnection } from "~/state/session";
-import { threadContextAttachment } from "~/lib/threadContextAttachment";
 import {
   pullRequestEnvironment,
   usePullRequestList,
@@ -348,24 +400,11 @@ import {
 } from "~/state/pullRequests";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
-import {
-  type ComposerCommandItem,
-  ComposerCommandMenu,
-  composerSuggestionOptionId,
-} from "./ComposerCommandMenu";
-import { CollapsedComposerStopAction, type ComposerStopHandle } from "./ComposerPrimaryActions";
-import { FileLinkOpenerContext } from "../files/fileLinkOpener";
-import { openFileLinkFromChat } from "../files/FilePreviewDialog";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ComposerControl, ComposerControlSeparator } from "./ComposerControl";
 import { ComposerPendingPastedContexts } from "./ComposerPendingPastedContexts";
-import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { ComposerPlanFollowUpBanner } from "./ComposerPlanFollowUpBanner";
-import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
-import { ComposerPromptLengthValidation } from "./ComposerPromptLengthValidation";
 import { ComposerSessionSkillsControl } from "./ComposerSessionSkillsControl";
-import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
-
 import {
   matchesPullRequestQuery,
   rankPullRequestMatches,
@@ -374,38 +413,14 @@ import {
   searchSlashCommandItems,
   slashCommandItemsForPromptPosition,
 } from "./composerSlashCommandSearch";
-import {
-  getComposerPromptInjectionState,
-  getComposerProviderState,
-  getComposerReasoningStep,
-  renderProviderTraitsMenuContent,
-  renderProviderTraitsPicker,
-} from "./composerProviderState";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import {
   providerSupportsManualCompaction,
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
 } from "./ContextWindowMeter.logic";
-import {
-  buildAttachmentVideoPreview,
-  buildExpandedImagePreview,
-  type ExpandedImagePreview,
-} from "./ExpandedImagePreview";
-
 import { VoiceConversationBanner } from "./VoiceConversationControl";
 import { composerDraftOperationKey } from "./composerDraftOperationKey";
-
-import {
-  getComposerPromptLengthValidationMessage,
-  getComposerSubmissionValidationMessage,
-  isComposerSubmissionBlocked,
-  submitComposerDraft,
-} from "./composerSubmission";
-import { pendingDraftWork } from "./pendingDraftWork";
-
-import { type AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-
 import {
   providerSkillsToInventoryEntries,
   toComposerFallbackSkills,
@@ -413,8 +428,6 @@ import {
 import { activeDevScenarioName, applyDevTrigger } from "../../devPipeline";
 import { useSkillsInventory } from "../../hooks/useSkillsInventory";
 import { useVoiceConversation } from "../../hooks/useVoiceConversation";
-import { shortcutLabelForCommand } from "../../keybindings";
-
 import { usePanelAnimationSettings } from "../../panelAnimations";
 import { basenameOfPath } from "../../pierre-icons";
 import {
@@ -425,17 +438,12 @@ import {
   resolveResearchDirective,
   stripResearchTrigger,
 } from "../../researchPipeline";
-import { usePreparedConnection } from "../../state/session";
-
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { importComposerThreadAttachment } from "./composerThreadImport";
-import { observeResize } from "~/lib/observeResize";
 import { useNavigate } from "@tanstack/react-router";
 import { assistantCitationLabel } from "@d4research/shared/assistantCitations";
 import { openAssistantCitation, sideChatParentId } from "../../lib/assistantCitationNavigation";
 import { Button } from "../ui/button";
-import { ArrowRightIcon, CircleAlertIcon, PlayIcon } from "lucide-react";
-import { BuildingIcon, ReplyIcon } from "lucide-react";
+import { ArrowRightIcon, CircleAlertIcon, PlayIcon, BuildingIcon, ReplyIcon } from "lucide-react";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { proposedPlanTitle } from "@d4research/shared/proposedPlanText";
 import { hasProviderSetup } from "./ProviderStatusBanner";
@@ -449,7 +457,6 @@ import {
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@d4research/contracts/settings";
 import { isVideoAttachment, type SessionPhase, type Thread, type ThreadShell } from "../../types";
-import { composerRequiresModifier } from "@d4research/client-runtime/composer-shortcut-context";
 import { Spinner } from "../ui/spinner";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
@@ -466,7 +473,7 @@ import {
   type ComposerDispatchMode,
   type ForkLatest,
 } from "@d4research/client-runtime/state/composer-dispatch";
-import { type ContextWindowSnapshot } from "@d4research/client-runtime/state/context-window";
+import type { ContextWindowSnapshot } from "@d4research/client-runtime/state/context-window";
 import {
   dedupeSlashMenuItems,
   getProviderSlashCommandsForSlashMenu,
@@ -496,7 +503,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { serverEnvironment } from "../../state/server";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { readEnvironmentScope } from "../../state/session";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
   cancelHeldComposerSend,
@@ -506,20 +512,8 @@ import {
   usePreparingComposerImages,
   useSubmitAfterPreparingImages,
 } from "./preparingComposerImages";
-import {
-  ComposerAttachInput,
-  ComposerAttachButton,
-  ComposerAttachmentFileList,
-  ComposerAttachmentMediaRow,
-  ComposerFilePreviewDialog,
-  ComposerQueuedAttachmentRow,
-  ComposerRestingImagePreviews,
-} from "./ComposerAttachmentStrip";
-import { voiceMessageDuration } from "@d4research/shared/speech";
-import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 import { useComposerAttachmentIntake } from "./useComposerAttachmentIntake";
-import type { ComposerAttachmentInsertion } from "@d4research/client-runtime/composer-editor/attachment-insertion";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import type { TimelineScrollKey } from "./pageScrollController";
 
@@ -1369,6 +1363,8 @@ export interface ChatComposerProps {
   /** Reads the thread's messages when recall needs them; the timeline changes with every update. */
   readPromptHistory: () => ComposerPromptHistory;
   onSteerNextQueuedMessage: () => boolean;
+  /** Queued messages, or background work the thread waits on. */
+  threadOwesWork: () => boolean;
   isServerThread: boolean;
   isLocalDraftThread: boolean;
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
@@ -1740,6 +1736,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThread,
     readPromptHistory,
     onSteerNextQueuedMessage,
+    threadOwesWork,
     isServerThread: _isServerThread,
     isLocalDraftThread: _isLocalDraftThread,
     activeThreadRuns,
@@ -4314,6 +4311,33 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
     ) => void
   >(() => {});
+  const turnActive = phase === "running" || phase === "connecting";
+  const draftHasContent = composerDraftHasUserContent(composerDraft);
+  const followUpDraftKeyRef = useRef<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the server ends the turn, so the draft written during it is marked while both are there
+  useLayoutEffect(() => {
+    if (!draftHasContent) followUpDraftKeyRef.current = null;
+    else if (turnActive) followUpDraftKeyRef.current = composerDraftTargetKey;
+  }, [turnActive, draftHasContent, composerDraftTargetKey]);
+  // Send-and-next shares its default chord with steer/queue and Send now. While the thread still
+  // looks like it means those, the chord must not leave it.
+  const readSendAndNextChord = (event: KeyboardEvent) => {
+    const { sendsQueuedMessage, followsUp } = sendAndNextChordMeanings({
+      event,
+      keybindings,
+      context: () => getShortcutContext(event.target),
+      isSoftwareKeyboardOpen,
+      hasSoftwareKeyboard,
+      isDraftThread: routeKind === "draft",
+      sendShortcut: settings.sendShortcut,
+      prompt: promptRef.current,
+    });
+    return {
+      sendsQueuedMessage,
+      staysInThread:
+        followsUp && (followUpDraftKeyRef.current === composerDraftTargetKey || threadOwesWork()),
+    };
+  };
   const submitComposer = (
     event?: { preventDefault: () => void },
     dispatchMode?: ComposerDispatchMode,
@@ -4322,6 +4346,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readonly afterDictation?: boolean;
       readonly fromShortcut?: boolean;
       readonly ctrlEnter?: boolean;
+      readonly sendsQueuedMessage?: boolean;
+      readonly staysInThread?: boolean;
     },
   ) => {
     if (voiceInputActive && !options?.afterDictation) {
@@ -4423,6 +4449,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return false;
     }
     if (
+      options?.sendsQueuedMessage &&
+      !activePendingProgress &&
+      !isEditingQueuedMessage &&
+      onSteerNextQueuedMessage()
+    ) {
+      return true;
+    }
+    if (
       options?.fromShortcut &&
       // Send-and-next shares Mod+Shift+Enter with the queue shortcut when sending needs a modifier,
       // and migrated non-Mac configs keep composer Mod+Enter after prepended Ctrl+Enter.
@@ -4492,7 +4526,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               activeTurnDefault: followUpBehavior,
               canSteer,
             }),
-          submissionIntent,
+          options?.staysInThread ? "foreground" : submissionIntent,
         );
         return !providerInputRejectedRef.current;
       },
@@ -4536,7 +4570,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           canSteer,
           activeTurnDefault: followUpBehavior,
         }),
-        intent,
+        intent === "next" && readSendAndNextChord(event).staysInThread ? "foreground" : intent,
       );
     },
   });
@@ -4718,6 +4752,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             !event.metaKey &&
             !event.shiftKey &&
             !event.altKey,
+          ...(intent === "next" ? readSendAndNextChord(event) : {}),
         }),
       promptSuggestion: offeredPromptSuggestion,
       dismissPromptSuggestion,

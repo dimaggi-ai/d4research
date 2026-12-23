@@ -1,21 +1,20 @@
+import { afterEach, describe, expect, it } from "@effect/vitest";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import { ComposerContextId } from "@d4research/contracts/composerContext";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { onTestFinished, vi } from "vite-plus/test";
+import { buildIncomingShareDraft } from "../features/sharing/incoming-share-model";
+import { composerContextSendBlockReason } from "../lib/composerContext";
 import * as Effect from "effect/Effect";
 import { updateComposerDraftSettings } from "./use-composer-drafts";
 import * as Fiber from "effect/Fiber";
 import { moveQuestionAttachmentsToThread } from "./question-attachment-preparation";
-import { afterEach, describe, expect, it } from "@effect/vitest";
-import {
-  CommandId,
-  ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
-import { onTestFinished, vi } from "vite-plus/test";
-
-import { buildIncomingShareDraft } from "../features/sharing/incoming-share-model";
-import { composerContextSendBlockReason } from "../lib/composerContext";
 
 const composerDraftFileMocks = vi.hoisted(() => {
   let document = JSON.stringify({ schemaVersion: 1, drafts: {} });

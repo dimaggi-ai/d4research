@@ -1,27 +1,24 @@
-import {
-  type PipelineTargetPolicy,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@d4research/contracts";
+import { RuntimeMode, ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
 import { useGT } from "gt-react";
-import { memo, type ReactNode, use, useRef } from "react";
+import { memo, useRef, type ReactNode, use } from "react";
+import { EllipsisIcon } from "lucide-react";
+import {
+  Menu,
+  MenuPopup,
+  MenuTrigger,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator as MenuDivider,
+} from "../ui/menu";
 import { ComposerControl } from "./ComposerControl";
 import { focusRequestedPermission, useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
-import { EllipsisIcon } from "lucide-react";
+import type { PipelineTargetPolicy } from "@d4research/contracts/settings";
 import { shouldExitPlanForDevPipelineSelection } from "../../devPipeline";
 import {
   RuntimeModeLimitsTargetContext,
   useProviderRuntimeModeLimits,
 } from "../../state/runtimeModeLimits";
-import {
-  Menu,
-  MenuPopup,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator as MenuDivider,
-  MenuTrigger,
-} from "../ui/menu";
 
 /** Sentinel for the "no research" row; scenario names can never be empty. */
 const RESEARCH_OFF_VALUE = "__research_off__";

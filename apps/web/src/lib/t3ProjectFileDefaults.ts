@@ -1,13 +1,10 @@
-import {
-  T3_PROJECT_FILE_NAME,
-  type EnvironmentId,
-  type ProjectReadFileResult,
-  type T3ProjectFile,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@d4research/contracts/project";
+import { T3_PROJECT_FILE_NAME, type T3ProjectFile } from "@d4research/contracts/t3ProjectFile";
 import { parseT3ProjectFile } from "@d4research/shared/t3ProjectFile";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import {
   getProjectFileQueryAtom,

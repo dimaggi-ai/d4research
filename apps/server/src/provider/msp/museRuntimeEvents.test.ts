@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderInstanceId, ThreadId, ProviderRuntimeEvent } from "@d4research/contracts";
-import { Schema } from "effect";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import * as Schema from "effect/Schema";
 import { decodeMspNotification, type Item } from "./MspProtocol.ts";
 import { mspNotificationToRuntimeEvents } from "./museRuntimeEvents.ts";
 import { view } from "./mspTestUtils.ts";

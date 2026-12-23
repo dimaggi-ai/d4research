@@ -1,8 +1,7 @@
-import type { DesktopCliCommandState } from "@d4research/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import type { DesktopCliCommandState } from "@d4research/contracts/ipc";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
-
 import { desktopCliCommandStateAtom } from "./desktopCliCommand";
 
 const getState = vi.fn<() => Promise<DesktopCliCommandState>>();

@@ -1,8 +1,8 @@
-import type { DesktopPreviewFavicon, PreviewSessionSnapshot } from "@d4research/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render } from "../../test/render";
+import type { DesktopPreviewFavicon } from "@d4research/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
 
 const setAudioMuted = vi.hoisted(() => vi.fn(async () => undefined));
 
@@ -213,7 +213,7 @@ describe("preview tab audio toggle", () => {
 
 import "~/index.css";
 
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";

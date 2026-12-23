@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import type { ServerInstallation } from "@d4research/contracts";
+import type { ServerInstallation } from "@d4research/contracts/environment";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { resolveCommandPath } from "@d4research/shared/shell";
 

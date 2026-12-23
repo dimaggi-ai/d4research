@@ -1,13 +1,12 @@
-import type { EnvironmentId } from "@d4research/contracts";
-import { useCallback } from "react";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
-
 import { EmptyState } from "../../components/ui/EmptyState";
 import type { AssetUrlFailureReason } from "../../state/asset-url-state";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
+import { useCallback } from "react";
 
 export function WorkspaceFilePreviewError(props: {
   readonly environmentId: EnvironmentId | null;

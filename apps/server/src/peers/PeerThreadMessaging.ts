@@ -1,17 +1,19 @@
 import {
   CommandId,
   MessageId,
-  OrchestratorMcpFailure,
   type EnvironmentId,
   type ThreadId,
-  type PeerThreadOperation,
-  type PeerRelayReply,
-  type PeerThreadWatch,
-  type PeerThreadWatchInput,
-  type PeerThreadMessageInput,
-  type PeerThreadMessageResult,
-  type PeerThreadReply,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import type {
+  PeerThreadOperation,
+  PeerRelayReply,
+  PeerThreadWatchInput,
+  PeerThreadMessageInput,
+  PeerThreadMessageResult,
+  PeerThreadReply,
+} from "@d4research/contracts/peers";
+import type { PeerThreadWatch } from "@d4research/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
@@ -22,7 +24,6 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
-
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { dispatchFailure, unavailable } from "../mcp/threadAccess.ts";

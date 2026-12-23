@@ -1,13 +1,13 @@
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type {
   DesktopAppActivationFailure,
   DesktopAppActivationRequest,
   DesktopAppActivationResponse,
-  EnvironmentId,
+} from "@d4research/contracts/desktopAppActivation";
+import type {
   ExecutionEnvironmentPlatformOs,
-  ProjectId,
   ScopedProjectRef,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
 
 export interface DesktopAppActivationProject {
   readonly id: ProjectId;

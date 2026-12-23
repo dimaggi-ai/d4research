@@ -15,7 +15,7 @@ import {
   type IssueInvolvement,
   type IssueLinkedPullRequest,
   type IssueViewerPermissions,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import { decodeJsonResult } from "@d4research/shared/schemaJson";
 import {
   IssueTrackerError,

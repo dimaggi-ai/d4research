@@ -1,4 +1,4 @@
-import { D4AgentError } from "@d4research/contracts";
+import { D4AgentError } from "@d4research/contracts/d4Agent";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

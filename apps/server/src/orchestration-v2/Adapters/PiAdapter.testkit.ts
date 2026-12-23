@@ -2,11 +2,13 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   ProviderReplayEntry,
-  ProviderInstanceId,
-  type ResolvedProviderInstanceEnvironment,
   type ProviderReplayTranscript,
   type ProviderReplayEntry as ProviderReplayEntryType,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import {
+  ProviderInstanceId,
+  type ResolvedProviderInstanceEnvironment,
+} from "@d4research/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -14,17 +16,17 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type { ProviderReplayGate } from "@d4research/provider-testing/replayGate";
 import * as TestProviderHost from "@d4research/provider-testing/TestProviderHost";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import { ProviderAdapterDriverCreateError } from "@d4research/provider-core/server/adapterDriver";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
-import { stripSessionContext } from "../../../testkit/sessionContext.ts";
 import { PI_PROVIDER, PiAdapterDriver } from "@d4research/provider-pi/server";
 import { PiDriver } from "@d4research/provider-pi/server/driver";
+import { stripSessionContext } from "../../../testkit/sessionContext.ts";
 
 export const PI_RPC_REPLAY_PROTOCOL = "pi.rpc-jsonl";
 export const PI_REPLAY_ANY = "<any>";

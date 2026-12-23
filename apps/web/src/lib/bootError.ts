@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@d4research/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@d4research/contracts/ipc";
 
 const FALLBACK_TRIAGE_COMMAND = "npx d4research triage";
 const DOWNLOAD_URL = "https://t3.codes/download";

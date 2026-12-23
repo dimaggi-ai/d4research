@@ -1,11 +1,8 @@
-import type {
-  EnvironmentId,
-  ProviderAuthState,
-  ProviderInstallState,
-  ProviderInstanceId,
-  ServerProvider,
-  ServerSettings,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@d4research/contracts/providerSetup";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { resolveProviderInstanceDisplayName as agentName } from "@d4research/client-runtime/state/provider-instance-display";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import {
@@ -14,7 +11,7 @@ import {
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
 import { vendorCliInstallCommand } from "@d4research/shared/vendorCliInstall";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import { type M, msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";

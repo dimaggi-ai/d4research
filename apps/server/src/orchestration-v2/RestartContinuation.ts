@@ -1,14 +1,10 @@
-import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 import { runRanAfter } from "@d4research/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
+import { CommandId, MessageId, type RunId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2WorkActive,
-  MessageId,
   type OrchestrationV2Run,
-  type RunId,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type {
@@ -17,7 +13,6 @@ import type {
   ProjectionRecords,
   ProjectionRuntimeRecoveryState,
 } from "./ProjectionStore.ts";
-
 import * as ServerSettings from "../serverSettings.ts";
 import { isNativeMaintenanceCommand } from "./CommandPolicy.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -36,6 +31,7 @@ import {
   restartContinuationBlockReason,
   restartContinuationNote,
 } from "./RestartBackgroundNote.ts";
+import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 
 const CONTINUE_PROMPT =
   "Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it.";

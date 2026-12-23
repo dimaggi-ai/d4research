@@ -8,14 +8,14 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   ACCOUNT_LIMITS_ACCEPTED_VERSIONS,
   type AccountLimitsSnapshot,
-  type EnvironmentId,
-  type ServerProvider,
-  type UsageProviderKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/accountLimits";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { UsageProviderKind } from "@d4research/contracts/usage";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useCallback, useMemo } from "react";
-
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentPresentations } from "./presentation";

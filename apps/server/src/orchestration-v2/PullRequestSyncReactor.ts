@@ -1,15 +1,15 @@
-import { threadPullRequestTerminalAt } from "@d4research/shared/threadPullRequests";
+import { CommandId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
   isOrchestrationV2WorkActive,
   type OrchestrationV2TurnItem,
-  type PullRequestSummary,
-  type ThreadId,
-  type ThreadPullRequestKey,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
-  type ThreadPullRequestStack,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { PullRequestSummary } from "@d4research/contracts/pullRequest";
+import type {
+  ThreadPullRequestKey,
+  ThreadPullRequestLink,
+  ThreadPullRequestSnapshot,
+  ThreadPullRequestStack,
+} from "@d4research/contracts/threadPullRequest";
 import { canonicalizeGitCafePullRequestUrl } from "@d4research/source-control-definitions/registry";
 import { makeDrainableWorker } from "@d4research/shared/DrainableWorker";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
@@ -35,7 +35,6 @@ import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-
 import * as GitManager from "../git/GitManager.ts";
 import { PullRequestProviderError } from "@d4research/source-control-core/server/PullRequestProvider";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
@@ -44,6 +43,7 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { isTerminalRunStatus } from "./ThreadManagementService.ts";
+import { threadPullRequestTerminalAt } from "@d4research/shared/threadPullRequests";
 
 const SLOW_SYNC_INTERVAL_MS = 15 * 60 * 1_000;
 const TERMINAL_LINK_RETENTION_MS = 2 * 60 * 60 * 1_000;

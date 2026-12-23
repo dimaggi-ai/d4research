@@ -5,18 +5,19 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  type OrchestrationV2Command,
-  type OrchestrationV2TurnItem,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import { AgentScope } from "@d4research/shared/AgentScope";

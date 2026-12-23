@@ -1,4 +1,4 @@
-import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@d4research/contracts";
+import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@d4research/contracts/model";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
 export interface AcpSessionMode {

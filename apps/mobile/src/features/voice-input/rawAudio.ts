@@ -3,7 +3,7 @@ import {
   fileAttachmentTooLargeMessage,
 } from "@d4research/client-runtime/state/attachments";
 import { VoiceTranscriptionError } from "@d4research/client-runtime/voice-input";
-import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
 import {
   encodeSpeechWav,
   m4aRecordingName,

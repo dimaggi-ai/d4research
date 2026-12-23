@@ -3,14 +3,14 @@ import * as Option from "effect/Option";
 import * as Speech from "expo-speech";
 import { plural, part, T, useGT } from "gt-react-native";
 import { ScrollView, TextInput, View } from "react-native";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
 import {
-  AuthSettingsWriteScope,
   READ_ALOUD_SPEEDS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
+  WORD_TIMING_MODEL_ID,
   type ReadAloudSettings,
   type SpeechSynthesisCatalog,
-  WORD_TIMING_MODEL_ID,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
 import {
   cancelSpeechSynthesisModelDownload,
   downloadSpeechSynthesisModel,

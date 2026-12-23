@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import * as Equal from "effect/Equal";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";

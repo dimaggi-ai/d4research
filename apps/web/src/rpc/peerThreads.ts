@@ -1,6 +1,7 @@
 import { createEnvironmentRpcCommand } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId, PeerThreadOperation } from "@d4research/contracts";
-import { WS_METHODS } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PeerThreadOperation } from "@d4research/contracts/peers";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atomRegistry";
 

@@ -25,22 +25,21 @@ import {
   threadKey,
 } from "@d4research/client-runtime/state/entities";
 import type {
-  ModelSelection,
-  ScopedProjectRef,
-  ScopedThreadRef,
-  ThreadIssueLink,
-} from "@d4research/contracts";
-import type {
   EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2RemoteTaskChild,
-  OrchestrationV2ThreadShell,
   NodeId,
   ThreadId,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ThreadIssueLink } from "@d4research/contracts/issue";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2RemoteTaskChild,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
 import type { ThreadCheckpointSummary } from "@d4research/client-runtime/state/thread-checkpoints";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
 import { useEnvironmentQuery } from "./query";

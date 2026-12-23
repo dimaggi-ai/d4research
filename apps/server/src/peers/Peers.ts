@@ -8,21 +8,19 @@
  */
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
-
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   PEER_FILE_CHUNK_BYTES,
   type PeerEnvironment,
   PeerFilesFailureCode,
-  OrchestratorMcpFailure,
   type PeerFilesListInput,
   type PeerFilesListResult,
   type PeerRelayOperation,
   type PeerRelayReply,
   type PeerRelayRequest,
   type PeerRelayRespondInput,
-  type ProjectId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/peers";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -31,7 +29,6 @@ import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
 import * as PeerFiles from "./PeerFiles.ts";
 
 const READ_TEXT_MAX_BYTES = 256 * 1024;

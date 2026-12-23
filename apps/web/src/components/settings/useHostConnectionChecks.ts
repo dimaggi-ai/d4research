@@ -1,8 +1,8 @@
-import { AuthSettingsWriteScope } from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { SshDeviceHostConfig } from "@d4research/contracts/device";
 import { readEnvironmentScope } from "../../state/session";
 import { useRef, useState } from "react";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type { SshDeviceHostConfig } from "@d4research/contracts";
 import { deviceEnvironment } from "../../state/device";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {

@@ -1,18 +1,12 @@
-import { resolveLockedWorkspaceLabel } from "./BranchToolbar.logic";
-import { resolveCurrentWorkspaceLabel } from "./BranchToolbar.logic";
-import { resolveEnvModeLabel } from "./BranchToolbar.logic";
-import { EnvironmentId, ProviderInstanceId, RunId, type VcsRef } from "@d4research/contracts";
+import { EnvironmentId, RunId } from "@d4research/contracts/baseSchemas";
+import type { VcsRef } from "@d4research/contracts/git";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@d4research/shared/git";
 import {
-  buildBranchConflictPrompt,
-  deriveLocalBranchNameFromRemoteRef,
-  isExplicitWorkspaceModeSelectionReason,
-  resolveCurrentCheckoutWorkspaceMetadata,
   isWorktreeChangeBlocked,
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
-  resolveEffectiveEnvMode,
   resolveEnvironmentSelectionAfterBranchChange,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
@@ -20,6 +14,14 @@ import {
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
   isBranchHoldCurrent,
+  resolveLockedWorkspaceLabel,
+  resolveCurrentWorkspaceLabel,
+  resolveEnvModeLabel,
+  buildBranchConflictPrompt,
+  deriveLocalBranchNameFromRemoteRef,
+  isExplicitWorkspaceModeSelectionReason,
+  resolveCurrentCheckoutWorkspaceMetadata,
+  resolveEffectiveEnvMode,
 } from "./BranchToolbar.logic";
 
 describe("resolveDraftEnvModeAfterBranchChange", () => {

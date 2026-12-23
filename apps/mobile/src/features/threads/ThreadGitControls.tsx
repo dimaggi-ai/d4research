@@ -3,15 +3,11 @@ import { mSource, useGT, useMessages, select } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
-import {
-  AuthSourceControlWriteScope,
-  EnvironmentId,
-  type GitRunStackedActionResult,
-  type ProjectScript,
-  ThreadId,
-  type ThreadPullRequestLink,
-  type VcsStatusResult,
-} from "@d4research/contracts";
+import { AuthSourceControlWriteScope } from "@d4research/contracts/auth";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { GitRunStackedActionResult, VcsStatusResult } from "@d4research/contracts/git";
+import type { ProjectScript } from "@d4research/contracts/project";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import {
   type GitActionRequestInput,
   requiresDefaultBranchConfirmation,

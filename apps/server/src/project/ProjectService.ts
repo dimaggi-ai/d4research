@@ -1,17 +1,15 @@
-import type { ProjectWorkspace } from "@d4research/contracts";
+import { CommandId, ProjectId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import { isListedThreadLineage } from "@d4research/contracts/orchestrationV2";
 import {
-  CommandId,
-  isListedThreadLineage,
-  type OrchestrationProjectShell,
   PROJECT_TRACKED_FOLDERS_MAX,
-  ProjectId,
   type Project,
   type ProjectCreatePayload,
   type ProjectTrackedFolder,
   type ProjectUpdatePayload,
   type ProjectSnapshot,
-  type ThreadId,
-} from "@d4research/contracts";
+  type ProjectWorkspace,
+} from "@d4research/contracts/project";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import * as Clock from "effect/Clock";
@@ -27,7 +25,6 @@ import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-
 import { withCommandMetrics } from "../observability/Metrics.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";

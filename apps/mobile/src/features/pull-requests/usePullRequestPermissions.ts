@@ -5,7 +5,7 @@ import {
   canEditPullRequestMaintainerEdits,
 } from "@d4research/client-runtime/pull-request-editing";
 import { canReactPullRequestComment } from "@d4research/client-runtime/pull-request-reactions";
-import type { PullRequestComment, PullRequestDetail } from "@d4research/contracts";
+import type { PullRequestComment, PullRequestDetail } from "@d4research/contracts/pullRequest";
 import { usePullRequestConnected } from "./usePullRequestConnected";
 import { composerPullRequests } from "../../state/pull-requests";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";

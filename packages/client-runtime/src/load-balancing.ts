@@ -1,4 +1,4 @@
-import type { HostResourcesSnapshot } from "@d4research/contracts";
+import type { HostResourcesSnapshot } from "@d4research/contracts/resourceTelemetry";
 
 /** Callers supply only connected machines hosting the project and selected provider. */
 export function chooseLoadBalancedEnvironment(

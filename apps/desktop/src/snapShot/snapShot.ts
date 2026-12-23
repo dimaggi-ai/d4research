@@ -6,14 +6,16 @@ import * as NodePath from "node:path";
 import {
   SNAP_SHOT_ACCESSIBILITY_MAX_NODES,
   SNAP_SHOT_ACCESSIBILITY_MAX_SERIALIZED_CHARS,
+  type SnapShotAccessibilityNode,
+} from "@d4research/contracts/chatAttachment";
+import {
   isModifierPairShortcut,
   snapShotModifierPairLabel,
   snapShotShortcutModifierPair,
-  type SnapShotAccessibilityNode,
   type SnapShotKeyChord,
   type SnapShotModifier,
   type SnapShotShortcut,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 
 interface AccessibilityTreeNode {
   readonly name?: string;

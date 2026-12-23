@@ -1,4 +1,7 @@
-import type { GitRunStackedActionInput, GitRunStackedActionResult } from "@d4research/contracts";
+import type {
+  GitRunStackedActionInput,
+  GitRunStackedActionResult,
+} from "@d4research/contracts/git";
 import * as Effect from "effect/Effect";
 
 import * as OrchestratorV2 from "../orchestration-v2/Orchestrator.ts";

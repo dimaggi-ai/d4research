@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { RunId, type OrchestrationV2ThreadProjection } from "@d4research/contracts";
-
+import { RunId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import {
   DEV_ORCHESTRATOR_SENTINEL,
   RESEARCH_INTEGRITY_WARNING_KIND,

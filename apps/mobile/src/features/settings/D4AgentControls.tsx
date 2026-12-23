@@ -8,12 +8,10 @@ import {
   agentUnavailableMessage,
 } from "../agent-awareness/d4AgentPresentation";
 import { formatQuietHour, parseQuietHour } from "./d4AgentSettings.logic";
-import {
-  D4_BRAIN_CONTEXTS,
-  type EnvironmentId,
-  type ServerSettings,
-  type ServerConfig,
-} from "@d4research/contracts";
+import { D4_BRAIN_CONTEXTS } from "@d4research/contracts/d4Agent";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerSettings } from "@d4research/contracts/settings";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { getProviderOptionDescriptors } from "@d4research/shared/model";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { View, TextInput } from "react-native";

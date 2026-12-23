@@ -1,8 +1,8 @@
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   type ProviderInteractionMode,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
+import type { ServerProvider } from "@d4research/contracts/server";
 
 type InteractionModeProvider = Pick<ServerProvider, "showInteractionModeToggle">;
 

@@ -1,7 +1,7 @@
-import { AuthPreviewOperateScope, EnvironmentHttpApi } from "@d4research/contracts";
+import { AuthPreviewOperateScope } from "@d4research/contracts/auth";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-
 import {
   annotateEnvironmentRequest,
   failEnvironmentInternal,

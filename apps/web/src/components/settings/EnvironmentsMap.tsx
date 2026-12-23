@@ -13,7 +13,8 @@ import {
   offersLinkedEnvironments,
 } from "@d4research/client-runtime/link-request";
 import type { PeerLinkHealth } from "@d4research/client-runtime/state/peerLinks";
-import { AuthAccessWriteScope, type EnvironmentId } from "@d4research/contracts";
+import { AuthAccessWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { useGT, useMessages, plural, part, n } from "gt-react";
@@ -46,7 +47,6 @@ import {
   useRef,
   useState,
 } from "react";
-
 import { isElectron } from "~/env";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useNowMinute } from "~/hooks/useNowMinute";

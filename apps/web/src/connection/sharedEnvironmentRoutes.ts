@@ -1,8 +1,8 @@
-import {
-  type ConnectionCatalogEntry,
-  type PreparedConnection,
+import type {
+  ConnectionCatalogEntry,
+  PreparedConnection,
 } from "@d4research/client-runtime/connection";
-import { type PublishSharedEnvironmentsInput } from "@d4research/contracts";
+import type { PublishSharedEnvironmentsInput } from "@d4research/contracts/environmentSharing";
 
 export interface SharedHostConnection {
   readonly entry: ConnectionCatalogEntry;

@@ -1,14 +1,8 @@
-import {
-  CommandId,
-  D4AgentError,
-  MessageId,
-  ThreadId,
-  type D4BrainContext,
-  type ModelSelection,
-  type ProjectId,
-  type ResearchPromptFile,
-  type RuntimeMode,
-} from "@d4research/contracts";
+import { CommandId, MessageId, ThreadId, type ProjectId } from "@d4research/contracts/baseSchemas";
+import { D4AgentError, type D4BrainContext } from "@d4research/contracts/d4Agent";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ResearchPromptFile } from "@d4research/contracts/settings";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

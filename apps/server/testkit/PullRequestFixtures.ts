@@ -1,12 +1,11 @@
+import type { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import type {
-  ModelSelection,
-  OrchestrationV2ThreadShell,
-  ProjectId,
-  RuntimeMode,
-  ThreadId,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

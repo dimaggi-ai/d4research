@@ -1,15 +1,17 @@
 import {
   MessageId,
   NodeId,
-  ProviderDriverKind,
   ProviderThreadId,
   ProviderTurnId,
   TurnItemId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
   type ProviderTurnId as TurnId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+} from "@d4research/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

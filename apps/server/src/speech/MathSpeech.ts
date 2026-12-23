@@ -1,5 +1,5 @@
 import * as NodeModule from "node:module";
-import type { SpeechMathRequest } from "@d4research/contracts";
+import type { SpeechMathRequest } from "@d4research/contracts/readAloud";
 import { speakTex } from "@d4research/shared/read-aloud";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

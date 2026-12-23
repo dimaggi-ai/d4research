@@ -1,4 +1,4 @@
-import { ServerProviderModel } from "@d4research/contracts";
+import { ServerProviderModel } from "@d4research/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
 import * as HostProcess from "@d4research/shared/HostProcess";

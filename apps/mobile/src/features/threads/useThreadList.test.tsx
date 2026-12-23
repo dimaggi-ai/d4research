@@ -4,8 +4,10 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { OlderSettledShelfEnvironment } from "@d4research/client-runtime/state/threads";
 import { presentThreadShell } from "@d4research/client-runtime/state/shell";
 import * as DateTime from "effect/DateTime";
-import { EnvironmentId, ProjectId, ThreadId, type ServerConfig } from "@d4research/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 
 import { createThreadListEnvironmentsAtom } from "../../state/thread-list-environments";

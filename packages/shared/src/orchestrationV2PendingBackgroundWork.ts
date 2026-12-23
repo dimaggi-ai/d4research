@@ -1,16 +1,15 @@
-import type {
-  OrchestrationV2PendingBackgroundTask,
-  OrchestrationV2ProviderThread,
-  OrchestrationV2Run,
-  OrchestrationV2ThreadShell,
-  OrchestrationV2TurnItem,
-  ThreadId,
-  ThreadPullRequestLink,
-  PeerThreadWatch,
-} from "@d4research/contracts";
-import { isOrchestrationV2WorkActive, RunId } from "@d4research/contracts";
+import { type ThreadId, RunId } from "@d4research/contracts/baseSchemas";
+import {
+  type OrchestrationV2PendingBackgroundTask,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationV2TurnItem,
+  isOrchestrationV2WorkActive,
+  type PeerThreadWatch,
+} from "@d4research/contracts/orchestrationV2";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import * as Predicate from "effect/Predicate";
-
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
 
 const BACKGROUND_TURN_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"]>([

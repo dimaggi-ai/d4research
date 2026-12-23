@@ -8,10 +8,10 @@ import * as NodeHttp from "node:http";
 import { describe, expect, it, vi } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
-  StormGateError,
   type StormGateSettings,
   type ServerSettings as SettingsValue,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
+import { StormGateError } from "@d4research/contracts/stormGate";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as PubSub from "effect/PubSub";
@@ -21,7 +21,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";

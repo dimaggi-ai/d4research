@@ -1,6 +1,6 @@
-import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
-
 import { planAutoSettleSettingsSync } from "./autoSettleSettingsSync";
 
 const reference = {

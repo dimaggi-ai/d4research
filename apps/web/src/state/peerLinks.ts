@@ -10,15 +10,11 @@ import {
   createPeerLinkEnvironmentAtoms,
   linkThroughRoutes,
 } from "@d4research/client-runtime/state/peerLinks";
-import {
-  AuthAccessReadScope,
-  AuthAccessWriteScope,
-  type EnvironmentId,
-} from "@d4research/contracts";
+import { AuthAccessReadScope, AuthAccessWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useEffect } from "react";
-
 import { useNowMinute } from "../hooks/useNowMinute";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";

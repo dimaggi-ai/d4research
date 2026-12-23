@@ -1,9 +1,9 @@
+import type { MuseSettings } from "@d4research/contracts/settings";
 import type {
-  MuseSettings,
   ProviderApprovalDecision,
   ProviderApprovalOption,
   RuntimeMode,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
 import type { ApprovalChoice, ApprovalRequestParams, ApprovalSubject } from "./MspProtocol.ts";
 
 export function approvalModeForRuntimeMode(

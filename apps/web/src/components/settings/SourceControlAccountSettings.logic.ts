@@ -1,8 +1,8 @@
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
 import type {
-  RepositoryIdentity,
   SourceControlProviderAuth,
   SourceControlProviderKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/sourceControl";
 import {
   type HostCredentialSettings,
   hostAccountsFor,

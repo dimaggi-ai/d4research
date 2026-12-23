@@ -6,7 +6,7 @@ import type {
   ResourceTelemetryHistoryBucket,
   ResourceTelemetryProcess,
   ResourceTelemetryProcessSummary,
-} from "@d4research/contracts";
+} from "@d4research/contracts/resourceTelemetry";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 

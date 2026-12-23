@@ -1,9 +1,5 @@
-import {
-  ClaudeSettings,
-  CodexSettings,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ClaudeSettings, CodexSettings } from "@d4research/contracts/settings";
 import {
   AcpProviderCapabilities,
   makeAcpAdapter,

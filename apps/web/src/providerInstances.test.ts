@@ -1,24 +1,21 @@
-import {
-  DEFAULT_MODEL_BY_PROVIDER,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  supportsD4AgentDriver,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyProviderInstanceSettings,
-  brandProviderInstanceEntries,
-  deriveProviderEntriesByEnvironment,
   deriveProviderInstanceEntries,
   getDefaultProviderInstanceModel,
   isProviderInstancePickerReady,
   resolveDefaultProviderModelSelection,
   resolveProviderInstanceInitials,
   resolveSelectableProviderInstance,
+  brandProviderInstanceEntries,
+  deriveProviderEntriesByEnvironment,
   shouldShowInstanceBadge,
 } from "./providerInstances";
+import { DEFAULT_MODEL_BY_PROVIDER } from "@d4research/contracts/model";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import { supportsD4AgentDriver } from "@d4research/contracts/d4Agent";
 
 function provider(input: {
   provider: ProviderDriverKind;

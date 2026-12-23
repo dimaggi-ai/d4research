@@ -1,78 +1,27 @@
 import type { ProjectThreadAwarenessV2Input } from "@d4research/shared/agentAwareness";
 import {
+  type PlanId,
+  type GuestShareId,
+  type ProviderThreadId,
+  type ProviderTurnId,
+  type RunAttemptId,
+  RunId,
+  MessageId,
+  RuntimeRequestId,
+  CheckpointScopeId,
+  CheckpointId,
+  EnvironmentId,
+  ThreadId,
+  TurnItemId,
+  NodeId,
+  ProjectId,
+} from "@d4research/contracts/baseSchemas";
+import { pendingGuestMessageCount } from "@d4research/contracts/guestShare";
+import {
   isIntermediateCheckpointBaseline,
   isOrchestrationV2WorkActive,
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
-  pendingGuestMessageCount,
-  ProviderRequestKind,
-} from "@d4research/contracts";
-import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
-import { projectTurnItemForWire } from "./WireProjection.ts";
-import * as Digest from "effect/crypto/Digest";
-import * as Stream from "effect/Stream";
-import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
-import { HANDOFF_COMMAND_OUTPUT_CHARS } from "@d4research/provider-core/server/handoffBudget";
-import { makeThreadFind } from "./ThreadFind.ts";
-import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
-import { unsentManualContinuationSource } from "@d4research/shared/orchestrationV2ManualContinuation";
-import { truncatedCommandNotificationPrefix } from "@d4research/shared/toolActivity";
-import type {
-  OrchestrationV2ThreadLinkMetadata,
-  OrchestrationV2SearchThreadInput,
-  OrchestrationV2SearchThreadResult,
-  OrchestrationV2ThreadHistoryPage,
-} from "@d4research/contracts";
-import {
-  latestRootProviderFailure,
-  latestUnheldRun,
-  refusedContinuationRetryAt,
-  runRanAfter,
-  threadErrorSummary,
-  usageLimitRunPresentedAsLatest,
-} from "@d4research/shared/orchestrationV2ThreadError";
-import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
-import {
-  anchorsModelSwitch,
-  isModelSwitchCandidate,
-  isShownUserMessageItem,
-} from "./modelSwitch.ts";
-import type {
-  OrchestrationV2AppThread,
-  OrchestrationV2Checkpoint,
-  OrchestrationV2CheckpointScope,
-  OrchestrationV2ExecutionNode,
-  OrchestrationV2PlanArtifact,
-  OrchestrationV2PendingBackgroundTask,
-  OrchestrationV2PendingRuntimeRequestSummary,
-  PlanId,
-  OrchestrationV2ConversationMessage,
-  OrchestrationV2ContextHandoff,
-  OrchestrationV2ContextTransfer,
-  OrchestrationV2DelegatedCompletionTaskDeliveryState,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2StoredEvent,
-  OrchestrationV2OlderSettledCount,
-  OrchestrationV2OlderSettledCursor,
-  OrchestrationV2ProjectedTurnItem,
-  OrchestrationV2ProviderThread,
-  OrchestrationV2ProviderTurn,
-  OrchestrationV2Run,
-  OrchestrationV2RunAttempt,
-  OrchestrationV2RuntimeRequest,
-  OrchestrationV2Subagent,
-  OrchestrationV2ThreadShellSnapshot,
-  OrchestrationV2ShellThreadStatus,
-  OrchestrationV2ThreadShell,
-  OrchestrationV2ThreadProjection,
-  OrchestrationV2TurnItem,
-  GuestShareId,
-  ProviderThreadId,
-  ProviderTurnId,
-  RunAttemptId,
-} from "@d4research/contracts";
-import {
-  D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   IDLE_COMPACTION_TEXT,
   idleCompactionOf,
   isProviderNativeSubagentThread,
@@ -92,24 +41,71 @@ import {
   OrchestrationV2ProviderTurnJson as OrchestrationV2ProviderTurnJsonSchema,
   OrchestrationV2RunAttemptJson as OrchestrationV2RunAttemptJsonSchema,
   OrchestrationV2RunJson as OrchestrationV2RunJsonSchema,
-  AgentMonitorReport,
   OrchestrationV2RuntimeRequestJson as OrchestrationV2RuntimeRequestJsonSchema,
   OrchestrationV2SubagentJson as OrchestrationV2SubagentJsonSchema,
   OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   orchestrationV2RunWorkStartedAt,
-  RunId,
-  MessageId,
-  RuntimeRequestId,
-  CheckpointScopeId,
-  CheckpointId,
-  EnvironmentId,
-  ThreadId,
-  TurnItemId,
-  NodeId,
-  ProjectId,
-  ProviderInstanceId,
-} from "@d4research/contracts";
+  type OrchestrationV2ThreadLinkMetadata,
+  type OrchestrationV2SearchThreadInput,
+  type OrchestrationV2SearchThreadResult,
+  type OrchestrationV2ThreadHistoryPage,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointScope,
+  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2PlanArtifact,
+  type OrchestrationV2PendingBackgroundTask,
+  type OrchestrationV2PendingRuntimeRequestSummary,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2ContextHandoff,
+  type OrchestrationV2ContextTransfer,
+  type OrchestrationV2DelegatedCompletionTaskDeliveryState,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2StoredEvent,
+  type OrchestrationV2OlderSettledCount,
+  type OrchestrationV2OlderSettledCursor,
+  type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderTurn,
+  type OrchestrationV2Run,
+  type OrchestrationV2RunAttempt,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2Subagent,
+  type OrchestrationV2ThreadShellSnapshot,
+  type OrchestrationV2ShellThreadStatus,
+  type OrchestrationV2ThreadShell,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ProviderRequestKind } from "@d4research/contracts/providerPolicy";
+import {
+  applyThreadPullRequestLinkUpdate,
+  threadPullRequestsOf,
+} from "../sourceControl/threadPullRequests.ts";
+import { projectTurnItemForWire } from "./WireProjection.ts";
+import * as Digest from "effect/crypto/Digest";
+import * as Stream from "effect/Stream";
+import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
+import { HANDOFF_COMMAND_OUTPUT_CHARS } from "@d4research/provider-core/server/handoffBudget";
+import { makeThreadFind } from "./ThreadFind.ts";
+import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
+import { unsentManualContinuationSource } from "@d4research/shared/orchestrationV2ManualContinuation";
+import { truncatedCommandNotificationPrefix } from "@d4research/shared/toolActivity";
+import {
+  latestRootProviderFailure,
+  latestUnheldRun,
+  refusedContinuationRetryAt,
+  runRanAfter,
+  threadErrorSummary,
+  usageLimitRunPresentedAsLatest,
+} from "@d4research/shared/orchestrationV2ThreadError";
+import {
+  anchorsModelSwitch,
+  isModelSwitchCandidate,
+  isShownUserMessageItem,
+} from "./modelSwitch.ts";
 import {
   createOrchestrationV2TurnItemVisibility,
   withPreviousProviderTurnUsage,
@@ -128,7 +124,6 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
-
 import { MCP_APP_OUTPUT_KEY } from "@d4research/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
@@ -191,6 +186,8 @@ import {
   type TurnFoldCandidateRun,
 } from "./threadHistoryPaging.ts";
 import { routineSpan } from "@d4research/shared/observability";
+import { D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX } from "@d4research/contracts/d4Agent";
+import { AgentMonitorReport } from "@d4research/contracts/agentMonitor";
 
 export class ProjectionStoreApplyEventError extends Schema.TaggedError<ProjectionStoreApplyEventError>()(
   "ProjectionStoreApplyEventError",
@@ -5398,6 +5395,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       )`;
     };
 
+    /** For a query pinned to a covering index; `turnItemRunIdsMatch` would add a second one. */
+    const runIdsMatchOnIndex = (runIds: ReadonlyArray<RunId | null>) => {
+      const ids = runIds.filter((id) => id !== null);
+      const inRuns = sql`run_id IN (SELECT value FROM json_each(${encodeIdList(ids)}))`;
+      return ids.length < runIds.length ? sql`(run_id IS NULL OR ${inRuns})` : inRuns;
+    };
+
     // An id filter reads by primary key. `+` keeps SQLite off the thread index, which walks
     // every row of the thread to find the few ids.
     const threadColumn = (ids: ReadonlyArray<unknown> | undefined, column = "thread_id") =>
@@ -8468,31 +8472,56 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         }
         if (runIds?.length === 0) return;
         const eligible = sql`type IN ${sql.literal(HANDOFF_HISTORY_ITEM_TYPES_LIST)}`;
-        const keys = yield* sql<{
+        if (!("leaveOut" in options)) {
+          const keys = yield* sql<{ readonly rowid: number; readonly bytes: number }>`
+            SELECT rowid, octet_length(payload_json) AS bytes
+            FROM orchestration_v2_projection_turn_items
+              ${mode === "turn-start" && runIds !== undefined ? sql`INDEXED BY orchestration_v2_projection_turn_items_thread_run_idx` : sql``}
+            WHERE thread_id = ${threadId}
+              ${mode === "turn-start" ? sql`AND ${eligible}` : sql``}
+              ${runIds === undefined ? sql`` : turnItemRunIdsMatch(threadId, runIds)}
+            ORDER BY ${runIds === undefined ? sql`ordinal` : sql`+ordinal`} ASC, turn_item_id ASC
+          `;
+          return yield* visitPayloadPages(keys, (_key, payload) =>
+            decodeTurnItemPayload(payload).pipe(Effect.map(visit)),
+          );
+        }
+        // Even a payload's size costs a table read, so a covering index picks the rows before any
+        // is measured. Runs are sought one by one: a walk between two distant runs reads every row
+        // in between. Imported rows have no run to seek, and come with most of their thread.
+        const seeksRuns = runIds !== undefined && !runIds.includes(null);
+        const rows = yield* sql<{
           readonly rowid: number;
           readonly turn_item_id: string;
           readonly run_id: string | null;
           readonly type: string;
           readonly ordinal: number;
-          readonly bytes: number | null;
+          readonly eligible: number;
         }>`
           SELECT rowid, turn_item_id, run_id, type, ordinal,
-            ${mode === "switch" ? sql`CASE WHEN ${eligible} THEN octet_length(payload_json) END` : sql`octet_length(payload_json)`} AS bytes
+            ${mode === "switch" ? eligible : sql`1`} AS eligible
           FROM orchestration_v2_projection_turn_items
-            ${mode === "turn-start" && runIds !== undefined ? sql`INDEXED BY orchestration_v2_projection_turn_items_thread_run_idx` : sql``}
-          WHERE thread_id = ${threadId}
-            ${mode === "turn-start" ? sql`AND ${eligible}` : sql``}
-            ${runIds === undefined ? sql`` : turnItemRunIdsMatch(threadId, runIds)}
-          ORDER BY ${runIds === undefined ? sql`ordinal` : sql`+ordinal`} ASC, turn_item_id ASC
+            ${seeksRuns ? sql`INDEXED BY orchestration_v2_projection_turn_items_fold_run_idx` : sql`INDEXED BY orchestration_v2_projection_turn_items_window_ordinal_idx`}
+          WHERE thread_id = ${threadId} AND inline_work_output >= 0
+            ${runIds === undefined ? sql`` : sql`AND ${runIdsMatchOnIndex(runIds)}`}
+          ORDER BY ordinal ASC, turn_item_id ASC
         `;
-        if (!("leaveOut" in options)) {
-          return yield* visitPayloadPages(keys, (_key, payload) =>
-            decodeTurnItemPayload(payload).pipe(Effect.map(visit)),
-          );
-        }
-        const past = toolRowsPastHandoff(keys);
+        const past = toolRowsPastHandoff(rows);
+        const wanted = rows.filter((row) => row.eligible === 1 && !past.has(row));
+        const sizes =
+          wanted.length === 0
+            ? []
+            : yield* sql<{ readonly rowid: number; readonly bytes: number }>`
+                SELECT rowid, octet_length(payload_json) AS bytes
+                FROM orchestration_v2_projection_turn_items
+                WHERE rowid IN (SELECT value FROM json_each(${encodeRowIdList(wanted.map((row) => row.rowid))}))
+              `;
+        const bytes = new Map(sizes.map((row) => [row.rowid, row.bytes]));
         yield* visitPayloadPages(
-          keys.map((key) => (past.has(key) ? { ...key, bytes: null, unread: true } : key)),
+          rows.map((row) => {
+            const key = { ...row, bytes: bytes.get(row.rowid) ?? null };
+            return past.has(row) ? { ...key, unread: true } : key;
+          }),
           (key, payload) => {
             if (key.bytes !== null) return decodeTurnItemPayload(payload).pipe(Effect.map(visit));
             const id = TurnItemId.make(key.turn_item_id);
@@ -8600,7 +8629,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       function* (threadId, input) {
         const runIds = input.runIds.filter((id) => id !== null);
         if (input.runIds.length === 0 || input.types.length === 0) return [];
-        const inRuns = sql`run_id IN (SELECT value FROM json_each(${encodeIdList(runIds)}))`;
         // Migration 139's window index is walked backwards by ordinal and stops at the limit, so a
         // page costs its own rows however long the thread is. It holds run_id and type, so skipped
         // rows are rejected without a table read. A list of matching rowids (the run index, or a
@@ -8611,7 +8639,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           WHERE thread_id = ${threadId}
             AND inline_work_output >= 0
             AND type IN (SELECT value FROM json_each(${encodeIdList(input.types)}))
-            AND ${runIds.length < input.runIds.length ? sql`(run_id IS NULL OR ${inRuns})` : inRuns}
+            AND ${runIdsMatchOnIndex(input.runIds)}
             ${input.before === undefined ? sql`` : sql`AND (ordinal, turn_item_id) < (${input.before.ordinal}, ${input.before.id})`}
             ${
               // Ends the walk at the runs' first rows once their items run out, instead of going

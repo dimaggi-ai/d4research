@@ -1,8 +1,7 @@
-import { EnvironmentId } from "@d4research/contracts";
-import type { ProjectScript } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectScript } from "@d4research/contracts/project";
 import { renderToStaticMarkup } from "../../test/renderToStaticMarkup";
 import { describe, expect, it } from "vite-plus/test";
-
 import ProjectScriptsControl from "./ProjectScriptsControl";
 
 const PRIMARY_SCRIPT: ProjectScript = {

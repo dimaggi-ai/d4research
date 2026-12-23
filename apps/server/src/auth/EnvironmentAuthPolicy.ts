@@ -2,7 +2,7 @@ import {
   AuthEnvironmentMaintainScope,
   type ServerAuthDescriptor,
   type ServerAuthPolicy,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

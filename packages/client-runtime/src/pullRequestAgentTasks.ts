@@ -2,9 +2,9 @@ import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   ComposerContextId,
   type PullRequestContextMetadata,
-  type PullRequestLinkedThreadsResult,
   type ReviewCommentContextRecord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
+import type { PullRequestLinkedThreadsResult } from "@d4research/contracts/pullRequest";
 import { sanitizeComposerContextLabel } from "@d4research/shared/composerContextReferences";
 
 import { sourceControlClients, type ChangeRequestTerminology } from "./sourceControlClients.ts";

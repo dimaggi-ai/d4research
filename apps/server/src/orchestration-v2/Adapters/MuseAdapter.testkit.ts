@@ -2,18 +2,16 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Connection, type DuplexTransport } from "@muse-code/sdk";
 import {
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderReplayEntry,
   type ProviderReplayEntry as ProviderReplayEntryType,
   type ProviderReplayTranscript,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { MuseSettings } from "@d4research/provider-muse/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-
 import * as TestProviderHost from "@d4research/provider-testing/TestProviderHost";
 import {
   museInitializeParams,
@@ -26,9 +24,9 @@ import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
-import { stripSessionContext } from "../../../testkit/sessionContext.ts";
 import { materializeReplayTranscriptWorkspace } from "@d4research/provider-testing/replayTranscript";
 import { makeMuseAdapter } from "@d4research/provider-muse/server";
+import { stripSessionContext } from "../../../testkit/sessionContext.ts";
 
 export const MUSE_PROVIDER_KIND = "muse";
 export const MUSE_MSP_REPLAY_PROTOCOL = "muse.msp-jsonl";

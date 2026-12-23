@@ -2,17 +2,21 @@ import { assert, it } from "@effect/vitest";
 import {
   MessageId,
   NodeId,
-  ProviderDriverKind,
   ProviderThreadId,
   RunAttemptId,
   RunId,
   TurnItemId,
-  type OrchestrationV2Run,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2TurnItem,
-  type ThreadPullRequestLink,
-  type ThreadPullRequestWatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2Subagent,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type {
+  ThreadPullRequestLink,
+  ThreadPullRequestWatch,
+} from "@d4research/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 
 import {

@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import type { ModelCapabilities } from "@d4research/contracts";
-
+import type { ModelCapabilities } from "@d4research/contracts/model";
 import { applyProviderOptionSelection, resolveProviderOptionDescriptors } from "./providerOptions";
 
 const CODEX_CAPABILITIES: ModelCapabilities = {

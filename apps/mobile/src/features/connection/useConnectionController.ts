@@ -1,14 +1,13 @@
-import { unregisterEnvironmentApns } from "../agent-awareness/ApnsDeviceRegistration";
-import type { EnvironmentId } from "@d4research/contracts";
-import { useCallback, useMemo } from "react";
-
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { useMemo, useCallback } from "react";
 import { environmentCatalog } from "../../connection/catalog";
 import {
   connectPairingUrl as connectPairingUrlAtom,
   updateBearerConnection,
 } from "../../connection/onboarding";
-import { useEnvironments } from "../../state/environments";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { unregisterEnvironmentApns } from "../agent-awareness/ApnsDeviceRegistration";
+import { useEnvironments } from "../../state/environments";
 import { projectWorkspaceEnvironment, type WorkspaceEnvironment } from "../../state/workspaceModel";
 
 export function useConnectionController() {

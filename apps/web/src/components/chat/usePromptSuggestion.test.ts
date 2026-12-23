@@ -1,13 +1,8 @@
-import {
-  MessageId,
-  type OrchestrationV2Run,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@d4research/contracts";
+import { MessageId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-
 import { offeredPromptSuggestion } from "@d4research/client-runtime/state/thread-activity-announcement";
 
 const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");

@@ -1,9 +1,8 @@
-import * as Schema from "effect/Schema";
-
 import type * as NodeWorkerThreads from "node:worker_threads";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -13,7 +12,6 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 import { vi } from "vite-plus/test";
-
 import {
   openCodeForkContinuationSessionId,
   openCodeForkMessages,
@@ -27,6 +25,7 @@ import {
   openCodeUsageReader,
   readOpenCodeUsage,
 } from "./usage.ts";
+import * as Schema from "effect/Schema";
 
 const readerWorkers = vi.hoisted(() => ({ started: 0, enabled: false, mainReadOnlyOpens: 0 }));
 

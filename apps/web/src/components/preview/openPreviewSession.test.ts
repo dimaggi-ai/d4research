@@ -1,10 +1,8 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type PreviewSessionSnapshot,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as browserDefaults from "~/browser/browserDefaults";

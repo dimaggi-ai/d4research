@@ -6,15 +6,17 @@ import {
   selectableProviderOptionChoices,
   isReasoningSelect,
 } from "@d4research/client-runtime/model-traits";
-import {
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderOptionDescriptor,
-  type ProviderOptionSelection,
-  type ScopedThreadRef,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type {
+  ProviderOptionDescriptor,
+  ProviderOptionSelection,
+} from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
@@ -25,7 +27,6 @@ import {
 import { type M, mSource, msg, T, useMessages, type Msg } from "gt-react";
 import { memo } from "react";
 import { GaugeIcon } from "lucide-react";
-import type { EffortDisplay } from "@d4research/contracts/settings";
 import {
   Menu,
   MenuGroup,
@@ -41,9 +42,10 @@ import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { ComposerControl, ComposerControlIcon, type ComposerControlSize } from "./ComposerControl";
-import { EffortGlyph, resolveEffortGlyph } from "./EffortGlyph";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import type { EffortDisplay } from "@d4research/contracts/settings";
+import { EffortGlyph, resolveEffortGlyph } from "./EffortGlyph";
 
 type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
 

@@ -1,4 +1,4 @@
-import type { ProjectIconColor } from "@d4research/contracts";
+import type { ProjectIconColor } from "@d4research/contracts/project";
 
 export const PROJECT_ICON_COLORS: Record<ProjectIconColor, string> = {
   gray: "#6b7280",

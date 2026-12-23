@@ -1,14 +1,10 @@
-import {
-  type JunieSettings,
-  type ModelSelection,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderRuntimeEvent,
-  type ProviderSession,
-} from "@d4research/contracts";
+import type { JunieSettings } from "@d4research/contracts/settings";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import type { ProviderSession } from "@d4research/contracts/provider";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-
 import { makeJunieAcpRuntime } from "../acp/JunieAcpSupport.ts";
 import type { JunieAdapterShape } from "../Services/JunieAdapter.ts";
 import { makeGrokAdapter, type GrokAdapterLiveOptions } from "./LegacyAcpAdapter.ts";

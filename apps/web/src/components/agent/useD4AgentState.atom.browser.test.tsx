@@ -1,7 +1,8 @@
 import { act, render as renderComponent, fakeTimers, type Screen } from "../../../test/render";
 import { RegistryContext } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
 import { useD4AgentState } from "./useD4AgentState";
 

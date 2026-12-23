@@ -1,7 +1,7 @@
 import type { EnvironmentSupervisor } from "@d4research/client-runtime/connection";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { request, requestGuarded, subscribe } from "@d4research/client-runtime/rpc";
-import { WS_METHODS } from "@d4research/contracts";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import { usageMcpSnapshot } from "@d4research/shared/usageMcpSnapshot";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";

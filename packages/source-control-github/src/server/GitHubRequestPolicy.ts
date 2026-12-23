@@ -1,5 +1,5 @@
 import { normalizeHost } from "@d4research/source-control-core/server/pullRequestUtils";
-import { SourceControlProviderKind } from "@d4research/contracts";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -43,9 +43,12 @@ export const GitHubCredentialRepository = Context.Reference<{
   readonly host: string;
   readonly repository: string;
   readonly held: GitHubHeldCredential | undefined;
-} | null>("@d4research/source-control-github/server/GitHubRequestPolicy/GitHubCredentialRepository", {
-  defaultValue: () => null,
-});
+} | null>(
+  "@d4research/source-control-github/server/GitHubRequestPolicy/GitHubCredentialRepository",
+  {
+    defaultValue: () => null,
+  },
+);
 
 export class GitHubApiRequestError extends Schema.TaggedError<GitHubApiRequestError>()(
   "GitHubApiRequestError",

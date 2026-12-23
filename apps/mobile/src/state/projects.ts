@@ -1,9 +1,11 @@
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
-import type { EnvironmentId } from "@d4research/contracts";
-import { createEnvironmentProjectAtoms } from "@d4research/client-runtime/state/projects";
-import { createProjectEnvironmentAtoms } from "@d4research/client-runtime/state/projects";
-
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import {
+  createEnvironmentProjectAtoms,
+  createProjectEnvironmentAtoms,
+} from "@d4research/client-runtime/state/projects";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSnapshotAtom } from "./shell";

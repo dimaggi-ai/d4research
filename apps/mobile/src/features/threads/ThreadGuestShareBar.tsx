@@ -5,14 +5,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  type ScopedThreadRef,
-  type ThreadGuestMessage,
-  type ThreadGuestShare,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ThreadGuestMessage, ThreadGuestShare } from "@d4research/contracts/guestShare";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";

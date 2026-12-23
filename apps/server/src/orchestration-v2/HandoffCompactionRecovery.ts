@@ -3,8 +3,8 @@ import {
   RunId,
   RunAttemptId,
   type ProviderTurnId,
-  type ThreadTokenUsageSnapshot,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ThreadTokenUsageSnapshot } from "@d4research/contracts/providerRuntime";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import { ContextHandoffBudgetError } from "@d4research/provider-core/server/failure";
 import * as Deferred from "effect/Deferred";

@@ -1,5 +1,5 @@
 import type { RunFolds } from "@d4research/client-runtime/work-log/run-folds";
-import type { MessageId, RunId } from "@d4research/contracts";
+import type { MessageId, RunId, RunAttemptId } from "@d4research/contracts/baseSchemas";
 
 export interface TimelineRunObservation {
   readonly threadKey: string | null;
@@ -33,7 +33,6 @@ export function observeTimelineRun(
   }
   return { observation, anchorMessageId: input.messageId };
 }
-import type { RunAttemptId } from "@d4research/contracts";
 
 // Match the titlebar fade inset so draft promotion preserves the first row's position.
 export const CHAT_TIMELINE_ANCHOR_OFFSET = 24;

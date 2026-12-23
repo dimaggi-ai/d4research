@@ -1,6 +1,5 @@
-import type { ToolGuardPolicy } from "@d4research/contracts";
+import type { ToolGuardPolicy } from "@d4research/contracts/toolGuardPolicy";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { requestToolGuardPolicy, saveToolGuardPolicy } from "./useToolGuardPolicy";
 
 const policy: ToolGuardPolicy = {

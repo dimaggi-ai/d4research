@@ -1,8 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  DESKTOP_UPDATE_RESTART_MARKER_FILE,
-  DesktopUpdateStateSchema,
-} from "@d4research/contracts";
+import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@d4research/contracts/desktopBootstrap";
+import { DesktopUpdateStateSchema } from "@d4research/contracts/ipc";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

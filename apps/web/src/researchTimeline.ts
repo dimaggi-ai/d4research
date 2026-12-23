@@ -1,4 +1,5 @@
-import { EventId, TurnId, type OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
+import { EventId, TurnId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 export interface ResearchActivity {

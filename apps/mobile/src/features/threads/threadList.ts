@@ -7,7 +7,7 @@ import {
   resolveSnoozePresets,
   type SnoozePreset,
 } from "@d4research/client-runtime/state/thread-settled";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 import { mSource, msg, part as gtPart, plural } from "gt-react-native";
 

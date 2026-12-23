@@ -12,12 +12,11 @@ import {
   type AlmanacStatus,
   type AlmanacUpdateInput,
   type AlmanacWriteResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/almanac";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-
 import { ServerSettingsService } from "../serverSettings.ts";
 import { AlmanacConnection, type AlmanacTarget } from "./AlmanacConnection.ts";
 import {

@@ -1,9 +1,9 @@
+import type { OrchestrationV2AppThread } from "@d4research/contracts/orchestrationV2";
 import type {
-  OrchestrationV2AppThread,
   ThreadLinkedPullRequest,
   ThreadPullRequestKey,
   ThreadPullRequestLink,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadPullRequest";
 import { canonicalRepositoryPath } from "@d4research/shared/git";
 import { visibleThreadPullRequests } from "@d4research/shared/threadPullRequests";
 

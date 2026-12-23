@@ -1,17 +1,14 @@
+import { CommandId, MessageId, RunId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
   isDelegatedAppThread,
   isListedThreadLineage,
-  MessageId,
-  RunId,
-  type D4AgentSettings,
-  type DecisionQuestion,
   type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { D4AgentSettings } from "@d4research/contracts/d4Agent";
+import type { DecisionQuestion } from "@d4research/contracts/decisionMcp";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-
 import type { DecisionService } from "../decision/DecisionService.ts";
 import { ThreadManagementService } from "../orchestration-v2/ThreadManagementService.ts";
 import * as Access from "./D4AgentAccess.ts";

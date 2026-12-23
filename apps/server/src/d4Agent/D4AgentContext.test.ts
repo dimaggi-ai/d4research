@@ -1,12 +1,9 @@
 import { buildServerProvider } from "@d4research/provider-core/server/snapshotProbe";
 import { assert, it } from "@effect/vitest";
-import {
-  DEFAULT_D4_AGENT_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts/d4Agent";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";

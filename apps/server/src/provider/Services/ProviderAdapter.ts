@@ -1,20 +1,20 @@
 // Keep provider-native protocol behavior here; cross-provider orchestration belongs
 // in ProviderService after target resolution.
+import type { ApprovalRequestId, ThreadId, TurnId } from "@d4research/contracts/baseSchemas";
 import type {
-  ApprovalRequestId,
   ProviderApprovalDecision,
-  ProviderDriverKind,
   ProviderUserInputAnswers,
-  ProviderRuntimeEvent,
+} from "@d4research/contracts/providerPolicy";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import type {
   ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
   ProviderUploadFeedbackInput,
   ProviderUploadFeedbackResult,
-  ThreadId,
   ProviderTurnStartResult,
-  TurnId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/provider";
 import type * as Effect from "effect/Effect";
 import type * as Stream from "effect/Stream";
 

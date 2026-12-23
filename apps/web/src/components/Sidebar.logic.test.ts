@@ -6,8 +6,7 @@ import {
 } from "@d4research/client-runtime/state/thread-inbox";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-import { AsyncResult } from "effect/reactivity";
-import { deriveActiveWorkStartedAt } from "../session-logic";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
@@ -50,17 +49,12 @@ import {
   adjacentGroupMembers,
   placePinnedGroups,
 } from "@d4research/client-runtime/state/thread-groups";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@d4research/contracts";
-
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
+import { deriveActiveWorkStartedAt } from "../session-logic";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
 

@@ -1,14 +1,11 @@
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ProjectReadFileError, ProjectFileLocation } from "@d4research/contracts/project";
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
-import { resolveMarkdownFileLink } from "@d4research/shared/markdownLinks";
-import type {
-  AssetResource,
-  ProjectFileLocation,
-  ProjectReadFileError,
-  ScopedThreadRef,
-} from "@d4research/contracts";
-import { isAbsolutePath, isHostPath, workspaceRelativeFilePath } from "@d4research/shared/path";
+import { isHostPath, workspaceRelativeFilePath, isAbsolutePath } from "@d4research/shared/path";
 import { mSource, msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
+import { resolveMarkdownFileLink } from "@d4research/shared/markdownLinks";
 
 export function resolveFilePreviewPath(path: string | null, cwd: string): string | null {
   if (path === null) return null;

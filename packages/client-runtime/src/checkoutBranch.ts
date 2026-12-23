@@ -1,4 +1,4 @@
-import type { VcsBranchStatus } from "@d4research/contracts";
+import type { VcsBranchStatus } from "@d4research/contracts/git";
 import { graphemeCutIndex } from "@d4research/shared/String";
 
 /**

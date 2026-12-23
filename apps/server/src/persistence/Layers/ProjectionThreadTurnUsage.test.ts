@@ -1,8 +1,8 @@
-import { ProviderInstanceId, ThreadId, TurnId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId, TurnId } from "@d4research/contracts/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-
 import { ProjectionThreadTurnUsageRepository } from "../Services/ProjectionThreadTurnUsage.ts";
 import { ProjectionThreadTurnUsageRepositoryLive } from "./ProjectionThreadTurnUsage.ts";
 import { layerMemory } from "../Sqlite.ts";

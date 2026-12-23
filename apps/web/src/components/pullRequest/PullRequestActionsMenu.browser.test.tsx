@@ -1,7 +1,7 @@
 import "~/index.css";
-import { EnvironmentId, ProjectId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import { Cause } from "effect";
+import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

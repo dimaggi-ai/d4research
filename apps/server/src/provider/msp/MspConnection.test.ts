@@ -1,6 +1,12 @@
 import { it, assert } from "@effect/vitest";
-import { Cause, Deferred, Effect, Fiber, Queue, Schema, Stream } from "effect";
-import { ExitCode } from "effect/process/ChildProcessSpawner";
+import * as Cause from "effect/Cause";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { makeMspConnection } from "./MspConnection.ts";
 
 const encodeFrame = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -16,14 +22,14 @@ const decodeFrame = Schema.decodeEffect(
 const fixture = Effect.gen(function* () {
   const stdin = yield* Queue.unbounded<Uint8Array>();
   const stdout = yield* Queue.unbounded<Uint8Array, Cause.Done>();
-  const exits = yield* Deferred.make<ExitCode>();
+  const exits = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
   const notifications: string[] = [];
   const connection = yield* makeMspConnection(
     {
       stdout: Stream.fromQueue(stdout),
       stderr: Stream.empty,
       exitCode: Deferred.await(exits),
-      kill: () => Deferred.succeed(exits, ExitCode(0)).pipe(Effect.asVoid),
+      kill: () => Deferred.succeed(exits, ChildProcessSpawner.ExitCode(0)).pipe(Effect.asVoid),
     },
     {
       stdin,
@@ -106,7 +112,7 @@ it.effect("MSP fails pending calls on exit even if stdout remains open", () =>
         Effect.forkChild,
       );
     yield* f.read;
-    yield* Deferred.succeed(f.exits, ExitCode(2));
+    yield* Deferred.succeed(f.exits, ChildProcessSpawner.ExitCode(2));
     assert.equal((yield* Fiber.join(pending))?._tag, "MspTransportError");
   }).pipe(Effect.scoped),
 );

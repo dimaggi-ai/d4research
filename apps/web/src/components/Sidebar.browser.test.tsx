@@ -14,27 +14,19 @@ import {
 import * as ThreadUndo from "@d4research/client-runtime/state/thread-undo";
 import { sortSettledThreads } from "@d4research/client-runtime/state/thread-sort";
 import * as shelfHooks from "../state/olderSettledShelf";
-import { createWorkspaceFocusController, workspaceAreaProps } from "../lib/workspaceFocus";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  IssueTrackerKind,
-  type LocalApi,
-  ProjectId,
-  ProviderInstanceId,
-  SourceControlProviderKind,
-  RunId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { IssueTrackerKind } from "@d4research/contracts/issue";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@d4research/shared/keybindings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState, type ComponentProps } from "react";
-
 import { act, fakeTimers, render, stubGlobal } from "../../test/render";
 import { openCommandPalette } from "../commandPaletteBus";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
@@ -52,19 +44,21 @@ import {
   useServerConfigEnvironmentIds,
 } from "../state/entities";
 import { useEnvironmentIdentities } from "../state/environments";
-import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
-import { readLocalApi } from "../localApi";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
-import RealSidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
 import { SortableThreadRow } from "./sidebar/SidebarThreadRow";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 import { SidebarProvider } from "./ui/sidebar";
+import { createWorkspaceFocusController, workspaceAreaProps } from "../lib/workspaceFocus";
+import type { LocalApi } from "@d4research/contracts/ipc";
+import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
+import { readLocalApi } from "../localApi";
+import RealSidebar from "./Sidebar";
 import { appAtomRegistry, AppAtomRegistryProvider } from "../rpc/atomRegistry";
 
 function Sidebar(props: ComponentProps<typeof RealSidebar>) {

@@ -1,13 +1,10 @@
 import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
-import {
-  CommandId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
+import { CommandId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import type { StartThreadTurnInput } from "@d4research/client-runtime/operations";
 import {

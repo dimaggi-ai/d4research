@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import type { ToolGuardPolicy } from "@d4research/contracts";
+import type { ToolGuardPolicy } from "@d4research/contracts/toolGuardPolicy";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import { preparedEnvironmentFetchAuthorization } from "@d4research/client-runtime/state/skills";
-
 import { runtime } from "../lib/runtime";
 
 export type ToolGuardPolicyReadResult =

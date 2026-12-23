@@ -1,4 +1,4 @@
-import { ModelSelection } from "@d4research/contracts";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
 import type { UsageSpeed } from "@d4research/provider-core/server/usage";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Context from "effect/Context";

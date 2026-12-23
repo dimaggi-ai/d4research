@@ -9,14 +9,9 @@ import type { ComposerThreadTarget } from "../../composerDraftStore";
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import type { SessionPhase } from "../../types";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type MessageId,
-  type ScopedThreadRef,
-  type ThreadId,
-  type RunId,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, MessageId, ThreadId, RunId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {

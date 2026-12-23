@@ -1,4 +1,6 @@
-import type { EnvironmentId, ScopedThreadRef, VcsRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { VcsRef } from "@d4research/contracts/git";
 import type { SelectedProjectWorkspace } from "@d4research/shared/threadWorkspaces";
 import {
   isAtomCommandInterrupted,

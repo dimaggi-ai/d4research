@@ -1,9 +1,7 @@
-import {
-  MAX_HANDOFF_SUBAGENT_BRANCHES,
-  T3_PROJECT_FILE_NAME,
-  VcsProcessTimeoutError,
-  type WorktreeSubmodules,
-} from "@d4research/contracts";
+import type { WorktreeSubmodules } from "@d4research/contracts/environment";
+import { MAX_HANDOFF_SUBAGENT_BRANCHES } from "@d4research/contracts/orchestratorMcp";
+import { T3_PROJECT_FILE_NAME } from "@d4research/contracts/t3ProjectFile";
+import { VcsProcessTimeoutError } from "@d4research/contracts/vcs";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { resolveProjectFileBackedSetting } from "@d4research/shared/projectSettings";

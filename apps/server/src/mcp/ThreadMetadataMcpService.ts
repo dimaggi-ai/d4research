@@ -1,13 +1,14 @@
-import {
-  CommandId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Command,
-  type ThreadMetadataMcpAction,
-  type ThreadMetadataMcpUpdateInput,
-  type ThreadMetadataMcpUpdateResult,
-  ThreadId,
-} from "@d4research/contracts";
+import { CommandId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2Command,
+} from "@d4research/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import type {
+  ThreadMetadataMcpAction,
+  ThreadMetadataMcpUpdateInput,
+  ThreadMetadataMcpUpdateResult,
+} from "@d4research/contracts/threadMetadataMcp";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

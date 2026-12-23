@@ -1,26 +1,36 @@
 import {
-  GitCommandError,
-  isRuntimeModeAbove,
-  linkOriginIsFenced,
-  managedPolicyDeniedMessage,
-  managedRuntimeModeDenial,
-  type OrchestrationV2LinkOrigin,
   type ProjectId,
-  type ProjectTrackedFolder,
-  type ProviderInteractionMode,
-  type RuntimeMode,
-  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
-  type TaskFolder,
-  TaskFolderError,
-  type TaskFolderRepository,
   type ThreadId,
+  trimAsciiWhitespace,
+} from "@d4research/contracts/baseSchemas";
+import {
+  GitCommandError,
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
+} from "@d4research/contracts/git";
+import {
+  managedPolicyDeniedMessage,
+  managedRuntimeModeDenial,
+} from "@d4research/contracts/managedPolicy";
+import {
+  linkOriginIsFenced,
+  type OrchestrationV2LinkOrigin,
+} from "@d4research/contracts/orchestrationV2";
+import type { ProjectTrackedFolder } from "@d4research/contracts/project";
+import {
+  isRuntimeModeAbove,
+  type ProviderInteractionMode,
+  type RuntimeMode,
+} from "@d4research/contracts/providerPolicy";
+import { T3_PROJECT_FILE_NAME } from "@d4research/contracts/t3ProjectFile";
+import {
+  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+  TaskFolderError,
+  type TaskFolder,
+  type TaskFolderRepository,
   type WorkspaceLayoutCommandsResult,
   type WorktreeLayoutCommandKind,
-  T3_PROJECT_FILE_NAME,
-  trimAsciiWhitespace,
-} from "@d4research/contracts";
+} from "@d4research/contracts/workspaceFolders";
 import { isNetworkPath, isSameOrInsideProjectPath, isWslSharePath } from "@d4research/shared/path";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import {

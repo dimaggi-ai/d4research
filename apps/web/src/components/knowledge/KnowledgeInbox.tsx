@@ -1,9 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   StormGateMemoryProposal,
   StormGatePageProposal,
-} from "@d4research/contracts";
+} from "@d4research/contracts/stormGate";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 import { randomUUID } from "../../lib/utils";

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { CHATGPT_USAGE_URL } from "@d4research/shared/usageLimits";
 import { collectExternalUsageLinks } from "@d4research/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";

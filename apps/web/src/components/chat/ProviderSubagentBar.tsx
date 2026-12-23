@@ -2,12 +2,12 @@ import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@d4research/client-runtime/state/thread-execution";
-import { isOrchestrationV2WorkActive } from "@d4research/contracts";
+import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpLeftIcon } from "lucide-react";
-import { tickTextContent } from "~/lib/tickTextContent";
 import type { ReactNode } from "react";
 
+import { tickTextContent } from "~/lib/tickTextContent";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { Button } from "../ui/button";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";

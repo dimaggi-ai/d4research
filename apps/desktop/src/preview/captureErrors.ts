@@ -1,4 +1,4 @@
-import { PreviewCaptureFailure } from "@d4research/contracts";
+import { PreviewCaptureFailure } from "@d4research/contracts/previewCapture";
 import * as Cause from "effect/Cause";
 import type { PreviewManagerError } from "./Manager.ts";
 

@@ -1,4 +1,4 @@
-import { TextGenerationError } from "@d4research/contracts";
+import { TextGenerationError } from "@d4research/contracts/git";
 import { readCustomModelEntries } from "@d4research/shared/model";
 import * as FileSystem from "effect/FileSystem";
 import * as Effect from "effect/Effect";

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import type { ScopedThreadRef } from "@d4research/contracts";
-
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { useTimelineVisibleTurnItems } from "../state/entities";
 import type { ChatMessage } from "../types";
 

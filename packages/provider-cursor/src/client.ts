@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { defineProviderClient } from "@d4research/provider-core/client";
 
 import { CursorSettings } from "./settings.ts";

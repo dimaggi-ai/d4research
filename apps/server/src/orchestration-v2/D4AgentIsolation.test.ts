@@ -1,14 +1,8 @@
 import * as AgentStore from "../d4Agent/D4AgentStore.ts";
 import * as AgentAccess from "../d4Agent/D4AgentAccess.ts";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  MessageId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

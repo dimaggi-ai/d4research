@@ -1,13 +1,9 @@
-import { extendReplacementRangeForTrailingSpace } from "./composer-logic";
-import { describeStagedHandoffBanner } from "./composer-logic";
-import { resolveComposerDispatchMode } from "@d4research/client-runtime/state/composer-dispatch";
-import { threadPullRequestKeyOf } from "@d4research/client-runtime/thread-pull-requests";
-import { filterComposerPullRequestMatches } from "@d4research/shared/composerPullRequestMatches";
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@d4research/contracts";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
+  serializeAssistantCitation,
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
-  serializeAssistantCitation,
 } from "@d4research/shared/assistantCitations";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -19,9 +15,12 @@ import {
   clampCollapsedComposerCursor,
   collapseExpandedComposerCursor,
   composerSubmissionIntentForKey,
+  sendAndNextChordMeanings,
   composerStateAtPromptEnd,
   detectComposerTrigger,
   expandCollapsedComposerCursor,
+  extendReplacementRangeForTrailingSpace,
+  describeStagedHandoffBanner,
   formatAssistantCitationForComposer,
   isCollapsedCursorAdjacentToInlineToken,
   parseStandaloneComposerSlashCommand,
@@ -29,8 +28,11 @@ import {
   replaceTextRange,
 } from "./composer-logic";
 import { carryDisplacedCustomAnswerIntoPrompt } from "./pendingUserInput";
-import { slashCommandItemsForPromptPosition } from "./components/chat/composerSlashCommandSearch";
 import { formatTerminalContextReference } from "./lib/terminalContext";
+import { resolveComposerDispatchMode } from "@d4research/client-runtime/state/composer-dispatch";
+import { threadPullRequestKeyOf } from "@d4research/client-runtime/thread-pull-requests";
+import { filterComposerPullRequestMatches } from "@d4research/shared/composerPullRequestMatches";
+import { slashCommandItemsForPromptPosition } from "./components/chat/composerSlashCommandSearch";
 
 const citation: AssistantCitation = {
   version: 1,
@@ -86,6 +88,32 @@ describe("composerSubmissionIntentForKey", () => {
         prompt,
       }),
     ).toBe(expected);
+  });
+
+  it("lets only a key of its own always send and go to the next thread", () => {
+    const keybindings = mergeWithDefaultKeybindings(
+      compileResolvedKeybindingsConfig([
+        {
+          key: "alt+enter",
+          command: "composer.sendAndNextThread",
+          when: "composerFocus && !draftThreadRoute && !turnRunning",
+        },
+      ]),
+    );
+    const own = { ...input, keybindings, event: { ...enter, altKey: true } };
+    expect(composerSubmissionIntentForKey(own)).toBe("next");
+    expect(sendAndNextChordMeanings(own)).toEqual({ sendsQueuedMessage: false, followsUp: false });
+    expect(sendAndNextChordMeanings({ ...input, event: { ...enter, ctrlKey: true } })).toEqual({
+      sendsQueuedMessage: true,
+      followsUp: true,
+    });
+    expect(
+      sendAndNextChordMeanings({
+        ...input,
+        platform: "MacIntel",
+        event: { ...enter, metaKey: true },
+      }),
+    ).toEqual({ sendsQueuedMessage: false, followsUp: true });
   });
 
   it.each(["MacIntel", "Win32", "Linux"])("uses the configured actions on %s", (platform) => {

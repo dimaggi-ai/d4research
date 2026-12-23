@@ -1,15 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { T } from "gt-react";
-import { type ReactNode } from "react";
-
+import type { ReactNode } from "react";
 import { APP_DISPLAY_NAME, DESKTOP_DOWNLOAD_URL } from "~/branding";
 import { isElectron } from "../env";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
-import { CommandBlock } from "./CommandBlock";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
+import { CommandBlock } from "./CommandBlock";
 
 /** Home screen for the hosted app before any computer is added. */
 export function HostedEmptyState() {

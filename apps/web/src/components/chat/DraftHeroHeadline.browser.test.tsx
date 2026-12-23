@@ -1,5 +1,6 @@
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
-import { ProjectId, WS_METHODS } from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";

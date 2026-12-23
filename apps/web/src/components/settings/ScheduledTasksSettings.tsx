@@ -5,7 +5,7 @@ import { connectionStatusTitle } from "@d4research/client-runtime/connection";
 import { isServerConfigPending } from "@d4research/client-runtime/state/shared-settings";
 import { scheduledTaskDestinationRows } from "@d4research/client-runtime/scheduled-task-destination";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   AlarmClockIcon,
   ArrowRightIcon,
@@ -25,18 +25,33 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  type ScheduledTaskId,
+  type ThreadId,
+  trimAsciiWhitespace,
+} from "@d4research/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@d4research/contracts/managedPolicy";
 import type {
-  EnvironmentId,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  ProjectId,
-  ScheduledTask,
-  ScheduledTaskId,
-  ScheduledTaskThreadMode,
-  ScheduledTaskSendMode,
-  ScheduledTaskUpsertInput,
-  ScheduledTaskWebhookDeliverySummary,
-  ThreadId,
-} from "@d4research/contracts";
+  OrchestrationV2ThreadReference,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import {
+  type ScheduledTask,
+  type ScheduledTaskThreadMode,
+  type ScheduledTaskSendMode,
+  type ScheduledTaskUpsertInput,
+  type ScheduledTaskWebhookDeliverySummary,
+  MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  MAX_WEBHOOK_FILTERS,
+  MIN_SCHEDULED_TASK_INTERVAL_MS,
+  reportedScheduledRunStatus,
+  scheduledTaskThreadMode,
+} from "@d4research/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import {
   DEFAULT_WEBHOOK_PROMPT,
   emptyWebhookFilterDraft,
@@ -62,16 +77,6 @@ import {
   SCHEDULED_TASK_SEND_MODES,
 } from "@d4research/client-runtime/scheduled-task-send-mode";
 import {
-  MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
-  MAX_WEBHOOK_FILTERS,
-  MIN_SCHEDULED_TASK_INTERVAL_MS,
-  ProviderInstanceId,
-  reportedScheduledRunStatus,
-  resolveEnvironmentMachineKind,
-  scheduledTaskThreadMode,
-  trimAsciiWhitespace,
-} from "@d4research/contracts";
-import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
   squashAtomCommandFailure,
@@ -88,7 +93,6 @@ import {
   part,
   type Msg,
 } from "gt-react";
-
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
@@ -124,11 +128,6 @@ import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PageEmptyState, PageEmptyTile, PageEmptyTiles } from "../PageEmptyState";
 import { ConnectionStatusDot, connectionPhaseDotClassName } from "../ConnectionStatusDot";
-import {
-  AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
-  type OrchestrationV2ThreadReference,
-} from "@d4research/contracts";
 import { resolvePastedPath } from "@d4research/shared/path";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useManagedPolicy } from "~/state/managedPolicy";

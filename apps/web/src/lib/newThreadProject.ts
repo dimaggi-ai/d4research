@@ -5,7 +5,8 @@ import {
 } from "@d4research/client-runtime/state/new-thread-project";
 import { selectProjectGroupingSettings } from "@d4research/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope, type ScopedProjectRef } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
 
 import { getClientSettings } from "../hooks/useSettings";
 import { appAtomRegistry } from "../rpc/atomRegistry";

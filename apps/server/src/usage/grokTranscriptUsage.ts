@@ -1,4 +1,4 @@
-import type { UsageTokenTotals } from "@d4research/contracts";
+import type { UsageTokenTotals } from "@d4research/contracts/usage";
 
 import {
   tokenCount,

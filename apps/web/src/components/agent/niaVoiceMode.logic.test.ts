@@ -1,7 +1,6 @@
-import type { D4AgentTranscriptEntry } from "@d4research/contracts";
-import { ThreadId } from "@d4research/contracts";
+import type { D4AgentTranscriptEntry } from "@d4research/contracts/d4Agent";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-
 import { niaVoiceArtifacts } from "./niaVoiceMode.logic";
 
 function entry(

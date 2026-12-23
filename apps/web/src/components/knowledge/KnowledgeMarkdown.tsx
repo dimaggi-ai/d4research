@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useState } from "react";
 import ChatMarkdown from "../ChatMarkdown";
 import type { MarkdownExtensions } from "../../markdown/wordsHast";

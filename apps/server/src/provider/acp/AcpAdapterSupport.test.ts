@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as EffectAcpErrors from "effect-acp/errors";
-import { ProviderDriverKind } from "@d4research/contracts";
-
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { acpPermissionOutcome, mapAcpToAdapterError } from "./AcpAdapterSupport.ts";
 
 describe("AcpAdapterSupport", () => {

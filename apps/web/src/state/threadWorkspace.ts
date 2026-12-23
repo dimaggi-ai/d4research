@@ -1,13 +1,10 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/models";
 import { threadCanChangeProject } from "@d4research/client-runtime/state/peerLinks";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadWorkspaceDestination,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ThreadWorkspaceDestination } from "@d4research/contracts/rpc";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   dispatchCommandPalette,

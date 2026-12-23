@@ -1,22 +1,21 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  ThreadId,
-  UsageLimitSourceId,
-  type ServerProvider,
-  type UsageSummaryInput,
-  type UsageLimitSourceSnapshot,
-  type PeerEnvironment,
-  type PeerRelayReply,
-  type PeerRelayOperation,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { UsageLimitSourceId } from "@d4research/contracts/usageLimitSourceId";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { UsageSummaryInput } from "@d4research/contracts/usage";
+import type { UsageLimitSourceSnapshot } from "@d4research/contracts/providerUsageLimits";
+import type {
+  PeerEnvironment,
+  PeerRelayReply,
+  PeerRelayOperation,
+} from "@d4research/contracts/peers";
 import * as Effect from "effect/Effect";
 import * as ErrorReporter from "effect/ErrorReporter";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
 import * as Peers from "../../../peers/Peers.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";

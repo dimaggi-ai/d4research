@@ -1,4 +1,5 @@
-import type { ModelSelection, ServerProvider } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerProvider } from "@d4research/contracts/server";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import { isProviderCheckPending } from "./providerInstanceDisplay.ts";

@@ -1,13 +1,7 @@
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  D4AgentError,
-  MessageId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { D4AgentError } from "@d4research/contracts/d4Agent";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

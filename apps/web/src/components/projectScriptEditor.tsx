@@ -1,39 +1,36 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProjectScript,
-  type ProjectScriptIcon,
-  type ResolvedKeybindingsConfig,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { ProjectScript, ProjectScriptIcon } from "@d4research/contracts/project";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
 import {
+  BugIcon,
+  FlaskConicalIcon,
+  HammerIcon,
+  ListChecksIcon,
+  PlayIcon,
+  WrenchIcon,
   BlocksIcon,
   BracesIcon,
-  BugIcon,
   CheckCircle2Icon,
   CloudIcon,
   CpuIcon,
   DatabaseIcon,
   DownloadIcon,
-  FlaskConicalIcon,
   FileCode2Icon,
   GitBranchIcon,
   GlobeIcon,
   GaugeIcon,
-  HammerIcon,
   HardDriveIcon,
   LayersIcon,
-  ListChecksIcon,
   MonitorIcon,
   NetworkIcon,
   PackageIcon,
-  PlayIcon,
   RefreshCwIcon,
   RocketIcon,
   SearchIcon,
@@ -45,12 +42,11 @@ import {
   TriangleAlertIcon,
   UploadIcon,
   WorkflowIcon,
-  WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
-import React, { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
-
+import React from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import {
   keybindingValueForCommand,
   decodeProjectScriptKeybindingRule,

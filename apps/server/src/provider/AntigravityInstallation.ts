@@ -4,12 +4,10 @@ import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import * as ModelManifest from "./ModelManifest.ts";
 import { cliArchiveTarCommand } from "@d4research/shared/cliRelease";
 import { compareSemverVersions } from "@d4research/shared/semver";
-import {
-  ProviderDriverKind,
-  TrimmedNonEmptyString,
-  type ProviderInstallState,
-  type ServerProviderCompatibilityAdvisory,
-} from "@d4research/contracts";
+import { TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ProviderInstallState } from "@d4research/contracts/providerSetup";
+import type { ServerProviderCompatibilityAdvisory } from "@d4research/contracts/server";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import {
   resolveNodeExecutable,
@@ -28,7 +26,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type { PlatformError } from "effect/PlatformError";
+import type * as PlatformError from "effect/PlatformError";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Schedule from "effect/Schedule";
@@ -36,7 +34,10 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeCrypto from "node:crypto";
@@ -273,7 +274,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
   // Windows briefly keeps handles on fresh runtime files after taskkill or an antivirus scan; retry for up to 10 seconds.
   const retryWhileWindowsHoldsHandles = <
     A,
-    E extends PlatformError | AntigravityInstallationError,
+    E extends PlatformError.PlatformError | AntigravityInstallationError,
     R,
   >(
     effect: Effect.Effect<A, E, R>,
@@ -293,7 +294,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
   const refreshLock = yield* Semaphore.make(1);
   const leases = new Map<string, number>();
   // Only the detached root falls outside future removals. Never sweep another server's trees.
-  let pendingRootRemoval: Effect.Effect<void, PlatformError> | undefined;
+  let pendingRootRemoval: Effect.Effect<void, PlatformError.PlatformError> | undefined;
   let running: { readonly operationId: string; readonly fiber: Fiber.Fiber<void> } | undefined;
   const state = yield* SubscriptionRef.make<ProviderInstallState>({
     driver: DRIVER,

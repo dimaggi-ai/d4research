@@ -1,12 +1,10 @@
+import { NonNegativeInt, type ThreadId, type TurnItemId } from "@d4research/contracts/baseSchemas";
 import {
   isProviderNativeSubagentThread,
-  NonNegativeInt,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  type ThreadId,
-  type TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import {
   findTerminalTurnFoldAssistantIndex,
   selectRetainedTurnFoldAssistantIds,

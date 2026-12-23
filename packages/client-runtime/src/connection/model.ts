@@ -1,4 +1,5 @@
-import { EnvironmentId, type ExecutionEnvironmentDescriptor } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
 import { RelayEnvironmentEndpointFailure } from "@d4research/contracts/relay";
 import * as Schema from "effect/Schema";
 

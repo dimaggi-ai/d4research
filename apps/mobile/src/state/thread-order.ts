@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createPendingThreadOrderHold } from "@d4research/client-runtime/state/thread-order-hold";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./atom-registry";
 import { environmentServerConfigsAtom } from "./server";

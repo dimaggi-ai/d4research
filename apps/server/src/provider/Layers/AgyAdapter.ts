@@ -1,18 +1,11 @@
 import * as NodeOS from "node:os";
 import { tokenizeCliArgs } from "@d4research/shared/cliArgs";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
-import {
-  type AgySettings,
-  EventId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProviderRuntimeEvent,
-  type ProviderSession,
-  RuntimeItemId,
-  type ThreadId,
-  TurnId,
-  type TurnTokenUsage,
-} from "@d4research/contracts";
+import type { AgySettings } from "@d4research/contracts/settings";
+import { EventId, RuntimeItemId, type ThreadId, TurnId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderRuntimeEvent, TurnTokenUsage } from "@d4research/contracts/providerRuntime";
+import type { ProviderSession } from "@d4research/contracts/provider";
 import * as DateTime from "effect/DateTime";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -22,8 +15,8 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   ProviderAdapterRequestError,
   ProviderAdapterSessionNotFoundError,

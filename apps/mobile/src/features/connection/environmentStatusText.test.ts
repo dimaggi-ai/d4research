@@ -1,8 +1,7 @@
-import { EnvironmentId, ORCHESTRATION_PROTOCOL_VERSION } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@d4research/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
-
 import { orchestrationProtocolCompatibilityError } from "@d4research/client-runtime/connection";
-
 import { environmentStatusText } from "./environmentStatusText";
 
 function compatibilityMessage(serverProtocolVersion: number): string {

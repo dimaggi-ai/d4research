@@ -1,10 +1,10 @@
 import type {
   GitRunStackedActionResult,
   GitStackedAction,
-  PullRequestChangeBreakdown,
-  ReviewDiffPreviewSource,
   VcsStatusResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/git";
+import type { PullRequestChangeBreakdown } from "@d4research/contracts/pullRequest";
+import type { ReviewDiffPreviewSource } from "@d4research/contracts/review";
 import { summarizeChangedFiles } from "@d4research/shared/changedFileKind";
 import { isTemporaryWorktreeBranch } from "@d4research/shared/git";
 import { mSource, msg, select } from "gt-react";

@@ -6,7 +6,7 @@ import {
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisRequest,
   type SpeechSynthesisWord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/readAloud";
 import {
   AUDIO_CPP_ESPEAK_DATA,
   AUDIO_CPP_VERSION,
@@ -30,7 +30,6 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-
 import * as ServerConfig from "../config.ts";
 import * as SpeechModelStore from "./SpeechModelStore.ts";
 import {

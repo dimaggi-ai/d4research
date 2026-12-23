@@ -1,7 +1,16 @@
 import * as NodeV8 from "node:v8";
 import * as NodeVM from "node:vm";
 
-import { SourceControlProviderKind } from "@d4research/contracts";
+import type { BackgroundScope } from "@d4research/contracts/background";
+import {
+  type VcsStatusLocalResult,
+  type VcsStatusRemoteResult,
+  type VcsStatusResult,
+  type VcsStatusStreamEvent,
+  GitCommandError,
+  GitManagerError,
+} from "@d4research/contracts/git";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { assert, it, describe } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -20,14 +29,6 @@ import * as Scope from "effect/Scope";
 import * as References from "effect/References";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import type {
-  BackgroundScope,
-  VcsStatusLocalResult,
-  VcsStatusRemoteResult,
-  VcsStatusResult,
-  VcsStatusStreamEvent,
-} from "@d4research/contracts";
-import { GitCommandError, GitManagerError } from "@d4research/contracts";
 import { applyGitStatusStreamEvent } from "@d4research/shared/git";
 
 import * as VcsAutomaticFetchInterval from "./VcsAutomaticFetchInterval.ts";

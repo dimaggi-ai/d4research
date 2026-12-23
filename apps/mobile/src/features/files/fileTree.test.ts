@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ProjectEntry } from "@d4research/contracts";
-
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { buildFileTree, defaultExpandedTreePaths, flattenFileTree } from "./fileTree";
 
 const entries = [

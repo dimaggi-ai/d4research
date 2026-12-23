@@ -1,11 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerConfig,
-} from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@d4research/contracts/model";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerConfig } from "@d4research/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 
 import { scheduledTaskDefaultModel } from "./scheduledTaskModel.ts";
 

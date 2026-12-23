@@ -5,7 +5,7 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@d4research/contracts";
+import { GitRefName, PositiveInt, TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
 import { decodeJsonResult } from "@d4research/shared/schemaJson";
 
 export interface NormalizedGitLabMergeRequestRecord {

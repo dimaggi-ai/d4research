@@ -1,27 +1,24 @@
-import {
-  ProjectId,
-  type VcsStatusResult,
-  SourceControlProviderKind,
-  type ThreadPullRequestLink,
-} from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import {
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,
   selectInlineLinkedPullRequests,
 } from "@d4research/client-runtime/thread-pull-requests";
 import { describe, expect, it } from "vite-plus/test";
-
 import { PullRequestGlyph } from "../features/pull-requests/pullRequestGlyphs";
-import {
-  presentThreadLinkedPullRequests,
-  presentThreadPr,
-  resolveThreadPrBadgeAction,
-  resolveThreadPrSource,
-} from "./thread-pr-presentation";
 import {
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuSubtitle,
 } from "../features/threads/ThreadGitControls.logic";
+import {
+  resolveThreadPrSource,
+  presentThreadLinkedPullRequests,
+  presentThreadPr,
+  resolveThreadPrBadgeAction,
+} from "./thread-pr-presentation";
+import type { VcsStatusResult } from "@d4research/contracts/git";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 
 const pullRequest: NonNullable<VcsStatusResult["pr"]> = {
   number: 3774,

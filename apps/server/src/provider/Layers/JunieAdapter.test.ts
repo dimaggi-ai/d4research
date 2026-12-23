@@ -5,22 +5,17 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, expect, it } from "@effect/vitest";
-import {
-  JunieSettings,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ProviderRuntimeEvent,
-} from "@d4research/contracts";
+import { JunieSettings } from "@d4research/contracts/settings";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
 import { ServerConfig } from "../../config.ts";
 import { acpPromptRequestFailedMessage } from "./LegacyAcpAdapter.ts";
 import { makeJunieAdapter, resolveJunieModelSelection } from "./JunieAdapter.ts";

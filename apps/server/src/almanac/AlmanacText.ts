@@ -6,7 +6,7 @@ import type {
   AlmanacReadResult,
   AlmanacRecallResult,
   AlmanacSearchResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/almanac";
 
 /**
  * Kumbuka's MCP tools reply with bounded plain text. Every line names the

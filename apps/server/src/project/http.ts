@@ -1,11 +1,8 @@
-import {
-  AuthOrchestrationReadScope,
-  EnvironmentHttpApi,
-  requiredScopesForProjectMutation,
-} from "@d4research/contracts";
+import { AuthOrchestrationReadScope } from "@d4research/contracts/auth";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
+import { requiredScopesForProjectMutation } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-
 import {
   annotateEnvironmentRequest,
   failEnvironmentInternal,

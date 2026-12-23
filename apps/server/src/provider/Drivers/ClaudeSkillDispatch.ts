@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@d4research/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import { SKILL_MENTION_PATTERN } from "@d4research/shared/composerInlineTokens";
 
 /**

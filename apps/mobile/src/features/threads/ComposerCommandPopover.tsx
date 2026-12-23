@@ -2,14 +2,10 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@d4research/client-runtime/providerSkills";
-import type {
-  EnvironmentId,
-  EnvironmentMachineKind,
-  PullRequestContextMetadata,
-  ScopedThreadRef,
-  ServerProviderSkill,
-  ServerProviderSlashCommand,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestContextMetadata } from "@d4research/contracts/composerContext";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ServerProviderSkill, ServerProviderSlashCommand } from "@d4research/contracts/server";
 import type { ComposerTriggerKind } from "@d4research/shared/composerTrigger";
 import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
 import { type M, msg, useMessages } from "gt-react-native";

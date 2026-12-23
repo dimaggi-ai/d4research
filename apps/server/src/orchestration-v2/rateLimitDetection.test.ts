@@ -1,7 +1,6 @@
-import type { ServerProviderUsage } from "@d4research/contracts";
+import type { ServerProviderUsage } from "@d4research/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-
 import { isRateLimitFailure, resolveResumeAt } from "./rateLimitDetection.ts";
 
 const NOW = DateTime.toDate(DateTime.makeUnsafe("2026-08-05T10:00:00.000Z"));

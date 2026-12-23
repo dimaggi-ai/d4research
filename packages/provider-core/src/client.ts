@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@d4research/contracts";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import type * as Schema from "effect/Schema";
 
 export type ProviderSettingsSchema = {

@@ -1,9 +1,5 @@
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2ThreadProjection,
-  type ThreadId,
-} from "@d4research/contracts";
+import { CommandId, MessageId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";

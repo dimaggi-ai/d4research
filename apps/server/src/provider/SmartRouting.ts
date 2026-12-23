@@ -1,9 +1,7 @@
-import {
-  ProviderInstanceId,
-  type ModelSelection,
-  type ProviderRoute,
-  type OrchestrationV2ThreadProjection,
-} from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderRoute } from "@d4research/contracts/providerRouting";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import { DeepSeekSettings } from "@d4research/provider-deepseek/settings";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -13,7 +11,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import { modelSelectionsEqual, getModelSelectionStringOptionValue } from "@d4research/shared/model";
-import { resolveProviderInstanceEnabled } from "@d4research/contracts";
+import { resolveProviderInstanceEnabled } from "@d4research/contracts/settings";
 import { probeDeepSeek } from "@d4research/provider-deepseek/server";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";

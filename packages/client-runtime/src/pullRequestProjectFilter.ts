@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 
 interface FilterProject {
   readonly id: ProjectId;

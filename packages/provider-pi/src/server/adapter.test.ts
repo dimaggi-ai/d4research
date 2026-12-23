@@ -2,23 +2,24 @@ import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CheckpointId,
-  ChatAttachmentId,
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   ThreadId,
-  type ChatAttachment,
-  type ModelSelection,
+} from "@d4research/contracts/baseSchemas";
+import { ChatAttachmentId, type ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
   OrchestrationV2UserInputQuestion,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
@@ -49,7 +50,6 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
 import { turnItemOutputText } from "../../../client-runtime/src/work-log/itemDetail.ts";
 import { PI_PROVIDER, makePiAdapter } from "./adapter.ts";
 import {

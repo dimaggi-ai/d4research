@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { GrokSettings } from "../settings.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -7,7 +7,6 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
 import * as ProviderLatestVersions from "@d4research/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import * as ProviderEventLoggers from "@d4research/provider-core/server/ProviderEventLoggers";

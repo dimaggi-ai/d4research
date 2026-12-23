@@ -1,4 +1,5 @@
-import type { AgentMonitorReport, OrchestrationV2ThreadShell } from "@d4research/contracts";
+import type { AgentMonitorReport } from "@d4research/contracts/agentMonitor";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
 
 const AGENT_MONITOR_LABELS: Record<AgentMonitorReport["classification"], string> = {
   needs_user: "Needs you",

@@ -1,4 +1,7 @@
-import type { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
 import { useProviderAppearance } from "~/hooks/useProviderAppearance";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "./providerDriverMeta";

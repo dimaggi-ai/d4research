@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@d4research/contracts";
+import type { UsageProviderKind } from "@d4research/contracts/usage";
 import type { TranscriptUsageFormat } from "@d4research/provider-core/server/usage";
 import { piUsageFormat } from "@d4research/provider-pi/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";

@@ -1,7 +1,5 @@
 import {
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
@@ -9,11 +7,11 @@ import {
   RunId,
   RuntimeRequestId,
   TurnItemId,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-
 import { v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
 import { resolveV2ItemSupport } from "./itemSupport.ts";
 

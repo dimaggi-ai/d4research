@@ -1,15 +1,13 @@
-import {
-  CommandId,
-  type CheckpointScopeId,
-  MessageId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2Run,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2TurnItem,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { CommandId, type CheckpointScopeId, MessageId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2Run,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
 import { parseInlineDelegateTrigger } from "@d4research/shared/researchPipeline";
 import * as Cause from "effect/Cause";

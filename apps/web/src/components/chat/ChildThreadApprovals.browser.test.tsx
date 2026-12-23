@@ -1,7 +1,8 @@
 import type { ChildThreadApproval } from "@d4research/client-runtime/state/thread-requests";
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

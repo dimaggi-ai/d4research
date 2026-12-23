@@ -15,11 +15,8 @@ import {
   type PreviewStreamViewport,
   previewStreamHostSetupMessage,
 } from "@d4research/client-runtime/preview/server-browser-stream";
-import type {
-  EnvironmentId,
-  PreviewStreamHostSetup,
-  PreviewViewportSetting,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PreviewStreamHostSetup, PreviewViewportSetting } from "@d4research/contracts/preview";
 import {
   type ClipboardEvent,
   type FormEvent,

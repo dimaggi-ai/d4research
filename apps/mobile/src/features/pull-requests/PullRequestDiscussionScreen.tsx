@@ -11,11 +11,11 @@ import {
   type AtomCommandResult,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   pullRequestConversationThreads,
   type PullRequestThreadComment,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ScrollView, View, type ScrollViewInstance } from "react-native";

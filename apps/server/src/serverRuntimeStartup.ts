@@ -1,15 +1,13 @@
+import { CommandId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_MODEL } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { Project } from "@d4research/contracts/project";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@d4research/contracts/providerPolicy";
 import {
-  CommandId,
   DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL,
-  DEFAULT_MODEL,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_SERVER_SETTINGS,
-  type ModelSelection,
-  type Project,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Console from "effect/Console";
@@ -27,7 +25,6 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";

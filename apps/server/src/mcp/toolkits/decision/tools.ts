@@ -3,9 +3,11 @@ import {
   McpDecisionEvaluateResult,
   McpDecisionRankInput,
   McpDecisionRankResult,
-  OrchestratorMcpFailure,
-} from "@d4research/contracts";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+} from "@d4research/contracts/decisionMcp";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Schema from "effect/Schema";
 import * as DecisionService from "../../../decision/DecisionService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";

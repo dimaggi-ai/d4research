@@ -1,13 +1,15 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import type {
+  DesktopSnapShotShortcutAvailability,
+  DesktopSnapShotSetupAction,
+} from "@d4research/contracts/ipc";
 import {
   isModifierPairShortcut,
   type ClientSettingsPatch,
-  type DesktopSnapShotShortcutAvailability,
-  type DesktopSnapShotSetupAction,
   type SnapShotShortcut,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { PlayIcon } from "lucide-react";
 import { settlePromise } from "@d4research/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";

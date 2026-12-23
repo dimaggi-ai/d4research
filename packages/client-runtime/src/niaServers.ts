@@ -2,7 +2,7 @@ import {
   type D4AgentMcpSecretPair,
   type D4AgentMcpServer,
   D4AgentMcpServerName,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
 import * as Schema from "effect/Schema";
 
 /** Nia's built-in toolkits. They are part of d4research, so users can switch them but not remove them. */

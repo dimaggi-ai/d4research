@@ -1,16 +1,7 @@
-import * as FileSystem from "effect/FileSystem";
-/**
- * Usage history for Claude Code: the transcript format of its
- * `<home>/projects/**.jsonl` session files and where each instance keeps them.
- *
- * @module provider/Drivers/claudeUsage
- */
-
-import type { ClaudeSettings } from "@d4research/contracts";
+import type { ClaudeSettings } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import {
   parseTimestampMs,
@@ -20,6 +11,7 @@ import {
   type UsageRecord,
 } from "@d4research/provider-core/server/usage";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import * as FileSystem from "effect/FileSystem";
 
 // Claude Code uses this model for local placeholders that never reached the API.
 export const CLAUDE_SYNTHETIC_MODEL = "<synthetic>";

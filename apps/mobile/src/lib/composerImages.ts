@@ -3,15 +3,15 @@ import {
   fileAttachmentTooLargeMessage,
 } from "@d4research/client-runtime/state/attachments";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type EnvironmentId,
   type PastedTextAttachmentSource,
   type UploadChatImageAttachment,
-} from "@d4research/contracts";
+} from "@d4research/contracts/chatAttachment";
 import type { AttachmentUploadStatus } from "@d4research/client-runtime/state/attachment-uploads";
 import * as Schema from "effect/Schema";
 import type { ImagePickerResult } from "expo-image-picker";

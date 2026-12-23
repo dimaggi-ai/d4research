@@ -1,17 +1,12 @@
-import {
-  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  ThreadId,
-} from "@d4research/contracts";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts/chatAttachment";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { isComposerSubmissionBlocked, submitComposerDraft } from "./composerSubmission";
+import { ASSISTANT_CITATION_MAX_TEXT_LENGTH } from "@d4research/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   expandAssistantCitationsForProvider,
   serializeAssistantCitation,
 } from "@d4research/shared/assistantCitations";
-import { describe, expect, it, vi } from "vite-plus/test";
-
-import { isComposerSubmissionBlocked, submitComposerDraft } from "./composerSubmission";
 
 const assistantCitation = {
   version: 1 as const,

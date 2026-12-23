@@ -6,22 +6,28 @@
  */
 import {
   CommandId,
-  type EnvironmentId,
   MessageId,
+  TurnItemId,
+  type EnvironmentId,
   type NodeId,
-  type OrchestrationV2Notification,
-  type OrchestrationV2TurnItem,
+  type RunId,
+  type ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Notification,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import {
   type OrchestratorMcpEnvironmentLinkInput,
   type OrchestratorMcpEnvironmentLinkResult,
   OrchestratorMcpFailure,
+} from "@d4research/contracts/orchestratorMcp";
+import {
   type PeerLink,
+  type PeerLinkRequestAnswerInput,
   PeerLinkError,
   PeerLinkRequestError,
-  type PeerLinkRequestAnswerInput,
-  type RunId,
-  type ThreadId,
-  TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

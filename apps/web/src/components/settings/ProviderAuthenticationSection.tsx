@@ -5,14 +5,14 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import type {
-  EnvironmentId,
   ProviderAuthInteraction,
   ProviderAuthRespondInput,
   ProviderAuthResponse,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerSetup";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { CopyIcon } from "lucide-react";

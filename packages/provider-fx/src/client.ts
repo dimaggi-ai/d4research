@@ -4,7 +4,7 @@
  *
  * @module provider-fx/client
  */
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { defineProviderClient } from "@d4research/provider-core/client";
 
 import { FxSettings } from "./settings.ts";

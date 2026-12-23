@@ -2,23 +2,20 @@ import {
   AssetSourceControlMediaUrlValidationError,
   AssetWorkspaceAssetNotFoundError,
   SOURCE_CONTROL_MEDIA_ASSET,
-} from "@d4research/contracts";
+} from "@d4research/contracts/assets";
 import * as Schema from "effect/Schema";
 import { type M, getMessages, useMessages, msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";
-import { useNavigation } from "@react-navigation/native";
 import {
-  useCallback,
   useContext,
   useEffect,
   useEffectEvent,
   useState,
+  type ComponentType,
+  useCallback,
   useSyncExternalStore,
   useMemo,
-  type ComponentType,
 } from "react";
-import { Keyboard } from "react-native";
-
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import {
   downloadAndShareAttachment,
@@ -41,6 +38,8 @@ import type {
   FilePreviewSource,
   FilePreviewViewerProps,
 } from "./FilePreviewModal.types";
+import { useNavigation } from "@react-navigation/native";
+import { Keyboard } from "react-native";
 
 interface FilePreviewSessionOptions {
   /** Opens before every image resolves; the viewer takes later URLs as they arrive. */

@@ -1,16 +1,15 @@
 import { useGT } from "gt-react";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { EditorId } from "@d4research/contracts/editor";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
+import type { IssueTrackerKind } from "@d4research/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { ProjectScript } from "@d4research/contracts/project";
 import type {
-  EditorId,
-  EnvironmentId,
-  IssueTrackerKind,
-  PreviewAnnotationPayload,
-  ProjectId,
-  ProjectScript,
-  ResolvedKeybindingsConfig,
-  ScopedThreadRef,
   ThreadLinkedPullRequest,
   ThreadPullRequestLink,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadPullRequest";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
@@ -30,7 +29,6 @@ import {
   PersistentThreadTerminalPanel,
   type PersistentThreadTerminalPanelProps,
 } from "../PersistentThreadTerminals";
-import { useFilePreviewDialogOpen } from "../files/FilePreviewDialog";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
@@ -42,6 +40,7 @@ import {
   loadPullRequestDetailPanel,
   ThreadPullRequestsPanel,
 } from "./rightPanelSurfacePreload";
+import { useFilePreviewDialogOpen } from "../files/FilePreviewDialog";
 
 const PreviewPanel = lazyPanel(async () => ({
   default: (await import("../preview/PreviewPanel")).PreviewPanel,

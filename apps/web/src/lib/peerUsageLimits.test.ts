@@ -12,7 +12,8 @@ import {
   type PreparedConnection,
 } from "@d4research/client-runtime/connection";
 import type { RpcSession } from "@d4research/client-runtime/rpc";
-import { EnvironmentId, WS_METHODS } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 
 const { call, guardedCall, watch } = vi.hoisted(() => ({
   call: vi.fn(),

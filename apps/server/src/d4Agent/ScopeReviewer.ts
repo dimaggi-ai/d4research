@@ -1,14 +1,10 @@
-import {
-  type D4AgentScopeReviewer,
-  type ModelSelection,
-  type ServerProvider,
-  canStartProviderTurn,
-} from "@d4research/contracts";
+import type { D4AgentScopeReviewer } from "@d4research/contracts/d4Agent";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { type ServerProvider, canStartProviderTurn } from "@d4research/contracts/server";
 import type { ScopeReviewGenerationResult } from "@d4research/provider-core/server/textGeneration";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 
 /**

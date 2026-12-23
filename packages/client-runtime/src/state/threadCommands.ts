@@ -1,27 +1,30 @@
-import { CommandId, type ModelSelection, type RunId, type ThreadId } from "@d4research/contracts";
+import {
+  CommandId,
+  type RunId,
+  type ThreadId,
+  type EnvironmentId,
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2ShellSnapshot } from "@d4research/contracts/orchestrationV2";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { msg } from "gt-i18n";
-import {
-  WS_METHODS,
-  type EnvironmentId,
-  type OrchestrationV2ShellSnapshot,
-} from "@d4research/contracts";
-
 import { translatableMessage } from "../errors/translatable.ts";
 import { EnvironmentRpcUnavailableError, isLostTransportCause } from "../rpc/client.ts";
 import { createOptimisticThreadLifecycle } from "./threadLifecycle.ts";
 import { type EnvironmentShellState, shellCommandHistoryInvalidated } from "./environmentShells.ts";
-
 import {
   type AtomCommand,
   createAtomCommandScheduler,
   createEnvironmentCommand,
   createEnvironmentRpcCommand,
-  createEnvironmentRpcQueryAtomFamily,
   environmentConnectionAtom,
   provideAtomRuntime,
+  createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
@@ -32,7 +35,6 @@ import {
   resolveGuestMessage,
   cancelQueuedRun,
   confirmSideChatTurn,
-  createThread,
   deleteThread,
   editQueuedRun,
   interruptThreadTurn,
@@ -69,10 +71,11 @@ import {
   unsettleThread,
   unsnoozeThread,
   updateThreadMetadata,
-  updateThreadComposerModelSelection,
   visitThread,
   withCommandDispatch,
   watchThreadPullRequest,
+  createThread,
+  updateThreadComposerModelSelection,
 } from "../operations/commands.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
 import type { EnvironmentNotRegisteredError, EnvironmentRegistry } from "../connection/registry.ts";

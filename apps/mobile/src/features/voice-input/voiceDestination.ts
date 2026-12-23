@@ -1,12 +1,9 @@
 import { translatableMessage } from "@d4research/client-runtime/errors";
 import { msg } from "gt-react-native";
-
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  type VoiceTranscriptionDestination,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { VoiceTranscriptionDestination } from "@d4research/contracts/settings";
+import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@d4research/contracts/speech";
 import {
   getEnvironmentSpeechModels,
   getEnvironmentSpeechStatus,
@@ -14,16 +11,18 @@ import {
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
 } from "@d4research/client-runtime/voice-input";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import type * as HttpClient from "effect/http/HttpClient";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import { voiceM4aMode, effectiveSpeechLanguage } from "@d4research/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
-
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";

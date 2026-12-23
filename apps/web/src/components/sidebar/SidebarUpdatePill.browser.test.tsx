@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@d4research/contracts";
+import type { DesktopUpdateState } from "@d4research/contracts/ipc";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

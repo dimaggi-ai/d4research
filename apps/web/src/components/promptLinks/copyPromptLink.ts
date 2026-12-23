@@ -6,11 +6,9 @@ import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
 } from "@d4research/shared/composerContextReferences";
-import {
-  type ModelSelection,
-  repositoryGroupingKeyOf,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { repositoryGroupingKeyOf } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { trimMessageText } from "@d4research/shared/model";
 import {
   buildNewThreadLink,

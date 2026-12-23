@@ -1,4 +1,5 @@
-import type { ExecutionEnvironmentPlatformOs, FileManagerRevealKind } from "@d4research/contracts";
+import type { FileManagerRevealKind } from "@d4research/contracts/editor";
+import type { ExecutionEnvironmentPlatformOs } from "@d4research/contracts/environment";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";

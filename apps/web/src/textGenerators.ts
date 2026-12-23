@@ -1,22 +1,20 @@
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import { providerClients } from "@d4research/client-runtime/provider-clients";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerSettings,
-  type TextGeneratorConfig,
-  type TextGeneratorKind,
-  type TextGeneratorModel,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@d4research/contracts/server";
+import type {
+  ServerSettings,
+  TextGeneratorConfig,
+  TextGeneratorKind,
+  TextGeneratorModel,
+} from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import { getMessages, mSource, msg, useMessages } from "gt-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import {
   deriveProviderInstanceEntries,

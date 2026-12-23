@@ -1,12 +1,9 @@
-import { AuthProvidersManageScope } from "@d4research/contracts";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@d4research/contracts";
 import { T, useGT } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { usesChatGptSharing } from "@d4research/shared/usageLimits";

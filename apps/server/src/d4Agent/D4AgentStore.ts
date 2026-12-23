@@ -1,7 +1,7 @@
 import { OverviewItem } from "./overview.ts";
 import { NanoWatch } from "./nanoWatch.ts";
+import { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import {
-  ChatAttachment,
   D4AgentActionRecord,
   type D4AgentIdentity,
   D4AgentRoutine,
@@ -11,16 +11,18 @@ import {
   D4AgentOpenSession,
   D4BrainContext,
   D4AgentTaskMode,
-  IsoDateTime,
-  ModelSelection,
   D4AgentError,
   D4AgentTurnUsage,
   D4AgentSystemCheck,
+} from "@d4research/contracts/d4Agent";
+import {
+  IsoDateTime,
   ProjectId,
   RunId,
   ScheduledTaskId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
 import { randomUuidV4 } from "@d4research/provider-core/server/randomUuid";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

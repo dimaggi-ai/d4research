@@ -1,7 +1,12 @@
-import { CommandId, EnvironmentId, MessageId, ProjectId, ThreadId } from "@d4research/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expect, it, vi } from "vite-plus/test";
-
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 
 vi.mock("./thread-outbox", async () => {

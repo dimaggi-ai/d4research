@@ -1,9 +1,8 @@
 import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { View } from "react-native";
-
 import { AppText } from "../../../components/ui/AppText";
 import { IconButton } from "../../../components/ui/IconButton";
 import type { AutoSettleDaysFieldProps } from "./AutoSettleDaysField";

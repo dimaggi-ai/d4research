@@ -1,7 +1,6 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-
 import { resolveStorage } from "./lib/storage";
 
 const MAX_RECENT_FILES_PER_WORKSPACE = 100;

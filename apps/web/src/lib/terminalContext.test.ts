@@ -1,8 +1,7 @@
-import { ThreadId } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { collectComposerContextReferences } from "@d4research/shared/composerContextReferences";
 import { terminalContextRecord } from "./composerContextRecords";
-
 import {
   formatTerminalContextReference,
   INLINE_TERMINAL_CONTEXT_PLACEHOLDER,

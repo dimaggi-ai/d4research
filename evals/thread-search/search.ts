@@ -6,9 +6,9 @@ import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
   foldSearchQuery,
   isMessageWordMatch,
@@ -20,7 +20,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
-
 import { filterCommandPaletteItems } from "../../apps/mobile/src/features/keyboard/commandPaletteItems.ts";
 import * as ProjectionStore from "../../apps/server/src/orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../apps/server/src/orchestration-v2/ProjectStore.ts";

@@ -1,5 +1,13 @@
 import { ThreadSwipePreferences } from "@d4research/client-runtime/state/thread-list";
-import { ReadAloudSettings } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { IssueInvolvement, IssueListSort, IssueListState } from "@d4research/contracts/issue";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { PullRequestMergeMethod } from "@d4research/contracts/pullRequest";
+import { ReadAloudSettings } from "@d4research/contracts/readAloud";
+import {
+  type SidebarProjectGroupingMode,
+  ToolCallVisibility,
+} from "@d4research/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -17,17 +25,6 @@ import {
   HostPressureDismissal,
   type HostPressureDismissals,
 } from "@d4research/client-runtime/host-pressure-dismissals";
-import {
-  EnvironmentId,
-  IssueInvolvement,
-  IssueListSort,
-  IssueListState,
-  ProjectId,
-  type ProviderInstanceId,
-  PullRequestMergeMethod,
-  type SidebarProjectGroupingMode,
-} from "@d4research/contracts";
-import { ToolCallVisibility } from "@d4research/contracts/settings";
 import type { AndroidNavigationStyle } from "../lib/androidNavigationStyle";
 import type { MobileFontId, MobileMonoFontId } from "../lib/fontFamilies";
 import type { ComposerEnterBehavior } from "../lib/composerEnterBehavior";

@@ -1,7 +1,9 @@
-import type { ServerProviderUsageLimits, ServerProviderUsageWindow } from "@d4research/contracts";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@d4research/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-
 import {
   clampPercent,
   makeUnavailableUsageLimits,

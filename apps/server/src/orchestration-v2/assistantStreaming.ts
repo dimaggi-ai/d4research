@@ -1,4 +1,4 @@
-import type { ResponseStreamingMode } from "@d4research/contracts";
+import type { ResponseStreamingMode } from "@d4research/contracts/settings";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 
 // List fences can open at any indentation; closers may be at most three spaces deeper.

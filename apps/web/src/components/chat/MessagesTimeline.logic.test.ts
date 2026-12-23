@@ -1,17 +1,20 @@
-import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/assistantInsights";
-import { ThreadId, type WorktreeSetupSnapshot } from "@d4research/contracts";
 import {
+  ThreadId,
   CheckpointRef,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderTurnId,
   RunAttemptId,
   TurnItemId,
   RuntimeRequestId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+  MessageId,
+  RunId,
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import * as DateTime from "effect/DateTime";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
@@ -27,14 +30,16 @@ import {
 } from "../../test-fixtures";
 import type { TurnDiffSummary } from "../../types";
 import { describe, expect, it } from "vite-plus/test";
-import { MessageId, RunId } from "@d4research/contracts";
 import {
-  computeMessageDurationStart,
   computeStableMessagesTimelineRows,
   deriveMessagesTimelineRows,
-  timelineTurnFoldRunIdsByEntryId,
   liveAnswerPreview,
   deriveMessagesTimelineRowsWithState,
+  type MessagesTimelineRow,
+  workEntryDisplayLabel,
+  workEntryIsVisibleInGroup,
+  computeMessageDurationStart,
+  timelineTurnFoldRunIdsByEntryId,
   shouldCollapseUserMessage,
   liveWorkEntryLabel,
   normalizeCompactToolLabel,
@@ -50,13 +55,11 @@ import {
   resolveTimelineMinimapTopPercent,
   resolveWorkGroupScrollIndex,
   shouldFollowWorkGroupAppend,
-  workEntryDisplayLabel,
   threadReadLabelPrefix,
-  type MessagesTimelineRow,
   resolveTimelineToolPresentation,
   workEntryReadOutput,
-  workEntryIsVisibleInGroup,
 } from "./MessagesTimeline.logic";
+import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/assistantInsights";
 import { workEntryIconName } from "@d4research/client-runtime/work-log/entry-icon";
 import { mSource } from "gt-react";
 

@@ -1,11 +1,12 @@
-import { AgySettings, ProviderDriverKind, type ServerProvider } from "@d4research/contracts";
+import { AgySettings } from "@d4research/contracts/settings";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { ChildProcessSpawner } from "effect/process";
-import { HttpClient } from "effect/http";
-
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HttpClient from "effect/http/HttpClient";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import { makeAgyTextGeneration } from "../../textGeneration/AgyTextGeneration.ts";

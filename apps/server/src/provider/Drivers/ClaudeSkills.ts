@@ -1,5 +1,6 @@
 import type { Settings as ClaudeSdkSettings } from "@anthropic-ai/claude-agent-sdk";
-import type { ClaudeSettings, ServerProviderSkill } from "@d4research/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
+import type { ClaudeSettings } from "@d4research/contracts/settings";
 import { directoryCandidateNames } from "@d4research/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -10,13 +11,11 @@ import * as HostProcess from "@d4research/shared/HostProcess";
 import { parseCliArgs, tokenizeCliArgs } from "@d4research/shared/cliArgs";
 import { fromLenientJson } from "@d4research/shared/schemaJson";
 import { SKILL_MENTION_PATTERN } from "@d4research/shared/composerInlineTokens";
-import { parse as parseYamlSync } from "yaml";
-
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
-
 import { claudeAccountConfigPath, readClaudeOauthAccount } from "../claudeResetCredits.ts";
 import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { quoteColonPlainScalars, quoteSpecialValues } from "./skillFrontmatter.ts";
+import { parse as parseYamlSync } from "yaml";
 
 type ClaudeSkillScope = "user" | "project";
 

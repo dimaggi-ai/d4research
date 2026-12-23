@@ -5,15 +5,16 @@ import {
   AuthOrchestrationReadScope,
   AuthRelayReadScope,
   AuthWebSocketTicketResult,
-  AuthSessionId,
+} from "@d4research/contracts/auth";
+import { AuthSessionId, EnvironmentId } from "@d4research/contracts/baseSchemas";
+import {
   DELEGATED_PERMISSIONS_HEADER,
-  EnvironmentId,
-  ExecutionEnvironmentDescriptor,
   SHARED_ENVIRONMENT_PROXY_PREFIX,
   type PublishSharedEnvironmentsInput,
   type SharedEnvironmentCatalog,
   type SharedEnvironmentRegistration,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentSharing";
+import { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -24,13 +25,11 @@ import * as Stream from "effect/Stream";
 import * as HttpMethod from "effect/http/HttpMethod";
 import * as Socket from "effect/socket/Socket";
 import * as NodeWS from "@effect/platform-node/NodeWS";
-import {
-  HttpClient,
-  HttpClientRequest,
-  HttpClientResponse,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";

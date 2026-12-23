@@ -1,15 +1,15 @@
 import { launchTag } from "@d4research/client-runtime/d4-agent-action";
 import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
-import type {
-  D4AgentAction,
-  D4AgentActionSummary,
-  D4AgentState,
-  D4AgentSystemCheck,
-  D4AgentSettings,
-  D4BrainContext,
-  ProjectId,
-} from "@d4research/contracts";
-import { D4AgentError } from "@d4research/contracts";
+import {
+  type D4AgentAction,
+  type D4AgentActionSummary,
+  type D4AgentState,
+  type D4AgentSystemCheck,
+  type D4AgentSettings,
+  type D4BrainContext,
+  D4AgentError,
+} from "@d4research/contracts/d4Agent";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 export function systemCheckLabel(check: D4AgentSystemCheck): string {

@@ -1,15 +1,48 @@
+import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
+import { toServerClock } from "@d4research/client-runtime/clock";
 import { deriveThreadTitleSeed } from "@d4research/client-runtime/operations";
 import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
-import { isProviderCheckPending } from "@d4research/client-runtime/state/provider-instance-display";
-import type { OrchestrationV2ThreadProjection as ThreadProjection } from "@d4research/contracts";
-import { toServerClock } from "@d4research/client-runtime/clock";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
+import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@d4research/contracts/assets";
+import {
+  type RunAttemptId,
+  type CommandId,
+  type EnvironmentId,
+  type MessageId,
+  type ProviderThreadId,
+  type ThreadId,
+  type RunId,
+  ProjectId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type ChatFileAttachment,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@d4research/contracts/chatAttachment";
+import type {
+  OrchestrationMessageContext,
+  ThreadContextRecord,
+  EnvironmentContextRecord,
+  ResponseContextRecord,
+} from "@d4research/contracts/composerContext";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
   findProviderHandoffAtRewindBoundary,
   type OrchestrationV2ProviderTurn,
-  type RunAttemptId,
-} from "@d4research/contracts";
+  type OrchestrationV2ThreadProjection as ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
+import {
+  isProviderDriverKind,
+  ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ThreadLinkedPullRequest } from "@d4research/contracts/threadPullRequest";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import { turnChanges } from "@d4research/client-runtime/state/thread-repositories";
 import { COMPACT_COMMAND_PATTERN } from "@d4research/client-runtime/state/context-window";
@@ -26,42 +59,14 @@ import {
   sanitizeThreadErrorMessage,
   thrownErrorMessage,
 } from "@d4research/client-runtime/errors";
-import type {
-  EnvironmentThreadShell,
-  ThreadOutline,
-  ThreadRunSummary,
-  ThreadStructure,
-  ThreadStructureRuntime,
-} from "@d4research/client-runtime/state/shell";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type AssetCreateUrlInput,
-  type AssetCreateUrlResult,
-  type ChatFileAttachment,
-  type CommandId,
-  type EnvironmentId,
-  isProviderDriverKind,
-  ProjectId,
-  type MessageId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type PreviewAnnotationPayload,
-  type ProviderInteractionMode,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderThreadId,
-  type ServerProvider,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-  type EnvironmentContextRecord,
-  type ResponseContextRecord,
-  type ThreadId,
-  type ThreadLinkedPullRequest,
-  type RunId,
-  type WorktreeSetupSnapshot,
-} from "@d4research/contracts";
+  type ThreadOutline,
+  type ThreadRunSummary,
+  type ThreadStructure,
+  type ThreadStructureRuntime,
+  presentThreadShell,
+  type EnvironmentThreadShell,
+} from "@d4research/client-runtime/state/shell";
 import { worktreeSetupAgentStarted } from "@d4research/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
 import { resolveAssetUrl } from "@d4research/client-runtime/state/assets";
@@ -76,7 +81,6 @@ import {
   codexArtifactTemplateUsePrompt,
   type CodexArtifactTemplate,
 } from "@d4research/shared/codexArtifactTemplates";
-import { presentThreadShell } from "@d4research/client-runtime/state/shell";
 import {
   type ChatMessage,
   isFileAttachment,
@@ -86,17 +90,17 @@ import {
   type Thread,
   type TurnDiffSummary,
 } from "../types";
-import {
-  type ComposerFileAttachment,
-  type ComposerImageAttachment,
-  type DraftId,
-  type DraftThreadState,
+import type {
+  ComposerFileAttachment,
+  ComposerImageAttachment,
+  DraftId,
+  DraftThreadState,
+  DraftThreadEnvMode,
 } from "../composerDraftStore";
 import * as Schema from "effect/Schema";
 import { threadHasStarted } from "../lib/chatThreadActions";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { environmentThreadShells, environmentThreadDetails } from "../state/threads";
-import { waitForAtomValue } from "../state/waitForAtomValue";
+import { environmentThreadDetails, environmentThreadShells } from "../state/threads";
 import {
   filterTerminalContextsWithText,
   terminalContextDisplayLabels,
@@ -113,8 +117,7 @@ import {
   terminalContextReference,
 } from "../lib/composerContextRecords";
 import type { ComposerDispatchMode } from "@d4research/client-runtime/state/composer-dispatch";
-import type { DraftThreadEnvMode } from "../composerDraftStore";
-import { collapseExpandedComposerCursor, type ComposerSubmissionIntent } from "../composer-logic";
+import { type ComposerSubmissionIntent, collapseExpandedComposerCursor } from "../composer-logic";
 import type { ReviewCommentContext } from "../reviewCommentContext";
 import { derivePhase, type TimelineEntry } from "../session-logic";
 import type { PreviewMiniPlayerSource } from "../previewMiniPlayerStore";
@@ -125,13 +128,11 @@ import {
   resolveSelectableProviderInstanceEntry,
   type ProviderInstanceEntry,
 } from "../providerInstances";
-
-import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts";
-
+import type { ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
+import { waitForAtomValue } from "../state/waitForAtomValue";
 import { isDevPipelinePrompt } from "../devPipeline";
 import { extractMarkdownLinkHrefs } from "@d4research/shared/markdownLinks";
 import { resolveMarkdownFileLinkMeta } from "../markdown-links";
-
 import {
   buildImmediateProviderHandoffMessage,
   isProviderHandoffCandidate,

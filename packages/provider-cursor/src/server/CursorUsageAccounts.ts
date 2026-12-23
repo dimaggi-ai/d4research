@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as ProviderHost from "@d4research/provider-core/server/ProviderHost";
 import type { ProviderUsageScan } from "@d4research/provider-core/server/usage";
 import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";

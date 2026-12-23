@@ -1,4 +1,3 @@
-import * as Exit from "effect/Exit";
 // oxlint-disable effecttsgo/node-builtin-import -- the fake CLI and its leftover child are real processes.
 import type * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
 import * as NodeChildProcess from "node:child_process";
@@ -9,14 +8,10 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderSessionId,
-  ThreadId,
-} from "@d4research/contracts";
+import { EnvironmentId, ProviderSessionId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Effect from "effect/Effect";
-
+import * as Exit from "effect/Exit";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -31,7 +26,7 @@ import { ProviderEventLoggers } from "@d4research/provider-core/server/ProviderE
 import { makeProviderFailure } from "@d4research/provider-core/server/failure";
 import { signalProcessGroup } from "@d4research/provider-core/server/processGroup";
 import * as PortScanner from "../../preview/PortScanner.ts";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Gateway from "../../mcp/McpGateway.ts";
 import * as McpClientOAuth from "../../mcp/McpClientOAuth.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
@@ -787,7 +782,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
                       unit: missingScope ? "t3code-missing.scope" : undefined,
                     }),
                 }),
-                ServerSettingsService.layerTest({ mcpGatewayEnabled: true }),
+                ServerSettingsService.layerTest(),
                 config,
               ),
             ),

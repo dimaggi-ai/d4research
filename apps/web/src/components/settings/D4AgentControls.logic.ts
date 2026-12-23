@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 
 export function withAgentModelOption(
   selection: ModelSelection,

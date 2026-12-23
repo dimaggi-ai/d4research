@@ -1,11 +1,7 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EventId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskUpsertInput,
-  ThreadId,
-} from "@d4research/contracts";
+import { EventId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ScheduledTaskUpsertInput } from "@d4research/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

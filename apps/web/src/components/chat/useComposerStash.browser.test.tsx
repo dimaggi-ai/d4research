@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { toKindScopedComposerContextId } from "@d4research/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 

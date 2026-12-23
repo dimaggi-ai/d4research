@@ -1,24 +1,25 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@d4research/contracts/device";
+import type {
+  ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
 import {
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
-  type D4AgentMcpSecretPair,
-  EasDeviceHostConfig,
-  type ProviderInstanceConfig,
-  type ProviderInstanceId,
-  type ServerSettings,
-  type SettingsSecretValue,
-  SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
-  type UsageLimitSourceId,
-  isSecretReference,
   secretSettingsFields,
-} from "@d4research/contracts";
+  type ServerSettings,
+} from "@d4research/contracts/settings";
+import {
+  type SettingsSecretValue,
+  isSecretReference,
+} from "@d4research/contracts/settingsSecretValue";
+import type { UsageLimitSourceId } from "@d4research/contracts/usageLimitSourceId";
 import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@d4research/provider-acp-registry/client";
 import { cursorClient } from "@d4research/provider-cursor/client";
-import { grokClient } from "@d4research/provider-grok/client";
 import { kiroClient } from "@d4research/provider-kiro/client";
 import { museClient } from "@d4research/provider-muse/client";
 import { openCodeClient } from "@d4research/provider-opencode/client";
@@ -29,6 +30,8 @@ import {
   sourceControlHostSecretName,
   writeSecretFieldValues,
 } from "./sourceControl/sourceControlHostSecrets.ts";
+import type { D4AgentMcpSecretPair } from "@d4research/contracts/d4Agent";
+import { grokClient } from "@d4research/provider-grok/client";
 
 export const SECRET_REDACTED = "\u2022\u2022\u2022\u2022\u2022\u2022";
 

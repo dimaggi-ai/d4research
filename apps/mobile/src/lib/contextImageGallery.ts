@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@d4research/contracts/composerContext";
 import { imageMimeType } from "@d4research/shared/image";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { composerImageGallery } from "./composerImageGallery";

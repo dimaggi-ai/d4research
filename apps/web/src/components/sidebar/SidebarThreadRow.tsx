@@ -1,12 +1,21 @@
 const NO_SIDEBAR_LAYOUT_ANIMATION = () => false;
-import { threadCardAccentStyle } from "../../lib/accentColors";
-import { useAccentColorStore } from "../../accentColorStore";
 import { formatModelSlugName } from "@d4research/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@d4research/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
-import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
+import {
+  ThreadTerminalStatusButton,
+  ThreadLinkedIssueBadgeControl,
+  ThreadPullRequestBadgeControl,
+  ThreadPullRequestsMiniList,
+  ThreadWorktreeIndicator,
+  prStatusIndicator,
+  terminalStatusFromRunningIds,
+  type TerminalStatusIndicator,
+  useLinkedThreadPullRequestWithSupport,
+  ThreadSearchPullRequestNumber,
+} from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
 import { projectIconTintClassName } from "../../projectIconColors";
@@ -27,7 +36,7 @@ import {
   resolveSettledThreadTimestamp,
   resolveThreadActivityTimestamp,
 } from "@d4research/client-runtime/state/thread-sort";
-import { type EnvironmentThreadSearchMatch } from "@d4research/client-runtime/state/thread-search";
+import type { EnvironmentThreadSearchMatch } from "@d4research/client-runtime/state/thread-search";
 import {
   formatWorkingDurationLabel,
   resolveThreadProviderStack,
@@ -35,15 +44,11 @@ import {
 } from "@d4research/client-runtime/state/models";
 import { scopeThreadRef, scopedThreadKey } from "@d4research/client-runtime/environment";
 import { secondTick, toServerClock } from "@d4research/client-runtime/clock";
-import {
-  AuthOrchestrationOperateScope,
-  type ContextMenuSource,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ProjectIconColor,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
-
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ContextMenuSource } from "@d4research/contracts/ipc";
+import type { ProjectIconColor } from "@d4research/contracts/project";
 import type { TimestampFormat } from "@d4research/contracts/settings";
 import {
   AlarmClockIcon,
@@ -79,9 +84,7 @@ import {
   type ReactNode,
 } from "react";
 import { msg, T, useGT, useMessages, Var, plural, part, n } from "gt-react";
-
 import type { MessageResolver } from "../../i18n/messages";
-
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { useUiStateStore } from "../../uiStateStore";
@@ -130,17 +133,6 @@ import {
 } from "../Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "../BranchToolbar.logic";
 import {
-  ThreadLinkedIssueBadgeControl,
-  ThreadPullRequestBadgeControl,
-  ThreadPullRequestsMiniList,
-  ThreadWorktreeIndicator,
-  prStatusIndicator,
-  terminalStatusFromRunningIds,
-  type TerminalStatusIndicator,
-  useLinkedThreadPullRequestWithSupport,
-  ThreadSearchPullRequestNumber,
-} from "../ThreadStatusIndicators";
-import {
   pickSnoozePreset,
   resolveSnoozePresets,
   snoozeWakeLabel,
@@ -177,6 +169,8 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
+import { threadCardAccentStyle } from "../../lib/accentColors";
+import { useAccentColorStore } from "../../accentColorStore";
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each

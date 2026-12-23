@@ -1,13 +1,9 @@
 import * as TestClock from "effect/testing/TestClock";
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  ChatAttachmentId,
-  D4AgentSendInput,
-  RunId,
-  ThreadId,
-  ProjectId,
-} from "@d4research/contracts";
+import { ChatAttachmentId } from "@d4research/contracts/chatAttachment";
+import { D4AgentSendInput } from "@d4research/contracts/d4Agent";
+import { RunId, ThreadId, ProjectId } from "@d4research/contracts/baseSchemas";
 import * as Stream from "effect/Stream";
 import * as Queue from "effect/Queue";
 import * as Option from "effect/Option";

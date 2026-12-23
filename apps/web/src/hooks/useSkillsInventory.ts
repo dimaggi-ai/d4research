@@ -4,13 +4,12 @@ import type {
   SkillsInventoryEntry,
   SkillsInventoryRoot,
   SkillsInventoryScope,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import {
   fetchEnvironmentSkillsInventory,
   preparedEnvironmentFetchAuthorization,
 } from "@d4research/client-runtime/state/skills";
-
 import { runtime } from "../lib/runtime";
 
 export type {

@@ -1,13 +1,11 @@
 import * as NodeOS from "node:os";
-
-import { TRIAGE_PROMPT_FILE_NAME } from "@d4research/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@d4research/contracts/server";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-
 import * as BootService from "../cloud/bootService.ts";
 import type * as ServerConfig from "../config.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";

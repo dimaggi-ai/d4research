@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, UsageLimitHistoryInput } from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { UsageLimitHistoryInput } from "@d4research/contracts/usageLimitHistory";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import { useEffect, useMemo, useState } from "react";
 import { appAtomRegistry } from "../../rpc/atomRegistry";

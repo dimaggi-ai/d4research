@@ -1,10 +1,10 @@
 // Shared with the client settings form; keep schema code browser-safe.
+import { CustomModelSetting } from "@d4research/contracts/model";
 import {
-  CustomModelSetting,
-  MuseSettings as LegacyMuseSettings,
   makeBinaryPathSetting,
   makeProviderSettingsSchema,
-} from "@d4research/contracts";
+  MuseSettings as LegacyMuseSettings,
+} from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

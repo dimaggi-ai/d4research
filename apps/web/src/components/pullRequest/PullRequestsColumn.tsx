@@ -1,4 +1,7 @@
-import type { PullRequestInvolvement, PullRequestListState } from "@d4research/contracts";
+import type {
+  PullRequestInvolvement,
+  PullRequestListState,
+} from "@d4research/contracts/pullRequest";
 import { T, useGT, useMessages } from "gt-react";
 import { Plug2Icon, SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";

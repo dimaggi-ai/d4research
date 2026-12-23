@@ -9,16 +9,11 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
-
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
-
-import {
-  type DatabaseMigrationProgress,
-  type DesktopSnapShotEvent,
-  DEFAULT_CLIENT_SETTINGS,
-} from "@d4research/contracts";
-
+import type { DesktopSnapShotEvent } from "@d4research/contracts/ipc";
+import type { DatabaseMigrationProgress } from "@d4research/contracts/server";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopPrimaryPaste from "../app/DesktopPrimaryPaste.ts";

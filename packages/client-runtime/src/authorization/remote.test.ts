@@ -3,19 +3,18 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
-import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
-
-import { EnvironmentAuthInvalidError } from "@d4research/contracts";
+import { EnvironmentAuthInvalidError } from "@d4research/contracts/environmentHttp";
 import {
-  appendClientConnectionParams,
   bootstrapRemoteBearerSession,
-  fetchRemoteSessionState,
   issueRemoteWebSocketTicket,
   resolveRemoteWebSocketConnectionUrl,
+  appendClientConnectionParams,
+  fetchRemoteSessionState,
 } from "./remote.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import * as RpcHttp from "../rpc/http.ts";
+import * as Redacted from "effect/Redacted";
 import { RemoteEnvironmentAuthTimeoutError } from "../rpc/http.ts";
 
 const isEnvironmentAuthInvalidError = Schema.is(EnvironmentAuthInvalidError);

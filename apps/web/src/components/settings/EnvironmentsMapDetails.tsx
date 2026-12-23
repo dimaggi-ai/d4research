@@ -1,17 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionStatusTitle } from "@d4research/client-runtime/connection";
 import type { PeerLinkHealth } from "@d4research/client-runtime/state/peerLinks";
-import {
-  AuthMcpClientAccess,
-  type EnvironmentId,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
+import { AuthMcpClientAccess } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages, plural, part, n } from "gt-react";
 import { ArrowRightIcon, ClockAlertIcon, PlusIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { LegendList } from "@legendapp/list/react";
 import { type ReactNode, useRef, useState } from "react";
-
 import { environmentCatalog } from "~/connection/catalog";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { PullRequestDetail } from "@d4research/contracts";
+import type { PullRequestDetail } from "@d4research/contracts/pullRequest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { usePullRequestAgentActions } from "./usePullRequestAgentActions";

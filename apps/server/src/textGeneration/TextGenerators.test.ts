@@ -1,12 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import {
-  type ManagedPolicySummary,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  TextGeneratorConfig,
-} from "@d4research/contracts";
+import type { ManagedPolicySummary } from "@d4research/contracts/managedPolicy";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { TextGeneratorConfig } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

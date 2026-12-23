@@ -1,7 +1,7 @@
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   type AssistantCitation,
-} from "@d4research/contracts";
+} from "@d4research/contracts/assistantCitations";
 import {
   collectAssistantCitations,
   formatAssistantCitationHref,

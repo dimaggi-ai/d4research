@@ -33,10 +33,14 @@ import {
   type ChangeRequestTerminology,
 } from "@d4research/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-  GitCommandError,
+  type PullRequestContextMetadata,
+} from "@d4research/contracts/composerContext";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
+import { GitCommandError, type VcsRef } from "@d4research/contracts/git";
+import {
   PullRequestDetail,
   PullRequestOperationError,
   type PullRequestAction,
@@ -46,22 +50,21 @@ import {
   type PullRequestComment,
   type PullRequestActivity,
   type PullRequestCommit,
-  type PullRequestContextMetadata,
   type PullRequestDetailView,
   type PullRequestMergeability,
   type PullRequestReaction,
   type PullRequestMergeMethod,
   type PullRequestRef,
-  type RepositoryIdentity,
   type PullRequestConversationThread,
   type PullRequestReviewThread,
   type PullRequestState,
   type PullRequestUpdateMethod,
-  SourceControlProviderKind,
-  type ThreadLinkedPullRequest,
-  type ThreadPullRequestLink,
-  type VcsRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@d4research/contracts/threadPullRequest";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,

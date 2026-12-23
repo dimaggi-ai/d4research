@@ -1,8 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import { use, useContext, useRef, useSyncExternalStore } from "react";
-import type { Atom } from "effect/reactivity";
-
+import { useContext, useRef, useSyncExternalStore, use } from "react";
+import type * as Atom from "effect/reactivity/Atom";
 import {
   NativePrimaryColumnContext,
   NativeWorkspaceTabActivityContext,

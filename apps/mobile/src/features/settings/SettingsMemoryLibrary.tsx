@@ -11,7 +11,8 @@ import {
   type MemoryPlace,
   type PageMatch,
 } from "@d4research/client-runtime/state/almanac-text";
-import type { AlmanacMemory, EnvironmentId } from "@d4research/contracts";
+import type { AlmanacMemory } from "@d4research/contracts/almanac";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useState } from "react";
 import { View } from "react-native";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";

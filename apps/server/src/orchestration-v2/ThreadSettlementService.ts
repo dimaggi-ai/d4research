@@ -1,4 +1,3 @@
-import type { SidebarAutoSettleMode } from "@d4research/contracts";
 import {
   backgroundWorkHoldsCompletion,
   isPullRequestWatchTask,
@@ -7,16 +6,14 @@ import {
 import { resolveProjectScripts, settleProjectScript } from "@d4research/shared/projectScripts";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { visibleThreadPullRequests } from "@d4research/shared/threadPullRequests";
+import { CommandId, type RunId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
-  type RunId,
-  type ThreadId,
-  type ThreadPullRequestSnapshot,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import type { ThreadPullRequestSnapshot } from "@d4research/contracts/threadPullRequest";
 import { makeDrainableWorker } from "@d4research/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -32,8 +29,6 @@ import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-
-import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
@@ -57,6 +52,8 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
+import type { SidebarAutoSettleMode } from "@d4research/contracts/settings";
+import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
 type SettlementPullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt">;
@@ -339,7 +336,7 @@ class ThreadSettlementServiceV2 extends Context.Service<
 >()("d4research/orchestration-v2/ThreadSettlementService/ThreadSettlementServiceV2") {}
 
 function autoSettlementConfigured(
-  settings: import("@d4research/contracts").ServerSettings,
+  settings: import("@d4research/contracts/settings").ServerSettings,
 ): boolean {
   if (settings.sidebarAutoSettleOnMerge || settings.sidebarAutoSettleAfterDays !== null) {
     return true;
@@ -352,7 +349,7 @@ function autoSettlementConfigured(
 }
 
 function autoSettlementSettingsKey(
-  settings: import("@d4research/contracts").ServerSettings,
+  settings: import("@d4research/contracts/settings").ServerSettings,
 ): string {
   return JSON.stringify([
     settings.sidebarAutoSettleMode,

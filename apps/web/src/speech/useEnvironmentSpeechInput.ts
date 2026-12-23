@@ -15,26 +15,23 @@ import type {
   EnvironmentPresentation as BaseEnvironmentPresentation,
   PreparedConnection,
 } from "@d4research/client-runtime/connection";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   EnvironmentSpeechModel,
   EnvironmentSpeechStatus,
-  ProjectId,
   SpeechBenchmarkTier,
-} from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { chooseSetupSpeechModel, encodeSpeechWav } from "@d4research/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { translatableMessage } from "@d4research/client-runtime/errors";
 import { useMessages, msg } from "gt-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { toastManager } from "../components/ui/toast";
-
 import {
   getClientSettings,
   readEnvironmentSettings,

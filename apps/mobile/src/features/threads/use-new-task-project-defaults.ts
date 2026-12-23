@@ -1,8 +1,9 @@
 import { resolveFilesystemReadAccess } from "@d4research/client-runtime/state/filesystem";
 import { isScratchProject } from "@d4research/client-runtime/state/projects";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import type { ProjectReadFileResult } from "@d4research/contracts";
-import { DEFAULT_SERVER_SETTINGS, T3_PROJECT_FILE_NAME } from "@d4research/contracts";
+import type { ProjectReadFileResult } from "@d4research/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import { T3_PROJECT_FILE_NAME } from "@d4research/contracts/t3ProjectFile";
 import {
   resolveNewThreadEnvMode,
   resolveProjectSettings,

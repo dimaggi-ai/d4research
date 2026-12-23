@@ -1,4 +1,4 @@
-import type { AuthClientPresentationMetadata } from "@d4research/contracts";
+import type { AuthClientPresentationMetadata } from "@d4research/contracts/auth";
 import { Platform } from "react-native";
 
 export function authClientMetadata(): AuthClientPresentationMetadata {

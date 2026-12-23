@@ -1,4 +1,5 @@
-import type { AssetResource, EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,7 +11,6 @@ import {
   X,
 } from "lucide-react";
 import { useRef, useState } from "react";
-
 import { useAssetUrls } from "../../assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";

@@ -12,16 +12,16 @@ import {
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
 } from "@d4research/shared/assistantCitations";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts/chatAttachment";
 import {
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   COMPOSER_CONTEXT_MAX_RECORDS,
   ComposerContextId,
-  type ComposerContextRecord,
   OrchestrationMessageContext,
-  type ServerProviderSkill,
+  type ComposerContextRecord,
   type EnvironmentContextRecord,
-  type EnvironmentId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import * as Schema from "effect/Schema";
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,

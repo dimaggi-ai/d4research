@@ -3,32 +3,30 @@ import {
   ProviderItemId,
   ApprovalRequestId,
   EventId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RuntimeItemId,
   RuntimeRequestId,
   TurnId,
-  MUSE_REASONING_EFFORTS,
-  type MuseSettings,
-  type ProviderApprovalDecision,
-  type ProviderInteractionMode,
-  type ProviderRuntimeEvent,
-  type ProviderSession,
   type ThreadId,
-} from "@d4research/contracts";
-import {
-  Cause,
-  DateTime,
-  Effect,
-  Exit,
-  FileSystem,
-  PubSub,
-  Queue,
-  Schema,
-  Scope,
-  Stream,
-} from "effect";
-import { ChildProcessSpawner } from "effect/process";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { MUSE_REASONING_EFFORTS, type MuseSettings } from "@d4research/contracts/settings";
+import type {
+  ProviderApprovalDecision,
+  ProviderInteractionMode,
+} from "@d4research/contracts/providerPolicy";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import type { ProviderSession } from "@d4research/contracts/provider";
+import * as Cause from "effect/Cause";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
+import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import { ServerConfig } from "../../config.ts";
@@ -215,14 +213,15 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
           : {}),
       })
       .pipe(
-        Effect.catchTag("MspRpcError", (error) =>
-          error.data?.kind === "approvalRequirementStale"
-            ? warning(
-                ctx.session.threadId,
-                "Muse approval requirements changed; the previous request is no longer valid.",
-              ).pipe(Effect.andThen(resolveApproval(ctx, id, "cancel")))
-            : Effect.fail(error),
-        ),
+        Effect.catchTags({
+          MspRpcError: (error) =>
+            error.data?.kind === "approvalRequirementStale"
+              ? warning(
+                  ctx.session.threadId,
+                  "Muse approval requirements changed; the previous request is no longer valid.",
+                ).pipe(Effect.andThen(resolveApproval(ctx, id, "cancel")))
+              : Effect.fail(error),
+        }),
         Effect.mapError(mapError("approval/decide")),
       );
     const ack = yield* decodeDecisionAck(result ?? {}).pipe(

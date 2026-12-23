@@ -1,6 +1,3 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
-import type { MenuAction } from "@react-native-menu/menu";
-import { canStartProviderTurn } from "@d4research/contracts";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
@@ -8,23 +5,26 @@ import {
   shouldShowInstanceBadge,
 } from "@d4research/client-runtime/state/provider-instance-display";
 import { msg, type M, mSource } from "gt-react-native";
-
-import type {
-  ModelCapabilities,
-  ModelSelection,
-  ProjectId,
-  RuntimeMode,
-  ServerConfig as T3ServerConfig,
-} from "@d4research/contracts";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import { isManagedDriverAllowed } from "@d4research/contracts/managedPolicy";
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
-  isManagedDriverAllowed,
   isProviderDriverKind,
-  resolveReportedProviderEnabled,
-} from "@d4research/contracts";
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import {
+  type ServerConfig as T3ServerConfig,
+  canStartProviderTurn,
+} from "@d4research/contracts/server";
+import { resolveReportedProviderEnabled } from "@d4research/contracts/settings";
 import { normalizeSelectionOptions } from "@d4research/shared/model";
 import { resolveModelShortName } from "@d4research/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@d4research/client-runtime/providerSkills";
 import { resolveUnstartedThreadModelSelection } from "@d4research/client-runtime/state/unstarted-thread-model";
+import type { MenuAction } from "@react-native-menu/menu";
 
 /** The contracts `disallowedProviderMessage` English, as translatable sentences. */
 function disallowedProviderText(m: M, organization: string | undefined, label: string): string {

@@ -1,5 +1,5 @@
 import { useBroadcastMode } from "~/hooks/useBroadcastMode";
-import { type ServerLifecycleWelcomePayload } from "@d4research/contracts";
+import type { ServerLifecycleWelcomePayload } from "@d4research/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@d4research/client-runtime/environment";
 import {
   Outlet,
@@ -15,7 +15,6 @@ import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
@@ -35,8 +34,6 @@ import { SnapShotCoordinator } from "../components/desktop/SnapShotCoordinator";
 import { DesktopAppActivationCoordinator } from "../components/desktop/DesktopAppActivationCoordinator";
 import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkCoordinator";
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
-import { SystemMonitorNotifications } from "../components/agent/SystemMonitorNotifications";
-import { NiaGuardNotifications } from "../components/agent/NiaGuardNotifications";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { isShellLessPage } from "../components/sidebar/mainAppLocation";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
@@ -55,8 +52,6 @@ import {
   selectProjectGroupingSettings,
 } from "@d4research/client-runtime/state/project-grouping";
 import { useUiStateStore } from "../uiStateStore";
-
-import { RightPanelShortcuts } from "../components/RightPanelShortcuts";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
 import { GUEST_PAGE_PATH } from "../guestPage";
 import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
@@ -66,10 +61,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../state/server";
 import { readProject } from "../state/entities";
-
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
+import { SystemMonitorNotifications } from "../components/agent/SystemMonitorNotifications";
+import { NiaGuardNotifications } from "../components/agent/NiaGuardNotifications";
+import { RightPanelShortcuts } from "../components/RightPanelShortcuts";
 
 // Confirming a hosted pairing link strips its token from the URL, which reloads the routes; the
 // page must stay on its result instead of falling through to the hosted app.

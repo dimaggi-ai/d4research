@@ -18,7 +18,10 @@ import {
   composerSubmissionIntentForKey,
 } from "../../composer-logic";
 import { promptSuggestionToAccept } from "./usePromptSuggestion";
-import { type EnvironmentContextRecord, type ThreadContextRecord } from "@d4research/contracts";
+import type {
+  EnvironmentContextRecord,
+  ThreadContextRecord,
+} from "@d4research/contracts/composerContext";
 import { composerTargetKey } from "../../composerDraftStore";
 import {
   type ComposerListEdit,

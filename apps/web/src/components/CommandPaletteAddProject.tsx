@@ -3,7 +3,7 @@ import {
   type NewProjectPublishTarget,
 } from "@d4research/client-runtime/operations/projects";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import type { SourceControlProviderKind } from "@d4research/contracts";
+import type { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { FolderGit2Icon, LinkIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { T, useGT } from "gt-react";

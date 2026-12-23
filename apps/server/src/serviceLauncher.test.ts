@@ -3,16 +3,14 @@ import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- models the service manager reading disk through the launcher's Promise callback.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeSqlite from "node:sqlite";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
-import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@d4research/contracts";
+import { SERVER_EXIT_CODE_STATE_DIR_OWNED } from "@d4research/contracts/desktopBootstrap";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { vi } from "vite-plus/test";
-
 import {
   renderBootServicePlist,
   renderBootServiceTask,
@@ -37,8 +35,8 @@ import {
   disabledServiceTask,
   SERVICE_ENV_FILE,
   SERVICE_LAUNCHER_PROTOCOL,
-  SERVICE_RESTART_PENDING_FILE,
   SERVICE_STOP_MARKER_FILE,
+  SERVICE_RESTART_PENDING_FILE,
 } from "./cloud/serviceProtocol.ts";
 
 const writeSparseFile = (filePath: string, size: number) =>

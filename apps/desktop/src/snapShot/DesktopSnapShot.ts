@@ -1,26 +1,28 @@
 // oxlint-disable effecttsgo/global-timers -- Capture timeouts and Electron overlay animation timers run at native callback boundaries outside Effect fibers.
 
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
-  DEFAULT_CLIENT_SETTINGS,
   DesktopPendingSnapShot,
-  isModifierPairShortcut,
-  snapShotModifierPairLabel,
-  snapShotShortcutModifierPair,
+  DesktopSnapShotSetupAction,
   type DesktopSnapShot as DesktopSnapShotValue,
   type DesktopSnapShotShortcutAvailability,
   type DesktopSnapShotState,
-  DesktopSnapShotSetupAction,
   type DesktopCaptureConfigRequest,
   type DesktopCaptureConfigPreview,
   type DesktopCaptureConfigApplied,
+  type DesktopSnapShotEvent,
+  type DesktopSnapShotId,
+} from "@d4research/contracts/ipc";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  isModifierPairShortcut,
+  snapShotModifierPairLabel,
+  snapShotShortcutModifierPair,
   type ClientSettings,
   type SnapShotModifier,
   type SnapShotModifierPairShortcut,
   type SnapShotShortcut,
-  type DesktopSnapShotEvent,
-  type DesktopSnapShotId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -1330,7 +1332,7 @@ export const make = Effect.gen(function* () {
             snapShotShortcutModifierPair(shortcut),
             onCurrentShortcut,
             () => {
-              void pipe(
+              void Function.pipe(
                 snapShotShortcutRegistrationFailureMessage(shortcut, environment.platform),
                 setShortcutFailure,
                 runPromise,

@@ -1,15 +1,15 @@
 import {
   AuthFilesystemReadScope,
-  type FilesystemBrowseEntry,
-  WS_METHODS,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { FilesystemBrowseEntry } from "@d4research/contracts/filesystem";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import { request } from "../rpc/client.ts";
 import { foldSearchText } from "@d4research/shared/path";
 import { scoreQueryMatch } from "@d4research/shared/searchRanking";
 import { graphemeCutIndex } from "@d4research/shared/String";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

@@ -1,16 +1,9 @@
-import {
-  ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  type EnvironmentId,
-  ThreadId,
-} from "@d4research/contracts";
+import { ENABLED_BY_DEFAULT_SKILL_MAX_COUNT } from "@d4research/contracts/settings";
+import { type EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { mergeEnabledSkillNames } from "@d4research/shared/enabledSkillsContext";
 import { BookOpenIcon, CheckIcon, SearchIcon } from "lucide-react";
 import { memo, type ComponentProps, useEffect, useState } from "react";
-
-import {
-  type SkillsInventoryEntry,
-  type SkillsInventoryRoot,
-} from "../../hooks/useSkillsInventory";
+import type { SkillsInventoryEntry, SkillsInventoryRoot } from "../../hooks/useSkillsInventory";
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";

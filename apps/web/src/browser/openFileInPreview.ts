@@ -1,11 +1,7 @@
-import type {
-  AssetCreateUrlResult,
-  AssetResource,
-  EnvironmentId,
-  PreviewOpenInput,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+import type { AssetCreateUrlResult, AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PreviewOpenInput, PreviewSessionSnapshot } from "@d4research/contracts/preview";
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
 import {
   type AtomCommandResult,
@@ -13,7 +9,7 @@ import {
 } from "@d4research/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { resolveAssetUrl } from "~/assets/assetUrls";
 import { isPreviewAvailableFor, previewRuntimeFor } from "~/browser/previewRuntime";

@@ -1,14 +1,12 @@
 import * as DateTime from "effect/DateTime";
+import type { EnvironmentId, NodeId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   isOrchestrationV2WorkActive,
-  type EnvironmentId,
-  type NodeId,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { copySorted } from "@d4research/shared/Array";
 
 import { resolveLinkedThreadOpen } from "../linkedThread.ts";

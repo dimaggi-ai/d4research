@@ -2,7 +2,7 @@
 import type {
   GitPreparePullRequestThreadResult,
   GitResolvePullRequestResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/git";
 import { expect } from "e2e";
 
 import { run } from "./shell.ts";

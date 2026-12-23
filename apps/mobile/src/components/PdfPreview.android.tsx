@@ -3,17 +3,17 @@ import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Atom, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import Pdf from "react-native-pdf-jsi";
-
-import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 import { pdfInitialPage, pdfLinkUrl, preparePdfPreview } from "../lib/pdfPreview";
 import { tryOpenExternalUrl } from "../lib/openExternalUrl";
 import { ControlPill } from "./ui/ControlPill";
 import type { PdfPreviewProps } from "./PdfPreview";
+import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 
 const preparedPdfAtom = Atom.family((uri: string) =>
   Atom.make(

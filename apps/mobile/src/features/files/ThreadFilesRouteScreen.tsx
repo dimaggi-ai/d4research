@@ -12,18 +12,15 @@ import {
 } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { Platform, View, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import Svg from "react-native-svg";
+import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  type AssetResource,
-  EnvironmentId,
-  ProjectReadFileError,
-  type ProjectReadFileResult,
-  ThreadId,
-} from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { AssetResource } from "@d4research/contracts/assets";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProjectReadFileError, type ProjectReadFileResult } from "@d4research/contracts/project";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { FILE_COMMENT_SECTION_TITLE } from "@d4research/shared/reviewCommentFormat";
 import { videoMimeType } from "@d4research/shared/video";
@@ -34,10 +31,8 @@ import {
   mediaMimeTypeFromExtension,
 } from "@d4research/shared/filePreview";
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
-
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { filePreviewDelimiter, parseDelimitedPreview } from "@d4research/shared/delimitedPreview";
-import { AppText as Text } from "../../components/ui/AppText";
 import { AudioFilePreview } from "./AudioFilePreview";
 import { EpubFilePreview } from "./EpubFilePreview";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -50,7 +45,7 @@ import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import type { MediaVideoPreviewSource } from "../../lib/videoPreviewSource";
 import { useMediaActions } from "../../state/mediaActions";
-import { type MediaActionsSource } from "../../lib/mediaActionsSource";
+import type { MediaActionsSource } from "../../lib/mediaActionsSource";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useFreshAssetUrl, useUnloadedAssetUrl } from "../../state/assets";
@@ -98,6 +93,7 @@ import {
 } from "./filePath";
 import { useWorkspaceFileAssetUrlState } from "./workspaceFileAssetUrl";
 import { MOBILE_FULL_FILE_MAX_BYTES, useFullFileText } from "./useFullFileText";
+import { AppText as Text } from "../../components/ui/AppText";
 
 function FilesBrowserHeader(props: {
   readonly projectName: string;

@@ -1,9 +1,11 @@
-import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@d4research/contracts";
+import { MessageId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
 import { stableStringify } from "@d4research/shared/relaySigning";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
 import * as PendingUploadOwners from "../../../assets/PendingUploadOwners.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";

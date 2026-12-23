@@ -2,9 +2,8 @@ import {
   nextThreadAnnouncement,
   type ThreadAnnouncementMemory,
 } from "@d4research/client-runtime/state/thread-activity-announcement";
-import { RunId } from "@d4research/contracts";
+import { RunId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   nextThreadActivitySnapshot,
   type ThreadActivityInput,

@@ -1,8 +1,8 @@
 import * as Schema from "effect/Schema";
 import * as DateTime from "effect/DateTime";
-import { RunId, ThreadId } from "@d4research/contracts";
+import { RunId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { assessTask, commandKey } from "./taskLaunch.ts";
-import type { OrchestrationV2TurnItem } from "@d4research/contracts";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Decision from "../decision/DecisionService.ts";
 export const nanoPipeline = "dev:nano-watch";

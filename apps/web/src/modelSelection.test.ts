@@ -1,16 +1,11 @@
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  DEFAULT_TEXT_GENERATION_MODEL,
-  DEFAULT_SERVER_SETTINGS,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@d4research/contracts";
-import {
-  DEFAULT_CLIENT_SETTINGS,
   DEFAULT_UNIFIED_SETTINGS,
   type UnifiedSettings,
+  DEFAULT_SERVER_SETTINGS,
+  DEFAULT_CLIENT_SETTINGS,
 } from "@d4research/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 import { createModelSelection } from "@d4research/shared/model";
@@ -18,21 +13,25 @@ import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
-import { resolveModelPickerSelectedModel } from "./components/chat/ModelPickerContent";
 import {
-  deriveProviderInstanceEntries,
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,
+  deriveProviderInstanceEntries,
 } from "./providerInstances";
+import { resolveModelPickerSelectedModel } from "./components/chat/ModelPickerContent";
 import {
-  defaultModelSelectionsAreMixed,
   getAppModelOptionsForInstance,
-  getCustomModelOptionsByInstance,
-  getTextGenerationModelOptionsByInstance,
   resolveAppModelSelectionForInstance,
   resolveAppModelSelectionState,
   resolveEffectiveDefaultModelSelection,
+  defaultModelSelectionsAreMixed,
+  getCustomModelOptionsByInstance,
+  getTextGenerationModelOptionsByInstance,
 } from "./modelSelection";
+import {
+  ANTIGRAVITY_DEFAULT_MODEL,
+  DEFAULT_TEXT_GENERATION_MODEL,
+} from "@d4research/contracts/model";
 
 function provider(input: {
   provider?: ProviderDriverKind;

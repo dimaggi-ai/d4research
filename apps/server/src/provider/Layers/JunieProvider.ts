@@ -1,8 +1,6 @@
-import {
-  type JunieSettings,
-  type ModelCapabilities,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import type { JunieSettings } from "@d4research/contracts/settings";
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import { createModelCapabilities } from "@d4research/shared/model";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -11,9 +9,9 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as EffectAcpSchema from "effect-acp/compat";
-
 import { findSessionConfigOption } from "@d4research/provider-acp/server/runtimeModel";
 import { makeJunieAcpRuntime } from "../acp/JunieAcpSupport.ts";
 import {

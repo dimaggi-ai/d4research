@@ -1,9 +1,9 @@
 import {
   linkOriginIsFenced,
-  OrchestratorMcpFailure,
   type OrchestrationV2LinkOrigin,
   type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 
 import { assertFullAccess, type Caller } from "./threadAccess.ts";

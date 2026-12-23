@@ -1,8 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
-import { Atom, AtomRegistry } from "effect/reactivity";
-import { act, useEffect, useLayoutEffect } from "react";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { act, useLayoutEffect, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi, afterEach, beforeEach, describe } from "vite-plus/test";
 
 type Listener = (event: { readonly data?: { readonly closing: boolean } }) => void;
 

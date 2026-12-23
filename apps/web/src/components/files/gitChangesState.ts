@@ -4,17 +4,16 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   GitCommitStagedResult,
   GitDetailedStatusResult,
   GitFileDiffResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/git";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useCallback } from "react";
-
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { gitEnvironment } from "~/state/git";
 

@@ -9,7 +9,6 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
 import {
   agyPluginInstallDecision,
   ensureAgySkillsRegistration,
@@ -27,7 +26,7 @@ import {
   shareSkillAndRefreshInventory,
   skillNameFromRepoUrl,
 } from "./skillsInventory.ts";
-import type { ServerProvider } from "@d4research/contracts";
+import type { ServerProvider } from "@d4research/contracts/server";
 
 it("never installs a whole Agy plugin without explicit opt-in", () => {
   // A manifest alone is not consent: this is the regression boundary for

@@ -1,9 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import * as Dialog from "../../components/ui/Dialog";
-
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { respondWithOnDeviceModel, usePromptTidyAvailability } from "./nativePromptTidy";

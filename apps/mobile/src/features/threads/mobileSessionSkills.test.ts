@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import { ThreadId, type ServerProvider } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   listMobileSessionSkillNames,
   mobileProviderSupportsDelegationPipelines,

@@ -11,12 +11,9 @@ import {
   yieldToHostTimer,
 } from "@d4research/client-runtime/platform";
 import { decodeStoredShellSnapshot } from "@d4research/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  ServerConfig,
-  ServerProviders,
-  VcsListRefsResult,
-} from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { VcsListRefsResult } from "@d4research/contracts/git";
+import { ServerConfig, ServerProviders } from "@d4research/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

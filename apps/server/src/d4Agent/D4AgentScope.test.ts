@@ -2,17 +2,11 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
-import {
-  DEFAULT_D4_AGENT_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type AgentMonitorUpdate,
-  type D4BrainContext,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { DEFAULT_D4_AGENT_SETTINGS, type D4BrainContext } from "@d4research/contracts/d4Agent";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { AgentMonitorUpdate } from "@d4research/contracts/agentMonitor";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -22,7 +16,7 @@ import * as McpProviderSessions from "@d4research/provider-core/server/McpProvid
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as D4Handlers from "../mcp/toolkits/d4Agent/handlers.ts";

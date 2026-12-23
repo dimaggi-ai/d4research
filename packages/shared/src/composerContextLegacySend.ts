@@ -1,5 +1,7 @@
-import type { ComposerContextRecord, ElementContextDetails } from "@d4research/contracts";
-
+import type {
+  ComposerContextRecord,
+  ElementContextDetails,
+} from "@d4research/contracts/composerContext";
 import { collectComposerContextReferences } from "./composerContextReferences.ts";
 
 /**

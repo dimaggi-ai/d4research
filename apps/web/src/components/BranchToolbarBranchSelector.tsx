@@ -11,27 +11,28 @@ import {
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
+} from "@d4research/contracts/auth";
+import {
   trimAsciiWhitespace,
-  type ContextMenuItem,
   type EnvironmentId,
-  type VcsRef,
   type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { VcsRef } from "@d4research/contracts/git";
+import type { ContextMenuItem } from "@d4research/contracts/ipc";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 import { GitBranchIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
   useImperativeHandle,
-  useMemo,
   useOptimistic,
   useRef,
   useState,
   useTransition,
   type MouseEvent as ReactMouseEvent,
   type Ref,
+  useMemo,
 } from "react";
-
 import {
   useComposerDraftStore,
   type ComposerThreadTarget,
@@ -46,7 +47,6 @@ import { readThreadShell, useProject, useQuietThreadShell } from "../state/entit
 import { useEnvironmentQuery } from "../state/query";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { threadEnvironment, useBranchPullRequestLinkedElsewhere } from "../state/threads";
-import { threadHasWorkspaceBoundWork } from "@d4research/shared/threadWorkspaces";
 import { useAtomCommand } from "../state/use-atom-command";
 import { vcsEnvironment } from "../state/vcs";
 import { cn } from "../lib/utils";
@@ -81,7 +81,6 @@ import {
   resolveDisplayedThreadPr,
   useThreadDisplayedPullRequest,
 } from "./ThreadStatusIndicators";
-
 import { ComboboxItem, ComboboxTrigger } from "./ui/combobox";
 import { ComposerControl } from "./chat/ComposerControl";
 import { MiddleTruncate } from "./ui/middle-truncate";
@@ -89,6 +88,7 @@ import { closeOpenPopups } from "./ui/open-popups";
 import { PickerRowContent } from "./ui/picker-row-content";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
+import { threadHasWorkspaceBoundWork } from "@d4research/shared/threadWorkspaces";
 
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;

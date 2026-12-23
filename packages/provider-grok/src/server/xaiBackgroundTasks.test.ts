@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { TurnId } from "@d4research/contracts";
-
+import { TurnId } from "@d4research/contracts/baseSchemas";
 import {
   buildGrokBackgroundTaskEvents,
   type GrokBackgroundTaskRecord,

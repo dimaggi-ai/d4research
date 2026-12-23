@@ -1,4 +1,4 @@
-import type { EnvironmentId, RunId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { msg } from "gt-react-native";
 import { assistantCitationsToPlainText } from "@d4research/shared/assistantCitations";
 import {

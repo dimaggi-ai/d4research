@@ -1,28 +1,24 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ModelCapabilities,
-} from "@d4research/contracts";
-
+import type { ModelCapabilities } from "@d4research/contracts/model";
+import { ProviderInstanceId, ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import {
   applyClaudePromptEffortPrefix,
   buildExplicitProviderOptionSelectionsFromDescriptors,
-  buildProviderOptionSelectionsFromDescriptors,
   createModelCapabilities,
   createModelSelection,
+  getProviderOptionDescriptors,
+  readCustomModelEntries,
+  modelSelectionsEqual,
+  pickModelSelection,
+  withImplicitFastModeDefault,
+  buildProviderOptionSelectionsFromDescriptors,
   DEFAULT_VARIANT_CHOICE_ID,
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
-  getProviderOptionDescriptors,
-  modelSelectionsEqual,
   normalizeCustomModelSlug,
   normalizeModelSlug,
-  readCustomModelEntries,
   resolveSelectableModel,
-  pickModelSelection,
   pickedTurnModelSelection,
-  withImplicitFastModeDefault,
 } from "./model.ts";
 
 describe("pickedTurnModelSelection", () => {

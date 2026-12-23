@@ -1,18 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  supportsD4AgentDriver,
-  type ModelSelection,
-  type ServerConfig,
-  type ServerProvider,
-  type ServerSettings,
-} from "@d4research/contracts";
-
+import { ProjectId, EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@d4research/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@d4research/contracts/settings";
 import {
   buildModelOptions,
   describeUnavailableModelSelection,
@@ -23,6 +14,7 @@ import {
   resolveSelectableModelSelection,
   type ModelOption,
 } from "./modelOptions";
+import { supportsD4AgentDriver } from "@d4research/contracts/d4Agent";
 
 describe("mobile model options", () => {
   it("keeps both Pi local models in ordinary and Nia picker catalogs", () => {

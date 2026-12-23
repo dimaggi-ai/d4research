@@ -1,7 +1,6 @@
 import type { ResearchActivity } from "./researchTimeline";
-import type { ModelSelection } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import { stripUserMessageTransport } from "@d4research/shared/userMessageTransport";
-
 import type { ChatMessage } from "./types";
 
 export interface ResearchMarkdownExportInput {

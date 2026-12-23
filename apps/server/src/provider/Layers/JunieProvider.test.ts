@@ -6,13 +6,11 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { JunieSettings } from "@d4research/contracts";
+import { JunieSettings } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-
 import { checkJunieProviderStatus, junieModelsFromSessionSetup } from "./JunieProvider.ts";
 
 const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));

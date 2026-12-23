@@ -1,15 +1,17 @@
 import { resolveQueuedEditExit } from "@d4research/client-runtime/queued-run-edit";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
+} from "@d4research/contracts/chatAttachment";
+import type {
   ComposerContextId,
   ComposerContextRecord,
-  EnvironmentId,
-  ModelSelection,
   OrchestrationMessageContext,
   ResponseContextRecord,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import {
   composerDraftHasUserContent,

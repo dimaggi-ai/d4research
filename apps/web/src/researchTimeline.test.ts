@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import { researchActivitiesFromTurnItems } from "./researchTimeline";
 import { makeStreamingTimelineFixture } from "./test-fixtures";
 import { deriveResearchDelegations } from "./components/chat/ResearchProgressBanner";

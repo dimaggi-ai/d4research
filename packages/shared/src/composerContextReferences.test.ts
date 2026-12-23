@@ -1,10 +1,8 @@
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   ComposerContextId,
   type ComposerContextRecord,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";

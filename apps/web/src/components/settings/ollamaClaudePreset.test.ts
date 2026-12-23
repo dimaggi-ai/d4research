@@ -1,6 +1,8 @@
-import { ProviderDriverKind, type ProviderInstanceConfig } from "@d4research/contracts";
+import {
+  ProviderDriverKind,
+  type ProviderInstanceConfig,
+} from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   applyOllamaClaudePreset,
   discoverOllamaModels,

@@ -1,23 +1,22 @@
+import { isProviderDriverKind, ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import {
-  AgySettings,
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
+  AgySettings,
   JunieSettings,
-  isProviderDriverKind,
-  ProviderDriverKind,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { acpRegistryClient } from "@d4research/provider-acp-registry/client";
 import { makeProviderClientRegistry, type ProviderIcon } from "@d4research/provider-core/client";
 import { modelShortName } from "@d4research/provider-core/modelShortName";
-import { deepSeekClient } from "@d4research/provider-deepseek/client";
 import { cursorClient } from "@d4research/provider-cursor/client";
 import { fxClient } from "@d4research/provider-fx/client";
-import { grokClient } from "@d4research/provider-grok/client";
 import { kiroClient } from "@d4research/provider-kiro/client";
 import { museClient } from "@d4research/provider-muse/client";
 import { openCodeClient } from "@d4research/provider-opencode/client";
 import { piClient } from "@d4research/provider-pi/client";
+import { deepSeekClient } from "@d4research/provider-deepseek/client";
+import { grokClient } from "@d4research/provider-grok/client";
 
 // xAI's mark, shown for Grok.
 export const xaiIcon: ProviderIcon = {

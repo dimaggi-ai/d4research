@@ -1,11 +1,11 @@
 import { PrimaryConnectionTarget } from "@d4research/client-runtime/connection";
-import { EnvironmentId, ProjectId, ServerConfig } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { ServerConfig } from "@d4research/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import { render } from "../../../test/render";
 import { ensureClientSettingsHydrated, persistClientSettingsPatch } from "../../hooks/useSettings";
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";

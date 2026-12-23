@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { appSignInTargetForRemote } from "@d4research/client-runtime/source-control-clients";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
 import { getMessages, msg } from "gt-react";

@@ -1,8 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { Profiler } from "react";
 import { expect, it, vi } from "vite-plus/test";
 

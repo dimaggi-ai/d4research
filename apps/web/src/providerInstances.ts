@@ -1,23 +1,22 @@
-import { pipe } from "effect/Function";
-import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
-import * as Equal from "effect/Equal";
-/**
- * Key entries by instance ID: grouping by driver silently drops custom
- * instances when multiple configurations use the same driver.
- */
+import * as Function from "effect/Function";
+import type { ProjectId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_MODEL_BY_PROVIDER } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import {
-  DEFAULT_MODEL_BY_PROVIDER,
   defaultInstanceIdForDriver,
-  resolveReportedProviderEnabled,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderDriverKind,
   ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
+  type ProviderDriverKind,
+} from "@d4research/contracts/providerInstance";
+import type {
+  ServerProvider,
+  ServerProviderModel,
+  ServerProviderState,
+} from "@d4research/contracts/server";
+import {
+  resolveReportedProviderEnabled,
   type ServerSettings,
-  type ServerProviderState,
-} from "@d4research/contracts";
+  DEFAULT_SERVER_SETTINGS,
+} from "@d4research/contracts/settings";
 import {
   isProviderSnapshotHealthy,
   isProviderSnapshotPickerReady,
@@ -26,6 +25,7 @@ import {
   resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
 } from "@d4research/client-runtime/state/provider-instance-display";
+import * as Equal from "effect/Equal";
 
 export { normalizeProviderAccentColor, resolveProviderInstanceInitials, shouldShowInstanceBadge };
 
@@ -188,7 +188,7 @@ export function providerInstanceEntriesFor(
   settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
   projectId: ProjectId | null,
 ): ReadonlyArray<ProviderInstanceEntry> {
-  return pipe(
+  return Function.pipe(
     deriveProviderInstanceEntries(providers),
     (entries) => applyProviderInstanceSettings(entries, settings, projectId),
     sortProviderInstanceEntries,

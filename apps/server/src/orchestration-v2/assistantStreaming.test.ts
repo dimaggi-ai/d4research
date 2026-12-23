@@ -1,4 +1,5 @@
-import { MessageId, ProviderDriverKind, ThreadId, TurnItemId } from "@d4research/contracts";
+import { MessageId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import { assert, it } from "vite-plus/test";

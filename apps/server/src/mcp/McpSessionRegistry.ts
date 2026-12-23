@@ -1,5 +1,5 @@
-import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
-import { ProviderInstanceId, ThreadId, type TurnId } from "@d4research/contracts";
+import { ThreadId, type TurnId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -7,13 +7,13 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SynchronizedRef from "effect/SynchronizedRef";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
-
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpProviderSession from "@d4research/provider-core/server/mcpSession";
 import { routineSpan } from "@d4research/shared/observability";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 
 export interface McpCredentialRequest {
   readonly threadId: ThreadId;

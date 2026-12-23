@@ -1,15 +1,14 @@
 import { EnvironmentRegistry } from "@d4research/client-runtime/connection";
 import { request, subscribe } from "@d4research/client-runtime/rpc";
 import { readPeerUsageLimits } from "./peerUsageLimits";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   PeerFilesError,
-  OrchestratorMcpFailure,
   type PeerRelayOperation,
   type PeerRelayReply,
-  type ProjectId,
-  WS_METHODS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/peers";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";

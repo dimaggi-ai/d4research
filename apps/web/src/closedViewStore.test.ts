@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import {
-  type EnvironmentId,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  type PreviewSessionSnapshot,
-  ThreadId,
-} from "@d4research/contracts";
+import { type EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { INCOGNITO_BROWSER_PROFILE_ID } from "@d4research/contracts/browserProfile";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";

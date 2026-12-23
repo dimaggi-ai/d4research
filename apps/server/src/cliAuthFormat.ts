@@ -1,6 +1,9 @@
-import type { AuthClientMetadata, AuthClientSession, AuthPairingLink } from "@d4research/contracts";
+import type {
+  AuthClientMetadata,
+  AuthClientSession,
+  AuthPairingLink,
+} from "@d4research/contracts/auth";
 import * as DateTime from "effect/DateTime";
-
 import type { IssuedBearerSession, IssuedPairingLink } from "./auth/EnvironmentAuth.ts";
 
 const newline = "\n";

@@ -5,11 +5,9 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as EffectAcpErrors from "effect-acp/errors";
-
-import { TextGenerationError } from "@d4research/contracts";
+import { TextGenerationError } from "@d4research/contracts/git";
 import type { GrokSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";
-
 import * as TextGenerationOperations from "@d4research/provider-core/server/textGenerationOperations";
 import {
   applyGrokAcpModelSelection,

@@ -1,19 +1,23 @@
 import {
   CommandId,
-  type GitCommandError,
-  type TaskFolderError,
   MessageId,
   type ProjectId,
   type RunId,
+} from "@d4research/contracts/baseSchemas";
+import type {
+  GitCommandError,
+  VcsListRefsInput,
+  VcsListRefsResult,
+} from "@d4research/contracts/git";
+import type { TaskFolderError } from "@d4research/contracts/workspaceFolders";
+import {
   WorktreeMcpFailure,
   type WorktreeMcpContinuationStatus,
   type WorktreeMcpHandoffInput,
   type WorktreeMcpHandoffResult,
   type WorktreeMcpSetupScriptStatus,
   type WorktreeMcpStatusResult,
-  type VcsListRefsInput,
-  type VcsListRefsResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/worktreeMcp";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

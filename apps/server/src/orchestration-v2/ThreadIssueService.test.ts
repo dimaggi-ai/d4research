@@ -1,9 +1,9 @@
-import { IssueTrackerKind, ThreadId } from "@d4research/contracts";
+import { IssueTrackerKind } from "@d4research/contracts/issue";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadIssueService from "./ThreadIssueService.ts";

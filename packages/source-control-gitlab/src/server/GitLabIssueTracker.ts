@@ -11,7 +11,7 @@ import {
   type IssueCapabilities,
   type IssueEvent,
   type IssueViewerPermissions,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import {
   IssueTrackerError,
   type IssueInvolvementFilter,

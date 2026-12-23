@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RESEARCH_STEP_VISIT_LIMIT,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { RESEARCH_STEP_VISIT_LIMIT } from "@d4research/contracts/settings";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { parseInlineDelegateTrigger } from "@d4research/shared/researchPipeline";
-
 import { INLINE_DELEGATION_STEP, resolveInlineDelegateTarget } from "./inlineDelegation.ts";
 
 const provider = (input: {

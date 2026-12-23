@@ -1,21 +1,20 @@
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import {
   DEFAULT_COMPOSER_ENTER_BEHAVIOR,
   type ComposerEnterBehavior,
 } from "../../lib/composerEnterBehavior";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
-import { usePromptTidyAvailability } from "../prompt-tidy/nativePromptTidy";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { usePromptTidyAvailability } from "../prompt-tidy/nativePromptTidy";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
 const SEND_MODIFIER = Platform.OS === "android" ? "Ctrl" : "Command";

@@ -2,7 +2,7 @@ import { useGT, useMessages, useLocale } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import type { PullRequestReviewGuideExcerpt } from "@d4research/contracts";
+import type { PullRequestReviewGuideExcerpt } from "@d4research/contracts/pullRequestReviewGuide";
 import {
   excerptRows,
   fileDiffRows,

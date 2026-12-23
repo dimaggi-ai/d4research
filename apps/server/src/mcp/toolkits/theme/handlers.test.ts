@@ -1,14 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type EnvironmentThemeFile,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentThemeFile } from "@d4research/contracts/server";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-
 import {
   EnvironmentThemeRefusedError,
   EnvironmentThemeService,

@@ -1,10 +1,11 @@
+import { PositiveInt, TrimmedNonEmptyString, ThreadId } from "@d4research/contracts/baseSchemas";
+import { GitCommandFailureReason, GitManagerFailureReason } from "@d4research/contracts/git";
 import {
-  GitCommandFailureReason,
-  GitManagerFailureReason,
-  McpCapabilityUnavailableError,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  PositiveInt,
+} from "@d4research/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@d4research/contracts/previewAutomation";
+import {
   PullRequestCheck,
   PullRequestCommentKind,
   PullRequestChecksState,
@@ -14,17 +15,19 @@ import {
   PullRequestMergeMethod,
   PullRequestReviewVerdict,
   PullRequestReviewDecision,
-  PullRequestReviewGuide,
-  PullRequestReviewGuideRun,
   PullRequestState,
   PullRequestUnavailableError,
   PullRequestVisibility,
+} from "@d4research/contracts/pullRequest";
+import {
+  PullRequestReviewGuide,
+  PullRequestReviewGuideRun,
+} from "@d4research/contracts/pullRequestReviewGuide";
+import { SourceControlFailureReason } from "@d4research/contracts/sourceControl";
+import {
   PullRequestWatchUntil,
-  SourceControlFailureReason,
   ThreadPullRequestLinkSource,
-  TrimmedNonEmptyString,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadPullRequest";
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
@@ -946,7 +949,7 @@ const MergePullRequestTool = Tool.make("pull_request_merge", {
     method: Schema.optional(PullRequestMergeMethod),
     auto: Schema.optional(
       Schema.Boolean.annotate({
-        description: "Merge when required checks pass, including later pushes.",
+        description: "Merge when required checks pass. GitLab: a push cancels.",
       }),
     ),
     stack: Schema.optional(

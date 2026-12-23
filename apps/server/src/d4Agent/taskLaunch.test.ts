@@ -1,14 +1,9 @@
-import {
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2TurnItem,
-  type D4AgentAction,
-} from "@d4research/contracts";
+import { ProjectId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
+import type { D4AgentAction } from "@d4research/contracts/d4Agent";
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
-
 import {
   assessTask,
   taskReview,

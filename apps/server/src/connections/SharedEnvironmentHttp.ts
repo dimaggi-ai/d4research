@@ -1,14 +1,15 @@
+import { AuthAccessWriteScope, AuthRelayReadScope } from "@d4research/contracts/auth";
 import {
-  AuthAccessWriteScope,
-  AuthRelayReadScope,
   EnvironmentAuthenticatedPrincipal,
   EnvironmentHttpApi,
-  SHARED_ENVIRONMENT_PROXY_PREFIX,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentHttp";
+import { SHARED_ENVIRONMENT_PROXY_PREFIX } from "@d4research/contracts/environmentSharing";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
   failEnvironmentAuthInvalid,
   failEnvironmentInternal,

@@ -1,24 +1,17 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as NodeV8 from "node:v8";
-import * as NodeVM from "node:vm";
 import { vi } from "vite-plus/test";
+import { EnvironmentId, ThreadId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { PreviewEvent } from "@d4research/contracts/preview";
+import type { ReviewDiffPreviewInput, ReviewDiffPreviewResult } from "@d4research/contracts/review";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import type { ServerConfig } from "@d4research/contracts/server";
 import {
   DEFAULT_MAX_TERMINAL_BUFFER_BYTES,
-  EnvironmentId,
-  ORCHESTRATION_V2_WS_METHODS,
-  type OrchestrationV2ArchivedShellSnapshot,
-  ThreadId,
-  ProjectId,
-  type ReviewDiffPreviewInput,
-  type ReviewDiffPreviewResult,
-  type PreviewEvent,
-  type ServerConfig,
   type TerminalAttachInput,
   type TerminalAttachStreamEvent,
   type TerminalMetadataStreamEvent,
   type TerminalSummary,
-  WS_METHODS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/terminal";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -32,9 +25,9 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type { HttpClient } from "effect/http";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
   AVAILABLE_CONNECTION_STATE,
   ConnectionTransientError,
@@ -46,12 +39,9 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type * as RpcSession from "../rpc/session.ts";
-import { createOrchestrationEnvironmentAtoms } from "./orchestration.ts";
 import { createReviewEnvironmentAtoms } from "./review.ts";
 import { createPreviewEnvironmentAtoms } from "./preview.ts";
 import type { QueryPersistence } from "./queryPersistence.ts";
-import type { EnvironmentShellState } from "./shell.ts";
-import { v2Now, v2Project, v2ThreadId, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { createTerminalEnvironmentAtoms } from "./terminal.ts";
 import {
   atomCommandFailureMessage,
@@ -61,9 +51,19 @@ import {
   createEnvironmentSubscriptionAtomFamily,
   createRuntimeCommand,
   squashAtomCommandFailure,
-  executeAtomQuery,
   type QueryAnswerHandler,
+  executeAtomQuery,
 } from "./runtime.ts";
+import * as NodeV8 from "node:v8";
+import * as NodeVM from "node:vm";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2ArchivedShellSnapshot,
+} from "@d4research/contracts/orchestrationV2";
+import type * as HttpClient from "effect/http/HttpClient";
+import { createOrchestrationEnvironmentAtoms } from "./orchestration.ts";
+import type { EnvironmentShellState } from "./shell.ts";
+import { v2Now, v2Project, v2ThreadId, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 
 const QUERY_ENVIRONMENT = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("query-environment"),

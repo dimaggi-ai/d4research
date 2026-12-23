@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ProviderOptionDescriptor,
-} from "@d4research/contracts";
+import { ProviderInstanceId, ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
 import { buildTraitsTriggerDisplay } from "@d4research/client-runtime/model-traits";
 import { buildUnavailableModelOptionDescriptors } from "./TraitsPicker";
 import { mSource } from "gt-react";

@@ -1,9 +1,9 @@
-import { ComposerContextId } from "@d4research/contracts";
-import type {
-  ComposerContextClipboardFragment,
-  ComposerContextRecord,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+import {
+  ComposerContextId,
+  type ComposerContextRecord,
+} from "@d4research/contracts/composerContext";
+import type { ComposerContextClipboardFragment } from "@d4research/contracts/composerContextClipboard";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,

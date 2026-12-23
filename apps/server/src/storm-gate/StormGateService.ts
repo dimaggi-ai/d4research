@@ -1,4 +1,4 @@
-import * as C from "@d4research/contracts";
+import * as C from "@d4research/contracts/stormGate";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

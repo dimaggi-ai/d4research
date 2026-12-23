@@ -1,7 +1,10 @@
-import { CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS } from "@d4research/contracts";
-import { PREVIEW_URL_MAX_LENGTH } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import {
+  CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS,
+  PREVIEW_URL_MAX_LENGTH,
+  type DiscoveredLocalServer,
+} from "@d4research/contracts/preview";
 import { isLoopbackHost } from "@d4research/shared/preview";
-import type { DiscoveredLocalServer, EnvironmentId, ThreadId } from "@d4research/contracts";
 
 import { previewEnvironment } from "./state/preview";
 import { useEnvironmentQuery } from "./state/query";

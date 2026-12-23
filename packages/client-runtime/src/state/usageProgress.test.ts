@@ -3,9 +3,8 @@ import {
   UsageDay,
   type UsageProviderKind,
   type UsageSummary,
-} from "@d4research/contracts";
+} from "@d4research/contracts/usage";
 import { describe, expect, it } from "vite-plus/test";
-
 import { usageEnvironmentProgress, usageLoadingState, usageProgress } from "./usageProgress.ts";
 
 function summary(refreshing: readonly UsageProviderKind[] = []): UsageSummary {

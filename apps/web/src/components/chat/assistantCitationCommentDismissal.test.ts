@@ -1,9 +1,5 @@
-import {
-  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-} from "@d4research/contracts";
+import { ASSISTANT_CITATION_MAX_COMMENT_LENGTH } from "@d4research/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,

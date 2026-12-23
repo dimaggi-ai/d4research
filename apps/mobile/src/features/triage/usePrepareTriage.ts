@@ -1,5 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
-
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { authClientMetadata } from "../../lib/authClientMetadata";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";

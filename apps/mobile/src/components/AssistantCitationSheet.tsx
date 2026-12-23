@@ -1,7 +1,7 @@
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   type AssistantCitation,
-} from "@d4research/contracts";
+} from "@d4research/contracts/assistantCitations";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { useState } from "react";
 import { T, useGT } from "gt-react-native";

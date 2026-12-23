@@ -6,29 +6,26 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { expect, it } from "@effect/vitest";
+import { AuthStandardClientScopes, AuthAdministrativeScopes } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
 import {
-  AuthStandardClientScopes,
-  AuthAdministrativeScopes,
-  EnvironmentId,
-  EnvironmentHttpApi,
   ORCHESTRATION_PROTOCOL_VERSION,
-  SHARED_ENVIRONMENT_PROXY_PREFIX,
   type ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
+import { SHARED_ENVIRONMENT_PROXY_PREFIX } from "@d4research/contracts/environmentSharing";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Socket from "effect/socket/Socket";
-import {
-  FetchHttpClient,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-  HttpClient,
-  HttpClientRequest,
-} from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as ServerConfig from "../config.ts";

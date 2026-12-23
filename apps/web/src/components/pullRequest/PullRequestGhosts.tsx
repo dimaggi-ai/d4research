@@ -1,8 +1,5 @@
-import type {
-  PullRequestListEntry,
-  PullRequestSummary,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { PullRequestListEntry, PullRequestSummary } from "@d4research/contracts/pullRequest";
 import { textDirection } from "~/textDirection";
 import {
   ArrowLeftIcon,

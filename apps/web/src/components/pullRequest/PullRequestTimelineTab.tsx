@@ -6,14 +6,14 @@ import {
 import { holdLinkedNodeInView, holdScrollTop } from "./holdLinkedNodeInView";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { useAtomCommand } from "~/state/use-atom-command";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestActor,
   PullRequestComment,
   PullRequestDetailView,
   PullRequestRef,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import {
   ChevronDownIcon,
   CircleCheckIcon,

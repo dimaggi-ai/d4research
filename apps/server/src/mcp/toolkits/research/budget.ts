@@ -5,7 +5,7 @@ import * as Ref from "effect/Ref";
 import {
   RESEARCH_DELEGATION_BUDGET_PER_TURN,
   RESEARCH_STEP_VISIT_LIMIT,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 
 /** Charge each delegation target per orchestrator turn so model loops cannot exceed the server budget. */
 export interface ResearchBudgetCharge {

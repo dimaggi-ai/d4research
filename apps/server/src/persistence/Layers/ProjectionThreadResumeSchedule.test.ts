@@ -1,9 +1,9 @@
-import { ProviderInstanceId, ThreadId } from "@d4research/contracts";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-
 import { ProjectionThreadResumeScheduleRepository } from "../Services/ProjectionThreadResumeSchedule.ts";
 import { ProjectionThreadResumeScheduleRepositoryLive } from "./ProjectionThreadResumeSchedule.ts";
 import { layerMemory } from "../Sqlite.ts";

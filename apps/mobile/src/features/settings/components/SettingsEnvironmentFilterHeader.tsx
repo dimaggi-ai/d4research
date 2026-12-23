@@ -1,15 +1,14 @@
+import { useGT, plural, part } from "gt-react-native";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
+import type { AppBarMenu } from "../../../components/ui/AppBar.types";
+import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMachineSymbol";
+import { useSettingsEnvironmentFilter } from "../settings-environment-filter";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { Platform, Pressable } from "react-native";
 import { Menu } from "../../../components/ui/Menu";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { withNativeGlassHeaderItem } from "../../layout/native-glass-header-items";
-import { useGT, plural, part } from "gt-react-native";
-import { resolveEnvironmentMachineKind } from "@d4research/contracts";
-
-import type { AppBarMenu } from "../../../components/ui/AppBar.types";
-import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../components/EnvironmentMachineSymbol";
-import { useSettingsEnvironmentFilter } from "../settings-environment-filter";
 
 /** The settings scope filter, as an `AppBar` menu. */
 export function useSettingsEnvironmentMenu(): AppBarMenu {

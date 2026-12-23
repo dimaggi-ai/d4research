@@ -21,12 +21,10 @@ import {
   supportsD4AgentDriver,
   type D4AgentSettings,
   type D4AgentState,
-  type EnvironmentId,
-  type ModelSelection,
-  type OrchestrationV2ProjectedTurnItem,
-  type RunId,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import type { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";

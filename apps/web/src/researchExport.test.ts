@@ -1,6 +1,6 @@
-import { EventId, MessageId, ProviderInstanceId, RunId, TurnId } from "@d4research/contracts";
+import { EventId, MessageId, RunId, TurnId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
-
 import { buildResearchMarkdownExport, researchMarkdownFilename } from "./researchExport";
 
 describe("research Markdown export", () => {

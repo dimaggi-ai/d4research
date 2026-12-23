@@ -1,25 +1,17 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { diffWordsWithSpace } from "diff";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import { EnvironmentId, ProjectId, type PullRequestDiffResult } from "@d4research/contracts";
-import {
-  DEFAULT_MOBILE_THEME_ID,
-  getMobileThemeVariables,
-  MOBILE_THEME_IDS,
-  type MobileThemeAppearance,
-  type MobileThemeId,
-} from "../../lib/mobileTheme";
-import { readDefaultMobileThemeVariables } from "../../lib/mobileTheme.test-support";
-
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestDiffResult } from "@d4research/contracts/pullRequest";
 import { combinePullRequestDiffPages } from "../pull-requests/pullRequestDiffPages";
 import { createPullRequestDiffHighlightFiles } from "../pull-requests/pullRequestDiffHighlightFiles";
 import {
   buildNativeReviewDiffData,
-  buildNativeReviewSnippetRows,
-  createNativeReviewDiffTheme,
   buildReviewCommentPatch,
   getCachedNativeReviewDiffData,
+  buildNativeReviewSnippetRows,
+  createNativeReviewDiffTheme,
   type BuildNativeReviewDiffDataInput,
   reviewCommentDiffText,
 } from "./nativeReviewDiffAdapter";
@@ -30,6 +22,14 @@ import {
   type ReviewInlineComment,
 } from "./reviewCommentSelection";
 import { buildReviewParsedDiff, type ReviewParsedDiff } from "./reviewModel";
+import {
+  DEFAULT_MOBILE_THEME_ID,
+  getMobileThemeVariables,
+  MOBILE_THEME_IDS,
+  type MobileThemeAppearance,
+  type MobileThemeId,
+} from "../../lib/mobileTheme";
+import { readDefaultMobileThemeVariables } from "../../lib/mobileTheme.test-support";
 import * as ReviewWordDiffs from "./reviewWordDiffs";
 
 vi.mock("diff", { spy: true });

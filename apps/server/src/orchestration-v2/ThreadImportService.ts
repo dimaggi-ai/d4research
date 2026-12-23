@@ -1,18 +1,21 @@
 import {
   CommandId,
   EventId,
+  ProjectId,
+  ThreadId,
+  type RunId,
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2LinkOrigin,
+} from "@d4research/contracts/orchestrationV2";
+import {
   threadMoveMessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2LinkOrigin,
   type OrchestratorMcpThreadImportInput,
   type OrchestratorMcpThreadImportResult,
-  type ProviderInteractionMode,
-  ProjectId,
-  type RunId,
-  type RuntimeMode,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestratorMcp";
+import type { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";

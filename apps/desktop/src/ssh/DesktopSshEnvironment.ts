@@ -1,11 +1,11 @@
-import { fetchRemoteEnvironmentDescriptor } from "@d4research/client-runtime/environment";
-import type { BundledServerRuntime, DesktopBundledServerUpdateInput } from "@d4research/contracts";
 import type {
   DesktopDiscoveredSshHost,
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentTarget,
   DesktopSshEnvironmentEnsureOptions,
-} from "@d4research/contracts";
+  BundledServerRuntime,
+  DesktopBundledServerUpdateInput,
+} from "@d4research/contracts/ipc";
 import { CLI_RELEASE_BASE_URL_ENV } from "@d4research/shared/cliRelease";
 import * as NetService from "@d4research/shared/Net";
 import * as SshAuth from "@d4research/ssh/auth";
@@ -33,11 +33,10 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Option from "effect/Option";
 import serverPackageJson from "../../../server/package.json" with { type: "json" };
-
 import type * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
-
 import * as DesktopSshPasswordPrompts from "./DesktopSshPasswordPrompts.ts";
+import { fetchRemoteEnvironmentDescriptor } from "@d4research/client-runtime/environment";
 
 export type DesktopSshEnvironmentRuntimeServices =
   | ChildProcessSpawner.ChildProcessSpawner

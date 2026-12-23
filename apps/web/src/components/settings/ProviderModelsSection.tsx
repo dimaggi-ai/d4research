@@ -4,16 +4,12 @@ import { memo, useEffect, useId, useRef, useState } from "react";
 import {
   ProviderDriverKind,
   type ProviderInstanceId,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import { isReasoningControl } from "@d4research/client-runtime/model-traits";
 import { type CustomModelDefinition, normalizeCustomModelSlug } from "@d4research/shared/model";
 import { foldSearchText } from "@d4research/shared/path";
-
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { useProviderAppearance } from "../../hooks/useProviderAppearance";
-import { setModelDisplayName } from "../../providerAppearance";
-import { DraftInput } from "../ui/draft-input";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { sortModelsForProviderInstance } from "../../modelOrdering";
@@ -23,6 +19,9 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { CustomModelEditor } from "./CustomModelEditor";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useProviderAppearance } from "../../hooks/useProviderAppearance";
+import { setModelDisplayName } from "../../providerAppearance";
+import { DraftInput } from "../ui/draft-input";
 
 const CUSTOM_MODEL_PLACEHOLDER_BY_KIND: Partial<Record<ProviderDriverKind, string>> = {
   [ProviderDriverKind.make("codex")]: "gpt-6.7-codex-ultra-preview",

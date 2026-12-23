@@ -6,7 +6,10 @@
  */
 import * as NodeModule from "node:module";
 
-import { ManagedPolicyDocument, type ManagedPolicySummary } from "@d4research/contracts";
+import {
+  ManagedPolicyDocument,
+  type ManagedPolicySummary,
+} from "@d4research/contracts/managedPolicy";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -78,23 +81,33 @@ export function deniedBy(
 }
 
 /**
- * Links were once a setting; a policy that locked it off still switches them off. T3 Code policies can
- * also lock settings of its hosted services, which d4research does not have.
+ * Settings since removed. A policy that locked one off still applies: links and the MCP gateway
+ * become limits, and Simlock pools a locked empty list. T3 Code policies can also lock settings of
+ * its hosted services, which d4research does not have.
  */
-const withoutRetiredSettings = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+const withRetiredSettings = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
   if (document.settings === undefined) return document;
   const {
     linkedEnvironmentsEnabled: links,
+    mcpGatewayEnabled: gateway,
+    simlockDeviceHostsEnabled: simlock,
     cloudSpeechCredentials: _cloudSpeech,
     requireConnectDeviceApproval: _connectApproval,
     ...settings
   } = document.settings;
+  const lockedOff = (entry: typeof links) => entry?.locked === true && entry.value === false;
+  const limits = {
+    ...(lockedOff(links) ? { linkedEnvironments: false } : {}),
+    ...(lockedOff(gateway) ? { mcpGateway: false } : {}),
+    ...document.limits,
+  };
   return {
     ...document,
-    settings,
-    ...(links?.locked && links.value === false
-      ? { limits: { linkedEnvironments: false, ...document.limits } }
-      : {}),
+    settings: {
+      ...settings,
+      ...(lockedOff(simlock) ? { simlockDeviceHosts: { value: [], locked: true } } : {}),
+    },
+    ...(Object.keys(limits).length === 0 ? {} : { limits }),
   };
 };
 
@@ -103,7 +116,7 @@ export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
   input: ManagedPolicyDocument | undefined,
 ) {
-  const document = input === undefined ? undefined : withoutRetiredSettings(input);
+  const document = input === undefined ? undefined : withRetiredSettings(input);
   if (document === undefined) {
     return ManagedPolicy.of({
       path,
@@ -162,6 +175,7 @@ function summarizeLimits(
     previewTunnel,
     worktreeLayoutCommands,
     linkedEnvironments,
+    mcpGateway,
     providers,
     updates,
   } = document.limits ?? {};
@@ -176,6 +190,7 @@ function summarizeLimits(
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
     ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
     ...(linkedEnvironments === undefined ? {} : { linkedEnvironments }),
+    ...(mcpGateway === undefined ? {} : { mcpGateway }),
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}
       : {

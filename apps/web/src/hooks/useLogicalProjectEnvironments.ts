@@ -1,11 +1,8 @@
 import { availableScratchWorkspaceRoot } from "@d4research/client-runtime/operations/projects";
 import { isScratchProject } from "@d4research/client-runtime/state/projects";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import {

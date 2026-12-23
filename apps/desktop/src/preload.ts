@@ -7,9 +7,8 @@ import type {
   DesktopPreviewRecordingInputEvent,
   DesktopPreviewTabState,
   DesktopSnapShotEvent,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
-
 import * as IpcChannels from "./ipc/channels.ts";
 import { mergeLegacyLocalStorage } from "./legacyLocalStorageMerge.ts";
 

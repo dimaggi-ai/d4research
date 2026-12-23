@@ -1,12 +1,12 @@
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
-
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import {
   RESEARCH_PIPELINE_PROMPT_MAX_CHARS,
   RESEARCH_PROMPT_FILE_MAX_COUNT,
   ResearchPromptFile,
   RESEARCH_SCENARIO_NAME_REGEX,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { ServerSettingsService } from "../../../serverSettings.ts";
 
 const dependencies = [ServerSettingsService];

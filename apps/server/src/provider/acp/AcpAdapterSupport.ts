@@ -1,11 +1,8 @@
-import {
-  type ProviderApprovalDecision,
-  type ProviderDriverKind,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import * as EffectAcpErrors from "effect-acp/errors";
-
 import {
   ProviderAdapterProcessError,
   ProviderAdapterRequestError,

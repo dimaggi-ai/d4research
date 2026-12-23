@@ -1,4 +1,5 @@
-import { D4AgentError, ProjectId, type D4AgentSystemCheck } from "@d4research/contracts";
+import { D4AgentError, type D4AgentSystemCheck } from "@d4research/contracts/d4Agent";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import {
   systemCheckLabel,

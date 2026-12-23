@@ -1,5 +1,4 @@
 import * as NodeBuffer from "node:buffer";
-
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -15,38 +14,41 @@ import * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { ChildProcessSpawner } from "effect/process";
-
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type { WorktreeSubmodules } from "@d4research/contracts/environment";
 import {
   GitCommandError,
-  VcsCheckpointStorageError,
-  VcsProcessExitError,
-  type GitDetailedStatusResult,
-  VcsRepositoryDetectionError,
-  VcsUnsupportedOperationError,
   type VcsSwitchRefInput,
   type VcsSwitchRefResult,
   type VcsCreateRefInput,
   type VcsCreateRefResult,
-  type VcsError,
   type VcsCreateWorktreeInput,
   type VcsCreateWorktreeResult,
-  type ReviewBranchCommitsInput,
-  type ReviewBranchCommitsResult,
-  type ReviewDiffPreviewInput,
-  type ReviewDiffPreviewResult,
-  type ReviewDiffFileContentsInput,
-  type ReviewDiffFileContentsResult,
   type VcsInitInput,
-  type VcsFetchResult,
   type VcsListRefsInput,
   type VcsListRefsResult,
   type VcsPullResult,
   type VcsRemoveWorktreeInput,
   type VcsStatusInput,
   type VcsStatusResult,
-  type WorktreeSubmodules,
-} from "@d4research/contracts";
+  type GitDetailedStatusResult,
+  type VcsFetchResult,
+} from "@d4research/contracts/git";
+import type {
+  ReviewBranchCommitsInput,
+  ReviewBranchCommitsResult,
+  ReviewDiffPreviewInput,
+  ReviewDiffPreviewResult,
+  ReviewDiffFileContentsInput,
+  ReviewDiffFileContentsResult,
+} from "@d4research/contracts/review";
+import {
+  VcsCheckpointStorageError,
+  VcsProcessExitError,
+  VcsRepositoryDetectionError,
+  VcsUnsupportedOperationError,
+  type VcsError,
+} from "@d4research/contracts/vcs";
 import { isMissingExecutable } from "@d4research/source-control-core/server/discovery";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { quoteGitPatchPath, unquoteGitPatchPath } from "@d4research/shared/gitPatchPath";
@@ -820,6 +822,7 @@ const gitCommand = Effect.fn("GitVcsDriver.gitCommand")(
     options?: {
       readonly stdin?: string;
       readonly onSpawn?: () => void;
+      readonly onStdoutChunk?: (chunk: Uint8Array) => void;
       readonly env?: NodeJS.ProcessEnv;
       readonly allowNonZeroExit?: boolean;
       readonly timeoutMs?: number;
@@ -836,6 +839,7 @@ const gitCommand = Effect.fn("GitVcsDriver.gitCommand")(
       spawnCwd: globalThis.process.cwd(),
       ...(options?.stdin !== undefined ? { stdin: options.stdin } : {}),
       ...(options?.onSpawn !== undefined ? { onSpawn: options.onSpawn } : {}),
+      ...(options?.onStdoutChunk !== undefined ? { onStdoutChunk: options.onStdoutChunk } : {}),
       ...(options?.env !== undefined ? { env: options.env } : {}),
       ...(options?.allowNonZeroExit !== undefined
         ? { allowNonZeroExit: options.allowNonZeroExit }
@@ -911,6 +915,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     gitCommand(vcsProcess, input.operation, input.cwd, input.args, {
       ...(input.stdin !== undefined ? { stdin: input.stdin } : {}),
       ...(input.onSpawn !== undefined ? { onSpawn: input.onSpawn } : {}),
+      ...(input.onStdoutChunk !== undefined ? { onStdoutChunk: input.onStdoutChunk } : {}),
       ...(input.env !== undefined ? { env: input.env } : {}),
       ...(input.allowNonZeroExit !== undefined ? { allowNonZeroExit: input.allowNonZeroExit } : {}),
       ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
@@ -3431,6 +3436,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           "--no-color",
           "--no-ext-diff",
           "--no-textconv",
+          "--ignore-submodules=none",
           "--submodule=short",
           ...PATCH_RENDER_PREFIX_ARGS,
           ...(input.ignoreWhitespace ? ["--ignore-all-space"] : []),
@@ -3520,6 +3526,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             "--name-only",
             "-z",
             "--no-renames",
+            "--ignore-submodules=none",
             "--no-ext-diff",
           ],
           ...(stdin === undefined ? {} : { stdin }),

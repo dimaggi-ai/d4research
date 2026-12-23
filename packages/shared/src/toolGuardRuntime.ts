@@ -1,4 +1,4 @@
-import type { RuntimeMode } from "@d4research/contracts";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 
 let toolGuardRuntimeEnabled = false;
 let toolGuardHookPath: string | undefined;

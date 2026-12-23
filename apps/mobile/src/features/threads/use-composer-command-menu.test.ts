@@ -1,14 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { describe, expect, it, vi, afterEach, beforeEach } from "vite-plus/test";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { act, createElement, useEffect } from "react";
 import { RegistryContext } from "@effect/atom-react";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { createRoot, type Root } from "react-dom/client";
 
 const refreshProviders = vi.hoisted(() =>

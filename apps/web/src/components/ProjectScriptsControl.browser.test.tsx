@@ -1,11 +1,11 @@
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import { act, render } from "../../test/render";
-import ProjectScriptsControl, { type ProjectScriptActionResult } from "./ProjectScriptsControl";
+import ProjectScriptsControl from "./ProjectScriptsControl";
+import type { ProjectScriptActionResult } from "./ProjectScriptsControl";
 
 it.each(["edit", "dismiss", "newer import fails first"] as const)(
   "keeps a failed import from replacing a newer action after %s",

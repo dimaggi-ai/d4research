@@ -1,11 +1,10 @@
 import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
-import { BranchNamingMode, type ServerSettingsPatch } from "@d4research/contracts";
+import { BranchNamingMode, type ServerSettingsPatch } from "@d4research/contracts/settings";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { View } from "react-native";
-
 import { AppText as Text, AppTextInput } from "../../../components/ui/AppText";
-import { SettingsChoiceRow } from "./SettingsChoiceRow";
 import { SettingsSection } from "./SettingsSection";
+import { SettingsChoiceRow } from "./SettingsChoiceRow";
 
 const MODES = {
   static: {

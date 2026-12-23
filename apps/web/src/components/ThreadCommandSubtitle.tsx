@@ -1,11 +1,13 @@
-import type { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
 import { T } from "gt-react";
 import { FolderGit2Icon, FolderIcon, GitBranchIcon } from "lucide-react";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
-
 import { MiddleTruncate } from "./ui/middle-truncate";
 
 export type ThreadCommandSubtitleVariant =

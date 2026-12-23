@@ -1,11 +1,12 @@
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import * as Cause from "effect/Cause";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  EnvironmentId,
   WorkflowRequestError,
   type WorkflowQuestion,
   type WorkflowRun,
-} from "@d4research/contracts";
+} from "@d4research/contracts/workflow";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page as browserPage, userEvent } from "vite-plus/test/browser";
 

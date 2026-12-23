@@ -1,13 +1,13 @@
+import { CommandId } from "@d4research/contracts/baseSchemas";
 import {
-  CommandId,
   ThreadWorkspaceError,
   ThreadWorkspaceInspectInput,
   ThreadWorkspaceInspectResult,
   ThreadWorkspaceSelectInput,
   ThreadWorkspaceCreateInput,
   ThreadWorkspaceResult,
-  type VcsListRefsResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadWorkspace";
+import type { VcsListRefsResult } from "@d4research/contracts/git";
 import {
   PRIMARY_WORKSPACE_BUSY_MESSAGE,
   resolveThreadWorkspaces,

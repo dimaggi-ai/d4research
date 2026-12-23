@@ -1,4 +1,4 @@
-import type { BundledServerRuntime } from "@d4research/contracts";
+import type { BundledServerRuntime } from "@d4research/contracts/ipc";
 
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 

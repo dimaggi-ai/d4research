@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import { openRtf, openNotebook, openDocument } from "./extendedDocumentPreview";
 import { openEpub } from "./epubPreview";
 import { unlockOpenDocument } from "./openDocumentEncryption";
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { buildFileReviewComment } from "~/reviewCommentContext";
 import {
@@ -13,14 +13,14 @@ import {
 } from "./fileCommentAnnotations";
 import { resolveEditorSelectedLineRange } from "./FileSelectionToolbar";
 import {
+  resolveFilePreviewPath,
+  shouldShowFileExplorer,
+  workspaceAssetResource,
   normalizeMarkdownPreviewMode,
   readMarkdownPreviewMode,
-  resolveFilePreviewPath,
   resolveSiblingLookupRoot,
-  shouldShowFileExplorer,
   siblingWorktreeLabel,
   shouldRenderMarkdownPreview,
-  workspaceAssetResource,
   writeMarkdownPreviewMode,
 } from "./filePreviewMode";
 

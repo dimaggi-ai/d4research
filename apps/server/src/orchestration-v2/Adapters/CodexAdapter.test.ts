@@ -1,4 +1,3 @@
-import * as NodeNet from "node:net";
 import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import { ServerConfig } from "../../config.ts";
@@ -11,28 +10,29 @@ import {
 } from "./ProviderTextDeltaCoalescer.ts";
 import {
   CheckpointId,
-  CodexSettings,
   EnvironmentId,
   MessageId,
-  type ModelSelection,
   NodeId,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2RuntimeRequest,
-  type ProviderApprovalDecision,
-  ProviderInstanceId,
   ProviderSessionId,
-  ProviderSetupError,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
-  ServerSettingsError,
   ThreadId,
   TurnItemId,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+  OrchestrationV2RuntimeRequest,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
+import type { ServerProviderModel } from "@d4research/contracts/server";
+import { CodexSettings, ServerSettingsError } from "@d4research/contracts/settings";
 import { assert, describe, it } from "@effect/vitest";
 import * as CodexError from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
@@ -46,14 +46,12 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as PlatformError from "effect/PlatformError";
 import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { TestClock } from "effect/testing";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as TestClock from "effect/testing/TestClock";
 import * as AdapterHarness from "@d4research/provider-testing/adapterHarness";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
@@ -61,10 +59,7 @@ import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapt
 import type * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import * as ProviderEventLoggers from "@d4research/provider-core/server/ProviderEventLoggers";
 import { PROMPT_SUGGESTION_INSTRUCTION } from "@d4research/provider-core/server/promptSuggestion";
-import * as HostProcess from "@d4research/shared/HostProcess";
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@d4research/shared/mcpApp";
-import { setToolGuardRuntimeEnabled } from "@d4research/shared/toolGuardRuntime";
-
 import { resolveAttachmentPath, resolveAttachmentPathById } from "../../attachmentStore.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import { isCodexAudio } from "../../provider/CodexAudio.ts";
@@ -83,6 +78,12 @@ import {
   makeFakeCodexClient,
   type FakeCodexClientOptions,
 } from "./CodexFakeClient.ts";
+import * as NodeNet from "node:net";
+import * as PlatformError from "effect/PlatformError";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import { setToolGuardRuntimeEnabled } from "@d4research/shared/toolGuardRuntime";
 
 const layerAdapterTest = Layer.merge(AdapterHarness.testLayer(), ServerSettings.layerTest());
 const isProviderAdapterEventStreamError = Schema.is(

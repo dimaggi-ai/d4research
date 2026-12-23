@@ -1,11 +1,8 @@
 import { providerDecisionContext } from "./providerContext.ts";
 import * as AgentAccess from "./D4AgentAccess.ts";
-import {
-  D4AgentError,
-  resolveD4AgentTaskModelSelection,
-  type ModelSelection,
-  type ThreadId,
-} from "@d4research/contracts";
+import { D4AgentError, resolveD4AgentTaskModelSelection } from "@d4research/contracts/d4Agent";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { PortableSkillsInventory } from "../skillsInventory.ts";
 import * as SqlClient from "effect/sql/SqlClient";

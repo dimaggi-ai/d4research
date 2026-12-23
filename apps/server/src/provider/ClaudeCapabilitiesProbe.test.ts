@@ -1,6 +1,21 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { ClaudeSettings } from "@d4research/contracts/settings";
+import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HostProcess from "@d4research/shared/HostProcess";
+import {
+  buildClaudeCapabilitiesProbeQueryOptions,
+  probeClaudeCapabilities,
+  probeClaudeWorkspaceSnapshot,
+} from "./ClaudeProvider.ts";
 import * as Cause from "effect/Cause";
 import * as Result from "effect/Result";
 import * as TestClock from "effect/testing/TestClock";
@@ -8,24 +23,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as NodeFSP from "node:fs/promises";
 import { COMPACT_SLASH_COMMAND } from "@d4research/provider-core/server/snapshotProbe";
 import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
-import { ProviderDriverKind } from "@d4research/contracts";
-import { ProviderInstanceId } from "@d4research/contracts";
-import * as Path from "effect/Path";
-import * as FileSystem from "effect/FileSystem";
-import * as Effect from "effect/Effect";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-
-import { ClaudeSettings, type ServerProvider } from "@d4research/contracts";
 import { vi } from "vite-plus/test";
-import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@d4research/shared/HostProcess";
-
-import {
-  buildClaudeCapabilitiesProbeQueryOptions,
-  probeClaudeCapabilities,
-  probeClaudeWorkspaceSnapshot,
-} from "./ClaudeProvider.ts";
 
 vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
 

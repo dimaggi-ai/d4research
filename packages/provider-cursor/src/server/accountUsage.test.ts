@@ -1,5 +1,3 @@
-import * as Schema from "effect/Schema";
-
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
@@ -14,11 +12,10 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestClock from "effect/testing/TestClock";
-
 import * as CursorAccountReader from "./CursorAccountReader.ts";
-
 import { makeCursorAccountUsageReader } from "./accountUsage.ts";
 import type { CursorCredentialSource } from "./accountCache.ts";
+import * as Schema from "effect/Schema";
 
 const decodeDashboardPage = Schema.decodePromise(
   Schema.fromJsonString(Schema.Struct({ page: Schema.Number })),
@@ -280,11 +277,27 @@ describe("Cursor account history", () => {
       Effect.gen(function* () {
         const accessToken = `header.${Buffer.from(encodeJsonFixture({ sub: "auth|demo", exp: 4102444800 })).toString("base64url")}.signature`;
         const credential = { kind: "apiKey", apiKey: accessToken } as const;
-        const truncated = yield* readAccountUsage(credential, 0, 1781000000000, async () =>
-          Response.json({ totalUsageEventsCount: 101, usageEventsDisplay: [] }),
-        );
-        assert.isNotNull(truncated.error);
-        assert.deepStrictEqual(truncated.records, []);
+        const event = {
+          timestamp: "1780000000000",
+          model: "gpt-5",
+          tokenUsage: { inputTokens: 1 },
+        };
+        for (const listedOnReread of [false, true]) {
+          let requests = 0;
+          const read = yield* Effect.forkChild(
+            readAccountUsage(credential, 0, 1781000000000, () =>
+              Response.json({
+                totalUsageEventsCount: 2,
+                usageEventsDisplay: ++requests > 1 && listedOnReread ? [event, event] : [event],
+              }),
+            ),
+          );
+          yield* TestClock.adjust("2 seconds");
+          const result = yield* Fiber.join(read);
+          assert.strictEqual(requests, 2);
+          assert.strictEqual(result.error === null, listedOnReread);
+          assert.lengthOf(result.records, listedOnReread ? 2 : 0);
+        }
         const denied = yield* readAccountUsage(
           credential,
           0,

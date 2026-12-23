@@ -6,6 +6,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import { GitRefName, TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
 import type {
   PullRequestActor,
   PullRequestCheck,
@@ -14,8 +15,7 @@ import type {
   PullRequestMergeMethod,
   PullRequestMergeability,
   PullRequestState,
-} from "@d4research/contracts";
-import { GitRefName, TrimmedNonEmptyString } from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { decodeJsonResult } from "@d4research/shared/schemaJson";
 
 import { azureDevOpsPullRequestWebUrl } from "./azureDevOpsPullRequests.ts";

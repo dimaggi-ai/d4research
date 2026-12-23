@@ -4,7 +4,7 @@ import type {
   AlmanacReadResult,
   AlmanacRecallResult,
   AlmanacSearchResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/almanac";
 
 /**
  * Memory providers share no MCP convention: tool names, argument names and

@@ -1,4 +1,5 @@
 import { Spinner } from "~/components/ui/spinner";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type {
   PullRequestActor,
   PullRequestCheck,
@@ -8,8 +9,7 @@ import type {
   PullRequestMergeability,
   PullRequestReviewDecision,
   PullRequestState,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { formatDiffCount } from "@d4research/client-runtime/diff-count";
 import {
   CircleCheckIcon,

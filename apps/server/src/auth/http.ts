@@ -2,28 +2,33 @@ import {
   authScopeRequiredResponse,
   AuthAccessTokenType,
   AuthAccessWriteScope,
-  AuthAccessReadScope,
   AuthStandardClientScopes,
   AuthGrantScope,
-  EnvironmentAuthInvalidError,
-  type EnvironmentAuthCredentialFailureReason,
-  type EnvironmentAuthInvalidReason,
-  EnvironmentHttpApi,
+  mcpClientScopes,
+  type AuthEnvironmentScope,
+  AuthAccessReadScope,
+} from "@d4research/contracts/auth";
+import type { DpopFailureReason } from "@d4research/contracts/baseSchemas";
+import {
   EnvironmentHttpForbiddenError,
+  EnvironmentScopeRequiredError,
+} from "@d4research/contracts/environmentConnectHttp";
+import {
+  EnvironmentAuthInvalidError,
+  EnvironmentHttpApi,
   EnvironmentInternalError,
-  type EnvironmentInternalErrorReason,
-  type EnvironmentOperationForbiddenReason,
   EnvironmentOperationForbiddenError,
   EnvironmentRequestInvalidError,
-  type EnvironmentRequestInvalidReason,
   EnvironmentResourceNotFoundError,
-  type EnvironmentResourceNotFoundReason,
-  EnvironmentScopeRequiredError,
   EnvironmentAuthenticatedAuth,
   EnvironmentAuthenticatedPrincipal,
-  mcpClientScopes,
-} from "@d4research/contracts";
-import type { AuthEnvironmentScope, DpopFailureReason } from "@d4research/contracts";
+  type EnvironmentAuthCredentialFailureReason,
+  type EnvironmentAuthInvalidReason,
+  type EnvironmentInternalErrorReason,
+  type EnvironmentRequestInvalidReason,
+  type EnvironmentResourceNotFoundReason,
+  type EnvironmentOperationForbiddenReason,
+} from "@d4research/contracts/environmentHttp";
 import { parseOAuthScope } from "@d4research/shared/oauthScope";
 import { causeErrorTag } from "@d4research/shared/observability";
 import * as Cause from "effect/Cause";
@@ -34,9 +39,9 @@ import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import * as Cookies from "effect/http/Cookies";
 import * as HttpEffect from "effect/http/HttpEffect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as SessionStore from "./SessionStore.ts";
 import { deriveAuthClientMetadata } from "./utils.ts";

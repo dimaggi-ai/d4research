@@ -1,10 +1,9 @@
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import type { PipelineInterruption } from "@d4research/shared/pipelineRunResume";
 import { useAtomValue } from "@effect/atom-react";
 import { RotateCcwIcon } from "lucide-react";
 import { memo, useState } from "react";
-
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";

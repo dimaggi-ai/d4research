@@ -1,12 +1,8 @@
 import { managedCapabilityDenial } from "@d4research/client-runtime/contract-labels";
 import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import {
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  type EnvironmentId,
-  type ProjectId,
-  type WorktreeLayoutCommand,
-} from "@d4research/contracts";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { WorktreeLayoutCommand } from "@d4research/contracts/workspaceFolders";
 import { getMessages, msg } from "gt-react";
 
 import { appAtomRegistry } from "./rpc/atomRegistry";

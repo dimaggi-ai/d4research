@@ -1,9 +1,8 @@
+import type { ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
 import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
-  ThreadId,
-  TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import { makeAsyncRotatingFileSink } from "@d4research/shared/logging";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";

@@ -1,11 +1,9 @@
-import { RequestActionButton } from "./RequestActionButton";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type RuntimeRequestId,
-} from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId } from "@d4research/contracts/baseSchemas";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@d4research/contracts/providerPolicy";
 import {
   type ApprovalTextPart,
   approvalTextParts,
@@ -18,11 +16,11 @@ import {
 import { T, useGT, useMessages, plural, part as gtPart } from "gt-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import type { PendingApproval } from "@d4research/client-runtime/work-log/thread-feed";
 import { useEnvironmentScope } from "../../state/session";
+import { RequestActionButton } from "./RequestActionButton";
 
 export interface PendingApprovalCardProps {
   readonly environmentId: EnvironmentId;

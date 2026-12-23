@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { D4AgentMcpServer } from "@d4research/contracts";
+import type { D4AgentMcpServer } from "@d4research/contracts/d4Agent";
 import {
   EMPTY_NIA_MCP_SERVER_DRAFT,
   NIA_USER_SERVERS_NOTE,

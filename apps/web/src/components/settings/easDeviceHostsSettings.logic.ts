@@ -1,7 +1,7 @@
 import {
   EasDeviceHostConfig,
   type EasDeviceHostConfig as EasDeviceHostConfigType,
-} from "@d4research/contracts";
+} from "@d4research/contracts/device";
 import * as Schema from "effect/Schema";
 import { mSource, msg, plural, part } from "gt-react";
 

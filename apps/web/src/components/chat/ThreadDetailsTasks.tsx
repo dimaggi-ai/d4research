@@ -1,4 +1,4 @@
-import type { OrchestrationV2PlanStep } from "@d4research/contracts";
+import type { OrchestrationV2PlanStep } from "@d4research/contracts/orchestrationV2";
 import { CheckIcon, ChevronDownIcon, CircleDotIcon, CircleIcon } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";

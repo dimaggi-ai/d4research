@@ -6,43 +6,44 @@ import {
   CheckpointScopeId,
   NodeId,
   PlanId,
-  ProviderInstanceId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2Run,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2Run,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import type { ThreadRuntimeSummary } from "@d4research/client-runtime/state/shell";
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
-  deriveActivePlanState,
   deriveCanInterruptRunningThread,
   deriveTimelineEntriesFromVisibleTurnItems,
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   deriveRevertTurnCountByUserMessageId,
   derivePhase,
-  findLatestProposedPlan,
   findLatestTaskList,
   isLatestRunSettled,
-  providerErrorPresentation,
-  selectHandoffImageResources,
   selectMessageImageResources,
-  createMessageAttachmentPreviewProjector,
   type TimelineEntry,
-  workEntryIndicatesToolFailure,
   workEntryDisplayIndicatesToolFailure,
   workEntryIndicatesToolSuccess,
+  deriveActivePlanState,
+  findLatestProposedPlan,
+  providerErrorPresentation,
+  selectHandoffImageResources,
+  createMessageAttachmentPreviewProjector,
+  workEntryIndicatesToolFailure,
 } from "./session-logic";
 import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import {

@@ -1,24 +1,25 @@
-import { deriveProviderInstanceConfigMap } from "./provider/ProviderInstanceRegistryHydration.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { SimlockDeviceHostConfig } from "@d4research/contracts/device";
+import type { ManagedPolicyDocument } from "@d4research/contracts/managedPolicy";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProjectScript } from "@d4research/contracts/project";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ProviderInstanceEnvironment,
+} from "@d4research/contracts/providerInstance";
+import { SecretProviderId } from "@d4research/contracts/secretReference";
 import {
   DEFAULT_SERVER_SETTINGS,
-  globalIdleCompaction,
-  type ManagedPolicyDocument,
-  ModelSelection,
-  ProjectId,
-  ProjectScript,
-  ProviderDriverKind,
-  type ProviderInstanceEnvironment,
-  ProviderInstanceId,
-  resolveProviderInstanceEnabled,
-  SecretProviderId,
   ServerSettings,
   ServerSettingsPatch,
-  UsageLimitSourceId,
-  type SettingsSecretValue,
-  type SimlockDeviceHostConfig,
-} from "@d4research/contracts";
+  globalIdleCompaction,
+  resolveProviderInstanceEnabled,
+} from "@d4research/contracts/settings";
+import type { SettingsSecretValue } from "@d4research/contracts/settingsSecretValue";
+import { UsageLimitSourceId } from "@d4research/contracts/usageLimitSourceId";
 import { createModelSelection } from "@d4research/shared/model";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -41,6 +42,7 @@ import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";
 import * as ServerSettingsModule from "./serverSettings.ts";
 import { SECRET_REDACTED } from "./settingsSecrets.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
+import { deriveProviderInstanceConfigMap } from "./provider/ProviderInstanceRegistryHydration.ts";
 import { resolveProviderInstanceTerminalEnvironment } from "./terminal/Manager.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));

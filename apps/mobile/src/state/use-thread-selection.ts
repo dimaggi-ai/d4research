@@ -1,14 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
-import { createContext, use, useMemo, useState } from "react";
+import { useState, createContext, use, useMemo } from "react";
 import { useMessages } from "gt-react-native";
-import {
-  EnvironmentId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
 import type {
   EnvironmentThreadOutline,
   ThreadStructure,
@@ -18,8 +14,7 @@ import {
   deriveLatestThreadRun,
   deriveThreadStructureRuntime,
 } from "@d4research/client-runtime/state/thread-execution";
-import { Atom } from "effect/reactivity";
-
+import * as Atom from "effect/reactivity/Atom";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useProject, useQuietThreadShell } from "./entities";
 import { environmentThreadDetails } from "./threads";

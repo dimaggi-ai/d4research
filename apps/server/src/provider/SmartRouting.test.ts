@@ -1,17 +1,13 @@
 import * as TestProviderHost from "@d4research/provider-testing/TestProviderHost";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  MessageId,
-  TurnItemId,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2ThreadProjection,
-  type ProviderRoute,
-} from "@d4research/contracts";
+import { ProjectId, ThreadId, MessageId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type {
+  OrchestrationV2TurnItem,
+  OrchestrationV2ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
+import type { ProviderRoute } from "@d4research/contracts/providerRouting";
 import { DeepSeekAdapterV2Driver } from "@d4research/provider-deepseek/server";
 import { DeepSeekSettings } from "@d4research/provider-deepseek/settings";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
@@ -24,7 +20,6 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
-
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import migration from "../persistence/Migrations/074_RouteTelemetry.ts";

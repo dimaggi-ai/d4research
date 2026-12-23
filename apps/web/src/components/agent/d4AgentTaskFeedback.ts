@@ -1,4 +1,6 @@
-import { D4AgentError, type ModelSelection, type ServerProvider } from "@d4research/contracts";
+import { D4AgentError } from "@d4research/contracts/d4Agent";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ServerProvider } from "@d4research/contracts/server";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as Schema from "effect/Schema";
 

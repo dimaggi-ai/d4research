@@ -1,11 +1,13 @@
-import { NodeHttpServer } from "@effect/platform-node";
-import { AuthProvidersManageScope, AuthSessionId } from "@d4research/contracts";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import { AuthProvidersManageScope } from "@d4research/contracts/auth";
+import { AuthSessionId } from "@d4research/contracts/baseSchemas";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { describe } from "vite-plus/test";
-
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import {
   isBuildAssetPath,

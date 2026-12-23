@@ -1,4 +1,9 @@
-import { EnvironmentId, ProjectId, RuntimeRequestId, ThreadId } from "@d4research/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+  RuntimeRequestId,
+} from "@d4research/contracts/baseSchemas";
 
 export function scopedProjectKey(environmentId: EnvironmentId, projectId: ProjectId): string {
   return `${environmentId}:${projectId}`;

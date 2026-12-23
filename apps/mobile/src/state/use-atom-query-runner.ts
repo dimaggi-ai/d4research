@@ -4,8 +4,9 @@ import {
   type AtomQueryOptions,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult, type Atom } from "effect/reactivity";
-import { useCallback, useContext } from "react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import { useContext, useCallback } from "react";
 
 export function useAtomQueryRunner<T, A, E>(
   family: (target: T) => Atom.Atom<AsyncResult.AsyncResult<A, E>>,

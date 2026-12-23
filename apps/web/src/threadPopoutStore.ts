@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import type { AssistantCitation, ScopedThreadRef } from "@d4research/contracts";
+import type { AssistantCitation } from "@d4research/contracts/assistantCitations";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { isMacPlatform } from "@d4research/shared/keybindings";
 import { create } from "zustand";
 

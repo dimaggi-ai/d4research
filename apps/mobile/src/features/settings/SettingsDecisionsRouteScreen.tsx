@@ -1,8 +1,7 @@
-import type { DecisionSettings } from "@d4research/contracts";
+import type { DecisionSettings } from "@d4research/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { View } from "react-native";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { serverEnvironment } from "../../state/server";

@@ -1,15 +1,12 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
-  type ResumableSession,
-  type ScopedProjectRef,
-} from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ResumableSession } from "@d4research/contracts/resumableSessions";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
 import { createModelSelection } from "@d4research/shared/model";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { ChevronRight, History, LoaderCircle, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";
-
 import { useAtomValue } from "@effect/atom-react";
 import { useRouter } from "@tanstack/react-router";
 import { serverEnvironment } from "../../state/server";

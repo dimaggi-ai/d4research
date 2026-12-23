@@ -1,6 +1,6 @@
 import { deriveProjectIdentity } from "../../projectIdentity";
 import { textDirection } from "~/textDirection";
-import type { ProjectIconColor, ProjectIconOverride } from "@d4research/contracts";
+import type { ProjectIconColor, ProjectIconOverride } from "@d4research/contracts/project";
 import { T, useGT, useMessages } from "gt-react";
 import { SearchIcon } from "lucide-react";
 import { createElement, useState, type KeyboardEvent, type ReactNode } from "react";

@@ -2,8 +2,7 @@
  * Providers without native skills need the local inventory fallback, including
  * project roots resolved by the server for the thread workspace.
  */
-import type { ServerProvider, ServerProviderSkill } from "@d4research/contracts";
-
+import type { ServerProvider, ServerProviderSkill } from "@d4research/contracts/server";
 import type { SkillsInventoryEntry } from "./hooks/useSkillsInventory";
 
 export function toComposerFallbackSkills(

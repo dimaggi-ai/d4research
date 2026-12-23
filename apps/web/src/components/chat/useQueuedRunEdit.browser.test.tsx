@@ -1,15 +1,10 @@
 import type { ThreadStructure } from "@d4research/client-runtime/state/shell";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
-import {
-  EnvironmentId,
-  ChatAttachmentId,
-  ComposerContextId,
-  MessageId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ChatAttachmentId } from "@d4research/contracts/chatAttachment";
+import { ComposerContextId } from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { useImperativeHandle, useLayoutEffect, useRef, type RefObject } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {

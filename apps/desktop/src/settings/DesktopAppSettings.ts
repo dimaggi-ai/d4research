@@ -3,7 +3,7 @@ import {
   DesktopUpdateChannelSchema,
   type DesktopServerExposureMode,
   type DesktopUpdateChannel,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import { fromLenientJson } from "@d4research/shared/schemaJson";
 import { resolveSymlinkTarget } from "@d4research/shared/symlink";
 import * as Context from "effect/Context";

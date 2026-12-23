@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 import * as NodeURL from "node:url";
 import { assert, it } from "@effect/vitest";
-import { TRIAGE_PROMPT_FILE_NAME } from "@d4research/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@d4research/contracts/server";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import { expect } from "vite-plus/test";

@@ -1,12 +1,10 @@
-import type { PreviewAnnotationPayload } from "@d4research/contracts";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
 import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
 import {
   extractTrailingProviderHandoffContext,
   type ProviderHandoffContext,
 } from "@d4research/shared/providerHandoffPrompt";
-
-import type { ReviewCommentContext } from "../reviewCommentContext";
-import { appendReviewCommentsToPrompt } from "../reviewCommentContext";
+import { type ReviewCommentContext, appendReviewCommentsToPrompt } from "../reviewCommentContext";
 import {
   appendElementContextsToPrompt,
   type ElementContextSelection,

@@ -3,7 +3,6 @@
 // Sharing stays inside known roots and never overwrites an existing target.
 import * as NodeOS from "node:os";
 import * as NodeChildProcess from "node:child_process";
-
 import * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
 import * as FileSystem from "effect/FileSystem";
@@ -16,8 +15,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import type { ServerProvider, ServerProviderSkill } from "@d4research/contracts";
-
+import type { ServerProvider, ServerProviderSkill } from "@d4research/contracts/server";
 import {
   collectSkillDirectories,
   parseSkillFrontmatter,

@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ServerConfig,
   ServerInstallation,
   ServerSelfUpdateCapability,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environment";
+import type { ServerConfig } from "@d4research/contracts/server";
 import type { ServerUpdateState } from "@d4research/client-runtime/state/server";
 import { compareSemverVersions, parseSemver } from "@d4research/shared/semver";
 import * as Schema from "effect/Schema";

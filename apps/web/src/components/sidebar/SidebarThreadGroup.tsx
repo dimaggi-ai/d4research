@@ -26,7 +26,9 @@ import { observeResize } from "~/lib/observeResize";
 import { useUiStateStore } from "../../uiStateStore";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
-import type { ProjectIconColor, ScopedProjectRef, ThreadGroup } from "@d4research/contracts";
+import type { ScopedProjectRef } from "@d4research/contracts/environment";
+import type { ThreadGroup } from "@d4research/contracts/orchestrationV2";
+import type { ProjectIconColor } from "@d4research/contracts/project";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AlarmClockOffIcon,

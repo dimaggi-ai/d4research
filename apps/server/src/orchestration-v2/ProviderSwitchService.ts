@@ -1,9 +1,6 @@
-import {
-  ModelSelection,
-  OrchestrationV2ThreadProjection,
-  ProviderSessionId,
-  ThreadId,
-} from "@d4research/contracts";
+import { ProviderSessionId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
+import { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@d4research/shared/model";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

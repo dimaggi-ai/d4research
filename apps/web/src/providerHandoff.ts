@@ -1,9 +1,7 @@
-import {
-  ThreadId,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type ModelSelection,
-  type ProviderInstanceId,
-} from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
 import { preparedEnvironmentFetchAuthorization } from "@d4research/client-runtime/state/skills";
 import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
@@ -12,7 +10,6 @@ import {
   buildProviderHandoffPromptText,
   type ProviderHandoffPromptInput,
 } from "@d4research/shared/providerHandoffPrompt";
-
 import { runtime } from "./lib/runtime";
 
 export interface ProviderHandoffMessage {

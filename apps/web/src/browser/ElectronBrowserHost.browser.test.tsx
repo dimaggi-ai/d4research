@@ -1,12 +1,8 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-  type ClientSettings,
-  type DesktopPreviewBridge,
-  type PreviewSessionSnapshot,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { DesktopPreviewBridge } from "@d4research/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@d4research/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, fakeTimers, render } from "../../test/render";

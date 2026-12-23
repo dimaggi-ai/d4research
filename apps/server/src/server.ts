@@ -1,26 +1,3 @@
-import * as StormGateProcess from "./storm-gate/StormGateProcess.ts";
-import * as StormGateClient from "./storm-gate/StormGateClient.ts";
-import * as StormGateService from "./storm-gate/StormGateService.ts";
-import * as Apns from "./notifications/Apns.ts";
-import * as D4OverviewThreads from "./d4Agent/OverviewThreads.ts";
-import * as D4OverviewInbox from "./d4Agent/OverviewInbox.ts";
-import * as D4Agent from "./d4Agent/D4Agent.ts";
-import * as D4AgentContext from "./d4Agent/D4AgentContext.ts";
-import * as D4AgentStore from "./d4Agent/D4AgentStore.ts";
-import * as D4AgentSystemProbe from "./d4Agent/SystemProbe.ts";
-import * as D4AgentPcCommand from "./d4Agent/PcCommand.ts";
-import * as D4AgentScopeReviewer from "./d4Agent/ScopeReviewer.ts";
-import * as DecisionService from "./decision/DecisionService.ts";
-import * as AgentMonitorReactor from "./orchestration-v2/AgentMonitorReactor.ts";
-import * as AlmanacService from "./almanac/AlmanacService.ts";
-import * as SharedEnvironments from "./connections/SharedEnvironments.ts";
-import * as SharedEnvironmentHttp from "./connections/SharedEnvironmentHttp.ts";
-import * as ResumableSessionDiscovery from "./sessions/ResumableSessionDiscovery.ts";
-import * as AccountLimitsService from "./usage/AccountLimitsService.ts";
-import * as UsageLimitHistory from "./usage/UsageLimitHistory.ts";
-import * as UsageLimitHistoryCollector from "./usage/UsageLimitHistoryCollector.ts";
-import * as ActiveProviderLimitPolling from "./usage/ActiveProviderLimitPolling.ts";
-import * as ThreadWorkspaces from "./workspace/ThreadWorkspaces.ts";
 import * as ProviderEventLoggers from "@d4research/provider-core/server/ProviderEventLoggers";
 import * as DatabaseMigrationProgress from "./persistence/DatabaseMigrationProgress.ts";
 import * as AssetSigner from "./assets/AssetSigner.ts";
@@ -29,20 +6,17 @@ import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
-import * as PeerThreads from "./peers/PeerThreads.ts";
-import * as OrchestratorMcpService from "./mcp/OrchestratorMcpService.ts";
-import * as PeerThreadMessaging from "./peers/PeerThreadMessaging.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
 // oxlint-disable effecttsgo/node-builtin-import
 import * as NodeHttp from "node:http";
-
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentHttpApi, type RepositoryIdentity } from "@d4research/contracts";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
 import { isAgentMcpServerOff } from "@d4research/shared/agentTools";
 import * as FeatureFlags from "@d4research/shared/FeatureFlags";
 import * as HostProcess from "@d4research/shared/HostProcess";
@@ -52,22 +26,17 @@ import * as Exit from "effect/Exit";
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServer from "effect/http/HttpServer";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as KeepAwake from "./background/KeepAwake.ts";
 import * as ServerConfig from "./config.ts";
 import {
-  exemptLongUploadsFromRequestTimeout,
-  guardHttpResponseWriteErrors,
-  keepIdleConnections,
-  rejectRequestsUntilServing,
-} from "./httpResponseErrorGuard.ts";
-import { claimLoopback, needsLoopbackClaim } from "./loopbackClaim.ts";
-import { initializeToolGuardRuntime } from "./toolGuardLifecycle.ts";
-import {
+  withRootRequestSpans,
+  withUntracedRequests,
   layerOtlpTracesProxyRoute as otlpTracesProxyRouteLayer,
   missionControlSystemRouteLayer,
   toolGuardLifecycleRouteLayer,
@@ -89,16 +58,21 @@ import {
   layerBrowserApiCors as browserApiCorsLayer,
   layerHttpCompression as httpCompressionLayer,
   layerApiBodyLimit,
-  withUntracedRequests,
-  withRootRequestSpans,
 } from "./http.ts";
-import { PortableSkillsInventoryLive, reconcileUserSkills } from "./skillsInventory.ts";
+import {
+  exemptLongUploadsFromRequestTimeout,
+  guardHttpResponseWriteErrors,
+  keepIdleConnections,
+  rejectRequestsUntilServing,
+} from "./httpResponseErrorGuard.ts";
+import { claimLoopback, needsLoopbackClaim } from "./loopbackClaim.ts";
 import * as Ws from "./ws.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as AsarSafeFileSystem from "./AsarSafeFileSystem.ts";
 import * as ProcessLauncher from "./process/ProcessLauncher.ts";
 import * as SpawnWorker from "./process/SpawnWorker.ts";
+import * as NodePtyAdapter from "./terminal/NodePtyAdapter.ts";
 import * as PullRequestHttp from "./pullRequest/http.ts";
 import * as PreviewHttp from "./preview/http.ts";
 import * as ThreadBrowser from "./preview/ThreadBrowser.ts";
@@ -148,7 +122,6 @@ import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceR
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
-import * as NodePtyAdapter from "./terminal/NodePtyAdapter.ts";
 import * as McpHttpServer from "./mcp/McpHttpServer.ts";
 import * as PeerForwarding from "./peer/PeerForwarding.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
@@ -169,8 +142,6 @@ import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
 import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
-import * as PeerFiles from "./peers/PeerFiles.ts";
-import * as Peers from "./peers/Peers.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
 import * as PreviewManager from "./preview/Manager.ts";
@@ -179,18 +150,14 @@ import * as PreviewTunnel from "./preview/PreviewTunnel.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
 import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
 import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
-import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
+import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
-import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
-import { ResearchDelegationBudgetLive } from "./mcp/toolkits/research/budget.ts";
-import { ResearchIntegrityReactorLive } from "./orchestration-v2/Layers/ResearchIntegrityReactor.ts";
-import { ResearchIntegrityReactor } from "./orchestration-v2/Services/ResearchIntegrityReactor.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ManagedLimits from "./policy/managedLimits.ts";
@@ -206,6 +173,7 @@ import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.t
 import * as ProviderAdapterRegistry from "./orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderUsageLimitsIngestion from "./provider/ProviderUsageLimitsIngestion.ts";
+import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import * as ProjectFaviconResolver from "./project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "./project/T3ProjectFileLoader.ts";
 import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
@@ -225,6 +193,7 @@ import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
+import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as ReviewService from "./review/ReviewService.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
@@ -232,21 +201,20 @@ import * as PullRequestReadCache from "./pullRequest/PullRequestReadCache.ts";
 import * as SourceControlRateLimit from "@d4research/source-control-core/server/SourceControlRateLimit";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
-import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
 import * as Observability from "./observability/Observability.ts";
 import * as HeapSnapshot from "./observability/HeapSnapshot.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as RemoteOpenTargets from "./environment/RemoteOpenTargets.ts";
-import * as McpOAuth from "./auth/McpOAuth.ts";
-import * as McpOAuthHttp from "./auth/mcpOAuthHttp.ts";
-import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
-import * as RelayDeliveryProof from "./scheduledTasks/RelayDeliveryProof.ts";
 import * as AuthHttp from "./auth/http.ts";
 import * as ReplayMarkers from "./auth/replayMarkers.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as CodexManagedTokenBroker from "./provider/CodexManagedTokenBroker.ts";
+import * as WebhookRoute from "./scheduledTasks/webhookRoute.ts";
+import * as RelayDeliveryProof from "./scheduledTasks/RelayDeliveryProof.ts";
+import * as McpOAuth from "./auth/McpOAuth.ts";
+import * as McpOAuthHttp from "./auth/mcpOAuthHttp.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as EnvironmentAuthPolicy from "./auth/EnvironmentAuthPolicy.ts";
 import * as GuestHttp from "./guest/http.ts";
@@ -257,7 +225,6 @@ import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as HistoryReads from "./diagnostics/HistoryReads.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
-import * as SystemMonitor from "./resourceTelemetry/SystemMonitor.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import * as TriageService from "./triage/TriageService.ts";
@@ -294,6 +261,40 @@ import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@d4research/shared/Net";
 import { manageTailscaleServe } from "@d4research/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
+import * as StormGateProcess from "./storm-gate/StormGateProcess.ts";
+import * as StormGateClient from "./storm-gate/StormGateClient.ts";
+import * as StormGateService from "./storm-gate/StormGateService.ts";
+import * as Apns from "./notifications/Apns.ts";
+import * as D4OverviewThreads from "./d4Agent/OverviewThreads.ts";
+import * as D4OverviewInbox from "./d4Agent/OverviewInbox.ts";
+import * as D4Agent from "./d4Agent/D4Agent.ts";
+import * as D4AgentContext from "./d4Agent/D4AgentContext.ts";
+import * as D4AgentStore from "./d4Agent/D4AgentStore.ts";
+import * as D4AgentSystemProbe from "./d4Agent/SystemProbe.ts";
+import * as D4AgentPcCommand from "./d4Agent/PcCommand.ts";
+import * as D4AgentScopeReviewer from "./d4Agent/ScopeReviewer.ts";
+import * as DecisionService from "./decision/DecisionService.ts";
+import * as AgentMonitorReactor from "./orchestration-v2/AgentMonitorReactor.ts";
+import * as AlmanacService from "./almanac/AlmanacService.ts";
+import * as SharedEnvironments from "./connections/SharedEnvironments.ts";
+import * as SharedEnvironmentHttp from "./connections/SharedEnvironmentHttp.ts";
+import * as ResumableSessionDiscovery from "./sessions/ResumableSessionDiscovery.ts";
+import * as AccountLimitsService from "./usage/AccountLimitsService.ts";
+import * as UsageLimitHistory from "./usage/UsageLimitHistory.ts";
+import * as UsageLimitHistoryCollector from "./usage/UsageLimitHistoryCollector.ts";
+import * as ActiveProviderLimitPolling from "./usage/ActiveProviderLimitPolling.ts";
+import * as ThreadWorkspaces from "./workspace/ThreadWorkspaces.ts";
+import * as PeerThreads from "./peers/PeerThreads.ts";
+import * as OrchestratorMcpService from "./mcp/OrchestratorMcpService.ts";
+import * as PeerThreadMessaging from "./peers/PeerThreadMessaging.ts";
+import { initializeToolGuardRuntime } from "./toolGuardLifecycle.ts";
+import { PortableSkillsInventoryLive, reconcileUserSkills } from "./skillsInventory.ts";
+import * as PeerFiles from "./peers/PeerFiles.ts";
+import * as Peers from "./peers/Peers.ts";
+import { ResearchDelegationBudgetLive } from "./mcp/toolkits/research/budget.ts";
+import { ResearchIntegrityReactorLive } from "./orchestration-v2/Layers/ResearchIntegrityReactor.ts";
+import { ResearchIntegrityReactor } from "./orchestration-v2/Services/ResearchIntegrityReactor.ts";
+import * as SystemMonitor from "./resourceTelemetry/SystemMonitor.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {

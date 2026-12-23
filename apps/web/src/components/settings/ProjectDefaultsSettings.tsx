@@ -1,9 +1,7 @@
 import { managedRuntimeModeDenial } from "@d4research/client-runtime/contract-labels";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ModelSelection,
-  type WorktreeSubmodules,
-} from "@d4research/contracts";
+import type { WorktreeSubmodules } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import { createModelSelection, pickModelSelection } from "@d4research/shared/model";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
@@ -23,27 +21,11 @@ import { firstManagedDenial } from "../../state/managedPolicy";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { resolveEnvModeLabel, WORKTREE_SUBMODULES_LABELS } from "../BranchToolbar.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
-
-import { runtimeModeConfig } from "../chat/runtimeModeConfig";
-
-import { runtimeModeOptions } from "../chat/runtimeModeConfig";
-
+import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
-
 import { TraitsPicker } from "../chat/TraitsPicker";
-
-import { Select } from "../ui/select";
-
-import { SelectItem } from "../ui/select";
-
-import { SelectPopup } from "../ui/select";
-
-import { SelectTrigger } from "../ui/select";
-
-import { SelectValue } from "../ui/select";
-
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
-
 import { Switch } from "../ui/switch";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 import type { ProjectSettingsCategory } from "./ProjectSettingsPanel";

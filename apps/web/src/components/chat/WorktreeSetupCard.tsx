@@ -1,6 +1,9 @@
 import { T, msg, useGT, useMessages } from "gt-react";
 import { type MessageResolver } from "~/i18n/messages";
-import { type WorktreeSetupSnapshot, type WorktreeSetupStage } from "@d4research/contracts";
+import type {
+  WorktreeSetupSnapshot,
+  WorktreeSetupStage,
+} from "@d4research/contracts/worktreeSetup";
 import { worktreeSetupStageLabel } from "@d4research/client-runtime/contract-labels";
 import { formatDuration } from "@d4research/shared/orchestrationTimingCopy";
 import {

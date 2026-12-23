@@ -1,8 +1,5 @@
-import {
-  CustomModelSetting,
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-} from "@d4research/contracts";
+import { CustomModelSetting } from "@d4research/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@d4research/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

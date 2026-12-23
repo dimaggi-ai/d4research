@@ -1,6 +1,6 @@
-import type { UsageProviderKind } from "@d4research/contracts";
-
-import { PROVIDER_DISPLAY_NAMES, ProviderDriverKind } from "@d4research/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { UsageProviderKind } from "@d4research/contracts/usage";
 
 import type { UsageMetric } from "./usageShortcuts";
 

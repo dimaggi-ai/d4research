@@ -1,10 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
-  ProviderInstanceId,
   RuntimeRequestId,
   ScheduledTaskId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";

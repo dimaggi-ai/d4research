@@ -6,8 +6,8 @@ import {
   v2ItemSupportEqual,
   type V2ItemSupport,
 } from "@d4research/client-runtime/state/item-support";
-import type { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails } from "./threads";
 

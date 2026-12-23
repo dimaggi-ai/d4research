@@ -130,7 +130,6 @@
     "idleCompactionMinutes": { "value": 5, "locked": true },
     "idleCompactionTokens": { "value": 300000, "locked": true },
     "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
-    "mcpGatewayEnabled": { "value": false, "locked": true },
     "mcpServers": { "value": {}, "locked": true },
     "multiworkBaseDirectory": { "value": "", "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
@@ -262,7 +261,6 @@
     "sidebarAutoSettleMode": { "value": "never", "locked": true },
     "sidebarAutoSettleOnMerge": { "value": true, "locked": true },
     "simlockDeviceHosts": { "value": [], "locked": true },
-    "simlockDeviceHostsEnabled": { "value": false, "locked": true },
     "skills": {
       "value": { "enabledForNia": [], "enabledByDefault": [], "enabledByThread": {} },
       "locked": true
@@ -349,6 +347,7 @@
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,
+    "mcpGateway": false,
     "providers": {
       "allowedDrivers": [
         "codex",

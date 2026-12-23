@@ -1,8 +1,6 @@
-import {
-  resolveOfficialAcpRegistryIconUrl,
-  type EnvironmentId,
-  type ProviderDriverKind,
-} from "@d4research/contracts";
+import { resolveOfficialAcpRegistryIconUrl } from "@d4research/contracts/acpRegistry";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import {

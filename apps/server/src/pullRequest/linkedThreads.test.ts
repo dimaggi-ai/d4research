@@ -1,10 +1,9 @@
-import {
-  ProjectId,
-  ThreadId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type ThreadPullRequestLink,
-} from "@d4research/contracts";
+import { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+} from "@d4research/contracts/orchestrationV2";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import { assert, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

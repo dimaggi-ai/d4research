@@ -1,4 +1,4 @@
-import { D4AgentLinkUrl, type D4BrainContext } from "@d4research/contracts";
+import { D4AgentLinkUrl, type D4BrainContext } from "@d4research/contracts/d4Agent";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { sha256Hex } from "@d4research/shared/hash";
 import * as Context from "effect/Context";

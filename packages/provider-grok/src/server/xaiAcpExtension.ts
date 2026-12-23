@@ -1,4 +1,5 @@
-import type { ProviderUserInputAnswers, UserInputQuestion } from "@d4research/contracts";
+import type { ProviderUserInputAnswers } from "@d4research/contracts/providerPolicy";
+import type { UserInputQuestion } from "@d4research/contracts/providerRuntime";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -7,7 +8,6 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
-
 import type * as AcpSessionRuntime from "@d4research/provider-acp/server/AcpSessionRuntime";
 import type { AcpToolCallState } from "@d4research/provider-acp/server/runtimeModel";
 

@@ -1,7 +1,8 @@
 import { createReviewEnvironmentAtoms } from "@d4research/client-runtime/state/review";
-import type { EnvironmentId, ReviewDiffPreviewSource } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ReviewDiffPreviewSource } from "@d4research/contracts/review";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 

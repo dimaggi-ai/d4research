@@ -1,41 +1,38 @@
 import { expect, it } from "@effect/vitest";
 import {
-  resolveT3McpToolDefinition,
-  resolveT3McpToolPresentation,
-} from "@d4research/shared/t3McpToolPresentation";
-import {
-  ChatImageAttachment,
   CommandId,
-  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   GitRefName,
   MessageId,
   NodeId,
-  OrchestratorMcpThreadReadResult,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ScheduledTaskId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ThreadShell,
-  type ScheduledTask,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ChatImageAttachment } from "@d4research/contracts/chatAttachment";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import { OrchestratorMcpThreadReadResult } from "@d4research/contracts/orchestratorMcp";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ScheduledTask } from "@d4research/contracts/scheduledTask";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import { formatAssistantCitationHref } from "@d4research/shared/assistantCitations";
 import { htmlRenderFromToolItem } from "@d4research/shared/toolOutput";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { McpSchema, McpServer, Tool } from "effect/ai";
-
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import {
   makeRun,
@@ -69,6 +66,11 @@ import * as ToolFailures from "../ToolFailures.ts";
 import * as AttachmentHandlers from "./attachment/handlers.ts";
 import { McpAttachmentInput } from "./attachment/input.ts";
 import * as EnvironmentHandlers from "./environment/handlers.ts";
+import {
+  resolveT3McpToolDefinition,
+  resolveT3McpToolPresentation,
+} from "@d4research/shared/t3McpToolPresentation";
+import * as Tool from "effect/ai/Tool";
 import { AttachmentToolkit } from "./attachment/tools.ts";
 import { DeviceToolkit } from "./device/tools.ts";
 import { EnvironmentToolkit } from "./environment/tools.ts";

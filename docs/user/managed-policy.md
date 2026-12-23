@@ -291,6 +291,9 @@ so restart d4research after that.
   stops checking whether linked machines are reachable. Users can still unlink and revoke access.
   Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and
   mean the same.
+- `mcpGateway: false`: leaves [MCP](tools.md) sign-in to the agents, and starts d4research's
+  command servers with every Claude session. Policies that lock the older `mcpGatewayEnabled`
+  setting to `false` keep working and mean the same.
 - `telemetry: false`: disables telemetry where supported. d4research does not include
   the upstream hosted relay or its product usage reporting. A policy cannot enable them.
 

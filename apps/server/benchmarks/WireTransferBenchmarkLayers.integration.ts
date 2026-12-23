@@ -10,27 +10,27 @@ import { makeManualOnlyProviderMaintenanceCapabilities } from "@d4research/provi
 import { fromRunner } from "@d4research/provider-core/server/textGenerationOperations";
 import * as FeatureFlags from "@d4research/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@d4research/source-control-core/server/SourceControlRateLimit";
+import { AuthEnvironmentScope } from "@d4research/contracts/auth";
 import {
-  AuthEnvironmentScope,
   AuthSessionId,
-  CALM_HOST_PRESSURE,
   EventId,
   NodeId,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   TurnItemId,
-  VcsProcessSpawnError,
   type EnvironmentId,
-  type ProjectEntry,
-  type PullRequestDiffResult,
+} from "@d4research/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@d4research/contracts/environment";
+import type { VcsStatusLocalResult, VcsStatusRemoteResult } from "@d4research/contracts/git";
+import type { ProjectEntry } from "@d4research/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { PullRequestDiffResult } from "@d4research/contracts/pullRequest";
+import {
+  CALM_HOST_PRESSURE,
   type ResourceMonitorSnapshotEvent,
-  type ReviewDiffPreviewResult,
-  type ServerProvider,
-  type VcsStatusLocalResult,
-  type VcsStatusRemoteResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/resourceTelemetry";
+import type { ReviewDiffPreviewResult } from "@d4research/contracts/review";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { VcsProcessSpawnError } from "@d4research/contracts/vcs";
 import * as Clock from "effect/Clock";
 import type * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -41,7 +41,6 @@ import * as PubSub from "effect/PubSub";
 import type * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-
 import * as EnvironmentAuth from "../src/auth/EnvironmentAuth.ts";
 import * as PairingGrantStore from "../src/auth/PairingGrantStore.ts";
 import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
@@ -92,9 +91,7 @@ import * as PullRequestProviderRegistry from "../src/pullRequest/PullRequestProv
 import * as PullRequestReadCache from "../src/pullRequest/PullRequestReadCache.ts";
 import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
 import * as DesktopTelemetryReceiver from "../src/resourceTelemetry/DesktopTelemetryReceiver.ts";
-import * as AgentMonitorReactor from "../src/orchestration-v2/AgentMonitorReactor.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
-import * as D4Agent from "../src/d4Agent/D4Agent.ts";
 import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetryClient.ts";
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.ts";
@@ -103,7 +100,6 @@ import * as SecretResolver from "../src/secrets/SecretResolver.ts";
 import * as ServerLifecycleEvents from "../src/serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "../src/serverRuntimeStartup.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
-import { PortableSkillsInventory } from "../src/skillsInventory.ts";
 import * as SourceControlBuiltInDrivers from "../src/sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "../src/sourceControl/SourceControlProviderRegistry.ts";
 import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
@@ -126,6 +122,9 @@ import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
 import { FLEET_PROJECT_IDENTITY } from "./TransferBudgetV2Fixture.integration.ts";
 import type { WireTransportMode } from "./WireTransferBenchmarkReport.integration.ts";
+import * as AgentMonitorReactor from "../src/orchestration-v2/AgentMonitorReactor.ts";
+import * as D4Agent from "../src/d4Agent/D4Agent.ts";
+import { PortableSkillsInventory } from "../src/skillsInventory.ts";
 
 const CODEX_PROVIDER = ProviderDriverKind.make("codex");
 const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");

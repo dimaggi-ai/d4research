@@ -1,15 +1,14 @@
-import {
-  CommandId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
-} from "@d4research/contracts";
+import { CommandId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
 import { makeDrainableWorker } from "@d4research/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-
 import { forkParked } from "../../serverActivation.ts";
 import * as EventSink from "../EventSink.ts";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";

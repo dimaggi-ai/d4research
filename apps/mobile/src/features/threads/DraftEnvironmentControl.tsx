@@ -1,6 +1,6 @@
 import { T, useGT, Var } from "gt-react-native";
 import { Pressable } from "react-native";
-import type { EnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import type { EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { AppText as Text } from "../../components/ui/AppText";

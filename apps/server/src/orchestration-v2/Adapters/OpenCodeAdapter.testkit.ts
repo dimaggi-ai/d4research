@@ -1,12 +1,14 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import type { OpencodeClient } from "@opencode-ai/sdk/v2";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderReplayEntry, type ProviderReplayTranscript } from "@d4research/contracts";
+import {
+  ProviderReplayEntry,
+  type ProviderReplayTranscript,
+} from "@d4research/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Duration from "effect/Duration";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-
 import { OpenCodeAdapterDriver } from "@d4research/provider-opencode/server";
 import { OpenCodeDriver } from "@d4research/provider-opencode/server/driver";
 import * as OpenCodeRuntime from "@d4research/provider-opencode/server/OpenCodeRuntime";
@@ -15,13 +17,13 @@ import * as ProviderEventLoggers from "@d4research/provider-core/server/Provider
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import { ProviderAdapterDriverCreateError } from "@d4research/provider-core/server/adapterDriver";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
-import { type OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
-import { stripSessionContext } from "../../../testkit/sessionContext.ts";
+import type { OrchestratorV2ProviderReplayHarness } from "../../../testkit/ProviderReplayHarness.ts";
 import {
   OPENCODE_DEFAULT_INSTANCE_ID,
   OPENCODE_PROVIDER,
   OPENCODE_SDK_PROTOCOL,
 } from "@d4research/provider-opencode/testing";
+import { stripSessionContext } from "../../../testkit/sessionContext.ts";
 
 const OPENCODE_SDK_REPLAY_PROTOCOL = OPENCODE_SDK_PROTOCOL;
 

@@ -1,17 +1,13 @@
-import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
-import {
-  CommandId,
-  type MessageId,
-  type OrchestrationV2Run,
-  type OrchestrationV2ThreadProjection,
-  type ThreadId,
-} from "@d4research/contracts";
+import { CommandId, type MessageId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@d4research/provider-core/server/ProviderContinuationRequests";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
@@ -20,6 +16,7 @@ import type * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import { delegatedCompletionText, isUndeliveredMailboxSteer } from "./NotificationMailbox.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 
 const CONTINUATION_MESSAGE_TEXT = "Background task completed.";
 

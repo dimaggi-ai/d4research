@@ -1,11 +1,7 @@
-import { act, render as renderComponent, type Screen } from "../../../test/render";
-import {
-  EnvironmentId,
-  ThreadId,
-  ScheduledTaskId,
-  type ScheduledTask,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId, ScheduledTaskId } from "@d4research/contracts/baseSchemas";
+import type { ScheduledTask } from "@d4research/contracts/scheduledTask";
 import { expect, it, vi } from "vite-plus/test";
+import { act, render as renderComponent, type Screen } from "../../../test/render";
 
 const state = vi.hoisted(() => ({ allowed: true, toggle: vi.fn(), run: vi.fn() }));
 vi.mock(import("../../state/session"), async (importOriginal) => ({

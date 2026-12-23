@@ -2,11 +2,13 @@ import { graphemePrefix } from "@d4research/shared/graphemes";
 import type {
   OrchestrationV2Notification,
   OrchestrationV2ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
+import type {
   PullRequestCheck,
   PullRequestComment,
   PullRequestDetail,
-  ThreadPullRequestWatch,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
+import type { ThreadPullRequestWatch } from "@d4research/contracts/threadPullRequest";
 import {
   threadPullRequestKeysEqual,
   threadPullRequestsOf,

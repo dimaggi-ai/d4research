@@ -10,7 +10,9 @@ import {
   systemCheckStatus,
   agentUnavailableMessage,
 } from "../agent/d4AgentPresentation";
-import { D4_BRAIN_CONTEXTS, type EnvironmentId, type ServerSettings } from "@d4research/contracts";
+import { D4_BRAIN_CONTEXTS } from "@d4research/contracts/d4Agent";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { getProviderOptionDescriptors } from "@d4research/shared/model";
 import { useProjects } from "../../state/entities";

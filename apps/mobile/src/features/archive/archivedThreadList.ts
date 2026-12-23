@@ -6,7 +6,7 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   foldSearchQuery,
   projectSearchPathTerm,

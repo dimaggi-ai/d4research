@@ -1,8 +1,5 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type DesktopCaptureConfigPreview,
-  type DesktopSnapShotState,
-} from "@d4research/contracts";
+import type { DesktopCaptureConfigPreview, DesktopSnapShotState } from "@d4research/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 

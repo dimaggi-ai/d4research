@@ -8,9 +8,11 @@ import {
   createEnvironmentSummaryAtoms,
 } from "@d4research/client-runtime/state/presentation";
 import { createMcpFailuresAtom } from "@d4research/client-runtime/tools-settings";
-import type { EnvironmentId, HostPressure, ServerConfig } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { HostPressure } from "@d4research/contracts/resourceTelemetry";
+import type { ServerConfig } from "@d4research/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { shallow } from "zustand/shallow";
 
 import { environmentCatalog } from "../connection/catalog";

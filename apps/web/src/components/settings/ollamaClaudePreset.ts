@@ -2,7 +2,7 @@ import {
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerInstance";
 
 /**
  * Last-resort roster used only when neither live source (the server's own

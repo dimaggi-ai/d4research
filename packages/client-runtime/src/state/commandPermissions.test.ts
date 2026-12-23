@@ -16,20 +16,20 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
-  ThreadId,
-  EnvironmentId,
-  ORCHESTRATION_V2_WS_METHODS,
-  ScheduledTaskId,
-  WS_METHODS,
   type AuthSessionState,
-  type PeerLinkSummary,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { ThreadId, EnvironmentId, ScheduledTaskId } from "@d4research/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@d4research/contracts/orchestrationV2";
+import { WS_METHODS } from "@d4research/contracts/rpc";
+import type { PeerLinkSummary } from "@d4research/contracts/peerLink";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { EnvironmentRegistry } from "../connection/registry.ts";
 import { createCommandPermissions } from "./commandPermissions.ts";
 import { createEnvironmentRpcCommand, runAtomCommand } from "./runtime.ts";

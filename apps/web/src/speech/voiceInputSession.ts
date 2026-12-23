@@ -10,20 +10,19 @@ import {
   type VoiceInputState,
 } from "@d4research/client-runtime/voice-input";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { EnvironmentInternalError } from "@d4research/contracts/environmentHttp";
+import { type ClientSettings, DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import type {
-  ClientSettings,
-  EnvironmentId,
   EnvironmentSpeechStatus,
   SpeechCustomWords,
   SpeechPostProcessingOptions,
   SpeechStreamText,
   SpeechTranscriptionOptions,
-} from "@d4research/contracts";
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@d4research/contracts";
+} from "@d4research/contracts/speech";
 import { resolveSpeechVocabulary } from "@d4research/shared/speech";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
-
 import { toastManager } from "../components/ui/toast";
 import { chooseRecordingMicrophone } from "./browserMicrophones";
 import {

@@ -1,12 +1,3 @@
-import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
-import { useProjects } from "../../state/entities";
-import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
-import type { ThreadWorkspaceSelection } from "@d4research/contracts";
-import {
-  resolveThreadWorkspaces,
-  type SelectedProjectWorkspace,
-} from "@d4research/shared/threadWorkspaces";
-import { FileWorktreeToolbar } from "./FileWorktreeToolbar";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
@@ -17,28 +8,30 @@ import {
   EyeIcon,
   QuoteIcon,
   Table2Icon,
+  FolderTree,
+  Globe2,
+  WrapTextIcon,
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  GripHorizontal,
+  LoaderCircle,
+  X,
 } from "lucide-react";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { shortcutLabelForCommand } from "~/keybindings";
-import { type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
-import {
-  type AssetResource,
-  AuthPreviewOperateScope,
-  type EditorId,
-  type EnvironmentId,
-  type ProjectId,
-  type ProjectCodeSearchMatch,
-  type ProjectWorkspace,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import { AuthPreviewOperateScope, AuthFilesystemWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { EditorId } from "@d4research/contracts/editor";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
 import { filePreviewDelimiter } from "@d4research/shared/delimitedPreview";
-import { AuthFilesystemWriteScope } from "@d4research/contracts";
 import {
   isWorkspaceAudioPreviewPath,
   isWorkspaceImagePreviewPath,
@@ -48,7 +41,7 @@ import {
   binaryPreviewKind,
 } from "@d4research/shared/filePreview";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   uniformLineEndings,
   VirtualizedFile,
@@ -60,10 +53,10 @@ import {
 } from "@pierre/diffs";
 import {
   Editor,
-  EditStateManager,
   type EditorChangeEvent,
   type EditorFactory,
   type EditorOptions,
+  EditStateManager,
 } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
@@ -74,33 +67,21 @@ import {
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronRight,
-  WrapTextIcon,
-  FolderTree,
-  Globe2,
-  GripHorizontal,
-  LoaderCircle,
-  X,
-} from "lucide-react";
 import * as Schema from "effect/Schema";
 import {
   lazy,
   Suspense,
-  useCallback,
   useContext,
   useEffect,
   useEffectEvent,
-  useMemo,
   useRef,
   useState,
   type ComponentProps,
   type ReactNode,
   type RefObject,
+  useCallback,
+  useMemo,
 } from "react";
-
 import { isBrowserPreviewFile, openFileInPreview } from "~/browser/openFileInPreview";
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { useOpenAssetUrlState } from "~/assets/openAssetUrl";
@@ -109,35 +90,21 @@ import { OpenInPicker } from "~/components/chat/OpenInPicker";
 import { fileManagerActionForPath } from "~/components/chat/OpenInPicker.logic";
 import { MediaVideoPlayer } from "~/components/media/MediaVideoPlayer";
 import { MediaActions, type MediaActionSource } from "~/components/media/MediaActions";
-import {
-  canGoBack as historyCanGoBack,
-  canGoForward as historyCanGoForward,
-  editorWorkspaceKey,
-  type EditorLocation,
-  useEditorNavigationStore,
-} from "~/editorNavigationStore";
-import { useExplorerViewStore } from "~/explorerViewStore";
 import { useRemoteOpenState } from "~/remoteOpen";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { observeResize } from "~/lib/observeResize";
 import { useDiffThemeName } from "~/lib/diffRendering";
+import { observeResize } from "~/lib/observeResize";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { cn } from "~/lib/utils";
-import {
-  resolveWorkspaceColor,
-  workspaceColorOption,
-  workspaceDirectoryName,
-} from "~/lib/projectWorkspacePresentation";
 import { requestWorkspaceFocus } from "~/lib/workspaceFocus";
 import type { ChatFileAttachment } from "~/types";
 import { isHostPath } from "@d4research/shared/path";
 import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { ScrollArea } from "~/components/ui/scroll-area";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { ResizableColumns } from "~/components/ui/resizable-columns";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import {
   buildFileReviewComment,
@@ -150,12 +117,10 @@ import { usePreviewAvailable } from "~/browser/previewRuntime";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { previewEnvironment } from "~/state/preview";
-import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
-
 import type { AttachPreviewFile } from "../media/mediaContent";
 import { AttachmentFilePreview } from "./AttachmentFilePreview";
 import { AudioPreview, browserCanPlayAudio } from "./AudioPreview";
@@ -163,10 +128,8 @@ import { BrowserDocumentFrame, isPdfPreviewFile } from "./BrowserDocumentFrame";
 import { DelimitedTablePreview } from "./DelimitedTablePreview";
 import { PreviewImage } from "./PreviewImage";
 import FileBrowserPanel from "./FileBrowserPanel";
-import FileStructurePanel from "./FileStructurePanel";
-import GitChangesPanel from "./GitChangesPanel";
-import { CommitFileDiffView } from "./CommitFileDiffView";
-import { EditorNavigationDialog } from "./EditorNavigationDialog";
+import { FileBreadcrumbs } from "./FileBreadcrumbs";
+import { breadcrumbPathOf, retainedBreadcrumbTrail, trailChildOf } from "./filePath";
 import { ChunkedMarkdown } from "./ChunkedMarkdown";
 import { createPositionMemory, PreviewPositionKey, previewPositionKey } from "./previewPosition";
 import { splitMarkdown } from "@d4research/shared/markdownChunks";
@@ -182,16 +145,16 @@ import {
   restoreFileCommentAnnotations,
 } from "./fileCommentAnnotations";
 import { clearFileEditorNativeSelection, installFileEditorDismissal } from "./fileEditorDismissal";
-import { resolveFileEditorHistoryAction } from "./fileEditorUndo";
 import {
+  FILE_LINK_REVEAL_ATTRIBUTE,
   FILE_LINK_REVEAL_UNSAFE_CSS,
   FILE_SURFACE_SUBHEADER_CLASS,
   FileSurfaceAction,
   FileSurfaceFailure,
   FileSurfaceLoading,
-  FILE_LINK_REVEAL_ATTRIBUTE,
 } from "./fileSurfaceChrome";
-import SourceFilePreview, { type ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
+import SourceFilePreview from "./ReadOnlySourcePreview";
+import type { ReadOnlySourceQuoteSelection } from "./ReadOnlySourcePreview";
 import {
   type FileLineSelectionRange,
   FileSelectionToolbar,
@@ -208,7 +171,6 @@ import { resolveCenteredFileLineScrollTop } from "./fileLineReveal";
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
 import { useLongLineNotes } from "../diffs/StyledDiffCodeView";
 import { projectFileCacheKey } from "./fileContentRevision";
-import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import {
   filePreviewReadErrorMessage,
   isMarkdownPreviewFile,
@@ -216,9 +178,9 @@ import {
   RENDER_MARKDOWN_STORAGE_KEY,
   resolveFilePreviewPath,
   shouldShowFileExplorer,
+  workspaceAssetResource,
   resolveSiblingLookupRoot,
   siblingWorktreeLabel,
-  workspaceAssetResource,
 } from "./filePreviewMode";
 import { setMarkdownTaskChecked } from "@d4research/shared/markdownTaskEdits";
 import {
@@ -233,10 +195,40 @@ import {
   getProjectFileContents,
   getProjectFileQueryAtom,
   setProjectFileQueryData,
+  useProjectFileQuery,
   useProjectEntriesQuery,
   useProjectFileLocations,
-  useProjectFileQuery,
 } from "./projectFilesQueryState";
+import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh";
+import { useProjects } from "../../state/entities";
+import type { ThreadWorkspaceSelection } from "@d4research/contracts/threadWorkspace";
+import {
+  resolveThreadWorkspaces,
+  type SelectedProjectWorkspace,
+} from "@d4research/shared/threadWorkspaces";
+import { FileWorktreeToolbar } from "./FileWorktreeToolbar";
+import type { ProjectCodeSearchMatch, ProjectWorkspace } from "@d4research/contracts/project";
+import {
+  canGoBack as historyCanGoBack,
+  canGoForward as historyCanGoForward,
+  editorWorkspaceKey,
+  type EditorLocation,
+  useEditorNavigationStore,
+} from "~/editorNavigationStore";
+import { useExplorerViewStore } from "~/explorerViewStore";
+import {
+  resolveWorkspaceColor,
+  workspaceColorOption,
+  workspaceDirectoryName,
+} from "~/lib/projectWorkspacePresentation";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { ResizableColumns } from "~/components/ui/resizable-columns";
+import { projectEnvironment } from "~/state/projects";
+import FileStructurePanel from "./FileStructurePanel";
+import GitChangesPanel from "./GitChangesPanel";
+import { CommitFileDiffView } from "./CommitFileDiffView";
+import { EditorNavigationDialog } from "./EditorNavigationDialog";
+import { resolveFileEditorHistoryAction } from "./fileEditorUndo";
 import { SymbolNavigationDialog } from "./SymbolNavigationDialog";
 
 const NO_FILE_REVISION_ATOM = Atom.make(null);

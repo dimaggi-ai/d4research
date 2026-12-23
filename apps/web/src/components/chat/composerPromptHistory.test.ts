@@ -1,21 +1,18 @@
-import { EnvironmentId, ScheduledTaskId, ThreadId } from "@d4research/contracts";
-import {
-  formatComposerContextReference,
-  threadContextRecord,
-} from "@d4research/shared/composerContextReferences";
+import { ScheduledTaskId, EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-
-import {
-  ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
-  environmentContextRecord,
-} from "@d4research/shared/composerContextReferences";
-import { buildPlanImplementationPrompt } from "../../proposedPlan";
 import {
   buildComposerPromptHistoryEntries,
   recallableComposerPrompt,
   stepComposerPromptHistory,
   type ComposerPromptHistoryPosition,
 } from "./composerPromptHistory";
+import {
+  formatComposerContextReference,
+  threadContextRecord,
+  ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+  environmentContextRecord,
+} from "@d4research/shared/composerContextReferences";
+import { buildPlanImplementationPrompt } from "../../proposedPlan";
 
 const entries = buildComposerPromptHistoryEntries([
   { id: "m1", role: "user", text: "first" },

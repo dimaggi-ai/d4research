@@ -1,11 +1,11 @@
+import type { MessageId } from "@d4research/contracts/baseSchemas";
 import {
   latestProviderTurnForAttempt,
-  type MessageId,
+  withMessageSenderNote,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  withMessageSenderNote,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import type { ProviderAdapterSessionRuntime } from "@d4research/provider-core/server/ProviderAdapter";
 

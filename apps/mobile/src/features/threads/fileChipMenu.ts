@@ -1,6 +1,6 @@
 import { formatFilePathForClipboard } from "@d4research/client-runtime/media-actions";
 import { fileBasename } from "@d4research/shared/path";
-import type { ThreadId } from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import type { MarkdownFileContextMenu } from "../../native/SelectableMarkdownText.types";
 import { hostPreviewMimeTypeFromExtension } from "@d4research/shared/filePreview";

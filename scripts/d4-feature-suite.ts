@@ -47,7 +47,6 @@ export const D4_FEATURE_SUITES: ReadonlyArray<D4FeatureSuite> = [
       "packages/contracts/src/settings.test.ts",
       "packages/shared/src/providerHandoffPrompt.test.ts",
       "apps/web/src/providerHandoff.test.ts",
-      "apps/web/src/modelPickerHandoff.test.ts",
       "apps/web/src/composer-logic.test.ts",
       "apps/web/src/composerDraftStore.test.ts",
       "apps/web/src/providerInstances.test.ts",

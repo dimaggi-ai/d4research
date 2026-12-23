@@ -2,23 +2,22 @@ import type { ProviderMentionSkill } from "@d4research/client-runtime/providerSk
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { SideThreadOpenIntent } from "@d4research/client-runtime/side-thread";
 import type { ThreadRunSummary } from "@d4research/client-runtime/state/models";
-import type {
-  ProviderApprovalDecision,
-  ResponseContextRecord,
-  RuntimeRequestId,
-  WorktreeSetupSnapshot,
-} from "@d4research/contracts";
 import {
+  type RuntimeRequestId,
   type EnvironmentId,
   type MessageId,
-  type OrchestrationV2TurnItem,
   type RunAttemptId,
-  type ScopedThreadRef,
   type RunId,
-  ThreadId,
   type TurnItemId,
-} from "@d4research/contracts";
-import type { AsyncResult, Atom } from "effect/reactivity";
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import type { ResponseContextRecord } from "@d4research/contracts/composerContext";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import type { CommandOutputView } from "@d4research/client-runtime/state/command-output";
 import type { WorkflowOpening } from "@d4research/client-runtime/state/subagentRuntime";
 import { createContext, type MouseEvent, type ReactNode } from "react";

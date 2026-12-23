@@ -1,9 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { GUEST_MESSAGE_MAX_LENGTH } from "@d4research/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { HttpServerRequest } from "effect/http";
-
+import { GUEST_MESSAGE_MAX_LENGTH } from "@d4research/contracts/guestShare";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import { readSubmission } from "./http.ts";
 
 it.effect("keeps a JSON file a guest attaches as a file, not a form field", () =>

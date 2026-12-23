@@ -2,63 +2,39 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { createPackageWithOptions, extractFile } from "@electron/asar";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
-import * as Deferred from "effect/Deferred";
-import * as Fiber from "effect/Fiber";
-import * as Cause from "effect/Cause";
-import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as PlatformError from "effect/PlatformError";
-import * as Option from "effect/Option";
+import * as Exit from "effect/Exit";
 import * as Path from "effect/Path";
-import * as Sink from "effect/Sink";
 import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { fromYaml } from "@d4research/shared/schemaYaml";
-
 import {
   buildDesktopBundles,
-  copyDesktopBuildArtifacts,
-  DesktopBuildManifestRestoreError,
   BundleNotSelfContainedError,
   BuildCommandFailedError,
-  parseWslRuntimeArchiveMembers,
   readWorkspaceConfig,
   createBuildConfig,
   DESKTOP_FILE_EXCLUSIONS,
-  UnsupportedDesktopBuildArchitectureError,
-  MacPasskeySigningConfigurationResolutionError,
   packWindowsServerAsar,
   pruneOnnxBindings,
-  preflightWindowsDesktopBuild,
   renderMacPasskeyEntitlements,
   resolveMacFileExclusions,
   resolveMacWebAuthnEntitlements,
   resolveMacPasskeySigningConfiguration,
   resolveMergedStageDependencies,
-  resolveBuildOptions,
   StagePackageMutationOutsideStageError,
   stageWslRuntimeArchive,
-  ancestorNodeModulesPaths,
-  copyDirectoryPreservingSymlinks,
-  LinuxBrowserSecretHostError,
-  LinuxPackagedAppMissingError,
-  LINUX_REQUIRED_RESOURCE_EXECUTABLES,
-  MacPackagedAppMissingError,
-  stageBrowserSecret,
   validateLinuxPackagedPayload,
   validateMacPackagedPayload,
   validateWindowsPackagedPayload,
   verifyPackagedBundleIsSelfContained,
-  WindowsPrimaryNativeProbeError,
-  WindowsDesktopBuildPrerequisitesMissingError,
   WindowsPackagedPayloadValidationError,
   stageCursorSdkPlatformPackages,
   WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT,
@@ -68,9 +44,25 @@ import {
   WSL_RUNTIME_ARCHIVE_HASH_EXTRA_RESOURCE,
   WSL_RUNTIME_ARCHIVE_HASH_NAME,
   WSL_RUNTIME_ARCHIVE_NAME,
+  wslRuntimeArchiveStem,
+  copyDesktopBuildArtifacts,
+  DesktopBuildManifestRestoreError,
+  parseWslRuntimeArchiveMembers,
+  UnsupportedDesktopBuildArchitectureError,
+  MacPasskeySigningConfigurationResolutionError,
+  preflightWindowsDesktopBuild,
+  resolveBuildOptions,
+  ancestorNodeModulesPaths,
+  copyDirectoryPreservingSymlinks,
+  LinuxBrowserSecretHostError,
+  LinuxPackagedAppMissingError,
+  LINUX_REQUIRED_RESOURCE_EXECUTABLES,
+  MacPackagedAppMissingError,
+  stageBrowserSecret,
+  WindowsPrimaryNativeProbeError,
+  WindowsDesktopBuildPrerequisitesMissingError,
   bundlesMacServerRuntime,
   isBundledServerBuildUsable,
-  wslRuntimeArchiveStem,
 } from "./build-desktop-artifact.ts";
 import {
   ReleasePackageManifestError,
@@ -78,6 +70,13 @@ import {
 } from "./update-release-package-versions.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { symlinksSupported } from "@d4research/shared/testing/symlinks";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
+import * as Option from "effect/Option";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 
 const encodeModuleUrl = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 const decodePackageVersion = Schema.decodeUnknownEffect(

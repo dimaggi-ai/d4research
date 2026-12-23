@@ -1,15 +1,15 @@
-import { AuthAdministrativeScopes } from "@d4research/contracts";
 import {
   AuthStandardClientScopes,
-  type AuthEnvironmentScope,
-  type AuthMcpClientAccess,
-  type AuthPairingLink,
   mcpApprovalCode,
   PAIRING_CODE_ALPHABET,
   PAIRING_CODE_LENGTH,
   parseMcpApprovalCode,
+  type AuthEnvironmentScope,
+  type AuthMcpClientAccess,
+  type AuthPairingLink,
   type ServerAuthBootstrapMethod,
-} from "@d4research/contracts";
+  AuthAdministrativeScopes,
+} from "@d4research/contracts/auth";
 import {
   DESKTOP_BOOTSTRAP_TOKEN_WINDOW_MS,
   isValidDesktopBootstrapToken,
@@ -26,7 +26,6 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
 import * as ServerConfig from "../config.ts";
 import * as AuthPairingLinks from "../persistence/AuthPairingLinks.ts";
 

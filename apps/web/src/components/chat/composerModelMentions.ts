@@ -1,5 +1,5 @@
 import { rankComposerModelMentions } from "@d4research/client-runtime/composer-model-mentions";
-import type { ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 
 import { isProviderInstancePickerReady, type ProviderInstanceEntry } from "../../providerInstances";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";

@@ -1,5 +1,3 @@
-import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
-import { D4AgentHomeHeader } from "../agent-awareness/D4Agent";
 import { createListedThreadGroupsCache } from "@d4research/client-runtime/state/thread-groups";
 import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
@@ -8,7 +6,6 @@ import {
   threadListRowsAreEqual,
 } from "@d4research/client-runtime/state/thread-list";
 import { useGT, useMessages } from "gt-react-native";
-
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { usePaneRole } from "../../components/ui/Pane";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -19,14 +16,15 @@ import type { ThreadMoveDestination } from "../threads/threadOrder";
 import type { LegendListRef, LegendListState } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { THREAD_LIST_ROW_LAYOUT } from "../threads/threadListAnimations";
-import {
-  type EnvironmentProject,
-  type EnvironmentThreadShell,
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
 import { pickableProjectGroups } from "@d4research/client-runtime/state/project-grouping";
 import { threadSearchMatchKey } from "@d4research/client-runtime/state/thread-search";
 import type { ThreadSelectionState } from "@d4research/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@d4research/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,
@@ -51,7 +49,6 @@ import { NativeScrollViewMarker as ScrollViewMarker } from "../../native/NativeS
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { cn } from "../../lib/cn";
 import {
   ANDROID_READING_MAX_WIDTH,
@@ -138,6 +135,8 @@ import {
   useThreadListSelection,
   type BulkThreadListHandlers,
 } from "../threads/ThreadListSelectionBar";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
+import { D4AgentHomeHeader } from "../agent-awareness/D4Agent";
 
 interface HomeScreenProps {
   /** Whether this list is the one on screen; see `useHomeRouteVisible`. */

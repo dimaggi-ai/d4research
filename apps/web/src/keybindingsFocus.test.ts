@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { KeybindingCommand } from "@d4research/contracts";
+import type { KeybindingCommand } from "@d4research/contracts/keybindings";
 import { compileResolvedKeybindingsConfig } from "@d4research/shared/keybindings";
 import { resolveShortcutCommand } from "./keybindings";
 import * as editableFocus from "./lib/editableFocus";

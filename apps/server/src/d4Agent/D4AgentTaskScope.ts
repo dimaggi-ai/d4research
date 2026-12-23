@@ -1,10 +1,7 @@
 import { pipelineFingerprint } from "./PipelineCatalog.ts";
-import {
-  D4AgentError,
-  type D4AgentSettings,
-  type ServerSettings,
-  type ThreadId,
-} from "@d4research/contracts";
+import { D4AgentError, type D4AgentSettings } from "@d4research/contracts/d4Agent";
+import type { ServerSettings } from "@d4research/contracts/settings";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

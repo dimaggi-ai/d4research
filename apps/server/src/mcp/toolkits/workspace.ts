@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@d4research/contracts";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
 import * as McpToolAccess from "../McpToolAccess.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import {
@@ -8,11 +8,13 @@ import {
   ThreadWorkspaceSelectInput,
   ThreadWorkspaceCreateInput,
   ThreadWorkspaceResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadWorkspace";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 import * as Effect from "effect/Effect";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import {
   McpInvocationContext,
   requireMcpCapability,

@@ -3,10 +3,9 @@ import type {
   DesktopBridge,
   DesktopUpdateActionResult,
   DesktopUpdateState,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import { desktopUpdateChannelOf } from "@d4research/shared/cliRelease";
 import { mSource, msg } from "gt-react";
-
 import type { MessageResolver } from "../i18n/messages";
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
 import { isWindowsPlatform } from "../lib/utils";

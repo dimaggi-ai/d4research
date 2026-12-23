@@ -4,13 +4,13 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import * as NodeAssert from "node:assert/strict";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Config from "../apps/server/src/config.ts";
 import * as Settings from "../apps/server/src/serverSettings.ts";
 import * as Secrets from "../apps/server/src/auth/ServerSecretStore.ts";
@@ -52,6 +52,7 @@ async function main() {
       updateSettings: () => Effect.die("unused"),
       updateProviderInstance: () => Effect.die("unused"),
       updateProjectMcpServer: () => Effect.die("unused"),
+      updateProjectSettingsOverrides: () => Effect.die("unused"),
       streamChanges: Stream.empty,
       subscribeChanges: Effect.succeed(Stream.empty),
     }),

@@ -1,5 +1,5 @@
 import type { MemoryPlace } from "@d4research/client-runtime/state/almanac-text";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 export interface MemoryViewProps {
   readonly environmentId: EnvironmentId;

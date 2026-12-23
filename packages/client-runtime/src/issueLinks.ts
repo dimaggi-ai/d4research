@@ -1,10 +1,10 @@
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
 import {
   IssueTrackerKind,
   issueTrackerBindingScopes,
   type IssueRef,
   type IssueTrackerConnectionList,
-  type RepositoryIdentity,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import {
   LINEAR_HOST,
   LINEAR_KIND,

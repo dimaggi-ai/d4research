@@ -1,8 +1,8 @@
-import type { ResearchPromptFile } from "@d4research/contracts";
 import {
+  type ResearchPromptFile,
   RESEARCH_PROMPT_FILE_MAX_CHARS,
   RESEARCH_PROMPT_FILE_MAX_COUNT,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 
 export const ACCEPTED_PROMPT_FILE_SUFFIXES = [".md", ".markdown", ".txt"] as const;
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import { derivePhysicalProjectKey } from "./logicalProject";
 

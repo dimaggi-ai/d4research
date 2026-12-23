@@ -1,14 +1,11 @@
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  AntigravitySettings,
-  ProviderDriverKind,
-  type ProviderInstallState,
-  ProviderSetupError,
-  RuntimeMode,
-  type ServerProvider,
-  settingsSecretLiteral,
-} from "@d4research/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@d4research/contracts/model";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import { type ProviderInstallState, ProviderSetupError } from "@d4research/contracts/providerSetup";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { AntigravitySettings } from "@d4research/contracts/settings";
+import { settingsSecretLiteral } from "@d4research/contracts/settingsSecretValue";
 import {
   createProviderVersionAdvisory,
   homebrewOwnershipFromCommandPath,

@@ -1,10 +1,7 @@
-import {
-  ProviderOptionDescriptor,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerSettings,
-} from "@d4research/contracts";
+import { ProviderOptionDescriptor } from "@d4research/contracts/model";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@d4research/contracts/server";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { createModelCapabilities } from "@d4research/shared/model";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

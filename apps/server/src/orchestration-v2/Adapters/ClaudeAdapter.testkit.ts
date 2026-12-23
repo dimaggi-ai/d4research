@@ -1,4 +1,10 @@
-import { ClaudeSettings } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  ProviderReplayEntry,
+  type ProviderReplayTranscript,
+} from "@d4research/contracts/orchestrationV2";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
+import { ClaudeSettings } from "@d4research/contracts/settings";
 import {
   query,
   type CanUseTool,
@@ -11,12 +17,6 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { SpawnExecutableResolution } from "@d4research/shared/shell";
-import {
-  ProviderReplayEntry,
-  type ModelSelection,
-  type ProviderApprovalDecision,
-  type ProviderReplayTranscript,
-} from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
@@ -27,7 +27,6 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
 import * as ServerConfig from "../../config.ts";
 import {
   isWindowsClaudeLauncherShimPath,
@@ -44,8 +43,8 @@ import {
   makeReplayServerConfig,
   type OrchestratorV2ProviderReplayHarness,
 } from "../../../testkit/ProviderReplayHarness.ts";
-import { withoutSessionContext } from "../../../testkit/sessionContext.ts";
 import type { ProviderReplayGate } from "@d4research/provider-testing/replayGate";
+import { withoutSessionContext } from "../../../testkit/sessionContext.ts";
 
 export const CLAUDE_AGENT_SDK_REPLAY_PROTOCOL = "claude-agent-sdk.query" as const;
 export const claudeBackgroundWakeResultLabel = (wakeNumber: number) =>

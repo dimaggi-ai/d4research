@@ -1,9 +1,7 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import {
-  AuthFilesystemWriteScope,
-  type EnvironmentId,
-  ProjectWriteFileError,
-} from "@d4research/contracts";
+import { AuthFilesystemWriteScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ProjectWriteFileError } from "@d4research/contracts/project";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -13,7 +11,7 @@ import {
 } from "@d4research/client-runtime/state/runtime";
 import { fileContentRevision } from "@d4research/shared/fileContentRevision";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getMessages, msg } from "gt-react";
 import { useEffect } from "react";
 

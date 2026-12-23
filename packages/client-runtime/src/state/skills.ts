@@ -1,6 +1,5 @@
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
-
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import type { PreparedConnection } from "../connection/model.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
 import { ManagedRelayDpopSigner } from "../relay/managedRelay.ts";

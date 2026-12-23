@@ -1,8 +1,7 @@
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { useState } from "react";
 import { DownloadIcon, Link2Icon, SearchIcon, Share2Icon } from "lucide-react";
-import { ENABLED_BY_DEFAULT_SKILL_MAX_COUNT } from "@d4research/contracts";
-
+import { ENABLED_BY_DEFAULT_SKILL_MAX_COUNT } from "@d4research/contracts/settings";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";

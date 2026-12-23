@@ -1,8 +1,5 @@
-import {
-  type ModelCapabilities,
-  ProviderDriverKind,
-  type ProviderOptionDescriptor,
-} from "@d4research/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@d4research/contracts/model";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { type CustomModelDefinition, createModelCapabilities } from "@d4research/shared/model";
 import { mSource, msg, type M, type Msg } from "gt-react";
 

@@ -2,24 +2,25 @@
 import * as NodeHttp from "node:http";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { createOpencodeClient, type ToolPart } from "@opencode-ai/sdk/v2";
+import { type ToolPart, createOpencodeClient } from "@opencode-ai/sdk/v2";
 import {
   CheckpointId,
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type ProviderOptionSelection,
-} from "@d4research/contracts";
-import { D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
+} from "@d4research/contracts/baseSchemas";
+import type { ProviderOptionSelection } from "@d4research/contracts/model";
+import type {
+  OrchestrationV2ProviderThread,
+  OrchestrationV2ProviderTurn,
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as IdAllocator from "@d4research/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import {
@@ -46,7 +47,6 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
-
 import { OpenCodeSettings } from "../settings.ts";
 import {
   advanceOpenCodePromptAdmission,
@@ -54,12 +54,13 @@ import {
   makeOpenCodeProtocolLogger,
   openCodeBoundaryAfterProviderTurn,
   openCodeChildPermissionRules,
-  openCodeContextUsage,
   openCodePermissionRules,
   OPENCODE_PROVIDER,
+  openCodeContextUsage,
 } from "./adapter.ts";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
+import { D4_AGENT_TOOLS } from "@d4research/provider-core/server/d4AgentPolicy";
 
 const encodeJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const decodeSettings = Schema.decodeEffect(OpenCodeSettings);

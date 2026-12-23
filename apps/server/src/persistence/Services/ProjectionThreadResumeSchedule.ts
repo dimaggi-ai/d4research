@@ -1,9 +1,9 @@
-import { IsoDateTime, NonNegativeInt, ProviderInstanceId, ThreadId } from "@d4research/contracts";
+import { IsoDateTime, NonNegativeInt, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-
 import type { ProjectionRepositoryError } from "../Errors.ts";
 
 export const ProjectionThreadResumeSchedule = Schema.Struct({

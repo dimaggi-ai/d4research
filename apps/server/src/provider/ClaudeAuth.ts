@@ -1,8 +1,5 @@
-import {
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-  ProviderSetupError,
-} from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { type ProviderAuthMethod, ProviderSetupError } from "@d4research/contracts/providerSetup";
 import type { ProviderAuthController } from "@d4research/provider-core/server/auth";
 import { collectUint8StreamText } from "@d4research/provider-core/server/collectStreamText";
 import * as ProviderAuthFlow from "@d4research/provider-core/server/providerAuthFlow";

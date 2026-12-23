@@ -1,13 +1,12 @@
-import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
-import type { OpenCodeSettings } from "../settings.ts";
+import {
+  resolveProviderProbeTimeoutMs,
+  isWindowsCommandNotFound,
+  collectStreamAsString,
+} from "@d4research/provider-core/server/snapshotProbe";
 import * as NodeURL from "node:url";
-import * as Jsonc from "jsonc-parser";
-
-import type {
-  ChatAttachment,
-  ModelSelection,
-  ProviderApprovalDecision,
-} from "@d4research/contracts";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
 import type {
   Agent,
   Command,
@@ -37,11 +36,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
 import { signalProcessGroup } from "@d4research/provider-core/server/processGroup";
-import { isWindowsCommandNotFound } from "@d4research/provider-core/server/snapshotProbe";
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
-import { collectStreamAsString } from "@d4research/provider-core/server/snapshotProbe";
 import * as NetService from "@d4research/shared/Net";
 import { trackAgentProcess, AgentScope } from "@d4research/shared/AgentScope";
 import { imageMimeTypeFromBytes } from "@d4research/shared/image";
@@ -52,6 +48,8 @@ import {
 } from "@d4research/shared/model";
 import { parseSemver } from "@d4research/shared/semver";
 import { resolveSpawnCommand } from "@d4research/shared/shell";
+import type { OpenCodeSettings } from "../settings.ts";
+import * as Jsonc from "jsonc-parser";
 import { sharedToolGuardEnvironment } from "@d4research/shared/toolGuardRuntime";
 const encodeUnknownJsonStringExit = Schema.encodeUnknownExit(Schema.fromJsonString(Schema.Unknown));
 const OPENCODE_EMPTY_CONFIG_CONTENT = "{}";

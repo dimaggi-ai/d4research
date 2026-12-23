@@ -1,10 +1,9 @@
-import {
-  RuntimeTaskId,
-  type ProviderRuntimeTaskStartedEvent,
-  type ProviderRuntimeTaskProgressEvent,
-  type ProviderRuntimeTaskCompletedEvent,
-  type TurnId,
-} from "@d4research/contracts";
+import { RuntimeTaskId, type TurnId } from "@d4research/contracts/baseSchemas";
+import type {
+  ProviderRuntimeTaskStartedEvent,
+  ProviderRuntimeTaskProgressEvent,
+  ProviderRuntimeTaskCompletedEvent,
+} from "@d4research/contracts/providerRuntime";
 
 type TaskEvent =
   | Pick<ProviderRuntimeTaskStartedEvent, "type" | "payload" | "turnId">

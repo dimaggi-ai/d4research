@@ -16,12 +16,9 @@ import {
 } from "@d4research/client-runtime/relative-time";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { resolveLinkedThreadOpen } from "@d4research/client-runtime/linked-thread";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedThreadRef,
-  type WorkflowRunDetail,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { WorkflowRunDetail } from "@d4research/contracts/workflow";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,

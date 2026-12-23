@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import type { AtomCommandResult } from "@d4research/client-runtime/state/runtime";
 import {

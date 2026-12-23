@@ -5,7 +5,7 @@ import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { threadCanStartHandoff } from "@d4research/client-runtime/state/peerLinks";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";

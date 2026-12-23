@@ -1,6 +1,7 @@
 // Only a recorded research delegate call proves research ran. Narration, tool
 // discovery and completion claims alone must trigger the persisted warning.
-import type { OrchestrationV2ThreadProjection, RunId } from "@d4research/contracts";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
+import type { RunId } from "@d4research/contracts/baseSchemas";
 import { parseDevTrigger } from "@d4research/shared/devPipeline";
 import { parseResearchTrigger } from "@d4research/shared/researchPipeline";
 

@@ -1,4 +1,7 @@
-import type { UsageLimitHistory, UsageLimitHistoryPoint } from "@d4research/contracts";
+import type {
+  UsageLimitHistory,
+  UsageLimitHistoryPoint,
+} from "@d4research/contracts/usageLimitHistory";
 import { formatAgo, formatResetAt } from "@d4research/shared/limitsFormat";
 import {
   useMemo,
@@ -6,7 +9,6 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-
 import { cn } from "../../lib/utils";
 import { ClaudeAI, OpenAI } from "../Icons";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";

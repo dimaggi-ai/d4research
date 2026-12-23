@@ -14,11 +14,9 @@ import * as Sqlite from "../persistence/Sqlite.ts";
 import { assert, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import * as SkillsInventory from "../skillsInventory.ts";
+import { ChatAttachmentId } from "@d4research/contracts/chatAttachment";
 import {
-  ChatAttachmentId,
   CommandId,
-  DEFAULT_D4_AGENT_SETTINGS,
-  DEFAULT_D4_AGENT_TASK_MODEL_SELECTION,
   MessageId,
   NodeId,
   ProviderThreadId,
@@ -27,24 +25,30 @@ import {
   RunId,
   ProjectId,
   ScheduledTaskId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
-  type AgentMonitorUpdate,
+  AuthSessionId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  DEFAULT_D4_AGENT_SETTINGS,
+  DEFAULT_D4_AGENT_TASK_MODEL_SELECTION,
   type D4AgentGuardVerdict,
   type D4AgentSettings,
   type D4AgentTaskPlan,
   type D4HostRoutinesState,
   type D4AgentSystemCheck,
-  type DecisionAnswer,
-  type ModelSelection,
-  type OrchestrationV2Command,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2RuntimeRequest,
-  type ServerProvider,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { AgentMonitorUpdate } from "@d4research/contracts/agentMonitor";
+import type { DecisionAnswer } from "@d4research/contracts/decisionMcp";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2RuntimeRequest,
+} from "@d4research/contracts/orchestrationV2";
+import type { ServerProvider } from "@d4research/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -86,7 +90,6 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
-import { AuthSessionId } from "@d4research/contracts";
 import * as Apns from "../notifications/Apns.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 

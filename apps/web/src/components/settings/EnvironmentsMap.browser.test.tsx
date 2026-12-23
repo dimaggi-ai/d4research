@@ -1,7 +1,8 @@
-import { EnvironmentId, type PeerLinkSummary } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PeerLinkSummary } from "@d4research/contracts/peerLink";
 import { PrimaryConnectionTarget } from "@d4research/client-runtime/connection";
 import * as DateTime from "effect/DateTime";
-import { Option } from "effect";
+import * as Option from "effect/Option";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

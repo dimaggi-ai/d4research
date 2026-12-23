@@ -1,4 +1,7 @@
-import { DesktopShellEnvironmentSnapshot, ShellEnvironmentPatch } from "@d4research/contracts";
+import {
+  DesktopShellEnvironmentSnapshot,
+  ShellEnvironmentPatch,
+} from "@d4research/contracts/resourceTelemetry";
 import {
   applyShellEnvironment,
   buildEnvironmentCaptureCommand,

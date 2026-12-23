@@ -1,20 +1,16 @@
 import { layerInProcessMcpServer, toolkitRegistration } from "../McpHttpServer.ts";
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  ProjectId,
-  RunId,
-  type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+import { EnvironmentId, ThreadId, ProjectId, RunId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { ThreadManagementService } from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import { McpInvocationContext, type McpInvocationScope } from "../McpInvocationContext.ts";
 import { MemoryToolkit, MemoryHandlersLive } from "./memory.ts";

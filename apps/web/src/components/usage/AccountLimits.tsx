@@ -2,9 +2,11 @@ import { Tooltip, TooltipTrigger, TooltipPopup } from "../ui/tooltip";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 // Render every reported window so provider window changes do not require a client release.
 // Caption multiple account groups to prevent mixing their limits; always label percentages as used.
-import type { AccountLimitsSnapshot, AccountLimitsWindow } from "@d4research/contracts";
+import type {
+  AccountLimitsSnapshot,
+  AccountLimitsWindow,
+} from "@d4research/contracts/accountLimits";
 import { useEffect, useState } from "react";
-
 import { resolveEnvironmentOptionLabel } from "../BranchToolbar.logic";
 import { cn } from "../../lib/utils";
 import {

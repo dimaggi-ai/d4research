@@ -1,9 +1,9 @@
 import type { ArchivedSnapshotEntry } from "@d4research/client-runtime/state/threads";
-import type { OrchestrationProjectShell, OrchestrationV2ThreadShell } from "@d4research/contracts";
-import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import type { OrchestrationV2ThreadShell } from "@d4research/contracts/orchestrationV2";
+import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";
-
 import { buildArchivedThreadGroups, splitArchiveEnvironments } from "./archivedThreadList";
 import { makeRawThreadShell } from "../../test-fixtures";
 

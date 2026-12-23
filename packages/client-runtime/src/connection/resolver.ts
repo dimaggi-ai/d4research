@@ -1,22 +1,12 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
-import type {
-  AuthClientPresentationMetadata,
-  ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import { environmentGatewayPath } from "@d4research/shared/environmentGateway";
-
-import {
-  appendClientConnectionParams,
-  resolveRemoteWebSocketConnectionUrl,
-} from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import {
@@ -36,14 +26,15 @@ import {
   PullRequestRoutingPermissions,
   pullRequestRoutingConnectionKey,
 } from "./pullRequestRoutingPermissions.ts";
-import type {
-  BearerConnectionTarget,
-  ConnectionTarget,
-  PreparedConnection,
-  PrimaryConnectionTarget,
-  SshConnectionTarget,
+import {
+  type BearerConnectionTarget,
+  type ConnectionTarget,
+  type PreparedConnection,
+  type PrimaryConnectionTarget,
+  type SshConnectionTarget,
+  ConnectionBlockedError,
+  type ConnectionAttemptError,
 } from "./model.ts";
-import { ConnectionBlockedError, type ConnectionAttemptError } from "./model.ts";
 import * as ConnectionProfileStore from "./profileStore.ts";
 import {
   appendOrchestrationProtocol,
@@ -51,6 +42,13 @@ import {
 } from "./compatibility.ts";
 import { credentialConnectionId, isSharedHostConnectionTarget } from "./routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
+import type { AuthClientPresentationMetadata } from "@d4research/contracts/auth";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import { environmentGatewayPath } from "@d4research/shared/environmentGateway";
+import {
+  appendClientConnectionParams,
+  resolveRemoteWebSocketConnectionUrl,
+} from "../authorization/remote.ts";
 
 export class ConnectionResolver extends Context.Service<
   ConnectionResolver,

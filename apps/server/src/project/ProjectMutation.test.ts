@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import { CommandId, type Project, ProjectId } from "@d4research/contracts";
+import { CommandId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { Project } from "@d4research/contracts/project";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-
 import { ProjectNotEmptyError } from "./ProjectService.ts";
 import { mutateProjectWithClone } from "./ProjectMutation.ts";
 

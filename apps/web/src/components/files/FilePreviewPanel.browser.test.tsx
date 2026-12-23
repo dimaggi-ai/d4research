@@ -1,25 +1,21 @@
 import { DEFAULT_THEMES, preloadHighlighter } from "@pierre/diffs";
-import {
-  EnvironmentId,
-  ThreadId,
-  ProjectReadFileError,
-  type ProjectReadFileResult,
-} from "@d4research/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProjectReadFileError, type ProjectReadFileResult } from "@d4research/contracts/project";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { StrictMode, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import appCss from "~/index.css?inline";
-import { useEditorNavigationStore } from "~/editorNavigationStore";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
 import {
   createWorkspaceFocusController,
-  startWorkspaceFocus,
   workspaceAreaProps,
+  startWorkspaceFocus,
 } from "~/lib/workspaceFocus";
+import { useEditorNavigationStore } from "~/editorNavigationStore";
 
 const state = vi.hoisted(() => ({
   file: null as ProjectReadFileResult | null,
@@ -32,7 +28,7 @@ const state = vi.hoisted(() => ({
   assetUrlForRevision: null as
     | ((revision: string | null | undefined) => import("~/assets/assetUrls").AssetUrlState)
     | null,
-  assetResources: [] as Array<import("@d4research/contracts").AssetResource>,
+  assetResources: [] as Array<import("@d4research/contracts/assets").AssetResource>,
   mintUrl: vi.fn<() => Promise<string | null>>(),
   browserAssetMints: 0,
   openedBrowserUrls: [] as string[],
@@ -84,7 +80,7 @@ vi.mock(import("~/assets/assetUrls"), async (original) => ({
   useAssetUrlRefresh: () => state.mintUrl,
   useAssetUrlState: (
     _environmentId: unknown,
-    resource: import("@d4research/contracts").AssetResource | null,
+    resource: import("@d4research/contracts/assets").AssetResource | null,
     revision?: string | null,
   ) => {
     if (resource) state.assetResources.push(resource);

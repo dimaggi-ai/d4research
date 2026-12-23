@@ -1,7 +1,6 @@
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { render } from "../../../test/render";
 
 const updateSettings = vi.hoisted(() => vi.fn());

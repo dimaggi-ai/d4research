@@ -1,12 +1,8 @@
 import { loadProviderModule } from "@d4research/provider-core/server/lazyAdapter";
 import { resolveProviderProbeTimeoutMs } from "@d4research/provider-core/server/snapshotProbe";
-import {
-  type ModelCapabilities,
-  ProviderDriverKind,
-  type ProviderOptionDescriptor,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@d4research/contracts/model";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import type { ServerProviderAuth, ServerProviderModel } from "@d4research/contracts/server";
 import type { KiroSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { createModelCapabilities } from "@d4research/shared/model";
@@ -16,7 +12,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { ChildProcess, type ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { KIRO_AGENT_CONFIG_ID, KIRO_SUPPORTED_RUNTIME_MODES } from "./constants.ts";
 import {

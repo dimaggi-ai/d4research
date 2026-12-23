@@ -1,6 +1,6 @@
 import * as NetService from "@d4research/shared/Net";
 import { isWildcardHost, normalizeHostname } from "@d4research/shared/hostClassification";
-import { DesktopBackendBootstrap } from "@d4research/contracts";
+import { DesktopBackendBootstrap } from "@d4research/contracts/desktopBootstrap";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -14,7 +14,6 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as CliError from "effect/cli/CliError";
-
 import { readBootstrapEnvelope } from "../bootstrap.ts";
 import { resolveServiceLauncherMode } from "../cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";

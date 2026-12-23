@@ -1,24 +1,24 @@
 // Issues and pull requests for workflows: the same trackers and hosts the app's own Issues and
 // Pull requests pages read, through the project's credentials. A step names a project the way
 // an agent step does, by id or by folder.
+import { PositiveInt, ProjectId, TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
 import {
   IssueDetail,
   IssueListEntry,
+  IssueRef,
   type IssueCreateResult,
   type IssueListState,
-  IssueRef,
+} from "@d4research/contracts/issue";
+import {
   type PullRequestAction,
   type PullRequestDetail,
   type PullRequestListCursors,
-  PullRequestListEntry,
   type PullRequestListState,
   type PullRequestMergeMethod,
   type PullRequestRef,
-  PositiveInt,
-  ProjectId,
-  TrimmedNonEmptyString,
-  WorkflowReferenceKind,
-} from "@d4research/contracts";
+  PullRequestListEntry,
+} from "@d4research/contracts/pullRequest";
+import { WorkflowReferenceKind } from "@d4research/contracts/workflow";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

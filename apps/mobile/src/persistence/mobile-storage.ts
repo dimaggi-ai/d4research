@@ -1,18 +1,17 @@
-import { EnvironmentId } from "@d4research/contracts";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-
+import * as MobileSecureStorage from "./mobile-secure-storage";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   isRelayManagedConnection,
   type SavedRemoteConnection,
   toStableSavedRemoteConnection,
 } from "../lib/connection";
-import * as MobileSecureStorage from "./mobile-secure-storage";
 
 const CONNECTIONS_KEY = "t3code.connections";
 const AGENT_AWARENESS_DEVICE_ID_KEY = "t3code.agent-awareness.device-id";
@@ -152,7 +151,7 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     readonly connections?: ReadonlyArray<SavedRemoteConnection>;
   }>(CONNECTIONS_KEY).pipe(
     Effect.map((parsed) =>
-      pipe(
+      Function.pipe(
         parsed?.connections ?? [],
         Arr.filter(
           (connection) =>
@@ -169,13 +168,13 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     const current = yield* loadSavedConnections;
     const stableConnection = toStableSavedRemoteConnection(connection);
     const next = current.some((entry) => entry.environmentId === connection.environmentId)
-      ? pipe(
+      ? Function.pipe(
           current,
           Arr.map((entry) =>
             entry.environmentId === connection.environmentId ? stableConnection : entry,
           ),
         )
-      : pipe(current, Arr.append(stableConnection));
+      : Function.pipe(current, Arr.append(stableConnection));
     yield* writeJson(CONNECTIONS_KEY, { connections: next });
   });
 
@@ -183,7 +182,7 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     environmentId: EnvironmentId,
   ) {
     const current = yield* loadSavedConnections;
-    const next = pipe(
+    const next = Function.pipe(
       current,
       Arr.filter((entry) => entry.environmentId !== environmentId),
     );
@@ -234,7 +233,7 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     readonly threads?: ReadonlyArray<RecentThreadShortcut>;
   }>(RECENT_THREAD_SHORTCUTS_KEY).pipe(
     Effect.map((parsed) =>
-      pipe(
+      Function.pipe(
         parsed?.threads ?? [],
         Arr.filter(
           (thread) =>

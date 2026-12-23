@@ -1,6 +1,5 @@
-import type { UsageLimitHistoryPoint } from "@d4research/contracts";
+import type { UsageLimitHistoryPoint } from "@d4research/contracts/usageLimitHistory";
 import { describe, expect, it } from "vite-plus/test";
-
 import { historyAxisTicks, historyPointsByDay, nearestHistoryPoint } from "./usageLimitHistoryAxis";
 
 const point = (measuredAt: string, remainingPercent: number): UsageLimitHistoryPoint =>

@@ -3,11 +3,11 @@ import {
   PrimaryConnectionTarget,
   type PreparedConnection,
 } from "@d4research/client-runtime/connection";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { appendEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
 import { extractTrailingProviderHandoffContext } from "@d4research/shared/providerHandoffPrompt";
 import { vi } from "vite-plus/test";
-
 import {
   buildProviderHandoffMemory,
   buildImmediateProviderHandoffMessage,

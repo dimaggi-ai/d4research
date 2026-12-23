@@ -1,6 +1,5 @@
-import type { BrowserLinkTarget } from "@d4research/contracts";
+import type { BrowserLinkTarget } from "@d4research/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { resolveLinkTarget } from "./browserLinkTarget";
 
 const settings = vi.hoisted(() => ({ browserLinkTarget: "system" as BrowserLinkTarget }));

@@ -22,21 +22,18 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import { RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { canStartProviderTurn, type ServerProvider } from "@d4research/contracts/server";
+import type { CanonicalRequestType } from "@d4research/contracts/providerRuntime";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import {
-  RunId,
-  canStartProviderTurn,
-  type CanonicalRequestType,
-  type ChatAttachment,
   type PipelineTargetPolicy,
-  ProviderInstanceId,
   RESEARCH_DELEGATION_BUDGET_PER_TURN,
-  ThreadId,
   type ResearchPromptFile,
-  type RuntimeMode,
-  type ServerProvider,
   type ServerSettings,
-} from "@d4research/contracts";
-
+} from "@d4research/contracts/settings";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { resolveResearchDelegateTimeoutMillis } from "../../researchDelegateTiming.ts";
 import { ServerSettingsService } from "../../../serverSettings.ts";

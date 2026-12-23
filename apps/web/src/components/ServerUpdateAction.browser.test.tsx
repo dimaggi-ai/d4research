@@ -1,18 +1,16 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  AuthSessionState,
-  type BundledServerRuntime,
-  type EnvironmentId,
-} from "@d4research/contracts";
-import type { EnvironmentPresentation } from "~/state/environments";
-import * as Option from "effect/Option";
+import { AuthSessionState } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { act, render, type Screen } from "../../test/render";
+import type { BundledServerRuntime } from "@d4research/contracts/ipc";
+import type { EnvironmentPresentation } from "~/state/environments";
+import * as Option from "effect/Option";
 
 type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 const testState = vi.hoisted(() => ({

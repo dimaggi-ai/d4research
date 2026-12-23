@@ -1,13 +1,12 @@
 import { canWhenClauseMatch } from "@d4research/client-runtime/keybinding-when";
+import type { KeybindingShortcut, KeybindingWhenNode } from "@d4research/contracts/keybindings";
 import {
   isModifierPairShortcut,
   snapShotModifierPairLabel,
   snapShotShortcutModifierPair,
-  type KeybindingShortcut,
-  type KeybindingWhenNode,
   type SnapShotModifier,
   type SnapShotShortcut,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { parseKeybindingShortcut } from "@d4research/shared/keybindings";
 
 import { formatShortcutKeyLabel, formatShortcutLabel, shortcutConflictKey } from "../keybindings";

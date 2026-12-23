@@ -1,6 +1,5 @@
-import { ProviderDriverKind } from "@d4research/contracts";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { defineProviderClient } from "@d4research/provider-core/client";
-
 import { GrokSettings } from "./settings.ts";
 
 export const grokClient = defineProviderClient({

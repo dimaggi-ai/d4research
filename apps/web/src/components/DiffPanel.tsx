@@ -9,18 +9,15 @@ import {
 import { safeErrorLogAttributes } from "@d4research/client-runtime/errors";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import type { EnvironmentThreadStructure } from "@d4research/client-runtime/state/shell";
-import {
-  CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  type ReviewBranchCommitsResult,
-  type ScopedThreadRef,
-  type RunId,
-} from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import { CHECKPOINT_DIFF_TRUNCATED_MARKER } from "@d4research/contracts/checkpointDiff";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ReviewBranchCommitsResult } from "@d4research/contracts/review";
 import {
   ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
   Columns2Icon,
-  FolderGit2Icon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
   PilcrowIcon,
@@ -29,9 +26,10 @@ import {
   ChevronRightIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
+  FolderGit2Icon,
 } from "lucide-react";
 import * as Schema from "effect/Schema";
-import { memo, type MouseEvent, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { memo, type MouseEvent, useContext, useEffect, useRef, useState, useMemo } from "react";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -45,8 +43,6 @@ import {
 } from "../diffFileActions";
 import { toolCallDiff } from "../lib/toolCallDiff";
 import { useCheckpointDiff, useTurnItemDetail } from "~/state/queries";
-import { workspaceDisplayName } from "~/lib/projectWorkspacePresentation";
-
 import {
   branchChangesStatusRevision,
   revisionedQuery,
@@ -139,7 +135,6 @@ import { filesystemEnvironment } from "../state/filesystem";
 import { vcsEnvironment } from "../state/vcs";
 import { buildBaseRefChoices, filterBaseRefChoices } from "../lib/baseRefChoices";
 import { createGitDiffFileContentsLoader } from "../lib/diffFileContents";
-
 import { observeIntersection } from "~/lib/observeIntersection";
 import { useReviewFilePatches } from "./diffs/useReviewFilePatches";
 import { DiffFileLoadingBoundary } from "./diffs/DiffFileLoadingBoundary";
@@ -154,6 +149,7 @@ import {
   type TurnDiffSection,
 } from "@d4research/client-runtime/state/thread-repositories";
 import { useOpenLink } from "../browser/useOpenLink";
+import { workspaceDisplayName } from "~/lib/projectWorkspacePresentation";
 
 type DiffThemeType = "light" | "dark";
 const AUTOMATIC_BASE_REF = "__automatic_base_ref__";

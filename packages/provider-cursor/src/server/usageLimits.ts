@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@d4research/contracts";
+import type { ServerProviderUsageWindow } from "@d4research/contracts/providerUsageLimits";
 import type { CursorSettings } from "../settings.ts";
 import { CURSOR_USAGE_WINDOWS } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";

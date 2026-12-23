@@ -1,5 +1,5 @@
 import { act, render } from "../../../test/render";
-import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts";
+import { DEFAULT_CLIENT_SETTINGS } from "@d4research/contracts/settings";
 import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
 

@@ -1,4 +1,6 @@
-import type { ChatAttachment, D4AgentTranscriptEntry, ThreadId } from "@d4research/contracts";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { D4AgentTranscriptEntry } from "@d4research/contracts/d4Agent";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 
 export type NiaVoiceArtifact =
   | { readonly kind: "attachment"; readonly key: string; readonly attachment: ChatAttachment }

@@ -1,4 +1,4 @@
-import type { AlmanacMemory, AlmanacPassage } from "@d4research/contracts";
+import type { AlmanacMemory, AlmanacPassage } from "@d4research/contracts/almanac";
 import { maskMarkdownFrontmatter } from "@d4research/shared/markdownFrontmatter";
 import type { AlmanacDocument } from "./almanac.ts";
 

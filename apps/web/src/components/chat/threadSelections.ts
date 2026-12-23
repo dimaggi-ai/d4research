@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import type {
   ThreadStructure,
   ThreadStructureVisibleTurnItem,
@@ -17,8 +17,8 @@ import { derivePendingThreadRequests } from "@d4research/client-runtime/state/th
 import { stopRequestedRunIds } from "@d4research/client-runtime/state/thread-workflows";
 import { isCompleteTurnItemRow } from "@d4research/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@d4research/client-runtime/state/turn-item-presentation";
-import { researchActivitiesFromTurnItems } from "../../researchTimeline";
 import { hasThreadStartCheckpoint } from "../ChatView.logic";
+import { researchActivitiesFromTurnItems } from "../../researchTimeline";
 import { deriveResearchDelegations } from "./ResearchProgressBanner";
 
 // ChatView reads these through useThreadStructureValue and useQuietThreadVisibleTurnItemsValue,

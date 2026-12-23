@@ -1,16 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
+import { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   OrchestrationV2ShellHttpSnapshot,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
   type OrchestrationV2ShellSnapshot,
-  type ThreadPullRequestLink,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-
 import { v2Now, v2Project, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import {
   decodeShellSnapshotDeferringPullRequests,
@@ -18,7 +16,6 @@ import {
 } from "./shellPullRequests.ts";
 import {
   applyShellStreamEvent,
-  createShellStreamEventReducer,
   applyShellStreamEvents,
   applyShellStreamEventsWithStatus,
   applyShellStreamThreadPatch,
@@ -26,6 +23,7 @@ import {
   type ShellStreamEvent,
   mergeShellSnapshotProjects,
   reuseUnchangedThreadShells,
+  createShellStreamEventReducer,
 } from "./shellReducer.ts";
 
 const repositoryIdentity = {

@@ -3,7 +3,7 @@ import type {
   AgentMonitorPendingRequestKind,
   AgentMonitorReason,
   AgentMonitorRunStatus,
-} from "@d4research/contracts";
+} from "@d4research/contracts/agentMonitor";
 
 export interface ThreadLivenessEvidence {
   readonly runId?: string | null;

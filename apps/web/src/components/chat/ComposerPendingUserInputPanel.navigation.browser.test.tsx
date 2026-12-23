@@ -1,20 +1,19 @@
 import {
   EnvironmentId,
   NodeId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { OrchestrationV2ThreadProjection } from "@d4research/contracts/orchestrationV2";
 import {
   derivePendingThreadRequests,
   makeThreadRequestsResolvedAnnouncer,
 } from "@d4research/client-runtime/state/thread-requests";
 import { useLayoutEffect, useRef, type ComponentProps, useState } from "react";
-import { userEvent } from "vite-plus/test/browser";
 import { expect, it, vi } from "vite-plus/test";
-
+import { userEvent } from "vite-plus/test/browser";
 import {
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,

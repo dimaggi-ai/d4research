@@ -1,9 +1,6 @@
-import {
-  isProviderAvailable,
-  type McpUsageLimitsSnapshot,
-  type ServerProvider,
-  type UsageLimitSourceSnapshots,
-} from "@d4research/contracts";
+import { isProviderAvailable, type ServerProvider } from "@d4research/contracts/server";
+import type { McpUsageLimitsSnapshot } from "@d4research/contracts/usageMcp";
+import type { UsageLimitSourceSnapshots } from "@d4research/contracts/providerUsageLimits";
 
 export function usageMcpSnapshot(
   providers: ReadonlyArray<ServerProvider>,

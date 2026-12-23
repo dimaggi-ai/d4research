@@ -1,4 +1,5 @@
-import type { RepositoryIdentity, SourceControlProviderError } from "@d4research/contracts";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
+import type { SourceControlProviderError } from "@d4research/contracts/sourceControl";
 import { parseGitRemoteHost } from "@d4research/source-control-core/shared/definition";
 import { repositoryPathFromRemoteUrl } from "@d4research/source-control-core/server/SourceControlProvider";
 import { withoutRemoteUrlCredentials } from "@d4research/shared/cloneUrl";

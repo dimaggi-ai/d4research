@@ -20,7 +20,6 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import {
   EnvironmentId,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderTurnId,
   TurnItemId,
@@ -30,9 +29,12 @@ import {
   RunAttemptId,
   NodeId,
   MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ProviderThread,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ProviderThread,
+} from "@d4research/contracts/orchestrationV2";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import type * as Adapter from "@d4research/provider-core/server/ProviderAdapter";
 import type { ProviderAdapterRuntimePolicy } from "@d4research/provider-core/server/ProviderAdapter";

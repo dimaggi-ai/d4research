@@ -1,4 +1,3 @@
-import { supportsServerUpdateThreadContinuation } from "../../versionSkew";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { SessionPermissions } from "./SessionPermissions";
 import {
@@ -12,7 +11,8 @@ import {
 } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import {
   connectionRoutes,
   hasSavedBearerRoute,
@@ -24,10 +24,9 @@ import {
 } from "@d4research/client-runtime/connection";
 import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
-
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { cn } from "../../lib/utils";
-
+import { SettingsRow } from "./settingsLayout";
 import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { EnvironmentRoutesList } from "./EnvironmentRoutesList";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
@@ -50,16 +49,10 @@ import {
   resolveServerSelfUpdateCapability,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
-
 import { environmentCatalog } from "~/connection/catalog";
-
 import { isLoopbackHostname } from "~/environments/primary/target";
-import { type EnvironmentPresentation } from "~/state/environments";
-import { SettingsRow } from "./settingsLayout";
+import type { EnvironmentPresentation } from "~/state/environments";
 import { APP_VERSION } from "~/branding";
-import { useBundledServerRuntime } from "~/state/desktopUpdate";
-import { resolveBundledServerUpdate } from "~/state/bundledServerUpdate.logic";
-
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "~/state/server";
 import {
@@ -67,6 +60,9 @@ import {
   ServerUpdateAction,
   ServerUpdateProgress,
 } from "../ServerUpdateAction";
+import { supportsServerUpdateThreadContinuation } from "../../versionSkew";
+import { useBundledServerRuntime } from "~/state/desktopUpdate";
+import { resolveBundledServerUpdate } from "~/state/bundledServerUpdate.logic";
 
 type SavedBackendListRowProps = {
   environment: EnvironmentPresentation;

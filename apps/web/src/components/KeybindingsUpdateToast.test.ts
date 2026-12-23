@@ -1,4 +1,4 @@
-import type { ServerConfigStreamEvent } from "@d4research/contracts";
+import type { ServerConfigStreamEvent } from "@d4research/contracts/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({

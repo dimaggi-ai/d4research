@@ -1,6 +1,6 @@
 import { RegistryProvider } from "@effect/atom-react";
 import { formatComposerModelMention } from "@d4research/client-runtime/composer-model-mentions";
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useRef, useState } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

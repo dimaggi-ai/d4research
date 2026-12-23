@@ -1,4 +1,4 @@
-import { EnvironmentMachineKind } from "@d4research/contracts";
+import { EnvironmentMachineKind } from "@d4research/contracts/environment";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";

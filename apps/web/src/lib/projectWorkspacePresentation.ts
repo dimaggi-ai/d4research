@@ -1,5 +1,4 @@
-import type { ProjectWorkspace, ProjectWorkspaceColor } from "@d4research/contracts";
-
+import type { ProjectWorkspace, ProjectWorkspaceColor } from "@d4research/contracts/project";
 import { cn } from "~/lib/utils";
 
 export const PROJECT_WORKSPACE_COLORS: ReadonlyArray<{

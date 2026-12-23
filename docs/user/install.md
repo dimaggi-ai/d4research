@@ -46,7 +46,8 @@ is only the usual development default and shifts when occupied.
 ## Providers
 
 Provider CLIs run on the machine hosting the d4research server. A browser or phone connected to
-that server does not supply provider credentials.
+that server does not supply provider credentials. On mobile, tap a provider to turn it on, sign in,
+or change its settings and environment variables; add and install providers on web or desktop.
 
 | Provider   | Default binary | Typical authentication command |
 | ---------- | -------------- | ------------------------------ |

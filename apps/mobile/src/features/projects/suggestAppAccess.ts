@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   SourceControlAppAccess,
   SourceControlAppAccessInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/sourceControl";
 import { appSignInTargetForRemote } from "@d4research/client-runtime/source-control-clients";
 import type { AtomCommandResult } from "@d4research/client-runtime/state/runtime";
 import { getMessages, msg } from "gt-react-native";

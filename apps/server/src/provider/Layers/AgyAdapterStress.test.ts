@@ -5,7 +5,6 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -15,13 +14,9 @@ import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-
-import {
-  AgySettings,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+import { AgySettings } from "@d4research/contracts/settings";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import { makeAgyAdapter, type AgyAdapterLiveOptions } from "./AgyAdapter.ts";
 
 const decodeSettings = Schema.decodeSync(AgySettings);

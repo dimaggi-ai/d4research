@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 import { deriveTimelineEntriesFromVisibleTurnItems } from "./session-logic";
 import { makeStreamingTimelineFixture } from "./test-fixtures";

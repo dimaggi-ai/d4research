@@ -1,10 +1,6 @@
-import {
-  type D4AgentTranscriptEntry,
-  EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  RunId,
-  ThreadId,
-} from "@d4research/contracts";
+import type { D4AgentTranscriptEntry } from "@d4research/contracts/d4Agent";
+import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@d4research/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {

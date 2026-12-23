@@ -5,7 +5,8 @@ import {
   parsePullRequestAnchor,
   pullRequestLinkCommit,
 } from "@d4research/shared/pullRequestAnchor";
-import type { EnvironmentId, PullRequestRef } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestRef } from "@d4research/contracts/pullRequest";
 import {
   cloneElement,
   useRef,

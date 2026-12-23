@@ -1,13 +1,10 @@
 import { render, fakeTimers } from "../../../test/render";
-import {
-  AuthFilesystemWriteScope,
-  type AuthSessionState,
-  EnvironmentId,
-  ProjectWriteFileError,
-} from "@d4research/contracts";
+import { AuthFilesystemWriteScope, type AuthSessionState } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ProjectWriteFileError } from "@d4research/contracts/project";
 import { fileContentRevision } from "@d4research/shared/fileContentRevision";
-import { Cause } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 

@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  ProviderInstanceId,
-  ProjectId,
-  ScheduledTaskId,
-  ThreadId,
-  type ScheduledTask,
-} from "@d4research/contracts";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ScheduledTask } from "@d4research/contracts/scheduledTask";
 import {
   changeDraftProject,
-  createDraft,
   editDraft,
   DEFAULT_SCHEDULE,
-  hasScheduledTaskDraftChanges,
   scheduleDraftForTask,
   scheduleFromDraft,
+  createDraft,
+  hasScheduledTaskDraftChanges,
 } from "./scheduledTaskDraft";
 
 describe("scheduleDraftForTask", () => {

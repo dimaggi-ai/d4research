@@ -1,6 +1,5 @@
 import * as Dialog from "../components/ui/Dialog";
 import { useMessages, msg } from "gt-react-native";
-
 import { useEnvironmentServerConfig, useThreadShell } from "./entities";
 import {
   questionAttachmentDraftKey,
@@ -27,15 +26,9 @@ import {
 } from "./composer-attachment-uploads";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
-
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderApprovalDecision,
-  type RuntimeRequestId,
-  type ThreadId,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@d4research/contracts/providerPolicy";
 import {
   type PendingThreadRequests,
   type ThreadUserInputQuestion,
@@ -49,9 +42,7 @@ import {
   unsentCustomAnswers,
   userInputDraftKey,
 } from "@d4research/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
-
+import * as Atom from "effect/reactivity/Atom";
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
   buildPendingUserInputAnswers,
@@ -64,6 +55,8 @@ import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
 import { useAtomCommand } from "./use-atom-command";
 import { readEnvironmentScope } from "./session";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 
 const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInputs: [] };
 
@@ -451,7 +444,7 @@ function usePendingThreadRequests(
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     const attachmentsByQuestionId = new Map<
       string,
-      import("@d4research/contracts").UserInputAttachments[string]
+      import("@d4research/contracts/providerPolicy").UserInputAttachments[string]
     >();
     for (const question of activePendingUserInput.questions) {
       const key = questionAttachmentDraftKey(

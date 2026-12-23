@@ -1,14 +1,8 @@
-import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  type ChatAttachment,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type ProjectId,
-  type ProviderInteractionMode,
-  type RuntimeMode,
-} from "@d4research/contracts";
+import { CommandId, MessageId, ThreadId, type ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import {
   deriveThreadTitleSeed,
   threadTitleTextFromPrompt,

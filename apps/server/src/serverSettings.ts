@@ -1,30 +1,31 @@
+import type { McpServerName, McpServerProjectOverride } from "@d4research/contracts/agentTools";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@d4research/contracts/managedPolicy";
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
+import { ModelSelection } from "@d4research/contracts/modelSelection";
+import { ProjectScript } from "@d4research/contracts/project";
 import {
-  DEFAULT_SERVER_SETTINGS,
-  type McpServerName,
-  type McpServerProjectOverride,
-  ModelSelection,
-  ProjectId,
-  ProjectScript,
-  PROVIDER_DISPLAY_NAMES,
-  keepUnknownOverrideKeys,
-  ProjectSettingsOverrides,
   type ProviderInstanceConfig,
   type ProviderInstanceMutation,
   defaultInstanceIdForDriver,
   isProviderDriverKind,
   ProviderDriverKind,
   ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { SecretReference } from "@d4research/contracts/secretReference";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  keepUnknownOverrideKeys,
+  ProjectSettingsOverrides,
   resolveProviderInstanceEnabled,
   ResponseStreamingMode,
   ServerSettings,
   ServerSettingsError,
-  type ServerSettingsPatch,
-  type ManagedPolicySummary,
   globalIdleCompaction,
-  isSecretReference,
-  type SecretReference,
   withIdleCompaction,
-} from "@d4research/contracts";
+  type ServerSettingsPatch,
+} from "@d4research/contracts/settings";
+import { isSecretReference } from "@d4research/contracts/settingsSecretValue";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -75,15 +76,14 @@ import {
   planMcpServerSecrets,
   redactMcpServerSecrets,
 } from "./mcpServerSecrets.ts";
-
 import {
   mapSettingsSecrets,
   mapSettingsSecretValues,
-  legacyProviderSecretMoves,
   withoutRemovedSecretProviderReferences,
   withoutRedirectedSecrets,
   SECRET_REDACTED,
   type SettingsSecret,
+  legacyProviderSecretMoves,
 } from "./settingsSecrets.ts";
 
 export {

@@ -1,8 +1,6 @@
-import { needsWorkspaceBasenameLookup } from "@d4research/client-runtime/workspace-basename-lookup";
-import { ThreadId } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import {
   agentDelegateWorktrees,
   agentWorkingDirectories,
@@ -11,8 +9,9 @@ import {
   pickCaseInsensitiveLinkMatch,
   pickProjectLinkMatch,
   pickWorkspaceBasenameMatch,
-  pickWorkspacePathMatch,
   pickWorkspaceLinkMatch,
+  needsWorkspaceBasenameLookup,
+  pickWorkspacePathMatch,
 } from "@d4research/client-runtime/workspace-basename-lookup";
 
 describe("pickWorkspacePathMatch", () => {

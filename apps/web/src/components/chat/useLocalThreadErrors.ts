@@ -1,7 +1,6 @@
 import { scopeThreadRef, scopedThreadKey } from "@d4research/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { useState } from "react";
-
 import type { DraftId } from "../../composerDraftStore";
 import { makeThreadErrorSetter, type LocalThreadErrorEntry } from "../ChatView.logic";
 

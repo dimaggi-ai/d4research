@@ -1,17 +1,13 @@
 import "~/index.css";
-
 import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import {
-  type DeviceServiceState,
-  type EnvironmentId,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@d4research/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { DeviceServiceState } from "@d4research/contracts/device";
+import { type EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, render } from "../../../test/render";
 import {
   type PreviewMiniPlayerSource,

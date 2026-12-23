@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { workflowReferenceThreadId } from "@d4research/client-runtime/workflows";
-import { EnvironmentId, type WorkflowRunSubject } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { WorkflowRunSubject } from "@d4research/contracts/workflow";
 import { Link, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { FileCode2Icon } from "lucide-react";

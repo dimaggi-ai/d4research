@@ -1,11 +1,10 @@
-import { type JunieSettings } from "@d4research/contracts";
+import type { JunieSettings } from "@d4research/contracts/settings";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as EffectAcpErrors from "effect-acp/errors";
-
 import * as AcpSessionRuntime from "@d4research/provider-acp/server/AcpSessionRuntime";
 
 type JunieAcpSettings = Pick<JunieSettings, "binaryPath" | "defaultModel">;

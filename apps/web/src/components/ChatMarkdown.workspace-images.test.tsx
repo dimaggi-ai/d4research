@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { renderToStaticMarkup } from "../../test/renderToStaticMarkup";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 

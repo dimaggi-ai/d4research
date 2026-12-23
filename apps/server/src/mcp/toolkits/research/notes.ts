@@ -1,12 +1,16 @@
 import * as HostProcess from "@d4research/shared/HostProcess";
 // oxlint-disable effecttsgo/node-builtin-import -- Native no-follow file handles and exclusive publishing protect artifact boundaries.
 import * as NodeFSP from "node:fs/promises";
-import { NotesError, type ThreadId } from "@d4research/contracts";
+import {
+  NotesError,
+  type NotesListResult,
+  type NotesReadResult,
+} from "@d4research/contracts/notes";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
-import type { NotesListResult, NotesReadResult } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";

@@ -1,5 +1,6 @@
 import { sha256Hex } from "@d4research/shared/hash";
-import { ProjectId, type D4AgentSettings, type D4BrainContext } from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import type { D4AgentSettings, D4BrainContext } from "@d4research/contracts/d4Agent";
 
 export function projectInScope(
   context: D4BrainContext,

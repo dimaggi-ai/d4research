@@ -1,4 +1,5 @@
-import type { D4AgentTranscriptEntry, EnvironmentId } from "@d4research/contracts";
+import type { D4AgentTranscriptEntry } from "@d4research/contracts/d4Agent";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { niaThreadReferenceMarkdown } from "@d4research/client-runtime/d4-agent-references";
 import { preparedEnvironmentFetchAuthorization } from "@d4research/client-runtime/state/skills";
 import { shouldPreserveAssistantLineBreaks } from "@d4research/shared/assistantInsights";

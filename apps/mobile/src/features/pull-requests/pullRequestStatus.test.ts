@@ -2,7 +2,7 @@ import type {
   PullRequestActivity,
   PullRequestCheck,
   PullRequestComment,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { describe, expect, it } from "vite-plus/test";
 import { pullRequestChecksSummary, pullRequestReviewSummary } from "./pullRequestStatus";
 

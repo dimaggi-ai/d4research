@@ -1,9 +1,9 @@
-import type { PreviewAnnotationPayload } from "@d4research/contracts";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
+  capturePreviewAnnotationScreenshot,
   appendPreviewAnnotationPrompt,
   buildPreviewAnnotationPrompt,
-  capturePreviewAnnotationScreenshot,
   extractTrailingPreviewAnnotation,
 } from "./previewAnnotation";
 

@@ -1,18 +1,19 @@
 import type { OptimisticProjectFile } from "@d4research/client-runtime/state/projects";
+import { AuthFilesystemReadScope, type AuthSessionState } from "@d4research/contracts/auth";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  AuthFilesystemReadScope,
-  EnvironmentId,
-  type AuthSessionState,
-  type ProjectFileFailure,
   ProjectReadFileError,
   type ProjectReadFileResult,
+  type ProjectFileFailure,
   type ProjectListEntriesResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const authorizationMocks = vi.hoisted(() => ({
   sessionAtom: null as Atom.Atom<
@@ -1080,6 +1081,6 @@ describe("project query refresh", () => {
 
 function projectEntries(
   paths: readonly string[],
-): import("@d4research/contracts").ProjectListEntriesResult {
+): import("@d4research/contracts/project").ProjectListEntriesResult {
   return { entries: paths.map((path) => ({ path, kind: "file" })), truncated: false };
 }

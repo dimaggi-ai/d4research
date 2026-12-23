@@ -1,4 +1,6 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
+import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
+import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -17,32 +19,39 @@ import {
   type NavigationAction,
   type NavigationState,
 } from "@react-navigation/native";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import { DEFAULT_HOSTED_APP_URL } from "@d4research/shared/connectAuth";
-
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import { subscribeMovedThreadDrafts } from "@d4research/client-runtime/state/peerLinks";
+import { environmentCatalog } from "./connection/catalog";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import {
-  startIncomingShareInbox,
   presentPendingIncomingShare,
   pruneIncomingShareImports,
+  startIncomingShareInbox,
 } from "./features/sharing/IncomingShareProvider";
-import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
-import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import {
-  attachRootNavigation,
-  flushRootNavigationQueue,
-  linkToRootPath,
-  rootNavigationRef,
-} from "./lib/rootNavigation";
-import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
-import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
+  installAgentNotificationNavigation,
+  setAgentNotificationPathname,
+} from "./features/agent-awareness/notificationNavigation";
+import {
+  installAppShortcuts,
+  republishAppShortcuts,
+  recordAppShortcutNavigationState,
+} from "./features/shortcuts/appShortcutsRuntime";
+import {
+  AppearancePreferencesProvider,
+  installAppearanceRuntime,
+  useAppearancePreferences,
+} from "./features/settings/appearance/AppearancePreferencesProvider";
+import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
+import { RootStack, workspaceLocationFromState } from "./Stack";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { appAtomRegistry } from "./state/atom-registry";
 import {
   moveComposerDraftContent,
   subscribeComposerDraftModelReconciliation,
@@ -54,26 +63,7 @@ import {
   installIdleThreadPages,
   threadEnvironment,
 } from "./state/threads";
-import { environmentCatalog } from "./connection/catalog";
 import { environmentShell, shellCachesReadAtom } from "./state/shell";
-import {
-  AppearancePreferencesProvider,
-  installAppearanceRuntime,
-  useAppearancePreferences,
-} from "./features/settings/appearance/AppearancePreferencesProvider";
-import { installAgentThreadRowLayout } from "./features/threads/agentThreadRowLayout";
-import {
-  installAgentNotificationNavigation,
-  setAgentNotificationPathname,
-} from "./features/agent-awareness/notificationNavigation";
-import {
-  installAppShortcuts,
-  recordAppShortcutNavigationState,
-  republishAppShortcuts,
-} from "./features/shortcuts/appShortcutsRuntime";
-import { installAppUpdateChecks } from "./features/updates/app-updates";
-import { RootStack, workspaceLocationFromState } from "./Stack";
-import { appAtomRegistry } from "./state/atom-registry";
 import { OverlayPortalHost } from "./components/ui/OverlayPortal";
 import {
   consumeInitialAppURL,
@@ -81,13 +71,26 @@ import {
   shouldHandleAppLink,
   takeCachedAndroidNotificationPath,
 } from "./lib/appLinking";
+import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
+import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
+import {
+  pairingFormLinkAction,
+  startDevAutoConnect,
+  withoutPairingTarget,
+} from "./features/connection/devAutoConnect";
+import {
+  resolvePendingNewTaskPromptLink,
+  takeNewTaskPromptLink,
+} from "./features/prompt-links/newTaskPromptLink";
+import {
+  resolvePendingThreadPromptLink,
+  takeThreadPromptLink,
+} from "./features/prompt-links/threadPromptLink";
 import {
   disposeOnFoundationReplace,
   type FoundationHotModule,
 } from "./lib/foundation-fast-refresh";
-import { consumeAndroidLaunchIntent } from "./native/androidLaunchIntent";
 import { markLaunchSplashHidden } from "./lib/launch-splash";
-import { perfProbe } from "./features/development/perf-probe-hooks";
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
@@ -110,24 +113,19 @@ import {
   recordWorkspaceSelections,
   settingsLinkPage,
 } from "./features/layout/workspace/workspace-selection-store";
-import {
-  resolvePendingNewTaskPromptLink,
-  takeNewTaskPromptLink,
-} from "./features/prompt-links/newTaskPromptLink";
-import {
-  resolvePendingThreadPromptLink,
-  takeThreadPromptLink,
-} from "./features/prompt-links/threadPromptLink";
-import { takeScheduledTaskNewLink } from "./features/settings/scheduled-task-editor-state";
-import {
-  pairingFormLinkAction,
-  startDevAutoConnect,
-  withoutPairingTarget,
-} from "./features/connection/devAutoConnect";
 import { workspaceDetailLinkAction } from "./features/layout/workspace/workspace-detail-selection";
 import { NativeLayoutMetricsProvider } from "./native/native-layout-metrics";
+import {
+  attachRootNavigation,
+  flushRootNavigationQueue,
+  linkToRootPath,
+  rootNavigationRef,
+} from "./lib/rootNavigation";
+import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
+import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
+import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { markLaunchSettled } from "./lib/launchSettled";
-
+import { perfProbe } from "./features/development/perf-probe-hooks";
 import "../global.css";
 
 if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
@@ -142,7 +140,7 @@ const linkingConfig = {
 } as const;
 
 function getAppStateFromPath(path: string, options: Parameters<typeof getStateFromPath>[1]) {
-  return pipe(
+  return Function.pipe(
     getStateFromPath(path, options),
     (state) => restoreDraftLinkState(state, path),
     (state) => restoreSettingsLinkState(state, settingsLinkPage()),

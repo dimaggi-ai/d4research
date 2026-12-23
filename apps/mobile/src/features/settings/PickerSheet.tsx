@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@d4research/contracts";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import type { ReactNode } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";

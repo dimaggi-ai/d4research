@@ -1,25 +1,127 @@
-import * as Apns from "./notifications/Apns.ts";
-import * as ProjectMemory from "./project/ProjectMemory.ts";
-import { ResumableSessionDiscovery } from "./sessions/ResumableSessionDiscovery.ts";
-import * as AccountLimitsService from "./usage/AccountLimitsService.ts";
-import { UsageLimitHistory } from "./usage/UsageLimitHistory.ts";
-import * as ThreadWorkspaces from "./workspace/ThreadWorkspaces.ts";
-import { listThreadNotes, readThreadNote } from "./mcp/toolkits/research/notes.ts";
-import * as D4AgentAccess from "./d4Agent/D4AgentAccess.ts";
-import * as AgentMonitorReactor from "./orchestration-v2/AgentMonitorReactor.ts";
-import * as D4Agent from "./d4Agent/D4Agent.ts";
-import * as StormGate from "./storm-gate/StormGateService.ts";
-import * as D4AgentStore from "./d4Agent/D4AgentStore.ts";
-import { resumePipelineRun } from "./orchestration-v2/PipelineRunResume.ts";
-import * as Almanac from "./almanac/AlmanacService.ts";
 import {
-  AgentToolsListError,
+  AcpRegistryOperationError,
+  type AcpRegistryDisableProviderInput,
+  type AcpRegistryListProvidersInput,
+  type AcpRegistrySetProviderInput,
+} from "@d4research/contracts/acpRegistry";
+import { AgentToolsListError } from "@d4research/contracts/agentTools";
+import type { ApplicationStoredEvent } from "@d4research/contracts/applicationEvent";
+import {
+  AssetWorkspaceContextNotFoundError,
+  AssetWorkspaceContextResolutionError,
+  SOURCE_CONTROL_MEDIA_ASSET,
+} from "@d4research/contracts/assets";
+import {
+  authScopeResponse,
+  AuthAccessStreamError,
+  AuthOrchestrationOperateScope,
+  AuthTerminalOperateScope,
+  AuthProvidersManageScope,
+  AuthSettingsWriteScope,
+  EnvironmentAuthorizationError,
+  type AuthAccessStreamEvent,
+  type AuthEnvironmentScope,
+} from "@d4research/contracts/auth";
+import {
+  CommandId,
+  AuthSessionId,
+  RpcClientId,
+  ThreadId,
+  type MessageId,
+} from "@d4research/contracts/baseSchemas";
+import {
+  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
+  ChatAttachmentId,
+  PersistChatAttachmentsError,
+} from "@d4research/contracts/chatAttachment";
+import {
+  OrchestrationGetFullThreadDiffError,
+  OrchestrationGetTurnDiffError,
+} from "@d4research/contracts/checkpointDiff";
+import type { EditorId, FileManagerRevealKind } from "@d4research/contracts/editor";
+import {
+  type ExecutionEnvironmentCapabilities,
+  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
+  CLIENT_CAPABILITIES_QUERY_PARAM,
+  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
+  SETTINGS_SECRET_REFERENCES_CAPABILITY,
+  ORCHESTRATION_PROTOCOL_VERSION,
+} from "@d4research/contracts/environment";
+import {
+  type FilesystemBrowseFailure,
+  FilesystemBrowseError,
+} from "@d4research/contracts/filesystem";
+import {
   GitCommandError,
-  NotesError,
-  OrchestrationDispatchCommandError,
+  type GitActionProgressEvent,
+  type GitManagerServiceError,
+  type GitRunStackedActionInput,
+  type GitRunStackedActionResult,
+} from "@d4research/contracts/git";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import { OrchestrationDispatchCommandError } from "@d4research/contracts/orchestrationDispatch";
+import type { OrchestrationProjectShell } from "@d4research/contracts/orchestrationProject";
+import {
+  type OrchestrationV2SearchThreadInput,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2GetArchivedShellSnapshotInput,
+  type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ShellStreamItem,
+  type OrchestrationV2ThreadStreamItem,
+  OrchestrationV2SearchThreadError,
+  ORCHESTRATION_V2_WS_METHODS,
+  OrchestrationV2DispatchCommandError,
+  OrchestrationV2GetShellSnapshotError,
+  OrchestrationV2GetThreadProjectionError,
+  OrchestrationV2ThreadLaunchError,
+} from "@d4research/contracts/orchestrationV2";
+import type { DiscoveredLocalServerList } from "@d4research/contracts/preview";
+import {
+  type ProjectEntriesFailure,
+  type ProjectFileFailure,
+  type ProjectFileOperation,
+  type ProjectMutation,
+  ProjectListEntriesError,
+  ProjectReadFileError,
+  ProjectSearchContentsError,
+  ProjectSearchEntriesError,
+  ProjectWriteFileError,
+  ProjectMutationError,
   ProjectDeleteEntryError,
   ProjectSearchCodeError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
+import { ProviderUploadFeedbackError } from "@d4research/contracts/provider";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { ProviderSetupError } from "@d4research/contracts/providerSetup";
+import type { UsageLimitSourceSnapshot } from "@d4research/contracts/providerUsageLimits";
+import type { PullRequestRef } from "@d4research/contracts/pullRequest";
+import { type RpcScopeAuthorization, WS_METHODS, WsRpcGroup } from "@d4research/contracts/rpc";
+import type { ScheduledTaskListResult } from "@d4research/contracts/scheduledTask";
+import {
+  type CompactServerConfig,
+  type ServerConfig as ClientServerConfig,
+  type ServerConfigStreamEvent,
+  type ServerDirectEndpoint,
+  type ServerLifecycleStreamEvent,
+  type ServerProvider,
+  compactProviderModelCapabilities,
+  serverConfigSnapshotDigest,
+  serverConfigSnapshotUnchangedEvent,
+  serverProviderCheckStamps,
+  serverProviderDeltas,
+  usageLimitSourceCheckStamps,
+  type ServerProviderDelta,
+  compactProviderSkillLists,
+} from "@d4research/contracts/server";
+import {
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  diffServerSettingsWire,
+  encodeSparseServerSettings,
+  type ServerSettings as ContractServerSettings,
+} from "@d4research/contracts/settings";
+import type { TerminalMetadataStreamEvent } from "@d4research/contracts/terminal";
+import { OrchestrationSearchThreadsError } from "@d4research/contracts/threadSearch";
+import { WorkflowRequestError } from "@d4research/contracts/workflow";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@d4research/shared/FeatureFlags";
@@ -40,7 +142,6 @@ import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
-
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Base64 from "effect/encoding/Base64";
@@ -57,112 +158,13 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
-import {
-  AcpRegistryOperationError,
-  CommandId,
-  authScopeResponse,
-  AuthAccessStreamError,
-  type AuthAccessStreamEvent,
-  AuthOrchestrationOperateScope,
-  AuthTerminalOperateScope,
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
-  type AuthEnvironmentScope,
-  ProviderDriverKind,
-  type RpcScopeAuthorization,
-  type ScheduledTaskListResult,
-  WorkflowRequestError,
-  AuthSessionId,
-  type DiscoveredLocalServerList,
-  type EditorId,
-  type ExecutionEnvironmentCapabilities,
-  type FileManagerRevealKind,
-  type GitActionProgressEvent,
-  type GitManagerServiceError,
-  type GitRunStackedActionInput,
-  type GitRunStackedActionResult,
-  type MessageId,
-  type AcpRegistryDisableProviderInput,
-  type AcpRegistryListProvidersInput,
-  type AcpRegistrySetProviderInput,
-  OrchestrationGetFullThreadDiffError,
-  OrchestrationSearchThreadsError,
-  OrchestrationV2SearchThreadError,
-  type OrchestrationV2SearchThreadInput,
-  type OrchestrationV2ThreadProjection,
-  OrchestrationGetTurnDiffError,
-  ORCHESTRATION_V2_WS_METHODS,
-  ORCHESTRATION_PROTOCOL_QUERY_PARAM,
-  CLIENT_CAPABILITIES_QUERY_PARAM,
-  HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
-  SETTINGS_SECRET_REFERENCES_CAPABILITY,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  PROVIDER_SEND_TURN_MAX_DIRECT_FILE_BYTES,
-  OrchestrationV2DispatchCommandError,
-  OrchestrationV2GetShellSnapshotError,
-  OrchestrationV2GetThreadProjectionError,
-  OrchestrationV2ThreadLaunchError,
-  type OrchestrationProjectShell,
-  type OrchestrationV2GetArchivedShellSnapshotInput,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ShellStreamItem,
-  type OrchestrationV2ThreadStreamItem,
-  type ApplicationStoredEvent,
-  type ProjectEntriesFailure,
-  type ProjectFileFailure,
-  type ProjectFileOperation,
-  type ProjectMutation,
-  ProjectListEntriesError,
-  ProjectReadFileError,
-  ProjectSearchContentsError,
-  ProjectSearchEntriesError,
-  ProjectWriteFileError,
-  ProjectMutationError,
-  ProviderUploadFeedbackError,
-  ProviderSetupError,
-  type CompactServerConfig,
-  type ResolvedKeybindingsConfig,
-  SERVER_SETTINGS_DEFAULTS_DIGEST,
-  type ServerConfig as ClientServerConfig,
-  type ServerConfigStreamEvent,
-  type ServerDirectEndpoint,
-  type ServerLifecycleStreamEvent,
-  type ServerProvider,
-  type ServerProviderDelta,
-  type ServerSettings as ContractServerSettings,
-  compactProviderModelCapabilities,
-  compactProviderSkillLists,
-  diffServerSettingsWire,
-  encodeSparseServerSettings,
-  serverConfigSnapshotDigest,
-  serverConfigSnapshotUnchangedEvent,
-  serverProviderCheckStamps,
-  serverProviderDeltas,
-  type UsageLimitSourceSnapshot,
-  usageLimitSourceCheckStamps,
-  type FilesystemBrowseFailure,
-  FilesystemBrowseError,
-  AssetWorkspaceContextNotFoundError,
-  AssetWorkspaceContextResolutionError,
-  SOURCE_CONTROL_MEDIA_ASSET,
-  ChatAttachmentId,
-  PersistChatAttachmentsError,
-  RpcClientId,
-  EnvironmentAuthorizationError,
-  ThreadId,
-  type TerminalMetadataStreamEvent,
-  type PullRequestRef,
-  WS_METHODS,
-  WsRpcGroup,
-} from "@d4research/contracts";
-import {
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerRespondable,
-  HttpServerResponse,
-} from "effect/http";
-import { RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
-
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as RpcGroup from "effect/rpc/RpcGroup";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
@@ -196,7 +198,6 @@ import {
   loadOlderSettledThreadsPage,
   loadShellSnapshotParts,
   guardShellChains,
-  prepareShellMonitorStream,
   shellStreamItemFromEnrichmentRefresh,
   shellStreamItemFromThreadShell,
   shellStreamItemsFromInitialSnapshot,
@@ -208,6 +209,7 @@ import {
   skipUnchangedThreadShells,
   toShellApplicationEvent,
   type ShellApplicationEvent,
+  prepareShellMonitorStream,
 } from "./orchestration-v2/ShellStream.ts";
 import { shellReplayFromChanges } from "./orchestration-v2/ShellChangeLog.ts";
 import {
@@ -282,18 +284,13 @@ import { parseBase64DataUrl } from "./imageMime.ts";
 import { deletePendingAttachment, issueAttachmentUploadUrl } from "./assets/AttachmentUpload.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as WorkspaceEntries from "./workspace/WorkspaceEntries.ts";
-import * as PeerFiles from "./peers/PeerFiles.ts";
-import * as Peers from "./peers/Peers.ts";
-import * as PeerThreads from "./peers/PeerThreads.ts";
 import * as WorkspaceFolders from "./workspace/WorkspaceFolders.ts";
 import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalWrites.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
-import * as SiblingWorktreeFiles from "./workspace/SiblingWorktreeFiles.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
-import { mergePortableSkillsIntoProviders, PortableSkillsInventory } from "./skillsInventory.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
@@ -345,7 +342,6 @@ import * as SourceControlProviderRegistry from "./sourceControl/SourceControlPro
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
-import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
 import * as SessionStore from "./auth/SessionStore.ts";
 import { failEnvironmentAuthInvalid, failEnvironmentInternal } from "./auth/http.ts";
@@ -365,8 +361,29 @@ import {
 import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
-import { getThreadTokenUsage } from "./orchestration-v2/ThreadTokenUsage.ts";
 import { requestUrl } from "./requestUrl.ts";
+import * as Apns from "./notifications/Apns.ts";
+import * as ProjectMemory from "./project/ProjectMemory.ts";
+import { ResumableSessionDiscovery } from "./sessions/ResumableSessionDiscovery.ts";
+import * as AccountLimitsService from "./usage/AccountLimitsService.ts";
+import { UsageLimitHistory } from "./usage/UsageLimitHistory.ts";
+import * as ThreadWorkspaces from "./workspace/ThreadWorkspaces.ts";
+import { listThreadNotes, readThreadNote } from "./mcp/toolkits/research/notes.ts";
+import * as D4AgentAccess from "./d4Agent/D4AgentAccess.ts";
+import * as AgentMonitorReactor from "./orchestration-v2/AgentMonitorReactor.ts";
+import * as D4Agent from "./d4Agent/D4Agent.ts";
+import * as StormGate from "./storm-gate/StormGateService.ts";
+import * as D4AgentStore from "./d4Agent/D4AgentStore.ts";
+import { resumePipelineRun } from "./orchestration-v2/PipelineRunResume.ts";
+import * as Almanac from "./almanac/AlmanacService.ts";
+import { NotesError } from "@d4research/contracts/notes";
+import * as PeerFiles from "./peers/PeerFiles.ts";
+import * as Peers from "./peers/Peers.ts";
+import * as PeerThreads from "./peers/PeerThreads.ts";
+import * as SiblingWorktreeFiles from "./workspace/SiblingWorktreeFiles.ts";
+import { mergePortableSkillsIntoProviders, PortableSkillsInventory } from "./skillsInventory.ts";
+import * as VcsProcess from "./vcs/VcsProcess.ts";
+import { getThreadTokenUsage } from "./orchestration-v2/ThreadTokenUsage.ts";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);

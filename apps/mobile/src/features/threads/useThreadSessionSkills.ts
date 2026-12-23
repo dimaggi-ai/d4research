@@ -1,15 +1,11 @@
-import {
-  ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  type EnvironmentId,
-  type ServerConfig,
-  type ThreadId,
-} from "@d4research/contracts";
+import { ENABLED_BY_DEFAULT_SKILL_MAX_COUNT } from "@d4research/contracts/settings";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { fetchEnvironmentSkillsInventory } from "@d4research/client-runtime/state/skills";
 import { mergeEnabledSkillNames } from "@d4research/shared/enabledSkillsContext";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";

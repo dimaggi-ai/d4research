@@ -1,7 +1,7 @@
 import {
   ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
   ENABLED_SKILL_SESSION_MAX_COUNT,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 
 // Share the wire parser with clients so hidden transport markup and the
 // active-skills badge match the context the server actually appends.

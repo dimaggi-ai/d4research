@@ -10,8 +10,10 @@ import {
   Trash2Icon,
 } from "lucide-react";
 import type { PreparedConnection } from "@d4research/client-runtime/connection";
-import type { ToolGuardPolicyRule, ToolGuardRuleEffect } from "@d4research/contracts";
-
+import type {
+  ToolGuardPolicyRule,
+  ToolGuardRuleEffect,
+} from "@d4research/contracts/toolGuardPolicy";
 import { Button } from "../ui/button";
 import {
   Dialog,

@@ -1,4 +1,3 @@
-import { D4AgentRoute } from "./agent/D4AgentChat";
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopedThreadKey } from "@d4research/client-runtime/environment";
 import { parseThreadKey, threadKey } from "@d4research/client-runtime/state/entities";
@@ -7,12 +6,11 @@ import {
   type ThreadSyncError,
   visibilityParentKey,
 } from "@d4research/client-runtime/state/threads";
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import { T, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
-
 import ChatView from "./ChatView";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
@@ -36,6 +34,7 @@ import {
   type ThreadRouteRenderState,
   type ThreadRouteTarget,
 } from "../threadRoutes";
+import { D4AgentRoute } from "./agent/D4AgentChat";
 
 /**
  * Keeps the family of an open thread the shell leaves out (an older settled thread) in the shell

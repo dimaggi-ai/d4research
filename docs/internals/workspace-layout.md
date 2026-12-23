@@ -67,8 +67,7 @@ and documentation in the same change.
 
 ## Import conventions
 
-`@d4research/shared` and `@d4research/client-runtime` use explicit subpath exports with no barrel index and
-no root export. Import the narrow path (`@d4research/shared/DrainableWorker`,
+`@d4research/shared`, `@d4research/client-runtime`, and `@d4research/contracts` use explicit subpath
+exports with no barrel index and no root export. Import the narrow path (`@d4research/shared/DrainableWorker`,
 `@d4research/client-runtime/state/threads`) rather than the package root. Files that are not exported
-are implementation details. `@d4research/contracts` does export a root alongside `./settings` and
-`./relay`.
+are implementation details.

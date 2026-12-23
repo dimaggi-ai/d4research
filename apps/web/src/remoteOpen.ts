@@ -1,21 +1,20 @@
 // Remote opens use SSH editor links. Prefer the configured SSH alias, then advertised tailnet and mDNS names.
 import {
   connectionRoutes,
-  isHostPrimaryConnectionTarget,
   type ConnectionRoute,
   type ConnectionTarget,
+  isHostPrimaryConnectionTarget,
 } from "@d4research/client-runtime/connection";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
   REMOTE_CAPABLE_EDITOR_IDS,
   type EditorId,
-  type EnvironmentId,
   type RemoteOpenTarget,
-} from "@d4research/contracts";
+} from "@d4research/contracts/editor";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
-
 import { browserClientOs, type BrowserIdentity } from "~/connection/clientMetadata";
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isLoopbackHostname } from "~/environments/primary/target";

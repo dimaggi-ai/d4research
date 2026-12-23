@@ -1,6 +1,5 @@
-import type { DiscoveredLocalServer } from "@d4research/contracts";
+import type { DiscoveredLocalServer } from "@d4research/contracts/preview";
 import { describe, expect, it } from "vite-plus/test";
-
 import { mergeServers, type PreviewableServer } from "./useDiscoveredLocalServers";
 
 const scannerServer = (

@@ -1,10 +1,6 @@
-import {
-  type D4BrainContext,
-  type EnvironmentId,
-  type ProjectId,
-  type ServerSettings,
-  ThreadId,
-} from "@d4research/contracts";
+import type { D4BrainContext } from "@d4research/contracts/d4Agent";
+import { type EnvironmentId, type ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ServerSettings } from "@d4research/contracts/settings";
 import { formatThreadLink } from "@d4research/shared/threadLinks";
 
 export interface AgentMention {

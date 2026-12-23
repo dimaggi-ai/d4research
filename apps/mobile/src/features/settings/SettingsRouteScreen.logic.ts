@@ -1,7 +1,6 @@
 import { mSource, msg } from "gt-react-native";
-
 import type { MessageResolver } from "../../i18n/messages";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 export function resolveAutoSettleReferenceEnvironmentId(
   environments: ReadonlyArray<{

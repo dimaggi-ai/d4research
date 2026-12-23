@@ -1,13 +1,12 @@
 import { useIsFocused, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@d4research/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import { turnItemDetailRevision } from "@d4research/client-runtime/work-log/item-detail";
 import { mcpAppFromToolItem } from "@d4research/shared/toolOutput";
 import { T, useGT } from "gt-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import { orchestrationEnvironment } from "../../state/orchestration";

@@ -1,6 +1,5 @@
-import type { DesktopBridge, DesktopCliCommandState } from "@d4research/contracts";
+import type { DesktopBridge, DesktopCliCommandState } from "@d4research/contracts/ipc";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { type BootErrorEnvironment, buildErrorReport, resolveTriageCommand } from "./bootError";
 
 const desktopWith = (getState: () => Promise<DesktopCliCommandState>) =>

@@ -1,5 +1,6 @@
 import { startSpeechSynthesis } from "@d4research/client-runtime/voice-input";
-import { DEFAULT_READ_ALOUD_SETTINGS, EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_READ_ALOUD_SETTINGS } from "@d4research/contracts/readAloud";
 import { expect, it, vi } from "vite-plus/test";
 import * as Speech from "expo-speech";
 import { AppState, Platform } from "react-native";
@@ -62,7 +63,7 @@ vi.mock("@d4research/client-runtime/voice-input", () => ({
   })),
 }));
 vi.mock("../voice-input/voiceDestination", async () => {
-  const { EMPTY_SPEECH_SYNTHESIS_CATALOG } = await import("@d4research/contracts");
+  const { EMPTY_SPEECH_SYNTHESIS_CATALOG } = await import("@d4research/contracts/readAloud");
   return {
     runSpeech: async (operation: { kind: string }) =>
       operation.kind === "catalog"

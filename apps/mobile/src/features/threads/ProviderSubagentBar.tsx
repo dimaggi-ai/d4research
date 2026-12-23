@@ -2,22 +2,18 @@ import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@d4research/client-runtime/state/thread-execution";
-import {
-  isOrchestrationV2WorkActive,
-  type EnvironmentId,
-  type ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@d4research/contracts/orchestrationV2";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
-
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { RequestActionButton } from "./RequestActionButton";
 import { Button } from "../../components/ui/Button";
 import { NativeChildWorkSheet } from "./NativeChildWorkSheet";
 import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
+import { RequestActionButton } from "./RequestActionButton";
 
 export function ProviderSubagentBar(props: {
   readonly provider: { readonly driver: string; readonly iconUrl?: string | undefined } | null;

@@ -7,10 +7,9 @@ import {
   Server,
   ShieldCheck,
 } from "lucide-react";
-import { resolveEnvironmentMachineKind } from "@d4research/contracts";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { useEffect, useRef, useState } from "react";
 import { useStableCallback } from "../hooks/useStableCallback";
-
 import { Button } from "./ui/button";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { useEnvironments } from "../state/environments";

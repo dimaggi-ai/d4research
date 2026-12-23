@@ -5,11 +5,8 @@ import {
   type AgentMonitorRunStatus,
   type AgentMonitorSettings,
   type AgentMonitorUpdate,
-  RunAttemptId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/agentMonitor";
+import { RunAttemptId, RunId, RuntimeRequestId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   THREAD_LIVENESS_SLOW_AFTER_MS,
   classifyThreadLiveness,

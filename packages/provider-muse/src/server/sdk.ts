@@ -2,20 +2,19 @@
 // The SDK owns process shutdown; native deadlines cover initialize before an Effect resource exists.
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- FileSystem.realPath is Node's JS realpath; museCanonicalPath needs the native one.
 import * as NodeFSP from "node:fs/promises";
-
 import {
   spawnMspConnection,
   type Connection,
   type ProcessExit,
   type SpawnedMspConnection,
 } from "@muse-code/sdk";
-import type { MuseSettings } from "../settings.ts";
-import type { RuntimeMode } from "@d4research/contracts";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { envTrampoline, supportsEnvChdir } from "@d4research/shared/envTrampoline";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { SpawnExecutableResolution } from "@d4research/shared/shell";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import type { MuseSettings } from "../settings.ts";
 
 export class MuseSdkError extends Schema.TaggedError<MuseSdkError>()("MuseSdkError", {
   operation: Schema.String,

@@ -1,7 +1,7 @@
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { visibleLinkedThreads } from "@d4research/client-runtime/state/threads";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, useGT, select } from "gt-react-native";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as Dialog from "../../components/ui/Dialog";
@@ -15,10 +15,12 @@ import { threadPullRequestLinkMode } from "@d4research/client-runtime/thread-pul
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  ThreadId,
-  type PullRequestDetail,
-  type PullRequestLinkedThreadsResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type {
+  PullRequestDetail,
+  PullRequestLinkedThreadsResult,
+} from "@d4research/contracts/pullRequest";
 import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";

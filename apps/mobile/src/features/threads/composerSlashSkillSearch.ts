@@ -1,4 +1,4 @@
-import type { ServerProviderSkill } from "@d4research/contracts";
+import type { ServerProviderSkill } from "@d4research/contracts/server";
 import { providerSkillSearchText } from "@d4research/client-runtime/providerSkills";
 import { scoreQueryMatch } from "@d4research/shared/searchRanking";
 

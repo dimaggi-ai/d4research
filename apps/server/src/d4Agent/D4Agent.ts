@@ -38,25 +38,22 @@ import {
 } from "./brainScope.ts";
 import { sha256Hex } from "@d4research/shared/hash";
 import { randomUuidV4 as randomUUID } from "@d4research/provider-core/server/randomUuid";
+import type { ChatAttachment } from "@d4research/contracts/chatAttachment";
 import {
-  type ChatAttachment,
   CommandId,
+  MessageId,
+  ProjectId,
+  ProviderSessionId,
+  ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import {
   D4_BRAIN_CONTEXTS,
-  isDelegatedAppThread,
-  isListedThreadLineage,
   D4_OVERVIEW_HEARTBEAT_MESSAGE_PREFIX,
   D4AgentError,
   D4BrainContext,
   type D4AgentSwitchContextInput,
   type D4AgentResolveMemoryProposalInput,
-  MessageId,
-  type ModelSelection,
-  ProjectId,
-  ProviderSessionId,
-  ThreadId,
   type D4AgentIdentity,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
   type D4AgentGetActionInput,
   type D4AgentActionSummary,
   type D4AgentSystemHealthState,
@@ -76,9 +73,16 @@ import {
   type D4HostRoutinesState,
   type D4AgentSystemCheck,
   type D4AgentEnsureThreadResult,
-  canStartProviderTurn,
-  resolveProjectProviderInstanceEnabled,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import {
+  isDelegatedAppThread,
+  isListedThreadLineage,
+  type OrchestrationV2ThreadProjection,
+  type OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import { canStartProviderTurn } from "@d4research/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@d4research/contracts/settings";
 import * as FileSystem from "effect/FileSystem";
 import * as ServerConfig from "../config.ts";
 import * as Clock from "effect/Clock";

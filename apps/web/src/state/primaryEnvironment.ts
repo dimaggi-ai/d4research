@@ -1,9 +1,8 @@
-import { isHostPrimaryConnectionTarget } from "@d4research/client-runtime/connection";
-import type { EnvironmentId } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
-
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { environmentCatalog } from "../connection/catalog";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { isHostPrimaryConnectionTarget } from "@d4research/client-runtime/connection";
 
 export const primaryEnvironmentIdAtom = Atom.make((get) => {
   for (const [environmentId, entry] of get(environmentCatalog.catalogValueAtom).entries) {

@@ -1,12 +1,8 @@
 import { withoutVoiceReferences } from "@d4research/client-runtime/user-message";
-import type {
-  ChatAttachment,
-  MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
-  RunId,
-  UploadChatAttachment,
-} from "@d4research/contracts";
+import type { MessageId, RunId } from "@d4research/contracts/baseSchemas";
+import type { ChatAttachment, UploadChatAttachment } from "@d4research/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@d4research/contracts/composerContext";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import * as Equal from "effect/Equal";
 import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react-native";

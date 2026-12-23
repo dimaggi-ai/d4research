@@ -1,13 +1,15 @@
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@d4research/contracts/model";
+import type {
+  ProviderInstanceId,
+  ProviderDriverKind,
+} from "@d4research/contracts/providerInstance";
 import { resolveSelectableModel } from "@d4research/shared/model";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -1016,6 +1018,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           inline
           items={allItemKeys}
           filteredItems={filteredItemKeys}
+          inputValue={searchQuery}
           filter={null}
           autoHighlight
           open

@@ -1,8 +1,5 @@
-import type {
-  ClientConnectionMethod,
-  EnvironmentAuthInvalidError,
-  EnvironmentId,
-} from "@d4research/contracts";
+import type { ClientConnectionMethod, EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentAuthInvalidError } from "@d4research/contracts/environmentHttp";
 import { msg } from "gt-i18n";
 import { dpopFailureText } from "../relay/errorPresentation.ts";
 import type { RemoteEnvironmentAuthError } from "../authorization/remote.ts";

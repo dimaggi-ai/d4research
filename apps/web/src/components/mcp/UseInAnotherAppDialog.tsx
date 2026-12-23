@@ -7,18 +7,16 @@ import { offersLinkedEnvironments } from "@d4research/client-runtime/link-reques
 import {
   AuthAccessWriteScope,
   AuthMcpClientAccess,
-  type EnvironmentId,
   mcpClientScopes,
   sessionGrantsScope,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
-import { environmentMcpUrl } from "@d4research/client-runtime/connection";
-
 import { isElectron } from "~/env";
 import {
   namedClipboardTarget,
@@ -33,9 +31,9 @@ import { mintMcpApprovalCodeOn } from "~/state/peerPairingCode";
 import { peerLinkEnvironment } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import {
-  usePreparedConnection,
   useEnvironmentScope,
   useEnvironmentSessionState,
+  usePreparedConnection,
 } from "~/state/session";
 import { CommandBlock } from "../CommandBlock";
 import { AccessOption, accessConfig } from "../auth/ConnectAgentSurface";
@@ -47,6 +45,7 @@ import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { MCP_APPS, type McpApp, mcpHandoffAction, OTHER_MCP_APP_STEPS } from "./mcpApps";
 import { closeUseInAnotherApp } from "./useInAnotherAppDialogStore";
+import { environmentMcpUrl } from "@d4research/client-runtime/connection";
 
 export function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);

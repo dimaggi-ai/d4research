@@ -1,7 +1,6 @@
-import { RunId } from "@d4research/contracts";
+import { RunId } from "@d4research/contracts/baseSchemas";
 import type { TimestampFormat } from "@d4research/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
-
 import { usageLimitRecoveryBannerItem } from "./UsageLimitRecoveryBanner";
 
 const stoppedAt = new Date(2026, 9, 20, 12, 0);

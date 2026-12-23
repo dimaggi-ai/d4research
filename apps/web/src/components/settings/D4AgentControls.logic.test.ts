@@ -1,8 +1,6 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderInstanceId,
-  D4AgentSettings,
-} from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { D4AgentSettings } from "@d4research/contracts/d4Agent";
 import { applyServerSettingsPatch } from "@d4research/shared/serverSettings";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";

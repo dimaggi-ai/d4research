@@ -11,7 +11,8 @@ import {
   type SourceControlHostCredentials,
   type SourceControlHostSettings,
 } from "@d4research/client-runtime/source-control-clients";
-import type { EnvironmentId, SettingsSecretValue } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { SettingsSecretValue } from "@d4research/contracts/settingsSecretValue";
 import * as Option from "effect/Option";
 import { useNavigation } from "@react-navigation/native";
 import { type M, msg, useGT, useMessages } from "gt-react-native";

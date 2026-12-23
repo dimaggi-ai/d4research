@@ -1,14 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { isHostPrimaryConnectionTarget } from "@d4research/client-runtime/connection";
-import {
-  type ClientSettings,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  resolveEnvironmentMachineKind,
-} from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
+import type { ClientSettings } from "@d4research/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
-
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useClientSettings } from "../hooks/useSettings";
 import {
@@ -23,6 +19,7 @@ import { sortLogicalProjectsByRanks, useProjectSortRanks } from "../hooks/useSid
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { orderItemsByPreferredIds } from "./Sidebar.logic";
+import { isHostPrimaryConnectionTarget } from "@d4research/client-runtime/connection";
 
 interface EnvironmentLocationSource {
   readonly environmentId: EnvironmentId;

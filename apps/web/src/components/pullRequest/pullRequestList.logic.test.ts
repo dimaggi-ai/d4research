@@ -1,4 +1,6 @@
-import { SourceControlProviderKind } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { PullRequestAction, PullRequestListEntry } from "@d4research/contracts/pullRequest";
+import { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import {
   comparePullRequestsByRecency,
   mergePullRequestLists,
@@ -6,12 +8,6 @@ import {
 } from "@d4research/client-runtime/pull-request-list-merge";
 import { toSortableTimestamp } from "@d4research/client-runtime/state/thread-sort";
 import { pullRequestMergeReadinessTier } from "@d4research/client-runtime/thread-pull-requests";
-import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestAction,
-  PullRequestListEntry,
-} from "@d4research/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

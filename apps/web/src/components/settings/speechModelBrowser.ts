@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@d4research/contracts";
+import type { EnvironmentSpeechModel, SpeechBenchmarkTier } from "@d4research/contracts/speech";
 import { speechModelMatchesSearch } from "@d4research/client-runtime/speech-model-search";
 import { recommendSpeechModels } from "@d4research/shared/speech";
 

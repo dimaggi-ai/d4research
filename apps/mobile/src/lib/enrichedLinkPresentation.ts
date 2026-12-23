@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@d4research/contracts/composerContext";
 import {
   composerChipSizeSuffix,
   contextChipIcon,

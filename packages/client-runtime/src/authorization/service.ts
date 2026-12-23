@@ -1,8 +1,5 @@
-import {
-  type ClientConnectionMethod,
-  EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-} from "@d4research/contracts";
+import { type ClientConnectionMethod, EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ExecutionEnvironmentDescriptor } from "@d4research/contracts/environment";
 import {
   resolveDirectBearerWebSocketConnection,
   resolveRemoteWebSocketConnectionUrl,
@@ -12,10 +9,10 @@ import type { ConnectionAttemptError, PreparedHttpAuthorization } from "../conne
 import { isNearbyAddress } from "../connection/routes.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
 import * as Clock from "effect/Clock";
-import * as Option from "effect/Option";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 
 export interface AuthorizedRemoteEnvironment {

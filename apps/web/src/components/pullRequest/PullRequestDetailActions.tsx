@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestAction,
   PullRequestMergeMethod,
   PullRequestRef,
   PullRequestUpdateMethod,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import {
   CheckIcon,

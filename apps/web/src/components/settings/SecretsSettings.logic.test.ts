@@ -1,7 +1,6 @@
-import { ServerSettings } from "@d4research/contracts";
+import { ServerSettings } from "@d4research/contracts/settings";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
-
 import { secretProviderUses } from "./SecretsSettings.logic";
 
 const personal = (reference: string) => ({ provider: "personal", reference });

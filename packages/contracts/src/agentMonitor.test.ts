@@ -6,15 +6,10 @@ import {
   AgentMonitorSettings,
   AgentMonitorTokenCounters,
 } from "./agentMonitor.ts";
-
-import {
-  ServerSettings,
-  WS_METHODS,
-  clientRpcRequiredScopes,
-  AuthOrchestrationReadScope,
-  requiredScopesForServerSettingsPatch,
-  AuthSettingsWriteScope,
-} from "./index.ts";
+import { AuthOrchestrationReadScope, AuthSettingsWriteScope } from "./auth.ts";
+import { clientRpcRequiredScopes } from "./clientRpcPermissions.ts";
+import { WS_METHODS } from "./rpc.ts";
+import { requiredScopesForServerSettingsPatch, ServerSettings } from "./settings.ts";
 
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 

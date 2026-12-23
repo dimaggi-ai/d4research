@@ -1,6 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Tool } from "effect/ai";
-
+import * as Tool from "effect/ai/Tool";
 import { PipelinesToolkit } from "./tools.ts";
 
 it("exports the complete agent pipeline API with object parameters", () => {

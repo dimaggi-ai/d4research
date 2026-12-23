@@ -1,18 +1,20 @@
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
 import {
-  PROVIDER_DISPLAY_NAMES,
-  providerInstanceConfigEnabledFlag,
   ProviderInstanceId,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   type ProviderInstanceEnvironment,
   type ProviderDriverKind,
   type ResolvedProviderInstanceEnvironment,
-  type SecretReference,
+} from "@d4research/contracts/providerInstance";
+import type { SecretReference } from "@d4research/contracts/secretReference";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { providerInstanceConfigEnabledFlag } from "@d4research/contracts/settings";
+import {
   secretReferencesInSettings,
-  type ServerProvider,
-  type SettingsSecretSlot,
   withSettingsSecrets,
-} from "@d4research/contracts";
+  type SettingsSecretSlot,
+} from "@d4research/contracts/settingsSecretValue";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

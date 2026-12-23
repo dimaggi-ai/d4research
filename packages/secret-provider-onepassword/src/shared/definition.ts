@@ -1,4 +1,4 @@
-import { SecretProviderKind } from "@d4research/contracts";
+import { SecretProviderKind } from "@d4research/contracts/settings";
 import { defineSecretProvider } from "@d4research/secret-provider-core/shared/definition";
 import * as Schema from "effect/Schema";
 

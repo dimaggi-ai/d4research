@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@d4research/contracts";
+import type { DesktopUpdateState } from "@d4research/contracts/ipc";
 import { compareSemverVersions } from "@d4research/shared/semver";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

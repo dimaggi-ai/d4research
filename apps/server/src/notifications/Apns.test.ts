@@ -3,10 +3,11 @@ import * as NodeCrypto from "node:crypto";
 // eslint-disable-next-line t3code/namespace-node-imports -- Node's EventEmitter export assignment hides once on namespace imports in the server typecheck.
 import { once } from "node:events";
 import * as NodeHttp2 from "node:http2";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AgentMonitorUpdate, AuthSessionId, type ApnsRegistration } from "@d4research/contracts";
+import { AgentMonitorUpdate } from "@d4research/contracts/agentMonitor";
+import { AuthSessionId } from "@d4research/contracts/baseSchemas";
+import type { ApnsRegistration } from "@d4research/contracts/apns";
 import * as DateTime from "effect/DateTime";
 import * as TestClock from "effect/testing/TestClock";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
@@ -18,7 +19,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as AgentMonitor from "../orchestration-v2/AgentMonitorReactor.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";

@@ -1,8 +1,8 @@
-import { ThreadId, ThreadTurnUsageRow } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import { ThreadTurnUsageRow } from "@d4research/contracts/threadTurnUsage";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-
 import type { ProjectionRepositoryError } from "../Errors.ts";
 
 export const ProjectionThreadTurnUsage = Schema.Struct({

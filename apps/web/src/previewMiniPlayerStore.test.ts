@@ -1,7 +1,6 @@
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { type EnvironmentId, ThreadId } from "@d4research/contracts";
+import { type EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-
 import {
   browserMiniPlayerSource,
   selectThreadPreviewMiniPlayer,

@@ -1,6 +1,5 @@
-import type { ServerConfig } from "@d4research/contracts";
+import type { ServerConfig } from "@d4research/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
-
 import { resolveEnvironmentIconPickerLock } from "./EnvironmentIconPicker";
 
 const config = { environment: { capabilities: {} } } as unknown as ServerConfig;

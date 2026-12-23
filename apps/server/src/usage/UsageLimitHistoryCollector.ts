@@ -1,8 +1,6 @@
-import type {
-  ServerProvider,
-  UsageLimitSourceSnapshot,
-  UsageLimitHistoryPoint,
-} from "@d4research/contracts";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { UsageLimitSourceSnapshot } from "@d4research/contracts/providerUsageLimits";
+import type { UsageLimitHistoryPoint } from "@d4research/contracts/usageLimitHistory";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";

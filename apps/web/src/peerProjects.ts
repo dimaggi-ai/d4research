@@ -1,5 +1,5 @@
-import type { EnvironmentId, PeerProject, ProjectId } from "@d4research/contracts";
-
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { PeerProject } from "@d4research/contracts/peers";
 import { getClientSettings } from "./hooks/useSettings";
 import {
   deriveLogicalProjectKeyFromSettings,

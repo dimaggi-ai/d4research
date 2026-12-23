@@ -2,12 +2,10 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
-import {
-  NonNegativeInt,
-  ProviderDriverKind,
-  settingsSecretLiteral,
-  TextGenerationError,
-} from "@d4research/contracts";
+import { NonNegativeInt } from "@d4research/contracts/baseSchemas";
+import { TextGenerationError } from "@d4research/contracts/git";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
+import { settingsSecretLiteral } from "@d4research/contracts/settingsSecretValue";
 import { brokenVersionDetail } from "@d4research/provider-core/server/compatibility";
 import type { OpenCodeSettings } from "../settings.ts";
 import { getModelSelectionStringOptionValue } from "@d4research/shared/model";

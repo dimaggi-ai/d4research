@@ -1,32 +1,36 @@
+import type {
+  ManagedProviderInstance,
+  ManagedProviderLimits,
+  ManagedPolicySummary,
+} from "@d4research/contracts/managedPolicy";
 import {
-  AgySettings,
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
-  JunieSettings,
   defaultInstanceIdForDriver,
-  disallowedProviderMessage,
-  type ManagedProviderInstance,
-  type ManagedProviderLimits,
-  type ManagedPolicySummary,
   ProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
+import {
+  AntigravitySettings,
+  ClaudeSettings,
+  CodexSettings,
+  disallowedProviderMessage,
   resolveProviderInstanceEnabled,
-  type RuntimeMode,
   type ServerSettings,
-} from "@d4research/contracts";
+  AgySettings,
+  JunieSettings,
+} from "@d4research/contracts/settings";
 import { acpRegistryClient } from "@d4research/provider-acp-registry/client";
-import { deepSeekClient } from "@d4research/provider-deepseek/client";
 import { cursorClient } from "@d4research/provider-cursor/client";
 import { fxClient } from "@d4research/provider-fx/client";
-import { grokClient } from "@d4research/provider-grok/client";
 import { kiroClient } from "@d4research/provider-kiro/client";
 import { museClient } from "@d4research/provider-muse/client";
 import { openCodeClient } from "@d4research/provider-opencode/client";
 import { piClient } from "@d4research/provider-pi/client";
 import type { ProviderClientDefinition } from "@d4research/provider-core/client";
+import { deepSeekClient } from "@d4research/provider-deepseek/client";
+import { grokClient } from "@d4research/provider-grok/client";
 
 interface KnownDriver {
   readonly label: string;

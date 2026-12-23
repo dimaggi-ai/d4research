@@ -1,13 +1,12 @@
-import { AuthFilesystemReadScope } from "@d4research/contracts";
+import { AuthFilesystemReadScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
-import type { EnvironmentId } from "@d4research/contracts";
-
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
-import { isBrowserPreviewFile, isImagePreviewFile } from "./filePath";
 import { prepareSourceFileDocument } from "./source-file-document";
 import { sourceHighlightAtom } from "./sourceHighlightingState";
+import { isBrowserPreviewFile, isImagePreviewFile } from "./filePath";
 import type { ReviewDiffTheme } from "../review/shikiReviewHighlighter";
 
 const inFlightPreloads = new Map<string, Promise<void>>();

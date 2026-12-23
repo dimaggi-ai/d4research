@@ -2,8 +2,8 @@ import {
   AuthOrchestrationOperateScope,
   AuthPreviewOperateScope,
   AuthTerminalOperateScope,
-  type ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { getTerminalLabel } from "@d4research/shared/terminalLabelsCopy";
 import { agentControlledBrowserCloseConfirmation } from "../components/ChatView.logic";

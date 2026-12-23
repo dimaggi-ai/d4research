@@ -1,13 +1,7 @@
 import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-
-import {
-  type EnvironmentId,
-  type ProviderInteractionMode,
-  type RunId,
-  type RuntimeMode,
-} from "@d4research/contracts";
-import { pickedTurnModelSelection } from "@d4research/shared/model";
+import type { EnvironmentId, RunId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInteractionMode, RuntimeMode } from "@d4research/contracts/providerPolicy";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
@@ -23,6 +17,7 @@ import type { makeThreadErrorSetter } from "../ChatView.logic";
 import { draftSendState } from "./chatViewSend";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
+import { pickedTurnModelSelection } from "@d4research/shared/model";
 
 interface ComposerResumeInput {
   readonly environmentId: EnvironmentId;

@@ -1,9 +1,8 @@
-import * as Config from "effect/Config";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
-  type ServerProvider,
   ServerSettingsError,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import { resolveServerBackgroundActivitySettings } from "@d4research/shared/backgroundActivitySettings";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -20,7 +19,6 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Semaphore from "effect/Semaphore";
 import * as Tracer from "effect/Tracer";
-
 import * as ProviderHost from "./ProviderHost.ts";
 import {
   applyUsageLimitsUpdate,
@@ -29,6 +27,7 @@ import {
   usageProbeTime,
 } from "./usageLimits.ts";
 import type { ManagedServerProvider } from "./snapshot.ts";
+import * as Config from "effect/Config";
 
 interface ProviderSnapshotState {
   readonly snapshot: ServerProvider;

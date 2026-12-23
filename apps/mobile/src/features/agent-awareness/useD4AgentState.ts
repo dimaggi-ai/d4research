@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useEffectEvent, useState } from "react";
 import { AppState } from "react-native";

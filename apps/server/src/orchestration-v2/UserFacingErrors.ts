@@ -1,4 +1,5 @@
-import { PROVIDER_DISPLAY_NAMES, type ProviderDriverKind } from "@d4research/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@d4research/contracts/model";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import * as Predicate from "effect/Predicate";
 import * as SqlError from "effect/sql/SqlError";
 

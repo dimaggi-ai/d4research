@@ -1,5 +1,5 @@
 import { createContext, use, type ReactNode } from "react";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 export interface OpenDirectoryCommandPaletteOptions {
   readonly environmentId: EnvironmentId;

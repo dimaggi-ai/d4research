@@ -1,7 +1,6 @@
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { ComposerThreadCandidate } from "@d4research/client-runtime/composerThreadItems";
 import { describe, expect, it } from "vite-plus/test";
-
 import { listThreadContextCandidates } from "./thread-context-picker-presentation";
 
 const environmentId = EnvironmentId.make("env-picker");

@@ -3,9 +3,8 @@ import {
   createThreadJumpHints,
   threadJumpHintLabels,
 } from "@d4research/client-runtime/thread-jump-hints";
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@d4research/contracts";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@d4research/contracts/keybindings";
 import { useSyncExternalStore, useCallback } from "react";
-
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import type { ThreadListRowItem } from "../threads/threadList";
 import {

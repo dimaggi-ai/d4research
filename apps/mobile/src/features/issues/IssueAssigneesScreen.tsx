@@ -10,7 +10,7 @@ import {
   noIssuePicks,
 } from "@d4research/client-runtime/issue-selection";
 import { isSelected, toggleSelection } from "@d4research/client-runtime/pull-request-selection";
-import type { IssueAssigneeCandidate } from "@d4research/contracts";
+import type { IssueAssigneeCandidate } from "@d4research/contracts/issue";
 import { useMessages, msg, useGT } from "gt-react-native";
 import { useEffectEvent, useEffect, useState } from "react";
 

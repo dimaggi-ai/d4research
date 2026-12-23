@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { createContext } from "react";
 
 import { useRightPanelStore } from "../../rightPanelStore";

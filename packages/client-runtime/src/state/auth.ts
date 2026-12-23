@@ -5,13 +5,14 @@ import type {
   AuthCreatePairingCredentialInput,
   AuthRevokeClientSessionInput,
   AuthRevokePairingLinkInput,
-} from "@d4research/contracts";
-import { WS_METHODS } from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import * as Effect from "effect/Effect";
-import type { HttpClient } from "effect/http";
+import type * as HttpClient from "effect/http/HttpClient";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
-
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { subscribe } from "../rpc/client.ts";
 import { executeConnectedEnvironmentHttpRequest } from "./environmentHttpAuth.ts";
@@ -81,6 +82,19 @@ function projectAuthAccessSnapshot(
     payload: snapshot,
   };
   return [snapshot, [projected]];
+}
+
+/**
+ * Asks for the access snapshot again and returns the one held until the answer arrives. Every
+ * other snapshot from then on was read after this call.
+ */
+export function rereadAuthAccess<E>(
+  registry: AtomRegistry.AtomRegistry,
+  atom: Atom.Atom<AsyncResult.AsyncResult<AuthAccessStreamEvent, E>>,
+): AuthAccessSnapshot | null {
+  registry.refresh(atom);
+  const event = AsyncResult.getOrElse(registry.get(atom), () => null);
+  return event?.type === "snapshot" ? event.payload : null;
 }
 
 /** Access management runs on the chosen environment with this client's own session there. */

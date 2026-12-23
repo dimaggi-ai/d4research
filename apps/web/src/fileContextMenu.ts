@@ -1,12 +1,7 @@
-import {
-  AuthOrchestrationOperateScope,
-  buildRemoteOpenUrl,
-  EDITORS,
-  type ContextMenuItem,
-  type EditorId,
-  type EnvironmentId,
-  type ContextMenuSource,
-} from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { buildRemoteOpenUrl, EDITORS, type EditorId } from "@d4research/contracts/editor";
+import type { ContextMenuItem, ContextMenuSource } from "@d4research/contracts/ipc";
 
 import { contextMenuSourceOf } from "./contextMenuSource";
 import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions";

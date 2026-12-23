@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
 import { useState } from "react";
 import { readLocalApi } from "../../localApi";
 import { projectMemory } from "../../state/projectMemory";

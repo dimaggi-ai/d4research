@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { IssueDetail, IssueRef } from "@d4research/contracts";
+import type { IssueDetail, IssueRef } from "@d4research/contracts/issue";
 import { expect } from "e2e";
 
 import { test, WEB } from "./t3.ts";

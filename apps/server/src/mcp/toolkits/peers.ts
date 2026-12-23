@@ -1,6 +1,6 @@
+import { EnvironmentId, TrimmedNonEmptyString } from "@d4research/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
 import {
-  EnvironmentId,
-  OrchestratorMcpFailure,
   PeerEnvironment,
   PeerFilesListResult,
   PeerThreadsListInput,
@@ -10,14 +10,14 @@ import {
   PeerThreadMessageInput,
   PeerThreadMessageResult,
   PeerThreadWatchInput,
-  PeerThreadWatch,
-  TrimmedNonEmptyString,
-} from "@d4research/contracts";
+} from "@d4research/contracts/peers";
+import { PeerThreadWatch } from "@d4research/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
-
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
 import * as Peers from "../../peers/Peers.ts";

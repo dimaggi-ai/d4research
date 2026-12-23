@@ -4,8 +4,8 @@ import {
   sameProjectGroupOrder,
   sortProjectsByGroupOrder,
 } from "@d4research/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@d4research/contracts";
-import { Atom } from "effect/reactivity";
+import type { SidebarProjectGroupingMode } from "@d4research/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import { environmentProjects } from "../../state/projects";

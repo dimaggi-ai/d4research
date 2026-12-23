@@ -1,11 +1,9 @@
-import { keyTextOccurrences } from "../review/textOccurrenceKeys";
 import * as Dialog from "../../components/ui/Dialog";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   ComposerContextId,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-  type EnvironmentId,
-  type ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/composerContext";
 import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
 import { useMessages, msg, T, useGT } from "gt-react-native";
 import { useState } from "react";
@@ -15,8 +13,8 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Sheet } from "../../components/ui/Sheet";
 import { Button } from "../../components/ui/Button";
 import { uuidv4 } from "../../lib/uuid";
-
 import { insertComposerDraftContext } from "../../state/use-composer-drafts";
+import { keyTextOccurrences } from "../review/textOccurrenceKeys";
 
 export function TerminalContextSheet(props: {
   text: string;

@@ -1,10 +1,6 @@
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type VcsRef,
-  type ProjectId,
-  type WorktreeSubmodules,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind, WorktreeSubmodules } from "@d4research/contracts/environment";
+import type { VcsRef } from "@d4research/contracts/git";
 import { gitCommandErrorDetail, thrownErrorMessage } from "@d4research/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@d4research/client-runtime/state/shell";
 import * as Schema from "effect/Schema";

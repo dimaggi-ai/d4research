@@ -18,7 +18,6 @@ import {
   FORK_NAME_ALIASES,
   reconcileForkMigrationHistory,
 } from "./reconcileForkMigrationHistory.ts";
-
 import Migration0073 from "./Migrations/073_AgentMonitorEpisodes.ts";
 import Migration0072 from "./Migrations/072_AgentMonitorDelivery.ts";
 import Migration0071 from "./Migrations/071_AgentMonitorNotificationClaims.ts";
@@ -222,6 +221,7 @@ import Migration0197 from "./Migrations/177_ProviderAutoUpdateReleases.ts";
 import Migration0198 from "./Migrations/178_ScheduledTaskCreatedFrom.ts";
 import Migration0199 from "./Migrations/179_ContextHandoffWindowIndex.ts";
 import Migration0200 from "./Migrations/180_ScopedMessageSearchThreadTriggers.ts";
+import Migration0201 from "./Migrations/181_RefreshEscapeSearchText.ts";
 
 export const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -420,6 +420,7 @@ export const migrationEntries = [
   [198, "ScheduledTaskCreatedFrom", Migration0198],
   [199, "ContextHandoffWindowIndex", Migration0199],
   [200, "ScopedMessageSearchThreadTriggers", Migration0200],
+  [201, "RefreshEscapeSearchText", Migration0201],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
@@ -462,6 +463,7 @@ const LONG_MIGRATIONS: ReadonlySet<string> = new Set([
   "ThreadMessageCjkSearch",
   "ProviderTurnUsageIndex",
   "TurnPlanningIndexes",
+  "RefreshEscapeSearchText",
 ]);
 
 // The newest migration that can outlast the fixed 30-minute deadline of older service launchers on

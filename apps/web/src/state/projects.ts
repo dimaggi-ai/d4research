@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@d4research/contracts";
 import type { EnvironmentProject } from "@d4research/client-runtime/state/models";
-import { createEnvironmentProjectAtoms } from "@d4research/client-runtime/state/projects";
-import { createProjectEnvironmentAtoms } from "@d4research/client-runtime/state/projects";
+import {
+  createEnvironmentProjectAtoms,
+  createProjectEnvironmentAtoms,
+} from "@d4research/client-runtime/state/projects";
 import { createEnvironmentRpcQueryAtomFamily } from "@d4research/client-runtime/state/runtime";
 import {
   buildProjectGroups,
@@ -10,17 +11,18 @@ import {
   sameProjects,
   type ProjectGroupingSettings,
 } from "@d4research/client-runtime/state/project-grouping";
-import { WS_METHODS } from "@d4research/contracts";
-
+import { WS_METHODS } from "@d4research/contracts/rpc";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentShell, environmentSnapshotAtom, expectsPrimaryEnvironment } from "./shell";
 import { parseScopedProjectKey } from "@d4research/client-runtime/environment";
 import { AVAILABLE_CONNECTION_STATE } from "@d4research/client-runtime/connection";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 export const agentProjectIdAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {

@@ -1,70 +1,42 @@
 import {
-  activeD4AgentMcpServers,
-  missingWorkspaceMessage,
-  isCompactionCommandMessage,
-  parseGoalCommand,
-  type OrchestrationV2ContextHandoff,
-  WORKSPACE_MISSING_ERROR_CODE,
-} from "@d4research/contracts";
-import { describeTaskScopeRefusal, makeTaskScopeEvaluator } from "../d4Agent/D4AgentTaskScope.ts";
-import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
-import { NIA_USER_INSTRUCTIONS } from "@d4research/provider-core/server/d4AgentPolicy";
-import { selectAppProviderHistory } from "./appProviderHistory.ts";
-import { modelSelectionsEqual } from "@d4research/shared/model";
-import {
-  deriveDevProviderCandidates,
-  parseDevTrigger,
-  providerDriverSupportsPipelineOrchestration,
-} from "@d4research/shared/devPipeline";
-import {
-  buildResearchRunManifest,
-  deriveResearchProviderCandidatesFromProviders,
-  parseResearchTrigger,
-} from "@d4research/shared/researchPipeline";
-import { ServerSettingsService } from "../serverSettings.ts";
-import { compressHandoffContextLocal } from "../handoffCompression.ts";
-import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
-import { InlineDelegationRunner } from "../mcp/toolkits/research/inlineDelegation.ts";
-import { buildResumeNote } from "../mcp/toolkits/research/runArtifacts.ts";
-import { OrchestrationEventStore } from "../persistence/OrchestrationEventStore.ts";
-import { expandProviderDevMessage, expandProviderResearchMessage } from "./PipelineMessage.ts";
-import { tryRunInlineResearchTurn } from "./InlineResearchTurn.ts";
-import { withPersistedSkillsContext } from "./ConfiguredSkills.ts";
-import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
-import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
-import { setActiveMcpTurn } from "../mcp/McpSessionRegistry.ts";
-import { projectComposerContextForProvider } from "@d4research/shared/composerContextReferences";
-import {
-  classifyCodexManagedError,
-  isCodexRejectedAudioInput,
-} from "../provider/CodexManagedErrors.ts";
-import { resolveT3McpToolId } from "@d4research/shared/t3McpToolPresentation";
-import { expandAssistantCitationsForProvider } from "@d4research/shared/assistantCitations";
-import {
   CommandId,
-  D4AgentError,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  findProviderHandoffAtRewindBoundary,
-  latestProviderTurnForAttempt,
+  RunId,
+  RunAttemptId,
+  NodeId,
+  ThreadId,
   type CheckpointId,
   type MessageId,
+  type ProviderTurnId,
+  TurnId,
+} from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@d4research/contracts/chatAttachment";
+import {
+  WORKSPACE_MISSING_ERROR_CODE,
+  missingWorkspaceMessage,
+  findProviderHandoffAtRewindBoundary,
+  latestProviderTurnForAttempt,
+  idleCompactionOf,
+  isCompactionCommandMessage,
+  isDelegatedAppThread,
+  isDeliveredProviderTurn,
+  parseGoalCommand,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ContextHandoff,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  type ProviderTurnId,
-  idleCompactionOf,
-  isDelegatedAppThread,
-  isDeliveredProviderTurn,
-  RunId,
-  RunAttemptId,
-  NodeId,
-  ThreadId,
-  TurnId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/orchestrationV2";
+import {
+  classifyCodexManagedError,
+  isCodexRejectedAudioInput,
+} from "../provider/CodexManagedErrors.ts";
+import { modelSelectionsEqual } from "@d4research/shared/model";
+import { resolveT3McpToolId } from "@d4research/shared/t3McpToolPresentation";
+import { projectComposerContextForProvider } from "@d4research/shared/composerContextReferences";
+import { expandAssistantCitationsForProvider } from "@d4research/shared/assistantCitations";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -78,7 +50,6 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Struct from "effect/Struct";
 import * as EffectAcpErrors from "effect-acp/errors";
-
 import * as ServerConfig from "../config.ts";
 import {
   CLAUDE_PROVIDER,
@@ -119,11 +90,9 @@ import {
   estimateTextTokens,
   contextUsageForHandoff,
   historicalMessage,
-  restoreHandoffHistory,
   latestNativeContextUsage,
+  restoreHandoffHistory,
 } from "@d4research/provider-core/server/handoffBudget";
-import { ContextHandoffBackgroundWorkError } from "@d4research/provider-core/server/failure";
-import { makeHandoffCompactionRecovery } from "./HandoffCompactionRecovery.ts";
 import {
   deliverContextHandoffs,
   isSlashCommandMessage,
@@ -140,6 +109,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import { unsentManualContinuationSource } from "@d4research/shared/orchestrationV2ManualContinuation";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import {
+  ContextHandoffBackgroundWorkError,
   knownProviderFailureMessage,
   makeProviderFailure,
 } from "@d4research/provider-core/server/failure";
@@ -158,6 +128,34 @@ import {
   stoppedDelegatedTasksNote,
   stoppedPullRequestWatchesNote,
 } from "./RestartBackgroundNote.ts";
+import { activeD4AgentMcpServers, D4AgentError } from "@d4research/contracts/d4Agent";
+import { describeTaskScopeRefusal, makeTaskScopeEvaluator } from "../d4Agent/D4AgentTaskScope.ts";
+import * as D4AgentContext from "../d4Agent/D4AgentContext.ts";
+import { NIA_USER_INSTRUCTIONS } from "@d4research/provider-core/server/d4AgentPolicy";
+import { selectAppProviderHistory } from "./appProviderHistory.ts";
+import {
+  deriveDevProviderCandidates,
+  parseDevTrigger,
+  providerDriverSupportsPipelineOrchestration,
+} from "@d4research/shared/devPipeline";
+import {
+  buildResearchRunManifest,
+  deriveResearchProviderCandidatesFromProviders,
+  parseResearchTrigger,
+} from "@d4research/shared/researchPipeline";
+import { ServerSettingsService } from "../serverSettings.ts";
+import { compressHandoffContextLocal } from "../handoffCompression.ts";
+import { ProviderRegistry } from "../provider/ProviderRegistry.ts";
+import { InlineDelegationRunner } from "../mcp/toolkits/research/inlineDelegation.ts";
+import { buildResumeNote } from "../mcp/toolkits/research/runArtifacts.ts";
+import { OrchestrationEventStore } from "../persistence/OrchestrationEventStore.ts";
+import { expandProviderDevMessage, expandProviderResearchMessage } from "./PipelineMessage.ts";
+import { tryRunInlineResearchTurn } from "./InlineResearchTurn.ts";
+import { withPersistedSkillsContext } from "./ConfiguredSkills.ts";
+import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
+import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
+import { setActiveMcpTurn } from "../mcp/McpSessionRegistry.ts";
+import { makeHandoffCompactionRecovery } from "./HandoffCompactionRecovery.ts";
 
 export class ProviderTurnStartError extends Schema.TaggedError<ProviderTurnStartError>()(
   "ProviderTurnStartError",

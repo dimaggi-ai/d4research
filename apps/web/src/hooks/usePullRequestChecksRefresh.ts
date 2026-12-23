@@ -1,5 +1,5 @@
 import { pullRequestChecksRefreshIntervalMs } from "@d4research/client-runtime/pull-request-checks";
-import type { PullRequestCheck } from "@d4research/contracts";
+import type { PullRequestCheck } from "@d4research/contracts/pullRequest";
 
 import { useLiveRefresh } from "./useLiveRefresh";
 

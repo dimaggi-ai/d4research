@@ -1,17 +1,20 @@
+import type {
+  RuntimeEventRawSource,
+  CanonicalRequestType,
+  ProviderRuntimeEvent,
+} from "@d4research/contracts/providerRuntime";
 import {
-  type RuntimeEventRawSource,
   RuntimeItemId,
-  type CanonicalRequestType,
   type EventId,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type ProviderDriverKind,
-  type ProviderRuntimeEvent,
   type RuntimeRequestId,
   type ThreadId,
   type TurnId,
-} from "@d4research/contracts";
-
+} from "@d4research/contracts/baseSchemas";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@d4research/contracts/providerPolicy";
+import type { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import {
   type AcpPermissionRequest,
   type AcpPlanUpdate,

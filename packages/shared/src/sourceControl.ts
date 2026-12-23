@@ -1,4 +1,4 @@
-import type { RepositoryIdentity } from "@d4research/contracts";
+import type { RepositoryIdentity } from "@d4research/contracts/environment";
 const SCP_SSH_REMOTE_PATTERN = /^[^-@/\\:\s][^/\\:\s]*@[^@:/]+:/;
 // Git reads `host:path` as SSH too, leaving the user to ssh config. A single letter is a Windows
 // drive and `::` names a remote helper.

@@ -1,7 +1,8 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's symlink has no type argument, and Windows needs a junction to link without elevation.
 import * as NodeFSP from "node:fs/promises";
 
-import type { AntigravityAuthMethod, ProviderInstanceId } from "@d4research/contracts";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { AntigravityAuthMethod } from "@d4research/contracts/settings";
 import { writeFileStringAtomically } from "@d4research/shared/atomicWrite";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import {

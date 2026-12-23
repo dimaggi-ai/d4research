@@ -1,8 +1,6 @@
-import { D4AgentRoute } from "../agent-awareness/D4AgentChat";
-import { ThreadScreenSlotsContext } from "./threadScreenSlots";
 import * as Dialog from "../../components/ui/Dialog";
 import { projectPanelPath } from "@d4research/client-runtime/project-entry-path";
-import { type EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
+import type { EnvironmentConnectionPhase } from "@d4research/client-runtime/connection";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { useRememberThreadProject } from "./useRememberThreadProject";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -33,20 +31,17 @@ import {
 import { msg, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  isProviderNativeSubagentThread,
-  MessageId,
-  type RunId,
-  ThreadId,
-  type ProjectScript,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { EnvironmentId, MessageId, ThreadId, type RunId } from "@d4research/contracts/baseSchemas";
+import { isProviderNativeSubagentThread } from "@d4research/contracts/orchestrationV2";
+import type { ProjectScript } from "@d4research/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import {
   projectScriptCwd,
   projectScriptRuntimeEnv,
@@ -60,7 +55,6 @@ import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
-import { previewEnvironment, useThreadServerBrowserTabs } from "../../state/preview";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
 import { vcsEnvironment } from "../../state/vcs";
 import { LoadingScreen } from "../../components/LoadingScreen";
@@ -74,7 +68,7 @@ import { useDelayedStatus } from "../../lib/useDelayedStatus";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { connectionRetryLabel } from "./floating-working-status";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { useQuietThreadShell } from "../../state/entities";
+import { useQuietThreadShell, useProjects, useSideChats } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
@@ -136,7 +130,6 @@ import { resolveLatestMergeBackRun } from "@d4research/client-runtime/state/thre
 import { threadEnvironment, unconfirmedEnvironmentAtom } from "../../state/threads";
 import { threadErrorText, type ThreadSyncError } from "@d4research/client-runtime/state/threads";
 import { workspacePreparationRetryRunIds } from "@d4research/client-runtime/state/turn-item-presentation";
-import { useProjects, useSideChats } from "../../state/entities";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
 import {
   projectThreadContentPresentation,
@@ -176,6 +169,9 @@ import {
   forgetWorkspaceThread,
   workspaceThreadReopening,
 } from "../layout/workspace/workspace-selection-store";
+import { D4AgentRoute } from "../agent-awareness/D4AgentChat";
+import { ThreadScreenSlotsContext } from "./threadScreenSlots";
+import { previewEnvironment, useThreadServerBrowserTabs } from "../../state/preview";
 
 const selectHasDeferredTurnWork = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
   rows.some((row) => row.item.deferredWork?.deferredTurn === true);

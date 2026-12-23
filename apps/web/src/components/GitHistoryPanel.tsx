@@ -1,6 +1,8 @@
 import { PullRequestGlyph } from "./pullRequest/pullRequestIcons";
 import type { CodeViewDiffItem } from "@pierre/diffs";
-import type { EnvironmentId, GitHistoryCommit, ProjectWorkspace } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { GitHistoryCommit } from "@d4research/contracts/git";
+import type { ProjectWorkspace } from "@d4research/contracts/project";
 import {
   ChevronDownIcon,
   CircleDotIcon,
@@ -13,7 +15,6 @@ import {
   TextWrapIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-
 import { useTheme } from "~/hooks/useTheme";
 import { workspaceDisplayName } from "~/lib/projectWorkspacePresentation";
 import { cn } from "~/lib/utils";

@@ -1,5 +1,6 @@
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
-import { type AssetResource, EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

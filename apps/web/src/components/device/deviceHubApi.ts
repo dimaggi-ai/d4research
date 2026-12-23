@@ -1,6 +1,6 @@
 import { withDeviceHubQuery } from "@d4research/client-runtime/state/deviceHubAccess";
 import type { DeviceHubAccess } from "@d4research/client-runtime/state/deviceHubAccess";
-import type { DevicePlatform } from "@d4research/contracts";
+import type { DevicePlatform } from "@d4research/contracts/device";
 
 export interface DeviceAxElement {
   readonly id: string;

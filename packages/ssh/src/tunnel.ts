@@ -1,14 +1,13 @@
-import { bundledRuntimeUploadScript, bundledRuntimeActivationScript } from "./bundledRuntime.ts";
-import type { BundledServerRuntime, EnvironmentId } from "@d4research/contracts";
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-} from "@d4research/contracts";
+} from "@d4research/contracts/desktopBootstrap";
 import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentEnsureOptions,
   DesktopSshEnvironmentTarget,
-} from "@d4research/contracts";
+  BundledServerRuntime,
+} from "@d4research/contracts/ipc";
 import { waitForHttpReady as waitForHttpReadyShared } from "@d4research/shared/httpReadiness";
 import { cliReleaseDownloadBaseUrl } from "@d4research/shared/cliRelease";
 import {
@@ -35,9 +34,9 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { HttpClient } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-
+import * as HttpClient from "effect/http/HttpClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as SshAuth from "./auth.ts";
 import {
   baseSshArgs,
@@ -62,6 +61,8 @@ import {
   SshPasswordPromptError,
   SshReadinessError,
 } from "./errors.ts";
+import { bundledRuntimeUploadScript, bundledRuntimeActivationScript } from "./bundledRuntime.ts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 
 const DEFAULT_REMOTE_PORT = 3773;
 const REMOTE_PORT_SCAN_WINDOW = 200;

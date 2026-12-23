@@ -1,11 +1,10 @@
-import { D4AgentSettings } from "@d4research/contracts";
+import { D4AgentSettings, DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts/d4Agent";
 import * as Schema from "effect/Schema";
 import * as NodeAssert from "node:assert/strict";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { openProject } from "./harness.mjs";
-import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts";
 
 async function savedChange(
   app,

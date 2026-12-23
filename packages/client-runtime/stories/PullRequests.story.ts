@@ -1,10 +1,7 @@
-import {
-  IssueTrackerKind,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  ProjectId,
-  PullRequestOperationError,
-  type PullRequestRef,
-} from "@d4research/contracts";
+import { ProjectId } from "@d4research/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@d4research/contracts/environment";
+import { IssueTrackerKind } from "@d4research/contracts/issue";
+import { PullRequestOperationError, type PullRequestRef } from "@d4research/contracts/pullRequest";
 import { describe, expect, it } from "@effect/vitest";
 
 import { SshConnectionProfile } from "../src/connection/catalog.ts";

@@ -8,11 +8,8 @@ import {
   runLinkBatch,
 } from "@d4research/client-runtime/link-batch";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-} from "@d4research/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@d4research/contracts/auth";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Result from "effect/Result";
 import { T, useGT, useMessages, plural, part, n } from "gt-react";
 import { useId, useRef, useState } from "react";

@@ -1,7 +1,6 @@
-import type { ProjectEntry } from "@d4research/contracts";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { ChevronRightIcon, FolderClosedIcon, FolderOpenIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
 import {
   COMPOSER_MENTION_DRAG_TYPE,
   composerMentionFromTreePath,

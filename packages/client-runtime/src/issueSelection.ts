@@ -2,7 +2,7 @@ import type {
   IssueAssigneeCandidate,
   IssueDetail,
   IssueLabelCandidate,
-} from "@d4research/contracts";
+} from "@d4research/contracts/issue";
 import { foldSearchText } from "@d4research/shared/path";
 import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 

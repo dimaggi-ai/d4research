@@ -12,19 +12,15 @@ import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@d4research/client-runtime/state/shell";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useProjects, useServerConfigs } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";
-import type {
-  ContextMenuItem,
-  EnvironmentId,
-  IssueTrackerKind,
-  PreviewSessionSnapshot,
-  ProjectId,
-  PullRequestState,
-  ResolvedKeybindingsConfig,
-  ThreadId,
-} from "@d4research/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ContextMenuItem } from "@d4research/contracts/ipc";
+import type { IssueTrackerKind } from "@d4research/contracts/issue";
+import type { ResolvedKeybindingsConfig } from "@d4research/contracts/keybindings";
+import type { PreviewSessionSnapshot } from "@d4research/contracts/preview";
+import type { PullRequestState } from "@d4research/contracts/pullRequest";
 import { getTerminalLabel } from "@d4research/shared/terminalLabelsCopy";
 import { formatSubagentDisplayTitle } from "@d4research/client-runtime/state/subagent-display";
 import {
@@ -52,16 +48,16 @@ import {
   ChevronRight,
   FileDiff,
   Files,
-  GitGraph,
   Globe2,
-  ListTodo,
-  Activity,
   MessagesSquare,
   Plus,
   TerminalSquare,
   Volume2Icon,
   VolumeOffIcon,
   WorkflowIcon,
+  GitGraph,
+  ListTodo,
+  Activity,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -77,7 +73,6 @@ import {
   useRef,
   useState,
 } from "react";
-
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
@@ -118,7 +113,6 @@ import {
 } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
-
 import { PreviewPanelShell, type PreviewPanelMode } from "./preview/PreviewPanelShell";
 import { FaviconImage } from "./preview/PreviewFaviconIcon";
 import { previewBridge } from "./preview/previewBridge";

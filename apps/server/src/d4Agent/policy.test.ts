@@ -6,15 +6,11 @@ import {
 import { assert, describe, it } from "@effect/vitest";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
-import {
-  DEFAULT_D4_AGENT_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  type AgentMonitorUpdate,
-  type D4AgentSettings,
-  type ServerProvider,
-} from "@d4research/contracts";
+import { DEFAULT_D4_AGENT_SETTINGS, type D4AgentSettings } from "@d4research/contracts/d4Agent";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { AgentMonitorUpdate } from "@d4research/contracts/agentMonitor";
+import type { ServerProvider } from "@d4research/contracts/server";
 import {
   contentFreeDigest,
   compactDigest,

@@ -1,4 +1,4 @@
-import type { AlmanacCategory } from "@d4research/contracts";
+import type { AlmanacCategory } from "@d4research/contracts/almanac";
 import { splitNote, topicName } from "@d4research/client-runtime/state/almanac-text";
 import { ChevronRightIcon, FileTextIcon, HomeIcon, StickyNoteIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";

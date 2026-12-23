@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { StormGateError } from "@d4research/contracts";
+import { StormGateError } from "@d4research/contracts/stormGate";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

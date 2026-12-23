@@ -2,12 +2,10 @@ import {
   getPromptControlledTraits,
   getTraitSelectChange,
 } from "@d4research/client-runtime/model-traits";
-import {
-  ProviderInstanceId,
-  type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-} from "@d4research/contracts";
+import type { ManagedPolicySummary } from "@d4research/contracts/managedPolicy";
+import type { ProviderOptionDescriptor } from "@d4research/contracts/model";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { RuntimeMode } from "@d4research/contracts/providerPolicy";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -17,9 +15,9 @@ import {
 } from "../../lib/providerOptions";
 import {
   RUNTIME_MODE_CHOICES,
-  runtimeModeChoicesForSupportedModes,
   resolveNewThreadRuntimeMode,
   compatibleRuntimeModeForChoices,
+  runtimeModeChoicesForSupportedModes,
   withManagedRuntimeModeLimits,
 } from "./thread-settings-options";
 

@@ -1,15 +1,15 @@
+import type { GuestMessageId, GuestShareId, ThreadId } from "@d4research/contracts/baseSchemas";
 import {
-  type GuestMessageId,
-  type GuestShareId,
   type MilestoneActor,
   type MilestoneEvent,
-  MilestoneId,
   type MilestoneInputKind,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2RuntimeRequest,
-  type ThreadId,
-} from "@d4research/contracts";
+  MilestoneId,
+} from "@d4research/contracts/milestones";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2RuntimeRequest,
+} from "@d4research/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,14 +1,14 @@
-import { useEnvironmentQuery } from "./query";
 import { useAtomValue } from "@effect/atom-react";
 import {
   connectionCatalogDisplayUrl,
   type EnvironmentPresentation as BaseEnvironmentPresentation,
 } from "@d4research/client-runtime/connection";
 import type { ComposerEnvironmentCandidate } from "@d4research/client-runtime/composerThreadItems";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@d4research/contracts";
-
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@d4research/contracts/server";
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "./presentation";
+import { useEnvironmentQuery } from "./query";
 
 export interface EnvironmentPresentation extends BaseEnvironmentPresentation {
   readonly environmentId: EnvironmentId;

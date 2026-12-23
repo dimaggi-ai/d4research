@@ -1,9 +1,9 @@
-import { isCompactionCommandMessage } from "@d4research/contracts";
-import type {
-  OrchestrationV2ContextHandoff,
-  OrchestrationV2ProviderThread,
-  RunId,
-} from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import {
+  isCompactionCommandMessage,
+  type OrchestrationV2ContextHandoff,
+  type OrchestrationV2ProviderThread,
+} from "@d4research/contracts/orchestrationV2";
 import type * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
 import { ContextHandoffBudgetError } from "@d4research/provider-core/server/failure";
 import * as Effect from "effect/Effect";

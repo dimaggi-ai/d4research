@@ -6,7 +6,6 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeStreamPromises from "node:stream/promises";
-
 import {
   PEER_FILES_LIST_MAX_ENTRIES,
   type PeerFileEntry,
@@ -18,12 +17,11 @@ import {
   type PeerFilesReadResult,
   type PeerFilesWriteInput,
   type PeerFilesWriteResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/peers";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";

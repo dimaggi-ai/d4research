@@ -1,16 +1,15 @@
-import type { UpdateProjectInput } from "@d4research/client-runtime/state/projects";
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { AuthOrchestrationOperateScope, type ProjectIconOverride } from "@d4research/contracts";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
+import type { ProjectIconOverride } from "@d4research/contracts/project";
 import {
   isAtomCommandInterrupted,
   mapAtomCommandResult,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { type M, useMessages, msg } from "gt-react";
-
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import type { SidebarProjectGroupMember } from "../sidebarProjectGrouping";
 import { useProjectOrganizationEnvironmentIds, useProjects } from "../state/entities";
@@ -18,6 +17,7 @@ import { readEnvironment } from "../state/environments";
 import { projectEnvironment } from "../state/projects";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
+import type { UpdateProjectInput } from "@d4research/client-runtime/state/projects";
 
 export type ProjectGroupUpdate = Partial<{
   title: string;

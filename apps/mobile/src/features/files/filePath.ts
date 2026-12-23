@@ -1,11 +1,11 @@
-import type { FilesystemEntryMetadata } from "@d4research/contracts";
+import type { FilesystemEntryMetadata } from "@d4research/contracts/filesystem";
 import { filePreviewDelimiter } from "@d4research/shared/delimitedPreview";
 import { resolveMarkdownLinkPath, resolvePathLinkTarget } from "@d4research/shared/fileLinks";
 import {
-  isWorkspaceBrowserPreviewPath,
-  isWorkspaceImagePreviewPath,
   isWorkspaceAudioPreviewPath,
   isWorkspaceVideoPreviewPath,
+  isWorkspaceBrowserPreviewPath,
+  isWorkspaceImagePreviewPath,
 } from "@d4research/shared/filePreview";
 
 export interface FileBreadcrumb {

@@ -29,8 +29,8 @@ import type {
   VcsStatusResult,
   VcsStatusStreamEvent,
   VcsStatusSubscriptionInput,
-} from "@d4research/contracts";
-import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@d4research/contracts";
+} from "@d4research/contracts/git";
+import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@d4research/contracts/settings";
 import { mergeGitStatusParts } from "@d4research/shared/git";
 import * as KeyedLock from "@d4research/shared/KeyedLock";
 import { routineSpan, withoutRoutineSpans } from "@d4research/shared/observability";

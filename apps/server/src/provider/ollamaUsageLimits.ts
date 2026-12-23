@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@d4research/contracts";
+import type { ServerProviderUsageWindow } from "@d4research/contracts/providerUsageLimits";
 import {
   clampPercent,
   makeUnavailableUsageLimits,
@@ -9,7 +9,9 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Hex from "effect/encoding/Hex";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 // https://docs.ollama.com/api/balance. The local daemon does not proxy this endpoint, and the
 // cloud accepts only an API key for it, so a signed-in daemon alone cannot report limits.

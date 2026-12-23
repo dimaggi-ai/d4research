@@ -3,7 +3,7 @@ import { PrimaryConnectionTarget } from "./model.ts";
 import {
   SHARED_ENVIRONMENT_PROXY_PREFIX,
   type SharedEnvironmentCatalog,
-} from "@d4research/contracts";
+} from "@d4research/contracts/environmentSharing";
 
 export function sharedEnvironmentRegistrations(
   primary: PrimaryConnectionTarget,

@@ -1,17 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import type {
-  BundledServerRuntime,
   DesktopBridge,
   DesktopUpdateState,
-} from "@d4research/contracts";
+  BundledServerRuntime,
+} from "@d4research/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-react";
-
 import { markedTextEnglish, type MarkedText } from "@d4research/client-runtime/errors";
 
 type DesktopUpdateBridge = Pick<DesktopBridge, "getUpdateState" | "onUpdateState">;

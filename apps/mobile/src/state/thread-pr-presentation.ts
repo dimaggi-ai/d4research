@@ -1,17 +1,15 @@
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
+import type { VcsStatusResult } from "@d4research/contracts/git";
+import type { PullRequestSummary } from "@d4research/contracts/pullRequest";
 import type {
-  ExecutionEnvironmentCapabilities,
-  PullRequestSummary,
   ThreadPullRequestKey,
   ThreadPullRequestLink,
-  VcsStatusResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/threadPullRequest";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
-
 import {
   legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,
@@ -19,8 +17,8 @@ import {
   threadPullRequestKeyOf,
 } from "@d4research/client-runtime/thread-pull-requests";
 import { mSource, msg, select, part, plural } from "gt-react-native";
-
 import type { MessageResolver } from "../i18n/messages";
+import type { ExecutionEnvironmentCapabilities } from "@d4research/contracts/environment";
 
 export type ThreadPr = NonNullable<VcsStatusResult["pr"]>;
 

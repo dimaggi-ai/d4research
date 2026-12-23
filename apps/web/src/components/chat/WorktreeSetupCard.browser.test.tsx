@@ -1,6 +1,6 @@
-import { ThreadId, type WorktreeSetupSnapshot } from "@d4research/contracts";
+import { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import { expect, it, vi } from "vite-plus/test";
-
 import { act, fakeTimers, render } from "../../../test/render";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 

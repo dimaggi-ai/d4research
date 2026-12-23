@@ -5,22 +5,24 @@ import {
   EventId,
   MessageId,
   NodeId,
-  type OrchestrationV2Run,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2TurnItem,
-  OrchestratorMcpThreadReadResult,
   ProjectId,
-  ProviderInstanceId,
   RunAttemptId,
   RunId,
-  SECRET_REQUEST_UNSAVED_NOTE,
   ThreadId,
-  type ThreadPullRequestLink,
   TurnItemId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts/orchestrationV2";
+import { OrchestratorMcpThreadReadResult } from "@d4research/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { SECRET_REQUEST_UNSAVED_NOTE } from "@d4research/contracts/secretRequest";
+import type { ThreadPullRequestLink } from "@d4research/contracts/threadPullRequest";
 import {
   expandAssistantCitationsForProvider,
   serializeAssistantCitation,

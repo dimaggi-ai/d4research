@@ -1,10 +1,8 @@
-import {
-  ENABLED_BY_DEFAULT_SKILL_MAX_COUNT,
-  type ProviderInteractionMode,
-  type SkillsInventoryEntry,
-  type ServerProvider,
-  type ThreadId,
-} from "@d4research/contracts";
+import { ENABLED_BY_DEFAULT_SKILL_MAX_COUNT } from "@d4research/contracts/settings";
+import type { ProviderInteractionMode } from "@d4research/contracts/providerPolicy";
+import type { SkillsInventoryEntry } from "@d4research/contracts/environmentHttp";
+import type { ServerProvider } from "@d4research/contracts/server";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   applyDevTrigger,
   providerDriverSupportsPipelineOrchestration,

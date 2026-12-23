@@ -1,6 +1,5 @@
-import { EnvironmentId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import { assert, it } from "@effect/vitest";
-
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 import {
   applyShowcaseLocalEnvironmentDisplayUrls,

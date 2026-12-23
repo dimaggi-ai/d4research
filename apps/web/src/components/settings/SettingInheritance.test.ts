@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@d4research/contracts";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,17 +1,16 @@
-import { appAtomRegistry } from "../rpc/atomRegistry";
-import { type ServerConfig, ServerNpmReleaseError } from "@d4research/contracts";
+import { type ServerConfig, ServerNpmReleaseError } from "@d4research/contracts/server";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { mSource, msg } from "gt-react";
-
 import type { MessageResolver } from "../i18n/messages";
-
 import { environmentSummaries } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
+import { appAtomRegistry } from "../rpc/atomRegistry";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 const isServerNpmReleaseError = Schema.is(ServerNpmReleaseError);
 

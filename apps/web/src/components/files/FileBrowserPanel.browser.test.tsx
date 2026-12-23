@@ -1,12 +1,12 @@
-import { EnvironmentId, type ProjectEntry } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-
 import { COMPOSER_MENTION_DRAG_TYPE } from "~/components/chat/composerMentionDrag";
-import { dismissContextMenu } from "~/contextMenuFallback";
 import { isMacPlatform } from "~/lib/utils";
 import { render } from "../../../test/render";
 import FileBrowserPanel from "./FileBrowserPanel";
+import { dismissContextMenu } from "~/contextMenuFallback";
 import { dispatchPreviewAction } from "../preview/previewActionBus";
 import { setLocalStorageItem } from "~/hooks/useLocalStorage";
 import * as Schema from "effect/Schema";

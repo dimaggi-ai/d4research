@@ -1,14 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
 import { PaperclipIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import type { ResearchScenario } from "@d4research/contracts";
 import {
+  type ResearchScenario,
   DEV_SCENARIO_MAX_COUNT,
   RESEARCH_PIPELINE_PROMPT_MAX_CHARS,
   RESEARCH_PROMPT_FILE_MAX_COUNT,
   RESEARCH_SCENARIO_NAME_REGEX,
-} from "@d4research/contracts";
-
+} from "@d4research/contracts/settings";
 import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { primaryServerProvidersAtom } from "../../state/server";

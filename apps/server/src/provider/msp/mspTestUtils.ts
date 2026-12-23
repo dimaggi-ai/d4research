@@ -3,8 +3,9 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { Effect, Schema } from "effect";
-import { MuseSettings } from "@d4research/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { MuseSettings } from "@d4research/contracts/settings";
 import { writeFakeCli } from "@d4research/provider-testing/fakeCli";
 
 // A fake CLI that checks its leading arguments, then runs a Node script in-process.

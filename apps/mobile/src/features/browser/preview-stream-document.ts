@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@d4research/client-runtime/device/hub-access";
-import type { PreviewStreamHostSetup } from "@d4research/contracts";
+import type { PreviewStreamHostSetup } from "@d4research/contracts/preview";
 import type {
   PreviewStreamControl,
   PreviewStreamDownload,

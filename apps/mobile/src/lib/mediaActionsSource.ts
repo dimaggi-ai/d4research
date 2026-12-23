@@ -1,5 +1,6 @@
 import type { MediaReference } from "@d4research/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { FileBackedComposerAttachment } from "./composerImages";
 
 export type AttachPreviewFile = (

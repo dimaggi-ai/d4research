@@ -1,15 +1,13 @@
 // oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ToolGuardPolicy } from "@d4research/contracts";
+import type { ToolGuardPolicy } from "@d4research/contracts/toolGuardPolicy";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-
 import * as ServerConfig from "./config.ts";
 import { managedToolGuardPaths } from "./toolGuardLifecycle.ts";
 import { readToolGuardPolicy, writeToolGuardPolicy } from "./toolGuardPolicy.ts";

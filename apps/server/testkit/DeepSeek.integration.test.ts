@@ -2,14 +2,8 @@ import * as TestProviderHost from "@d4research/provider-testing/TestProviderHost
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  MessageId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import { DeepSeekAdapterV2Driver, probeDeepSeek } from "@d4research/provider-deepseek/server";
 import { DeepSeekSettings } from "@d4research/provider-deepseek/settings";
 import * as Effect from "effect/Effect";

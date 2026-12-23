@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import * as Notifications from "expo-notifications";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { Platform } from "react-native";

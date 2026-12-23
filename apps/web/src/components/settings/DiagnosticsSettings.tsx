@@ -1,11 +1,16 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-
 import { ProcessSignalActions } from "./ProcessSignalActions";
 import { resolveUsageAccess } from "@d4research/client-runtime/state/usage-access";
-import { environmentSession } from "../../state/session";
-import { AuthOrchestrationOperateScope } from "@d4research/contracts";
-import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
-import { AuthEnvironmentMaintainScope } from "@d4research/contracts";
+import { environmentSession, readEnvironmentScope, useEnvironmentScope } from "../../state/session";
+import {
+  AuthOrchestrationOperateScope,
+  AuthEnvironmentMaintainScope,
+} from "@d4research/contracts/auth";
+import type {
+  ServerProcessDiagnosticsEntry,
+  ServerProcessResourceHistorySummary,
+  ServerProcessSignal,
+} from "@d4research/contracts/server";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AlertTriangleIcon,
@@ -23,26 +28,16 @@ import { useRef, useState, type ReactNode } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import type { MessageResolver } from "../../i18n/messages";
-import type {
-  ServerProcessDiagnosticsEntry,
-  ServerProcessResourceHistorySummary,
-  ServerProcessSignal,
-} from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
-
 import * as Option from "effect/Option";
-
 import { formatBytes } from "../../lib/formatBytes";
 import { cn } from "../../lib/utils";
-
 import { ensureLocalApi } from "../../localApi";
 import { useOpenInPreferredEditor } from "../../editorPreferences";
 import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { useEnvironmentQuery } from "../../state/query";
-
 import { serverEnvironment } from "../../state/server";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
-
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -53,7 +48,6 @@ import {
   formatShortProcessName,
 } from "./DiagnosticsSettings.logic";
 import { ExpandableText } from "./ExpandableText";
-
 import { ResourceTelemetryDiagnostics } from "./ResourceTelemetryDiagnostics";
 import {
   formatCpuPercent,
@@ -62,7 +56,6 @@ import {
 } from "./ResourceTelemetryDiagnostics.logic";
 import { SettingsLoadingNotice, SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { useAtomCommand } from "../../state/use-atom-command";
-
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 

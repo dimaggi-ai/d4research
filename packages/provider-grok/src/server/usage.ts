@@ -1,7 +1,6 @@
-import type { UsageTokenTotals } from "@d4research/contracts";
+import type { UsageTokenTotals } from "@d4research/contracts/usage";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
-
 import { expandHomePath } from "@d4research/provider-core/server/pathExpansion";
 import {
   tokenCount,
@@ -10,7 +9,6 @@ import {
   type TranscriptUsageFormat,
   type UsageRecord,
 } from "@d4research/provider-core/server/usage";
-
 import type { GrokSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 

@@ -1,4 +1,3 @@
-import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 import type {
   ProjectionRecordField,
   ProjectionRecordFilter,
@@ -6,17 +5,23 @@ import type {
 import {
   CommandId,
   EnvironmentId,
+  ThreadId,
+  type ProjectId,
+} from "@d4research/contracts/baseSchemas";
+import {
   isProviderNativeSubagentThread,
-  isRuntimeModeAbove,
+  type OrchestrationV2ThreadShell,
+} from "@d4research/contracts/orchestrationV2";
+import {
   OrchestratorMcpFailure,
   orchestratorMcpReadOnlySubagentSend,
-  type ProjectId,
-  type ProviderInstanceId,
+} from "@d4research/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import {
+  isRuntimeModeAbove,
   type ProviderInteractionMode,
   type RuntimeMode,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@d4research/contracts";
+} from "@d4research/contracts/providerPolicy";
 import {
   hasThreadLinks,
   parseThreadLinkHref,
@@ -29,13 +34,13 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
 import * as Option from "effect/Option";
-
 import type { OrchestratorV2Error } from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import { fencingLinkOrigin } from "./linkOrigin.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
+import * as D4AgentAccess from "../d4Agent/D4AgentAccess.ts";
 
 const delegatedTaskPrefix = "thread:delegated-task:";
 

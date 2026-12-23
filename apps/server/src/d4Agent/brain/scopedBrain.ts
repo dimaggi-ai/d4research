@@ -6,7 +6,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as Schema from "effect/Schema";
-import type { D4BrainContext } from "@d4research/contracts";
+import type { D4BrainContext } from "@d4research/contracts/d4Agent";
 
 const REFUSAL = "Context operation refused; inspect the selected scope configuration.";
 const SourceManifest = Schema.Struct({

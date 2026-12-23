@@ -1,17 +1,19 @@
-import { AuthSettingsWriteScope } from "@d4research/contracts";
+import { AuthSettingsWriteScope } from "@d4research/contracts/auth";
 import { useEnvironmentScope } from "../../state/session";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { DraftInput } from "../ui/draft-input";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
 import { EyeIcon, PaperclipIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import type { EnvironmentId, ResearchPromptFile, ResearchScenario } from "@d4research/contracts";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
 import {
+  type ResearchPromptFile,
+  type ResearchScenario,
   RESEARCH_PIPELINE_PROMPT_MAX_CHARS,
   RESEARCH_PROMPT_FILE_MAX_COUNT,
   RESEARCH_SCENARIO_MAX_COUNT,
   RESEARCH_SCENARIO_NAME_REGEX,
-} from "@d4research/contracts";
+} from "@d4research/contracts/settings";
 import {
   useEnvironmentSettings,
   useUpdateEnvironmentSettings,
@@ -42,8 +44,7 @@ import {
 } from "../ui/dialog";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
-import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { SettingsPageContainer } from "./settingsLayout";
+import { SettingsRow, SettingsSection, SettingsPageContainer } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 // Reserved dropdown value for the "Add scenario…" action; scenario names are

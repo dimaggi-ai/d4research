@@ -1,10 +1,9 @@
 import "~/index.css";
-
-import { EnvironmentId, type ProjectEntry } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ProjectEntry } from "@d4research/contracts/project";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
-
 import { editorWorkspaceKey, useEditorNavigationStore } from "~/editorNavigationStore";
 
 const { searchCode, searchEntries } = vi.hoisted(() => ({

@@ -1,11 +1,11 @@
 import { it as effectIt } from "@effect/vitest";
 import { describe, expect, it } from "vite-plus/test";
-import { DateTime, Effect, Stream } from "effect";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import {
   EventId,
   ThreadId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   RunId,
@@ -13,9 +13,10 @@ import {
   NodeId,
   RuntimeItemId,
   RuntimeRequestId,
-  type ProviderRuntimeEvent,
-  type ProviderSessionStartInput,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderRuntimeEvent } from "@d4research/contracts/providerRuntime";
+import type { ProviderSessionStartInput } from "@d4research/contracts/provider";
 import { makeLegacyAdapterV2, makeLegacyTurnTranslator } from "./LegacyAdapterV2.ts";
 
 const driver = ProviderDriverKind.make("muse");

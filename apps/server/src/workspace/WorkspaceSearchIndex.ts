@@ -2,7 +2,6 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
-
 import type {
   DirItem,
   FileItem,
@@ -25,17 +24,16 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-
 import type {
   ProjectEntry,
   ProjectEntryKind,
   ProjectListEntriesResult,
   ProjectSearchContentsInput,
   ProjectSearchContentsResult,
+  ProjectSearchEntriesResult,
   ProjectSearchCodeInput,
   ProjectSearchCodeResult,
-  ProjectSearchEntriesResult,
-} from "@d4research/contracts";
+} from "@d4research/contracts/project";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { splitsSurrogatePair } from "@d4research/shared/assistantCitations";
 import {
@@ -43,7 +41,6 @@ import {
   isProjectFaviconPath,
 } from "@d4research/shared/projectFavicon";
 import { scoreSubsequenceMatch } from "@d4research/shared/searchRanking";
-
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { type IgnoreDecision, type IgnoreFile, parseIgnoreFile } from "./IgnorePatterns.ts";
 

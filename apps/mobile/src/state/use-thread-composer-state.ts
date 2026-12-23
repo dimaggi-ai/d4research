@@ -1,18 +1,23 @@
-import { updateComposerDraftSettings } from "./use-composer-drafts";
-import { resolveProviderInteractionMode } from "./legacy-plan-mode";
-import type { ProviderInteractionMode } from "@d4research/contracts";
 import { useComposerAttachmentActions } from "./use-composer-attachment-actions";
-import { pickedTurnModelSelection } from "@d4research/shared/model";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Effect from "effect/Effect";
 import * as Dialog from "../components/ui/Dialog";
+import { AuthOrchestrationOperateScope } from "@d4research/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
+  CommandId,
+  MessageId,
+  type EnvironmentId,
+  type ThreadId,
+} from "@d4research/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@d4research/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
-} from "@d4research/contracts";
+  type RuntimeMode,
+  type ProviderInteractionMode,
+} from "@d4research/contracts/providerPolicy";
 import { readEnvironmentScope } from "./session";
-import { serverEnvironment } from "./server";
-import * as Option from "effect/Option";
 import { useAtomValue } from "@effect/atom-react";
 import { compactBeforeSendTokens } from "@d4research/client-runtime/state/context-window";
 import { threadRuntimeIsActive } from "@d4research/client-runtime/state/shell";
@@ -40,18 +45,6 @@ import {
   threadRuntimeHasInterruptibleRun,
 } from "@d4research/client-runtime/state/thread-execution";
 import { useEffect, useMemo, useRef, useState } from "react";
-
-import {
-  CommandId,
-  MessageId,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type EnvironmentId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@d4research/contracts";
-
 import {
   parseCodexFeedbackCommand,
   submitCodexFeedback,
@@ -65,7 +58,7 @@ import {
 import { deriveThreadTitleSeed } from "@d4research/client-runtime/operations";
 import type { UpgradedLegacyContext } from "@d4research/shared/composerContextLegacy";
 import { restoreAttachmentOnlyBootstrapPrompt } from "@d4research/shared/composerContextReferences";
-import { trimMessageText } from "@d4research/shared/model";
+import { trimMessageText, pickedTurnModelSelection } from "@d4research/shared/model";
 import {
   composerContextSendBlockReason,
   reidentifyComposerContext,
@@ -74,14 +67,12 @@ import {
 } from "../lib/composerContext";
 import { uuidv4 } from "../lib/uuid";
 import { useNowMinuteMs } from "../lib/clock";
-
 import { makeQueuedMessageMetadata } from "../lib/commandMetadata";
 import {
   describeUnavailableModelSelection,
   isModelSelectionUnavailable,
   resolveThreadModelSelection,
 } from "../lib/modelOptions";
-
 import {
   type DraftComposerImageAttachment,
   isFileBackedComposerAttachment,
@@ -116,6 +107,7 @@ import {
   setFreshSessionPending,
   useComposerDraft,
   useComposerDraftSettings,
+  updateComposerDraftSettings,
 } from "./use-composer-drafts";
 import { isClearComposerCommand, parseSideChatCommand } from "@d4research/shared/composerTrigger";
 import { orchestrationV2WorktreePending } from "@d4research/shared/orchestrationV2ThreadError";
@@ -124,13 +116,13 @@ import {
   resolveComposerDispatchMode,
   type ActiveTurnComposerAction,
 } from "@d4research/client-runtime/state/composer-dispatch";
-import { Atom } from "effect/reactivity";
-import { AsyncResult } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { prepareTurnAttachments } from "../lib/attachmentUpload";
 import { DEFAULT_FOLLOW_UP_BEHAVIOR } from "../lib/followUpBehavior";
 import { mobilePreferencesAtom } from "./preferences";
-import { environmentThreadDetails } from "./threads";
+import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
   endQueuedRunEdit,
   getQueuedRunEdit,
@@ -156,8 +148,10 @@ import { useThreadSelection } from "./use-thread-selection";
 import { enqueueThreadOutboxMessage } from "./thread-outbox";
 import { hasComposerDraftOperations } from "./composerDraftOperations";
 import { dispatchingQueuedMessageIdsAtom, useThreadOutboxMessages } from "./use-thread-outbox";
-import { threadEnvironment } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
+import { resolveProviderInteractionMode } from "./legacy-plan-mode";
+import { serverEnvironment } from "./server";
+import * as Option from "effect/Option";
 
 const EMPTY_QUEUE_WORKFLOW_ATOM = Atom.make<null>(null).pipe(
   Atom.withLabel("mobile-thread-queue-workflow:empty"),

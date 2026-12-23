@@ -3,8 +3,7 @@ import * as Option from "effect/Option";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
 import { McpInvocationContext } from "../../McpInvocationContext.ts";
 import * as Catalog from "../../../d4Agent/PipelineCatalog.ts";
-
-import type { ResearchScenario, ServerSettings } from "@d4research/contracts";
+import type { ResearchScenario, ServerSettings } from "@d4research/contracts/settings";
 import { ServerSettingsService } from "../../../serverSettings.ts";
 import { PipelinesToolkit, PipelineToolError } from "./tools.ts";
 

@@ -1,4 +1,4 @@
-import { RunId, ThreadId } from "@d4research/contracts";
+import { RunId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

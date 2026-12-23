@@ -2,7 +2,7 @@ import {
   pullRequestConversationThreads,
   type PullRequestActivity,
   type PullRequestDetail,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import type { ReviewGuideGenerationInput } from "@d4research/provider-core/server/textGeneration";
 import { graphemePrefix } from "@d4research/shared/graphemes";
 

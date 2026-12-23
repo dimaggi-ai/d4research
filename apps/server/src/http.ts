@@ -1,17 +1,15 @@
-import { SystemMonitor } from "./resourceTelemetry/SystemMonitor.ts";
 import * as NodeZlib from "node:zlib";
-
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as Mime from "effect/http/Mime";
 import {
-  type AuthEnvironmentScope,
-  AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  type AuthEnvironmentScope,
+  AuthEnvironmentMaintainScope,
   AuthProvidersManageScope,
-  EnvironmentHttpApi,
-  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
-} from "@d4research/contracts";
+} from "@d4research/contracts/auth";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@d4research/contracts/chatAttachment";
+import { EnvironmentHttpApi } from "@d4research/contracts/environmentHttp";
 import { isDevProxiedPath } from "@d4research/shared/devProxy";
 import {
   injectMcpAppCookieBootstrap,
@@ -46,23 +44,20 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
-import { cast, pipe } from "effect/Function";
-import {
-  HttpBody,
-  HttpClient,
-  HttpClientResponse,
-  HttpEffect,
-  HttpMiddleware,
-  HttpPlatform,
-  HttpRouter,
-  HttpServerResponse,
-  HttpServerRequest,
-  HttpServerRespondable,
-} from "effect/http";
+import * as Function from "effect/Function";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as HttpEffect from "effect/http/HttpEffect";
+import * as HttpMiddleware from "effect/http/HttpMiddleware";
+import * as HttpPlatform from "effect/http/HttpPlatform";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
-import { OtlpTracer } from "effect/observability";
-
+import * as OtlpTracer from "effect/observability/OtlpTracer";
 import * as ServerConfig from "./config.ts";
 import { ASSET_ROUTE_PREFIX, readMcpAppHtml, resolveAsset } from "./assets/AssetAccess.ts";
 import { sourceControlMediaResponse } from "./assets/sourceControlMediaResponse.ts";
@@ -90,6 +85,10 @@ import {
   DESKTOP_RENDERER_ORIGINS,
   MCP_HTTP_PATH,
 } from "./httpCors.ts";
+import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./httpConditional.ts";
+import { allowLongUpload } from "./httpResponseErrorGuard.ts";
+import { requestUrl } from "./requestUrl.ts";
+import { SystemMonitor } from "./resourceTelemetry/SystemMonitor.ts";
 import { readToolGuardStatus } from "./toolGuardStatus.ts";
 import { readToolGuardReviews } from "./toolGuardReviews.ts";
 import {
@@ -116,9 +115,6 @@ import {
   installSkillFromGit,
 } from "./skillsInventory.ts";
 import { ServerSettingsService } from "./serverSettings.ts";
-import { matchesConditionalHeaders, matchesIfNoneMatch, weakFileEtag } from "./httpConditional.ts";
-import { allowLongUpload } from "./httpResponseErrorGuard.ts";
-import { requestUrl } from "./requestUrl.ts";
 import { summarizeForSpeech, VOICE_SUMMARY_MAX_INPUT_CHARACTERS } from "./voiceSummary.ts";
 
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
@@ -357,7 +353,7 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     if (bytes === null) {
       return HttpServerResponse.text("MCP app is too large to preview.", { status: 413 });
     }
-    const html = pipe(
+    const html = Function.pipe(
       new TextDecoder().decode(bytes),
       injectMcpAppThemeBootstrap,
       injectMcpAppCookieBootstrap,
@@ -827,7 +823,7 @@ export const layerOtlpTracesProxyRoute = HttpRouter.add(
     yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
     const browserTraceCollector = yield* BrowserTraceCollector.BrowserTraceCollector;
-    const bodyJson = cast<unknown, OtlpTracer.TraceData>(yield* request.json);
+    const bodyJson = Function.cast<unknown, OtlpTracer.TraceData>(yield* request.json);
 
     yield* Effect.try({
       try: () => decodeOtlpTraceRecords(bodyJson),
@@ -937,7 +933,7 @@ export const toolGuardLifecycleRouteLayer = HttpRouter.add(
   Effect.gen(function* () {
     yield* authenticateRawRouteWithScope(AuthEnvironmentMaintainScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
-    const body = cast<unknown, { action?: unknown }>(yield* request.json);
+    const body = Function.cast<unknown, { action?: unknown }>(yield* request.json);
     if (
       typeof body.action !== "string" ||
       !ToolGuardLifecycleAction.includes(body.action as ToolGuardLifecycleActionType)
@@ -1002,7 +998,7 @@ export const toolGuardPolicyWriteRouteLayer = HttpRouter.add(
     yield* authenticateRawRouteWithScope(AuthEnvironmentMaintainScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
     return yield* Effect.gen(function* () {
-      const body = cast<unknown, { policy?: unknown }>(yield* request.json);
+      const body = Function.cast<unknown, { policy?: unknown }>(yield* request.json);
       const policy = validateToolGuardPolicy(body.policy);
       if (!policy) {
         return HttpServerResponse.jsonUnsafe(
@@ -1040,9 +1036,10 @@ export const skillsShareRouteLayer = HttpRouter.add(
     const request = yield* HttpServerRequest.HttpServerRequest;
     const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
     return yield* Effect.gen(function* () {
-      const body = cast<unknown, { sourcePath?: unknown; targetRoot?: unknown; cwd?: unknown }>(
-        yield* request.json,
-      );
+      const body = Function.cast<
+        unknown,
+        { sourcePath?: unknown; targetRoot?: unknown; cwd?: unknown }
+      >(yield* request.json);
       const sourcePath = typeof body.sourcePath === "string" ? body.sourcePath.trim() : "";
       if (!sourcePath || !isShareSkillTargetRoot(body.targetRoot)) {
         return HttpServerResponse.jsonUnsafe(
@@ -1117,9 +1114,10 @@ export const makeSkillsInstallRouteLayer = (install: InstallSkillFromGit = insta
       const portableSkills = yield* PortableSkillsInventory;
       const knownWorkspaces = yield* KnownWorkspaces.KnownWorkspaces;
       return yield* Effect.gen(function* () {
-        const body = cast<unknown, { url?: unknown; cwd?: unknown; installAgyPlugin?: unknown }>(
-          yield* request.json,
-        );
+        const body = Function.cast<
+          unknown,
+          { url?: unknown; cwd?: unknown; installAgyPlugin?: unknown }
+        >(yield* request.json);
         const explicitCwd = typeof body.cwd === "string" ? body.cwd.trim() : "";
         if (explicitCwd) {
           const known = yield* knownWorkspaces
@@ -1187,7 +1185,7 @@ export const handoffCompressRouteLayer = HttpRouter.add(
     yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
     const request = yield* HttpServerRequest.HttpServerRequest;
     return yield* Effect.gen(function* () {
-      const body = cast<unknown, { transcript?: unknown }>(yield* request.json);
+      const body = Function.cast<unknown, { transcript?: unknown }>(yield* request.json);
       const transcript = typeof body.transcript === "string" ? body.transcript.trim() : "";
       if (!transcript) {
         return HttpServerResponse.jsonUnsafe(
@@ -1368,7 +1366,7 @@ export const handoffPrepareRouteLayer = HttpRouter.add(
           { status: 400 },
         );
       }
-      const body = cast<unknown, HandoffPrepareBody>(rawBody);
+      const body = Function.cast<unknown, HandoffPrepareBody>(rawBody);
       const transcript = typeof body.transcript === "string" ? body.transcript.trim() : "";
       if (!transcript || transcript.length > MAX_HANDOFF_TRANSCRIPT_CHARACTERS) {
         return HttpServerResponse.jsonUnsafe(

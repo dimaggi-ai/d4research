@@ -1,12 +1,10 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { TextInputWrapper } from "expo-paste-input";
-import type { EnvironmentId, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { useMessages, T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, View, useColorScheme, useWindowDimensions } from "react-native";
+import { ScrollView, View, useWindowDimensions, useColorScheme } from "react-native";
 import * as Dialog from "../../components/ui/Dialog";
-import ImageViewing from "react-native-image-viewing";
-
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { KeyboardSheetBody } from "../../components/ui/KeyboardSheetBody";
 import { SheetHeader } from "../../components/ui/SheetHeader";
@@ -14,8 +12,12 @@ import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStri
 import { ControlPill } from "../../components/ui/ControlPill";
 import { cn } from "../../lib/cn";
 import { ComposerAttachmentButton } from "../threads/ComposerAttachmentButton";
-import type { ComposerMediaSource, DraftComposerImageAttachment } from "../../lib/composerImages";
-import { convertPastedImagesToAttachments, pickComposerImages } from "../../lib/composerImages";
+import {
+  type ComposerMediaSource,
+  type DraftComposerImageAttachment,
+  convertPastedImagesToAttachments,
+  pickComposerImages,
+} from "../../lib/composerImages";
 import { loadResizeImageAttachments } from "../../state/preferences";
 import { useNativePaste } from "../../lib/useNativePaste";
 import { scheduleUnusedComposerAttachmentCleanup } from "../../state/use-composer-drafts";
@@ -30,6 +32,7 @@ import {
 } from "./reviewCommentSelection";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
 import { changeTone, DiffTokenText, ReviewChangeBar } from "./reviewDiffRendering";
+import ImageViewing from "react-native-image-viewing";
 import {
   highlightReviewSelectedLines,
   type ReviewDiffTheme,

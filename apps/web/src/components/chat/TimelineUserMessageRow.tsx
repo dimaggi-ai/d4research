@@ -8,13 +8,13 @@ import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
-  type EnvironmentMachineKind,
-  isThreadMoveMessage,
   type MessageId,
-  type OrchestrationV2LinkedSender,
   type ScheduledTaskId,
   ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@d4research/contracts/environment";
+import type { OrchestrationV2LinkedSender } from "@d4research/contracts/orchestrationV2";
+import { isThreadMoveMessage } from "@d4research/contracts/orchestratorMcp";
 import {
   messageSenderReference,
   threadReferenceRef,
@@ -31,7 +31,11 @@ import { useEnvironmentLabel, useEnvironmentMachine } from "../../state/environm
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { replaceComposerContextReferences } from "@d4research/shared/composerContextReferences";
+import {
+  replaceComposerContextReferences,
+  collectComposerContextReferences,
+  formatComposerContextReference,
+} from "@d4research/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@d4research/shared/composerInlineTokens";
 import { memo, use, useState, type ReactNode } from "react";
 import {
@@ -47,27 +51,22 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
-  ArrowRightLeftIcon,
   CalendarClockIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   DownloadIcon,
   EyeIcon,
-  FileTextIcon,
   type LucideIcon,
   MessagesSquareIcon,
   MonitorUpIcon,
-  MousePointerClickIcon,
   Redo2Icon,
   PencilIcon,
   LinkIcon,
+  ArrowRightLeftIcon,
+  ChevronRightIcon,
+  FileTextIcon,
+  MousePointerClickIcon,
 } from "lucide-react";
 import { Button } from "../ui/button";
-import { stripInlineDelegateTrigger } from "@d4research/shared/researchPipeline";
-import { type ParsedElementContextEntry } from "~/lib/elementContext";
-import { type ParsedPastedContextEntry } from "~/lib/pastedContext";
-import { extractUserMessageContexts } from "~/lib/userMessageContextComposition";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { FreshSessionRow, useModelSwitchNote } from "./V2LifecycleRow";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
@@ -92,10 +91,6 @@ import {
   resolveUserMessageContext,
   selectedMessageContextFragment,
 } from "~/lib/composerContextRecords";
-import {
-  collectComposerContextReferences,
-  formatComposerContextReference,
-} from "@d4research/shared/composerContextReferences";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextClipboardHtml,
@@ -126,6 +121,11 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { stripInlineDelegateTrigger } from "@d4research/shared/researchPipeline";
+import type { ParsedElementContextEntry } from "~/lib/elementContext";
+import type { ParsedPastedContextEntry } from "~/lib/pastedContext";
+import { extractUserMessageContexts } from "~/lib/userMessageContextComposition";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =

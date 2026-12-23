@@ -1,6 +1,5 @@
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
-
 import { EnvironmentId, ThreadId } from "./baseSchemas.ts";
 import {
   PreviewAutomationHost,

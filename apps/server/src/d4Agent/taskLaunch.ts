@@ -2,10 +2,9 @@ import type {
   D4AgentAction,
   D4AgentLaunchPreview,
   D4AgentTaskMode,
-  OrchestrationV2TurnItem,
-  RunId,
-  ThreadId,
-} from "@d4research/contracts";
+} from "@d4research/contracts/d4Agent";
+import type { OrchestrationV2TurnItem } from "@d4research/contracts/orchestrationV2";
+import type { RunId, ThreadId } from "@d4research/contracts/baseSchemas";
 import type { StoredAgentThread } from "./D4AgentStore.ts";
 import * as DateTime from "effect/DateTime";
 

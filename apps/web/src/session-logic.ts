@@ -1,25 +1,28 @@
-import { ProviderDriverKind } from "@d4research/contracts";
-import type { ThreadStructure } from "@d4research/client-runtime/state/shell";
+import type {
+  ThreadStructure,
+  ThreadStructureRuntime,
+  ThreadRunSummary,
+  ThreadRuntimeSummary,
+} from "@d4research/client-runtime/state/shell";
 import { mSource, msg, plural, part } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@d4research/client-runtime/state/models";
-import {
-  type AssetResource,
-  type OrchestrationV2ExecutionNode,
-  type OrchestrationV2Checkpoint,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2RunAttempt,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
-  type RunId,
-  type PlanId,
-  type ToolActivitySurface,
-  type ToolActivityIcon,
-  type ToolActivitySource,
-  type ThreadId,
-  type TurnItemId,
-  type OrchestrationV2RunStatus,
-} from "@d4research/contracts";
+import type { AssetResource } from "@d4research/contracts/assets";
+import type { RunId, ThreadId, TurnItemId, PlanId } from "@d4research/contracts/baseSchemas";
+import type {
+  OrchestrationV2Checkpoint,
+  OrchestrationV2ExecutionNode,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2RunAttempt,
+  OrchestrationV2TurnItem,
+  OrchestrationV2RunStatus,
+  OrchestrationV2ThreadProjection,
+} from "@d4research/contracts/orchestrationV2";
+import type {
+  ToolActivitySurface,
+  ToolActivityIcon,
+  ToolActivitySource,
+} from "@d4research/contracts/providerRuntime";
 import { extractToolActivityPresentation } from "@d4research/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@d4research/shared/toolActivity";
 import { formatReadToolLabel, formatSearchToolLabel } from "@d4research/shared/toolActivityCopy";
@@ -43,17 +46,11 @@ import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
 } from "@d4research/client-runtime/state/thread-requests";
-import type {
-  ThreadRunSummary,
-  ThreadRuntimeSummary,
-  ThreadStructureRuntime,
-} from "@d4research/client-runtime/state/shell";
 import { threadRuntimeHasInterruptibleRun } from "@d4research/client-runtime/state/thread-execution";
 import {
   turnItemIsWithdrawnReply,
   turnItemIsWorkspacePreparation,
 } from "@d4research/client-runtime/state/turn-item-presentation";
-
 import {
   isImageAttachment,
   type ChatAttachment,
@@ -66,6 +63,7 @@ import type { MessageResolver } from "./i18n/messages";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 
 export type ProviderPickerKind = ProviderDriverKind;
 
@@ -86,7 +84,7 @@ export type WorkLogToolLifecycleStatus =
 
 export interface WorkLogEntry {
   readonly researchDelegateTarget?: string;
-  readonly questionAnswer?: import("@d4research/contracts").UserInputAttachmentAnswerPayload;
+  readonly questionAnswer?: import("@d4research/contracts/providerPolicy").UserInputAttachmentAnswerPayload;
   readonly id: string;
   readonly createdAt: string;
   readonly runId?: RunId | null;

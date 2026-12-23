@@ -3,7 +3,7 @@ import type {
   ContextMenuItem,
   ContextMenuSource,
   LocalApi,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import { getMessages, msg } from "gt-react";
 
 import { isWebUrl } from "@d4research/shared/url";

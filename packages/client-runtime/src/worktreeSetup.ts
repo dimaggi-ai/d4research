@@ -1,4 +1,5 @@
-import type { OrchestrationV2Run, WorktreeSetupSnapshot } from "@d4research/contracts";
+import type { OrchestrationV2Run } from "@d4research/contracts/orchestrationV2";
+import type { WorktreeSetupSnapshot } from "@d4research/contracts/worktreeSetup";
 import * as DateTime from "effect/DateTime";
 
 type SetupRun = Pick<OrchestrationV2Run, "startedAt" | "status" | "userMessageId" | "requestedAt">;

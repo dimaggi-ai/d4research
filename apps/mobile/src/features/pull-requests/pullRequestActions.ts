@@ -6,11 +6,8 @@ import {
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@d4research/client-runtime/source-control-clients";
-import type {
-  PullRequestAction,
-  PullRequestMergeMethod,
-  SourceControlProviderKind,
-} from "@d4research/contracts";
+import type { PullRequestAction, PullRequestMergeMethod } from "@d4research/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@d4research/contracts/sourceControl";
 import { mSource, msg, select } from "gt-react-native";
 
 import type { AppSymbolName } from "../../components/ui/AppSymbol";

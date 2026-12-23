@@ -1,4 +1,4 @@
-import type { ServerDirectEndpoint } from "@d4research/contracts";
+import type { ServerDirectEndpoint } from "@d4research/contracts/server";
 import {
   buildTailscaleHttpsBaseUrl,
   probeTailscaleHttpsEndpoint,
@@ -12,11 +12,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
-
 import * as HostProcess from "@d4research/shared/HostProcess";
 import {
   formatHostForUrl,
@@ -24,7 +23,6 @@ import {
   isTailnetHost,
   isWildcardHost,
 } from "@d4research/shared/hostClassification";
-
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 import {

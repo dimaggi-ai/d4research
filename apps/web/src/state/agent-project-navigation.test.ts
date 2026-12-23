@@ -1,5 +1,7 @@
-import { EnvironmentId, ProjectId } from "@d4research/contracts";
-import { Atom, AtomRegistry, AsyncResult } from "effect/reactivity";
+import { EnvironmentId, ProjectId } from "@d4research/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 const agentProjectId = ProjectId.make("agent-project");
 
@@ -28,7 +30,7 @@ vi.mock("../connection/catalog", async () => {
 });
 vi.mock("./shell", async () => {
   const { Atom } = await import("effect/reactivity");
-  const { ProjectId } = await import("@d4research/contracts");
+  const { ProjectId } = await import("@d4research/contracts/baseSchemas");
   const v2Project = {
     id: ProjectId.make("agent-project"),
     title: "Owned agent",

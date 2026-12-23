@@ -1,4 +1,4 @@
-import { ProjectId, type EnvironmentId, type ThreadId } from "@d4research/contracts";
+import { ProjectId, type EnvironmentId, type ThreadId } from "@d4research/contracts/baseSchemas";
 import {
   foldSearchQuery,
   isMessageWordMatch,

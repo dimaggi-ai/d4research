@@ -1,4 +1,5 @@
-import type { OrchestrationV2RunStatus, RunId } from "@d4research/contracts";
+import type { RunId } from "@d4research/contracts/baseSchemas";
+import type { OrchestrationV2RunStatus } from "@d4research/contracts/orchestrationV2";
 
 export interface RunFolds {
   readonly expandedRunIds: ReadonlySet<RunId>;

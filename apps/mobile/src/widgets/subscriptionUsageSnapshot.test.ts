@@ -1,23 +1,22 @@
+import { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { UsageLimitSourceSnapshot } from "@d4research/contracts/providerUsageLimits";
 import {
   applyServerProviderCheckStamps,
   applyUsageLimitSourceCheckStamps,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   serverProviderCheckStamps,
-  UsageLimitSourceId,
   usageLimitSourceCheckStamps,
   type ServerProvider,
-  type UsageLimitSourceSnapshot,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
+import { UsageLimitSourceId } from "@d4research/contracts/usageLimitSourceId";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { mSource } from "gt-react-native";
 import {
   buildSubscriptionUsageSnapshot,
   createWidgetRefresher,
   WIDGET_REFRESH_INTERVAL,
   subscriptionUsageTimeline,
 } from "./subscriptionUsageSnapshot";
+import { mSource } from "gt-react-native";
 
 const checkedAt = "2026-09-05T12:00:00.000Z";
 const now = Date.parse(checkedAt);

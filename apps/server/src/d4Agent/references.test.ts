@@ -1,7 +1,12 @@
 import { assert, it } from "@effect/vitest";
-import { DEFAULT_D4_AGENT_SETTINGS, ProjectId, ThreadId } from "@d4research/contracts";
-import type { AgentReference } from "./references.ts";
-import { referenceContext, resolveAgentReference, validateReplyReferences } from "./references.ts";
+import { DEFAULT_D4_AGENT_SETTINGS } from "@d4research/contracts/d4Agent";
+import { ProjectId, ThreadId } from "@d4research/contracts/baseSchemas";
+import {
+  type AgentReference,
+  referenceContext,
+  resolveAgentReference,
+  validateReplyReferences,
+} from "./references.ts";
 
 const projectId = ProjectId.make("project-one");
 const threadId = ThreadId.make("thread-one");

@@ -1,17 +1,12 @@
-import type { ReactNode } from "react";
-import type { EffortDisplay } from "@d4research/contracts/settings";
 import { type M, mSource } from "gt-react";
-import type { ComposerControlSize } from "./ComposerControl";
-import { TraitsPicker, TraitsMenuContent, shouldRenderTraitsControls } from "./TraitsPicker";
-import {
-  type ModelCapabilities,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderOptionSelection,
-  type ScopedThreadRef,
-  type ServerProviderModel,
-} from "@d4research/contracts";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
+import type { ModelCapabilities, ProviderOptionSelection } from "@d4research/contracts/model";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import type {
+  ProviderDriverKind,
+  ProviderInstanceId,
+} from "@d4research/contracts/providerInstance";
+import type { ServerProviderModel } from "@d4research/contracts/server";
 import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentValue,
@@ -20,10 +15,18 @@ import {
   resolveSelectableModel,
   withImplicitFastModeDefault,
 } from "@d4research/shared/model";
-
 import type { DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
-import { getReasoningTraitStep, type PromptUltrathink } from "./TraitsPicker";
+import {
+  getReasoningTraitStep,
+  type PromptUltrathink,
+  TraitsPicker,
+  TraitsMenuContent,
+  shouldRenderTraitsControls,
+} from "./TraitsPicker";
+import type { ReactNode } from "react";
+import type { EffortDisplay } from "@d4research/contracts/settings";
+import type { ComposerControlSize } from "./ComposerControl";
 
 type ComposerProviderStateInput = {
   provider: ProviderDriverKind;

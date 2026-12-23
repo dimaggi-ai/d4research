@@ -1,4 +1,5 @@
-import { ProviderDriverKind, TextGenerationError } from "@d4research/contracts";
+import { TextGenerationError } from "@d4research/contracts/git";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import { KiroSettings } from "../settings.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as Effect from "effect/Effect";

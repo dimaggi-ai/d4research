@@ -3,16 +3,16 @@ import {
   type KeybindingShortcut,
   type KeybindingWhenNode,
   type ResolvedKeybindingRule,
+  type ResolvedKeybindingsConfig,
+  type ModelPickerJumpKeybindingCommand,
+  type ThreadJumpKeybindingCommand,
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
+  THREAD_JUMP_KEYBINDING_COMMANDS,
   PROJECT_ASSIGN_KEYBINDING_COMMANDS,
   PROJECT_JUMP_KEYBINDING_COMMANDS,
-  type ResolvedKeybindingsConfig,
-  THREAD_JUMP_KEYBINDING_COMMANDS,
-  type ModelPickerJumpKeybindingCommand,
   type ProjectAssignKeybindingCommand,
   type ProjectJumpKeybindingCommand,
-  type ThreadJumpKeybindingCommand,
-} from "@d4research/contracts";
+} from "@d4research/contracts/keybindings";
 import {
   createKeybindingShortcutMatcher,
   duplicateSymbolLetterKey,

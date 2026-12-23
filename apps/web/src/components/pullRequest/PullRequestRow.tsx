@@ -1,4 +1,4 @@
-import type { PullRequestAction } from "@d4research/contracts";
+import type { PullRequestAction } from "@d4research/contracts/pullRequest";
 import { type EnvironmentPullRequestEntry } from "@d4research/client-runtime/pull-request-list-merge";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";

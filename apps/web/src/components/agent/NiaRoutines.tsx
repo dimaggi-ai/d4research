@@ -1,12 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  resolveD4AgentTaskModelSelection,
-  type D4AgentState,
-  type EnvironmentId,
-  type ScheduledTask,
-} from "@d4research/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts/settings";
+import { resolveD4AgentTaskModelSelection, type D4AgentState } from "@d4research/contracts/d4Agent";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScheduledTask } from "@d4research/contracts/scheduledTask";
 import { createModelSelection } from "@d4research/shared/model";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";

@@ -1,10 +1,7 @@
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  type ProviderApprovalOption,
-  ProviderDriverKind,
-  type RuntimeMode,
-} from "@d4research/contracts";
+import type { ProviderApprovalOption, RuntimeMode } from "@d4research/contracts/providerPolicy";
+import { ProviderDriverKind } from "@d4research/contracts/providerInstance";
 import type { GrokSettings } from "../settings.ts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -14,7 +11,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as EffectAcpErrors from "effect-acp/errors";
 import * as HostProcess from "@d4research/shared/HostProcess";
 import { normalizeModelSlug } from "@d4research/shared/model";
-
 import * as AcpSessionRuntime from "@d4research/provider-acp/server/AcpSessionRuntime";
 import { makeXAiPromptCompletionRuntime } from "./xaiAcpExtension.ts";
 

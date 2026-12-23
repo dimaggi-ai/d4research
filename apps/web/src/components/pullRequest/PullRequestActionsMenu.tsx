@@ -6,14 +6,14 @@ import {
 } from "@d4research/client-runtime/pull-request-editing";
 import type { ChangeRequestTerminology } from "@d4research/client-runtime/source-control-clients";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestAction,
   PullRequestDetail,
   PullRequestMergeMethod,
   PullRequestRef,
-  ScopedThreadRef,
-} from "@d4research/contracts";
+} from "@d4research/contracts/pullRequest";
 import {
   ArrowUpRightIcon,
   BookOpenIcon,

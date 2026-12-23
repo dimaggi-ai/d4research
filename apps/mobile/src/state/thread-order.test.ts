@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
-import { EnvironmentId, ThreadId } from "@d4research/contracts";
-import type { Atom } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type * as Atom from "effect/reactivity/Atom";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createPendingThreadOrder } from "../features/threads/threadOrder";

@@ -32,12 +32,8 @@ import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { useLinkTo, useNavigation } from "@react-navigation/native";
 import { openSettings } from "../settings/settings-navigation";
-import {
-  ProjectId,
-  type D4AgentActionSummary,
-  type EnvironmentId,
-  type ThreadId,
-} from "@d4research/contracts";
+import { ProjectId, type EnvironmentId, type ThreadId } from "@d4research/contracts/baseSchemas";
+import type { D4AgentActionSummary } from "@d4research/contracts/d4Agent";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Pressable, View, ScrollView, TextInput, useWindowDimensions } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";

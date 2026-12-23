@@ -1,13 +1,9 @@
-import {
-  ProjectId,
-  ProviderInstanceId,
-  resolveProjectProviderInstanceEnabled,
-  RunId,
-  ThreadId,
-} from "@d4research/contracts";
+import * as DateTime from "effect/DateTime";
+import { ProjectId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
+import { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { resolveProjectProviderInstanceEnabled } from "@d4research/contracts/settings";
 import { resolveProjectSettings } from "@d4research/shared/projectSettings";
 import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -87,7 +83,9 @@ const make = Effect.gen(function* () {
           WHERE reply.thread_id = t.thread_id AND reply.run_id = r.run_id
             AND reply.type = 'assistant_message' AND reply.status = 'completed'
             AND reply_turn.provider_thread_id = p.provider_thread_id) AS result_received_at,
+        -- Session crons live only in the Claude process, so they block compaction.
         COALESCE((SELECT max(CASE
+          WHEN json_extract(task.value, '$.taskId') LIKE 'claude-session-cron:%' THEN 2
           WHEN background.provider_thread_id = p.provider_thread_id
             AND json_extract(task.value, '$.kind') IN ('command', 'monitor', 'subagent')
           THEN 1 ELSE 2 END)

@@ -1,11 +1,10 @@
-import { type PreviewAnnotationPayload } from "@d4research/contracts";
+import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
-
-import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";
+import type { ComposerImageAttachment, ComposerFileAttachment } from "../../composerDraftStore";
 import {
   buildMessageContext,
-  fileContextReference,
   previewAnnotationContextId,
+  fileContextReference,
 } from "../../lib/composerContextRecords";
 import {
   reconcileAttachmentContextReferences,

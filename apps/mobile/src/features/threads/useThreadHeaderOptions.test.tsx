@@ -1,4 +1,5 @@
-import { DEFAULT_TERMINAL_ID, VcsStatusResult } from "@d4research/contracts";
+import { DEFAULT_TERMINAL_ID } from "@d4research/contracts/terminal";
+import { VcsStatusResult } from "@d4research/contracts/git";
 import { act } from "react";
 import * as Schema from "effect/Schema";
 import type { AppBarMenu } from "../../components/ui/AppBar.types";

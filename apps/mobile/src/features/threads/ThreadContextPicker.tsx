@@ -1,8 +1,8 @@
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@d4research/contracts";
+import type { EnvironmentId, ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/models";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
-
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { listThreadContextCandidates } from "./thread-context-picker-presentation";
 

@@ -1,11 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps page matching bounded without a runtime dependency.
 import * as NodeCrypto from "node:crypto";
-import type {
-  McpStartupFailure,
-  ProviderApprovalPushHooks,
-  ProviderInstanceId,
-  ThreadId,
-} from "@d4research/contracts";
+import type { ThreadId } from "@d4research/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import type { ProviderApprovalPushHooks } from "@d4research/contracts/providerPolicy";
+import type { McpStartupFailure } from "@d4research/contracts/server";
 import type { HtmlRenderReference } from "@d4research/shared/htmlRender";
 import { stableStringify } from "@d4research/shared/relaySigning";
 import { resolveT3McpToolId } from "@d4research/shared/t3McpToolPresentation";

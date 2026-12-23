@@ -1,4 +1,6 @@
-import type { D4AgentState, EnvironmentId, ModelSelection } from "@d4research/contracts";
+import type { D4AgentState } from "@d4research/contracts/d4Agent";
+import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
 import { useState } from "react";
 import { createStore } from "zustand";
 

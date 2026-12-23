@@ -3,7 +3,7 @@ import type {
   DesktopBridge,
   DesktopUpdateChannel,
   DesktopUpdateState,
-} from "@d4research/contracts";
+} from "@d4research/contracts/ipc";
 import { acceptsTrackSwitchRelease } from "@d4research/shared/cliRelease";
 import { mSource, getMessages, msg } from "gt-react";
 

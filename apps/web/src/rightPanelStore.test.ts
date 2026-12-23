@@ -1,12 +1,8 @@
-import { selectSelectedRightPanelSurface } from "./rightPanelStore";
-import { selectThreadRightPanelMaximized } from "./rightPanelStore";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@d4research/contracts/baseSchemas";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-
 import { useClosedViewStore } from "./closedViewStore";
 import {
-  fileSurfaceId,
   hostRightPanel,
   isPreviewFileSurface,
   migratePersistedRightPanelState,
@@ -16,9 +12,12 @@ import {
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
-  selectThreadPanelVisibility,
   selectThreadRightPanelState,
   useRightPanelStore,
+  selectSelectedRightPanelSurface,
+  selectThreadRightPanelMaximized,
+  fileSurfaceId,
+  selectThreadPanelVisibility,
 } from "./rightPanelStore";
 
 const refA = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-A"));

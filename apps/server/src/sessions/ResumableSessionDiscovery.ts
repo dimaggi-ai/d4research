@@ -1,6 +1,5 @@
 import * as HostProcess from "@d4research/shared/HostProcess";
 import * as NodeOS from "node:os";
-
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -8,16 +7,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-
 import {
   ListResumableSessionsError,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RESUMABLE_SESSIONS_MAX_LIMIT,
   type ListResumableSessionsResult,
   type ResumableSession,
-} from "@d4research/contracts";
-
+} from "@d4research/contracts/resumableSessions";
+import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts/providerInstance";
+import { RESUMABLE_SESSIONS_MAX_LIMIT } from "@d4research/contracts/resumableSessions";
 import { ServerSettingsService } from "../serverSettings.ts";
 
 const CLAUDE_DRIVER = "claudeAgent";

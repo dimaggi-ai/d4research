@@ -1,32 +1,32 @@
 import {
   CommandId,
-  type EnvironmentId,
   GitRefName,
-  linkOriginIsFenced,
   MessageId,
-  type ModelSelection,
   ThreadId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
-  type TaskFolderError,
-  type Project as ProjectRecord,
+  type EnvironmentId,
   type RunId,
-  type ServerProvider,
-  T3_PROJECT_FILE_NAME,
-} from "@d4research/contracts";
-import type { Tool } from "effect/ai";
+} from "@d4research/contracts/baseSchemas";
+import type { ModelSelection } from "@d4research/contracts/modelSelection";
+import {
+  linkOriginIsFenced,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+} from "@d4research/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@d4research/contracts/orchestratorMcp";
+import type { Project as ProjectRecord } from "@d4research/contracts/project";
+import type { ServerProvider } from "@d4research/contracts/server";
+import { T3_PROJECT_FILE_NAME } from "@d4research/contracts/t3ProjectFile";
+import type { TaskFolderError } from "@d4research/contracts/workspaceFolders";
+import type * as Tool from "effect/ai/Tool";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import {
-  OrchestratorCommandRejectedError,
   OrchestratorRuntimeModeAboveCeilingError,
+  OrchestratorCommandRejectedError,
 } from "../../../orchestration-v2/Orchestrator.ts";
-import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
-import * as D4AgentContext from "../../../d4Agent/D4AgentContext.ts";
 import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import { runOutcome } from "../../../orchestration-v2/RestartBackgroundNote.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -64,15 +64,17 @@ import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as SpawnGroup from "../../spawnGroup.ts";
 import {
   launchCommandId,
-  dispatchFailure,
   loadCaller,
   newCommandId,
   readCaller,
   resolveProjectId,
   unavailable,
+  dispatchFailure,
 } from "../../threadAccess.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { ProjectToolkit } from "./tools.ts";
+import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
+import * as D4AgentContext from "../../../d4Agent/D4AgentContext.ts";
 
 const isAboveCeilingError = Schema.is(OrchestratorRuntimeModeAboveCeilingError);
 const isRejectedError = Schema.is(OrchestratorCommandRejectedError);

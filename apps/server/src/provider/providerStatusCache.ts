@@ -1,8 +1,8 @@
+import type { ProviderInstanceId } from "@d4research/contracts/providerInstance";
 import {
-  type ProviderInstanceId,
   type ServerProvider,
   ServerProvider as ServerProviderSchema,
-} from "@d4research/contracts";
+} from "@d4research/contracts/server";
 import { causeErrorTag } from "@d4research/shared/observability";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

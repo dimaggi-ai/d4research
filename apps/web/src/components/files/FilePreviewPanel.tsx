@@ -3064,126 +3064,104 @@ function FilePreviewPanelContent({
           )}`}
         </div>
       ) : null}
-      <div
-        className={cn(
-          "flex min-h-0 flex-1 overflow-hidden",
-          keptDocuments.length > 0 && "relative",
-        )}
-      >
-        {previewPath && showExplorer ? (
-          <ResizableColumns
-            className="h-full flex-1"
-            storageKey="t3code.fileExplorerTreeRatio"
-            defaultRatio={0.72}
-            firstMinPx={280}
-            secondMinPx={192}
-            separatorLabel="Resize files tree"
-            first={previewSurface}
-            second={
-              <aside className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
-                <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border/60 px-1.5">
-                  {(["files", "structure", "commit"] as const).map((view) => (
-                    <button
-                      key={view}
-                      type="button"
-                      className={cn(
-                        "h-6 flex-1 rounded text-xs font-medium capitalize",
-                        explorerView === view
-                          ? "bg-accent text-foreground"
-                          : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-                      )}
-                      onClick={() => selectExplorerView(view)}
-                    >
-                      {view}
-                    </button>
-                  ))}
-                </div>
-                {explorerView === "commit" ? (
-                  <GitChangesPanel
-                    environmentId={environmentId}
-                    cwd={activeCwd}
-                    threadRef={threadRef}
-                    selectedPath={commitDiffPath}
-                    onShowDiff={setCommitDiffPath}
-                    workspaceMutationId={workspaceMutationId}
-                  />
-                ) : explorerView === "structure" ? (
-                  <FileStructurePanel
-                    relativePath={relativePath}
-                    contents={file.data?.contents ?? null}
-                    loading={file.data === null}
-                    onNavigate={navigateToLineInCurrentFile}
-                  />
-                ) : (
-                  <MultiRootFileBrowser
-                    active={active}
-                    environmentId={environmentId}
-                    roots={roots}
-                    threadRef={threadRef}
-                    projectName={projectName}
-                    revealRequestId={effectiveRevealRequestId}
-                    selectedCwd={activeCwd}
-                    selectedPath={relativePath}
-                    onOpenFile={onOpenFile}
-                    onRefreshSelectedFile={refreshSelectedFile}
-                    workspaceMutationId={workspaceMutationId}
-                  />
-                )}
-              </aside>
-            }
-          />
-        ) : (
-          <>
-            {showsPreviewSurface || keptDocuments.length > 0 ? (
-              // Kept documents need a laid-out box while the explorer has the panel.
-              <div
-                inert={!showsPreviewSurface}
-                className={
-                  showsPreviewSurface
-                    ? "contents"
-                    : "pointer-events-none invisible absolute inset-0 flex"
-                }
-              >
-                {previewSurface}
+      <ResizableColumns
+        className="min-h-0 flex-1 overflow-hidden"
+        storageKey="t3code.fileExplorerTreeRatio"
+        defaultRatio={0.72}
+        firstMinPx={280}
+        secondMinPx={192}
+        separatorLabel="Resize files tree"
+        visible={!showExplorer ? "first" : previewPath ? "both" : "second"}
+        // Kept documents need a laid-out box while the explorer has the panel.
+        first={showsPreviewSurface || keptDocuments.length > 0 ? previewSurface : null}
+        second={
+          !showExplorer ? null : previewPath ? (
+            <aside className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
+              <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border/60 px-1.5">
+                {(["files", "structure", "commit"] as const).map((view) => (
+                  <button
+                    key={view}
+                    type="button"
+                    className={cn(
+                      "h-6 flex-1 rounded text-xs font-medium capitalize",
+                      explorerView === view
+                        ? "bg-accent text-foreground"
+                        : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                    )}
+                    onClick={() => selectExplorerView(view)}
+                  >
+                    {view}
+                  </button>
+                ))}
               </div>
-            ) : null}
-            {showsPreviewSurface ? null : (
-              <aside className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-                {hostFolderPath !== null ? (
-                  <FileBrowserPanel
-                    key={`${environmentId}:${hostFolderPath}`}
-                    active={active}
-                    environmentId={environmentId}
-                    cwd={hostFolderPath}
-                    projectName={hostFolderPath}
-                    hostFolder
-                    selectedPath={trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)}
-                    selectedPathRevealId={revealRequestId}
-                    onOpenFile={(path) => onOpenFile(path, activeCwd)}
-                    workspaceMutationId={workspaceMutationId}
-                  />
-                ) : (
-                  <MultiRootFileBrowser
-                    active={active}
-                    environmentId={environmentId}
-                    roots={roots}
-                    threadRef={threadRef}
-                    projectName={projectName}
-                    revealRequestId={revealRequestId}
-                    selectedCwd={activeCwd}
-                    selectedPath={relativePath}
-                    workspaceMutationId={workspaceMutationId}
-                    onOpenFile={(path, rootPath) => {
-                      setSelectedRootCwd(rootPath);
-                      onOpenFile(path, rootPath);
-                    }}
-                  />
-                )}
-              </aside>
-            )}
-          </>
-        )}
-      </div>
+              {explorerView === "commit" ? (
+                <GitChangesPanel
+                  environmentId={environmentId}
+                  cwd={activeCwd}
+                  threadRef={threadRef}
+                  selectedPath={commitDiffPath}
+                  onShowDiff={setCommitDiffPath}
+                  workspaceMutationId={workspaceMutationId}
+                />
+              ) : explorerView === "structure" ? (
+                <FileStructurePanel
+                  relativePath={relativePath}
+                  contents={file.data?.contents ?? null}
+                  loading={file.data === null}
+                  onNavigate={navigateToLineInCurrentFile}
+                />
+              ) : (
+                <MultiRootFileBrowser
+                  active={active}
+                  environmentId={environmentId}
+                  roots={roots}
+                  threadRef={threadRef}
+                  projectName={projectName}
+                  revealRequestId={effectiveRevealRequestId}
+                  selectedCwd={activeCwd}
+                  selectedPath={relativePath}
+                  onOpenFile={onOpenFile}
+                  onRefreshSelectedFile={refreshSelectedFile}
+                  workspaceMutationId={workspaceMutationId}
+                />
+              )}
+            </aside>
+          ) : (
+            <aside className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+              {hostFolderPath !== null ? (
+                <FileBrowserPanel
+                  key={`${environmentId}:${hostFolderPath}`}
+                  active={active}
+                  environmentId={environmentId}
+                  cwd={hostFolderPath}
+                  projectName={hostFolderPath}
+                  hostFolder
+                  selectedPath={trailChildOf(hostFolderPath, breadcrumbTrail ?? hostFolderPath)}
+                  selectedPathRevealId={revealRequestId}
+                  onOpenFile={(path) => onOpenFile(path, activeCwd)}
+                  workspaceMutationId={workspaceMutationId}
+                />
+              ) : (
+                <MultiRootFileBrowser
+                  active={active}
+                  environmentId={environmentId}
+                  roots={roots}
+                  threadRef={threadRef}
+                  projectName={projectName}
+                  revealRequestId={revealRequestId}
+                  selectedCwd={activeCwd}
+                  selectedPath={relativePath}
+                  workspaceMutationId={workspaceMutationId}
+                  onOpenFile={(path, rootPath) => {
+                    setSelectedRootCwd(rootPath);
+                    onOpenFile(path, rootPath);
+                  }}
+                />
+              )}
+            </aside>
+          )
+        }
+      />
     </div>
   );
 }

@@ -1045,7 +1045,7 @@ jobs:
         run: |
           # The ./ keeps npm from reading the path as a GitHub owner/repo spec.
           if ! npm publish --access public --tag "$DIST_TAG" --provenance ./npm-packages/d4research.tgz; then
-            echo "::error::npm publish failed. Make sure package d4research has a trusted publisher registered for .github/workflows/release.yml (see docs/operations/release.md)." >&2
+            echo "::error::npm publish failed. Make sure package d4research has a trusted publisher registered for .github/workflows/release.yml (see docs/operations/03_release.md)." >&2
             exit 1
           fi
 

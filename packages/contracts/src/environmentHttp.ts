@@ -390,8 +390,8 @@ export const EnvironmentConnectReachability = Schema.Union([
 export type EnvironmentConnectReachability = typeof EnvironmentConnectReachability.Type;
 
 /**
- * Sections of docs/user/t3-connect-troubleshooting.md. Each is the GitHub anchor of a
- * heading there; the test fails when a heading is renamed without updating this list.
+ * Sections of upstream T3 Code's T3 Connect troubleshooting page. d4research does not ship
+ * T3 Connect, so the page lives only there; an older linked host can still report these.
  */
 const T3_CONNECT_TROUBLESHOOTING_SECTIONS = [
   "the-hosts-tunnel-is-offline",
@@ -409,7 +409,7 @@ export type T3ConnectTroubleshootingSection = (typeof T3_CONNECT_TROUBLESHOOTING
 
 /** Clients, the CLI, and server logs link here as "More info". */
 export function t3ConnectTroubleshootingUrl(section: T3ConnectTroubleshootingSection): string {
-  return `https://github.com/dimaggi-ai/d4research/blob/master/docs/user/t3-connect-troubleshooting.md#${section}`;
+  return `https://github.com/pingdotgg/t3code/blob/main/docs/user/t3-connect-troubleshooting.md#${section}`;
 }
 
 export const AuthPairingLinkRevokeResult = Schema.Struct({

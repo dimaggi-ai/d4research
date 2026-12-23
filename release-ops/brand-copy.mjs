@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Turns "T3 Code" in the visible copy into "d4research" and moves each translation to its new key:
-// the catalogs key a message by a hash of its English text. `merge-upstream.sh rename` runs this.
-// Server and provider text is left alone: agents read it, and some of it is matched later.
+// catalogs key a message by a hash of its English text. User guides also get the d4research
+// command, and triage gets our repository, so its agents read our source and file issues with us.
+// Server and provider text stays: agents read it, and some of it is matched later.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -14,11 +15,25 @@ const SOURCES = [
   "packages/client-runtime/src",
   "packages/shared/src",
 ];
+const GUIDES = "docs/user";
+const TRIAGE = [
+  ".github/triage/PLAYBOOK.md",
+  ".github/ISSUE_TEMPLATE/bug_report.yml",
+  ".github/ISSUE_TEMPLATE/via-triage.yml",
+  "apps/server/src/triage/triagePrompt.ts",
+  "apps/server/src/triage/TriageService.ts",
+  "apps/server/src/cli/triage.ts",
+];
 const CATALOGS = "src/i18n/translations";
 
 const COMMENT = /^\s*(\/\/|\*|\/\*|\{\/\*)/;
 // Folder names of earlier releases, kept so existing installs migrate.
 const LEGACY_NAME = /legacy: "T3 Code|const V1_PROFILE_NAMES =/;
+
+// Guide lines that are about the upstream product itself.
+const UPSTREAM_NAME =
+  /upstream|built on T3 Code|older T3 Code|compatibility label|T3 Code, not d4research|d4research updater/i;
+const CLI_CALL = /(^\s*|`|\$ )t3 (?=[a-z[<-])/g;
 
 export const brand = (text) => text.replace(/T3(\s+|\u00a0)Code/g, "d4research");
 
@@ -27,6 +42,25 @@ export function brandSource(source) {
     .split("\n")
     .map((line) => (COMMENT.test(line) || LEGACY_NAME.test(line) ? line : brand(line)))
     .join("\n");
+}
+
+export function brandGuide(source) {
+  return source
+    .split("\n")
+    .map((line) =>
+      UPSTREAM_NAME.test(line) ? line : brand(line).replace(CLI_CALL, "$1d4research "),
+    )
+    .join("\n");
+}
+
+export function brandTriage(source) {
+  return brand(source)
+    .replaceAll("pingdotgg/t3code", "dimaggi-ai/d4research")
+    .replaceAll("T3CODE_REPOSITORY_URL", "REPOSITORY_URL")
+    .replace(/npx (?:t3|d4research) (?=triage|serve)/g, "d4research ")
+    .replaceAll("`t3 triage", "`d4research triage")
+    .replaceAll("\\`t3 triage", "\\`d4research triage")
+    .replaceAll("the website (app.t3.codes)", "a browser on the server's own address");
 }
 
 /** Moves each translation to the key its renamed English message now has. */
@@ -51,26 +85,50 @@ export function rekey(oldEnglish, newEnglish, translations) {
 const readJson = (file) => JSON.parse(NodeFS.readFileSync(file, "utf8"));
 
 function main() {
+  if (process.argv.length > 2) {
+    console.error("usage: node release-ops/brand-copy.mjs (no arguments; edits the working tree)");
+    process.exit(1);
+  }
   const root = NodeChildProcess.execFileSync("git", ["rev-parse", "--show-toplevel"], {
     encoding: "utf8",
   }).trim();
   process.chdir(root);
-  const files = NodeChildProcess.execFileSync("git", ["ls-files", "--", ...SOURCES], {
-    encoding: "utf8",
-    maxBuffer: 1 << 26,
-  })
-    .split("\n")
-    .filter((file) => /\.(tsx?|jsx?|html)$/.test(file) && !/\.(test|spec)\./.test(file))
-    .filter((file) => NodeFS.existsSync(file));
-  let renamed = 0;
-  for (const file of files) {
-    const source = NodeFS.readFileSync(file, "utf8");
-    if (!source.includes("T3")) continue;
-    const next = brandSource(source);
-    if (next === source) continue;
-    NodeFS.writeFileSync(file, next);
-    renamed += 1;
-  }
+  const list = (...paths) =>
+    NodeChildProcess.execFileSync("git", ["ls-files", "--", ...paths], {
+      encoding: "utf8",
+      maxBuffer: 1 << 26,
+    })
+      .split("\n")
+      .filter((file) => file !== "" && NodeFS.existsSync(file));
+  // During a merge HEAD is our side, so a line it already holds names T3 Code on purpose.
+  const ourLines = (file) => {
+    const shown = NodeChildProcess.spawnSync("git", ["show", `HEAD:${file}`], { encoding: "utf8" });
+    return new Set(shown.status === 0 ? shown.stdout.split("\n") : []);
+  };
+  const renameIn = (files, rename) =>
+    files.filter((file) => {
+      const source = NodeFS.readFileSync(file, "utf8");
+      if (rename(source) === source) return false;
+      const ours = ourLines(file);
+      const next = source
+        .split("\n")
+        .map((line) => (ours.has(line) ? line : rename(line)))
+        .join("\n");
+      if (next === source) return false;
+      NodeFS.writeFileSync(file, next);
+      return true;
+    }).length;
+  const renamed = renameIn(
+    list(...SOURCES).filter(
+      (file) => /\.(tsx?|jsx?|html)$/.test(file) && !/\.(test|spec)\./.test(file),
+    ),
+    brandSource,
+  );
+  const guides =
+    renameIn(
+      list(GUIDES).filter((file) => /\.(md|svg)$/.test(file)),
+      brandGuide,
+    ) + renameIn(list(...TRIAGE), brandTriage);
 
   const before = APPS.map((app) => {
     const dir = NodePath.join(app, CATALOGS);
@@ -100,7 +158,9 @@ function main() {
       stdio: "ignore",
     });
   }
-  console.log(`brand-copy: ${renamed} source file(s), ${before.length} catalog set(s) renamed`);
+  console.log(
+    `brand-copy: ${renamed} source file(s), ${guides} guide(s), ${before.length} catalog set(s) renamed`,
+  );
 }
 
 if (

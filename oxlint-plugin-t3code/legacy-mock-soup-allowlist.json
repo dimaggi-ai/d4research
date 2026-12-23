@@ -321,6 +321,7 @@
   "apps/web/src/components/chat/ThreadRelationshipsControl.browser.test.tsx",
   "apps/web/src/components/chat/ThreadRelationshipsControl.remote-parent.browser.test.tsx",
   "apps/web/src/components/chat/ThreadServersPanel.browser.test.tsx",
+  "apps/web/src/components/chat/ThreadVisitWatermark.browser.test.tsx",
   "apps/web/src/components/chat/composerImagePersistence.test.ts",
   "apps/web/src/components/chat/useComposerAttachmentIntake.browser.test.tsx",
   "apps/web/src/components/chat/useComposerContextImport.browser.test.tsx",

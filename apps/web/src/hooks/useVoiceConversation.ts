@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import type { ScopedThreadRef } from "@d4research/contracts/environment";
 import { useTimelineVisibleTurnItems } from "../state/entities";
 import type { ChatMessage } from "../types";
@@ -232,6 +233,8 @@ export function useVoiceConversation(options: {
   const levelRef = useRef(0);
   const playbackFrameRef = useRef<number | null>(null);
   const activeRef = useRef(false);
+  // Numbers each conversation, so work still in flight when one ends cannot act in the next.
+  const conversationRef = useRef(0);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -319,6 +322,7 @@ export function useVoiceConversation(options: {
 
   const stopConversation = () => {
     activeRef.current = false;
+    conversationRef.current += 1;
     setActive(false);
     pendingAssistantIdsRef.current = null;
     cancelRecordingRef.current = true;
@@ -338,6 +342,7 @@ export function useVoiceConversation(options: {
   };
 
   const speak = async (reply: { id: string; text: string }, allowSummary = true) => {
+    const conversation = conversationRef.current;
     const markdown = reply.text;
     if (!spokenExcerpt(markdown)) {
       if (activeRef.current) void startListeningRef.current();
@@ -355,14 +360,15 @@ export function useVoiceConversation(options: {
       const text = summarized
         ? await summarizeReplyForSpeech(markdown, { summarize })
         : speechReadyText(markdown).slice(0, 6_000);
-      if (!activeRef.current) return;
+      if (conversationRef.current !== conversation) return;
       setSpoken({ messageId: reply.id, text, summarized });
       setStatus("speaking");
       const body = new URLSearchParams({ text });
       const response = await fetch(`${voiceGatewayUrl()}/voice/tts`, { method: "POST", body });
       requireSuccessfulResponse(response, `Voice gateway returned ${response.status}`);
-      const audio = unlockedAudio ?? new Audio();
       const wav = await response.arrayBuffer();
+      if (conversationRef.current !== conversation) return;
+      const audio = unlockedAudio ?? new Audio();
       const objectUrl = URL.createObjectURL(
         new Blob([wav], { type: response.headers.get("content-type") ?? "audio/wav" }),
       );
@@ -385,6 +391,7 @@ export function useVoiceConversation(options: {
       await audio.play();
       followPlaybackLevel(audio, wavLevelEnvelope(wav));
     } catch {
+      if (conversationRef.current !== conversation) return;
       failConversation(voiceGatewayUnavailableMessage());
     }
   };
@@ -399,6 +406,7 @@ export function useVoiceConversation(options: {
 
   const transcribeRecording = async (audio: Blob, mimeType: string) => {
     if (!activeRef.current) return;
+    const conversation = conversationRef.current;
     setStatus("transcribing");
     try {
       const form = new FormData();
@@ -409,6 +417,7 @@ export function useVoiceConversation(options: {
       });
       requireSuccessfulResponse(response, `Voice gateway returned ${response.status}`);
       const result = (await response.json()) as { text?: unknown };
+      if (conversationRef.current !== conversation) return;
       const transcript = typeof result.text === "string" ? result.text.trim() : "";
       if (!transcript) {
         await startListeningRef.current();
@@ -427,6 +436,7 @@ export function useVoiceConversation(options: {
       }
       setStatus("waiting");
     } catch {
+      if (conversationRef.current !== conversation) return;
       failConversation(voiceGatewayUnavailableMessage());
     }
   };
@@ -545,6 +555,8 @@ export function useVoiceConversation(options: {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Retain original-reply invalidation for imperative voice commands; deriving this flag alone would leave the playback ref stale.
   useEffect(() => {
+    // A stopped conversation reads no messages, which says nothing about the reply.
+    if (!active) return;
     const originalReply = originalReplyRef.current;
     if (
       originalReply &&
@@ -555,13 +567,22 @@ export function useVoiceConversation(options: {
       originalReplyRef.current = null;
       setHasOriginalReply(false);
     }
-  }, [messages]);
+  }, [active, messages]);
 
   const stopConversationRef = useRef(stopConversation);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep unmount cleanup using the latest committed recorder and audio stop handler.
   useLayoutEffect(() => {
     stopConversationRef.current = stopConversation;
   });
+  const threadKey = options.threadRef ? scopedThreadKey(options.threadRef) : null;
+  const conversationThreadKeyRef = useRef(threadKey);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The composer stays mounted across threads, so the recorder and playback of the thread left must be released here.
+  useLayoutEffect(() => {
+    const leftThreadKey = conversationThreadKeyRef.current;
+    conversationThreadKeyRef.current = threadKey;
+    // A draft that becomes a thread keeps its conversation.
+    if (leftThreadKey !== null && leftThreadKey !== threadKey) stopConversationRef.current();
+  }, [threadKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Release microphone tracks, audio playback, and recording resources when the hook unmounts.
   useEffect(() => () => stopConversationRef.current(), []);
 

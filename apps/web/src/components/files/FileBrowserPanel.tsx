@@ -373,7 +373,8 @@ export default function FileBrowserPanel({
    */
   const snapshotPaths = useCallback(
     async (paths: readonly string[]) => {
-      if (paths.some((path) => !filePaths.has(path))) return null;
+      // The server writes only inside a known workspace, so a host folder's file cannot be put back.
+      if (hostFolder || paths.some((path) => !filePaths.has(path))) return null;
       let bytes = 0;
       const snapshot: { relativePath: string; contents: string }[] = [];
       for (const relativePath of paths) {
@@ -390,7 +391,7 @@ export default function FileBrowserPanel({
       }
       return snapshot;
     },
-    [cwd, environmentId, filePaths, readFileOnce],
+    [cwd, environmentId, filePaths, hostFolder, readFileOnce],
   );
 
   const restoreSnapshot = useCallback(
@@ -409,9 +410,11 @@ export default function FileBrowserPanel({
         ),
       );
       setIsRestoring(false);
-      setUndoableDelete(null);
+      const failed = snapshot.filter((_, index) => results[index]?._tag === "Failure");
+      setUndoableDelete((current) =>
+        current === snapshot ? (failed.length > 0 ? failed : null) : current,
+      );
       entriesQuery.refresh();
-      const failed = results.filter((result) => result._tag === "Failure");
       toastManager.add(
         failed.length > 0
           ? {

@@ -188,11 +188,7 @@ import {
   selectThreadStartCheckpointInPagedHistory,
   selectResearchDelegations,
 } from "./chat/threadSelections";
-import {
-  useChatShortcuts,
-  type ChatShortcutCommands,
-  type ChatShortcutHandler,
-} from "./chat/useChatShortcuts";
+import { useChatShortcuts, type ChatShortcutCommands } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@d4research/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
@@ -231,7 +227,6 @@ import {
 import {
   formatModelSlugName,
   resolveSelectableModel,
-  trimMessageText,
   createModelSelection,
   pickedTurnModelSelection,
 } from "@d4research/shared/model";
@@ -625,7 +620,7 @@ import { usePreviewPanelInlineSize } from "../hooks/usePreviewPanelInlineSize";
 import { resolveThreadWorkspaces } from "@d4research/shared/threadWorkspaces";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 import { ThreadPreviewMiniPlayer } from "./preview/ThreadPreviewMiniPlayer";
-import { RightPanelTabs } from "./RightPanelTabs";
+import { RightPanelTabs, type RightPanelTabsHandle } from "./RightPanelTabs";
 import { useDeviceState } from "~/state/device";
 import { GitBranchIcon, ArrowRightLeftIcon } from "lucide-react";
 import { useBrowserHistoryStore } from "~/browserHistoryStore";
@@ -654,7 +649,7 @@ import { listDevScenarios, providerDriverSupportsPipelineOrchestration } from ".
 import { lazyWithReload } from "../lazyWithReload";
 import type { ElementContextDraft } from "../lib/elementContext";
 import type { PastedContextDraft } from "../lib/pastedContext";
-import { composeUserMessageContexts } from "../lib/userMessageContextComposition";
+import { composeTextWithCards } from "../lib/userMessageContextComposition";
 import {
   buildResearchMarkdownExport,
   downloadResearchMarkdown,
@@ -4074,17 +4069,22 @@ export default function ChatView(props: ChatViewProps) {
     setTerminalUiLaunchContext(null);
   }
 
-  const getShortcutContext = (eventTarget: EventTarget | null = document.activeElement) => ({
-    terminalFocus: getTerminalFocusOwner() !== null,
+  // Each window has its own focus: a thread pop-out's terminal and panel are in its window.
+  const shortcutContext = (
+    eventTarget: EventTarget | null,
+    activeElement: Element | null,
+    promptText: string,
+  ) => ({
+    terminalFocus: getTerminalFocusOwner(view.document) !== null,
     terminalOpen: Boolean(terminalUiState.terminalOpen),
-    previewFocus: isPreviewFocused(),
+    previewFocus: isPreviewFocused(view.document),
     previewOpen: previewPanelOpen,
     rightPanelOpen,
     editableFocus: isEditableFocused(eventTarget),
     modelPickerOpen: composerRef.current?.isModelPickerOpen() ?? false,
     composerFocus:
-      document.activeElement?.getAttribute("data-testid") === "composer-editor" &&
-      isInSideChatPane(document.activeElement) === embedded,
+      activeElement?.getAttribute("data-testid") === "composer-editor" &&
+      isInSideChatPane(activeElement) === embedded,
     draftThreadRoute: routeKind === "draft",
     turnRunning: phase === "running" || phase === "connecting",
     composerEmpty: composerShortcutEmpty({
@@ -4095,12 +4095,26 @@ export default function ChatView(props: ChatViewProps) {
       preparingImages: composerRef.current?.hasPendingAttachments() ?? false,
       pendingDraftWork: false,
       dictating: composerRef.current?.isVoiceInputActive() ?? false,
-      prompt: promptRef.current,
+      prompt: promptText,
     }),
-    composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptRef.current),
+    composerRequiresModifier: composerRequiresModifier(settings.sendShortcut, promptText),
     isWeb: !isElectron,
     isDesktop: isElectron,
   });
+  const getShortcutContext = (
+    eventTarget?: EventTarget | null,
+    activeElement?: Element | null,
+    promptText?: string,
+  ) => {
+    const focused = view.document.activeElement;
+    return shortcutContext(
+      eventTarget === undefined ? focused : eventTarget,
+      activeElement === undefined ? focused : activeElement,
+      promptText ??
+        (composerRef.current ? null : composerHandle?.current?.getPrompt()) ??
+        promptRef.current,
+    );
+  };
   const getShortcutContextStable = useStableCallback(getShortcutContext);
   const retainedSkillMentions = useAtomValue(serverEnvironment.skillMentionsAtom(environmentId));
   const timelineSkills = activeProviderStatus
@@ -4114,14 +4128,15 @@ export default function ChatView(props: ChatViewProps) {
     }
   });
 
-  const openComposerControl = (command: Parameters<ChatComposerHandle["openControl"]>[0]) =>
-    (({ event }) => {
-      if (!event.repeat) composerRef.current?.openControl(command);
-    }) satisfies ChatShortcutHandler;
   const steerNextQueuedMessage = (repeat = false) =>
     routeKind !== "draft" && queuedRunsControlRef.current?.steerNext(repeat) === true;
   const steerNextQueuedMessageStable = useStableCallback(steerNextQueuedMessage);
   const turnNavigationRef = useRef<TimelineTurnNavigation>(null);
+  const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
+  const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
+    if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
+    if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
+  });
   const findStepRef = useChatShortcuts({
     enabled: activeThreadId !== null && !backgroundThread,
     embedded,
@@ -4131,7 +4146,8 @@ export default function ChatView(props: ChatViewProps) {
     getShortcutContext: getShortcutContextStable,
     threadFindActive: isThreadFindActive,
     threadFindKey: threadFindEnabled ? activeThreadKey : null,
-    typeIntoComposer: (key) => composerRef.current?.insertTextAtEnd(key) === true,
+    composerRef,
+    branchToolbarRef,
     closeThreadFind: () => {
       if (activeThreadKey !== null) closeThreadFindIn(activeThreadKey);
       focusComposerStable();
@@ -4169,21 +4185,8 @@ export default function ChatView(props: ChatViewProps) {
         : {}),
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
-        if (!event.repeat) closeRightPanelSurfaceStable(activeRightPanelSurface);
+        if (!event.repeat) closeActiveRightPanelSurfaceStable();
       },
-      "modelPicker.toggle": ({ event }) => {
-        if (!event.repeat) composerRef.current?.toggleModelPicker();
-      },
-      "composer.increaseEffort": ({ event }) => {
-        if (!event.repeat) composerRef.current?.stepReasoningEffort(1);
-      },
-      "composer.decreaseEffort": ({ event }) => {
-        if (!event.repeat) composerRef.current?.stepReasoningEffort(-1);
-      },
-      "composer.host": openComposerControl("composer.host"),
-      "composer.effort": openComposerControl("composer.effort"),
-      "composer.mode": openComposerControl("composer.mode"),
-      "composer.workspace": openComposerControl("composer.workspace"),
       "composer.cycleHost": ({ event }) => {
         if (!canChangeEnvironment) return false;
         if (event.repeat) return;
@@ -4193,12 +4196,6 @@ export default function ChatView(props: ChatViewProps) {
         );
         const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
         if (next) onEnvironmentChangeStable(next.environmentId);
-      },
-      "composer.branch": ({ event }) => {
-        if (!event.repeat) branchToolbarRef.current?.openBranchPicker();
-      },
-      "composer.previousWorktree": ({ event }) => {
-        if (!event.repeat) branchToolbarRef.current?.usePreviousWorktree();
       },
       "thread.steerQueuedMessage": ({ event }) => {
         if (event.isComposing || event.keyCode === 229) return false;
@@ -4235,10 +4232,6 @@ export default function ChatView(props: ChatViewProps) {
       const script = activeProjectScripts.find((entry) => entry.id === scriptId);
       return script ? () => void runProjectScriptStable(script) : undefined;
     },
-  });
-
-  const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
-    if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
   // A focused desktop browser page forwards these chords as menu actions. The page is in the
@@ -4323,7 +4316,8 @@ export default function ChatView(props: ChatViewProps) {
   );
   const openSurfaceInMainView = useOpenSurfaceInMainView(activeThreadRef);
   const sendSideChatStable = useStableCallback(sideChat.open);
-  usePasteToFocusComposer(activeThreadId, composerRef);
+  // The main chat takes stray pastes, never a side chat next to it.
+  usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
 
   const { onConfirmRevertStable, onForkFromRunStable, onRevertTimelineTurnStable } =
     useTimelineRewind({
@@ -4525,6 +4519,29 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
 
+    // Read before any wait; the composer on screen may belong to another thread after it.
+    let sendCtx = detachedOverride
+      ? detachedOverride.sendContext
+      : composerRef.current?.getSendContext();
+    let promptAtSend = commandText;
+    // `/side` beats an open question and a plan follow-up, which would send the text to main.
+    const sideChatCommand =
+      sendCtx && !directAnnotation && !queuedRunEdit.isEditing
+        ? parseSideChatCommand(promptAtSend)
+        : null;
+    const answeringQuestion =
+      Boolean(activePendingUserInput) && sendCtx?.answeringPendingUserInput !== false;
+    const startsSideChat =
+      sideChat.available && sideChatCommand !== null && sideChatDisabledReason === null;
+    // An answer responds to the open request rather than starting a turn, so the new-message
+    // guards below (loading, busy, provider, Nia's queue) must not swallow it.
+    if (answeringQuestion && !startsSideChat && !directAnnotation) {
+      if (readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && activeThread) {
+        onAdvanceActivePendingUserInput();
+      }
+      return;
+    }
+
     const notifyDirectAnnotationAttached = () => {
       if (!directAnnotation) return;
       toastManager.add(
@@ -4664,18 +4681,6 @@ export default function ChatView(props: ChatViewProps) {
       });
       return;
     }
-    // Read before any wait; the composer on screen may belong to another thread after it.
-    let sendCtx = detachedOverride
-      ? detachedOverride.sendContext
-      : composerRef.current?.getSendContext();
-    let promptAtSend = commandText;
-    // `/side` beats an open question and a plan follow-up, which would send the text to main.
-    const sideChatCommand =
-      sendCtx && !directAnnotation && !queuedRunEdit.isEditing
-        ? parseSideChatCommand(promptAtSend)
-        : null;
-    const answeringQuestion =
-      Boolean(activePendingUserInput) && sendCtx?.answeringPendingUserInput !== false;
     // Where side chats are unavailable, `/side` text can still be a literal answer.
     if (sideChatDisabledReason !== null && sideChatCommand && !answeringQuestion) {
       toastManager.add(
@@ -4687,11 +4692,7 @@ export default function ChatView(props: ChatViewProps) {
       );
       return;
     }
-    const startsSideChat =
-      sideChat.available && sideChatCommand !== null && sideChatDisabledReason === null;
-    const answersQuestion = answeringQuestion && !startsSideChat;
-    const heldForImages =
-      directAnnotation || answersQuestion ? null : holdComposerSend(composerDraftTarget);
+    const heldForImages = directAnnotation ? null : holdComposerSend(composerDraftTarget);
     if (heldForImages) {
       if ((await heldForImages).status === "cancelled") return;
       const draftAfterHold = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
@@ -4760,6 +4761,8 @@ export default function ChatView(props: ChatViewProps) {
         (replyTo !== null ||
           sendCtx.images.length > 0 ||
           sendCtx.files.length > 0 ||
+          sendCtx.pastedContexts.length > 0 ||
+          sendCtx.elementContexts.length > 0 ||
           filterTerminalContextsWithText(sendCtx.terminalContexts).length > 0 ||
           sendCtx.previewAnnotations.length > 0 ||
           sendCtx.reviewComments.length > 0 ||
@@ -4781,6 +4784,12 @@ export default function ChatView(props: ChatViewProps) {
         prompt: sideChatPrompt,
         sendableTerminalContexts: filterTerminalContextsWithText(sendCtx.terminalContexts),
         replyTo,
+      });
+      const { pastedContexts, elementContexts } = sendCtx;
+      const messageText = composeTextWithCards({
+        prompt: snapshot.messageText,
+        pastedContexts,
+        elementContexts,
       });
       const capabilities = liveAttachmentCapabilities(environmentId, snapshot.files, messages);
       if (capabilities.fileBlockReason !== null) {
@@ -4811,7 +4820,7 @@ export default function ChatView(props: ChatViewProps) {
           })),
         });
         return sendSideChatStable(
-          snapshot.messageText || attachments.length || context
+          messageText || attachments.length || context
             ? {
                 attachments,
                 // In-place image edits retain the draft id but change the cached byte fingerprint.
@@ -4822,7 +4831,7 @@ export default function ChatView(props: ChatViewProps) {
                 ),
                 ...turnMessageBody({
                   environmentId,
-                  text: snapshot.messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+                  text: messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
                   context,
                 }),
                 titleSeed: deriveComposerSendTitle(snapshot, messages),
@@ -4843,6 +4852,8 @@ export default function ChatView(props: ChatViewProps) {
       if (sendsDraft) {
         if (!started) {
           restoreComposerDraft(composerDraftTarget, { ...snapshot, draftText: promptAtSend });
+          setComposerDraftElementContexts(composerDraftTarget, [...elementContexts]);
+          setComposerDraftPastedContexts(composerDraftTarget, [...pastedContexts]);
         } else if (capabilities.supportsAttachmentUploads) {
           releaseDraftAttachments(snapshot.attachments);
         }
@@ -4864,12 +4875,8 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
 
-    if (activePendingUserInput && sendCtx?.answeringPendingUserInput !== false) {
-      if (directAnnotation) {
-        notifyDirectAnnotationAttached();
-        return;
-      }
-      onAdvanceActivePendingUserInput();
+    if (answeringQuestion) {
+      notifyDirectAnnotationAttached();
       return;
     }
     if (!sendCtx?.providerAvailable) {
@@ -4877,10 +4884,6 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
     const multipleModelSelections = sendCtx.multipleModelSelections;
-    const approvalFeedbackTarget = pendingApprovalsRef.current.find(
-      (approval) =>
-        approval.supportsFeedback && approval.requestId === sendCtx.shownPendingApprovalIds[0],
-    );
     const multipleModelBlock =
       multipleModelSelections === null
         ? null
@@ -4972,7 +4975,11 @@ export default function ChatView(props: ChatViewProps) {
       await queuedRunEdit.saveEdit(
         {
           modelSelection: ctxSelectedModelSelection,
-          prompt: promptForSend,
+          prompt: composeTextWithCards({
+            prompt: promptForSend,
+            pastedContexts: composerPastedContexts,
+            elementContexts: composerElementContexts,
+          }),
           images: composerImages,
           files: composerFiles,
           terminalContexts: composerTerminalContexts,
@@ -4983,6 +4990,7 @@ export default function ChatView(props: ChatViewProps) {
           replyTo,
         },
         setThreadError,
+        { dispatchMode, submissionIntent },
       );
       return;
     }
@@ -5223,6 +5231,13 @@ export default function ChatView(props: ChatViewProps) {
     const storedModelSelection = serverThread?.modelSelection ?? activeThread.modelSelection;
     const launchResearchInNewThread =
       isDeepResearchPrompt(draftPrompt) && threadHasStarted(activeThread);
+    // Research in its own thread does not redirect this one, so its approvals stay open.
+    const approvalFeedbackTarget = launchResearchInNewThread
+      ? undefined
+      : pendingApprovalsRef.current.find(
+          (approval) =>
+            approval.supportsFeedback && approval.requestId === sendCtx?.shownPendingApprovalIds[0],
+        );
     const draftSnapshot = snapshotComposerSend({
       prompt: promptForSend,
       images: composerImages,
@@ -5236,16 +5251,11 @@ export default function ChatView(props: ChatViewProps) {
       replyTo,
     });
     // Pasted text and page elements travel in the message text, but return to a draft as cards.
-    const messageTextForSend = trimMessageText(
-      composeUserMessageContexts({
-        prompt: draftSnapshot.messageText,
-        pastedContexts: composerPastedContexts,
-        terminalContexts: [],
-        elementContexts: composerElementContexts,
-        previewAnnotations: [],
-        reviewComments: [],
-      }),
-    );
+    const messageTextForSend = composeTextWithCards({
+      prompt: draftSnapshot.messageText,
+      pastedContexts: composerPastedContexts,
+      elementContexts: composerElementContexts,
+    });
     const sendSnapshot = { ...draftSnapshot, messageText: messageTextForSend };
     const title = deriveComposerSendTitle(draftSnapshot, messages);
     const {
@@ -5558,7 +5568,7 @@ export default function ChatView(props: ChatViewProps) {
     // drafts leave them alone. After navigating away during an upload, the shown approvals
     // are another thread's, so this send leaves them alone too.
     const approvalsToDecline =
-      currentRouteThreadKeyRef.current === routeThreadKey
+      !launchResearchInNewThread && currentRouteThreadKeyRef.current === routeThreadKey
         ? pendingApprovalsRef.current.filter((approval) =>
             sendCtx?.shownPendingApprovalIds.includes(approval.requestId),
           )
@@ -6140,7 +6150,7 @@ export default function ChatView(props: ChatViewProps) {
         )
       ) {
         // A draft typed meanwhile keeps the composer, so the failed text stays reachable here.
-        const hasText = sendSnapshot.draftText.trim().length > 0;
+        const hasText = sendSnapshot.messageText.trim().length > 0;
         toastManager.add(
           stackedThreadToast({
             type: "error",
@@ -6160,7 +6170,7 @@ export default function ChatView(props: ChatViewProps) {
                       void copyFailedMessage({
                         environmentId,
                         threadId: threadIdForSend,
-                        prompt: promptForSend,
+                        prompt: sendSnapshot.messageText,
                         records: outgoingMessageContext?.records ?? [],
                         attachments: composerAttachmentsSnapshot,
                       }).catch((error: unknown) => {
@@ -8036,6 +8046,7 @@ export default function ChatView(props: ChatViewProps) {
 
       {rightPanelPresent && !embedded && !shouldUsePlanSidebarSheet && activeThreadRef ? (
         <RightPanelTabs
+          ref={rightPanelTabsRef}
           mode="inline"
           open={rightPanelOpen}
           gitHistoryAvailable={isGitRepo}
@@ -8108,6 +8119,7 @@ export default function ChatView(props: ChatViewProps) {
           onClose={planSidebarOpen ? closePlanSidebarStable : closePreviewPanelStable}
         >
           <RightPanelTabs
+            ref={rightPanelTabsRef}
             mode="sheet"
             open={rightPanelOpen}
             gitHistoryAvailable={isGitRepo}

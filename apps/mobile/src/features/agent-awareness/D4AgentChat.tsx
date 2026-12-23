@@ -14,6 +14,7 @@ import {
   insertAgentMention,
   type AgentDraftOrigin,
 } from "@d4research/client-runtime/d4-agent-references";
+import { useEnvironmentPresentation } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import {
   D4AgentError,
@@ -44,6 +45,7 @@ import { resolveComposerSendPresentation } from "../threads/composerSendPresenta
 import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import { LoadingScreen } from "../../components/LoadingScreen";
+import { EmptyState } from "../../components/ui/EmptyState";
 import {
   INLINE_EDITOR_MIN_WIDTH,
   useCompactComposerEditor,
@@ -161,6 +163,8 @@ export function D4AgentRoute({
   children: (shownThreadId: ThreadId | null) => ReactNode;
 }) {
   const gt = useGT();
+  const { isReady: connectionsReady, presentation } = useEnvironmentPresentation(environmentId);
+  const environmentUnreachable = connectionsReady && presentation?.entry.enabled !== true;
   const identity = useEnvironmentQuery(
     environmentId === null ? null : serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
   );
@@ -220,13 +224,27 @@ export function D4AgentRoute({
   }
   const isAgentRoute =
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
-  if (isAgentProject && !state)
+  if (isAgentProject && !state && query.error === null)
     return (
       <View className="flex-1 justify-center bg-screen p-4">
         <Text className="text-sm text-foreground-muted">Loading Nia…</Text>
       </View>
     );
-  if (resolveArchivedRoute && !state && query.error === null)
+  // The ordinary composer would send Nia's thread a plain turn, so a connected machine keeps the
+  // error here. While it is offline, the ordinary chat shows the cached messages.
+  if (isAgentProject && !state && presentation?.connection.phase === "connected")
+    return (
+      <View className="flex-1 justify-center bg-screen">
+        <EmptyState
+          variant="plain"
+          title={gt`Could not open Nia`}
+          detail={query.error ?? ""}
+          actionLabel={gt`Try again`}
+          onAction={query.refresh}
+        />
+      </View>
+    );
+  if (resolveArchivedRoute && !state && query.error === null && !environmentUnreachable)
     return <LoadingScreen message={gt`Opening thread…`} messagePlacement="above-spinner" />;
   return isAgentRoute && state && environmentId !== null && viewed.threadId !== null ? (
     <NiaThreadRoute

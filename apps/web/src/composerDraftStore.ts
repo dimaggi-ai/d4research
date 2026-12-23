@@ -176,7 +176,7 @@ const isSnapShotSource = Schema.is(SnapShotSource);
 const isPreviewAnnotationPayload = Schema.is(PreviewAnnotationPayloadSchema);
 const isResponseContextRecord = Schema.is(ResponseContextRecord);
 
-const PersistedPastedContextDraft = Schema.Struct({
+export const PersistedPastedContextDraft = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
   content: Schema.String,

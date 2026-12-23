@@ -52,6 +52,8 @@ export class DesktopInstance extends Context.Service<
 
 const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
   Schema.Struct({
+    // An official T3 Code install shares this lock and sends no product.
+    product: Schema.optionalKey(Schema.String),
     stageLabel: Schema.Literals(["Dev", "Alpha", "Nightly"]),
     execPath: Schema.String,
   }),
@@ -77,9 +79,17 @@ export const make = Effect.gen(function* () {
     (yield* HostProcess.ExecutablePath);
   const { baseName, stageLabel } = environment.branding;
   // Interrupt before runtime construction because quit is asynchronous.
-  if (!(yield* electronApp.requestSingleInstanceLock({ stageLabel, execPath }))) {
+  if (
+    !(yield* electronApp.requestSingleInstanceLock({ product: baseName, stageLabel, execPath }))
+  ) {
     yield* electronApp.quit;
     return yield* Effect.interrupt;
+  }
+  // Only the macOS bundle and the Linux desktop entry declare the scheme at install time.
+  if (environment.platform === "win32" && environment.isPackaged) {
+    yield* electronApp.setAsDefaultProtocolClient(
+      ElectronProtocol.getDesktopScheme(environment.isDevelopment),
+    );
   }
   // Chromium opens these caches at the first event-loop turn, before ready.
   yield* DesktopUserData.clearStaleGpuCaches({
@@ -132,6 +142,7 @@ export const make = Effect.gen(function* () {
         const incoming = decodeLaunchInstanceMetadata(additionalData);
         if (
           Option.isNone(incoming) ||
+          incoming.value.product !== baseName ||
           incoming.value.stageLabel === stageLabel ||
           !path.isAbsolute(incoming.value.execPath)
         )

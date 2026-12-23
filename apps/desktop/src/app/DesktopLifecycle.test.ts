@@ -42,6 +42,7 @@ function layerElectronApp(
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
     requestSingleInstanceLock: () => Effect.succeed(true),
+    setAsDefaultProtocolClient: () => Effect.succeed(true),
     quit,
     exit,
     relaunch,

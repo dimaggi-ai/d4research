@@ -1,5 +1,6 @@
 import type { PreviewAnnotationPayload } from "@d4research/contracts/ipc";
 import { extractTrailingEnabledSkillsContext } from "@d4research/shared/enabledSkillsContext";
+import { trimMessageText } from "@d4research/shared/model";
 import {
   extractTrailingProviderHandoffContext,
   type ProviderHandoffContext,
@@ -65,6 +66,20 @@ export function composeUserMessageContexts(input: UserMessageContextInput): stri
   return input.previewAnnotations.reduce(
     (text, annotation) => appendPreviewAnnotationPrompt(text, annotation),
     withElements,
+  );
+}
+
+/** Pasted text and page elements are cards in a draft, but travel in the message text. */
+export function composeTextWithCards(
+  input: Pick<UserMessageContextInput, "prompt" | "pastedContexts" | "elementContexts">,
+): string {
+  return trimMessageText(
+    composeUserMessageContexts({
+      ...input,
+      terminalContexts: [],
+      previewAnnotations: [],
+      reviewComments: [],
+    }),
   );
 }
 

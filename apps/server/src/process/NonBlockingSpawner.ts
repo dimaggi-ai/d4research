@@ -157,6 +157,10 @@ const cwdFailure = (cwd: string, cause: NodeJS.ErrnoException) =>
     cause,
   });
 
+// Where each command was last found. The child searches PATH itself, so finding the command
+// anywhere on it settles the check, and Git, started many times a turn, needs one look.
+const lastFound = new Map<string, string>();
+
 /**
  * Fails as a native spawn does when the command is missing or not executable: callers read
  * that error to tell a CLI that is not installed from one that failed. When PATH is exhausted,
@@ -174,14 +178,22 @@ const findExecutable = Effect.fnUntraced(function* (
     : (childPath(command.options) ?? DEFAULT_PATH)
         .split(":")
         .map((entry) => `${fromCwd(entry || ".")}/${command.command}`);
-  let failure: "ENOENT" | "EACCES" | "ENOTDIR" = "ENOENT";
-  for (const candidate of candidates) {
-    const error = yield* check(
+  const checkCandidate = (candidate: string) =>
+    check(
       candidate.slice(0, candidate.lastIndexOf("/")) || "/",
       candidate,
       NodeFS.constants.X_OK,
       cwd,
     );
+  const known = lastFound.get(command.command);
+  if (known !== undefined && candidates.includes(known)) {
+    if ((yield* checkCandidate(known)) === undefined) return;
+    lastFound.delete(command.command);
+  }
+  let failure: "ENOENT" | "EACCES" | "ENOTDIR" = "ENOENT";
+  for (const candidate of candidates) {
+    const error = yield* checkCandidate(candidate);
+    if (error === undefined && candidates.length > 1) lastFound.set(command.command, candidate);
     const code = error?.code;
     if (code === "ELOOP") return yield* thrownSpawnFailure(command, "ELOOP");
     // Any other errno is left for `env` to report through its exit code.

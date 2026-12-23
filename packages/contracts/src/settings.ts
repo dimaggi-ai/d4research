@@ -1120,7 +1120,7 @@ export const GrokSettings = makeProviderSettingsSchema(
 );
 export type GrokSettings = typeof GrokSettings.Type;
 
-export const MUSE_REASONING_EFFORTS = [
+const MUSE_REASONING_EFFORTS = [
   "none",
   "minimal",
   "low",

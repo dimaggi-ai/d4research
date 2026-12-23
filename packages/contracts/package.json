@@ -8,7 +8,6 @@
   ],
   "type": "module",
   "exports": {
-    "./accountLimits": "./src/accountLimits.ts",
     "./acpRegistry": "./src/acpRegistry.ts",
     "./agentFeedback": "./src/agentFeedback.ts",
     "./agentMonitor": "./src/agentMonitor.ts",
@@ -55,7 +54,6 @@
     "./milestones": "./src/milestones.ts",
     "./model": "./src/model.ts",
     "./modelSelection": "./src/modelSelection.ts",
-    "./multiwork": "./src/multiwork.ts",
     "./notes": "./src/notes.ts",
     "./orchestrationDispatch": "./src/orchestrationDispatch.ts",
     "./orchestrationProject": "./src/orchestrationProject.ts",

@@ -23,7 +23,6 @@
     "speech:catalog:check": "node scripts/sync-speech-catalog.ts --check",
     "test": "vp test run",
     "qa:provider:junie": "T3_JUNIE_ACP_PROBE=1 vp test run src/provider/acp/JunieAcpCliProbe.test.ts --reporter=verbose",
-    "qa:provider:muse": "T3_MUSE_MSP_PROBE=1 vp test run src/provider/msp/MuseCliProbe.test.ts --reporter=verbose",
     "record:codex-replay": "bun scripts/record-codex-app-server-replay-fixture.ts",
     "record:claude-replay": "bun scripts/record-claude-agent-sdk-replay-fixture.ts",
     "record:cursor-replay": "node --env-file-if-exists=../../.env --experimental-strip-types scripts/record-cursor-agent-sdk-replay-fixture.ts",

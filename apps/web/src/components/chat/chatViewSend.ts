@@ -6,6 +6,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type ResponseContextRecord,
 } from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
 import { getMessages, msg, plural, part } from "gt-react";
@@ -44,6 +45,7 @@ import {
   copyableAttachmentContextRecord,
   fileContextReference,
   imageContextReference,
+  responseContextReference,
   reviewCommentContextId,
   reviewCommentContextReference,
   reviewCommentFromRecord,
@@ -289,6 +291,16 @@ export async function rewindToMessage(input: {
       error: error instanceof Error ? error.message : m(msg("Failed to revert thread state.")),
     };
   }
+}
+
+/**
+ * The reply leads the message, so its card sits above the text it is about. Text that
+ * already points at that response, from a pasted card, keeps its one reference.
+ */
+export function withReplyReference(prompt: string, replyTo: ResponseContextRecord | null): string {
+  return replyTo && !collectInlineContextIds(prompt).includes(replyTo.contextId)
+    ? `${formatInlineContextReference(responseContextReference(replyTo))} ${prompt}`
+    : prompt;
 }
 
 function withRestored<T>(

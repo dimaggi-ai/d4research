@@ -67,6 +67,7 @@ const descriptor = {
   serverVersion: APP_VERSION,
   orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
   capabilities: {
+    inlineMessageContext: true,
     repositoryIdentity: true,
     sideChats: true,
     freshContext: true,

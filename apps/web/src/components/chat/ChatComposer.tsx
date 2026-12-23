@@ -1662,7 +1662,6 @@ export interface ChatComposerProps {
   onPageScrollKeyUp: (key: string) => void;
   onPageScrollRelease: () => void;
 
-  queuedRunsControl?: ReactNode;
   editingQueuedAttachments: ReadonlyArray<{
     readonly attachment: ContractChatAttachment;
     readonly url: string | null;
@@ -6193,8 +6192,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (!movedThread && storedIds.includes(image.id)) storedImages.push(image);
       }
       if (storedImages.length > 0 && imageAttachmentsGetChips) {
-        insertedAny =
-          insertAttachmentReferences(storedImages.map(imageContextReference)) || insertedAny;
+        const references = storedImages.map(imageContextReference);
+        if (composerDraftTargetKeyRef.current === composerDraftTargetKey) {
+          insertedAny = insertAttachmentReferences(references) || insertedAny;
+        } else if (!questionAttachmentTarget) {
+          // Another thread's draft is on screen by now, so the chip goes into the stored one.
+          const { getComposerDraft, setPrompt: setStoredPrompt } = useComposerDraftStore.getState();
+          setStoredPrompt(
+            attachmentDraftTarget,
+            ensureInlineContextReferences(
+              getComposerDraft(attachmentDraftTarget)?.prompt ?? "",
+              references,
+            ),
+          );
+        }
       }
       // Only failures are reported here. Success must not pass `null`: by
       // now other work (a failed send, an overlapping paste) may have set a
@@ -7581,7 +7592,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             key={activeThreadId}
             className="relative z-0"
             items={bannerStackItems}
-            attachedAbove={props.queuedRunsControl}
           />
           <ReadAloudBar />
           {!activityStackItem && (shownSyncPhase || inlineTasksBadge) ? (

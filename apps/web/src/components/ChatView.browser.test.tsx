@@ -371,7 +371,7 @@ it("a draft opened with a pull request chip starts with the caret after the chip
   await vi.waitFor(() => expect(editor.element().textContent?.trimEnd().endsWith("/")).toBe(true));
 });
 
-it("a rejected send leaves the timeline when a new draft was typed meanwhile", async () => {
+it("a rejected reply leaves the timeline when a new draft was typed meanwhile", async () => {
   const thread = threadWithHistory("rejected-send", 1);
   using _environment = installFakeEnvironment([thread], {
     acceptCommands: true,
@@ -380,19 +380,26 @@ it("a rejected send leaves the timeline when a new draft was typed meanwhile", a
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
 
+  await page.getByRole("button", { name: "Reply to this response" }).first().click();
   const editor = page.getByTestId("composer-editor");
   await userEvent.click(editor);
   await userEvent.keyboard("Failed prompt{Enter}");
   await vi.waitFor(() =>
-    expect(dispatchedCommands().map((command) => command.type)).toContain("message.dispatch"),
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({
+        type: "message.dispatch",
+        text: expect.stringContaining("Failed prompt"),
+        context: { version: 1, records: [expect.objectContaining({ kind: "response" })] },
+      }),
+    ),
   );
-  await expect.element(page.getByText("Failed prompt")).toBeVisible();
+  await expect.element(page.getByText(/Failed prompt$/)).toBeVisible();
   await userEvent.keyboard("Next draft");
 
   await rejectPendingCommand("Attachment 'sample.png' cannot be sent.");
 
   await expect.element(page.getByText("Attachment 'sample.png' cannot be sent.")).toBeVisible();
-  await expect.element(page.getByText("Failed prompt")).not.toBeInTheDocument();
+  await expect.element(page.getByText(/Failed prompt$/)).not.toBeInTheDocument();
   expect(editor.element().textContent).toContain("Next draft");
 });
 

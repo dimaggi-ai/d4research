@@ -44,7 +44,7 @@ function keybindingsUpdated(issues: ReadonlyArray<unknown>): ServerConfigStreamE
 }
 
 describe("startKeybindingsUpdateToasts", () => {
-  it("only toasts invalid reloads the server reports after start", () => {
+  it("only toasts invalid reloads the server reports after start", async () => {
     const stop = startKeybindingsUpdateToasts();
     try {
       appAtomRegistry.set(mocks.state, { latestEvent: keybindingsUpdated([]) });
@@ -54,9 +54,12 @@ describe("startKeybindingsUpdateToasts", () => {
         ]),
       });
 
-      expect(mocks.addToast.mock.calls.map(([toast]) => toast.title)).toEqual([
-        "Invalid keybindings configuration",
-      ]);
+      // The title resolves through async getMessages().
+      await vi.waitFor(() =>
+        expect(mocks.addToast.mock.calls.map(([toast]) => toast.title)).toEqual([
+          "Invalid keybindings configuration",
+        ]),
+      );
     } finally {
       stop();
     }

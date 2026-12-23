@@ -54,7 +54,3 @@ Check the provider's status in **Settings → Providers** on the host environmen
 sign in to its CLI there, or set an absolute **Binary path** if it is outside the server's
 `PATH`. Authentication and model readiness can still fail when the binary is present.
 See [provider setup](./install.md#providers).
-
-## Worktrees are eating my disk. How do I clean them up?
-
-Enable automatic cleanup or run **Delete now** in **Settings → Worktrees → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).

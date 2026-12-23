@@ -1,3 +1,4 @@
+import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -7,6 +8,7 @@ import {
   hasRelayRoute,
   presentConnectionDiagnosis,
 } from "@d4research/client-runtime/connection";
+
 import { AsyncResult } from "effect/reactivity";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
@@ -52,6 +54,15 @@ export function useConnectionDiagnosis(environment: EnvironmentPresentation) {
         )
       : null;
   return { diagnosis, state, relayOnly };
+}
+
+/** The failure headline alone, for banners outside Settings. */
+export function ConnectionDiagnosisHeadline({
+  environment,
+}: {
+  readonly environment: EnvironmentPresentation;
+}) {
+  return useConnectionDiagnosis(environment).diagnosis?.headline ?? null;
 }
 
 const HOP_MARK = { ok: "✓", failed: "✕", unchecked: "–" } as const;
@@ -146,7 +157,7 @@ export function ConnectionDiagnosisPanel({
         stackedThreadToast({
           type: "error",
           title: gt`Could not copy diagnostics`,
-          description: error.message,
+          description: thrownErrorMessage(error, m) ?? error.message,
         }),
       ),
   });

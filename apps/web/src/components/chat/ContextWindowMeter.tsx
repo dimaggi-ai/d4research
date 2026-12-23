@@ -1,5 +1,6 @@
 import type { ContextWindowSnapshot } from "@d4research/client-runtime/state/context-window";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Button } from "../ui/button";
 import {
@@ -50,6 +51,7 @@ export function ContextWindowMeter(props: {
     compactDisabled,
     compactDisabledReason,
   } = props;
+  const locale = useFormattingLocale();
   const usedPercentage = formatPercentage(usage.usedPercentage);
   const normalizedPercentage = Math.max(0, Math.min(100, usage.usedPercentage ?? 0));
   const radius = 9.75;
@@ -78,7 +80,7 @@ export function ContextWindowMeter(props: {
             aria-label={
               usage.maxTokens !== null && usedPercentage
                 ? `Context window ${usedPercentage} used`
-                : `Context window ${formatContextWindowTokens(usage.usedTokens)} tokens used`
+                : `Context window ${formatContextWindowTokens(usage.usedTokens, locale)} tokens used`
             }
           >
             <span className="relative flex size-5 items-center justify-center">
@@ -129,13 +131,13 @@ export function ContextWindowMeter(props: {
                 <span>{usedPercentage}</span>
                 <span className="mx-1">·</span>
                 <span>
-                  {formatContextWindowTokens(usage.usedTokens)}/
-                  {formatContextWindowTokens(usage.maxTokens ?? null)}
+                  {formatContextWindowTokens(usage.usedTokens, locale)}/
+                  {formatContextWindowTokens(usage.maxTokens ?? null, locale)}
                 </span>
               </div>
             ) : (
               <div className="text-2xs tabular-nums text-muted-foreground/70">
-                {formatContextWindowTokens(usage.usedTokens)}
+                {formatContextWindowTokens(usage.usedTokens, locale)}
               </div>
             )}
           </div>
@@ -157,7 +159,7 @@ export function ContextWindowMeter(props: {
           {showTotalProcessed ? (
             <UsageRow
               label="Total processed"
-              value={formatContextWindowTokens(totalProcessedTokens)}
+              value={formatContextWindowTokens(totalProcessedTokens, locale)}
             />
           ) : null}
           {hasTokenBreakdown ? (
@@ -166,25 +168,25 @@ export function ContextWindowMeter(props: {
               {(usage.inputTokens ?? 0) > 0 ? (
                 <UsageRow
                   label="Input"
-                  value={formatContextWindowTokens(usage.inputTokens ?? null)}
+                  value={formatContextWindowTokens(usage.inputTokens ?? null, locale)}
                 />
               ) : null}
               {(usage.cachedInputTokens ?? 0) > 0 ? (
                 <UsageRow
                   label="Cached input"
-                  value={formatContextWindowTokens(usage.cachedInputTokens ?? null)}
+                  value={formatContextWindowTokens(usage.cachedInputTokens ?? null, locale)}
                 />
               ) : null}
               {(usage.outputTokens ?? 0) > 0 ? (
                 <UsageRow
                   label="Output"
-                  value={formatContextWindowTokens(usage.outputTokens ?? null)}
+                  value={formatContextWindowTokens(usage.outputTokens ?? null, locale)}
                 />
               ) : null}
               {(usage.reasoningOutputTokens ?? 0) > 0 ? (
                 <UsageRow
                   label="Reasoning"
-                  value={formatContextWindowTokens(usage.reasoningOutputTokens ?? null)}
+                  value={formatContextWindowTokens(usage.reasoningOutputTokens ?? null, locale)}
                 />
               ) : null}
             </>

@@ -3,12 +3,8 @@ import * as NodePath from "node:path";
 import { expect, it } from "vite-plus/test";
 
 const SOURCE_ROOT = NodePath.dirname(new URL(import.meta.url).pathname);
-// AppSymbol's isAppSymbolName: only the Android menu imports it, and Android loads the base module.
-// InspectorColumnScreens needs the iOS split view; Android renders InspectorPanes instead.
-const ANDROID_ONLY_EXPORTS = new Set([
-  "components/ui/AppSymbol.ios.tsx: isAppSymbolName",
-  "features/layout/inspector-host.android.tsx: InspectorColumnScreens",
-]);
+// Only the Android menu imports this, and Android loads the base module.
+const ANDROID_ONLY_EXPORTS = new Set(["components/ui/AppSymbol.ios.tsx: isAppSymbolName"]);
 
 function sourceFiles(directory: string): ReadonlyArray<string> {
   return NodeFS.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

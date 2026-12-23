@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
+import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -30,7 +31,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
@@ -39,7 +40,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderAdapter from "@d4research/provider-core/server/ProviderAdapter";
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as PeerFiles from "./PeerFiles.ts";
 import * as Peers from "./Peers.ts";
 import * as PeerThreads from "./PeerThreads.ts";
@@ -67,10 +68,10 @@ const environmentLayer = (environmentId: EnvironmentId) =>
 const adapter = {
   instanceId,
   driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("No real provider may be launched by this test"),
-} as ProviderAdapter.ProviderAdapterV2["Service"];
+} as ProviderAdapter.ProviderAdapter["Service"];
 const registry = Layer.succeed(ProviderAdapterRegistry.ProviderAdapterRegistryV2, {
   get: () => Effect.succeed(adapter),
   list: () => Effect.succeed([instanceId]),
@@ -101,6 +102,7 @@ const api = OrchestratorMcpService.layer.pipe(
         Effect.succeedSome({ id: projectId, defaultModelSelection: modelSelection } as never),
     }),
   ),
+  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "peer-messaging-test-" })),
   Layer.provide([NodeServices.layer, NodeCrypto.layer]),
 );
 // Both machines use an isolated in-memory event store. Only the transport is simulated;

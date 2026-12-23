@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import {
+  CircleAlertIcon,
   ArchiveIcon,
   BracesIcon,
   BrainIcon,
@@ -32,8 +34,11 @@ import {
 } from "lucide-react";
 import { resolveEventKeys } from "@d4research/shared/keybindings";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { useAtomValue } from "@effect/atom-react";
+import { T, useGT, useMessages, part, plural } from "gt-react";
 
+import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
@@ -135,11 +140,14 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const currentHash = useLocation({ select: (location) => location.hash });
   const activePath = SETTINGS_DETAIL_PAGE_PARENTS[pathname] ?? pathname;
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const compactSearchButtonRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   // Below md the nav is an icon rail; searching expands it over the page.
   const [compactSearchOpen, setCompactSearchOpen] = useState(false);
+  const isNarrow = useMediaQuery("(width < 48rem)");
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
+  const mcpIssues = useAtomValue(mcpFailuresByEnvironmentAtom);
   const searchableItems = useAvailableSettingsSearchItems();
   const navGroups = settingsNavGroups(
     useHasSecretProvidersEnvironment(),
@@ -201,6 +209,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   }, [compactSearchOpen]);
 
   const handleSectionClick = (to: SettingsPath) => {
+    setCompactSearchOpen(false);
     void navigate({
       to,
       hash: "",
@@ -214,8 +223,9 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     setScrollActiveResult(true);
     setActiveResultIndex(0);
   };
+  // The narrow nav collapses to an icon strip with no room for results.
+  if (isNarrow && isSearching && !compactSearchOpen) clearSearch();
   const handleSearchResultClick = (item: SettingsSearchItem) => {
-    clearSearch();
     setCompactSearchOpen(false);
     const targetId = item.targetId ?? item.id;
     revealSettingsSearchTarget(targetId);
@@ -266,12 +276,50 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
     }
   };
 
+  const handleNavKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (isSearching && event.target instanceof Node && event.currentTarget.contains(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearSearch();
+      searchInputRef.current?.focus();
+      return;
+    }
+    if (!compactSearchOpen || isSearching || !window.matchMedia("(width < 48rem)").matches) return;
+    event.preventDefault();
+    event.stopPropagation();
+    flushSync(() => setCompactSearchOpen(false));
+    if (event.target === searchInputRef.current) compactSearchButtonRef.current?.focus();
+  };
+
   return (
     <nav
       {...navArea}
       role="navigation"
+      onKeyDown={handleNavKeyDown}
+      onBlur={(event) => {
+        if (!isSearching && !event.currentTarget.contains(event.relatedTarget)) {
+          setCompactSearchOpen(false);
+        }
+      }}
+      // Safari and macOS Firefox do not focus clicked buttons, so a blur would collapse the
+      // overlay before the click lands; keep focus on the search input instead.
+      onMouseDown={(event) => {
+        if (compactSearchOpen && event.target !== searchInputRef.current) event.preventDefault();
+      }}
+      onClick={(event) => {
+        if (
+          !isSearching &&
+          event.target instanceof Element &&
+          !event.target.closest("button, input")
+        ) {
+          setCompactSearchOpen(false);
+        }
+      }}
       className={cn(
         "flex w-60 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground max-md:w-14",
+        // The main sidebar's toggle and macOS window buttons sit here once that sidebar is closed.
+        "md:[[data-sidebar-state=collapsed]_&]:pt-(--workspace-topbar-height)",
         compactSearchOpen &&
           "max-md:absolute max-md:inset-y-0 max-md:start-0 max-md:z-10 max-md:w-full",
       )}
@@ -299,9 +347,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 }}
                 onKeyDown={handleSearchKeyDown}
                 onFocus={() => setCompactSearchOpen(true)}
-                onBlur={() => {
-                  if (!isSearching) setCompactSearchOpen(false);
-                }}
                 placeholder={gt`Search`}
                 aria-label={gt`Search settings`}
                 role="combobox"
@@ -395,6 +440,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   <SidebarMenu className="w-auto shrink-0 md:hidden">
                     <SidebarMenuItem>
                       <SidebarMenuButton
+                        ref={compactSearchButtonRef}
                         aria-label={gt`Search settings`}
                         onClick={() => setCompactSearchOpen(true)}
                       >
@@ -404,6 +450,57 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                   </SidebarMenu>
                 )}
                 <div onKeyDown={handleSettingsSectionKeyDown} className="flex flex-col gap-4">
+                  {mcpIssues.map(({ environmentId, label, failures }) => {
+                    const count = new Set(
+                      failures.map(({ definedBy, projectId, name }) =>
+                        JSON.stringify([definedBy, projectId, name]),
+                      ),
+                    ).size;
+                    const message = gt`${plural(
+                      { count },
+                      {
+                        one: part`${{ count }} MCP server needs attention`,
+                        other: part`${{ count }} MCP servers need attention`,
+                      },
+                    )}`;
+                    return (
+                      <SidebarMenu key={environmentId}>
+                        <SidebarMenuItem>
+                          <SidebarMenuButton
+                            size="lg"
+                            aria-label={mcpIssues.length > 1 ? `${message} (${label})` : message}
+                            onClick={() => {
+                              setCompactSearchOpen(false);
+                              void navigate({
+                                to: "/settings/tools",
+                                search: { machine: environmentId },
+                                replace: true,
+                              });
+                            }}
+                          >
+                            <span className="shrink-0 text-warning">
+                              <CircleAlertIcon className="size-4" />
+                            </span>
+                            <span
+                              className={cn(
+                                "min-w-0 text-xs",
+                                !compactSearchOpen && "max-md:sr-only",
+                              )}
+                            >
+                              <span className="block whitespace-normal leading-tight">
+                                {message}
+                              </span>
+                              {mcpIssues.length > 1 ? (
+                                <span className="block truncate text-muted-foreground">
+                                  {label}
+                                </span>
+                              ) : null}
+                            </span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      </SidebarMenu>
+                    );
+                  })}
                   {navGroups.map((group, index) => (
                     <div
                       key={group.heading}

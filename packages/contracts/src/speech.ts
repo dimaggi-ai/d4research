@@ -1,76 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { NonBlankString, TrimmedNonEmptyString } from "./baseSchemas.ts";
-
-export const CloudSpeechApiKey = TrimmedNonEmptyString.check(
-  Schema.isMaxLength(4096),
-  Schema.isPattern(/^(?![a-z][a-z\d+.-]*:\/\/)[!-~]+$/i),
-);
-
-export const CloudSpeechProvider = Schema.Literals(["openai", "xai", "openrouter"]);
-export type CloudSpeechProvider = typeof CloudSpeechProvider.Type;
-export const CLOUD_SPEECH_PROVIDER_NAMES = {
-  openai: "OpenAI",
-  xai: "xAI",
-  openrouter: "OpenRouter",
-} as const;
-/** Servers that predate OpenRouter report only the first two providers. */
-export const CloudSpeechKeys = Schema.Struct({
-  openai: Schema.Boolean,
-  xai: Schema.Boolean,
-  openrouter: Schema.optionalKey(Schema.Boolean),
-});
-export type CloudSpeechKeys = typeof CloudSpeechKeys.Type;
-
-/** An exact `author/model` slug. Router shortcuts such as `:nitro` or `openrouter/auto` are not models. */
-export const CloudSpeechModelId = Schema.String.check(
-  Schema.isMinLength(3),
-  Schema.isMaxLength(160),
-  Schema.isPattern(/^(?!openrouter\/)[a-z\d][a-z\d.-]*\/[a-z\d][a-z\d._-]*$/i),
-);
-export type CloudSpeechModelId = typeof CloudSpeechModelId.Type;
-export const CloudSpeechModel = Schema.Struct({ id: CloudSpeechModelId, name: Schema.String });
-export type CloudSpeechModel = typeof CloudSpeechModel.Type;
-export const CloudSpeechModels = Schema.Struct({ models: Schema.Array(CloudSpeechModel) });
-export type CloudSpeechModels = typeof CloudSpeechModels.Type;
-
-export class CloudSpeechError extends Schema.TaggedError<CloudSpeechError>()(
-  "CloudSpeechError",
-  {
-    provider: CloudSpeechProvider,
-    reason: Schema.Literals([
-      "missing-key",
-      "key-changed",
-      "unreadable-key",
-      "rejected-key",
-      "rate-limit",
-      "model-unavailable",
-      "unavailable",
-    ]),
-  },
-  { httpApiStatus: 422 },
-) {
-  override get message() {
-    const name = CLOUD_SPEECH_PROVIDER_NAMES[this.provider];
-    switch (this.reason) {
-      case "missing-key":
-        return `Add your ${name} API key in Settings → Voice.`;
-      case "key-changed":
-        return `The ${name} key changed before your recording was sent. Try again.`;
-      case "unreadable-key":
-        return `Couldn’t read the ${name} API key. Unlock the vault on the selected environment or update the key in Settings → Voice. No audio was sent to ${name}.`;
-      case "rejected-key":
-        return `${name} rejected this API key. Check its permissions and billing in Settings → Voice.`;
-      case "rate-limit":
-        return `${name} reached a usage limit. Check the account's quota or try again later.`;
-      case "model-unavailable":
-        return `The chosen model isn’t available on ${name}. Choose another model in Settings → Voice.`;
-      case "unavailable":
-        return `${name} couldn’t transcribe this recording. Try again later.`;
-    }
-  }
-}
+import { NonBlankString } from "./baseSchemas.ts";
 
 export const SpeechModelId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(160));
 export type SpeechModelId = typeof SpeechModelId.Type;
@@ -224,6 +155,13 @@ const SupportedSpeechStatus = Schema.Struct({
   supportsStreaming: Schema.Boolean,
   supportsBufferedStreaming: Schema.optionalKey(Schema.Boolean),
   supportsModelLinking: Schema.optionalKey(Schema.Boolean),
+  /**
+   * The live `SPEECH_STREAM_PATH` socket reads `audioEncoding: "pcm16"` and `partialText: false` in
+   * its start message. Uploads are separate: the environment's `voicePcm16` capability covers them.
+   */
+  supportsStreamPcm16: Schema.optionalKey(Schema.Boolean),
+  /** Preparing the selected model can share its load with a recording that starts meanwhile. */
+  supportsConcurrentPreparation: Schema.optionalKey(Schema.Boolean),
   supportsTranslation: Schema.Boolean,
   languages: Schema.optionalKey(Schema.Array(Schema.String)),
   supportsLanguageDetection: Schema.optionalKey(Schema.Boolean),
@@ -337,10 +275,21 @@ Preserve the original language, wording, word order, answers, numbers, and negat
 export const SPEECH_STREAM_PATH = "/ws/voice";
 const SPEECH_SAMPLE_RATE = 16_000;
 export const SPEECH_STREAM_MAX_CHUNK_BYTES = SPEECH_SAMPLE_RATE * 4;
-export const SPEECH_STREAM_MAX_QUEUED_BYTES = SPEECH_SAMPLE_RATE * 4 * 5 * 60;
+
+/** 16 kHz mono little-endian samples. Float32 is the default every server accepts. */
+export const SpeechAudioEncoding = Schema.Literals(["float32", "pcm16"]);
+export type SpeechAudioEncoding = typeof SpeechAudioEncoding.Type;
 
 export const SpeechStreamCommand = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("start"), options: SpeechTranscriptionOptions }),
+  Schema.Struct({
+    type: Schema.Literal("start"),
+    options: SpeechTranscriptionOptions,
+    audioEncoding: SpeechAudioEncoding.pipe(
+      Schema.withDecodingDefault(Effect.succeed("float32" as const)),
+    ),
+    /** False acknowledges each chunk with `text: null`, for clients that show no live text. */
+    partialText: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  }),
   Schema.Struct({ type: Schema.Literal("finish") }),
 ]);
 

@@ -310,7 +310,7 @@ it.layer(NodeServices.layer)("readSkillsInventory", (it) => {
 
       yield* writeSkill(
         path.join(homeDir, ".claude", "skills", "broken"),
-        ["---", "name: [unclosed", "---"].join("\n"),
+        ["---", "just prose, not fields", "---"].join("\n"),
       );
       yield* writeSkill(path.join(homeDir, ".claude", "skills", "fine"), frontmatter("fine"));
 

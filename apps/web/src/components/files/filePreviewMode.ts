@@ -1,5 +1,5 @@
 import { mediaFileReference } from "@d4research/client-runtime/media-reference";
-import { resolveMarkdownFileLinkTarget } from "~/markdown-links";
+import { resolveMarkdownFileLink } from "@d4research/shared/markdownLinks";
 import type {
   AssetResource,
   ProjectFileLocation,
@@ -7,13 +7,13 @@ import type {
   ScopedThreadRef,
 } from "@d4research/contracts";
 import { isAbsolutePath, isHostPath, workspaceRelativeFilePath } from "@d4research/shared/path";
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource, msg } from "gt-react";
+import type { MessageResolver } from "~/i18n/messages";
 
 export function resolveFilePreviewPath(path: string | null, cwd: string): string | null {
   if (path === null) return null;
   const target = /^(?:\.{1,2}[\\/]|~[\\/]|file:)/i.test(path)
-    ? (resolveMarkdownFileLinkTarget(path, cwd) ?? path)
+    ? (resolveMarkdownFileLink(path, cwd)?.targetPath ?? path)
     : path;
   if (target === "." || workspaceRelativeFilePath(target, cwd) === ".") return null;
   return !isAbsolutePath(path) && isAbsolutePath(target)
@@ -21,12 +21,15 @@ export function resolveFilePreviewPath(path: string | null, cwd: string): string
     : target;
 }
 
+export const RENDER_MARKDOWN_STORAGE_KEY = "t3code.renderMarkdown";
+export const RENDER_MARKDOWN_IN_DIALOG_STORAGE_KEY = "t3code.renderMarkdownInDialog";
+
 export const isMarkdownPreviewFile = (path: string): boolean =>
   /\.(?:md|mdx|markdown|mdown|mkd)$/i.test(path);
 
 export function filePreviewReadErrorMessage(
   error: ProjectReadFileError,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (error.failure) {
     case "path_not_file":

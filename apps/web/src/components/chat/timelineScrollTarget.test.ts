@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  createComposerScrollGestureState,
-  recordComposerScrollGestureEvent,
-} from "./composerScrollGesture";
-import { isTimelineScrollTarget } from "./timelineScrollTarget";
+import { createUpwardScrollDetector, isTimelineScrollTarget } from "./timelineScrollTarget";
 
 class ScrollElement extends EventTarget {
+  readonly nodeType = 1;
   scrollTop = 0;
   scrollHeight = 100;
   clientHeight = 100;
@@ -49,7 +46,7 @@ function setup() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("Element", ScrollElement);
+  vi.stubGlobal("Node", { ELEMENT_NODE: 1 });
   vi.stubGlobal("getComputedStyle", (element: ScrollElement) => element);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -58,6 +55,7 @@ describe("timeline scroll targets", () => {
   it.each([
     { deltaX: 5, deltaY: -30, shiftKey: false, targets: true },
     { deltaX: 80, deltaY: -30, shiftKey: false, targets: false },
+    { deltaX: -80, deltaY: 30, shiftKey: false, targets: false },
     { deltaX: 0, deltaY: -30, shiftKey: true, targets: false },
   ])("leaves sideways wheel gestures out of the timeline: %j", ({ targets, ...wheel }) => {
     const { timeline } = setup();
@@ -65,7 +63,7 @@ describe("timeline scroll targets", () => {
     expect(targetsTimeline(table, timeline, wheel.deltaY, wheel)).toBe(targets);
   });
 
-  it.each([-30])("keeps a nested tool group's scroll out of the timeline: %i", (deltaY) => {
+  it.each([-30, 30])("keeps a nested tool group's scroll out of the timeline: %i", (deltaY) => {
     const { timeline, group, content } = setup();
     expect(targetsTimeline(content, timeline, deltaY)).toBe(false);
     expect(targetsTimeline(group, timeline, deltaY)).toBe(false);
@@ -134,24 +132,18 @@ describe("timeline scroll targets", () => {
     expect(targetsTimeline(null, timeline, -30)).toBe(false);
     expect(targetsTimeline(content, timeline, 0)).toBe(false);
   });
+});
 
-  it("does not accumulate nested scrolling toward composer collapse", () => {
-    const { timeline, group, content } = setup();
-    const state = createComposerScrollGestureState();
-    const record = (target: ScrollElement, now: number, deltaPx: number) =>
-      recordComposerScrollGestureEvent(state, {
-        now,
-        deltaPx,
-        collapseThresholdPx: 24,
-        collapseEligible: targetsTimeline(target, timeline, -deltaPx),
-        canScrollInGestureDirection: timeline.scrollTop > 0,
-        scrollsTowardLogicalEnd: false,
-      });
+describe("timeline scroll follow opt-out", () => {
+  it("detects iframe-only upward scrolling after following streaming content", () => {
+    const scrolledUp = createUpwardScrollDetector({ top: 1000, height: 1500 });
+    expect(scrolledUp({ top: 1000, height: 1800 })).toBe(false);
+    expect(scrolledUp({ top: 1300, height: 1800 })).toBe(false);
+    expect(scrolledUp({ top: 1200, height: 1700 })).toBe(false);
 
-    expect(record(timeline, 0, 20)).toBe(false);
-    expect(record(content, 20, 30)).toBe(false);
-    group.scrollTop = 0;
-    expect(record(content, 40, 10)).toBe(false);
-    expect(record(content, 60, 14)).toBe(true);
+    // Sandboxed frames deliver no wheel or touch event to the parent timeline.
+    expect(scrolledUp({ top: 1199.5, height: 1700 })).toBe(false);
+    expect(scrolledUp({ top: 1199, height: 1700 })).toBe(false);
+    expect(scrolledUp({ top: 1198.5, height: 1700 })).toBe(true);
   });
 });

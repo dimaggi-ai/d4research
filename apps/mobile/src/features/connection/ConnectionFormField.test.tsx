@@ -36,7 +36,7 @@ describe("ConnectionFormField accessibility", () => {
       <ConnectionFormField label={label} placeholder="Not an accessible name" />,
     );
 
-    expect(markup).toContain(`<span aria-hidden="true">${label}</span>`);
+    expect(markup).toContain(`<span aria-hidden="true">${label.toUpperCase()}</span>`);
     expect(markup).toContain(`<input aria-label="${label}"/>`);
   });
 });

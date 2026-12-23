@@ -1,11 +1,12 @@
-import { Button } from "../../components/ui/Button";
+import type { EnvironmentId } from "@d4research/contracts";
 import { useAudioPlayerStatus } from "expo-audio";
 import { T, useGT } from "gt-react-native";
-import { useEffect, useState } from "react";
-import { AppState, View } from "react-native";
+import { useEffect, useEffectEvent, useState, useMemo } from "react";
+import { View, Pressable } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useFullscreenVideoOpen, useMediaAudioSessionHold } from "../../lib/videoAudioSession";
 import { createAudioPlaybackSession } from "../../lib/audioSession";
+import { useNewSession } from "../../state/assets";
 import { usePlaybackAudioPlayer } from "../voice-input/usePlaybackAudioPlayer";
 
 function timestamp(seconds: number) {
@@ -13,31 +14,38 @@ function timestamp(seconds: number) {
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
-export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
+export function AudioFilePreview(props: {
+  uri: string;
+  environmentId: EnvironmentId | null;
+  onRetry: () => void;
+  /** Follows whether the file can play, as it can also fail later. */
+  onLoaded?: (isLoaded: boolean) => void;
+}) {
   const player = usePlaybackAudioPlayer(props.uri);
   const gt = useGT();
   const status = useAudioPlayerStatus(player);
-  const [playbackRequested, setPlaybackRequested] = useState(false);
-  const playback = createAudioPlaybackSession(player, false, setPlaybackRequested);
   const [seekError, setSeekError] = useState(false);
+  const [playbackRequested, setPlaybackRequested] = useState(false);
+  const session = useMemo(
+    () => createAudioPlaybackSession(player, false, setPlaybackRequested),
+    [player],
+  );
+  const isLoaded = status.isLoaded && !status.error;
+  useNewSession(props.environmentId, () => {
+    if (!isLoaded) props.onRetry();
+  });
+  const handleLoaded = useEffectEvent((loaded: boolean) => props.onLoaded?.(loaded));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports the native player's status, which has no event for it
+  useEffect(() => handleLoaded(isLoaded), [isLoaded]);
   // Video teardown deactivates the shared iOS session, which would stop this player.
-  useMediaAudioSessionHold(status.playing);
+  useMediaAudioSessionHold(playbackRequested || status.playing);
   const fullscreenVideoOpen = useFullscreenVideoOpen();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the shared audio session in step with the native player status and fullscreen video
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Stop the native player when video takes the audio session or playback finishes.
   useEffect(() => {
-    if (fullscreenVideoOpen || status.didJustFinish || status.error) playback.pause();
-    else playback.playingChanged(status.playing);
-  }, [fullscreenVideoOpen, status.didJustFinish, status.error, status.playing, playback]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to AppState to pause playback in the background, and pauses on cleanup
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") playback.pause();
-    });
-    return () => {
-      subscription.remove();
-      playback.pause();
-    };
-  }, [playback]);
+    if (fullscreenVideoOpen || status.didJustFinish || status.error) session.pause();
+  }, [fullscreenVideoOpen, status.didJustFinish, status.error, session]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Release this mounted viewer's native playback request on teardown.
+  useEffect(() => () => session.pause(), [session]);
   const seek = (seconds: number) => {
     setSeekError(false);
     void player.seekTo(seconds).catch(() => setSeekError(true));
@@ -48,28 +56,23 @@ export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
         {timestamp(status.currentTime)} / {timestamp(status.duration)}
       </Text>
       <View className="flex-row items-center gap-4">
-        <Button
-          label="−15s"
-          tone="text"
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={gt`Back 15 seconds`}
           disabled={!status.isLoaded}
           onPress={() => seek(Math.max(0, status.currentTime - 15))}
-        />
-        <Button
-          label={
-            playbackRequested || status.playing
-              ? gt`Pause`
-              : !status.isLoaded
-                ? gt`Loading…`
-                : gt`Play`
-          }
-          tone="secondary"
+          className="p-4"
+        >
+          <Text className="text-foreground">−15s</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           disabled={!status.isLoaded && !playbackRequested}
           onPress={() => {
-            if (status.playing || playback.requested) playback.pause();
+            if (status.playing || session.requested) session.pause();
             else {
               setSeekError(false);
-              void playback
+              void session
                 .play(
                   status.didJustFinish || status.currentTime >= status.duration
                     ? () => player.seekTo(0)
@@ -78,23 +81,34 @@ export function AudioFilePreview(props: { uri: string; onRetry: () => void }) {
                 .catch(() => setSeekError(true));
             }
           }}
-        />
-        <Button
-          label="+15s"
-          tone="text"
+          className="rounded-xl bg-subtle px-6 py-4"
+        >
+          <Text className="text-foreground">
+            {playbackRequested || status.playing
+              ? gt`Pause`
+              : !status.isLoaded
+                ? gt`Loading…`
+                : gt`Play`}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel={gt`Forward 15 seconds`}
           disabled={!status.isLoaded}
           onPress={() => seek(Math.min(status.duration, status.currentTime + 15))}
-        />
+          className="p-4"
+        >
+          <Text className="text-foreground">+15s</Text>
+        </Pressable>
       </View>
       {status.error || seekError ? (
         <View className="items-center gap-3">
           <Text className="text-center text-foreground">
             <T>This audio could not be played. Try again or save it to open in another app.</T>
           </Text>
-          <View className="items-center">
-            <Button label={gt`Try again`} tone="secondary" onPress={props.onRetry} />
-          </View>
+          <Pressable accessibilityRole="button" onPress={props.onRetry} className="p-3">
+            <Text className="text-foreground">{gt`Try again`}</Text>
+          </Pressable>
         </View>
       ) : null}
     </View>

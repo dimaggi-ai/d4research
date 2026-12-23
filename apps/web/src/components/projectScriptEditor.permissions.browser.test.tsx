@@ -60,6 +60,9 @@ const request: ProjectScriptEditorRequest = {
   },
 };
 
+const { previewUrl: _url, workingDirectory: _directory, ...initialScript } = request.initial;
+const savedScript = { id: "test", ...initialScript };
+
 describe("ProjectScriptEditorDialog", () => {
   function setup() {
     permissions.canWriteSettings = false;
@@ -81,7 +84,7 @@ describe("ProjectScriptEditorDialog", () => {
         environmentId={EnvironmentId.make("script-editor-test")}
         editScope={editScope}
         request={editorRequest}
-        scripts={[]}
+        scripts={[savedScript]}
         onSubmit={onSubmit}
         onDelete={actions.onDelete}
         onClose={actions.onClose}

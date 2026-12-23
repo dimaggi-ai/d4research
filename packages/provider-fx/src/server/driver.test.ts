@@ -24,7 +24,6 @@ import { FxDriver } from "./driver.ts";
 const homeRelativeSettings = Schema.decodeSync(FxSettings)({ binaryPath: "~/.local/bin/fx" });
 
 const layerTest = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.provideMerge(IdAllocator.layer),
   Layer.provideMerge(McpProviderSessions.layer),
   Layer.provideMerge(ProviderLatestVersions.layer),
@@ -40,6 +39,7 @@ const layerTest = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
       HttpClient.make(() => Effect.die("Unexpected HTTP request")),
     ),
   ),
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
 /** Records each spawned command and answers only `--version`. */
@@ -52,7 +52,10 @@ function recordingSpawner(launches: Array<string>) {
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(version ? 0 : 2)),
-        exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(version ? 0 : 2) }),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(version ? 0 : 2),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),

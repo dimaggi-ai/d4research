@@ -42,6 +42,7 @@ describe("markdownTaskMarkerOffset", () => {
       expect(markdownTaskMarkerOffset(markdown, 3, text, true)).toBe(markdown.lastIndexOf("[ ]"));
     }
     expect(markdownTaskMarkerOffset("- [ ]\n  Task", 0, "Task", true)).toBe(2);
+    expect(markdownTaskMarkerOffset("- [ ] Install</br>then run", 0, "Install", true)).toBe(2);
   });
 
   it("tells identical labels apart by document index, across code blocks", () => {
@@ -62,10 +63,7 @@ describe("markdownTaskMarkerOffset", () => {
     expect(markdownTaskMarkerOffset(markdown, 4, "", true)).toBeNull();
 
     const similar = "- [ ] Similar\n\n```text\nseparator\n```\n\n- [ ] Similar<br>different\n";
-    for (const label of [
-      "Similar [docs](https://github.com/dimaggi-ai/d4research)",
-      "Similar $x$",
-    ]) {
+    for (const label of ["Similar [docs](https://github.com/pingdotgg/t3code)", "Similar $x$"]) {
       const attachment = similar.replace("Similar<br>different", label);
       expect(markdownTaskMarkerOffset(attachment, 1, "Similar \uFFFC", true)).toBeNull();
     }

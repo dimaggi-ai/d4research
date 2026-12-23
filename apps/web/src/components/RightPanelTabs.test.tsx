@@ -1,11 +1,9 @@
 import type { DesktopPreviewFavicon, PreviewSessionSnapshot } from "@d4research/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@d4research/shared/keybindings";
 import { renderToStaticMarkup } from "../../test/renderToStaticMarkup";
-import { RightPanelTabs } from "./RightPanelTabs";
-import { EnvironmentId, type ThreadPullRequestLink } from "@d4research/contracts";
+import { OwnerWindowContext } from "~/lib/ownerWindow";
+import { RightPanelTabs, surfaceShortcutActionForKey } from "./RightPanelTabs";
 import { describe, expect, it } from "vite-plus/test";
-
-import { surfaceShortcutActionForKey } from "./RightPanelTabs";
 
 function shortcutEvent(
   key: string,
@@ -78,6 +76,11 @@ function overlay(
   };
 }
 
+// Node has no `window`; a static render only asks the owner window whether a menu layer is open.
+const serverWindow = {
+  document: { querySelector: () => null },
+} as unknown as Window;
+
 function renderTabs(
   first: DesktopPreviewFavicon | null,
   second?: DesktopPreviewFavicon,
@@ -86,56 +89,58 @@ function renderTabs(
   showTabs = true,
 ) {
   return renderToStaticMarkup(
-    <RightPanelTabs
-      gitHistoryAvailable={false}
-      onAddGitHistory={() => {}}
-      mode="inline"
-      showTabs={showTabs}
-      keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
-      getShortcutContext={() => ({
-        terminalFocus: false,
-        terminalOpen: false,
-        previewFocus: false,
-        previewOpen: false,
-        isWeb: true,
-        isDesktop: false,
-      })}
-      surfaces={second ? [previewSurface, secondSurface] : [previewSurface]}
-      environmentId={null}
-      activeSurfaceId={previewSurface.id}
-      pendingSurfaceIds={new Set()}
-      previewSessions={sessions}
-      desktopByTabId={{
-        "tab-1": overlay(first, audio),
-        ...(second ? { "tab-2": overlay(second) } : {}),
-      }}
-      {...(previewRuntimeTabId ? { previewRuntimeTabId } : {})}
-      terminalLabelsById={new Map()}
-      onActivate={() => undefined}
-      onCloseSurface={() => undefined}
-      onCloseSelectedSurfaces={() => undefined}
-      onCloseOtherSurfaces={() => undefined}
-      onCloseSurfacesToRight={() => undefined}
-      onCloseAllSurfaces={() => undefined}
-      onCopyFilePath={() => undefined}
-      onAddBrowser={() => undefined}
-      onAddBrowserInProfile={() => undefined}
-      onAddTerminal={() => undefined}
-      onAddPullRequest={() => undefined}
-      onAddPullRequests={() => undefined}
-      onAddDiff={() => undefined}
-      onAddFiles={() => undefined}
-      onAddDevice={() => undefined}
-      browserAvailable
-      terminalAvailable={false}
-      diffAvailable={false}
-      filesAvailable={false}
-      pullRequestAvailable={false}
-      pullRequestsAvailable={false}
-      deviceAvailable={false}
-    >
-      <div>content</div>
-    </RightPanelTabs>,
+    <OwnerWindowContext value={serverWindow}>
+      <RightPanelTabs
+        gitHistoryAvailable={false}
+        onAddGitHistory={() => {}}
+        mode="inline"
+        showTabs={showTabs}
+        keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+        getShortcutContext={() => ({
+          terminalFocus: false,
+          terminalOpen: false,
+          previewFocus: false,
+          previewOpen: false,
+          isWeb: true,
+          isDesktop: false,
+        })}
+        surfaces={second ? [previewSurface, secondSurface] : [previewSurface]}
+        environmentId={null}
+        activeSurfaceId={previewSurface.id}
+        pendingSurfaceIds={new Set()}
+        previewSessions={sessions}
+        desktopByTabId={{
+          "tab-1": overlay(first, audio),
+          ...(second ? { "tab-2": overlay(second) } : {}),
+        }}
+        {...(previewRuntimeTabId ? { previewRuntimeTabId } : {})}
+        terminalLabelsById={new Map()}
+        onActivate={() => undefined}
+        onCloseSurface={() => undefined}
+        onCloseSelectedSurfaces={() => undefined}
+        onCloseOtherSurfaces={() => undefined}
+        onCloseSurfacesToRight={() => undefined}
+        onCloseAllSurfaces={() => undefined}
+        onCopyFilePath={() => undefined}
+        onAddBrowser={() => undefined}
+        onAddBrowserInProfile={() => undefined}
+        onAddTerminal={() => undefined}
+        onAddPullRequest={() => undefined}
+        onAddPullRequests={() => undefined}
+        onAddDiff={() => undefined}
+        onAddFiles={() => undefined}
+        onAddDevice={() => undefined}
+        browserAvailable
+        terminalAvailable={false}
+        diffAvailable={false}
+        filesAvailable={false}
+        pullRequestAvailable={false}
+        pullRequestsAvailable={false}
+        deviceAvailable={false}
+      >
+        <div>content</div>
+      </RightPanelTabs>
+    </OwnerWindowContext>,
   );
 }
 

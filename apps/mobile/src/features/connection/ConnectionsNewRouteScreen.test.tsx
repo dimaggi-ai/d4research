@@ -22,6 +22,7 @@ const { Children, harness } = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", () => ({
+  ActivityIndicator: () => null,
   View: Children,
   Pressable: Children,
   Linking: { openSettings: vi.fn() },
@@ -105,6 +106,7 @@ vi.mock("../layout/workspace/workspace-selection-store", () => ({
 vi.mock("./devAutoConnect", () => ({
   autoConnectReport: () => ({ connecting: false, error: null }),
   devAutoConnectAttemptAtom: {},
+  pairEnvironment: harness.connectPress,
   pairingLinksAllowed: () => __DEV__,
 }));
 vi.mock("../../state/use-remote-environment-registry", () => ({

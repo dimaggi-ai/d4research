@@ -1,4 +1,8 @@
-import { type EnvironmentShellSummary } from "@d4research/client-runtime/state/shell";
+import {
+  EMPTY_SHELL_STATE,
+  ShellSyncError,
+  type EnvironmentShellSummary,
+} from "@d4research/client-runtime/state/shell";
 import {
   BearerConnectionProfile,
   BearerConnectionTarget,
@@ -7,8 +11,11 @@ import { EnvironmentId } from "@d4research/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
-import { projectWorkspaceState } from "./workspaceModel";
-import { projectEnvironmentConnectionSummary as projectWorkspaceEnvironment } from "@d4research/client-runtime/state/presentation";
+import {
+  isEnvironmentShellPending,
+  projectWorkspaceEnvironment,
+  projectWorkspaceState,
+} from "./workspaceModel";
 import type { EnvironmentPresentation } from "./environments";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
@@ -22,6 +29,7 @@ function environment(
     label: "Julius's MacBook Pro",
     displayUrl: "https://environment.example.test",
     relayManaged: false,
+    pinned: false,
     entry: {
       target: new BearerConnectionTarget({
         environmentId: ENVIRONMENT_ID,
@@ -82,6 +90,37 @@ describe("mobile workspace projection", () => {
     expect(state.connectionState).toBe("offline");
     expect(state.networkStatus).toBe("offline");
     expect(state.hasReadyEnvironment).toBe(false);
+  });
+
+  it("projects reconnecting environments dynamically from active phases", () => {
+    const environments = [
+      projectWorkspaceEnvironment(ENVIRONMENT_ID, environment("reconnecting")),
+      projectWorkspaceEnvironment(EnvironmentId.make("environment-2"), environment("connected")),
+    ];
+    const state = projectWorkspaceState({
+      isReady: true,
+      networkStatus: "online",
+      environments,
+      shellSummary: EMPTY_SHELL_SUMMARY,
+      hasSyncingConnectedEnvironment: false,
+    });
+
+    expect(state.connectingEnvironments).toHaveLength(1);
+    expect(state.connectingEnvironments[0]?.connectionState).toBe("reconnecting");
+    expect(state.hasConnectingEnvironment).toBe(true);
+    expect(state.hasReadyEnvironment).toBe(true);
+  });
+
+  it("waits for shell cache initialization and synchronization, but not completed reads", () => {
+    expect(isEnvironmentShellPending(EMPTY_SHELL_STATE)).toBe(true);
+    expect(isEnvironmentShellPending({ ...EMPTY_SHELL_STATE, status: "synchronizing" })).toBe(true);
+    expect(isEnvironmentShellPending({ ...EMPTY_SHELL_STATE, status: "cached" })).toBe(false);
+    expect(
+      isEnvironmentShellPending({
+        ...EMPTY_SHELL_STATE,
+        error: Option.some(new ShellSyncError({ cause: "Cache failed." })),
+      }),
+    ).toBe(false);
   });
 
   it("keeps retained snapshots visible while reconnecting without claiming readiness", () => {

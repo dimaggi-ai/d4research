@@ -8,6 +8,9 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { useRightPanelStore } from "../rightPanelStore";
 import { resolveThreadRouteRef } from "../threadRoutes";
 
+// Issues and pull requests keep their own panel and handle these keys themselves.
+const PAGES_WITH_OWN_PANEL = /^\/(issues|pull-requests)(\/|$)/;
+
 // Register before route listeners so printable shortcuts cannot enter the focused field.
 // Settings owns keypresses while bindings are being edited there.
 export function RightPanelShortcuts() {
@@ -36,6 +39,7 @@ export function RightPanelShortcuts() {
     const resolve = (key: string, modifiers: Partial<KeyboardEvent> = {}) => {
       const current = stateRef.current;
       if (current.pathname.startsWith("/settings")) return null;
+      if (PAGES_WITH_OWN_PANEL.test(current.pathname)) return null;
       if (isCommandPaletteOpen()) return null;
       const command = resolveShortcutCommand(
         {
@@ -56,6 +60,7 @@ export function RightPanelShortcuts() {
     const resolveTextInput = (text: string) => {
       const current = stateRef.current;
       if (current.pathname.startsWith("/settings")) return null;
+      if (PAGES_WITH_OWN_PANEL.test(current.pathname)) return null;
       if (isCommandPaletteOpen()) return null;
       const command = resolveTextInputShortcutCommand(text, current.keybindings);
       return command === "rightPanel.toggle" || command === "rightPanel.toggleMaximized"

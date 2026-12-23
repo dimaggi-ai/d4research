@@ -1,4 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off, globalConsoleInEffect:off, globalConsole:off, globalDateInEffect:off, schemaSyncInEffect:off, outdatedApi:off
+// oxlint-disable effecttsgo/global-console-in-effect, effecttsgo/global-console, effecttsgo/global-date-in-effect, effecttsgo/global-json-in-effect, effecttsgo/process-env-in-effect -- a maintainer QA script that prints progress and reads its options from the shell
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AgySettings,
@@ -18,6 +19,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { ServerConfig } from "../apps/server/src/config.ts";
+import * as McpProviderSessions from "../packages/provider-core/src/server/McpProviderSessions.ts";
 import { makeAgyAdapter } from "../apps/server/src/provider/Layers/AgyAdapter.ts";
 import { makeJunieAdapter } from "../apps/server/src/provider/Layers/JunieAdapter.ts";
 
@@ -26,7 +28,10 @@ const decodeJunieSettings = Schema.decodeSync(JunieSettings);
 const provider = process.argv[2];
 const layer = ServerConfig.layerTest(process.cwd(), {
   prefix: `t3code-${provider ?? "provider"}-qa-`,
-}).pipe(Layer.provideMerge(NodeServices.layer));
+}).pipe(
+  Layer.provideMerge(McpProviderSessions.layer),
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+);
 
 // The models a research pipeline actually routes to. Override with
 // AGY_MODELS="a,b" to probe others.
@@ -46,44 +51,42 @@ const JUNIE_MODELS = (
  * matching terminal event. Searching a serialized thread is invalid here: the
  * user's prompt contains the sentinel and would make a resultless model pass.
  */
-function captureAssistantOutput<E>(
+const captureAssistantOutput = Effect.fn("captureAssistantOutput")(function* <E>(
   adapter: {
     readonly streamEvents: Stream.Stream<ProviderRuntimeEvent>;
     readonly sendTurn: (input: ProviderSendTurnInput) => Effect.Effect<unknown, E>;
   },
   input: ProviderSendTurnInput,
 ) {
-  return Effect.fn("captureAssistantOutput")(function* () {
-    const deltas = yield* Ref.make<ReadonlyArray<string>>([]);
-    const completed =
-      yield* Deferred.make<Extract<ProviderRuntimeEvent, { type: "turn.completed" }>>();
-    const eventsFiber = yield* Stream.runForEach(adapter.streamEvents, (event) => {
-      if (String(event.threadId) !== String(input.threadId)) return Effect.void;
-      if (event.type === "content.delta") {
-        return Ref.update(deltas, (current) => [...current, event.payload.delta]);
-      }
-      if (event.type === "turn.completed") {
-        return Deferred.succeed(completed, event).pipe(Effect.asVoid);
-      }
-      return Effect.void;
-    }).pipe(Effect.forkChild);
-    for (let subscribeYield = 0; subscribeYield < 4; subscribeYield += 1) {
-      yield* Effect.yieldNow;
+  const deltas = yield* Ref.make<ReadonlyArray<string>>([]);
+  const completed =
+    yield* Deferred.make<Extract<ProviderRuntimeEvent, { type: "turn.completed" }>>();
+  const eventsFiber = yield* Stream.runForEach(adapter.streamEvents, (event) => {
+    if (String(event.threadId) !== String(input.threadId)) return Effect.void;
+    if (event.type === "content.delta") {
+      return Ref.update(deltas, (current) => [...current, event.payload.delta]);
     }
+    if (event.type === "turn.completed") {
+      return Deferred.succeed(completed, event).pipe(Effect.asVoid);
+    }
+    return Effect.void;
+  }).pipe(Effect.forkChild);
+  for (let subscribeYield = 0; subscribeYield < 4; subscribeYield += 1) {
+    yield* Effect.yieldNow;
+  }
 
-    yield* adapter.sendTurn(input);
-    const terminal = yield* Deferred.await(completed).pipe(Effect.timeout("10 seconds"));
-    yield* Fiber.interrupt(eventsFiber);
-    if (terminal.payload.state !== "completed") {
-      return yield* Effect.die(
-        new Error(
-          `provider turn ended as ${terminal.payload.state}: ${terminal.payload.errorMessage ?? "no error"}`,
-        ),
-      );
-    }
-    return (yield* Ref.get(deltas)).join("");
-  })();
-}
+  yield* adapter.sendTurn(input);
+  const terminal = yield* Deferred.await(completed).pipe(Effect.timeout("10 seconds"));
+  yield* Fiber.interrupt(eventsFiber);
+  if (terminal.payload.state !== "completed") {
+    return yield* Effect.die(
+      new Error(
+        `provider turn ended as ${terminal.payload.state}: ${terminal.payload.errorMessage ?? "no error"}`,
+      ),
+    );
+  }
+  return (yield* Ref.get(deltas)).join("");
+});
 
 const runAgy = Effect.gen(function* () {
   const adapter = yield* makeAgyAdapter(decodeAgySettings({ binaryPath: "agy" }));

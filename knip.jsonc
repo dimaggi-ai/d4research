@@ -11,6 +11,8 @@
       "entry": [
         // CodeRabbit loads its configuration by filename.
         ".coderabbit.config.ts",
+        // scripts/i18n-untranslated.ts passes it to `vp lint --config`.
+        "vite.i18n-audit.config.ts",
         ".github/scripts/thread-transfer-report.cjs",
         ".github/scripts/pr-limits.cjs",
         ".github/scripts/test-delta.cjs",
@@ -28,7 +30,7 @@
       // Knip loads its preprocessor through a CLI option; native verification and
       // worktree setup (from t3.json) run directly. release-desktop.yml bundles the
       // Windows verify script with esbuild through a path knip does not trace,
-      // electron-builder loads the macOS signer and the Linux afterPack hook by path, and mobile-e2e.ts runs
+      // electron-builder loads the macOS signer and the macOS and Linux afterPack hooks by path, and mobile-e2e.ts runs
       // agent-device's CLI by path, and mobile-behavior.ts spawns its runner by path.
       // release-desktop.yml runs the desktop launch check through xvfb-run, which knip
       // does not trace.
@@ -37,6 +39,7 @@
         "fixtures/*/*.js",
         "knip-schemas.ts",
         "linux-after-pack.ts",
+        "macos-after-pack.ts",
         "mobile-behavior/fake-fx.ts",
         "mobile-behavior/run.ts",
         "mobile-native-client.ts",
@@ -54,24 +57,22 @@
         "verify-windows-desktop-artifact.ts",
         // Manual research-product QA and fixture recorders, run by hand.
         "qa-*.{ts,mjs}",
-        "record-claude-fixture.ts",
         "evaluate-agent-monitor.ts",
         "nano-watch-smoke.mjs",
       ],
-      "ignoreDependencies": ["esbuild"],
       // The `t3` npm package's files: copied into the package, never imported.
-      // knip-schemas.test.ts writes a throwaway project to .knip-test-*, which a
-      // knip run beside it in check:changed must not report.
-      "ignore": ["npm-launcher/**", ".knip-test-*/**"],
+      "ignore": ["npm-launcher/**"],
     },
     "apps/server": {
       // Vite+ pack entries and the launcher used by installed background services.
       "entry": [
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
+        // The server reads these scripts as text and embeds them in the CLI bundle.
+        "src/**/*.raw.{js,mjs,cjs}!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
-        "scripts/probe-claude-fork-local-rollback-replay.ts",
+        "scripts/record-claude-fixture.ts",
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
@@ -89,7 +90,11 @@
         "@d4research/web",
         "@napi-rs/keyring",
         "ffi-rs",
+        "koffi",
+        "speech-rule-engine",
         "transcribe-cpp",
+        // Required by name inside the cleanup tagger's inline worker.
+        "onnxruntime-node",
       ],
     },
     "apps/desktop": {
@@ -127,26 +132,29 @@
         "e2e/menu-alignment.audit.mjs",
         // ui.e2e.mjs imports this by URL inside the browser page.
         "e2e/PodcastPlayerFixture.tsx",
+        // Retained upstream chat-surface module whose import of usePreparingComposerImages must remain traced.
+        "src/components/chat/ComposerHeldSendBanner.tsx",
       ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
-    },
-    "apps/docs": {
-      // The blume CLI loads its config by file name.
-      "entry": ["blume.config.ts!"],
+      // Upstream chat-surface modules the fork's ChatView and ChatComposer do not wire in yet.
+      // Kept unmodified so later upstream merges apply cleanly; port or delete them together.
+      "ignore": [
+        "src/components/chat/ComposerAddProviderDialog.tsx",
+        "src/components/chat/FeedbackRequestCard.tsx",
+        "src/components/chat/HandoffRequestCard.tsx",
+        "src/components/chat/ProviderStartingIcon.tsx",
+        "src/components/files/loadFileAncestors.ts",
+        "src/lib/draftThreadGroup.ts",
+        "src/state/runtimeModeLimits.ts",
+        "src/state/threadOpens.ts",
+      ],
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
-      // The build task in vite.config.ts depends on @d4research/docs#build and copies its output.
-      "ignoreDependencies": ["@astrojs/check", "@d4research/docs"],
-    },
-    "apps/mobile-nitro": {
-      // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx"],
-      // Autolinked by the native build (MainActivity.kt and the iOS project import it); no JS imports it.
-      "ignoreDependencies": ["app-t3clerk"],
+      "ignoreDependencies": ["@astrojs/check"],
     },
     "apps/mobile": {
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
@@ -178,6 +186,11 @@
     "packages/*": {
       // These workspace packages are private to this monorepo.
       "includeEntryExports": true,
+    },
+    "packages/shared": {
+      "includeEntryExports": true,
+      // The HTML render generator bundles these entries by path.
+      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
     },
     "packages/effect-acp": {
       "includeEntryExports": true,

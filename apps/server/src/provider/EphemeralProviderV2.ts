@@ -1,4 +1,3 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import {
   MessageId,
   NodeId,
@@ -13,8 +12,8 @@ import {
 } from "@d4research/contracts";
 import { Schema, DateTime, Deferred, Effect, Exit, Fiber, Scope, Stream } from "effect";
 import type {
-  ProviderAdapterV2,
-  ProviderAdapterV2Event,
+  ProviderAdapter,
+  ProviderAdapterEvent,
 } from "@d4research/provider-core/server/ProviderAdapter";
 
 export class EphemeralProviderError extends Schema.TaggedError<EphemeralProviderError>()(
@@ -27,7 +26,7 @@ export class EphemeralProviderError extends Schema.TaggedError<EphemeralProvider
 /** Advisory sessions never register a durable thread or mint an MCP credential. */
 export const runEphemeralProviderV2 = Effect.fn("EphemeralProviderV2.runEphemeralProviderV2")(
   function <R = never>(input: {
-    readonly adapter: ProviderAdapterV2["Service"];
+    readonly adapter: ProviderAdapter["Service"];
     readonly threadId: ThreadId;
     readonly modelSelection: ModelSelection;
     readonly cwd: string;
@@ -101,7 +100,7 @@ export const runEphemeralProviderV2 = Effect.fn("EphemeralProviderV2.runEphemera
               messages: Map<string, string>;
             }
           | undefined;
-        const handle = Effect.fn("EphemeralProviderV2.handle")((event: ProviderAdapterV2Event) =>
+        const handle = Effect.fn("EphemeralProviderV2.handle")((event: ProviderAdapterEvent) =>
           Effect.gen(function* () {
             if (
               event.type === "runtime_request.updated" &&

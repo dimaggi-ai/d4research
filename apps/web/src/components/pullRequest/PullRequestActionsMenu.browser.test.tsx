@@ -37,7 +37,8 @@ import { PullRequestActionsMenu } from "./PullRequestActionsMenu";
 const reference = { projectId: ProjectId.make("project"), repository: "owner/repo", number: 7 };
 const environmentId = EnvironmentId.make("environment");
 
-type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"];
+// Pairs the detail with the stamp of the read it came from, as the panel passes them.
+type Detail = Parameters<typeof PullRequestActionsMenu>[0]["detail"] & { observedAt: number };
 
 const openDetail: Detail = {
   url: "https://github.com/owner/repo/pull/7",
@@ -45,6 +46,7 @@ const openDetail: Detail = {
   isDraft: false,
   headBranch: "feature",
   maintainerCanModify: true,
+  observedAt: 1,
   capabilities: {
     diff: true,
     comment: true,
@@ -68,13 +70,13 @@ const openDetail: Detail = {
 function setup() {
   mocks.update.mockReset().mockResolvedValue({ _tag: "Success" });
   mocks.notify.mockReset();
-  return (detail: Detail = openDetail, observedAt = 1) => (
+  return (detail: Detail = openDetail) => (
     <PullRequestActionsMenu
       environmentId={environmentId}
       reference={reference}
       pullRequestKey="owner/repo/7"
       detail={detail}
-      observedAt={observedAt}
+      observedAt={detail.observedAt}
       terminology={sourceControlClients.get("github").changeRequest}
       threadRef={null}
       linkThreadRef={null}
@@ -166,14 +168,14 @@ it("keeps a saved choice through a stale refresh, then follows the host", async 
     }),
   );
   await checkbox.click();
-  await screen.rerender(control(openDetail, 2));
+  await screen.rerender(control({ ...openDetail, observedAt: 2 }));
   settle({ _tag: "Success" });
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
-  await screen.rerender(control(openDetail, 2));
+  await screen.rerender(control({ ...openDetail, observedAt: 2 }));
   await expect.element(checkbox).not.toBeChecked();
-  await screen.rerender(control({ ...openDetail, maintainerCanModify: false }, 3));
+  await screen.rerender(control({ ...openDetail, maintainerCanModify: false, observedAt: 3 }));
   await expect.element(checkbox).not.toBeChecked();
-  await screen.rerender(control({ ...openDetail, maintainerCanModify: true }, 4));
+  await screen.rerender(control({ ...openDetail, maintainerCanModify: true, observedAt: 4 }));
   await expect.element(checkbox).toBeChecked();
 });
 
@@ -185,7 +187,7 @@ it("follows the host's first reading after a save, even when it matches the old 
   await checkbox.click();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   await expect.element(checkbox).not.toBeChecked();
-  await screen.rerender(control(openDetail, 2));
+  await screen.rerender(control({ ...openDetail, observedAt: 2 }));
   await expect.element(checkbox).toBeChecked();
 });
 

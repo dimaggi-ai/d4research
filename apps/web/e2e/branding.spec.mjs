@@ -5,7 +5,9 @@ import * as NodePath from "node:path";
 export async function onboardingBranding({ page, webUrl, screenshotDir }) {
   await page.goto(`${webUrl}/welcome`, { waitUntil: "domcontentloaded" });
   // First run is one Welcome page; the logo lives in the boot shell, which `branding` covers.
-  await page.getByRole("heading", { name: "Welcome to d4research", exact: true }).waitFor();
+  await page
+    .getByRole("heading", { level: 1, name: /^(You're set\.|Set up your agents)/ })
+    .waitFor();
   NodeAssert.equal(await page.getByText(/T3 Code/).count(), 0);
   await page.screenshot({ path: NodePath.join(screenshotDir, "onboarding-d4-branding.png") });
 }

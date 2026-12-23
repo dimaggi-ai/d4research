@@ -46,10 +46,17 @@ vi.mock("~/state/queries", () => ({ useProjectPathSearch: () => pathSearch }));
 vi.mock("~/fileContextMenu", () => ({
   useFileContextMenu: () => ({ buildItems: () => [], activate: () => Promise.resolve() }),
 }));
+const downloadFile = vi.fn();
+vi.mock("./useFileDownload", () => ({ useFileDownload: () => downloadFile }));
 vi.mock("~/hooks/useWorkspaceMutationRefresh", () => ({ useWorkspaceMutationRefresh: () => {} }));
 
 function findTreeRow(path: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-item-path="${path}"]`);
+}
+
+async function chooseRowMenuItem(row: HTMLElement, name: string): Promise<void> {
+  row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+  await userEvent.click(page.getByRole("menuitem", { name, exact: true }));
 }
 
 function findTreeScroller(): HTMLElement | null {
@@ -112,11 +119,18 @@ describe("FileBrowserPanel", () => {
     await userEvent.click(action);
     await vi.waitFor(() => expect(clipboard).toHaveBeenCalledWith("[README.md](README.md)"));
 
+    // A menu opening under a resting mouse focuses the item below it.
+    await userEvent.hover(document.documentElement, {
+      force: true,
+      position: { x: window.innerWidth - 2, y: 2 },
+    });
     const row = findTreeRow("README.md")!;
     await userEvent.keyboard("{Tab}");
     row.focus();
     await userEvent.keyboard("{Shift>}{F10}{/Shift}");
-    await expect.element(action).toHaveFocus();
+    await expect
+      .element(page.getByRole("menuitem", { name: "Open in new tab", exact: true }))
+      .toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect((row.getRootNode() as ShadowRoot).activeElement).toBe(row));
   });
@@ -151,6 +165,113 @@ describe("FileBrowserPanel", () => {
 
     row.click();
     await vi.waitFor(() => expect(onOpenFile).toHaveBeenCalledTimes(1));
+  });
+
+  it("opens a file under a folder literally named ~ as a workspace-relative path", async () => {
+    using _listing = withDirectoryListing([
+      { path: "~", kind: "directory" },
+      { path: "~/notes.txt", kind: "file" },
+    ]);
+    const onOpenFile = vi.fn();
+    await using _screen = await render(
+      <FileBrowserPanel
+        environmentId={EnvironmentId.make("env-files-tilde")}
+        cwd="/repo-tilde"
+        projectName="repo"
+        selectedPath={null}
+        selectedPathRevealId={0}
+        onOpenFile={onOpenFile}
+        workspaceMutationId={null}
+      />,
+    );
+    const search = page.getByRole("searchbox", { name: "Search repo files" });
+    await userEvent.type(search, "notes");
+    await vi.waitFor(() => expect(findTreeRow("~/notes.txt")).not.toBeNull());
+    findTreeRow("~/notes.txt")!.click();
+
+    await vi.waitFor(() => expect(onOpenFile).toHaveBeenCalledWith("./~/notes.txt", "preview"));
+  });
+
+  it("downloads a file under a folder literally named ~ as a workspace-relative path", async () => {
+    using _listing = withDirectoryListing([
+      { path: "~", kind: "directory" },
+      { path: "~/notes.txt", kind: "file" },
+    ]);
+    downloadFile.mockClear();
+    await using _screen = await render(
+      <FileBrowserPanel
+        environmentId={EnvironmentId.make("env-files-tilde-download")}
+        cwd="/repo-tilde"
+        projectName="repo"
+        selectedPath={null}
+        selectedPathRevealId={0}
+        onOpenFile={() => {}}
+        workspaceMutationId={null}
+      />,
+    );
+    await userEvent.type(page.getByRole("searchbox", { name: "Search repo files" }), "notes");
+    await vi.waitFor(() => expect(findTreeRow("~/notes.txt")).not.toBeNull());
+    await chooseRowMenuItem(findTreeRow("~/notes.txt")!, "Download");
+    await vi.waitFor(() =>
+      expect(downloadFile).toHaveBeenCalledWith("/repo-tilde", "./~/notes.txt"),
+    );
+  });
+
+  it("opens a clicked file in the preview tab and keeps it on double click or from the menu", async () => {
+    const onOpenFile = vi.fn();
+    await using _screen = await render(
+      <FileBrowserPanel
+        environmentId={EnvironmentId.make("env-files-tabs")}
+        cwd="/repo-tabs"
+        projectName="repo"
+        selectedPath={null}
+        selectedPathRevealId={0}
+        onOpenFile={onOpenFile}
+        workspaceMutationId={null}
+      />,
+    );
+    await vi.waitFor(() => expect(findTreeRow("README.md")).not.toBeNull());
+    await userEvent.dblClick(findTreeRow("README.md")!);
+    await chooseRowMenuItem(findTreeRow("README.md")!, "Open in new tab");
+    await vi.waitFor(() =>
+      expect(onOpenFile.mock.calls).toEqual([
+        ["README.md", "preview"],
+        ["README.md", "kept"],
+        ["README.md", "kept"],
+      ]),
+    );
+  });
+
+  it("Cmd/Ctrl+F focuses the file search on a non-Latin keyboard layout", async () => {
+    await using _screen = await render(
+      <FileBrowserPanel
+        environmentId={EnvironmentId.make("env-files")}
+        cwd="/repo-find-shortcut-layout"
+        projectName="repo"
+        selectedPath={null}
+        selectedPathRevealId={0}
+        onOpenFile={() => {}}
+        workspaceMutationId={null}
+      />,
+    );
+    const refresh = page.getByRole("button", { name: "Refresh workspace files" });
+    await expect.element(refresh).toBeVisible();
+    refresh.element().focus();
+
+    const isMac = isMacPlatform(navigator.platform);
+    // A Russian layout's physical F key reports "а".
+    refresh.element().dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "а",
+        code: "KeyF",
+        metaKey: isMac,
+        ctrlKey: !isMac,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    await expect.element(page.getByRole("searchbox", { name: "Search repo files" })).toHaveFocus();
   });
 
   it("keeps an expanded folder open when a very large listing rebuilds the tree", async () => {

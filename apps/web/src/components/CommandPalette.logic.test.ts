@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@d4research/contracts";
+import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@d4research/contracts";
 import type { Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
@@ -135,6 +141,137 @@ describe("buildThreadActionItems", () => {
     ]);
     expect(labels("up")).toEqual(["Actions", "Threads"]);
     expect(labels("pnpm up")).toEqual(["Threads"]);
+  });
+
+  it("labels a thread by its latest run, not only its last message", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-04T00:01:00.000Z"));
+    try {
+      const [item] = buildThreadActionItems({
+        threads: [
+          makeThread({
+            latestUserMessageAt: "2026-03-01T00:00:00.000Z",
+            latestRun: {
+              runId: RunId.make("run-1"),
+              status: "completed",
+              requestedAt: "2026-03-01T00:00:00.000Z",
+              startedAt: "2026-03-01T00:00:00.000Z",
+              completedAt: "2026-03-04T00:00:00.000Z",
+              assistantMessageId: null,
+            },
+          }),
+        ],
+        projectByKey: new Map(),
+        icon: null,
+        runThread: async () => undefined,
+      });
+
+      expect(item?.timestamp).toBe("1m ago");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("reuses a thread's search subject across builds", () => {
+    const threads = [makeThread({ title: "Upgrade to pnpm 12" })];
+    const build = () =>
+      buildThreadActionItems({
+        threads,
+        projectByKey: new Map(),
+        icon: null,
+        runThread: async () => undefined,
+      })[0]?.threadSearch;
+
+    expect(build()).toBe(build());
+  });
+
+  it("forgives a typo in a setting name when nothing matches exactly", () => {
+    const groups = filterCommandPaletteGroups({
+      activeGroups: [],
+      query: "keybindngs",
+      isInSubmenu: false,
+      projectSearchItems: [],
+      threadSearchItems: [],
+      settingsSearchItems: [
+        {
+          kind: "action",
+          value: "setting:keybindings",
+          title: "Keybindings",
+          searchTerms: ["Keybindings", "General", "shortcuts"],
+          icon: null,
+          run: async () => undefined,
+        },
+      ],
+    });
+    expect(groups.flatMap((group) => group.items.map((item) => item.value))).toEqual([
+      "setting:keybindings",
+    ]);
+  });
+
+  it("normalizes case independently of the host locale", () => {
+    const toLocaleLowerCase = String.prototype.toLocaleLowerCase;
+    const localeLowerCase = vi
+      .spyOn(String.prototype, "toLocaleLowerCase")
+      .mockImplementation(function (this: string) {
+        return toLocaleLowerCase.call(this, "tr");
+      });
+    try {
+      const groups = filterCommandPaletteGroups({
+        activeGroups: [],
+        query: "GIT",
+        isInSubmenu: false,
+        projectSearchItems: [],
+        threadSearchItems: [],
+        settingsSearchItems: [
+          {
+            kind: "action",
+            value: "setting:version-control",
+            title: "Version control",
+            searchTerms: ["git"],
+            icon: null,
+            run: async () => undefined,
+          },
+        ],
+      });
+      expect(groups.flatMap((group) => group.items.map((item) => item.value))).toEqual([
+        "setting:version-control",
+      ]);
+    } finally {
+      localeLowerCase.mockRestore();
+    }
+  });
+
+  it("surfaces threads when the query is their ID, without outranking title matches", () => {
+    const idThread = makeThread({
+      id: ThreadId.make("thread-alpha-1234"),
+      title: "Unrelated work",
+      updatedAt: "2026-03-05T00:00:00.000Z",
+    });
+    const titleThread = makeThread({
+      id: ThreadId.make("thread-other-9999"),
+      title: "Fix thread-alpha-1234 flakes",
+      updatedAt: "2026-03-04T00:00:00.000Z",
+    });
+    const items = buildThreadActionItems({
+      threads: [idThread, titleThread],
+      projectByKey: new Map([[`${LOCAL_ENVIRONMENT_ID}:${PROJECT_ID}`, { title: "d4research" }]]),
+      icon: null,
+      runThread: async (_thread) => undefined,
+    });
+
+    const groups = filterCommandPaletteGroups({
+      activeGroups: [],
+      query: "  THREAD-ALPHA-1234  ",
+      isInSubmenu: false,
+      projectSearchItems: [],
+      settingsSearchItems: [],
+      threadSearchItems: items,
+    });
+
+    expect(groups.flatMap((group) => group.items)).toEqual([
+      expect.objectContaining({ value: `thread:${LOCAL_ENVIRONMENT_ID}:${titleThread.id}` }),
+      expect.objectContaining({ value: `thread:${LOCAL_ENVIRONMENT_ID}:${idThread.id}` }),
+    ]);
   });
 
   it("hides subagent threads and delegated tasks but keeps forks", () => {
@@ -310,7 +447,7 @@ describe("buildThreadActionItems", () => {
   });
 });
 
-it.each(["#10839", "https://github.com/dimaggi-ai/d4research/pull/10839"])(
+it.each(["#10839", "https://github.com/pingdotgg/t3code/pull/10839"])(
   "finds linked threads from PR query %s",
   (query) => {
     const items = buildThreadActionItems({
@@ -320,9 +457,9 @@ it.each(["#10839", "https://github.com/dimaggi-ai/d4research/pull/10839"])(
           pullRequests: [
             {
               host: "github.com",
-              repository: "dimaggi-ai/d4research",
+              repository: "pingdotgg/t3code",
               number: 10839,
-              url: "https://github.com/dimaggi-ai/d4research/pull/10839",
+              url: "https://github.com/pingdotgg/t3code/pull/10839",
               source: "manual",
               linkedAt: "2026-09-08T00:00:00Z",
               snapshot: null,

@@ -4,11 +4,9 @@ import { EnvironmentId, MessageId, ThreadId } from "@d4research/contracts";
 import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
 import { expect, it } from "vite-plus/test";
 
-import { formatInlineContextReference } from "~/lib/composerContextReferences";
-import {
-  environmentContextRecord,
-  environmentContextReference,
-} from "~/lib/composerContextRecords";
+import { formatInlineContextReference } from "@d4research/client-runtime/composer-editor/inline-context-references";
+import { environmentContextRecord } from "@d4research/shared/composerContextReferences";
+import { environmentContextReference } from "~/lib/composerContextRecords";
 import { composerContextRecordsFromDraft } from "../composerContextPresentation";
 import { render } from "../../../test/render";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";

@@ -1,5 +1,6 @@
-import { Button } from "../../components/ui/Button";
 import type { ChatAttachment, EnvironmentId } from "@d4research/contracts";
+import { voiceMessageDuration } from "@d4research/shared/speech";
+import { ThreadInlineFilePreview } from "./ThreadInlineFilePreview";
 import { Image } from "expo-image";
 import { T, useGT } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
@@ -20,13 +21,18 @@ export function ComposerQueuedEditBanner(props: {
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         <T>Editing queued message</T>
       </Text>
-      <Button
-        label={gt`Cancel`}
-        tone="text"
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel={gt`Cancel editing queued message`}
         disabled={props.saving}
         onPress={props.onCancel}
-      />
+        hitSlop={8}
+        className="min-h-8 justify-center px-1 active:opacity-70 disabled:opacity-40"
+      >
+        <Text className="font-t3-medium text-xs text-primary">
+          <T>Cancel</T>
+        </Text>
+      </Pressable>
     </View>
   );
 }
@@ -68,6 +74,8 @@ function QueuedEditAttachmentChip(props: {
   const gt = useGT();
   const { attachment } = props;
   const isImage = attachment.mimeType.startsWith("image/");
+  const duration = voiceMessageDuration(attachment);
+  const name = duration === null ? attachment.name : gt`Audio`;
   const resource = {
     _tag: "attachment",
     attachmentId: attachment.id,
@@ -78,8 +86,20 @@ function QueuedEditAttachmentChip(props: {
   const url = useAssetUrl(props.environmentId, isImage ? resource : null);
 
   return (
-    <View className="max-w-[180px] flex-row items-center gap-2 rounded-xl border border-border bg-card py-1 pl-1 pr-2">
-      {isImage && url !== null ? (
+    <View
+      className={
+        duration !== null
+          ? "flex-row items-center gap-2 pr-2"
+          : "max-w-[180px] flex-row items-center gap-2 rounded-xl border border-border bg-card py-1 pl-1 pr-2"
+      }
+    >
+      {duration !== null ? (
+        <ThreadInlineFilePreview
+          draft
+          source={{ kind: "document", environmentId: props.environmentId, resource }}
+          voiceDuration={duration}
+        />
+      ) : isImage && url !== null ? (
         <Image
           source={assetImageSource(props.environmentId, resource, url)}
           cachePolicy="memory-disk"
@@ -96,12 +116,14 @@ function QueuedEditAttachmentChip(props: {
           />
         </View>
       )}
-      <Text className="min-w-0 shrink text-xs text-foreground" numberOfLines={1}>
-        {attachment.name}
-      </Text>
+      {duration === null ? (
+        <Text className="min-w-0 shrink text-xs text-foreground" numberOfLines={1}>
+          {attachment.name}
+        </Text>
+      ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt`Remove ${{ name: attachment.name }}`}
+        accessibilityLabel={gt`Remove ${{ name }}`}
         disabled={props.disabled}
         hitSlop={8}
         onPress={() => props.onRemove(attachment.id)}

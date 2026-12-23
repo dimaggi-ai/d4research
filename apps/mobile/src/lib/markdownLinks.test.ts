@@ -3,35 +3,15 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolveMarkdownLinkPresentation } from "./markdownLinks";
 
 describe("resolveMarkdownLinkPresentation", () => {
-  it("keeps thread-link hrefs for in-app navigation", () => {
-    const href = "t3-thread://v1/thread-1";
-    expect(resolveMarkdownLinkPresentation(href)).toEqual({ kind: "link", href });
-  });
-
-  it("treats protocol-relative media as an external URL, not a filesystem path", () => {
-    expect(resolveMarkdownLinkPresentation("//cdn.example.com/clip.mp4?sig=a%2fb#t=2")).toEqual({
+  it("routes Apple Maps queries through a universal link and blocks unrelated schemes", () => {
+    expect(resolveMarkdownLinkPresentation("maps://?q=Sunnyvale%20Library")).toMatchObject({
       kind: "external",
-      href: "https://cdn.example.com/clip.mp4?sig=a%2fb#t=2",
-      host: "cdn.example.com",
+      href: "https://maps.apple.com/?q=Sunnyvale%20Library",
+    });
+    expect(resolveMarkdownLinkPresentation("maps://unknown.example/path")).toMatchObject({
+      href: null,
     });
   });
-
-  it("separates encoded filename characters from a video playback fragment", () => {
-    expect(resolveMarkdownLinkPresentation("/tmp/clip%23one.mp4#t=2")).toMatchObject({
-      path: "/tmp/clip#one.mp4",
-      label: "clip#one.mp4",
-      icon: "video",
-    });
-  });
-
-  it("extracts external link hosts", () => {
-    expect(resolveMarkdownLinkPresentation("https://example.com/docs?q=1")).toEqual({
-      kind: "external",
-      href: "https://example.com/docs?q=1",
-      host: "example.com",
-    });
-  });
-
   it.each([
     ["file:///Users/julius/project/src/main.ts#L42C7", "/Users/julius/project/src/main.ts"],
   ])("preserves the file URL path and position for %s", (href, path) => {
@@ -68,60 +48,6 @@ describe("resolveMarkdownLinkPresentation", () => {
       icon: "npm",
       label: "package.json",
       path: "package.json",
-    });
-  });
-
-  it.each(["md", "html", "xml"])("recognizes a bare spaced .%s filename", (extension) => {
-    expect(
-      resolveMarkdownLinkPresentation(`Updated%20cutover%20checklist.${extension}`),
-    ).toMatchObject({
-      kind: "file",
-      path: `Updated cutover checklist.${extension}`,
-      label: `Updated cutover checklist.${extension}`,
-    });
-  });
-
-  it("recognizes spaced relative paths", () => {
-    expect(resolveMarkdownLinkPresentation("docs/My%20Folder/checklist.xml")).toMatchObject({
-      kind: "file",
-      path: "docs/My Folder/checklist.xml",
-      label: "checklist.xml",
-    });
-  });
-
-  it("extracts line fragments from relative file links", () => {
-    expect(resolveMarkdownLinkPresentation("src/main.ts#L18C2")).toMatchObject({
-      kind: "file",
-      path: "src/main.ts",
-      line: 18,
-      column: 2,
-      label: "main.ts · L18:C2",
-    });
-  });
-
-  it("uses the Pierre complete icon mappings", () => {
-    expect(resolveMarkdownLinkPresentation("src/Button.tsx")).toMatchObject({
-      kind: "file",
-      icon: "react",
-    });
-    expect(resolveMarkdownLinkPresentation("vite.config.ts")).toMatchObject({
-      kind: "file",
-      icon: "vite",
-    });
-    expect(resolveMarkdownLinkPresentation("Dockerfile")).toMatchObject({
-      kind: "file",
-      icon: "docker",
-    });
-    expect(resolveMarkdownLinkPresentation("pnpm-lock.yaml")).toMatchObject({
-      kind: "file",
-      icon: "pnpm",
-    });
-  });
-
-  it("does not style app routes as file links", () => {
-    expect(resolveMarkdownLinkPresentation("/chat/settings")).toEqual({
-      kind: "link",
-      href: null,
     });
   });
 });

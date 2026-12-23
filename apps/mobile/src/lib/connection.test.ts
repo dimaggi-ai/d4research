@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId } from "@d4research/contracts";
 
-import {
-  isRelayManagedConnection,
-  authClientMetadata,
-  toStableSavedRemoteConnection,
-} from "./connection";
+import { authClientMetadata } from "./authClientMetadata";
+import { isRelayManagedConnection, toStableSavedRemoteConnection } from "./connection";
 
 vi.mock("./runtime", () => ({
   runtime: {

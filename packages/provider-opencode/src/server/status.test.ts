@@ -8,9 +8,11 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as Schema from "effect/Schema";
+import * as Tracer from "effect/Tracer";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -23,9 +25,10 @@ import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 import {
   checkOpenCodeProviderStatus,
-  makeOpenCode2CatalogWatch,
   makePendingOpenCodeProvider,
+  makeOpenCode2CatalogWatch,
   makeOpenCode2ModelLoader,
+  openCode2ProviderModels,
   type OpenCode2Model,
 } from "./status.ts";
 import { readOpenCodeGoUsageLimits } from "./usageLimits.ts";
@@ -218,9 +221,11 @@ it.effect(
         );
         NodeAssert.deepEqual(authorizations, requested);
         NodeAssert.deepEqual(yield* fs.readFile(`${dataHome}/opencode/opencode.db`), before);
-        NodeAssert.equal(
-          limits.unavailable?.reason,
-          consoleStatus === 500 ? "probeFailed" : undefined,
+        NodeAssert.deepEqual(
+          limits.unavailable,
+          consoleStatus === 500
+            ? { reason: "probeFailed", message: "OpenCode Go usage request failed (HTTP 500)." }
+            : undefined,
         );
         NodeAssert.equal(limits.windows.length, consoleStatus === 500 ? 0 : 3);
         NodeAssert.equal(
@@ -332,9 +337,11 @@ const OpenCodeRuntimeTestDouble: OpenCodeRuntime.OpenCodeRuntime["Service"] = {
         : Effect.succeed({ stdout: runtimeMock.state.versionStdout, stderr: "", code: 0 }),
   createOpenCodeSdkClient: (input) => {
     runtimeMock.state.sdkClientInputs.push(input);
-    return {} as unknown as ReturnType<
-      OpenCodeRuntime.OpenCodeRuntime["Service"]["createOpenCodeSdkClient"]
-    >;
+    return Effect.succeed(
+      {} as unknown as Effect.Success<
+        ReturnType<OpenCodeRuntime.OpenCodeRuntime["Service"]["createOpenCodeSdkClient"]>
+      >,
+    );
   },
   loadOpenCodeInventory: () =>
     runtimeMock.state.inventoryError
@@ -482,6 +489,83 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
           variants?.type === "select" ? variants.options.map((option) => option.id) : [],
           [DEFAULT_VARIANT_CHOICE_ID, "high"],
         );
+      }),
+  );
+
+  it.effect.each(["version", "inventory", "models", "empty-v1", "empty-v2"] as const)(
+    "records %s discovery failures in the existing trace and logger",
+    (failure) =>
+      Effect.gen(function* () {
+        const cause = new Error("discovery connection reset");
+        const v2 = failure === "models" || failure === "empty-v2";
+        runtimeMock.state.versionStdout = v2 ? "opencode v2.0.18\n" : DEFAULT_VERSION_STDOUT;
+        if (failure === "version") runtimeMock.state.runVersionError = cause;
+        if (failure === "inventory") runtimeMock.state.inventoryError = cause;
+        if (failure === "empty-v1") {
+          runtimeMock.state.inventory = {
+            providerList: {
+              connected: ["openai"],
+              all: [{ id: "openai", name: "OpenAI", models: {} }],
+              default: {},
+            },
+            agents: [],
+            skills: [],
+          };
+        }
+        const spans: Array<Tracer.NativeSpan> = [];
+        yield* checkProvider(
+          makeOpenCodeSettings({ serverPassword: "private-password" }),
+          process.cwd(),
+          undefined,
+          undefined,
+          failure === "models"
+            ? Effect.fail(
+                new OpenCodeRuntime.OpenCodeRuntimeError({
+                  operation: "model.list",
+                  detail: "model list failed",
+                  cause,
+                }),
+              )
+            : Effect.succeed([]),
+        ).pipe(
+          Effect.provideService(
+            Tracer.Tracer,
+            Tracer.make({
+              span: (options) => {
+                const span = new Tracer.NativeSpan(options);
+                spans.push(span);
+                return span;
+              },
+            }),
+          ),
+          Effect.provide(Logger.layer([Logger.tracerLogger], { mergeWithExisting: false })),
+        );
+
+        const diagnostics = spans.flatMap((span) =>
+          span.events
+            .filter(([name]) => name === "OpenCode discovery failed")
+            .map((event) => ({ span, event })),
+        );
+        NodeAssert.equal(diagnostics.length, 1);
+        const {
+          span,
+          event: [, timestamp, attributes],
+        } = diagnostics[0]!;
+        NodeAssert.equal(attributes.provider, "opencode");
+        NodeAssert.equal(
+          attributes.phase,
+          failure.startsWith("empty") ? (v2 ? "models" : "inventory") : failure,
+        );
+        NodeAssert.equal(attributes.outcome, failure.startsWith("empty") ? "empty" : "failed");
+        NodeAssert.equal(attributes.serverMode, "managed");
+        NodeAssert.equal(attributes["effect.logLevel"], "WARN");
+        NodeAssert.ok(timestamp >= 0n);
+        NodeAssert.ok(span.traceId.length > 0);
+        NodeAssert.equal(span.attributes.get("discovery.outcome"), attributes.outcome);
+        if (!failure.startsWith("empty")) {
+          NodeAssert.match(String(attributes["effect.cause"]), /discovery connection reset/);
+        }
+        NodeAssert.ok(!JSON.stringify(attributes).includes("private-password"));
       }),
   );
 
@@ -723,6 +807,8 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
         ["opencode", "flash-free", "flash", "2026-09-10", "active"],
         ["opencode", "big-pickle", undefined, "2025-10-17", "active"],
         ["openrouter", "opus-4-5", "claude-opus", "2025-11-24", "active"],
+        ["openrouter", "~vendor/flash-latest", "flash", "2026-09-10", "active", [1, 5]],
+        ["openrouter", "vendor/flash-2", "flash", "2026-11-17", "active", [1, 5]],
         ["opencode", "gemini-4-argon", "gemini", "2026-10-13", "active", [2, 10]],
         ["opencode", "gemini-4-carbon", "gemini", "2026-11-10", "active", [2, 10]],
         ["opencode", "gemini-4-hydrogen", "gemini", "2026-11-12", "active", [1.5, 7.5]],
@@ -951,3 +1037,26 @@ it.effect("keeps the last listed catalog once its server has stopped", () =>
     NodeAssert.deepEqual(seen.at(-1), next);
   }),
 );
+
+it("marks a default OpenCode 2 model so clients do not take the alphabetically first one", () => {
+  // OpenCode Go's Beam Contributor sorts first by name, is free, and trains on request data.
+  const catalog: ReadonlyArray<OpenCode2Model> = [
+    { providerID: "openai", id: "gpt-5.5", name: "GPT 5.5", variants: [] },
+    { providerID: "anthropic", id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", variants: [] },
+    {
+      providerID: "opencode-go",
+      id: "beam-contributor",
+      name: "Beam Contributor",
+      providerName: "OpenCode Go",
+      variants: [],
+      price: "0/0",
+    },
+  ];
+  const models = openCode2ProviderModels({ customModels: [] }, catalog);
+  const resolved =
+    models.find((model) => model.isDefault && !model.isCustom) ??
+    models.find((model) => !model.isCustom);
+
+  NodeAssert.notEqual(resolved?.slug, "opencode-go/beam-contributor");
+  NodeAssert.ok(models.some((model) => model.isDefault));
+});

@@ -1,4 +1,5 @@
 export * from "./baseSchemas.ts";
+export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
 export * from "./composerContextClipboard.ts";
@@ -8,6 +9,7 @@ export * from "./auth.ts";
 export * from "./environment.ts";
 export * from "./environmentSharing.ts";
 export * from "./environmentHttp.ts";
+export * from "./environmentConnectHttp.ts";
 export * from "./desktopBootstrap.ts";
 export * from "./desktopBrowser.ts";
 export * from "./desktopAppActivation.ts";
@@ -77,6 +79,7 @@ export * from "./usage.ts";
 export * from "./usageMcp.ts";
 export * from "./decisionMcp.ts";
 export * from "./scheduledTask.ts";
+export * from "./homeWidget.ts";
 export * from "./milestones.ts";
 export * from "./workflow.ts";
 export * from "./worktreeMcp.ts";
@@ -102,3 +105,5 @@ export * from "./notes.ts";
 
 export * from "./projectMemory.ts";
 export * from "./stormGate.ts";
+
+export * from "./readAloud.ts";

@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - flushSync must write before the process exits.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- flushSync must write before the process exits.
 import * as NodeFS from "node:fs";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -10,28 +10,11 @@ import * as Queue from "effect/Queue";
 import * as References from "effect/References";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
-import * as Schema from "effect/Schema";
-import * as SchemaIssue from "effect/SchemaIssue";
-import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Tracer from "effect/Tracer";
 import { OtlpResource, OtlpTracer } from "effect/observability";
 
 import { makeAsyncRotatingFileSink } from "./logging.ts";
-
-export const OtlpProtocol = Schema.Literals(["http/json", "http/protobuf"]);
-export type OtlpProtocol = typeof OtlpProtocol.Type;
-
-export interface SignalExport {
-  readonly protocol: OtlpProtocol;
-  readonly headers: Readonly<Record<string, string>> | undefined;
-  readonly exportIntervalMs: number;
-}
-
-export const DEFAULT_SIGNAL_EXPORT: SignalExport = {
-  protocol: "http/json",
-  headers: undefined,
-  exportIntervalMs: 10_000,
-};
+import { keepRoutineSample, ROUTINE_ATTRIBUTE, SLOW_ROUTINE_SPAN_NANOS } from "./routineSpan.ts";
 
 const FLUSH_BUFFER_THRESHOLD = 256;
 
@@ -402,6 +385,7 @@ export const makeTraceSink = Effect.fn("makeTraceSink")(function* (options: Trac
   let buffer: Array<{ readonly text: string; readonly bytes: number }> = [];
   let bufferBytes = 0;
   const maxBufferBytes = Math.max(options.maxBytes, 4 * 1024 * 1024);
+  const wakeRequests = yield* Queue.sliding<void>(1);
   const flushRequests = yield* Queue.sliding<void>(1);
   const flushSemaphore = yield* Semaphore.make(1);
   let writeFailing = false;
@@ -497,12 +481,20 @@ export const makeTraceSink = Effect.fn("makeTraceSink")(function* (options: Trac
     );
 
   yield* Effect.addFinalizer(() => flush.pipe(Effect.ignore));
+  const waitForBatchWindow = Effect.gen(function* () {
+    while (buffer.length < FLUSH_BUFFER_THRESHOLD) {
+      yield* Queue.take(flushRequests);
+    }
+  }).pipe(Effect.timeoutOption(`${options.batchWindowMs} millis`));
   yield* Effect.forkScoped(
-    Queue.take(flushRequests).pipe(
-      Effect.timeoutOption(`${options.batchWindowMs} millis`),
-      Effect.andThen(flush),
-      Effect.forever,
-    ),
+    Effect.gen(function* () {
+      // Sleep while empty unless a non-disk-error backlog warning is waiting to report recovery.
+      while (buffer.length === 0 && (!failureReported || writeFailing)) {
+        yield* Queue.take(wakeRequests);
+      }
+      if (buffer.length < FLUSH_BUFFER_THRESHOLD) yield* waitForBatchWindow;
+      yield* flush;
+    }).pipe(Effect.forever),
   );
 
   return {
@@ -518,6 +510,9 @@ export const makeTraceSink = Effect.fn("makeTraceSink")(function* (options: Trac
         }
         buffer.push({ text, bytes });
         bufferBytes += bytes;
+        if (buffer.length === 1) {
+          Queue.offerUnsafe(wakeRequests, undefined);
+        }
         if (buffer.length >= FLUSH_BUFFER_THRESHOLD) {
           Queue.offerUnsafe(flushRequests, undefined);
         }
@@ -559,9 +554,7 @@ function redactExitCredentials(exit: Exit.Exit<unknown, unknown>): Exit.Exit<unk
   return cause === exit.cause ? exit : ExitRuntime.failCause(cause);
 }
 
-const ROUTINE_ATTRIBUTE = "t3.trace.routine";
-/** Marks high-volume bookkeeping spans the local trace file may sample. SQLite spans count without it. */
-export const routineSpan = { [ROUTINE_ATTRIBUTE]: true } as const;
+export { routineSpan } from "./routineSpan.ts";
 
 /** Runs real work that a routine context (such as the workflow engine) calls without the routine marker. */
 export const withoutRoutineSpans = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -570,7 +563,18 @@ export const withoutRoutineSpans = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     return rest;
   });
 
-const SLOW_ROUTINE_SPAN_NANOS = 10_000_000n;
+/** The local file tracer's routine sampling, for client spans that reach the trace file over OTLP. */
+export function isDroppableRoutineOtlpRecord(record: OtlpTraceRecord): boolean {
+  return (
+    record.attributes[ROUTINE_ATTRIBUTE] === true &&
+    // Effect's OTLP exporter sends success and interruption as Unset; interruption also sets this.
+    record.status?.code === "0" &&
+    record.attributes["effect.fiber.interrupted"] !== true &&
+    record.events.length === 0 &&
+    record.durationMs < Number(SLOW_ROUTINE_SPAN_NANOS) / 1_000_000 &&
+    !keepRoutineSample(record.spanId)
+  );
+}
 
 class LocalFileSpan implements Tracer.Span {
   readonly _tag = "Span";
@@ -639,7 +643,7 @@ class LocalFileSpan implements Tracer.Span {
       ExitRuntime.isSuccess(exit) &&
       this.events.length === 0 &&
       endTime - this.status.startTime < SLOW_ROUTINE_SPAN_NANOS &&
-      !this.spanId.endsWith("00")
+      !keepRoutineSample(this.spanId)
     );
   }
 
@@ -857,44 +861,3 @@ function parseBigInt(input: string): bigint {
     return 0n;
   }
 }
-
-export const OtlpHeadersFromString = Schema.String.pipe(
-  Schema.decodeTo(
-    Schema.Record(Schema.String, Schema.String),
-    SchemaTransformation.transformEffect({
-      decode: (input) => {
-        const headers: Record<string, string> = {};
-        for (const pair of input.split(",")) {
-          if (pair.trim() === "") {
-            continue;
-          }
-          const separator = pair.indexOf("=");
-          const key = separator === -1 ? "" : pair.slice(0, separator).trim();
-          if (key === "") {
-            return Effect.fail(
-              new SchemaIssue.InvalidValue({
-                message: `Expected key=value but received ${JSON.stringify(pair.trim())}.`,
-              }),
-            );
-          }
-          try {
-            headers[key] = decodeURIComponent(pair.slice(separator + 1).trim());
-          } catch {
-            return Effect.fail(
-              new SchemaIssue.InvalidValue({
-                message: `Header ${JSON.stringify(key)} has a malformed percent-encoded value.`,
-              }),
-            );
-          }
-        }
-        return Effect.succeed(headers);
-      },
-      encode: (headers) =>
-        Effect.succeed(
-          Object.entries(headers)
-            .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-            .join(","),
-        ),
-    }),
-  ),
-);

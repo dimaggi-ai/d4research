@@ -75,6 +75,8 @@ function restingComposerControlsWidth(
   );
 }
 
+/** Reserve natural composer width to prevent strip labels from repeatedly expanding into space vacated by
+ * hidden controls. */
 export function resolveRestingComposerControlsNaturalWidth(
   input: RestingComposerControlsMeasurement,
 ): number {
@@ -138,58 +140,3 @@ export function resolveScrollToEndClearance(input: {
   }
   return Math.ceil(input.overlayHeight - (top - contentTop));
 }
-
-export function shouldUseRestingComposerLayout(input: {
-  isExistingThread: boolean;
-  isMobileViewport: boolean;
-  isScrollCollapsed: boolean;
-  hasExpandedChrome: boolean;
-  hasMultilinePrompt: boolean;
-  timelineOverflows: boolean;
-}): boolean {
-  return (
-    input.isExistingThread &&
-    !input.isMobileViewport &&
-    input.timelineOverflows &&
-    input.isScrollCollapsed &&
-    !input.hasMultilinePrompt &&
-    !input.hasExpandedChrome
-  );
-}
-
-export function overlayComposerIsResting(input: {
-  composerMounted: boolean;
-  composerReportedResting: boolean;
-}): boolean {
-  return input.composerMounted && input.composerReportedResting;
-}
-
-/**
- * Reserving only the resting height lets a scroll to the end land flush against the short
- * composer, and the expansion that follows then covers the last rows because the timeline never
- * moves for footer growth.
- */
-export function resolveComposerTimelineInset(input: {
-  currentInset: number;
-  overlayHeight: number;
-  isResting: boolean;
-  restingOnlyHeight?: number;
-}): number {
-  return input.isResting
-    ? Math.max(
-        input.currentInset,
-        input.overlayHeight +
-          (input.currentInset === 0
-            ? COMPOSER_RESTING_EXPANSION_MIN_PX - (input.restingOnlyHeight ?? 0)
-            : 0),
-      )
-    : input.overlayHeight;
-}
-
-/**
- * How much taller the empty expanded composer is than its resting row on
- * desktop widths, from the layout classes in ChatComposer: the body loses
- * 8px of top padding, the prompt clamps from min-h-17.5 (70px) to 32px, and
- * the 48px footer leaves flow.
- */
-const COMPOSER_RESTING_EXPANSION_MIN_PX = 94;

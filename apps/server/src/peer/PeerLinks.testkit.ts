@@ -29,7 +29,7 @@ import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerHttp from "../http.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
-import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
+import * as McpSessionRegistryTestkit from "../mcp/McpSessionRegistry.testkit.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as PeerHttp from "./http.ts";
 import * as PeerClientPairing from "./PeerClientPairing.ts";
@@ -63,8 +63,8 @@ export const descriptorOf = (
 /** An environment's own sessions and pairing links, on a database and secret store of its own. */
 export const layerEnvironmentAuth = (prefix: string) =>
   EnvironmentAuth.layer.pipe(
-    Layer.provide(ManagedPolicy.layerTest()),
-    Layer.provideMerge(ServerSettings.layerTest({ linkedEnvironmentsEnabled: true })),
+    Layer.provideMerge(ManagedPolicy.layerTest()),
+    Layer.provideMerge(ServerSettings.layerTest()),
     Layer.provide(Sqlite.layerMemory),
     Layer.provideMerge(ServerSecretStore.layer),
     Layer.provideMerge(ServerEnvironment.layerIdentity),
@@ -125,11 +125,7 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
         Layer.provide(AuthHttp.layerAuthenticatedAuth),
       ),
       McpHttpServer.layerMcpTransport(tools).pipe(
-        Layer.provide(
-          Layer.mock(McpSessionRegistry.McpSessionRegistry)({
-            resolve: () => Effect.undefined,
-          }),
-        ),
+        Layer.provide(McpSessionRegistryTestkit.layer),
         Layer.provide(McpOAuth.layerMcpClientAuthenticator),
       ),
       routes,
@@ -154,7 +150,6 @@ export const servePeer = <E, R, E2 = never, R2 = never>(
     return {
       url,
       auth,
-      /** Its settings, as for turning its Linked environments beta off. */
       settings: Context.get(authContext, ServerSettings.ServerSettingsService),
       descriptor,
       bearers,
@@ -188,7 +183,7 @@ export const layerLinkingEnvironment = <E = never>(
     SqlClient.SqlClient,
     E | Layer.Error<typeof Sqlite.layerMemory>
   > = Sqlite.layerMemory,
-  settings = ServerSettings.layerTest({ linkedEnvironmentsEnabled: true }),
+  settings = ServerSettings.layerTest(),
 ) =>
   PeerMcpClient.layer.pipe(
     Layer.provideMerge(PeerLinks.layer),

@@ -1,9 +1,8 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This native child adapter owns lstat checks, captured-child signals, and abortable health probes.
-// @effect-diagnostics globalTimers:off -- Shutdown waits must use wall time even under an Effect test clock.
-// @effect-diagnostics globalDate:off
-// @effect-diagnostics globalJsonInEffect:off -- Spawned process env must be a JSON string. -- Native HTTP startup deadlines use the same wall clock as AbortSignal.timeout.
-// @effect-diagnostics globalFetch:off -- This adapter uses abortable native fetch with redirects disabled and capped body reads.
-// @effect-diagnostics preferSchemaOverJson:off -- The child environment requires a dynamically keyed JSON token map.
+// oxlint-disable effecttsgo/node-builtin-import -- This native child adapter owns lstat checks, captured-child signals, and abortable health probes.
+// oxlint-disable effecttsgo/global-timers -- Shutdown waits must use wall time even under an Effect test clock.
+// oxlint-disable effecttsgo/global-date -- carried over from the fork's Effect language-service suppression
+// oxlint-disable effecttsgo/global-json-in-effect -- Spawned process env must be a JSON string. -- Native HTTP startup deadlines use the same wall clock as AbortSignal.timeout.
+// oxlint-disable effecttsgo/global-fetch -- This adapter uses abortable native fetch with redirects disabled and capped body reads.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
@@ -20,7 +19,6 @@ import {
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -413,12 +411,18 @@ const make = Effect.gen(function* () {
       catch: () => new StormGateError({ code: "invalid_configuration" }),
     });
     const suffix = NodeCrypto.createHash("sha256").update(current.namespace).digest("hex");
-    const human = yield* secrets
-      .getOrCreateRandom(`storm-gate-human-${suffix}`, 32)
-      .pipe(Effect.mapError(() => new StormGateError({ code: "unavailable" })));
-    const agent = yield* secrets
-      .getOrCreateRandom(`storm-gate-agent-${suffix}`, 32)
-      .pipe(Effect.mapError(() => new StormGateError({ code: "unavailable" })));
+    const human = yield* (
+      secrets
+        .getOrCreateRandom(`storm-gate-human-${suffix}`, 32)
+        // oxlint-disable-next-line t3code/require-error-cause -- StormGateError is a contracts wire error with no cause field; its code names the failure
+        .pipe(Effect.mapError(() => new StormGateError({ code: "unavailable" })))
+    );
+    const agent = yield* (
+      secrets
+        .getOrCreateRandom(`storm-gate-agent-${suffix}`, 32)
+        // oxlint-disable-next-line t3code/require-error-cause -- StormGateError is a contracts wire error with no cause field; its code names the failure
+        .pipe(Effect.mapError(() => new StormGateError({ code: "unavailable" })))
+    );
     const humanToken = Buffer.from(human).toString("base64url");
     const agentToken = Buffer.from(agent).toString("base64url");
     if (human.length < 32 || agent.length < 32 || humanToken === agentToken)
@@ -470,14 +474,11 @@ const make = Effect.gen(function* () {
       },
       catch: (error) =>
         isStormGateError(error) ? error : new StormGateError({ code: "unavailable" }),
-    }).pipe(
-      Effect.onExit((exit) =>
-        Exit.isFailure(exit) ? stopUnlocked().pipe(Effect.ignore) : Effect.void,
-      ),
-    );
+    }).pipe(Effect.onError(() => stopUnlocked().pipe(Effect.ignore)));
   });
 
   const snapshot = settings.getSettings.pipe(
+    // oxlint-disable-next-line t3code/require-error-cause -- StormGateError is a contracts wire error with no cause field; its code names the failure
     Effect.mapError(() => new StormGateError({ code: "unavailable" })),
   );
   const withConnection: StormGateProcess["Service"]["withConnection"] = (use) =>

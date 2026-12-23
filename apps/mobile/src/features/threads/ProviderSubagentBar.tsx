@@ -7,12 +7,13 @@ import {
   type EnvironmentId,
   type ThreadId,
 } from "@d4research/contracts";
-import { T, useGT, useMessages, Var } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
+import { RequestActionButton } from "./RequestActionButton";
 import { Button } from "../../components/ui/Button";
 import { NativeChildWorkSheet } from "./NativeChildWorkSheet";
 import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar";
@@ -30,9 +31,13 @@ export function ProviderSubagentBar(props: {
   const gt = useGT();
   const messages = useMessages();
   const [inspecting, setInspecting] = useState(false);
-  const live = props.status !== null && isOrchestrationV2WorkActive(props.status.status);
+  const { status } = props;
+  const live = status !== null && isOrchestrationV2WorkActive(status.status);
   const nowMs = useVisibleSecondClock(live);
-  const statusLabel = formatProviderSubagentStatus(props.status, nowMs, messages);
+  const visibleStatus = formatProviderSubagentStatus(status, nowMs, messages);
+  const statusLabel = live
+    ? formatProviderSubagentStatus({ ...status, startedAt: null }, 0, messages)
+    : visibleStatus;
   const modelDescription =
     props.effortLabel === null ? props.modelLabel : `${props.modelLabel}, ${props.effortLabel}`;
 
@@ -68,9 +73,7 @@ export function ProviderSubagentBar(props: {
           className="font-sans text-xs text-foreground-secondary"
           style={{ fontVariant: ["tabular-nums"] }}
         >
-          <T>
-            <Var>{statusLabel}</Var> · Runs on its own
-          </T>
+          {visibleStatus}
         </Text>
       </View>
       {props.inspect ? (
@@ -81,7 +84,11 @@ export function ProviderSubagentBar(props: {
         />
       ) : null}
       {props.onOpenParent ? (
-        <Button label={gt`Open parent`} tone="secondary" onPress={props.onOpenParent} />
+        <RequestActionButton
+          label={gt`Open parent`}
+          tone="secondary"
+          onPress={props.onOpenParent}
+        />
       ) : null}
       {props.inspect && inspecting ? (
         <NativeChildWorkSheet {...props.inspect} onClose={() => setInspecting(false)} />

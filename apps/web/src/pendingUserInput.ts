@@ -2,6 +2,7 @@ import type {
   PreviewAnnotationContextRecord,
   PreviewAnnotationPayload,
   ReviewCommentContextRecord,
+  TerminalContextRecord,
   ThreadContextRecord,
   UserInputQuestion,
 } from "@d4research/contracts";
@@ -18,25 +19,30 @@ import {
   type PendingUserInputDraftAnswer,
 } from "@d4research/client-runtime/state/pending-user-input";
 
-import { collectInlineContextIds } from "./lib/composerContextReferences";
+import { collectInlineContextIds } from "@d4research/client-runtime/composer-editor/inline-context-references";
 import {
   previewAnnotationContextRecord,
   reviewCommentContextRecord,
+  terminalContextRecord,
 } from "./lib/composerContextRecords";
+import type { TerminalContextDraft } from "./lib/terminalContext";
 import type { ReviewCommentContext } from "./reviewCommentContext";
 
 type AnswerContextRecord =
   | ThreadContextRecord
   | ReviewCommentContextRecord
-  | PreviewAnnotationContextRecord;
+  | PreviewAnnotationContextRecord
+  | TerminalContextRecord;
 
-// Diff comments and preview annotations land in the thread draft even when their chip is in an answer.
+// Diff comments, preview annotations and terminal excerpts land in the thread draft even when
+// their chip is in an answer.
 export function answerContextRecords(
   questionDraft: { threadContexts: ReadonlyArray<ThreadContextRecord> } | null | undefined,
   threadDraft:
     | {
         reviewComments: ReadonlyArray<ReviewCommentContext>;
         previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
+        terminalContexts: ReadonlyArray<TerminalContextDraft>;
       }
     | null
     | undefined,
@@ -47,6 +53,7 @@ export function answerContextRecords(
     ...(threadDraft?.previewAnnotations ?? []).map((annotation) =>
       previewAnnotationContextRecord(annotation),
     ),
+    ...(threadDraft?.terminalContexts ?? []).map(terminalContextRecord),
   ];
 }
 
@@ -60,7 +67,7 @@ export function projectPendingUserInputAnswer(
     const record = recordsById.get(reference.contextId);
     if (record?.kind !== reference.kind) return reference.source;
     return record.kind === "thread"
-      ? formatThreadLink({ environmentId: null, threadId: record.threadId }, reference.label)
+      ? formatThreadLink(record, reference.label)
       : projectComposerContextForProvider({ text: reference.source, records: [record] });
   });
 }

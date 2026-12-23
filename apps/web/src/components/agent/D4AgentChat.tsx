@@ -1,14 +1,16 @@
-import { useGT } from "gt-react";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { useGT, useMessages } from "gt-react";
+import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
 import { ChatViewComposerSlot } from "../chat/ChatViewComposerSlot";
-import { niaChatItems, niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
+import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { type D4AgentState, type EnvironmentId, type ThreadId } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import * as Option from "effect/Option";
 import { useRef, useState, type ReactNode } from "react";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useEnvironmentQuery } from "../../state/query";
 import { useThreadHistory, useQuietThreadShell } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentThread } from "../../state/threads";
 import ChatView, { type ChatViewComposerHandle, type ChatViewTimelineHandle } from "../ChatView";
 import { D4AgentPanel } from "./D4Agent";
 import { useD4AgentState } from "./useD4AgentState";
@@ -46,24 +48,39 @@ export function D4AgentRoute({
   const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
+  // Read while the shell has no row, so the thread loads alongside the shell instead of after it.
+  const unlistedDetail = useEnvironmentThread(
+    shell === null ? environmentId : null,
+    shell === null ? threadId : null,
+  );
+  const projectId =
+    shell === null
+      ? (Option.getOrNull(unlistedDetail.data)?.thread.projectId ?? null)
+      : shell.projectId;
   const isAgentProject =
     environmentId !== null &&
     threadId !== null &&
     identity.data !== null &&
-    (identity.data.threadId === threadId || shell?.projectId === identity.data.projectId);
-  const resolveArchivedRoute = environmentId !== null && threadId !== null && shell === null;
+    (identity.data.threadId === threadId || projectId === identity.data.projectId);
+  // Without an identity, only Nia's state still lists the chats she closed.
+  const resolveArchivedRoute =
+    environmentId !== null &&
+    threadId !== null &&
+    shell === null &&
+    (identity.data === null || projectId === null);
   const query = useD4AgentState(environmentId, isAgentProject || resolveArchivedRoute);
   const state = query.data;
   const isAgentRoute =
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
   // Ordinary chats never wait on Nia's identity: when that request did not settle, every route
   // stayed on this placeholder.
-  if ((isAgentProject && !state) || (resolveArchivedRoute && !state && query.error === null))
+  if (isAgentProject && !state)
     return (
       <p role="status" className="p-4 text-sm text-muted-foreground">
         Loading Nia…
       </p>
     );
+  if (resolveArchivedRoute && !state && query.error === null) return null;
   return isAgentRoute && state && environmentId !== null ? (
     <D4AgentChat
       environmentId={environmentId}
@@ -88,7 +105,11 @@ export function D4AgentChat({
   refresh: () => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const identity = useEnvironmentQuery(
+    serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
+  );
   const [selection, setSelection] = useState({
     routeId: threadId,
     activeId: state.threadId,
@@ -120,12 +141,7 @@ export function D4AgentChat({
   const composerHandle = useRef<ChatViewComposerHandle>(null);
   const timelineHandle = useRef<ChatViewTimelineHandle>(null);
   const routineDraft = useNiaRoutineDraft(environmentId, state);
-  const trackingIds = new Set(
-    niaTrackingNotices(state)
-      .slice(0, 20)
-      .map((entry) => entry.id),
-  );
-  const chatTranscript = (state.transcript ?? []).filter((entry) => !trackingIds.has(entry.id));
+  const [toolCallsShown, setToolCallsShown] = useState(false);
   const conversationContext =
     conversationThreadId === state.threadId
       ? state.brainContext
@@ -152,7 +168,7 @@ export function D4AgentChat({
     <D4AgentPanel
       environmentId={environmentId}
       threadId={state.threadId}
-      render={({ approvals, details }) => {
+      render={({ approvals, activity: activitySheet }) => {
         const header = (onToggleTerminal?: () => void) => (
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <WorkspaceBreadcrumb ariaLabel="Active thread">
@@ -164,26 +180,27 @@ export function D4AgentChat({
               </WorkspaceBreadcrumbItem>
             </WorkspaceBreadcrumb>
             <NiaTasksSheet draft={routineDraft} environmentId={environmentId} state={state} />
-            <div className="ml-auto shrink-0">
-              <ChatActionsMenu onToggleTerminal={onToggleTerminal} />
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {activitySheet}
+              <ChatActionsMenu
+                onToggleTerminal={onToggleTerminal}
+                toolCalls={{ shown: toolCallsShown, onChange: setToolCallsShown }}
+              />
             </div>
           </div>
         );
         const composer = (
-          <>
-            {details}
-            <D4AgentComposer
-              key={environmentId}
-              ref={composerHandle}
-              environmentId={environmentId}
-              state={state}
-              active={activity.tone === "working"}
-              refresh={refresh}
-              banner={approvals}
-              onSending={() => timelineHandle.current?.followNewTurn()}
-              onSent={(visibleId) => setSelection((current) => ({ ...current, visibleId }))}
-            />
-          </>
+          <D4AgentComposer
+            key={environmentId}
+            ref={composerHandle}
+            environmentId={environmentId}
+            state={state}
+            active={activity.tone === "working"}
+            refresh={refresh}
+            banner={approvals}
+            onSending={() => timelineHandle.current?.followNewTurn()}
+            onSent={(visibleId) => setSelection((current) => ({ ...current, visibleId }))}
+          />
         );
         return (
           <ChatViewComposerSlot composer={composer}>
@@ -202,22 +219,24 @@ export function D4AgentChat({
                     composerHandle={composerHandle}
                     timelineHandle={timelineHandle}
                     conversationOnly
-                    mapTimelineItems={(rows) =>
+                    toolCallVisibility={toolCallsShown ? undefined : "zen"}
+                    noticeAt={
+                      conversationThreadId === state.threadId ? identity.data?.latestNoticeAt : null
+                    }
+                    mapTimelineItems={(rows, activeRunId) =>
                       niaChatItems(
-                        trackingIds.size
-                          ? rows.filter((row) => !trackingIds.has(row.item.id))
-                          : rows,
-                        chatTranscript,
+                        rows,
+                        state.transcript ?? [],
                         environmentId,
                         conversationThreadId,
                         conversationContext,
                         earlierSessionsEnd,
+                        activeRunId,
                         conversationThreadId === state.threadId && state.waitingThreads?.length
                           ? {
                               threads: state.waitingThreads,
                               title: gt`Waiting on you`,
-                              relativeTime: formatRelativeTimeLabel,
-                              activeRunId: agentShell?.runtime?.activeRunId ?? null,
+                              relativeTime: (at) => formatRelativeTimeLabel(at, messages),
                             }
                           : undefined,
                       )

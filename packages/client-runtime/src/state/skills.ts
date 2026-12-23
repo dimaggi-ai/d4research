@@ -46,7 +46,7 @@ export const fetchEnvironmentSkillsInventory = Effect.fn(
 
 export const preparedEnvironmentFetchAuthorization = Effect.fn(
   "clientRuntime.state.preparedEnvironmentFetchAuthorization",
-)(function* (prepared: PreparedConnection, method: "GET" | "POST", url: string) {
+)(function* (prepared: PreparedConnection, method: "GET" | "POST" | "PUT", url: string) {
   const signer = yield* Effect.serviceOption(ManagedRelayDpopSigner);
   const headers = yield* buildEnvironmentAuthHeaders(
     prepared.httpAuthorization,

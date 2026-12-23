@@ -47,13 +47,17 @@ export function noticeMessage(entry: D4AgentTranscriptEntry): { title: string; t
   };
 }
 
+// A snoozed thread comes back when the snooze ends, so only what happens after that addresses it.
 function addressed(thread: OrchestrationV2ThreadShell, run: IdleRun) {
-  const completedAt = Date.parse(run.completedAt);
+  const since = Math.max(
+    Date.parse(run.completedAt),
+    thread.snoozedUntil == null ? 0 : DateTime.toEpochMillis(thread.snoozedUntil),
+  );
   return (
-    (thread.lastVisitedAt != null && DateTime.toEpochMillis(thread.lastVisitedAt) >= completedAt) ||
+    (thread.lastVisitedAt != null && DateTime.toEpochMillis(thread.lastVisitedAt) >= since) ||
     (thread.latestUserMessageAt != null &&
-      DateTime.toEpochMillis(thread.latestUserMessageAt) > completedAt) ||
-    DateTime.toEpochMillis(thread.updatedAt) > completedAt + FORGOTTEN_ACTIVITY_SLACK_MS
+      DateTime.toEpochMillis(thread.latestUserMessageAt) > since) ||
+    DateTime.toEpochMillis(thread.updatedAt) > since + FORGOTTEN_ACTIVITY_SLACK_MS
   );
 }
 
@@ -78,22 +82,21 @@ function waiting(thread: OrchestrationV2ThreadShell, run: IdleRun, now: number) 
 
 // The minute scan discovers candidates. Check only those candidates against fresh shells on
 // each visible client refresh so opening a thread on either device clears it on both.
-export const waitingThreads = Effect.fn("D4Agent.waitingThreads")(
-  function* (
-    candidates: readonly IdleRun[],
-    threads: ThreadManagementService["Service"],
-    now: number,
-  ) {
-    const rows = [];
-    for (const run of candidates) {
-      const shell = yield* threads.getThreadShell(run.threadId);
-      if (shell && waiting(shell, run, now))
-        rows.push({ threadId: shell.id, title: shell.title, completedAt: run.completedAt });
-    }
-    return rows;
-  },
-  Effect.catch(() => Effect.succeed([])),
-);
+export const waitingThreads = Effect.fn("D4Agent.waitingThreads")(function* (
+  candidates: readonly IdleRun[],
+  threads: ThreadManagementService["Service"],
+  now: number,
+) {
+  const rows = [];
+  for (const run of candidates) {
+    const shell = yield* threads
+      .getThreadShell(run.threadId)
+      .pipe(Effect.orElseSucceed(() => null));
+    if (shell && waiting(shell, run, now))
+      rows.push({ threadId: shell.id, title: shell.title, completedAt: run.completedAt });
+  }
+  return rows;
+});
 
 interface ForgottenServices {
   readonly store: D4AgentStore["Service"];
@@ -106,6 +109,7 @@ interface ForgottenServices {
    */
   readonly excluded: Map<string, string>;
 }
+/** Returns undefined when the check failed, so the caller keeps the threads it already knows. */
 export const scanWaitingThreads = Effect.fn("D4Agent.scanWaitingThreads")(
   function* (services: ForgottenServices, now: number) {
     const { store, threads, overviewThreads, excluded } = services;
@@ -118,8 +122,8 @@ export const scanWaitingThreads = Effect.fn("D4Agent.scanWaitingThreads")(
     ]);
     const seeding = state.forgottenReported === undefined;
     const previous = state.forgottenReported ?? {};
-    // A marker whose run left the idle list (a newer run, or past seven days)
-    // can never match again, so it is dropped here.
+    // A marker whose run left the idle list (a newer run, past seven days, or an archived
+    // thread) is dropped here.
     const idleRun = new Map<string, string>(idle.map((run) => [run.threadId, run.runId]));
     const reported = Object.fromEntries(
       Object.entries(previous).filter(
@@ -177,7 +181,7 @@ export const scanWaitingThreads = Effect.fn("D4Agent.scanWaitingThreads")(
     return [...candidates.values()];
   },
   Effect.catch(() =>
-    Effect.logWarning("Nia forgotten-thread check will be retried").pipe(Effect.as([])),
+    Effect.logWarning("Nia forgotten-thread check will be retried").pipe(Effect.as(undefined)),
   ),
 );
 

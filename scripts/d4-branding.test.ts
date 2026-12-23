@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - This repository branding test reads source files directly.
+// oxlint-disable effecttsgo/node-builtin-import -- This repository branding test reads source files directly.
 import { expect, it } from "vite-plus/test";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeURL from "node:url";

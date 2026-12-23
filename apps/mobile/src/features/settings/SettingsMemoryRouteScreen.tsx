@@ -12,35 +12,32 @@ import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsChoiceRow } from "./components/SettingsChoiceRow";
 import { SettingsTextField } from "./components/SettingsTextField";
-import {
-  AndroidSettingsEnvironmentFilter,
-  SettingsEnvironmentFilterHeader,
-} from "./components/SettingsEnvironmentFilterHeader";
+import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
 
 export function SettingsMemoryRouteScreen() {
+  const environmentMenu = useSettingsEnvironmentMenu();
   const { selectedTargets, selectedProjectKey } = useSettingsEnvironmentFilter();
   return (
-    <>
-      <SettingsEnvironmentFilterHeader />
-      <SettingsScreen title="Memory" trailing={<AndroidSettingsEnvironmentFilter />}>
-        <ScreenScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="gap-6 px-5 py-4"
-          contentContainerStyle={{ paddingBottom: 48 }}
-        >
-          {selectedProjectKey !== null ? (
-            <Text>Select All projects to open environment-wide memory.</Text>
-          ) : selectedTargets.length === 0 ? (
-            <Text>Select a connected environment.</Text>
-          ) : (
-            selectedTargets.map((target) => (
-              <EnvironmentMemory key={target.environmentId} target={target} />
-            ))
-          )}
-        </ScreenScrollView>
-      </SettingsScreen>
-    </>
+    <SettingsScreen title="Memory" menus={[environmentMenu]}>
+      <ScreenScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerClassName="gap-6 px-5 py-4"
+        contentContainerStyle={{ paddingBottom: 48 }}
+      >
+        {selectedProjectKey !== null ? (
+          <Text>Select All projects to open environment-wide memory.</Text>
+        ) : selectedTargets.length === 0 ? (
+          <Text>Select a connected environment.</Text>
+        ) : (
+          selectedTargets.map((target) => (
+            <EnvironmentMemory key={target.environmentId} target={target} />
+          ))
+        )}
+      </ScreenScrollView>
+    </SettingsScreen>
   );
 }
 

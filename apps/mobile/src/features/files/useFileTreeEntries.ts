@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
-import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
+import { useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import { executeAtomQuery } from "@d4research/client-runtime/state/runtime";
 import {
   ProjectListEntriesError,
@@ -8,12 +8,13 @@ import {
 } from "@d4research/contracts";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
+import * as Option from "effect/Option";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
-import { msg } from "gt-react-native";
+import { AsyncResult, Atom } from "effect/reactivity";
+import { useMessages, msg } from "gt-react-native";
 
 import { environmentCatalog } from "../../connection/catalog";
-import { m } from "../../i18n/messages";
+
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { useDebouncedValue } from "../../state/queries";
@@ -108,23 +109,40 @@ function getRequests(
   return requests;
 }
 const noSessionGeneration = Atom.make(0);
+const emptyQuery = Atom.make(AsyncResult.initial<never, never>(false));
+
+function useFileTreeQuery<A, E>(atom: Atom.Atom<AsyncResult.AsyncResult<A, E>> | null) {
+  const query = useEnvironmentQuery(atom);
+  const result = useAtomValue(atom ?? emptyQuery);
+  return {
+    ...query,
+    failure: result._tag === "Failure" ? Cause.squash(result.cause) : null,
+    successResult:
+      result._tag === "Success" && !result.waiting
+        ? result
+        : result._tag === "Failure"
+          ? Option.getOrNull(result.previousSuccess)
+          : null,
+  };
+}
 
 export function useFileTreeEntries(input: {
   readonly cwd: string | null;
   readonly environmentId: EnvironmentId | null;
   readonly searchQuery: string;
 }) {
+  const m = useMessages();
   const { cwd, environmentId } = input;
   const searching = input.searchQuery.trim().length > 0;
   const query = input.searchQuery.trim().slice(0, 256);
   const debouncedQuery = useDebouncedValue(query, 200);
-  const root = useEnvironmentQuery(
+  const root = useFileTreeQuery(
     cwd !== null && environmentId !== null
       ? projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath: "" } })
       : null,
   );
   const { refresh: refreshRoot } = root;
-  const search = useEnvironmentQuery(
+  const search = useFileTreeQuery(
     searching && debouncedQuery.length > 0 && cwd !== null && environmentId !== null
       ? projectEnvironment.searchEntries({
           environmentId,

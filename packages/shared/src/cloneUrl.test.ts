@@ -45,22 +45,61 @@ describe("withoutRemoteUrlCredentials", () => {
 });
 
 describe("cloneUrlForProtocol", () => {
-  it.each(["git@ssh.dev.azure.com:v3/Fabrikam/Project1/fab_repo"])(
-    "uses Azure's HTTPS host and repository path for %s",
-    (url) => {
-      expect(cloneUrlForProtocol(url, "https")).toBe(
-        "https://dev.azure.com/Fabrikam/Project1/_git/fab_repo",
-      );
-    },
-  );
+  it.each([
+    "git@ssh.dev.azure.com:v3/Fabrikam/Project1/fab_repo",
+    "git@ssh.dev.azure.com:v3/Fabrikam/Project1/fab_repo/",
+  ])("uses Azure's HTTPS host and repository path for %s", (url) => {
+    expect(cloneUrlForProtocol(url, "https")).toBe(
+      "https://dev.azure.com/Fabrikam/Project1/_git/fab_repo",
+    );
+  });
 
   it.each([
-    "https://dev.azure.com/Fabrikam/Project1/_git/fab_repo",
-    "https://Fabrikam@dev.azure.com/Fabrikam/Project1/_git/fab_repo",
-  ])("uses Azure's SSH host and repository path for %s", (url) => {
-    expect(cloneUrlForProtocol(url, "ssh")).toBe(
+    [
+      "https://dev.azure.com/Fabrikam/Project1/_git/fab_repo",
       "git@ssh.dev.azure.com:v3/Fabrikam/Project1/fab_repo",
+    ],
+    [
+      "https://dev.azure.com/Fabrikam/Project1/_git/fab_repo/",
+      "git@ssh.dev.azure.com:v3/Fabrikam/Project1/fab_repo",
+    ],
+    [
+      "https://Fabrikam@dev.azure.com/Fabrikam/Project1/_git/fab_repo",
+      "git@ssh.dev.azure.com:v3/Fabrikam/Project1/fab_repo",
+    ],
+    [
+      "https://dev.azure.com/Fabrikam/_git/MyProject",
+      "git@ssh.dev.azure.com:v3/Fabrikam/MyProject/MyProject",
+    ],
+  ])("uses Azure's SSH host and repository path for %s", (url, expected) => {
+    expect(cloneUrlForProtocol(url, "ssh")).toBe(expected);
+  });
+
+  it("switches legacy visualstudio.com remotes between Azure's SSH and HTTPS forms", () => {
+    expect(
+      cloneUrlForProtocol("https://Fabrikam.visualstudio.com/Project1/_git/fab_repo", "ssh"),
+    ).toBe("Fabrikam@vs-ssh.visualstudio.com:v3/Fabrikam/Project1/fab_repo");
+    expect(
+      cloneUrlForProtocol(
+        "https://Fabrikam.visualstudio.com/DefaultCollection/Project1/_git/fab_repo",
+        "ssh",
+      ),
+    ).toBe("Fabrikam@vs-ssh.visualstudio.com:v3/Fabrikam/Project1/fab_repo");
+    expect(
+      cloneUrlForProtocol(
+        "https://Fabrikam.visualstudio.com/DefaultCollection/_git/MyProject",
+        "ssh",
+      ),
+    ).toBe("Fabrikam@vs-ssh.visualstudio.com:v3/Fabrikam/MyProject/MyProject");
+    expect(cloneUrlForProtocol("https://Fabrikam.visualstudio.com/_git/MyProject", "ssh")).toBe(
+      "Fabrikam@vs-ssh.visualstudio.com:v3/Fabrikam/MyProject/MyProject",
     );
+    expect(
+      cloneUrlForProtocol(
+        "Fabrikam@vs-ssh.visualstudio.com:v3/Fabrikam/Project1/fab_repo",
+        "https",
+      ),
+    ).toBe("https://Fabrikam.visualstudio.com/Project1/_git/fab_repo");
   });
 
   it("switches Bitbucket Cloud between its SSH and HTTPS hosts", () => {
@@ -73,11 +112,11 @@ describe("cloneUrlForProtocol", () => {
   });
 
   it("switches between scp-style SSH and HTTPS", () => {
-    expect(cloneUrlForProtocol("git@github.com:dimaggi-ai/d4research.git", "https")).toBe(
-      "https://github.com/dimaggi-ai/d4research.git",
+    expect(cloneUrlForProtocol("git@github.com:pingdotgg/t3code.git", "https")).toBe(
+      "https://github.com/pingdotgg/t3code.git",
     );
-    expect(cloneUrlForProtocol("https://github.com/dimaggi-ai/d4research.git", "ssh")).toBe(
-      "git@github.com:dimaggi-ai/d4research.git",
+    expect(cloneUrlForProtocol("https://github.com/pingdotgg/t3code.git", "ssh")).toBe(
+      "git@github.com:pingdotgg/t3code.git",
     );
     expect(cloneUrlForProtocol("ssh://git@gitlab.com/group/sub/repo.git", "https")).toBe(
       "https://gitlab.com/group/sub/repo.git",
@@ -107,6 +146,9 @@ describe("cloneUrlForProtocol", () => {
     }
     expect(cloneUrlForProtocol("ssh://git@host.example/team/repo%20name#1?.git", "https")).toBe(
       "https://host.example/team/repo%20name%231%3F.git",
+    );
+    expect(cloneUrlForProtocol("ssh://git@host.example/team/my spec#100%.git", "https")).toBe(
+      "https://host.example/team/my%20spec%23100%25.git",
     );
   });
 

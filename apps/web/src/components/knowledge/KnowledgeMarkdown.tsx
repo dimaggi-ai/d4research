@@ -1,10 +1,11 @@
 import type { EnvironmentId } from "@d4research/contracts";
 import { useState } from "react";
 import ChatMarkdown from "../ChatMarkdown";
+import type { MarkdownExtensions } from "../../markdown/wordsHast";
 import { Button } from "../ui/button";
-import type { MarkdownExtensions } from "~/markdown/wordsHast";
 
-// Knowledge content must not trigger image or link requests while a reader reviews it.
+// Knowledge content must not load URLs while a reader reviews it; one object keeps the
+// renderer's per-extensions cache warm.
 const KNOWLEDGE_MARKDOWN_EXTENSIONS: MarkdownExtensions = { inert: true };
 
 export function KnowledgeMarkdown({

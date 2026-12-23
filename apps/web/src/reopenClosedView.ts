@@ -128,7 +128,13 @@ export async function reopenClosedView(
     case "file":
       if (surface.attachment) panels.openAttachment(ref, surface.attachment);
       else {
-        panels.openFile(ref, surface.relativePath, surface.revealLine ?? undefined);
+        panels.openFile(
+          ref,
+          surface.relativePath,
+          surface.revealLine ?? undefined,
+          undefined,
+          surface.workspaceRoot,
+        );
         if (typeof surface.folderTrail === "string") {
           panels.navigateFolder(ref, surface.id, surface.relativePath, surface.folderTrail);
         }
@@ -148,7 +154,7 @@ export async function reopenClosedView(
     case "device":
       if (surface.target) {
         panels.openDevice(ref, surface.target);
-        if (surface.title) panels.renameDevice(ref, surface.id, surface.title);
+        if (surface.title) panels.renameDevice(ref, surface.id, surface.title, surface.title);
       } else panels.open(ref, "device");
       break;
     case "pull-request":

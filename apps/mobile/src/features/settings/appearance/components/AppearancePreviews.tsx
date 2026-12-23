@@ -1,12 +1,12 @@
 import { T } from "gt-react-native";
-import { ScrollView, type StyleProp, type TextStyle, View } from "react-native";
+import { ScrollView, type StyleProp, type TextStyle, View, useColorScheme } from "react-native";
 
 import { AppText as Text } from "../../../../components/ui/AppText";
 import {
   resolveMarkdownFontSizes,
   resolveMobileCodeSurface,
 } from "../../../../lib/appearancePreferences";
-import { getMobileTerminalTheme } from "../../../terminal/terminalTheme";
+import { getPierreTerminalTheme } from "../../../terminal/terminalTheme";
 import { useAppearancePreferences } from "../AppearancePreferencesProvider";
 
 export function AppearancePreviewSeparator() {
@@ -35,8 +35,9 @@ export function TextAppearancePreview(props: { readonly fontSize: number }) {
 }
 
 export function TerminalAppearancePreview(props: { readonly fontSize: number }) {
-  const { themeAppearance: scheme, themeId, monoFontFamily } = useAppearancePreferences();
-  const theme = getMobileTerminalTheme(themeId, scheme);
+  const scheme = useColorScheme() === "light" ? "light" : "dark";
+  const theme = getPierreTerminalTheme(scheme);
+  const { monoFontFamily } = useAppearancePreferences();
   const lineHeight = Math.round(props.fontSize * 1.6);
   const lineStyle = {
     fontFamily: monoFontFamily,

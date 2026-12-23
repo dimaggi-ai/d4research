@@ -60,6 +60,7 @@ export const MemoryToolkit = Toolkit.make(listTool, readTool, saveTool);
 const project = Effect.gen(function* () {
   const scope = yield* requireMcpCapability("memory").pipe(
     Effect.flatMap((scope) => requireThreadScope(scope, "project memory")),
+    Effect.tapError((cause) => Effect.logDebug("Project memory access denied", cause)),
     Effect.mapError(() => new ProjectMemoryError({ message: "Project memory access denied." })),
   );
   return yield* Memory.projectForThread(scope.thread.threadId);

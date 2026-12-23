@@ -9,6 +9,7 @@ import {
 } from "@d4research/contracts";
 import { createModelSelection } from "@d4research/shared/model";
 import { Link } from "@tanstack/react-router";
+import { useGT } from "gt-react";
 import { ListTodoIcon } from "lucide-react";
 import { useState } from "react";
 import { useStore } from "zustand";
@@ -65,6 +66,69 @@ export function NiaTasksSheet(props: NiaRoutinesProps) {
   );
 }
 
+function TaskModelSection({ environmentId }: { environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const providers = useEnvironmentProviders().get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
+  const settings = useMergedSettings(config?.settings ?? DEFAULT_SERVER_SETTINGS)!;
+  const canConfigure = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const selection = resolveD4AgentTaskModelSelection(settings.d4Agent);
+  return (
+    <SettingsSection title={gt`Task model`} hideTitle>
+      <SettingsRow
+        title={gt`Task model`}
+        description={gt`Runs the tasks Nia starts.`}
+        control={
+          <ProviderModelPicker
+            environmentId={environmentId}
+            activeInstanceId={selection.instanceId}
+            model={selection.model}
+            lockedProvider={null}
+            instanceEntries={providerInstanceEntriesFor(providers, settings, null)}
+            modelOptionsByInstance={getCustomModelOptionsByInstance(
+              settings,
+              providers,
+              selection.instanceId,
+              selection.model,
+            )}
+            triggerAriaLabel="Nia task model"
+            disabled={config === null || !canConfigure || saving}
+            onInstanceModelChange={(instanceId, model) => {
+              setSaving(true);
+              setFailed(false);
+              void updateSettings({
+                environmentId,
+                input: {
+                  patch: {
+                    d4Agent: {
+                      ...settings.d4Agent,
+                      taskModelSelection: createModelSelection(instanceId, model),
+                    },
+                  },
+                },
+              })
+                .then(
+                  (result) => setFailed(result._tag === "Failure"),
+                  () => setFailed(true),
+                )
+                .finally(() => setSaving(false));
+            }}
+          />
+        }
+      >
+        {failed ? (
+          <p role="alert" className="text-destructive">
+            Could not save Nia settings.
+          </p>
+        ) : null}
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
 function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const providersByEnvironment = useEnvironmentProviders();
@@ -97,6 +161,7 @@ function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
   );
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+      <TaskModelSection environmentId={environmentId} />
       <form
         onSubmit={async (event) => {
           event.preventDefault();
@@ -122,6 +187,7 @@ function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
             });
             if (result._tag === "Failure")
               draft.setState({
+                busy: false,
                 error: d4AgentTaskFailureMessage({
                   failure: squashAtomCommandFailure(result),
                   preserved: "Your brief is preserved.",
@@ -130,12 +196,14 @@ function NiaRoutines({ environmentId, state, draft }: NiaRoutinesProps) {
                 }),
               });
             else {
-              draft.setState({ brief: "", taskModelOverride: null, sent: true });
+              draft.setState({ busy: false, brief: "", taskModelOverride: null, sent: true });
             }
           } catch {
-            draft.setState({ error: "Could not send this message. Your brief is preserved." });
-          } finally {
-            draft.setState({ busy: false });
+            // No `finally`: React Compiler skips components whose handlers use one.
+            draft.setState({
+              busy: false,
+              error: "Could not send this message. Your brief is preserved.",
+            });
           }
         }}
       >

@@ -1,4 +1,3 @@
-// @effect-diagnostics preferSchemaOverJson:off -- Fixtures assert raw JSON wire values and provider output.
 import { assert, it } from "@effect/vitest";
 import { EventId, ProjectId, ProviderInstanceId } from "@d4research/contracts";
 import * as Effect from "effect/Effect";

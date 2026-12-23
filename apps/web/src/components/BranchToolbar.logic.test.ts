@@ -1,11 +1,19 @@
+import { resolveLockedWorkspaceLabel } from "./BranchToolbar.logic";
+import { resolveCurrentWorkspaceLabel } from "./BranchToolbar.logic";
+import { resolveEnvModeLabel } from "./BranchToolbar.logic";
 import { EnvironmentId, ProviderInstanceId, RunId, type VcsRef } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@d4research/shared/git";
 import {
   buildBranchConflictPrompt,
+  deriveLocalBranchNameFromRemoteRef,
+  isExplicitWorkspaceModeSelectionReason,
+  resolveCurrentCheckoutWorkspaceMetadata,
   isWorktreeChangeBlocked,
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
+  resolveEffectiveEnvMode,
+  resolveEnvironmentSelectionAfterBranchChange,
   resolveBranchToolbarValue,
   resolveConfirmedSelectedRef,
   resolveLocalCheckoutBranchMismatch,
@@ -36,10 +44,22 @@ describe("resolveDraftEnvModeAfterBranchChange", () => {
   });
 });
 
+describe("resolveEnvironmentSelectionAfterBranchChange", () => {
+  it.each([
+    ["a remote base keeps Auto balance", false, true, undefined, "auto"],
+    ["a remote base keeps a hand-picked machine", false, true, "manual", "manual"],
+    ["the default base fill keeps Auto balance", true, false, "auto", "auto"],
+    ["a local branch pins its machine", false, false, "auto", "manual"],
+  ] as const)("%s", (_label, automatic, remoteBase, current, expected) => {
+    expect(resolveEnvironmentSelectionAfterBranchChange({ automatic, remoteBase, current })).toBe(
+      expected,
+    );
+  });
+});
+
 describe("resolveBranchToolbarValue", () => {
   it.each([
     ["the checkout's branch", "local", null, "feature", "feature"],
-    ["the thread's branch until status loads", "local", null, undefined, "main"],
     ["the new worktree's base, not the checkout's", "worktree", null, null, "main"],
   ] as const)("shows %s", (_label, envMode, activeWorktreePath, currentGitBranch, expected) => {
     expect(
@@ -66,6 +86,114 @@ describe("resolveLocalCheckoutBranchMismatch", () => {
       threadBranch: "feature/thread",
       currentBranch: "feature/current",
     });
+  });
+
+  it("ignores dedicated worktrees because their checkout is already thread-scoped", () => {
+    expect(
+      resolveLocalCheckoutBranchMismatch({
+        effectiveEnvMode: "worktree",
+        activeWorktreePath: "/repo/.t3/worktrees/feature-thread",
+        activeThreadBranch: "feature/thread",
+        currentGitBranch: "feature/current",
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("resolveEffectiveEnvMode", () => {
+  it("keeps a server thread in worktree mode while its worktree is still being created", () => {
+    expect(
+      resolveEffectiveEnvMode({
+        activeWorktreePath: null,
+        hasServerThread: true,
+        draftThreadEnvMode: undefined,
+        preparingWorktree: true,
+      }),
+    ).toBe("worktree");
+    expect(
+      resolveEffectiveEnvMode({
+        activeWorktreePath: null,
+        hasServerThread: true,
+        draftThreadEnvMode: undefined,
+      }),
+    ).toBe("local");
+  });
+});
+
+describe("resolveEnvModeLabel", () => {
+  it("uses explicit workspace labels", () => {
+    expect(resolveEnvModeLabel("local")).toBe("Current checkout");
+    expect(resolveEnvModeLabel("worktree")).toBe("New worktree");
+  });
+});
+
+describe("isExplicitWorkspaceModeSelectionReason", () => {
+  it("accepts pointer and keyboard choices from the open selector", () => {
+    expect(isExplicitWorkspaceModeSelectionReason("item-press")).toBe(true);
+    expect(isExplicitWorkspaceModeSelectionReason("list-navigation")).toBe(true);
+  });
+
+  it("rejects initialization and controlled-value synchronization", () => {
+    expect(isExplicitWorkspaceModeSelectionReason("none")).toBe(false);
+    expect(isExplicitWorkspaceModeSelectionReason("initial")).toBe(false);
+    expect(isExplicitWorkspaceModeSelectionReason("imperative-action")).toBe(false);
+  });
+});
+
+describe("resolveCurrentCheckoutWorkspaceMetadata", () => {
+  it("moves both the workspace and branch to the current checkout", () => {
+    expect(resolveCurrentCheckoutWorkspaceMetadata("master")).toEqual({
+      worktreePath: null,
+      branch: "master",
+    });
+  });
+
+  it("does not overwrite the branch before current-checkout status is known", () => {
+    expect(resolveCurrentCheckoutWorkspaceMetadata(null)).toEqual({ worktreePath: null });
+  });
+});
+
+describe("resolveCurrentWorkspaceLabel", () => {
+  it("describes the main repo checkout when no worktree path is active", () => {
+    expect(resolveCurrentWorkspaceLabel(null)).toBe("Current checkout");
+  });
+
+  it("describes the active checkout as a worktree when one is attached", () => {
+    expect(resolveCurrentWorkspaceLabel("/repo/.t3/worktrees/feature-a")).toBe("Current worktree");
+  });
+});
+
+describe("resolveLockedWorkspaceLabel", () => {
+  it("uses a shorter label for the main repo checkout", () => {
+    expect(resolveLockedWorkspaceLabel(null, "local")).toBe("Local checkout");
+  });
+
+  it("uses a shorter label for an attached worktree", () => {
+    expect(resolveLockedWorkspaceLabel("/repo/.t3/worktrees/feature-a", "worktree")).toBe(
+      "feature-a",
+    );
+  });
+
+  it("describes a worktree that is still being created as a new worktree", () => {
+    expect(resolveLockedWorkspaceLabel(null, "worktree")).toBe("New worktree");
+  });
+});
+
+describe("resolveLockedWorkspaceLabel", () => {
+  it.each([
+    ["/home/me/.t3/worktrees/app/t3-ff466c42", "t3-ff466c42"],
+    ["/home/me/.t3/worktrees/app/t3-ff466c42/", "t3-ff466c42"],
+    ["C:\\Users\\me\\worktrees\\feature-x", "feature-x"],
+  ])("names the worktree at %s", (path, label) => {
+    expect(resolveLockedWorkspaceLabel(path, "worktree")).toBe(label);
+  });
+});
+
+describe("deriveLocalBranchNameFromRemoteRef", () => {
+  it("supports remote names that contain slashes", () => {
+    expect(deriveLocalBranchNameFromRemoteRef("my-org/upstream/feature/demo")).toBe(
+      "upstream/feature/demo",
+    );
   });
 });
 
@@ -305,7 +433,8 @@ describe("resolveConfirmedSelectedRef", () => {
       [{ ...listed, current: true }],
       "/worktree-b",
     ],
-    ["the claimed worktree lists it but not as current", [listed], null],
+    ["the claimed worktree lists it but not as current", [{ ...listed, worktreePath: null }], null],
+    ["the claimed worktree is detached while rebasing it", [listed], "/worktree-b"],
   ] as const)("%s", (_label, refs, expected) => {
     expect(resolveConfirmedSelectedRef(listed, refs === null ? null : { refs }).worktreePath).toBe(
       expected,

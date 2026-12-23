@@ -1,8 +1,8 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- This factory owns the synchronous, validated filesystem boundary used by the Effect-facing coordinator.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- This factory owns the synchronous, validated filesystem boundary used by the Effect-facing coordinator.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Manifest approval hashes and database identities use exact bytes.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Manifest approval hashes and database identities use exact bytes.
 import * as NodeCrypto from "node:crypto";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Portable manifest paths are resolved at the filesystem boundary.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Portable manifest paths are resolved at the filesystem boundary.
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as Schema from "effect/Schema";
@@ -273,7 +273,7 @@ export function createScopedBrain(options: {
       db.prepare(
         "INSERT INTO metadata(key,value) VALUES('lastRebuild',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
       ).run(
-        // @effect-diagnostics-next-line globalDate:off -- This imperative SQLite factory timestamps rebuild metadata without creating an Effect runtime.
+        // oxlint-disable-next-line effecttsgo/global-date -- This imperative SQLite factory timestamps rebuild metadata without creating an Effect runtime.
         new Date().toISOString(),
       );
       const metadata = db.prepare(
@@ -341,7 +341,7 @@ export function createScopedBrain(options: {
     const url = new URL(settings.baseUrl);
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
       refuse("embedding-endpoint");
-    // @effect-diagnostics-next-line globalFetch:off -- Optional embedding calls share a bounded operation deadline and never change approval.
+    // oxlint-disable-next-line effecttsgo/global-fetch -- Optional embedding calls share a bounded operation deadline and never change approval.
     const response = await fetch(new URL("/api/embed", url), {
       method: "POST",
       redirect: "error",
@@ -433,7 +433,7 @@ export function createScopedBrain(options: {
             ),
           ),
         );
-        // @effect-diagnostics-next-line globalDate:off -- The persistent retry deadline must survive factory and process restarts.
+        // oxlint-disable-next-line effecttsgo/global-date -- The persistent retry deadline must survive factory and process restarts.
         if (retryAfter > Date.now()) refuse("embedding-backoff");
         const signal = AbortSignal.timeout(15000);
         const cached = run("embedding-cache", () =>
@@ -519,7 +519,7 @@ export function createScopedBrain(options: {
         run("embedding-backoff", () =>
           database(input.context, (db) => {
             // Backoff is not extended by searches that already skipped the network.
-            // @effect-diagnostics-next-line globalDate:off -- The retry timestamp is persisted for subsequent processes.
+            // oxlint-disable-next-line effecttsgo/global-date -- The retry timestamp is persisted for subsequent processes.
             const now = Date.now();
             db.prepare(
               "INSERT INTO embedding_retries(configuration,retry_after) VALUES(?,?) ON CONFLICT(configuration) DO UPDATE SET retry_after=excluded.retry_after WHERE embedding_retries.retry_after<=?",

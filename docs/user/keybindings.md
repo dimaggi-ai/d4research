@@ -8,22 +8,34 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 ## Common composer shortcuts
 
-| Action                      | Default           | Notes                                                              |
-| --------------------------- | ----------------- | ------------------------------------------------------------------ |
-| Start / finish dictation    | `mod+shift+d`     | `Esc` discards. See [Voice input](./voice-input.md).               |
-| Opposite queue/steer action | `mod+Enter`       | Uses the non-default follow-up behavior while a turn runs.         |
-| Start thread in background  | `mod+Alt+Enter`   | Also `mod+Enter` in a new thread; opens a fresh draft immediately. |
-| Send first queued message   | `mod+Shift+Enter` | Steers if running, or starts a turn if stopped.                    |
-| Pick model                  | `mod+shift+m`     | `mod+shift+up/down` switches providers inside the picker.          |
-| Pick host / environment     | `mod+shift+h`     | Bind **Composer: Cycle Host** to step without a menu.              |
-| Pick effort                 | `mod+shift+e`     | Bind **Increase/Decrease Effort** to step without a menu.          |
-| Pick permissions            | `mod+shift+a`     |                                                                    |
-| Pick workspace mode         | `mod+shift+x`     | `mod+shift+l` reuses the previous worktree directly.               |
-| Pick Git branch             | `mod+shift+g`     |                                                                    |
+| Action                      | Default         | Notes                                                                                                                                    |
+| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Start / finish dictation    | `mod+shift+d`   | `Esc` discards. See [Voice input](./voice-input.md).                                                                                     |
+| Opposite queue/steer action | `mod+Enter`     | Uses the non-default follow-up behavior while a turn runs.                                                                               |
+| Start thread in background  | `mod+Alt+Enter` | Also `mod+Enter` in a new thread; opens a fresh draft immediately.                                                                       |
+| Send and go to next thread  | `mod+Enter`     | In an idle thread. Add `Shift` if sending needs `mod+Enter`.                                                                             |
+| Send first queued message   | `Ctrl+Enter`    | Empty or unfocused composer on Windows/Linux; `mod+Shift+Enter` also works while typing. Steers if running, or starts a turn if stopped. |
+| Pick model                  | `mod+shift+m`   | `mod+shift+up/down` switches providers inside the picker.                                                                                |
+| Pick host / environment     | `mod+shift+h`   | Bind **Composer: Cycle Host** to step without a menu.                                                                                    |
+| Pick effort                 | `mod+shift+e`   | Use `ctrl+shift+,` to decrease effort or `ctrl+shift+.` to increase it without opening the picker. Use Control on Mac too.               |
+| Pick permissions            | `mod+shift+a`   |                                                                                                                                          |
+| Pick workspace mode         | `mod+shift+x`   | `mod+shift+l` reuses the previous worktree directly.                                                                                     |
+| Pick Git branch             | `mod+shift+g`   |                                                                                                                                          |
 
 Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline).
 
 In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
+
+## Project slots
+
+On web or desktop, open the sidebar's project selector, highlight a project, and
+press `Ctrl+Alt+1` through `Ctrl+Alt+9` to save it in a slot. Repeating the same
+assignment clears the slot. Assigning another project replaces its previous occupant.
+Slots are saved on this device and follow logical project grouping.
+
+In the desktop app, `mod+1` through `mod+9` select the saved project in the sidebar.
+Customize `project.jump.1` through `project.jump.9` and `project.assign.1` through
+`project.assign.9` in **Settings → Keybindings**. Mobile shortcuts are unchanged.
 
 ## Copy pull request and thread references
 
@@ -39,18 +51,10 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
 - **PDF** (`preview.find`, default `mod+f`): Search the loaded document with the PDF pane focused. Press Esc to close Find.
 - **Browser page** (`preview.find`, default `mod+f` in a desktop browser tab): Searches the open page. If a page handles `mod+f` itself, use the browser's **⋮** menu. Not supported in web clients or streamed browser tabs.
 
-## Project slots
-
-On web or desktop, open the sidebar's project selector, highlight a project, and press `Ctrl+Alt+1` through `Ctrl+Alt+9` to save it in a slot. Repeating the same assignment clears the slot. Assigning another project replaces its previous occupant. Slots are saved on this device and follow logical project grouping.
-
-In the desktop app, `mod+1` through `mod+9` select the saved project in the sidebar and, while the model picker is open, jump to models. Project jumps do not run while the model picker is open. Customize `project.jump.1` through `project.jump.9` and `project.assign.1` through `project.assign.9` in **Settings → Keybindings**. Mobile shortcuts are unchanged.
-
-`thread.jump.1` through `thread.jump.9` still exist and can be bound, but no longer claim `mod+1` through `mod+9` by default. A keybindings file written before project slots existed is carried over on startup: numbered thread jumps become the matching project slots, and a `mod+1` file-structure rule moves to `mod+shift+1`.
-
 ## Hardware keyboards on iPad and Android
 
-- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads; `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` cycles host on a new thread. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for opposite follow-up). Change Return behavior in **Settings → Keyboard**.
-- **Android**: Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
+- **iPad**: `Cmd+1`–`Cmd+9` open the first nine visible threads. Hold `Cmd` to see each thread's number; the numbers stay put until you let go, even if new activity reorders the list. `Cmd+K` opens the command palette (prefix with `>` for actions only); `Cmd+Shift+H` cycles host on a new thread. `Return` sends (`Shift+Return` for newline; `Cmd+Return` for opposite follow-up). Change Return behavior in **Settings → Keyboard**.
+- **Android**: `Ctrl+1`–`Ctrl+9` open threads the same way, and holding `Ctrl` shows their numbers. Same composer Return behavior using `Ctrl` instead of `Cmd`. The on-screen keyboard's Return always inserts a newline.
 
 ## Edit the configuration file
 
@@ -73,7 +77,7 @@ Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`
 
 ### When conditions
 
-Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `isWeb`, `isDesktop`. Unknown keys evaluate to `false`.
+Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `isMac`, `isWeb`, `isDesktop`. Unknown keys evaluate to `false`.
 
 Combine with `!`, `&&`, `||`, and parentheses:
 
@@ -81,7 +85,7 @@ Combine with `!`, `&&`, `||`, and parentheses:
 { "key": "mod+j", "command": "terminal.toggle", "when": "terminalOpen && !terminalFocus" }
 ```
 
-> Tip: `mod+1`–`mod+9` default to `isDesktop` so they don't hijack browser tabs. Remove that condition in Settings if you want project jumps on web.
+> Tip: `mod+1`–`mod+9` jump to saved project slots (and to models while the model picker is open). They default to `isDesktop` so they don't hijack browser tabs. Remove that condition in Settings if you want project jumps on web.
 
 ## Precedence
 
@@ -89,15 +93,24 @@ The last matching rule in `keybindings.json` wins, even across different command
 
 ## Commands with special behavior
 
-- `thread.stop`: Interrupts the running turn (unbound by default).
+- `thread.stop` (`Escape`): Interrupts the running turn when no dialog, menu, Find bar, or text input (except an empty composer) has focus.
+- `thread.popout` (desktop only) opens the thread in its own window or returns it to the main window. Enable **Settings → Labs → Thread pop-out windows** and assign a shortcut to use it.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
-- `rightPanel.toggle` / `rightPanel.toggleMaximized` (`mod+alt+m`): Shows or hides the right panel, or maximizes or restores it. Pressing the latter while the panel is closed opens and maximizes it in one step. Both answer wherever you are in the app, so they are safe to bind to a bare key; the exception is Settings, where a keypress belongs to the page you are editing the binding on.
-- `structure.open` (`mod+shift+1`): Opens the file structure view.
-- `editor.navigateBack` / `editor.navigateForward` (`ctrl+left`, `mod+[` / `ctrl+right`, `mod+]`): Step through opened files, returning to the exact line you left.
-- `thread.settle` (`mod+shift+s`) and `thread.pin` (`mod+shift+p`): Settle or restore, and pin or unpin, the active thread. Neither runs while the terminal has focus. See [Organizing threads](./thread-sidebar.md).
+- `thread.previousTurn` / `thread.nextTurn` (unbound by default): Jumps to the previous or next prompt in the open thread, like the minimap arrows.
+- `thread.toggleRead` (unbound by default): Marks the focused thread's latest result read or unread.
+- `chat.citeSelection`: Cites the text selected in an assistant message, like clicking **Cite** (unbound by default).
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
+- On desktop, `Ctrl+Tab` (`thread.next`) and `Ctrl+Shift+Tab` (`thread.previous`) cycle through the sidebar in the same order as `mod+1` through `mod+9`. Browsers reserve these shortcuts for tabs.
+- To switch by visit history, assign shortcuts to `thread.recent.next` and `thread.recent.previous` in **Settings → Keybindings**. With a Ctrl shortcut, hold Ctrl to see the list, press Tab to move, then release Ctrl to open the selected thread. Press Escape to cancel.
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
+- `rightPanel.toggle` shows or hides the right panel, and `rightPanel.toggleMaximized` (`mod+alt+m`) maximizes or restores it; pressed while the panel is closed, it opens and maximizes it in one step. Both work wherever focus is, except in Settings, so they are safe to bind to a bare key such as `§`. Hiding the panel gives up its maximized state.
+- `structure.open` (`mod+shift+1`): Opens the file structure view. `thread.jump.1` through `thread.jump.9` still exist and can be bound, but no longer claim `mod+1` through `mod+9` by default. An older keybindings file is carried over on startup: numbered thread jumps become the matching project slots, and a `mod+1` file-structure rule moves to `mod+shift+1`.
+- `editor.navigateBack` (`ctrl+left`, `mod+[`) / `editor.navigateForward` (`ctrl+right`, `mod+]`): Steps through the files you opened in the editor, returning to the exact line you left.
+- `thread.settle` (`mod+shift+s`): Settles the active thread, or restores it when it is already settled. Does not run while the terminal has focus.
+- `thread.pin` (`mod+shift+p`): Pins or unpins the active thread. Does not run while the terminal has focus. See [Organizing threads](./thread-sidebar.md).
+
+The command palette searches settings, active thread titles, projects, branches, user messages, and final agent responses across connected environments. A setting result opens its exact control or section. Message search begins after two characters and uses SQLite's ASCII case-insensitive matching.
 
 ## Reserved and platform shortcuts
 

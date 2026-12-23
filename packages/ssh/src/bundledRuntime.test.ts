@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercise deployment against isolated subprocess fixtures.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercise deployment against isolated subprocess fixtures.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";

@@ -1,7 +1,20 @@
-import { encodeSpeechPcmRequest } from "@d4research/shared/speech";
+import type { SpeechSynthesisProvider, SpeechSynthesisRequest } from "@d4research/contracts";
+import {
+  encodeSpeechPcmRequest,
+  speechPcm16ToFloat32,
+  type SpeechUpload,
+} from "@d4research/shared/speech";
+import { msg } from "gt-i18n";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
-import { SPEECH_STREAM_PATH } from "@d4research/contracts";
+import * as Schema from "effect/Schema";
+import {
+  EnvironmentInternalError,
+  EnvironmentRequestInvalidError,
+  SPEECH_STREAM_PATH,
+  SPEECH_SYNTHESIS_AUDIO_PATH,
+  SpeechSynthesisError,
+} from "@d4research/contracts";
 import type {
   EnvironmentSpeechModelDownload,
   SpeechAcceleration,
@@ -12,6 +25,7 @@ import type {
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
+import { translatableError } from "../errors/translatable.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import {
   makeEnvironmentHttpApiGroupClient,
@@ -20,6 +34,9 @@ import {
 import { executeAuthenticatedEnvironmentHttpRequest } from "../state/environmentHttpAuth.ts";
 
 const INFERENCE_OR_DOWNLOAD_TIMEOUT_MS = 30 * 60_000;
+const isEnvironmentInternalError = Schema.is(EnvironmentInternalError);
+const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
+const isSpeechSynthesisError = Schema.is(SpeechSynthesisError);
 type EnvironmentApiClient<G extends "voice" | "auth"> = Effect.Success<
   ReturnType<typeof makeEnvironmentHttpApiGroupClient<G>>
 >;
@@ -65,6 +82,12 @@ export const getEnvironmentSpeechStatus = (prepared: PreparedConnection) =>
     path: (urls) => urls.status(),
     run: ({ client, headers }) => client.status({ headers }),
   });
+
+// Older servers read only Float32, so 16-bit PCM is widened for them before upload.
+const uploadableAudio = (prepared: PreparedConnection, pcm: SpeechUpload) =>
+  "s16le" in pcm && prepared.descriptor?.capabilities.voicePcm16 !== true
+    ? speechPcm16ToFloat32(pcm.s16le)
+    : pcm;
 
 export const getEnvironmentSpeechStreamUrl = (prepared: PreparedConnection) => {
   let endpoint = prepared.httpBaseUrl;
@@ -117,7 +140,10 @@ export const selectEnvironmentSpeechModel = (prepared: PreparedConnection, model
     prepared,
     method: "POST",
     path: (urls) => urls.selectModel(),
-    run: ({ client, headers }) => client.selectModel({ headers, payload: { modelId } }),
+    run: ({ client, headers }) => {
+      prewarms.delete(prepared);
+      return client.selectModel({ headers, payload: { modelId } });
+    },
   });
 
 export function getSpeechModelDownloadOutcome(
@@ -153,7 +179,7 @@ export const cancelEnvironmentSpeechModelDownload = (
 
 export const transcribeEnvironmentPcm = (
   prepared: PreparedConnection,
-  pcm: Uint8Array,
+  pcm: SpeechUpload,
   options: SpeechTranscriptionOptions,
   canSend: () => boolean,
 ) =>
@@ -167,7 +193,7 @@ export const transcribeEnvironmentPcm = (
     run: ({ client, headers }) =>
       client.transcribe({
         headers,
-        payload: encodeSpeechPcmRequest(pcm, options),
+        payload: encodeSpeechPcmRequest(uploadableAudio(prepared, pcm), options),
       }),
   });
 
@@ -214,8 +240,10 @@ export const updateEnvironmentSpeechModelUnloadTimeout = (
     prepared,
     method: "POST",
     path: (urls) => urls.updateModelUnloadTimeout(),
-    run: ({ client, headers }) =>
-      client.updateModelUnloadTimeout({ headers, payload: { timeout } }),
+    run: ({ client, headers }) => {
+      prewarms.delete(prepared);
+      return client.updateModelUnloadTimeout({ headers, payload: { timeout } });
+    },
   });
 
 export const linkEnvironmentSpeechModels = (prepared: PreparedConnection, path: string) =>
@@ -227,7 +255,17 @@ export const linkEnvironmentSpeechModels = (prepared: PreparedConnection, path: 
     // Hashing several multi-gigabyte files takes longer than an ordinary request.
     timeoutMs: INFERENCE_OR_DOWNLOAD_TIMEOUT_MS,
     run: ({ client, headers }) => client.linkModels({ headers, payload: { path } }),
-  });
+  }).pipe(
+    Effect.mapError((error) =>
+      isEnvironmentRequestInvalidError(error) && error.reason === "speech_model_unmatched"
+        ? translatableError(
+            msg(
+              "No file at that path matches a supported model variant that is not installed yet.",
+            ),
+          )
+        : error,
+    ),
+  );
 
 export const removeEnvironmentSpeechModel = (prepared: PreparedConnection, modelId: string) =>
   request({
@@ -235,8 +273,56 @@ export const removeEnvironmentSpeechModel = (prepared: PreparedConnection, model
     prepared,
     method: "POST",
     path: (urls) => urls.removeModel(),
-    run: ({ client, headers }) => client.removeModel({ headers, payload: { modelId } }),
+    run: ({ client, headers }) => {
+      prewarms.delete(prepared);
+      return client.removeModel({ headers, payload: { modelId } });
+    },
   });
+
+const prewarmEnvironmentSpeechModel = Effect.fn(
+  "clientRuntime.voiceInput.prewarmEnvironmentSpeechModel",
+)(function* (prepared: PreparedConnection, canSend: () => boolean) {
+  const status = yield* getEnvironmentSpeechStatus(prepared);
+  // An exclusive preparation would reject a recording started while the model loads.
+  if (!status.supported || !status.supportsConcurrentPreparation) return true;
+  if (status.modelUnloadTimeout === "immediately" || status.state === "missing-model") return false;
+  yield* request({
+    group: "voice",
+    prepared,
+    canSend,
+    method: "POST",
+    timeoutMs: 2 * 60_000,
+    path: (urls) => urls.prepareModel(),
+    run: ({ client, headers }) => client.prepareModel({ headers }),
+  });
+  return true;
+});
+
+const PREWARM_INTERVAL_MS = 2 * 60_000;
+const prewarms = new WeakMap<PreparedConnection, { readonly startedAt: number }>();
+
+/** Loads the destination's model before a recording, at most once per interval. Never throws. */
+export function prewarmEnvironmentSpeech(
+  prepared: PreparedConnection,
+  run: (effect: ReturnType<typeof prewarmEnvironmentSpeechModel>) => Promise<unknown>,
+  canSend: () => boolean,
+) {
+  if (!canSend()) return;
+  const startedAt = performance.now();
+  const previous = prewarms.get(prepared);
+  if (previous && startedAt - previous.startedAt < PREWARM_INTERVAL_MS) return;
+  const attempt = { startedAt };
+  prewarms.set(prepared, attempt);
+  const isCurrent = () => prewarms.get(prepared) === attempt;
+  void run(prewarmEnvironmentSpeechModel(prepared, () => isCurrent() && canSend()))
+    .then(
+      (settled) => settled === true,
+      () => false,
+    )
+    .then((settled) => {
+      if (!settled && isCurrent()) prewarms.delete(prepared);
+    });
+}
 
 export const unloadEnvironmentSpeechModel = (prepared: PreparedConnection) =>
   request({
@@ -244,5 +330,150 @@ export const unloadEnvironmentSpeechModel = (prepared: PreparedConnection) =>
     prepared,
     method: "POST",
     path: (urls) => urls.unloadModel(),
-    run: ({ client, headers }) => client.unloadModel({ headers }),
+    run: ({ client, headers }) => {
+      // A hover still waiting for status or credentials must not undo this unload.
+      prewarms.delete(prepared);
+      return client.unloadModel({ headers });
+    },
+  });
+
+export const getSpeechSynthesisModels = (
+  prepared: PreparedConnection,
+  provider: SpeechSynthesisProvider,
+) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "GET",
+    path: (urls) => urls.synthesisModels({ params: { provider } }),
+    run: ({ client, headers }) => client.synthesisModels({ headers, params: { provider } }),
+  });
+
+/** Starts synthesis and resolves, once audio exists, with the URL of its live MP3 stream and its token. */
+export const startSpeechSynthesis = (
+  prepared: PreparedConnection,
+  provider: SpeechSynthesisProvider,
+  payload: SpeechSynthesisRequest,
+) => {
+  let endpoint = prepared.httpBaseUrl;
+  return request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    timeoutMs: 130_000,
+    path: (urls) => {
+      endpoint = urls.startSynthesis({ params: { provider } });
+      return endpoint;
+    },
+    run: ({ client, headers }) => client.startSynthesis({ headers, params: { provider }, payload }),
+  }).pipe(
+    Effect.mapError((error) =>
+      error._tag === "RemoteEnvironmentAuthFetchError" && isSpeechSynthesisError(error.cause)
+        ? error.cause
+        : error,
+    ),
+    Effect.map(({ token }) => {
+      const url = new URL(SPEECH_SYNTHESIS_AUDIO_PATH, endpoint);
+      url.searchParams.set("token", token);
+      return { url: url.toString(), token };
+    }),
+  );
+};
+
+/**
+ * Word timings of a started synthesis after the first `after`, and its loudness after the first
+ * `levelsAfter` levels when given; the environment holds the request until there are some.
+ */
+export const getSpeechSynthesisTimings = (
+  prepared: PreparedConnection,
+  token: string,
+  after: number,
+  levelsAfter?: number,
+) => {
+  const payload = levelsAfter === undefined ? { token, after } : { token, after, levelsAfter };
+  return request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.synthesisTimings(),
+    run: ({ client, headers }) => client.synthesisTimings({ headers, payload }),
+  });
+};
+
+/** Words for formulas, read by the environment for clients that cannot run Speech Rule Engine. */
+export const speakSpeechMath = (
+  prepared: PreparedConnection,
+  formulas: ReadonlyArray<{ readonly tex: string; readonly display: boolean }>,
+  language: string,
+) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.speakMath(),
+    run: ({ client, headers }) =>
+      client.speakMath({
+        headers,
+        payload: { formulas: formulas.map(({ tex, display }) => ({ tex, display })), language },
+      }),
+  });
+
+/** Loads the environment's local model ahead of playback; an empty model is its default. */
+export const prepareSpeechSynthesis = (prepared: PreparedConnection, model: string) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.prepareSynthesisModel(),
+    timeoutMs: INFERENCE_OR_DOWNLOAD_TIMEOUT_MS,
+    run: ({ client, headers }) => client.prepareSynthesisModel({ headers, payload: { model } }),
+  });
+
+/** The environment refused because another model's download, link or removal is running. */
+export const isSpeechModelBusyError = (error: unknown) =>
+  isEnvironmentRequestInvalidError(error) && error.reason === "speech_busy";
+
+/** A server-supplied reason a model download failed, when safe to show directly. */
+export const speechModelDownloadErrorDetail = (error: unknown) => {
+  const detail = isEnvironmentInternalError(error) ? error.detail?.trim() : undefined;
+  return detail || undefined;
+};
+
+export const downloadSpeechSynthesisModel = (prepared: PreparedConnection, modelId: string) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.downloadSynthesisModel(),
+    timeoutMs: INFERENCE_OR_DOWNLOAD_TIMEOUT_MS,
+    run: ({ client, headers }) => client.downloadSynthesisModel({ headers, payload: { modelId } }),
+  });
+
+export const cancelSpeechSynthesisModelDownload = (prepared: PreparedConnection, modelId: string) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.cancelSynthesisModel(),
+    run: ({ client, headers }) => client.cancelSynthesisModel({ headers, payload: { modelId } }),
+  });
+
+export const linkSpeechSynthesisModels = (prepared: PreparedConnection, path: string) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.linkSynthesisModels(),
+    // Hashing the model, then fetching the runtime, takes longer than an ordinary request.
+    timeoutMs: INFERENCE_OR_DOWNLOAD_TIMEOUT_MS,
+    run: ({ client, headers }) => client.linkSynthesisModels({ headers, payload: { path } }),
+  });
+
+export const removeSpeechSynthesisModel = (prepared: PreparedConnection, modelId: string) =>
+  request({
+    group: "voice",
+    prepared,
+    method: "POST",
+    path: (urls) => urls.removeSynthesisModel(),
+    run: ({ client, headers }) => client.removeSynthesisModel({ headers, payload: { modelId } }),
   });

@@ -156,7 +156,7 @@ vi.mock("../../state/use-atom-query-runner", () => ({
 }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("../../state/presentation", () => ({
-  useEnvironmentPresentation: () => ({ isReady: true, presentation: null }),
+  useEnvironmentConnection: () => ({ isReady: true, connection: null }),
 }));
 vi.mock("../../state/filesystem", () => ({ filesystemEnvironment: {} }));
 vi.mock("../../state/sourceControl", () => ({
@@ -432,6 +432,61 @@ describe("add project source environment", () => {
     } finally {
       await act(() => root.unmount());
       state.connectionStates = {};
+      state.environments = [{ environmentId: "environment", environmentLabel: "Environment" }];
+    }
+  });
+
+  it("follows warm environment requests while preserving manual selection between requests", async () => {
+    state.scopes = new Set([AuthOrchestrationOperateScope]);
+    state.dispatch.mockReset();
+    const navigation = mountProjectFlow(false, true, false, "AddProject");
+    state.environments = [
+      { environmentId: "environment", environmentLabel: "Environment" },
+      { environmentId: "another-environment", environmentLabel: "Another environment" },
+    ];
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const root = createRoot(document.createElement("div"));
+    let actions: { local: () => unknown; selectEnvironment: () => unknown } | undefined;
+    function SourceRouteObserver(props: { environmentId?: string | string[] }) {
+      const screen = AddProjectSourceScreen(props);
+      const local = findAction(screen, "Local folder");
+      const selectEnvironment = findAction(screen, "Environment");
+      if (!local || !selectEnvironment) throw new Error("Source actions missing");
+      actions = { local, selectEnvironment };
+      return null;
+    }
+    const openLocalFolder = (environmentId: string) => {
+      state.dispatch.mockClear();
+      actions!.local();
+      expect(navigation.getState().routes.at(-1)).toMatchObject({
+        name: "AddProjectLocal",
+        params: { environmentId },
+      });
+      navigation.back();
+    };
+    try {
+      await act(() =>
+        root.render(createElement(SourceRouteObserver, { environmentId: "environment" })),
+      );
+      openLocalFolder("environment");
+      await act(() =>
+        root.render(createElement(SourceRouteObserver, { environmentId: "another-environment" })),
+      );
+      openLocalFolder("another-environment");
+      await act(() => actions!.selectEnvironment());
+      await act(() =>
+        root.render(createElement(SourceRouteObserver, { environmentId: ["another-environment"] })),
+      );
+      openLocalFolder("environment");
+      await act(() =>
+        root.render(createElement(SourceRouteObserver, { environmentId: "environment" })),
+      );
+      await act(() =>
+        root.render(createElement(SourceRouteObserver, { environmentId: "another-environment" })),
+      );
+      openLocalFolder("another-environment");
+    } finally {
+      await act(() => root.unmount());
       state.environments = [{ environmentId: "environment", environmentLabel: "Environment" }];
     }
   });

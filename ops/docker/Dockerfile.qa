@@ -12,10 +12,24 @@ RUN T3CODE_DEPLOY_RESTART_MODE=build-only \
   T3CODE_DEPLOY_REQUIRE_VOICE=0 \
   bash scripts/deploy-local.sh --build-only
 
-RUN pnpm --filter d4research deploy --legacy --prod /runtime \
+FROM builder AS server-package
+
+# The server-only deploy omits patched desktop, mobile and test dependencies.
+RUN pnpm --config.allow-unused-patches=true --filter d4research deploy --legacy --prod /runtime \
   && rm -rf /runtime/dist \
   && cp -a apps/server/dist /runtime/dist
 
+FROM builder AS bundles
+RUN node scripts/stage-static-assets.mjs apps/server/dist/client /static-assets
+
+# 2.10.2 returns 206 for full requests for precompressed files.
+FROM caddy:2.11.7-alpine AS caddy
+
+COPY --from=bundles /static-assets /srv/d4
+COPY ops/caddy/static-assets.caddy /etc/caddy/static-assets.caddy
+COPY ops/docker/Caddyfile.qa /etc/caddy/Caddyfile
+
+# The app stays last so that it is the default build target.
 FROM node:24-bookworm-slim
 
 RUN apt-get update \
@@ -23,7 +37,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=builder /runtime ./
+COPY --from=server-package /runtime ./
 COPY ops/docker/entrypoint.sh /usr/local/bin/t3code-qa-entrypoint
 COPY ops/docker/mock-local-control.mjs /opt/t3-qa/mock-local-control.mjs
 COPY ops/docker/fake-agy.sh /opt/t3-qa/bin/agy

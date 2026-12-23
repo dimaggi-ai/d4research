@@ -2,7 +2,6 @@ import {
   resolveSidebarStageBackdropVariant,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
-import { ProjectRailGroupStylePicker } from "./ProjectRailGroupStylePicker";
 import { ChatCustomWidthControl } from "./ChatCustomWidthControl";
 import { cn } from "../../lib/utils";
 import type { CSSProperties } from "react";
@@ -11,7 +10,6 @@ import { msg, useGT, useMessages, type Msg } from "gt-react";
 import {
   type ComposerActionStyle,
   DEFAULT_COMPOSER_ACTION_STYLE,
-  DEFAULT_PROJECT_RAIL_GROUP_STYLE,
   DEFAULT_COMPOSER_ORB_SEND_COLOR,
   DEFAULT_COMPOSER_ORB_STOP_COLOR,
   DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
@@ -101,7 +99,6 @@ const ORB_STOP_SWATCHES = [
   { hex: "#d9463d", label: "ember" },
   { hex: "#a21caf", label: "magenta" },
 ] as const;
-
 const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
   label: msg({ context: "show effort as a word" })`Word`,
   bars: msg({ context: "show effort as bars" })`Bars`,
@@ -555,6 +552,28 @@ export function AppearanceSettingsPanel() {
         />
 
         <SettingsRow
+          {...searchableSetting("shared-panel-width")}
+          description={gt`Use one right panel width in every thread. When off, each thread keeps its own width.`}
+          resetAction={
+            settings.sharedPanelWidth !== DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset shared panel width to default`}
+                onClick={() =>
+                  updateSettings({ sharedPanelWidth: DEFAULT_UNIFIED_SETTINGS.sharedPanelWidth })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sharedPanelWidth}
+              onCheckedChange={(checked) => updateSettings({ sharedPanelWidth: Boolean(checked) })}
+              aria-label={gt`Use the same right panel width in every thread`}
+            />
+          }
+        />
+
+        <SettingsRow
           {...searchableSetting("chat-width")}
           description="Set the maximum width of messages and the composer. The column is centered; smaller widths leave larger side margins."
           resetAction={
@@ -704,28 +723,6 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
-      </SettingsSection>
-
-      <SettingsSection id="appearance-project-rail" title="Project rail">
-        <SettingsRow
-          {...searchableSetting("project-rail-group-style")}
-          description="How groups look in the project rail, in both the short and the named view."
-          resetAction={
-            settings.projectRailGroupStyle !== DEFAULT_PROJECT_RAIL_GROUP_STYLE ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset project group style to default`}
-                onClick={() =>
-                  updateSettings({ projectRailGroupStyle: DEFAULT_PROJECT_RAIL_GROUP_STYLE })
-                }
-              />
-            ) : null
-          }
-        >
-          <ProjectRailGroupStylePicker
-            value={settings.projectRailGroupStyle}
-            onChange={(projectRailGroupStyle) => updateSettings({ projectRailGroupStyle })}
-          />
-        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection id="motion" title="Motion">

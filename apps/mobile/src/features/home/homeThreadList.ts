@@ -1,10 +1,5 @@
-import * as HomeProjectScopes from "@d4research/client-runtime/state/home-project-scopes";
-import type { EnvironmentProject } from "@d4research/client-runtime/state/shell";
-import type { EnvironmentId, SidebarProjectGroupingMode } from "@d4research/contracts";
-
-import { m, type MessageResolver } from "../../i18n/messages";
-
 export {
+  buildHomeProjectScopes,
   findHomeProjectScope,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
@@ -12,14 +7,3 @@ export {
   type HomeProjectScope,
   type HomeProjectSortOrder,
 } from "@d4research/client-runtime/state/home-project-scopes";
-
-export function buildHomeProjectScopes(
-  input: {
-    readonly projects: ReadonlyArray<EnvironmentProject>;
-    readonly environmentId: EnvironmentId | null;
-    readonly projectGroupingMode: SidebarProjectGroupingMode;
-  },
-  resolve: MessageResolver = m,
-): ReadonlyArray<HomeProjectScopes.HomeProjectScope> {
-  return HomeProjectScopes.buildHomeProjectScopes(input, resolve);
-}

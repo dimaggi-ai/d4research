@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import type { AlmanacMemory, EnvironmentId } from "@d4research/contracts";
 import {
@@ -122,6 +123,7 @@ export function NotePage({
   memory: AlmanacMemory;
   onOpen: Open;
 }) {
+  const m = useMessages();
   const update = useAtomCommand(almanac.almanacUpdateCommand);
   const forget = useAtomCommand(almanac.almanacForgetCommand);
   const canUpdate = useAtomValue(almanac.almanacUpdateCommand.permissionAtom(environmentId));
@@ -144,7 +146,7 @@ export function NotePage({
     });
     setBusy(false);
     if (result._tag === "Success") setDraft(null);
-    else setError(formatEnvironmentQueryError(result.cause));
+    else setError(formatEnvironmentQueryError(result.cause, m));
   };
   const remove = async () => {
     setBusy(true);
@@ -153,7 +155,7 @@ export function NotePage({
     setBusy(false);
     if (result._tag === "Success") {
       onOpen(memory.category ? { kind: "topic", path: memory.category } : { kind: "home" });
-    } else setError(formatEnvironmentQueryError(result.cause));
+    } else setError(formatEnvironmentQueryError(result.cause, m));
   };
   return (
     <article className="space-y-5">
@@ -259,6 +261,7 @@ export function NewNotePage({
   environmentId: EnvironmentId;
   onOpen: Open;
 }) {
+  const m = useMessages();
   const remember = useAtomCommand(almanac.almanacRememberCommand);
   const canWrite = useAtomValue(almanac.almanacRememberCommand.permissionAtom(environmentId));
   const [text, setText] = useState("");
@@ -272,7 +275,7 @@ export function NewNotePage({
     if (result._tag === "Success") {
       setText("");
       setStatus({ alert: false, text: "Note saved." });
-    } else setStatus({ alert: true, text: formatEnvironmentQueryError(result.cause) });
+    } else setStatus({ alert: true, text: formatEnvironmentQueryError(result.cause, m) });
   };
   return (
     <article className="space-y-4">

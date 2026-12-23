@@ -1,5 +1,4 @@
 import { describe, expect, it } from "@effect/vitest";
-import * as TestClock from "effect/testing/TestClock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { vi } from "vite-plus/test";
@@ -9,68 +8,6 @@ const openDatabaseAsync = vi.hoisted(() => vi.fn());
 vi.mock("expo-sqlite", () => ({ openDatabaseAsync }));
 
 import * as MobileDatabase from "./mobile-database";
-
-describe("mobile database legacy cache migration", () => {
-  it.effect("keeps acquisition failures typed on database operations", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        openDatabaseAsync.mockRejectedValueOnce(new Error("SQLite unavailable"));
-
-        const database = yield* MobileDatabase.make;
-        const result = yield* Effect.result(database.loadPreferencesJson);
-
-        expect(result).toMatchObject({
-          _tag: "Failure",
-          failure: { _tag: "MobileDatabaseError", operation: "open" },
-        });
-      }),
-    ),
-  );
-
-  it("maps legacy thread records to their SQLite identity", () => {
-    const payload = JSON.stringify({
-      schemaVersion: 2,
-      environmentId: "environment-1",
-      threadId: "thread-1",
-      snapshot: {},
-    });
-
-    expect(MobileDatabase.decodeLegacyCacheRecord("connection-thread-snapshots", payload)).toEqual({
-      environmentId: "environment-1",
-      kind: "thread",
-      cacheKey: "thread-1",
-      schemaVersion: 2,
-      payload,
-    });
-  });
-
-  it("preserves the old shell payload for schema decoding after migration", () => {
-    const payload = JSON.stringify({
-      schemaVersion: 1,
-      environmentId: "environment-1",
-      snapshotReceivedAt: "2026-07-01T00:00:00.000Z",
-      snapshot: {},
-    });
-
-    expect(MobileDatabase.decodeLegacyCacheRecord("shell-snapshots", payload)).toEqual({
-      environmentId: "environment-1",
-      kind: "shell",
-      cacheKey: "snapshot",
-      schemaVersion: 1,
-      payload,
-    });
-  });
-
-  it("skips malformed legacy records", () => {
-    expect(MobileDatabase.decodeLegacyCacheRecord("connection-vcs-refs", "{not-json")).toBeNull();
-    expect(
-      MobileDatabase.decodeLegacyCacheRecord(
-        "connection-vcs-refs",
-        JSON.stringify({ schemaVersion: 1, environmentId: "environment-1" }),
-      ),
-    ).toBeNull();
-  });
-});
 
 describe("offline pull request cache", () => {
   const environmentId = "cached-environment" as import("@d4research/contracts").EnvironmentId;
@@ -127,7 +64,7 @@ describe("offline pull request cache", () => {
         const sqlite = yield* Effect.promise(sqliteDatabase);
         const database = yield* MobileDatabase.make;
         const now = 1_700_000_000_000;
-        yield* TestClock.setTime(now);
+        using _now = vi.spyOn(Date, "now").mockReturnValue(now);
 
         const insert = sqlite.prepare(
           `INSERT INTO client_cache (environment_id, kind, cache_key, schema_version, payload, updated_at)
@@ -208,5 +145,43 @@ describe("offline pull request cache", () => {
           .get(environmentId) as { readonly count: number };
         expect(countRow.count).toBe(256);
       }),
+  );
+
+  it.effect("skips schema migration on reopen once user_version is current", () =>
+    Effect.gen(function* () {
+      const { DatabaseSync } = yield* Effect.promise(() => import("node:sqlite"));
+      const sqlite = new DatabaseSync(":memory:");
+      sqlite.exec("PRAGMA user_version = 1");
+      const withExclusiveTransactionAsync = vi.fn(
+        async (run: (transaction: unknown) => Promise<void>) => {
+          await run(database);
+        },
+      );
+      const database = {
+        execAsync: async (sql: string) => {
+          sqlite.exec(sql);
+        },
+        runAsync: async (sql: string, ...args: Array<string | number>) =>
+          sqlite.prepare(sql).run(...args),
+        getFirstAsync: async (sql: string, ...args: Array<string | number>) =>
+          sqlite.prepare(sql).get(...args),
+        getAllAsync: async (sql: string, ...args: Array<string | number>) =>
+          sqlite.prepare(sql).all(...args),
+        withExclusiveTransactionAsync,
+        closeAsync: async () => undefined,
+      };
+      openDatabaseAsync.mockResolvedValueOnce(database).mockResolvedValueOnce(database);
+
+      const first = yield* MobileDatabase.make;
+      yield* first.saveCache(environmentId, "shell", "snapshot", 1, '{"ok":true}');
+      expect(withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+
+      const reopened = yield* MobileDatabase.make;
+      expect(withExclusiveTransactionAsync).toHaveBeenCalledTimes(1);
+      expect(yield* reopened.loadCache(environmentId, "shell", "snapshot")).toEqual(
+        Option.some('{"ok":true}'),
+      );
+      sqlite.close();
+    }),
   );
 });

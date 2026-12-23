@@ -1,3 +1,4 @@
+import "./i18n/initializeI18n";
 import { epubPreviewRequest } from "@d4research/shared/filePreview";
 import { T } from "gt-react";
 import { createRoot } from "react-dom/client";

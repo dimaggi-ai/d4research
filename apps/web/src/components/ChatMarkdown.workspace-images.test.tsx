@@ -20,7 +20,11 @@ vi.mock("../assets/assetUrls", () => ({
       ...(testState.imageDimensions ? { imageDimensions: testState.imageDimensions } : {}),
     };
   },
+  useShownImageAssetUrlState: (_environmentId: unknown, _resource: unknown, state: unknown) =>
+    state,
 }));
+// The real hook subscribes without a server snapshot, which static rendering rejects.
+vi.mock("../lib/diffRendering", () => ({ useDiffThemeName: () => "pierre-dark" }));
 vi.mock("../hooks/useTheme", () => ({
   useRenderedAppearance: () => "dark",
   useTheme: () => ({ resolvedTheme: "dark" }),
@@ -56,6 +60,8 @@ vi.mock("~/lib/openPullRequestLink", () => ({
 }));
 
 import ChatMarkdown from "./ChatMarkdown";
+// Link rendering resolves thread routes against the page origin, which a node run lacks.
+vi.stubGlobal("window", { location: { origin: "http://localhost" } });
 import { ChatMarkdownAssetImage } from "./chat/ChatMarkdownMedia";
 import { FileMarkdownPreview } from "./files/FileMarkdownPreview";
 
@@ -201,6 +207,7 @@ describe("ChatMarkdown workspace images", () => {
       ].join("\n\n"),
     );
 
+    // The Words parser turns backslashes in drive-path destinations into separators.
     expect(testState.resources).toEqual([
       {
         _tag: "media-file",

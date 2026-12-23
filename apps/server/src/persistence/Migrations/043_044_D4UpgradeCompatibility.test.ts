@@ -5,68 +5,12 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { runMigrations } from "../Migrations.ts";
+import { migrationManifest, runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "@d4research/shared/nodeSqliteClient";
 import Migration0041 from "./041_ProjectionThreadTurnUsage.ts";
 import Migration0042 from "./042_ProjectionThreadResumeSchedule.ts";
 
-const upstreamMigrations = [
-  [96, "ProjectionMessageSearchText"],
-  [97, "TurnItemConversationIndex"],
-  [98, "CommandReadIndexes"],
-  [99, "LastExecutedRunIndex"],
-  [100, "TurnItemCounts"],
-  [101, "QueuedTurnInputIndex"],
-  [102, "ProjectionProjectsCustomTitle"],
-  [103, "TurnItemTypeStatusIndex"],
-  [104, "ShellThreadReadIndexes"],
-  [105, "AuthConnectDevices"],
-  [106, "AuthConnectDeniedRequests"],
-  [107, "QueuedTurnInputIndexJsonValid"],
-  [108, "ProviderTurnAttemptIndex"],
-  [109, "TurnItemMessageOrdinalIndex"],
-  [110, "TurnItemInlineWorkOutput"],
-  [111, "RepairStaleTitleRegeneration"],
-  [112, "IssueTrackerBindings"],
-  [113, "ActiveShellIndexIndexes"],
-  [114, "BackgroundRecoveryIndexes"],
-  [115, "TurnStartReadIndexes"],
-  [116, "DelegatedTaskReadIndexes"],
-  [117, "ThreadItemCounts"],
-  [118, "IssueTrackerAdditionalScopes"],
-  [119, "ProjectionProjectsTrackedFolders"],
-  [120, "TaskFolders"],
-  [121, "DropProjectMemories"],
-  [122, "ApnsRegistrations"],
-  [123, "ApnsSessionOwnership"],
-  [124, "RestoreProjectMemories"],
-  [125, "WorktreePathKeyIndex"],
-  [126, "DeferredSlashCommandIndex"],
-  [127, "AgentFeedback"],
-  [128, "IssueTrackerAccounts"],
-  [129, "Workflows"],
-  [130, "SupersededRunAttemptIndex"],
-  [131, "LayoutCommandApprovals"],
-  [132, "WorkflowSkippedRuns"],
-  [133, "WorkflowRunIndexes"],
-  [134, "WorkflowRunTags"],
-  [135, "ForkHistoryMembership"],
-  [136, "WorkflowMailSender"],
-  [137, "WorkflowPools"],
-  [138, "WorkflowRunSubject"],
-  [139, "PeerLinkReachabilityErrors"],
-  [140, "AgentFeedbackErrorCode"],
-  [141, "WorkflowOpenedRunReceipts"],
-  [142, "WorkflowRunTagIndex"],
-  [143, "PullRequestThreadIndex"],
-  [144, "WorkflowRunReferenceLookup"],
-  [145, "ScheduledTaskPendingOutcome"],
-  [146, "ScheduledRunPromptIndex"],
-  [147, "RunRestartContinuationIndex"],
-  [148, "PendingSettleScripts"],
-  [149, "CleanMessageSearchIndex"],
-  [150, "WorkflowRunResultPreviews"],
-] as const;
+const upstreamMigrations = migrationManifest.filter(([id]) => id >= 96);
 
 const upgradeLayer = it.layer(Layer.mergeAll(NodeSqliteClient.layer({ filename: ":memory:" })));
 

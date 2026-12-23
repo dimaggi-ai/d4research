@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - builds real worktree layouts on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- builds real worktree layouts on disk.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -100,6 +100,30 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         const env = yield* createDevRunnerEnv({
           mode: "dev",
           baseEnv: {
+            T3_SERVICE_LAUNCHER_CONTEXT: '{"childVersion":"9.9.9"}',
+            T3_BOOT_SERVICE_UNIT: "t3code.service",
+          },
+          serverOffset: 0,
+          webOffset: 0,
+          t3Home: undefined,
+          browser: undefined,
+          autoBootstrapProjectFromCwd: undefined,
+          logWebSocketEvents: undefined,
+          host: undefined,
+          port: undefined,
+          devUrl: undefined,
+        });
+
+        assert.equal(env.T3_SERVICE_LAUNCHER_CONTEXT, undefined);
+        assert.equal(env.T3_BOOT_SERVICE_UNIT, undefined);
+      }),
+    );
+
+    it.effect.each(["dev"] as const)("leaves the client backend URLs unset in %s mode", (mode) =>
+      Effect.gen(function* () {
+        const env = yield* createDevRunnerEnv({
+          mode,
+          baseEnv: {
             VITE_HTTP_URL: "http://localhost:1234",
             VITE_WS_URL: "ws://localhost:1234",
           },
@@ -155,7 +179,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         const offsets = yield* resolveModePortOffsets({
           mode: "dev",
           startOffset: 0,
-          hasExplicitServerPort: false,
+          explicitServerPort: undefined,
           hasExplicitDevUrl: false,
           checkPortAvailability: (port) => Effect.succeed(!taken.has(port)),
         });
@@ -277,7 +301,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           return { env: captured, vpArgs, tailscaleCalls };
         });
 
-      it.effect("--built --host :: targets the IPv6 loopback a v6-only wildcard answers on", () =>
+      it.effect("keeps an explicit T3CODE_BUNDLED_DEV=0 opt-out", () =>
         Effect.gen(function* () {
           const { env } = yield* shareSpawned({ ambientBundledDev: "0" });
           assert.equal(env?.T3CODE_BUNDLED_DEV, "0");
@@ -300,9 +324,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         }),
       );
 
-      it.effect("--built --host ::1 targets the backend's IPv6 loopback", () =>
+      it.effect("--built --host :: targets the IPv6 loopback a v6-only wildcard answers on", () =>
         Effect.gen(function* () {
-          const { env, tailscaleCalls } = yield* shareSpawned({ built: true, host: "::1" });
+          const { env, tailscaleCalls } = yield* shareSpawned({ built: true, host: "::" });
           const serve = tailscaleCalls.find((args) => args.includes("--bg"));
           assert.equal(serve?.at(-1), `http://[::1]:${env?.T3CODE_PORT}`);
         }),

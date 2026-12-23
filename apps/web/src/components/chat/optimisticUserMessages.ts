@@ -1,6 +1,10 @@
 import type { MessageId, ThreadId } from "@d4research/contracts";
+import { parseUrl } from "@d4research/shared/url";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { AsyncResult, Atom } from "effect/reactivity";
 import type { SetStateAction } from "react";
-import type { ChatMessage } from "../../types";
+import { type ChatMessage, isImageAttachment } from "../../types";
 import { collectUserMessageBlobPreviewUrls } from "../ChatView.logic";
 
 /**
@@ -11,7 +15,8 @@ import { collectUserMessageBlobPreviewUrls } from "../ChatView.logic";
 export interface OptimisticUserMessages {
   readonly threadId: ThreadId;
   readonly messages: ChatMessage[];
-  readonly handoff: Readonly<Record<string, ReadonlyArray<string>>>;
+  /** One slot per image attachment, in order; `null` where the image has no blob preview. */
+  readonly handoff: Readonly<Record<string, ReadonlyArray<string | null>>>;
 }
 
 export function emptyOptimisticUserMessages(threadId: ThreadId): OptimisticUserMessages {
@@ -30,14 +35,18 @@ export function reconcileOptimisticUserMessages(
   if (state.threadId !== threadId) return emptyOptimisticUserMessages(threadId);
   if (!state.messages.some((message) => acknowledgedIds.has(message.id))) return state;
   const messages: ChatMessage[] = [];
-  const handoff: Record<string, ReadonlyArray<string>> = { ...state.handoff };
+  const handoff: Record<string, ReadonlyArray<string | null>> = { ...state.handoff };
   for (const message of state.messages) {
     if (!acknowledgedIds.has(message.id)) {
       messages.push(message);
       continue;
     }
-    const previewUrls = collectUserMessageBlobPreviewUrls(message);
-    if (previewUrls.length > 0) handoff[message.id] = previewUrls;
+    const previewUrls = (message.attachments ?? []).flatMap((attachment) =>
+      attachment.type === "image" && isImageAttachment(attachment)
+        ? [attachment.previewUrl?.startsWith("blob:") ? attachment.previewUrl : null]
+        : [],
+    );
+    if (previewUrls.some((url) => url !== null)) handoff[message.id] = previewUrls;
   }
   return { ...state, messages, handoff };
 }
@@ -78,3 +87,100 @@ export interface OptimisticBlobPreviews {
   readonly release: (threadId: ThreadId, message: ChatMessage) => void;
   readonly revokeThread: (threadId: ThreadId) => void;
 }
+
+export function createOptimisticBlobPreviews(): OptimisticBlobPreviews {
+  const ownedByThread = new Map<ThreadId, Set<string>>();
+  const handedOff = new Set<string>();
+  const revoke = (threadId: ThreadId, previewUrls: ReadonlyArray<string>) => {
+    const owned = ownedByThread.get(threadId);
+    for (const previewUrl of previewUrls) {
+      owned?.delete(previewUrl);
+      handedOff.delete(previewUrl);
+      if (typeof URL !== "undefined") URL.revokeObjectURL(previewUrl);
+    }
+  };
+  return {
+    track: (threadId, message) => {
+      const previewUrls = collectUserMessageBlobPreviewUrls(message);
+      if (previewUrls.length === 0) return;
+      const owned = ownedByThread.get(threadId) ?? new Set<string>();
+      for (const previewUrl of previewUrls) owned.add(previewUrl);
+      ownedByThread.set(threadId, owned);
+    },
+    handOff: (state) => {
+      for (const previewUrls of Object.values(state.handoff)) {
+        for (const previewUrl of previewUrls) if (previewUrl) handedOff.add(previewUrl);
+      }
+    },
+    revoke,
+    release: (threadId, message) =>
+      revoke(
+        threadId,
+        collectUserMessageBlobPreviewUrls(message).filter((url) => !handedOff.has(url)),
+      ),
+    revokeThread: (threadId) => {
+      revoke(threadId, [...(ownedByThread.get(threadId) ?? [])]);
+      ownedByThread.delete(threadId);
+    },
+  };
+}
+
+// Server asset URLs carry a signed token, so the error keeps only where the image was loaded from.
+class ImagePreloadError extends Schema.TaggedError<ImagePreloadError>()("ImagePreloadError", {
+  protocol: Schema.String,
+  host: Schema.String,
+}) {
+  static fromUrl(url: string) {
+    const parsed = parseUrl(url, globalThis.location?.href);
+    return new ImagePreloadError({ protocol: parsed?.protocol ?? "", host: parsed?.host ?? "" });
+  }
+}
+
+const preloadImage = Effect.fn("optimisticUserMessages.preloadImage")(function* (url: string) {
+  yield* Effect.callback<void, ImagePreloadError>((resume) => {
+    const image = new Image();
+    image.addEventListener("load", () => resume(Effect.void), { once: true });
+    image.addEventListener("error", () => resume(Effect.fail(ImagePreloadError.fromUrl(url))), {
+      once: true,
+    });
+    image.src = url;
+    return Effect.sync(() => {
+      image.src = "";
+    });
+  });
+});
+
+/**
+ * Loads one handoff's server previews, keyed by `[serverUrls, blobUrls]`. Once they have all
+ * loaded the blobs are no longer shown, so they are revoked here, once per load. A failed load
+ * keeps the handoff, and its blobs, until the thread is left.
+ */
+const handoffPreloadAtom = Atom.family((key: string) => {
+  const [serverUrls, blobUrls] = JSON.parse(key) as [string[], string[]];
+  return Atom.make(
+    typeof Image === "undefined"
+      ? Effect.never
+      : Effect.forEach(serverUrls, preloadImage, { concurrency: "unbounded", discard: true }).pipe(
+          Effect.tap(() =>
+            Effect.sync(() => {
+              for (const blobUrl of blobUrls) URL.revokeObjectURL(blobUrl);
+            }),
+          ),
+        ),
+  );
+});
+
+/**
+ * The message ids, among `[messageId, serverUrls, blobUrls]` entries, whose server previews have
+ * loaded. Each handoff preloads in its own atom, so a change to the set does not restart the rest.
+ */
+export const loadedHandoffMessageIdsAtom = Atom.family((key: string) => {
+  const preloads = JSON.parse(key) as Array<[MessageId, string[], string[]]>;
+  return Atom.make((get) =>
+    preloads.flatMap(([messageId, serverUrls, blobUrls]) =>
+      AsyncResult.isSuccess(get(handoffPreloadAtom(JSON.stringify([serverUrls, blobUrls]))))
+        ? [messageId]
+        : [],
+    ),
+  );
+});

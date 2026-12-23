@@ -1,0 +1,85 @@
+import * as Schema from "effect/Schema";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+
+import { AuthEnvironmentScope } from "./auth.ts";
+import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+
+export class EnvironmentScopeRequiredError extends Schema.TaggedError<EnvironmentScopeRequiredError>()(
+  "EnvironmentScopeRequiredError",
+  {
+    code: Schema.Literal("insufficient_scope"),
+    requiredScope: AuthEnvironmentScope,
+    requiredPermission: Schema.optionalKey(Schema.String),
+    traceId: TrimmedNonEmptyString,
+  },
+  { httpApiStatus: 403 },
+) {
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(EnvironmentScopeRequiredError)(this, { status: 403 });
+  }
+
+  override get message(): string {
+    return `This request needs the ${this.requiredPermission ?? this.requiredScope} scope, which this client does not have.`;
+  }
+}
+
+export class EnvironmentHttpBadRequestError extends Schema.TaggedError<EnvironmentHttpBadRequestError>()(
+  "EnvironmentHttpBadRequestError",
+  {
+    message: Schema.String,
+  },
+  { httpApiStatus: 400 },
+) {
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(EnvironmentHttpBadRequestError)(this, { status: 400 });
+  }
+}
+
+export class EnvironmentHttpUnauthorizedError extends Schema.TaggedError<EnvironmentHttpUnauthorizedError>()(
+  "EnvironmentHttpUnauthorizedError",
+  {
+    message: Schema.String,
+  },
+  { httpApiStatus: 401 },
+) {
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(EnvironmentHttpUnauthorizedError)(this, { status: 401 });
+  }
+}
+
+export class EnvironmentHttpForbiddenError extends Schema.TaggedError<EnvironmentHttpForbiddenError>()(
+  "EnvironmentHttpForbiddenError",
+  {
+    message: Schema.String,
+  },
+  { httpApiStatus: 403 },
+) {
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(EnvironmentHttpForbiddenError)(this, { status: 403 });
+  }
+}
+
+export class EnvironmentHttpInternalServerError extends Schema.TaggedError<EnvironmentHttpInternalServerError>()(
+  "EnvironmentHttpInternalServerError",
+  {
+    message: Schema.String,
+  },
+  { httpApiStatus: 500 },
+) {
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(EnvironmentHttpInternalServerError)(this, { status: 500 });
+  }
+}
+
+export class EnvironmentHttpConflictError extends Schema.TaggedError<EnvironmentHttpConflictError>()(
+  "EnvironmentHttpConflictError",
+  {
+    message: Schema.String,
+  },
+  { httpApiStatus: 409 },
+) {
+  [HttpServerRespondable.symbol]() {
+    return HttpServerResponse.schemaJson(EnvironmentHttpConflictError)(this, { status: 409 });
+  }
+}

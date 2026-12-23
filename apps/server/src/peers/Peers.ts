@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 /**
  * What an agent here can do with the user's other environments: discover them, exchange files
  * and relay conversation requests. This server cannot reach another one, so every request goes to a

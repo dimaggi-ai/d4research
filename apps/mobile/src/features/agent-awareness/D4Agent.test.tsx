@@ -1,6 +1,10 @@
 import * as Option from "effect/Option";
+import * as Effect from "effect/Effect";
+import { serializeAssistantCitation } from "@d4research/shared/assistantCitations";
+import type { ThreadComposerSlotProps } from "../threads/threadScreenSlots";
 import * as DateTime from "effect/DateTime";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@d4research/client-runtime/state/threads";
+import { IDLE_THREAD_SELECTION } from "@d4research/client-runtime/state/thread-selection";
 import type { ThreadFeedProps } from "../threads/ThreadFeed";
 import { environmentProjects } from "../../state/projects";
 import { AtomRegistry } from "effect/reactivity";
@@ -34,6 +38,7 @@ import {
   type ModelSelection,
   type ServerProvider,
 } from "@d4research/contracts";
+import { latestNiaNotice } from "./d4AgentPresentation";
 
 const mocks = vi.hoisted(() => ({
   projection: null as OrchestrationV2ThreadProjection | null,
@@ -116,6 +121,7 @@ vi.mock("../../state/threads", () => ({
   olderSettledThreads: { shelfAtom: () => "older-settled" },
 }));
 vi.mock("../../components/ComposerSurface", () => ({
+  INLINE_EDITOR_MIN_WIDTH: "40%",
   useCompactComposerEditor: () => ({ isExpanded: false, editorProps: {} }),
 }));
 vi.mock("../settings/appearance/useScaledTextRole", () => ({
@@ -134,7 +140,11 @@ vi.mock("react-native-reanimated", () => ({
   useSharedValue: (value: unknown) => ({ value }),
   useDerivedValue: (fn: () => unknown) => ({ value: fn() }),
 }));
-vi.mock("../../state/preferences", () => ({ mobilePreferencesAtom: "preferences" }));
+vi.mock("../../state/preferences", () => ({
+  loadResizeImageAttachments: async () => true,
+  mobilePreferencesAtom: "preferences",
+  saveMobilePreferences: "save-preferences",
+}));
 vi.mock("../threads/WorkspaceMutationIdProvider", () => ({
   WorkspaceMutationIdProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -164,7 +174,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   useAtomValue: (value: string) =>
     value === "preferences"
       ? { _tag: "Success", value: { toolCallVisibility: "showAll" } }
-      : value === "older-settled" || value === "thread-row-permissions"
+      : value === "older-settled" || value === "row-permissions"
         ? new Map()
         : value === "list-environments"
           ? {
@@ -201,16 +211,8 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
             : mocks.allowed,
 }));
 vi.mock("../../state/presentation", () => ({ threadListEnvironmentsAtom: "list-environments" }));
-vi.mock("expo-image", () => ({ Image: () => null }));
-vi.mock("react-native-svg", () => ({
-  Defs: () => null,
-  LinearGradient: () => null,
-  Path: () => null,
-  Stop: () => null,
-  Svg: () => null,
-}));
 vi.mock("../../state/thread-row-permissions-atom", () => ({
-  threadRowPermissionsAtom: "thread-row-permissions",
+  threadRowPermissionsAtom: "row-permissions",
 }));
 vi.mock("../../state/server", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
@@ -282,11 +284,16 @@ vi.mock("../../state/entities", async () => {
       link: { environmentId: EnvironmentId | null; threadId: ThreadId },
       messageEnvironmentId: EnvironmentId,
     ) => ({ environmentId: link.environmentId ?? messageEnvironmentId, threadId: link.threadId }),
-    useQuietThreadShell: () =>
+    useThreadShell: () =>
       mocks.routeShellMissing
         ? null
-        : { projectId: mocks.state?.projectId, id: mocks.state?.threadId },
-    useThreadShell: () =>
+        : {
+            projectId: mocks.state?.projectId,
+            id: mocks.state?.threadId,
+            updatedAt: "2026-10-24T12:00:00.000Z",
+            lastVisitedAt: mocks.lastVisitedAt,
+          },
+    useQuietThreadShell: () =>
       mocks.routeShellMissing
         ? null
         : {
@@ -300,6 +307,9 @@ vi.mock("../../state/entities", async () => {
       mocks.projects.find((project) => project.id === ref?.projectId) ?? null,
     useThreadShells: () => mocks.threads,
     useEnvironmentServerConfig: () => ({
+      environment: {
+        capabilities: { attachmentUploads: true, fileAttachments: { maxUploadBytes: 4096 } },
+      },
       settings: {
         ...DEFAULT_SERVER_SETTINGS,
         providerInstances: {
@@ -318,19 +328,68 @@ vi.mock("../../state/entities", async () => {
   };
 });
 vi.mock("./useD4AgentState", () => ({
-  useD4AgentIdentity: () => ({ data: mocks.state }),
   useD4AgentState: (_environmentId: EnvironmentId, enabled = true) => ({
     data: enabled && !mocks.statePending && !mocks.stateUnavailable ? mocks.state : null,
     refresh: mocks.refresh,
     isPending: mocks.statePending,
     error: null,
   }),
+  useD4AgentIdentity: (_environmentId: EnvironmentId, enabled = true) => ({
+    data:
+      enabled && mocks.state && !mocks.statePending && !mocks.identityMissing
+        ? {
+            threadId: mocks.state.threadId,
+            projectId: mocks.state.projectId,
+            latestNoticeAt: latestNiaNotice(mocks.state),
+          }
+        : null,
+    refresh: mocks.refresh,
+  }),
 }));
-vi.mock("@react-navigation/native-stack", () => ({ useHeaderHeight: () => 0 }));
+// Home and thread routes now reach native-only dependencies: the Expo runtime (needs Metro's
+// __DEV__), Uniwind's web build, and packages that require Flow-typed React Native directly.
+vi.mock("../threads/CustomSnoozeSheet", () => ({ CustomSnoozeSheet: () => null }));
+vi.mock("expo-haptics", () => ({
+  ImpactFeedbackStyle: { Light: "light" },
+  impactAsync: async () => {},
+  selectionAsync: async () => {},
+}));
+vi.mock("expo-glass-effect", () => ({
+  GlassView: () => null,
+  isLiquidGlassAvailable: () => false,
+}));
+vi.mock("expo-blur", () => ({ BlurView: () => null }));
+vi.mock("uniwind", () => ({ withUniwind: <T,>(component: T) => component }));
+vi.mock("../threads/ThreadListSelectionBar", () => ({
+  useThreadListSelection: () => ({
+    selectionMode: false,
+    selectedThreadKeys: new Set<string>(),
+    startSelection: () => {},
+    toggleSelection: () => {},
+    cancelSelection: () => {},
+    selectionBar: null,
+  }),
+}));
 vi.mock("@react-navigation/elements", async () => {
   const { createContext } = await import("react");
-  return { HeaderHeightContext: createContext(0) };
+  return { HeaderHeightContext: createContext<number | undefined>(undefined) };
 });
+vi.mock("expo-linking", () => ({ createURL: (path: string) => `t3code://${path}` }));
+vi.mock("react-native-svg", () => ({
+  Svg: () => null,
+  Path: () => null,
+  G: () => null,
+  Defs: () => null,
+  LinearGradient: () => null,
+  Stop: () => null,
+}));
+vi.mock("../home/ThreadUndoNotice", () => ({ ThreadUndoNotice: () => null }));
+vi.mock("../threads/ThreadAgentsSheet", () => ({
+  ThreadAgentsSheet: () => null,
+  useThreadHasSubagents: () => false,
+}));
+vi.mock("expo-image", () => ({ Image: () => null }));
+vi.mock("@react-navigation/native-stack", () => ({ useHeaderHeight: () => 0 }));
 vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 }));
 vi.mock("@react-navigation/native", () => ({
   createNavigationContainerRef: () => ({ current: null }),
@@ -343,11 +402,9 @@ vi.mock("../../lib/runtime", async () => {
   return { layer: Layer.empty, runtime: {} };
 });
 vi.mock("expo-secure-store", () => ({
-  WHEN_UNLOCKED_THIS_DEVICE_ONLY: "WHEN_UNLOCKED_THIS_DEVICE_ONLY",
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 0,
   deleteItemAsync: vi.fn(),
-  getItem: vi.fn(),
   getItemAsync: vi.fn(),
-  setItem: vi.fn(),
   setItemAsync: vi.fn(),
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: mocks.openExternal }));
@@ -442,10 +499,7 @@ vi.mock("../voice-input/useVoiceInputController", () => ({
   }),
 }));
 vi.mock("../voice-input/ComposerDictationControl", () => ({
-  ComposerDictationDraftContent: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  ComposerDictationStartAction: ({
+  ComposerDictationButton: ({
     isAvailable,
     disabled,
     onStart,
@@ -459,12 +513,67 @@ vi.mock("../voice-input/ComposerDictationControl", () => ({
         Start dictation
       </button>
     ) : null,
-  ComposerDictationToolbar: () => null,
-  ComposerDictationCancelAction: () => null,
-  ComposerDictationStatus: () => null,
-  ComposerDictationPrimaryAction: () => null,
+  ComposerDictationLevelPill: () => null,
+  ComposerDictationError: () => null,
+}));
+vi.mock("../threads/ComposerAttachmentButton", () => ({
+  ComposerAttachmentButton: ({
+    disabled,
+    onPickFiles,
+  }: {
+    disabled: boolean;
+    onPickFiles: () => Promise<void>;
+  }) => (
+    <button disabled={disabled} onClick={onPickFiles}>
+      Choose Files
+    </button>
+  ),
+}));
+vi.mock("../../components/ComposerAttachmentStrip", () => ({
+  ComposerAttachmentStrip: ({
+    attachments,
+    onRemove,
+  }: {
+    attachments: { id: string; name: string }[];
+    onRemove: (id: string) => void;
+  }) =>
+    attachments.map((file) => (
+      <button key={file.id} onClick={() => onRemove(file.id)}>
+        {file.name}
+      </button>
+    )),
+}));
+vi.mock("../../lib/composerImages", () => ({
+  pickComposerFiles: async () => ({
+    files: [{ id: "local", name: "event.ics", type: "file" }],
+    error: null,
+  }),
+}));
+vi.mock("../../state/use-composer-drafts", () => ({
+  scheduleUnusedComposerAttachmentCleanup: async () => {},
+}));
+vi.mock("../../lib/attachmentUpload", () => ({
+  uploadComposerAttachment: () => Effect.succeed("uploaded"),
+  uploadedReference: (file: { name: string }, id: string) => ({
+    name: file.name,
+    id,
+    type: "file",
+  }),
 }));
 vi.mock("../threads/ThreadComposer", () => ({
+  SendActionButton: ({
+    accessibilityLabel,
+    disabled,
+    onSend,
+  }: {
+    accessibilityLabel: string;
+    disabled: boolean;
+    onSend: () => void;
+  }) => (
+    <button disabled={disabled} onClick={() => onSend()}>
+      {accessibilityLabel}
+    </button>
+  ),
   COMPOSER_COLLAPSED_CHROME: 0,
   COMPOSER_EXPANDED_CHROME: 0,
   COMPOSER_LAYOUT_TRANSITION: undefined,
@@ -550,9 +659,13 @@ vi.mock("react-native-gesture-handler", () => ({
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
-vi.mock("../../native/v5-workspace-context", async () => ({
-  NativePrimaryColumnContext: (await import("react")).createContext(null),
-}));
+vi.mock("../../native/v5-workspace-context", async () => {
+  const { createContext } = await import("react");
+  return {
+    NativePrimaryColumnContext: createContext(null),
+    NativeWorkspaceTabActivityContext: createContext(null),
+  };
+});
 
 vi.mock("../../native/native-layout-metrics", () => ({
   useNativeColumnLayoutMetrics: () => null,
@@ -572,13 +685,13 @@ vi.mock("../../state/queries", () => ({
 vi.mock("../keyboard/threadKeyboardShortcuts", () => ({ useThreadJumpShortcuts: () => undefined }));
 vi.mock("../../state/thread-order", () => ({ usePendingThreadOrder: () => null }));
 vi.mock("../../state/use-thread-outbox", () => ({ useQueuedThreadKeys: () => new Set() }));
-vi.mock("../threads/thread-list-v2-items", () => ({
-  ThreadListV2PendingRow: () => null,
-  ThreadListV2Row: () => null,
-  ThreadListV2SettledShelfHeader: () => null,
-  ThreadListV2ShowMoreRow: () => null,
-  ThreadListV2SnoozedShelfHeader: () => null,
-  ThreadListV2WorkingShelfHeader: () => null,
+vi.mock("../threads/thread-list-items", () => ({
+  ThreadListPendingRow: () => null,
+  ThreadListRow: () => null,
+  ThreadListSettledShelfHeader: () => null,
+  ThreadListShowMoreRow: () => null,
+  ThreadListSnoozedShelfHeader: () => null,
+  ThreadListWorkingShelfHeader: () => null,
 }));
 vi.mock("../threads/threadListAnimations", () => ({
   THREAD_SIDEBAR_ROW_LAYOUT: undefined,
@@ -590,8 +703,8 @@ vi.mock("../threads/thread-provider-instance", () => ({
 vi.mock("../threads/use-open-thread-pull-requests", () => ({
   useOpenThreadPullRequests: () => () => undefined,
 }));
-vi.mock("../threads/use-thread-list-v2-shelf-preferences", () => ({
-  useThreadListV2ShelfPreferences: () => ({
+vi.mock("../threads/use-thread-list-shelf-preferences", () => ({
+  useThreadListShelfPreferences: () => ({
     loaded: true,
     settledShelfExpanded: false,
     snoozedShelfExpanded: false,
@@ -603,19 +716,14 @@ vi.mock("../home/thread-swipe-actions", () => ({
   SwipeableScrollGateProvider: ({ children }: { children: React.ReactNode }) => children,
   useSwipeableScrollGate: () => ({ swipeEnabled: false, scrollGateHandlers: {} }),
 }));
-vi.mock("../home/FabScrollContext", async () => ({
-  FabTopContext: (await import("react")).createContext<number | null>(null),
+vi.mock("../home/FabScrollContext", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../home/FabScrollContext")>()),
   useFabScroll: () => null,
 }));
-vi.mock("../layout/workspace/WorkspaceTabsContext", () => {
-  const controls = { bottomClearance: 0, getScrollOffset: () => 0, recordScrollOffset: () => {} };
-  return {
-    useWorkspaceTabs: () => ({ getScrollOffset: () => 0, state: { tabs: { threads: {} } } }),
-    useWorkspaceTabControls: () => controls,
-    useWorkspaceTabsSelector: (select: (state: { tabs: { threads: object } }) => unknown) =>
-      select({ tabs: { threads: {} } }),
-  };
-});
+vi.mock("../layout/workspace/WorkspaceTabsContext", () => ({
+  useWorkspaceTabControls: () => ({ getScrollOffset: () => 0 }),
+  useWorkspaceTabsSelector: () => ({}),
+}));
 vi.mock("../layout/workspace/ListFilterMenu", () => ({
   ListFilterMenu: ({ label, actions }: { label: string; actions: Array<{ title: string }> }) => (
     <div>
@@ -713,6 +821,7 @@ vi.mock("../../state/use-remote-environment-registry", () => ({
   useRemoteConnections: vi.fn(),
   useRemoteConnectionStatus: vi.fn(),
   useRemoteEnvironmentRuntime: vi.fn(),
+  useSavedEnvironmentLabels: () => new Map(),
 }));
 vi.mock("../../state/use-terminal-session", () => ({ useKnownTerminalSessions: vi.fn() }));
 vi.mock("../../lib/uuid", () => ({ uuidv4: vi.fn() }));
@@ -721,7 +830,25 @@ vi.mock("../../state/session", () => ({
   readEnvironmentScope: vi.fn(),
   useEnvironmentScope: vi.fn(),
 }));
-vi.mock("../../state/use-thread-detail", () => ({ useSelectedThreadDetailState: vi.fn() }));
+vi.mock("../../state/use-thread-detail", () => ({
+  useSelectedThreadDetailState: vi.fn(),
+  useQuietThreadStructure: () => (mocks.projection ? { projection: mocks.projection } : null),
+  useThreadDetailState: ({
+    environmentId,
+    threadId,
+  }: {
+    environmentId: EnvironmentId;
+    threadId: ThreadId;
+  }) => {
+    mocks.threadTarget(environmentId, threadId);
+    return {
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      data: Option.fromNullishOr(mocks.projection),
+      status: "live",
+    };
+  },
+  useTimelineTurnItems: () => mocks.projection?.visibleTurnItems ?? [],
+}));
 vi.mock("../../state/use-thread-selection", async () => ({
   ThreadSelectionParamsContext: (await import("react")).createContext(null),
   useThreadSelection: vi.fn(),
@@ -848,7 +975,7 @@ function ThreadScreenProbe({ shownThreadId }: { shownThreadId: ThreadId | null }
   return (
     <div data-shown={shownThreadId} data-selected={String(selection?.threadId)}>
       <h1>{slots.title}</h1>
-      {(mapFeedItems === null ? rows : mapFeedItems(rows)).map((row) => (
+      {(mapFeedItems === null ? rows : mapFeedItems(rows, null)).map((row) => (
         <div key={row.item.id} data-item-id={row.item.id}>
           {row.item.type === "assistant_message" || row.item.type === "user_message"
             ? row.item.text
@@ -871,7 +998,12 @@ const renderNiaRoute = (routeThreadId: ThreadId) =>
       {(shown) => <ThreadScreenProbe shownThreadId={shown} />}
     </D4AgentRoute>,
   );
-const renderComposer = (state: D4AgentState) =>
+const renderComposer = (
+  state: D4AgentState,
+  options: Pick<ThreadComposerSlotProps, "running" | "insertQuoteRef"> & {
+    readonly onOpenApprovals?: () => void;
+  } = {},
+) =>
   root.render(
     <D4AgentComposer
       environmentId={environmentId}
@@ -883,6 +1015,7 @@ const renderComposer = (state: D4AgentState) =>
       onHeightChange={() => undefined}
       onEditorFocusChange={() => undefined}
       onSent={mocks.composerSent}
+      {...options}
     />,
   );
 const shownThread = () =>
@@ -975,10 +1108,6 @@ it("refreshes an open CTO result after completion without collapsing its details
     result: "Asked, answer will be posted.",
   };
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  const log = [...container.querySelectorAll("button")].find(
-    (item) => item.textContent === "History",
-  )!;
-  await act(async () => log.click());
   const review = [...container.querySelectorAll("button")].find(
     (item) => item.textContent === "Review action",
   )!;
@@ -1060,15 +1189,15 @@ it("shows the routed Nia session on the ordinary thread screen with Nia's compos
   );
   expect(container.querySelector("h1")?.textContent).toBe("Nia");
   expect(container.textContent).toContain("Ordinary projected reply");
-  // The server posts overviews as real notifications, so the chat keeps them in the feed.
-  expect(container.textContent).toContain("Server overview line");
+  // Overviews are system notifications on the thread; the chat leaves them to History.
+  expect(container.querySelector('[data-item-id="d4-overview:1"]')).toBeNull();
   expect(container.querySelector('[data-item-id="html"]')).not.toBeNull();
   expect(container.querySelector('[data-item-id="command"]')).not.toBeNull();
   expect(container.textContent).not.toContain("State transcript must not render");
   expect(container.querySelector('textarea[aria-label="Message Nia"]')).not.toBeNull();
 });
 
-it("shows current-context reports once in the chat and in History", async () => {
+it("keeps current-context reports in History and out of the chat feed", async () => {
   mocks.state = {
     ...mocks.state!,
     transcript: [
@@ -1099,15 +1228,10 @@ it("shows current-context reports once in the chat and in History", async () => 
     ],
   };
   await act(() => renderNiaRoute(threadId));
-  expect(container.textContent?.match(/Research report is ready/g)).toHaveLength(1);
+  expect(container.textContent).not.toContain("Research report is ready");
   expect(container.textContent).not.toContain("Other context report");
   expect(container.textContent).not.toContain("Duplicate state reply");
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  await act(async () =>
-    [...container.querySelectorAll("button")]
-      .find((item) => item.textContent === "History")!
-      .click(),
-  );
   expect(container.textContent).toContain("Research report is ready");
   expect(container.textContent).not.toContain("Other context report");
   expect(container.textContent).not.toContain("Duplicate state reply");
@@ -1134,35 +1258,71 @@ it("highlights a new reply until visited and keeps task controls out of the comp
   expect(container.querySelector(".bg-blue-500")).toBeNull();
   await act(() => renderComposer(mocks.state!));
   expect(container.querySelector('button[aria-label="Scheduled tasks"]')).toBeNull();
+  const onOpenApprovals = vi.fn();
+  await act(() =>
+    renderComposer(
+      {
+        ...mocks.state!,
+        actionLog: [
+          {
+            id: "send-1",
+            type: "send",
+            targetId: ThreadId.make("target-thread"),
+            preview: "Continue the interrupted run",
+            status: "pending",
+            createdAt: "2026-10-24T12:00:00.000Z",
+            resolvedAt: null,
+          },
+        ],
+      },
+      { onOpenApprovals },
+    ),
+  );
+  const reviewButton = container.querySelector<HTMLButtonElement>(
+    'button[aria-label="1 approval waiting for you"]',
+  );
+  expect(reviewButton).not.toBeNull();
+  await act(async () => reviewButton!.click());
+  expect(onOpenApprovals).toHaveBeenCalledOnce();
 });
 
-it("keeps the previous Nia chat on screen while a new session thread is still empty", async () => {
-  const previous = ThreadId.make("previous-nia");
-  mocks.state = { ...mocks.state!, chatThreadIds: [previous, threadId] };
-  mocks.projection = threadProjection(threadId, []);
-  await act(() => renderNiaRoute(threadId));
-  expect(shownThread()).toBe(previous);
-  const disk = {
-    threadId: ThreadId.make("disk"),
-    title: "Disk",
-    completedAt: "2026-10-26T12:30:00.000Z",
+it("shows the earlier conversation while a new Nia session is still empty", async () => {
+  const waitingNotice = {
+    ...itemBase("forgotten:1"),
+    type: "notification" as const,
+    source: { kind: "system" as const },
+    outcome: "completed" as const,
+    summary: "Waiting",
+    detail: "Waiting",
   };
-  mocks.state = { ...mocks.state!, waitingThreads: [disk] };
-  await act(() => renderNiaRoute(threadId));
-  expect(shownThread()).toBe(previous);
-  expect(container.textContent).toContain("Waiting on you");
-  mocks.projection = threadProjection(threadId, [
-    {
-      ...itemBase("d4-overview-post:1"),
-      type: "notification",
-      source: { kind: "system" },
-      outcome: "completed",
-      summary: "Overview",
-      detail: "Needs you",
-    },
-  ]);
-  await act(() => renderNiaRoute(threadId));
-  expect(shownThread()).toBe(threadId);
+  mocks.state = {
+    ...mocks.state!,
+    chatThreadIds: [ThreadId.make("previous-nia"), threadId],
+    transcript: [
+      {
+        id: "older-reply",
+        role: "assistant",
+        context: "Global",
+        text: "Said two sessions ago",
+        createdAt: "2020-01-01T00:00:00.000Z",
+        links: [],
+      },
+    ],
+    waitingThreads: [
+      {
+        threadId: ThreadId.make("disk"),
+        title: "Disk",
+        completedAt: "2026-10-26T12:30:00.000Z",
+      },
+    ],
+  };
+  for (const items of [[], [waitingNotice]]) {
+    mocks.projection = threadProjection(threadId, items);
+    await act(() => renderNiaRoute(threadId));
+    expect(shownThread()).toBe(threadId);
+    expect(container.textContent).toContain("Said two sessions ago");
+    expect(container.textContent).toContain("Waiting on you");
+  }
 });
 
 it("follows Nia's active session after context changes while retaining an explicit historical route", async () => {
@@ -1202,8 +1362,7 @@ it("shows the active Nia session after sending from an archived route", async ()
       .find((button) => button.textContent === "Send")!
       .click(),
   );
-  // The active session is still empty here, so its feed keeps the previous chat on screen.
-  expect(mocks.threadTarget).toHaveBeenCalledWith(environmentId, threadId);
+  expect(shownThread()).toBe(threadId);
   // The screen follows its feed to the end so the reply shows as it arrives.
   expect(mocks.composerSent).toHaveBeenCalledOnce();
 });
@@ -1394,6 +1553,7 @@ it("saves the picked task model on the server without changing Nia's chat model"
   await act(() => renderComposer(mocks.state!));
   const press = (label: string) =>
     [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  await act(async () => press("Chat model").click());
   await act(async () =>
     press(
       `Task · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,
@@ -1418,11 +1578,68 @@ it("saves the picked task model on the server without changing Nia's chat model"
   expect(mocks.send).not.toHaveBeenCalled();
 });
 
+it("removes a picked file and preserves an attachment-only draft across a failed send", async () => {
+  await act(() => renderComposer(mocks.state!));
+  const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((item) => item.textContent === label)!;
+  await act(async () => button("Choose Files").click());
+  await act(async () => button("event.ics").click());
+  expect(button("Send").disabled).toBe(true);
+  await act(async () => button("Choose Files").click());
+  mocks.send.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => button("Send").click());
+  expect(button("event.ics")).toBeDefined();
+  await act(async () => button("Send").click());
+  expect(mocks.send).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({
+        text: "",
+        attachments: [{ id: "uploaded", name: "event.ics", type: "file" }],
+      }),
+    }),
+  );
+  expect(button("event.ics")).toBeUndefined();
+});
+
+it("queues a readable quote in Nia's own draft while a turn is running", async () => {
+  const insertQuoteRef: NonNullable<ThreadComposerSlotProps["insertQuoteRef"]> = { current: null };
+  await act(() => renderComposer(mocks.state!, { running: true, insertQuoteRef }));
+  const quote = serializeAssistantCitation({
+    version: 1,
+    environmentId,
+    threadId,
+    messageId: MessageId.make("response"),
+    text: "Sunnyvale",
+    start: 0,
+    end: 9,
+    prefix: "",
+    suffix: "",
+  });
+  await act(() => {
+    expect(insertQuoteRef.current?.(quote)).toBe(true);
+  });
+  const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Nia"]')!;
+  expect(input.value.trim()).toBe("> Sunnyvale");
+  const queue = [...container.querySelectorAll("button")].find(
+    (button) => button.textContent === "Queue",
+  );
+  await act(async () => queue!.click());
+  expect(mocks.send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      input: expect.objectContaining({
+        text: "> Sunnyvale",
+        followUpBehavior: "queue",
+      }),
+    }),
+  );
+});
+
 it("always shows a concrete task model and dictates into the Nia draft", async () => {
   await act(() => renderComposer(mocks.state!));
   const press = (label: string) =>
     [...container.querySelectorAll("button")].find((item) => item.textContent === label);
-  expect(container.textContent).not.toContain("No task model");
+  expect(container.textContent).not.toContain("Task ·");
+  await act(async () => press("Chat model")!.click());
   expect(
     press(
       `Task · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.instanceId} · ${DEFAULT_D4_AGENT_TASK_MODEL_SELECTION.model}`,
@@ -1534,6 +1751,23 @@ it.each(["research", "pipeline"] as const)(
           options: [{ id: "reasoningEffort", value: "high" }],
         },
       },
+      ...(type === "research"
+        ? {
+            launch: {
+              projectId: ProjectId.make("target-project"),
+              workspaceRoot: "/work/research",
+              workspace: "worktree" as const,
+              runtimeMode: "approval-required",
+              mode: "single" as const,
+              modelSelection: {
+                instanceId: ProviderInstanceId.make("codex-instance"),
+                model: "gpt-test",
+                options: [{ id: "reasoningEffort", value: "high" }],
+              },
+              prompt: "Resolved research instructions",
+            },
+          }
+        : {}),
       status: "pending",
       createdAt,
       resolvedAt: null,
@@ -1548,7 +1782,14 @@ it.each(["research", "pipeline"] as const)(
     expect(container.textContent).toContain("Pipeline · research:focused");
     expect(container.textContent).toContain("Model · codex-instance · gpt-test");
     expect(container.textContent).toContain("Task model option · reasoningEffort: high");
-    expect(container.textContent).toContain("Detailed approved research prompt");
+    if (type === "research") {
+      expect(container.textContent).toContain("Folder · /work/research (new worktree)");
+      expect(container.textContent).toContain("Runtime · approval-required");
+      expect(container.textContent).toContain("Resolved research instructions");
+      expect(container.textContent).not.toContain("Detailed approved research prompt");
+    } else {
+      expect(container.textContent).toContain("Detailed approved research prompt");
+    }
     expect(mocks.resolve).not.toHaveBeenCalled();
     await act(async () =>
       [...container.querySelectorAll("button")]
@@ -1618,11 +1859,6 @@ it("shows the immutable worker options and schedule before approval and in histo
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
   await act(async () =>
     [...container.querySelectorAll("button")]
-      .find((item) => item.textContent === "History")!
-      .click(),
-  );
-  await act(async () =>
-    [...container.querySelectorAll("button")]
       .find((item) => item.textContent === "Review action")!
       .click(),
   );
@@ -1647,11 +1883,6 @@ it("restores an automatically archived thread only after Undo archive", async ()
     ],
   };
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  await act(async () =>
-    [...container.querySelectorAll("button")]
-      .find((item) => item.textContent === "History")!
-      .click(),
-  );
   expect(mocks.undo).not.toHaveBeenCalled();
   await act(async () =>
     [...container.querySelectorAll("button")]
@@ -1730,8 +1961,9 @@ it("pins the agent above filters in the actual mobile HomeScreen", async () => {
       hasPendingShellSnapshot: false,
       shellSnapshotError: null,
     },
-    savedConnectionsById: {},
-    environments: [{ environmentId, label: "Local", connectionState: "connected" }],
+    environments: [
+      { environmentId, label: "Local", icon: "laptopcomputer", connectionState: "connected" },
+    ],
     searchQuery: "",
     selectedEnvironmentId: null,
     selectedProjectKey: null,
@@ -1760,7 +1992,21 @@ it("pins the agent above filters in the actual mobile HomeScreen", async () => {
     onDeletePendingTask: noop,
     onNewThreadOnBranch: noop,
     onNewThreadInProject: noop,
-    noticeClearance: 0,
+    selection: IDLE_THREAD_SELECTION,
+    onSelectionChange: noop,
+    bulkActions: {
+      settleThreads: async () => 0,
+      unsettleThreads: async () => 0,
+      snoozeThreads: async () => 0,
+      unsnoozeThreads: async () => 0,
+      pinThreads: async () => 0,
+      unpinThreads: async () => 0,
+      regenerateThreadTitles: async () => 0,
+      markThreadsUnread: async () => 0,
+      archiveThreads: async () => 0,
+      confirmDeleteThreads: noop,
+    },
+    onOpenThread: noop,
   } satisfies React.ComponentProps<typeof HomeScreen>;
   await act(() => root.render(<HomeScreen {...props} />));
   const buttons = [...container.querySelectorAll("button")];
@@ -1810,6 +2056,19 @@ it("puts every environment's Nia entry in one compact row on mobile home", async
   const buttons = [...container.querySelectorAll("button")];
   expect(buttons.map((button) => button.textContent)).toEqual(["Nia · Local", "Nia · Remote"]);
   expect(buttons[0]?.parentElement?.parentElement).toBe(buttons[1]?.parentElement?.parentElement);
+});
+
+it("opens an ordinary listed thread while Nia identity is pending", async () => {
+  mocks.identityMissing = true;
+  mocks.identityPending = true;
+  await act(() =>
+    root.render(
+      <D4AgentRoute environmentId={environmentId} threadId={ThreadId.make("ordinary")}>
+        {() => <span>Ordinary chat</span>}
+      </D4AgentRoute>,
+    ),
+  );
+  expect(container.textContent).toBe("Ordinary chat");
 });
 
 it("keeps a disabled historical agent route on Nia's screen with sending disabled", async () => {
@@ -2213,18 +2472,12 @@ it("asks before creating a thread and then links the thread it created", async (
     ],
   };
   await act(() => root.render(<D4AgentPanel environmentId={environmentId} threadId={threadId} />));
-  for (const label of ["History", "Open thread"])
-    await act(async () =>
-      [...container.querySelectorAll("button")].find((item) => item.textContent === label)!.click(),
-    );
+  await act(async () =>
+    [...container.querySelectorAll("button")]
+      .find((item) => item.textContent === "Open thread")!
+      .click(),
+  );
   expect(mocks.navigate).toHaveBeenCalledWith(
     `/threads/${environmentId}/${encodeURIComponent("d4-action:start-1")}`,
   );
-});
-
-it("opens a listed ordinary thread before Nia identity resolves", async () => {
-  mocks.identityMissing = true;
-  mocks.identityPending = true;
-  await act(() => renderNiaRoute(ThreadId.make("ordinary")));
-  expect(container.textContent).toContain("Ordinary thread screen");
 });

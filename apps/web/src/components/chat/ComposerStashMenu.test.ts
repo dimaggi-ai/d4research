@@ -16,8 +16,12 @@ const entry = (prompt: string) => ({
 
 describe("stashEntrySnippet", () => {
   it("cuts a long prompt on a whole character", () => {
-    expect(stashEntrySnippet(entry(`${"a".repeat(89)}😀 and more`))).toBe(`${"a".repeat(89)}…`);
-    expect(stashEntrySnippet(entry(`${"a".repeat(88)}😀 and more`))).toBe(`${"a".repeat(88)}😀…`);
+    expect(stashEntrySnippet(entry(`${"a".repeat(89)}😀 and more`)).text).toBe(
+      `${"a".repeat(89)}…`,
+    );
+    expect(stashEntrySnippet(entry(`${"a".repeat(88)}😀 and more`)).text).toBe(
+      `${"a".repeat(88)}😀…`,
+    );
   });
 
   it("shows context chips by their label", () => {
@@ -26,6 +30,8 @@ describe("stashEntrySnippet", () => {
       contextId: toComposerContextId("readme"),
       label: "README.md",
     });
-    expect(stashEntrySnippet(entry(`Summarize ${file} please`))).toBe("Summarize README.md please");
+    expect(stashEntrySnippet(entry(`Summarize ${file} please`)).text).toBe(
+      "Summarize README.md please",
+    );
   });
 });

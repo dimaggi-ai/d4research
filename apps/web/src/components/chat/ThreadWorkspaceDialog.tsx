@@ -2,19 +2,25 @@ import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import type { ProjectId } from "@d4research/contracts";
-import { T, useGT } from "gt-react";
-import { useState } from "react";
+import type { ProjectId, ScopedThreadRef } from "@d4research/contracts";
+import { foldSearchText } from "@d4research/shared/path";
+import { useMessages, T, useGT } from "gt-react";
+import { FolderXIcon, MessageSquareDashedIcon, SearchIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { textDirection } from "~/textDirection";
 
-import { m } from "../../i18n/messages";
-import { useProject, useProjects, useThreadShell } from "../../state/entities";
+import { useProject, useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
+import { environmentThreadShells } from "../../state/threads";
 import {
   closeThreadWorkspaceDialog,
+  openThreadWorkspaceDialog,
   threadWorkspaceDialogAtom,
   type ThreadWorkspaceDialogRequest,
 } from "../../state/threadWorkspace";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { DialogWindow } from "../DialogWindow";
+import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -25,41 +31,120 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { toastManager } from "../ui/toast";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+
+export function MissingWorkspaceWarning({
+  thread,
+  path,
+  changeProject,
+  canMove,
+  canLeaveProject,
+  checking,
+  onCheck,
+}: {
+  readonly thread: ScopedThreadRef;
+  readonly path: string;
+  readonly changeProject: boolean;
+  readonly canMove: boolean;
+  readonly canLeaveProject: boolean;
+  readonly checking: boolean;
+  readonly onCheck: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <div className="chat-content-lane py-3">
+      <Alert variant="warning" size="compact" controlAlignment="first-line">
+        <FolderXIcon />
+        <AlertTitle>
+          <T>Workspace folder missing</T>
+        </AlertTitle>
+        <AlertDescription>
+          <code className="break-all">{path}</code>
+          <div className="flex flex-wrap gap-1.5">
+            {canMove ? (
+              <>
+                <Button
+                  size="xs"
+                  onClick={() =>
+                    openThreadWorkspaceDialog(
+                      thread,
+                      changeProject ? "project-directory" : "directory",
+                    )
+                  }
+                >
+                  {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
+                </Button>
+                {canLeaveProject ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => openThreadWorkspaceDialog(thread, "scratch")}
+                  >
+                    <T>Continue without project</T>
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+            <Button size="xs" variant="ghost" disabled={checking} onClick={onCheck}>
+              {checking ? gt`Checking…` : gt`Check again`}
+            </Button>
+          </div>
+        </AlertDescription>
+      </Alert>
+    </div>
+  );
+}
 
 export function ThreadWorkspaceDialogHost() {
   const request = useAtomValue(threadWorkspaceDialogAtom);
   return request === null ? null : (
-    <ThreadWorkspaceDialog key={request.thread.threadId + request.mode} request={request} />
+    // The key is on the window wrapper: a request that replaces another opens in its own window.
+    <DialogWindow key={request.id} onWindowClosed={() => closeThreadWorkspaceDialog(request)}>
+      <ThreadWorkspaceDialog request={request} />
+    </DialogWindow>
   );
 }
 
 function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceDialogRequest }) {
+  const m = useMessages();
   const { thread, mode } = request;
   const gt = useGT();
-  const shell = useThreadShell(thread);
+  const shell = useAtomValue(environmentThreadShells.threadWorkspaceAtom(thread));
   const current = useProject(shell ? scopeProjectRef(thread.environmentId, shell.projectId) : null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [search, setSearch] = useState("");
+  const query = foldSearchText(search.trim());
   const projects = useProjects().filter(
     (project) =>
       project.environmentId === thread.environmentId &&
       !project.archivedAt &&
       !project.isScratch &&
-      (project.id !== shell?.projectId || shell.worktreePath !== null),
+      (project.id !== shell?.projectId || shell.worktreePath !== null) &&
+      (query === "" ||
+        foldSearchText(project.title).includes(query) ||
+        foldSearchText(project.workspaceRoot).includes(query)),
   );
   const move = useAtomCommand(projectEnvironment.moveThreadWorkspace, { reportFailure: false });
-  const [selection, setSelection] = useState<ProjectId | "scratch" | null>(null);
+  const [selection, setSelection] = useState<ProjectId | "scratch" | null>(
+    request.projectId ?? null,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const source = shell?.worktreePath ?? current?.workspaceRoot;
+  const showScratch = query === "" && !current?.isScratch;
+  const selectedProject = projects.find((project) => project.id === selection);
+  const target =
+    mode === "scratch" || (showScratch && selection === "scratch")
+      ? ({ type: "scratch" } as const)
+      : selectedProject
+        ? ({ type: "project", projectId: selectedProject.id } as const)
+        : null;
+  const searchLabel = gt`Search projects`;
   const close = () => closeThreadWorkspaceDialog(request);
   const submit = async () => {
-    const target =
-      mode === "scratch" || selection === "scratch"
-        ? ({ type: "scratch" } as const)
-        : selection === null
-          ? null
-          : ({ type: "project", projectId: selection } as const);
     if (!target || pending) return;
     setPending(true);
     setError(null);
@@ -89,8 +174,14 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
         if (!open && !pending) close();
       }}
     >
-      <DialogPopup showCloseButton={!pending}>
-        <DialogHeader>
+      <DialogPopup
+        className="max-h-[min(36rem,80dvh)]"
+        initialFocus={(openType) =>
+          openType === "touch" ? true : (searchInputRef.current ?? true)
+        }
+        showCloseButton={!pending}
+      >
+        <DialogHeader className="shrink-0">
           <DialogTitle>
             {mode === "scratch" ? <T>Continue without project</T> : <T>Move thread to project</T>}
           </DialogTitle>
@@ -101,6 +192,35 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
               <T>The conversation stays with the thread. Files stay in their current folder.</T>
             )}
           </DialogDescription>
+          {mode === "project" ? (
+            <InputGroup>
+              <InputGroupAddon>
+                <SearchIcon aria-hidden="true" />
+              </InputGroupAddon>
+              {/* Native search inputs clear on Escape even during IME composition. */}
+              <InputGroupInput
+                ref={searchInputRef}
+                type="text"
+                role="searchbox"
+                enterKeyHint="search"
+                aria-label={searchLabel}
+                placeholder={searchLabel}
+                value={search}
+                onValueChange={setSearch}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || event.defaultPrevented) return;
+                  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                  const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+                  if (!composing && !search && !event.repeat) return;
+                  event.stopPropagation();
+                  if (composing) return;
+                  event.preventDefault();
+                  setSearch("");
+                }}
+                disabled={pending}
+              />
+            </InputGroup>
+          ) : null}
         </DialogHeader>
         <DialogPanel>
           <form
@@ -119,10 +239,10 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                 <code className="block break-all text-xs text-muted-foreground">{source}</code>
               </div>
             ) : null}
-            {mode === "project" ? (
+            {mode === "project" && (projects.length > 0 || showScratch) ? (
               <RadioGroup
                 aria-label={gt`Destination project`}
-                value={selection ?? ""}
+                value={target ? selection : ""}
                 onValueChange={(value) => setSelection(value as ProjectId | "scratch")}
                 disabled={pending}
               >
@@ -133,22 +253,34 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
                   >
                     <Radio value={project.id} />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium">{project.title}</span>
+                      <span className="flex items-center gap-1.5 text-sm font-medium">
+                        <ProjectFavicon project={project} className="size-4" defer />
+                        <span dir={textDirection(project.title)}>{project.title}</span>
+                      </span>
                       <span className="block break-all font-mono text-xs text-muted-foreground">
                         {project.workspaceRoot}
                       </span>
                     </span>
                   </label>
                 ))}
-                {!current?.isScratch ? (
+                {showScratch ? (
                   <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-3">
                     <Radio value="scratch" />
-                    <span className="text-sm font-medium">
+                    <span className="flex items-center gap-1.5 text-sm font-medium">
+                      <MessageSquareDashedIcon
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-icon-muted"
+                      />
                       <T>No project</T>
                     </span>
                   </label>
                 ) : null}
               </RadioGroup>
+            ) : null}
+            {mode === "project" && projects.length === 0 && !showScratch ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                <T>No matching projects.</T>
+              </p>
             ) : null}
             {error ? (
               <p role="alert" className="text-sm text-destructive">
@@ -157,15 +289,11 @@ function ThreadWorkspaceDialog({ request }: { readonly request: ThreadWorkspaceD
             ) : null}
           </form>
         </DialogPanel>
-        <DialogFooter>
+        <DialogFooter className="shrink-0">
           <Button variant="outline" onClick={close} disabled={pending}>
             <T>Cancel</T>
           </Button>
-          <Button
-            type="submit"
-            form="thread-workspace-form"
-            disabled={pending || (mode === "project" && selection === null)}
-          >
+          <Button type="submit" form="thread-workspace-form" disabled={pending || target === null}>
             {pending ? <T>Saving…</T> : mode === "scratch" ? <T>Continue</T> : <T>Move thread</T>}
           </Button>
         </DialogFooter>

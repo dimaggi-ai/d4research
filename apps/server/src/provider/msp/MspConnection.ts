@@ -11,6 +11,7 @@ export class MspTransportError extends Schema.TaggedError<MspTransportError>()(
   "MspTransportError",
   {
     message: Schema.String,
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 const Frame = Schema.Struct({
@@ -70,7 +71,9 @@ export const makeMspConnection = Effect.fn("makeMspConnection")(function* (
   const processLine = Effect.fn("MspConnection.processLine")(function* (line: string) {
     if (!line.trim()) return;
     const frame = yield* decodeFrame(line).pipe(
-      Effect.mapError(() => new MspTransportError({ message: "Invalid MSP JSON-RPC frame." })),
+      Effect.mapError(
+        (cause) => new MspTransportError({ message: "Invalid MSP JSON-RPC frame.", cause }),
+      ),
     );
     yield* options.logger?.({ direction: "incoming", frame }) ?? Effect.void;
     if (frame.method) {

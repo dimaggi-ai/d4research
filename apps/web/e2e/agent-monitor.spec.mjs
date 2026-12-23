@@ -158,6 +158,10 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
   for (const name of ["Nia model", "Attach files", "Start voice conversation", "Submit message"])
     await chat.getByRole("button", { name, exact: true }).waitFor();
   const composerPicker = chat.getByRole("button", { name: "Nia model", exact: true });
+  const attach = chat.getByRole("button", { name: "Attach files", exact: true });
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), attach.click()]);
+  NodeAssert.ok(chooser.isMultiple());
+  await chooser.setFiles([]);
   const previousModelLabel = await composerPicker.innerText();
   await composerPicker.click();
   await savedChange(
@@ -189,44 +193,20 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
   for (const width of [1440, 820, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await chat.getByRole("textbox", { name: "Message Nia", exact: true }).waitFor();
-    const taskPicker = chat.getByRole("button", { name: "Nia task model", exact: true });
-    const taskPickerBounds = await taskPicker.boundingBox();
-    NodeAssert.ok(
-      taskPickerBounds &&
-        taskPickerBounds.x >= 0 &&
-        taskPickerBounds.x + taskPickerBounds.width <= width,
+    // Measure the buttons in the same layout while the footer moves after rotation.
+    const [picker, attachButton, sendButton] = await chat.evaluate((root) =>
+      ["Nia model", "Attach files", "Submit message"].map((name) => {
+        const rect = root.querySelector(`button[aria-label="${name}"]`).getBoundingClientRect();
+        return { x: rect.x, width: rect.width, center: rect.y + rect.height / 2 };
+      }),
     );
-    NodeAssert.ok(taskPickerBounds.width >= 128);
-    NodeAssert.ok((await taskPicker.innerText()).trim().length > 0);
-    if (width === 390) {
-      // A task model is always selected: there is no empty "Choose task model" state.
-      NodeAssert.notEqual((await taskPicker.innerText()).trim(), "Choose task model");
-      NodeAssert.equal(await chat.getByRole("button", { name: "No task model" }).count(), 0);
-      await page.screenshot({
-        path: NodePath.join(screenshotDir, "nia-composer-390-default-task.png"),
-      });
-    }
-    await taskPicker.click();
-    await page.locator("[data-model-picker-content]").waitFor();
-    if (width === 390) {
-      // The task picker opens on the app default instance, which has no models where its CLI is
-      // missing (CI). The stubbed Claude instance is the fixture's ready provider.
-      await page
-        .locator("[data-model-picker-content]")
-        .getByRole("button", { name: "Claude", exact: true })
-        .click();
-      await page
-        .locator("[data-model-picker-content]")
-        .getByRole("option")
-        .and(page.locator(':not([aria-disabled="true"]):not([aria-expanded])'))
-        .first()
-        .click();
-      NodeAssert.notEqual((await taskPicker.innerText()).trim(), "Choose task model");
-      NodeAssert.ok((await taskPicker.innerText()).trim().length > 0);
-    } else {
-      await page.keyboard.press("Escape");
-    }
-    await page.locator("[data-model-picker-content]").waitFor({ state: "hidden" });
+    for (const bounds of [picker, attachButton, sendButton])
+      NodeAssert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+    NodeAssert.ok(
+      Math.abs(picker.center - attachButton.center) <= 1 &&
+        Math.abs(sendButton.center - attachButton.center) <= 4,
+      `Nia toolbar controls must share a center line at ${width}px`,
+    );
     const attachBounds = await chat
       .getByRole("button", { name: "Attach files", exact: true })
       .boundingBox();
@@ -249,6 +229,9 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
       await drawer.waitFor();
       // Terminal setup can move focus and dismiss a freshly reopened menu.
       await drawer.getByRole("textbox", { name: "Terminal input", exact: true }).waitFor();
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute("aria-label") === "Terminal input",
+      );
       await terminal.waitFor({ state: "detached" });
       await chat.getByRole("button", { name: "More", exact: true }).click();
       await terminal.click();
@@ -271,8 +254,29 @@ export async function agentMonitorSettings({ page, app, screenshotDir }) {
     const brief = page.locator("#nia-routine-brief");
     await brief.waitFor();
     await brief.click({ trial: true });
-    const bounds = await brief.boundingBox();
-    NodeAssert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    // The input can accept clicks while the Tasks drawer is still sliding into view.
+    await page.waitForFunction((width) => {
+      const bounds = document.querySelector("#nia-routine-brief")?.getBoundingClientRect();
+      return bounds && bounds.width > 0 && bounds.left >= 0 && bounds.right <= width;
+    }, width);
+    if (width === 390) {
+      const taskPicker = page.getByRole("button", { name: "Nia task model", exact: true });
+      // A task model is always selected: there is no empty "Choose task model" state.
+      NodeAssert.ok((await taskPicker.innerText()).trim().length > 0);
+      NodeAssert.notEqual((await taskPicker.innerText()).trim(), "Choose task model");
+      await taskPicker.click();
+      const models = page.locator("[data-model-picker-content]");
+      // The task picker opens on the app default instance, which has no models where its CLI is
+      // missing (CI). The stubbed Claude instance is the fixture's ready provider.
+      await models.getByRole("button", { name: "Claude", exact: true }).click();
+      await models
+        .getByRole("option")
+        .and(page.locator(':not([aria-disabled="true"]):not([aria-expanded])'))
+        .first()
+        .click();
+      await models.waitFor({ state: "hidden" });
+      NodeAssert.ok((await taskPicker.innerText()).trim().length > 0);
+    }
     await page.screenshot({ path: NodePath.join(screenshotDir, `nia-routines-${width}.png`) });
     if (width === 1440) {
       await brief.fill("Check releases every morning");

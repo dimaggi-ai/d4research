@@ -4,7 +4,7 @@ import { MessagesTimeline } from "../chat/MessagesTimeline";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import { deriveTimelineEntriesFromVisibleTurnItems } from "../../session-logic";
 import type { Editor } from "@tiptap/core";
-import { serializeEditorDoc } from "../../composer-rich-text-doc";
+import { serializeEditorDoc } from "@d4research/client-runtime/composer-editor/rich-text-doc";
 import { ThreadRouteView } from "../ThreadRouteView";
 import { D4AgentChat, D4AgentRoute } from "./D4AgentChat";
 import { expect, it, vi } from "vite-plus/test";
@@ -61,6 +61,7 @@ const mocks = vi.hoisted(() => ({
   identityMissing: false,
   identityPending: false,
   routeShellMissing: false,
+  unlistedProjectId: null as ProjectId | null,
   route: {} as { environmentId?: string; threadId?: string },
   visitedAt: null as string | null,
   shellCreatedAt: undefined as string | undefined,
@@ -130,7 +131,12 @@ vi.mock("../../state/threads", async (importOriginal) => ({
     interruptTurn: { kind: "interrupt" },
     respondToApproval: { kind: "respond-approval" },
   },
-  useEnvironmentThread: () => ({ data: Option.none() }),
+  useEnvironmentThread: () => ({
+    data:
+      mocks.unlistedProjectId === null
+        ? Option.none()
+        : Option.some({ thread: { projectId: mocks.unlistedProjectId } }),
+  }),
 }));
 vi.mock("../../state/use-orchestration-command", () => ({
   useOrchestrationCommand: () => mocks.interrupt,
@@ -187,36 +193,40 @@ vi.mock("../../rpc/atomRegistry", async (importOriginal) => ({
 }));
 vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useAtomValue: (value: string) =>
-    value === "keybindings"
-      ? []
-      : value === "config"
-        ? mocks.configLoaded
-          ? {
-              environment: {
-                capabilities: {
-                  attachmentUploads: true,
-                  fileAttachments: { maxUploadBytes: 10000000 },
+  useAtomValue: (value: string, select?: (read: unknown) => unknown) => {
+    const read =
+      value === "keybindings"
+        ? []
+        : value === "config"
+          ? mocks.configLoaded
+            ? {
+                environment: {
+                  platform: { os: "linux" },
+                  capabilities: {
+                    attachmentUploads: true,
+                    fileAttachments: { maxUploadBytes: 10000000 },
+                  },
                 },
-              },
-              settings: {
-                ...DEFAULT_SERVER_SETTINGS,
-                d4Agent: {
-                  ...DEFAULT_SERVER_SETTINGS.d4Agent,
-                  enabled: mocks.enabled,
-                  modelSelection: mocks.modelSelection,
-                  taskModelSelection: mocks.taskModelSelection,
-                  projectContexts: mocks.projectContexts,
+                settings: {
+                  ...DEFAULT_SERVER_SETTINGS,
+                  d4Agent: {
+                    ...DEFAULT_SERVER_SETTINGS.d4Agent,
+                    enabled: mocks.enabled,
+                    modelSelection: mocks.modelSelection,
+                    taskModelSelection: mocks.taskModelSelection,
+                    projectContexts: mocks.projectContexts,
+                  },
+                  agentMonitor: { enabled: mocks.monitorEnabled },
                 },
-                agentMonitor: { enabled: mocks.monitorEnabled },
-              },
-            }
-          : null
-        : value === "pending-requests"
-          ? mocks.pendingRequests
-          : value === "assistant-text"
-            ? null
-            : mocks.allowed,
+              }
+            : null
+          : value === "pending-requests"
+            ? mocks.pendingRequests
+            : value === "assistant-text"
+              ? null
+              : mocks.allowed;
+    return select && value === "config" ? select(read) : read;
+  },
 }));
 vi.mock("../../state/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/server")>()),
@@ -228,6 +238,7 @@ vi.mock("../../state/server", async (importOriginal) => ({
   serverEnvironment: {
     updateSettings: { permissionAtom: () => "permission", kind: "settings" },
     configValueAtom: () => "config",
+    settingsValueAtom: () => "assistant-text",
     d4AgentState: () => "state",
     d4AgentIdentity: () => "identity",
     d4AgentAction: () => "detail",
@@ -239,6 +250,10 @@ vi.mock("../../state/server", async (importOriginal) => ({
     switchD4AgentContext: { permissionAtom: () => "permission", kind: "switch" },
     resolveD4AgentAction: { permissionAtom: () => "permission" },
   },
+}));
+vi.mock("../../state/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/session")>()),
+  usePreparedConnection: () => Option.none(),
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { kind?: string }) =>
@@ -258,36 +273,33 @@ vi.mock("../../state/use-atom-command", () => ({
                   ? mocks.respondToApproval
                   : mocks.resolve,
 }));
-vi.mock("../../state/query", async () => {
-  const { AsyncResult } = await import("effect/reactivity");
-  return {
-    formatEnvironmentQueryError: vi.fn(),
-    useEnvironmentQuerySelector: (
-      _atom: unknown,
-      select: (result: ReturnType<typeof AsyncResult.initial>) => unknown,
-    ) => select(AsyncResult.initial()),
-    useEnvironmentQuery: (atom: string | null) => ({
-      data:
-        atom === "identity"
-          ? mocks.identityMissing
-            ? null
-            : {
-                threadId: mocks.state?.threadId,
-                projectId: mocks.state?.projectId,
-                latestNoticeAt: mocks.state?.transcript?.at(-1)?.createdAt,
-              }
-          : atom === "detail"
-            ? mocks.detail
+vi.mock("../../state/query", () => ({
+  formatEnvironmentQueryError: vi.fn(),
+  useEnvironmentQuerySelector: () => null,
+  useEnvironmentQuery: (atom: string | null) => ({
+    data:
+      atom === "identity"
+        ? mocks.identityMissing
+          ? null
+          : {
+              threadId: mocks.state?.threadId,
+              projectId: mocks.state?.projectId,
+              latestNoticeAt: mocks.state?.transcript?.findLast((entry) => entry.role === "system")
+                ?.createdAt,
+            }
+        : atom === "detail"
+          ? mocks.detail
+          : atom === "state"
+            ? mocks.state
             : atom
-              ? mocks.state
+              ? { output: { text: "Test failed\n", truncated: false } }
               : null,
-      refresh: mocks.refresh,
-      isPending: atom === "identity" && mocks.identityPending,
-      isSuccess: true,
-      error: null,
-    }),
-  };
-});
+    refresh: mocks.refresh,
+    isPending: atom === "identity" && mocks.identityPending,
+    isSuccess: true,
+    error: null,
+  }),
+}));
 vi.mock("../../state/entities", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/entities")>()),
   useServerConfigs: () => new Map(),
@@ -296,17 +308,17 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useEnvironmentThreadRefs: () => [],
   useAnyEnvironmentHiding: () => false,
   useThreadRefs: () => [],
-  useAssistantMessageText: () => null,
-  useThreadHistory: () => ({ hasMoreHistory: false }),
-  useQuietThreadShell: (ref: unknown) =>
-    !ref || mocks.routeShellMissing
+  useQuietThreadShell: () =>
+    mocks.routeShellMissing
       ? null
       : {
-          title: "Thread",
           projectId: mocks.routeProjectId ?? mocks.state?.projectId,
           runtime: mocks.running ? { status: "running" } : null,
+          hasPendingApprovals: mocks.pendingRequests !== null,
           createdAt: mocks.shellCreatedAt,
         },
+  useAssistantMessageText: () => null,
+  useThreadHistory: () => ({ hasMoreHistory: false }),
   useThreadShell: () =>
     mocks.routeShellMissing
       ? null
@@ -327,6 +339,10 @@ vi.mock("../../state/entities", async (importOriginal) => ({
   useProject: (ref: { projectId: string } | null) =>
     mocks.projects.find((project) => project.id === ref?.projectId) ?? null,
   useThreadShells: () => {
+    mocks.threadShells();
+    return mocks.threads;
+  },
+  useVisibleThreadShells: () => {
     mocks.threadShells();
     return mocks.threads;
   },
@@ -368,9 +384,10 @@ vi.mock("../ui/sidebar", () => ({
   ),
 }));
 vi.mock("../ChatView", () => ({
-  default: (props: ComponentProps<typeof import("../ChatView").default>) => (
-    <ProjectedChatView {...props} />
-  ),
+  default: (props: ComponentProps<typeof import("../ChatView").default>) => {
+    if (!props.conversationOnly) mocks.nativeRoute();
+    return <ProjectedChatView {...props} />;
+  },
 }));
 vi.mock("../../assets/longLivedAssetUrls", () => ({
   useLongLivedAssetUrl: () => ({
@@ -410,23 +427,6 @@ vi.mock("../chat/draftHeroTransition", () => ({
   waitForDraftHeroTransition: async () => undefined,
 }));
 vi.mock("./NiaRoutines", () => ({ NiaRoutines: () => null, NiaTasksSheet: () => null }));
-vi.mock("../../composerDraftStore", async () => ({
-  composerFileNeedsReattach: vi.fn(),
-  DraftId: (await import("effect/Schema")).String.pipe(
-    (await import("effect/Schema")).brand("DraftId"),
-  ),
-  useComposerDraftStore: (
-    selector: (store: { setProviderModelOptions: ReturnType<typeof vi.fn> }) => unknown,
-  ) => {
-    if (mocks.providers.length) return selector({ setProviderModelOptions: vi.fn() });
-    mocks.nativeRoute();
-    throw new Error("Archived agent route reached native draft/missing guard");
-  },
-  finalizePromotedDraftThreadByRef: vi.fn(),
-  markPromotedDraftThreadByRef: vi.fn(),
-  useBackgroundDraftSubmissionPending: () => false,
-  clearComposerDraftsEnvironment: vi.fn(),
-}));
 vi.mock("../../sidebarPendingFileDropStore", () => ({ useSidebarPendingFileDropStore: {} }));
 vi.mock("../../state/shell", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../state/shell")>()),
@@ -476,6 +476,7 @@ function ProjectedChatView({
   composer,
   composerHandle,
   mapTimelineItems,
+  toolCallVisibility,
 }: ComponentProps<typeof import("../ChatView").default>) {
   const listRef = useRef<LegendListRef | null>(null);
   return (
@@ -493,18 +494,18 @@ function ProjectedChatView({
         <MessagesTimeline
           timelineEntries={deriveTimelineEntriesFromVisibleTurnItems({
             visibleTurnItems:
-              mapTimelineItems?.(mocks.turnItemsByThread[threadId] ?? []) ??
+              mapTimelineItems?.(mocks.turnItemsByThread[threadId] ?? [], null) ??
               mocks.turnItemsByThread[threadId] ??
               [],
             optimisticMessages: [],
           })}
+          toolCallVisibility={toolCallVisibility}
           isWorking={mocks.running}
           listRef={listRef}
           latestRun={null}
           turnDiffSummaries={[]}
           runs={[]}
           routeThreadKey={`${environmentId}:${threadId}`}
-          onOpenTurnDiff={() => {}}
           onOpenThread={() => {}}
           onForkFromRun={async () => {}}
           supportsConversationRollback={false}
@@ -520,6 +521,7 @@ function ProjectedChatView({
           onAnchorReady={() => {}}
           onAnchorSizeChanged={() => {}}
           contentInsetEndAdjustment={0}
+          emptyPlaceholderInset={0}
           liveFollowEnabled
           onIsAtEndChange={() => {}}
           canOperateThread={mocks.allowed}
@@ -591,6 +593,7 @@ async function setupNia() {
   mocks.identityMissing = false;
   mocks.identityPending = false;
   mocks.routeShellMissing = false;
+  mocks.unlistedProjectId = null;
   mocks.route = {};
   mocks.visitedAt = null;
   mocks.shellCreatedAt = undefined;
@@ -630,6 +633,19 @@ async function setupNia() {
   container = screen.container as HTMLDivElement;
   return screen;
 }
+async function openActivity() {
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('button[aria-label="Activity"]')!.click(),
+  );
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+}
+
+function menuItem(label: string) {
+  return [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find(
+    (item) => item.textContent === label,
+  );
+}
+
 it("updates one inline waiting message and removes it when all threads are addressed", async () => {
   await using _nia = await setupNia();
   const first = {
@@ -825,11 +841,9 @@ it("archives a thread from one card and restores it with Undo archive", async ()
   await screen.rerender(
     <D4AgentPanel key="archived" environmentId={environmentId} threadId={threadId} />,
   );
+  await openActivity();
   await act(async () =>
-    container.querySelector<HTMLDetailsElement>("details")!.setAttribute("open", ""),
-  );
-  await act(async () =>
-    [...container.querySelectorAll("button")]
+    [...document.body.querySelectorAll("button")]
       .find((button) => button.textContent === "Undo archive")!
       .click(),
   );
@@ -879,7 +893,6 @@ it("scopes Nia selection to its environment and clears the unread dot on visit",
     screen.rerender(<D4AgentEntry environmentId={environmentId} label={null} />);
   mocks.route = { environmentId: "another", threadId };
   await renderEntry();
-  expect(mocks.stateQuery).not.toHaveBeenCalledWith(true);
   expect(container.querySelector('[aria-current="page"]')).toBeNull();
   expect(container.querySelector('[aria-label="Unread messages"]')).not.toBeNull();
   mocks.route = { environmentId, threadId };
@@ -895,7 +908,10 @@ it("scopes Nia selection to its environment and clears the unread dot on visit",
 it("opens the existing agent thread for a client without operate permission", async () => {
   await using _nia = await setupNia();
   mocks.allowed = false;
+  mocks.stateUnavailable = true;
+  mocks.stateQuery.mockClear();
   await screen.rerender(<D4AgentEntry environmentId={environmentId} label={null} />);
+  expect(mocks.stateQuery).not.toHaveBeenCalledWith(true);
   await act(async () => container.querySelector("button")!.click());
   expect(mocks.navigate).toHaveBeenCalledWith({
     to: "/$environmentId/$threadId",
@@ -1032,18 +1048,20 @@ it("loads full details for a completed automatic action only when reviewed", asy
     resolvedAt: "2026-10-24T12:00:01.000Z",
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  await act(async () => container.querySelector("summary")!.click());
-  expect(container.textContent).toContain("target-completed");
-  expect(container.textContent).not.toContain("Complete automatic message");
-  const review = [...container.querySelectorAll("button")].find(
+  await openActivity();
+  expect(document.body.textContent).toContain("target-completed");
+  expect(document.body.textContent).not.toContain("Complete automatic message");
+  const review = [...document.body.querySelectorAll("button")].find(
     (button) => button.textContent === "Review action",
   )!;
   await act(async () => review.click());
-  expect(container.textContent).toContain(
+  expect(document.body.textContent).toContain(
     "Complete automatic message beyond the truncated preview.",
   );
   expect(
-    [...container.querySelectorAll("button")].some((button) => button.textContent === "Approve"),
+    [...document.body.querySelectorAll("button")].some(
+      (button) => button.textContent === "Approve",
+    ),
   ).toBe(false);
 });
 
@@ -1100,13 +1118,13 @@ it("shows the complete CTO request and persisted result when reviewed", async ()
     resolvedAt: "2026-10-24T00:00:01.000Z",
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  await act(async () => container.querySelector("summary")!.click());
-  const review = [...container.querySelectorAll("button")].find(
+  await openActivity();
+  const review = [...document.body.querySelectorAll("button")].find(
     (button) => button.textContent === "Review action",
   )!;
   await act(async () => review.click());
-  expect(container.textContent).toContain("Review complete context request");
-  expect(container.textContent).toContain("Persisted CTO answer");
+  expect(document.body.textContent).toContain("Review complete context request");
+  expect(document.body.textContent).toContain("Persisted CTO answer");
 });
 
 it("refreshes an open CTO result after completion without collapsing its details", async () => {
@@ -1139,12 +1157,12 @@ it("refreshes an open CTO result after completion without collapsing its details
     result: "Asked, answer will be posted.",
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  await act(async () => container.querySelector("summary")!.click());
-  const review = [...container.querySelectorAll("button")].find(
+  await openActivity();
+  const review = [...document.body.querySelectorAll("button")].find(
     (item) => item.textContent === "Review action",
   )!;
   await act(async () => review.click());
-  expect(container.textContent).toContain("Asked, answer will be posted.");
+  expect(document.body.textContent).toContain("Asked, answer will be posted.");
   mocks.refresh.mockClear();
   const completedAt = "2026-10-24T12:00:20.000Z";
   mocks.state = {
@@ -1159,10 +1177,10 @@ it("refreshes an open CTO result after completion without collapsing its details
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
   expect(mocks.refresh).toHaveBeenCalledOnce();
-  expect(container.textContent).toContain("Hide action details");
-  expect(container.textContent).toContain("Action log only: First line\nSecond line");
-  expect(container.textContent).not.toContain("First line\\nSecond line");
-  expect(container.textContent).toContain("Review slow question");
+  expect(document.body.textContent).toContain("Hide action details");
+  expect(document.body.textContent).toContain("Action log only: First line\nSecond line");
+  expect(document.body.textContent).not.toContain("First line\\nSecond line");
+  expect(document.body.textContent).toContain("Review slow question");
 });
 
 it("renders the selected Nia thread's projected history instead of the side transcript", async () => {
@@ -1322,34 +1340,6 @@ it("inserts timeline text into Nia's composer through the shared composer handle
   expect(niaDraftText()).toBe(original);
 });
 
-it("renders a Nia system update once through the same Markdown component as replies", async () => {
-  await using _nia = await setupNia();
-  mocks.state = {
-    ...mocks.state!,
-    transcript: [
-      {
-        id: "inbox:release",
-        role: "system",
-        context: "Global",
-        text: "**Release ready**",
-        createdAt: "2026-10-26T12:30:00.000Z",
-        links: [{ label: "Review changes", threadId: ThreadId.make("changes"), projectId: null }],
-      },
-    ],
-  };
-  await screen.rerender(
-    <ThreadRouteView target={{ kind: "server", threadRef: { environmentId, threadId } }} />,
-  );
-  await vi.waitFor(() =>
-    expect(container.querySelector(".chat-markdown")?.textContent).toContain("**Release ready**"),
-  );
-  expect(container.querySelector(".chat-markdown")?.textContent).toContain(
-    "[Review changes](t3-thread:",
-  );
-  expect(container.textContent?.split("Release ready")).toHaveLength(2);
-  expect(container.textContent).not.toContain("Synthetic");
-});
-
 it("renders html_render output and command work through the shared Nia route timeline", async () => {
   await using _nia = await setupNia();
   mocks.state = {
@@ -1396,6 +1386,15 @@ it("renders html_render output and command work through the shared Nia route tim
   await vi.waitFor(() =>
     expect(container.querySelector('iframe[title="Nia chart"]')).not.toBeNull(),
   );
+  const showWork = async () => {
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="More"]')!.click(),
+    );
+    await vi.waitFor(() => expect(menuItem("Tool calls in chat")).toBeDefined());
+    await act(async () => menuItem("Tool calls in chat")!.click());
+  };
+  expect(container.textContent).not.toContain("Worked for");
+  await showWork();
   const fold = [...container.querySelectorAll<HTMLElement>("button, [role=button]")].find(
     (button) => button.textContent?.startsWith("Worked for"),
   );
@@ -1408,22 +1407,13 @@ it("renders html_render output and command work through the shared Nia route tim
   await act(() => work!.click());
   expect(container.textContent).toContain("Test failed");
   expect(niaEditor()).toBeDefined();
-  const history = [...container.querySelectorAll("summary")].find(
-    (item) => item.textContent === "History",
-  );
-  expect(history).toBeDefined();
-  const reminders = [...container.querySelectorAll("summary")].find((item) =>
-    item.textContent?.startsWith("Reminders"),
-  )!;
-  await act(async () => reminders.click());
-  expect(reminders.closest("details")!.open).toBe(true);
-  await act(async () => history!.click());
-  expect(reminders.closest("details")!.open).toBe(false);
-  const details = history!.closest("details")!;
-  expect(details.textContent).toContain("Research completed");
-  expect(details.textContent).not.toContain("Other context archive");
-  expect(details.querySelector("a")?.getAttribute("href")).toBe(`/${environmentId}/research`);
-  expect(container.textContent?.split("Research completed")).toHaveLength(2);
+  await openActivity();
+  const activity = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(activity.textContent).toContain("Reminders");
+  expect(activity.textContent).toContain("Research completed");
+  expect(activity.textContent).not.toContain("Other context archive");
+  expect(activity.querySelector("a")?.getAttribute("href")).toBe(`/${environmentId}/research`);
+  expect(container.textContent).not.toContain("Research completed");
   expect(container.textContent).toContain("Nia");
 });
 
@@ -1558,11 +1548,6 @@ it("sends an agent draft only on explicit submit and preserves the single-chat r
   );
   await act(async () => writeNiaDraft("Research the question"));
   expect(mocks.send).not.toHaveBeenCalled();
-  // With no saved task model, the picker shows the task default and there is no way to clear it.
-  expect(container.textContent).not.toContain("No task model");
-  expect(container.querySelector('button[aria-label="Nia task model"]')?.textContent).not.toContain(
-    "Choose task model",
-  );
   await act(async () =>
     [...container.querySelectorAll("button")]
       .find(
@@ -1584,52 +1569,6 @@ it("sends an agent draft only on explicit submit and preserves the single-chat r
   });
   expect(niaDraftText()).toBe("");
   expect(mocks.navigate).not.toHaveBeenCalled();
-});
-
-it("saves the picked task model on the server without changing Nia's chat model", async () => {
-  await using _nia = await setupNia();
-  const manager = {
-    instanceId: ProviderInstanceId.make("manager-instance"),
-    model: "manager-model",
-  };
-  mocks.modelSelection = manager;
-  mocks.providers = [
-    {
-      instanceId: manager.instanceId,
-      driver: ProviderDriverKind.make("codex"),
-      enabled: true,
-      installed: true,
-      version: "1.0.0",
-      status: "ready",
-      auth: { status: "authenticated" },
-      checkedAt: "2026-10-28T00:00:00.000Z",
-      models: [{ slug: manager.model, name: "Manager", isCustom: false, capabilities: null }],
-      skills: [],
-      slashCommands: [],
-    },
-  ];
-  await screen.rerender(
-    <D4AgentChat environmentId={environmentId} state={mocks.state!} refresh={mocks.refresh} />,
-  );
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Nia task model"]')!.click(),
-  );
-  // Every client reads the task model from the server, so picking one saves it there.
-  expect(mocks.updateSettings).toHaveBeenCalledWith({
-    environmentId,
-    input: {
-      patch: {
-        d4Agent: expect.objectContaining({
-          modelSelection: manager,
-          taskModelSelection: {
-            instanceId: ProviderInstanceId.make("worker-explicit"),
-            model: "worker-model",
-          },
-        }),
-      },
-    },
-  });
-  expect(mocks.send).not.toHaveBeenCalled();
 });
 
 it("sends the human-edited rewrite only after explicit Send", async () => {
@@ -1811,13 +1750,14 @@ it("shows the immutable worker options and schedule before approval and in histo
   };
   mocks.detail = { ...mocks.detail, status: "executed", resolvedAt: createdAt };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
+  await openActivity();
   await act(async () =>
-    [...container.querySelectorAll("button")]
+    [...document.querySelectorAll("button")]
       .find((item) => item.textContent === "Review action")!
       .click(),
   );
-  expect(container.textContent).toContain("Task model option · reasoningEffort: high");
-  expect(container.textContent).toContain("Schedule · Mon, Wed at 09:30 (server time)");
+  expect(document.body.textContent).toContain("Task model option · reasoningEffort: high");
+  expect(document.body.textContent).toContain("Schedule · Mon, Wed at 09:30 (server time)");
 });
 
 it("restores an automatically archived thread only after Undo archive", async () => {
@@ -1839,8 +1779,9 @@ it("restores an automatically archived thread only after Undo archive", async ()
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
   expect(mocks.undo).not.toHaveBeenCalled();
+  await openActivity();
   await act(async () =>
-    [...container.querySelectorAll("button")]
+    [...document.querySelectorAll("button")]
       .find((item) => item.textContent === "Undo archive")!
       .click(),
   );
@@ -1949,6 +1890,22 @@ it("reloads an idle-closed archived agent chat without mounting the native missi
   expect(container.textContent).not.toContain("Initialize Git");
   expect(mocks.nativeRoute).not.toHaveBeenCalled();
   expect(mocks.navigate).not.toHaveBeenCalled();
+});
+
+it("opens an ordinary chat missing from the thread list without waiting for Nia", async () => {
+  await using _nia = await setupNia();
+  mocks.state = { ...mocks.state!, projectId: ProjectId.make("agent-project") };
+  mocks.routeShellMissing = true;
+  mocks.unlistedProjectId = ProjectId.make("ordinary-project");
+  mocks.statePending = true;
+  mocks.stateQuery.mockClear();
+  await screen.rerender(
+    <D4AgentRoute environmentId={environmentId} threadId={ThreadId.make("ordinary")}>
+      <p>Ordinary chat</p>
+    </D4AgentRoute>,
+  );
+  expect(container.textContent).toBe("Ordinary chat");
+  expect(mocks.stateQuery).not.toHaveBeenCalledWith(true);
 });
 
 it("keeps the actual web route on an archived idle-closed agent conversation after reload", async () => {
@@ -2480,11 +2437,8 @@ it("asks before creating a thread and then links the thread it created", async (
     ],
   };
   await screen.rerender(<D4AgentPanel environmentId={environmentId} threadId={threadId} />);
-  const history = [...container.querySelectorAll("summary")].find(
-    (item) => item.textContent === "History",
-  )!;
-  await act(async () => history.click());
-  const link = [...container.querySelectorAll("a")].find(
+  await openActivity();
+  const link = [...document.querySelectorAll("a")].find(
     (item) => item.textContent === "Open thread",
   );
   expect(link?.getAttribute("href")).toBe(`/${environmentId}/d4-action:start-1`);

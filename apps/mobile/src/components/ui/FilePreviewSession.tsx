@@ -4,9 +4,20 @@ import {
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
-import { msg, useGT } from "gt-react-native";
+import { type M, getMessages, useMessages, msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";
-import { useContext, useEffect, useEffectEvent, useState, type ComponentType } from "react";
+import { useNavigation } from "@react-navigation/native";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+  useMemo,
+  type ComponentType,
+} from "react";
+import { Keyboard } from "react-native";
 
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import {
@@ -14,8 +25,7 @@ import {
   nativeViewerErrorMessage,
   shareLocalAttachment,
 } from "../../lib/attachmentDownload";
-import { usePreviewPresentation } from "../../lib/previewPresentation";
-import { m } from "../../i18n/messages";
+import { translatableError } from "@d4research/client-runtime/errors";
 import { refreshAssetUrl } from "../../state/assets";
 import {
   filePreviewGallery,
@@ -51,7 +61,7 @@ const isPreviewResolutionError = Schema.is(PreviewResolutionError);
 const isAssetNotFoundError = Schema.is(AssetWorkspaceAssetNotFoundError);
 const isUnproxiedMediaError = Schema.is(AssetSourceControlMediaUrlValidationError);
 
-function remotePreviewFailureMessage(error: unknown): string {
+function remotePreviewFailureMessage(error: unknown, m: M): string {
   if (!isAssetNotFoundError(error)) {
     return m(
       msg("Reconnect to this environment and try again. The file may have been moved or deleted."),
@@ -70,6 +80,7 @@ async function resolvePreviewUri(
   item: FilePreviewItem,
   signal: AbortSignal,
 ): Promise<ResolvedPreviewUri | null> {
+  const m = await getMessages();
   if ("uri" in item) return { uri: item.uri };
   if ("attachment" in item) {
     return loadLocalAttachmentPreview(item.attachment, signal).catch((error: unknown) => {
@@ -82,7 +93,7 @@ async function resolvePreviewUri(
   // Refresh expired URLs before handing them to Quick Look or ACTION_VIEW, which retain them.
   const url = await refreshAssetUrl(item.environmentId, item.resource, signal)
     .then((value) => {
-      if (!value) throw new Error(m(msg("Reconnect to this environment and try again.")));
+      if (!value) throw translatableError(msg("Reconnect to this environment and try again."));
       return value;
     })
     .catch((error: unknown) => {
@@ -93,7 +104,7 @@ async function resolvePreviewUri(
       }
       throw new PreviewResolutionError({
         cause: error,
-        fallbackMessage: remotePreviewFailureMessage(error),
+        fallbackMessage: remotePreviewFailureMessage(error, m),
       });
     });
   return { uri: url + (item.srcFragment ?? "") };
@@ -120,10 +131,14 @@ function ResolvedFilePreview(
     readonly onAttachFile?: FilePreviewModalProps["onAttachFile"];
   },
 ) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const gt = useGT();
   const { progressiveGallery, Viewer } = props;
   // Freeze the group at opening; streaming messages and URL refreshes must not reopen the viewer.
   const [items] = useState(() => filePreviewGallery(props.source, []));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Dismiss the native keyboard before presenting the document viewer.
+  useEffect(() => Keyboard.dismiss(), []);
   const selectedKey = filePreviewKey(props.source);
   const selectedIndex = items.findIndex((item) => filePreviewKey(item) === selectedKey);
   // Undefined while resolving, null once it cannot be.
@@ -157,7 +172,10 @@ function ResolvedFilePreview(
           onResolutionError(
             isPreviewResolutionError(error)
               ? error
-              : new PreviewResolutionError({ cause: error, fallbackMessage: m(msg("Try again.")) }),
+              : new PreviewResolutionError({
+                  cause: error,
+                  fallbackMessage: readMessages()(msg("Try again.")),
+                }),
           );
         },
       );
@@ -194,7 +212,7 @@ function ResolvedFilePreview(
   if (!uri) return null;
   const onOpenError = (error: unknown) => {
     if (props.onOpenError) return props.onOpenError(error);
-    Dialog.alert(gt`Could not open preview`, nativeViewerErrorMessage(error), [
+    Dialog.alert(gt`Could not open preview`, nativeViewerErrorMessage(error, m), [
       { text: gt`Cancel`, style: "cancel" },
       ...(selected.kind === "document"
         ? [
@@ -244,11 +262,41 @@ function ResolvedFilePreview(
  */
 export function FilePreviewSession(props: FilePreviewModalProps & FilePreviewSessionOptions) {
   const group = useContext(FilePreviewGallery);
-  const source =
-    props.source === null
-      ? null
-      : { ...props.source, gallery: filePreviewGallery(props.source, group) };
-  usePreviewPresentation(source && filePreviewKey(source), props.onRequestClose);
+  const source = useMemo(
+    () =>
+      props.source === null
+        ? null
+        : {
+            ...props.source,
+            gallery: filePreviewGallery(props.source, group),
+          },
+    [props.source, group],
+  );
+  const navigation = useNavigation();
+  const subscribeToFocus = useCallback(
+    (listener: () => void) => {
+      const offFocus = navigation.addListener("focus", listener);
+      const offBlur = navigation.addListener("blur", listener);
+      return () => {
+        offFocus();
+        offBlur();
+      };
+    },
+    [navigation],
+  );
+  // The v5 card host sits inside a legacy presentation envelope whose focus context
+  // can describe a different route. The preview belongs to this navigation route.
+  const isFocused = useSyncExternalStore(
+    subscribeToFocus,
+    navigation.isFocused,
+    navigation.isFocused,
+  );
+  const hasSource = props.source !== null;
+  const onRequestClose = useEffectEvent(props.onRequestClose);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Close the native document presentation when navigation loses focus.
+  useEffect(() => {
+    if (!isFocused && hasSource) onRequestClose();
+  }, [isFocused, hasSource]);
   // A tap can land after the native viewer closed but before its close reached the caller, which
   // still holds the same item; that tap only opens a new viewer under a new key.
   // Only a viewer that presented and has since closed reopens; one still resolving never does.
@@ -277,7 +325,7 @@ export function FilePreviewSession(props: FilePreviewModalProps & FilePreviewSes
         : current,
     );
 
-  if (!source) return null;
+  if (!source || !isFocused) return null;
   return (
     <ResolvedFilePreview
       key={`${opening.count}:${filePreviewKey(source)}`}

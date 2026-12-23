@@ -77,7 +77,17 @@ describe("shared mobile pending move", () => {
     expect(move.isPending()).toBe(false);
   });
 
-  it("releases a cancelled move without restoring old canonical keys", () => {
+  it("waits for receipts when shells arrive first", () => {
+    const { start, upsert } = fixture();
+    const move = start();
+    upsert("b", "aa");
+    upsert("a", "bb");
+    expect(getPendingThreadOrder()).not.toBeNull();
+    move.complete();
+    expect(getPendingThreadOrder()).toBeNull();
+  });
+
+  it.each(["failure", "interruption"])("releases a %s without restoring old canonical keys", () => {
     const { start, upsert } = fixture();
     const move = start();
     upsert("b", "aa");

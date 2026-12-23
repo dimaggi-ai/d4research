@@ -1,5 +1,4 @@
 import type { EnvironmentId } from "@d4research/contracts";
-import Constants from "expo-constants";
 
 import { authClientMetadata } from "../../lib/authClientMetadata";
 import { serverEnvironment } from "../../state/server";

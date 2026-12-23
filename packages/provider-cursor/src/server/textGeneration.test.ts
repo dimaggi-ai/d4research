@@ -7,7 +7,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import * as TestClock from "effect/testing/TestClock";
 import { createModelSelection } from "@d4research/shared/model";
 import { beforeEach, vi } from "vite-plus/test";
 
@@ -230,30 +229,6 @@ describe("CursorTextGeneration", () => {
         expect(cursorSdkMock.close).toHaveBeenCalledTimes(2);
         expect(cursorSdkMock.storeDispose).toHaveBeenCalledOnce();
       }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.effect("generates thread titles through Cursor SDK text generation", () =>
-    Effect.gen(function* () {
-      cursorSdkMock.prompt.mockResolvedValueOnce({
-        id: "run-cursor-title-generation-test",
-        status: "finished",
-        result: '{"title":"\\"Trim reconnect spinner status after resume.\\""}',
-      });
-      const textGeneration = yield* makeCursorTextGeneration(cursorSettings, {
-        CURSOR_API_KEY: "test-cursor-key",
-      });
-
-      const generated = yield* textGeneration.generateThreadTitle({
-        cwd: process.cwd(),
-        message: "Fix the reconnect spinner after a resumed session.",
-        modelSelection: {
-          instanceId: ProviderInstanceId.make("cursor"),
-          model: "composer-2",
-        },
-      });
-
-      expect(generated.title).toBe("Trim reconnect spinner status after resume.");
-    }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect.each([

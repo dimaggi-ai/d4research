@@ -46,6 +46,8 @@ export function useLocalDispatchState(input: {
     hasPendingUserInput: input.activePendingUserInput !== null,
     threadError: input.threadError,
   });
+  // Removing the queued message again must not make its send look unfinished.
+  if (serverAcknowledgedLocalDispatch && input.phase === "running") setLocalDispatch(null);
   const activeLocalDispatch = serverAcknowledgedLocalDispatch ? null : localDispatch;
   const beginLocalDispatch = (options?: {
     preparingWorktree?: boolean;

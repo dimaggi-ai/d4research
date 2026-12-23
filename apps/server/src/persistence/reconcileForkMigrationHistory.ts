@@ -18,7 +18,7 @@ const D4_HISTORICAL_SLOTS = new Map<number, string>([
 
 // Names the pilshchikov fork recorded for work d4research's ledger splits differently.
 // Its 041 ran workspace roots and the auth-session column together.
-const FORK_NAME_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
+export const FORK_NAME_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ProjectionProjectWorkspaceRoots: [
     "ProjectionProjectWorkspaceRoots",
     "AuthSessionClientConnection",

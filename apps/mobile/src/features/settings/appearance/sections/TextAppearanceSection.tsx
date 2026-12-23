@@ -132,13 +132,15 @@ export function TextAppearanceSection() {
         selected={monoFontId}
         onSelect={setMonoFontId}
       />
-      <SettingsSwitchRow
-        disabled={!isReady}
-        icon="plusminus"
-        label={gt`Render math`}
-        value={mathRenderingEnabled}
-        onValueChange={setMathRenderingEnabled}
-      />
+      {Platform.OS === "ios" ? (
+        <SettingsSwitchRow
+          disabled={!isReady}
+          icon="plusminus"
+          label={gt`Render math`}
+          value={mathRenderingEnabled}
+          onValueChange={setMathRenderingEnabled}
+        />
+      ) : null}
     </SettingsSection>
   );
 }

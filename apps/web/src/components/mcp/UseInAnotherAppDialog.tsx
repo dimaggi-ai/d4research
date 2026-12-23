@@ -1,5 +1,4 @@
 import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { useAtomValue } from "@effect/atom-react";
 import {
   managedCapabilityDenial,
   managedRuntimeModeDenial,
@@ -15,10 +14,8 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
 import * as Result from "effect/Result";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { m } from "~/i18n/messages";
+import { type M, msg, T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 import { environmentMcpUrl } from "@d4research/client-runtime/connection";
 
@@ -30,7 +27,6 @@ import {
 } from "~/hooks/useCopyToClipboard";
 import { useNowSecond } from "~/hooks/useNowSecond";
 import { readLocalApi } from "~/localApi";
-import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { type EnvironmentPresentation, useEnvironmentIdentities } from "~/state/environments";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { mintMcpApprovalCodeOn } from "~/state/peerPairingCode";
@@ -50,31 +46,14 @@ import { RadioGroup } from "../ui/radio-group";
 import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
 import { MCP_APPS, type McpApp, mcpHandoffAction, OTHER_MCP_APP_STEPS } from "./mcpApps";
+import { closeUseInAnotherApp } from "./useInAnotherAppDialogStore";
 
-const requestAtom = Atom.make<{ readonly environmentId: EnvironmentId | null } | null>(null).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("mcp:use-in-another-app"),
-);
-
-/** Opens the wizard for `environmentId`, or for the one Sharing & access picks when null. */
-export function openUseInAnotherApp(environmentId: EnvironmentId | null): void {
-  appAtomRegistry.set(requestAtom, { environmentId });
-}
-
-const close = () => appAtomRegistry.set(requestAtom, null);
-
-/** Hosted once at the root, so Cmd-K and Settings can open it from anywhere. */
-export function UseInAnotherAppDialogHost() {
-  const request = useAtomValue(requestAtom);
-  return request === null ? null : <UseInAnotherAppDialog requested={request.environmentId} />;
-}
-
-function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
+export function UseInAnotherAppDialog({ requested }: { readonly requested: EnvironmentId | null }) {
   const { environment, label } = useAccessEnvironment(requested);
   const gt = useGT();
   const title = `${gt`Use d4research in another app (MCP)`} · ${label ?? "d4research"}`;
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
+    <Dialog open onOpenChange={(open) => (open ? undefined : closeUseInAnotherApp())}>
       <WizardPopup>
         {environment !== null ? (
           <Wizard key={environment.environmentId} environment={environment} title={title} />
@@ -187,7 +166,7 @@ function Wizard({
             </Button>
           ) : null}
           {step === 2 ? (
-            <Button onClick={close}>
+            <Button onClick={closeUseInAnotherApp}>
               <T>Done</T>
             </Button>
           ) : (
@@ -345,7 +324,7 @@ function ConnectStep({
             <T>Apps that require their own client ID cannot connect.</T>
           </p>
         ) : app.docs ? (
-          <TextButton onClick={() => openLink(app.docs ?? "")}>
+          <TextButton onClick={() => openLink(app.docs ?? "", m)}>
             {gt`${{ app: app.name }} help`}
           </TextButton>
         ) : null}
@@ -390,7 +369,7 @@ function TextButton({
   );
 }
 
-function openLink(url: string) {
+function openLink(url: string, m: M) {
   void readLocalApi()
     ?.shell.openExternal(url)
     .catch((error: unknown) =>
@@ -426,11 +405,11 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
   // The desktop app reports a link nothing opens and falls back; a browser cannot tell, and
   // opens an app link in place (a new tab for it would stay blank), so its toast keeps the web.
   const openApp = () => {
-    if (appLink === null) return openLink(link);
+    if (appLink === null) return openLink(link, m);
     if (!isElectron) return window.location.assign(appLink);
     void readLocalApi()
       ?.shell.openExternal(appLink)
-      .catch(() => openLink(link));
+      .catch(() => openLink(link, m));
   };
   const handOff = async () => {
     if (copy !== null) {
@@ -457,7 +436,7 @@ function PrimaryAction({ app, mcpUrl }: { readonly app: McpApp; readonly mcpUrl:
               actionProps: {
                 children:
                   appLink === null ? gt`Open ${{ app: app.name }}` : gt`Get ${{ app: app.name }}`,
-                onClick: () => openLink(link),
+                onClick: () => openLink(link, m),
               },
             }),
       });
@@ -616,7 +595,7 @@ function ManageAccessButton({
     <Button
       variant="ghost"
       onClick={() => {
-        close();
+        closeUseInAnotherApp();
         void navigate({ to: "/settings/access", search: { machine: environment.environmentId } });
       }}
     >

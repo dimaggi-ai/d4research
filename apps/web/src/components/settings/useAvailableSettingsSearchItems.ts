@@ -1,3 +1,5 @@
+import { hasToolsSettings } from "@d4research/client-runtime/tools-settings";
+import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@d4research/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@d4research/contracts";
@@ -10,6 +12,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 
 import { usePeerLinkHosts } from "~/state/peerLinks";
+import { hasMcpFailuresAtom } from "~/state/presentation";
 import { useEnvironmentQuery } from "~/state/query";
 
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
@@ -28,11 +31,15 @@ export function useHasSecretProvidersEnvironment() {
   );
 }
 
-/** Any environment with the Labs MCP gateway on; gates the Tools page, nav and search. */
+/** Keep Tools reachable after removal so the user can turn an agent's server back on. */
 export function useHasMcpGatewayEnvironment() {
   const { environments } = useEnvironments();
-  return environments.some(
-    (environment) => environment.serverConfig?.settings.mcpGatewayEnabled === true,
+  const hasFailures = useAtomValue(hasMcpFailuresAtom);
+  return (
+    hasFailures ||
+    environments.some(
+      ({ serverConfig }) => serverConfig !== null && hasToolsSettings(serverConfig.settings),
+    )
   );
 }
 
@@ -54,6 +61,12 @@ export function useAvailableSettingsSearchItems() {
       (environment) =>
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.fastWorktreeCheckout === true,
+    ) === true;
+  const hasDeleteOldToolCallsEnvironment =
+    environments.some(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
     ) === true;
   const hasAgentFeedbackEnvironment =
     environments.some(
@@ -94,6 +107,7 @@ export function useAvailableSettingsSearchItems() {
     hasThreadAutoSettlement,
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
+    hasDeleteOldToolCallsEnvironment,
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,

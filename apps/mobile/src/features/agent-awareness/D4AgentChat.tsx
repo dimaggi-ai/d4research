@@ -1,10 +1,10 @@
-import { isWaitingNotice, niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
+import { niaChatItems } from "@d4research/client-runtime/d4-agent-timeline";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
-import { relativeTime } from "../../lib/time";
 import { useFocusEffect } from "@react-navigation/native";
+import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
 import { isAppActive, subscribeAppActive } from "../../lib/appState";
 import {
   agentDraftMovedNotice,
@@ -24,28 +24,55 @@ import {
   type EnvironmentId,
   type ModelSelection,
   type OrchestrationV2ProjectedTurnItem,
+  type RunId,
   type ThreadId,
 } from "@d4research/contracts";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { createContext, use, useCallback, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useImperativeHandle,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Animated from "react-native-reanimated";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
+import { resolveComposerSendPresentation } from "../threads/composerSendPresentation";
+import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
-import { useCompactComposerEditor } from "../../components/ComposerSurface";
+import { LoadingScreen } from "../../components/LoadingScreen";
+import {
+  INLINE_EDITOR_MIN_WIDTH,
+  useCompactComposerEditor,
+} from "../../components/ComposerSurface";
 import { useComposerTextRole } from "../settings/appearance/useScaledTextRole";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { ComposerPopoverAnchor } from "../threads/ComposerPopoverAnchor";
 import { GlassSurface } from "../../components/ui/GlassSurface";
 import { Platform, Pressable, ScrollView, View } from "react-native";
+import { ComposerAttachmentButton } from "../threads/ComposerAttachmentButton";
+import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
+import {
+  pickComposerFiles,
+  pickComposerMedia,
+  type ComposerMediaSource,
+  type DraftComposerAttachment,
+} from "../../lib/composerImages";
+import { loadResizeImageAttachments } from "../../state/preferences";
+import { scheduleUnusedComposerAttachmentCleanup } from "../../state/use-composer-drafts";
+import { uploadComposerAttachment, uploadedReference } from "../../lib/attachmentUpload";
+import * as Effect from "effect/Effect";
 import { AppText as Text } from "../../components/ui/AppText";
 import {
   useEnvironmentServerConfig,
   useProjects,
   useThreadShells,
   useQuietThreadShell,
-  useThreadShell,
 } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { ThreadSelectionParamsContext } from "../../state/use-thread-selection";
@@ -56,10 +83,17 @@ import { formatModelSelectionLabel } from "@d4research/client-runtime/state/prov
 import { buildModelOptions, groupByProvider } from "../../lib/modelOptions";
 import { D4AgentPanel } from "./D4Agent";
 import { ModelPickerSheet, PickerSheet } from "../settings/PickerSheet";
-import { ComposerEditor, type ComposerEditorSelection } from "../../components/ComposerEditor";
-import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
+import { SettingsSection } from "../settings/components/SettingsSection";
+import { SettingsSwitchRow } from "../settings/components/SettingsSwitchRow";
+import {
+  ComposerEditor,
+  type ComposerEditorHandle,
+  type ComposerEditorSelection,
+} from "../../components/ComposerEditor";
+import { ComposerActionButton } from "../../components/ComposerToolbar";
 import {
   ComposerSurface,
+  SendActionButton,
   THREAD_COMPOSER_BOTTOM_GUTTER,
   useComposerSurfaceShape,
 } from "../threads/ThreadComposer";
@@ -70,12 +104,9 @@ import {
   type ThreadScreenSlots,
 } from "../threads/threadScreenSlots";
 import {
-  ComposerDictationDraftContent,
-  ComposerDictationCancelAction,
-  ComposerDictationPrimaryAction,
-  ComposerDictationStartAction,
-  ComposerDictationStatus,
-  ComposerDictationToolbar,
+  ComposerDictationButton,
+  ComposerDictationError,
+  ComposerDictationLevelPill,
 } from "../voice-input/ComposerDictationControl";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
@@ -112,6 +143,7 @@ interface NiaComposerContextValue {
   readonly state: D4AgentState;
   readonly refresh: () => void;
   readonly onSessionSent: (threadId: ThreadId) => void;
+  readonly onOpenApprovals?: () => void;
 }
 
 const NiaComposerContext = createContext<NiaComposerContextValue | null>(null);
@@ -130,18 +162,33 @@ export function D4AgentRoute({
   threadId: ThreadId | null;
   children: (shownThreadId: ThreadId | null) => ReactNode;
 }) {
+  const gt = useGT();
   const identity = useEnvironmentQuery(
     environmentId === null ? null : serverEnvironment.d4AgentIdentity({ environmentId, input: {} }),
   );
   const shell = useQuietThreadShell(
     environmentId !== null && threadId !== null ? { environmentId, threadId } : null,
   );
+  // Read while the shell has no row, so the thread loads alongside the shell instead of after it.
+  const unlistedDetail = useEnvironmentThread(
+    shell === null ? environmentId : null,
+    shell === null ? threadId : null,
+  );
+  const projectId =
+    shell === null
+      ? (Option.getOrNull(unlistedDetail.data)?.thread.projectId ?? null)
+      : shell.projectId;
   const isAgentProject =
     environmentId !== null &&
     threadId !== null &&
     identity.data !== null &&
-    (identity.data.threadId === threadId || shell?.projectId === identity.data.projectId);
-  const resolveArchivedRoute = environmentId !== null && threadId !== null && shell === null;
+    (identity.data.threadId === threadId || projectId === identity.data.projectId);
+  // Without an identity, only Nia's state still lists the chats she closed.
+  const resolveArchivedRoute =
+    environmentId !== null &&
+    threadId !== null &&
+    shell === null &&
+    (identity.data === null || projectId === null);
   const query = useD4AgentState(environmentId, isAgentProject || resolveArchivedRoute);
   const state = query.data;
   const [viewed, setViewed] = useState({
@@ -175,12 +222,14 @@ export function D4AgentRoute({
   }
   const isAgentRoute =
     isAgentProject || (threadId !== null && state?.chatThreadIds?.includes(threadId) === true);
-  if ((isAgentProject && !state) || (resolveArchivedRoute && !state && query.error === null))
+  if (isAgentProject && !state)
     return (
       <View className="flex-1 justify-center bg-screen p-4">
         <Text className="text-sm text-foreground-muted">Loading Nia…</Text>
       </View>
     );
+  if (resolveArchivedRoute && !state && query.error === null)
+    return <LoadingScreen message={gt`Opening thread…`} messagePlacement="above-spinner" />;
   return isAgentRoute && state && environmentId !== null && viewed.threadId !== null ? (
     <NiaThreadRoute
       environmentId={environmentId}
@@ -204,8 +253,6 @@ export function D4AgentRoute({
   );
 }
 
-const NIA_SLOTS: ThreadScreenSlots = { title: "Nia", Composer: NiaComposerSlot };
-
 function NiaThreadRoute({
   environmentId,
   state,
@@ -217,97 +264,89 @@ function NiaThreadRoute({
   readonly threadId: ThreadId;
   readonly children: (shownThreadId: ThreadId) => ReactNode;
 }) {
-  // A session that closed while the user was away is replaced by a new, empty thread. The chat
-  // keeps showing the previous conversation until the new session has something of its own.
   const gt = useGT();
+  const m = useMessages();
   const [activityOpen, setActivityOpen] = useState(false);
-  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
-  const chats = state.chatThreadIds ?? [];
-  const previous = threadId === state.threadId ? chats[chats.indexOf(threadId) - 1] : undefined;
-  const shell = useThreadShell({ environmentId, threadId });
+  const [toolCallsShown, setToolCallsShown] = useState(false);
+  const detail = useEnvironmentThread(environmentId, threadId);
+  const projection = Option.getOrNull(detail.data);
+  const thread = projection?.thread;
+  const shell = useQuietThreadShell({ environmentId, threadId });
   const notice = threadId === state.threadId ? latestNiaNotice(state) : null;
   const unreadNotice =
     notice && Date.parse(notice) > (Date.parse(shell?.lastVisitedAt ?? "") || 0) ? notice : null;
-  const shown =
-    previous !== undefined &&
-    projection !== null &&
-    projection.visibleTurnItems.every(isWaitingNotice) &&
-    (!notice || Date.parse(notice) < DateTime.toEpochMillis(projection.thread.createdAt))
-      ? previous
-      : threadId;
-  const detail = useEnvironmentThread(environmentId, shown);
-  const thread = Option.getOrNull(detail.data)?.thread;
   const pending = state.actionLog.some((record) => record.status === "pending");
   const current = threadId === state.threadId;
-  const showActivity =
-    current &&
-    (pending ||
-      state.actionLog.length > 0 ||
-      !!state.reminders?.length ||
-      !!notice ||
-      !state.modelAvailable ||
-      projection?.visibleTurnItems.some(
-        (row) =>
-          !isWaitingNotice(row) &&
-          row.item.type === "notification" &&
-          row.item.source.kind === "system",
-      ));
-  const slots: ThreadScreenSlots = showActivity
-    ? {
-        ...NIA_SLOTS,
-        actions: [
-          {
-            icon: pending ? "bell.badge" : "clock",
-            accessibilityLabel: pending ? gt`Updates` : gt`Activity`,
-            onPress: () => setActivityOpen(true),
-          },
-        ],
-      }
-    : NIA_SLOTS;
+  const slots: ThreadScreenSlots = {
+    title: "Nia",
+    Composer: NiaComposerSlot,
+    ...(toolCallsShown ? {} : { toolCallVisibility: "zen" }),
+    ...(current
+      ? {
+          actions: [
+            {
+              icon: pending ? "bell.badge" : "clock",
+              accessibilityLabel: pending ? gt`Updates` : gt`Activity`,
+              onPress: () => setActivityOpen(true),
+            },
+          ],
+        }
+      : {}),
+  };
   const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   useFocusEffect(
     useCallback(() => {
-      if (!thread || !unreadNotice || shown !== threadId) return;
+      if (!thread || !unreadNotice) return;
       const acknowledge = () => {
         void visit({ environmentId, input: { threadId, visitedAt: unreadNotice } });
       };
       if (isAppActive()) acknowledge();
       return subscribeAppActive(acknowledge);
-    }, [environmentId, threadId, shown, thread, unreadNotice, visit]),
+    }, [environmentId, threadId, thread, unreadNotice, visit]),
   );
   // Earlier sessions sit above the thread's first item, so they wait until it is loaded. An
   // archived session opened by route is not the current context's, so it shows only itself.
   const earlierSessionsEnd =
-    shown === state.threadId && !detail.history.hasMoreHistory && thread
+    current && !detail.history.hasMoreHistory && thread
       ? DateTime.toEpochMillis(thread.createdAt)
       : undefined;
-  const context =
-    shown === state.threadId
-      ? state.brainContext
-      : state.openSessions?.find((session) => session.threadId === shown)?.context;
-  const mapFeedItems = (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) =>
+  const context = current
+    ? state.brainContext
+    : state.openSessions?.find((session) => session.threadId === threadId)?.context;
+  const mapFeedItems = (
+    items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+    activeRunId: RunId | null,
+  ) =>
     niaChatItems(
       items,
       state.transcript ?? [],
       environmentId,
-      shown,
+      threadId,
       context,
       earlierSessionsEnd,
+      activeRunId,
       current && state.waitingThreads?.length
         ? {
             threads: state.waitingThreads,
             title: gt`Waiting on you`,
-            relativeTime,
-            activeRunId: shell?.runtime?.activeRunId ?? null,
+            relativeTime: (at) => formatRelativeTimeLabel(at, m),
           }
         : undefined,
     );
   return (
-    <ThreadSelectionParamsContext value={{ environmentId, threadId: shown }}>
+    <ThreadSelectionParamsContext value={{ environmentId, threadId }}>
       <ThreadFeedItemsMapContext value={mapFeedItems}>
         <ThreadScreenSlotsContext value={slots}>
-          <NiaComposerContext value={{ environmentId, state, refresh, onSessionSent }}>
-            {children(shown)}
+          <NiaComposerContext
+            value={{
+              environmentId,
+              state,
+              refresh,
+              onSessionSent,
+              ...(current ? { onOpenApprovals: () => setActivityOpen(true) } : {}),
+            }}
+          >
+            {children(threadId)}
             {activityOpen && current ? (
               <PickerSheet
                 title={gt`Activity`}
@@ -318,9 +357,16 @@ function NiaThreadRoute({
                 <D4AgentPanel
                   environmentId={environmentId}
                   threadId={threadId}
-                  showHistory
                   onNavigate={() => setActivityOpen(false)}
                 />
+                <SettingsSection>
+                  <SettingsSwitchRow
+                    icon="hammer"
+                    label={gt`Tool calls in chat`}
+                    value={toolCallsShown}
+                    onValueChange={setToolCallsShown}
+                  />
+                </SettingsSection>
               </PickerSheet>
             ) : null}
           </NiaComposerContext>
@@ -336,17 +382,45 @@ function NiaComposerSlot(props: ThreadComposerSlotProps) {
 }
 
 /** Nia's composer: sends through the d4 agent, and owns her chat and task model choices. */
+async function pickAttachments(
+  source: ComposerMediaSource | "files",
+  existingCount: number,
+  maxBytes: number | undefined,
+) {
+  const options = { existingCount, resizeImages: await loadResizeImageAttachments() };
+  if (source !== "files") return pickComposerMedia({ ...options, source, maxVideoBytes: maxBytes });
+  const { files, error } = await pickComposerFiles({ ...options, maxBytes });
+  return { attachments: files, error };
+}
+
 export function D4AgentComposer({
   environmentId,
   state,
   refresh,
   onSessionSent,
+  onOpenApprovals,
   bottomInset,
   contentMaxWidth,
   onHeightChange,
   onEditorFocusChange,
   onSent,
+  insertQuoteRef,
+  onStopThread,
+  running = false,
+  canSteer = false,
 }: NiaComposerContextValue & ThreadComposerSlotProps) {
+  const editor = useRef<ComposerEditorHandle>(null);
+  const m = useMessages();
+  const presentation = resolveComposerSendPresentation(
+    {
+      editingQueuedMessage: false,
+      running,
+      canSteer,
+      followUpBehavior: "queue",
+      deliveryDeferred: false,
+    },
+    m,
+  );
   const { usesLargeControls, ...surfaceShape } = useComposerSurfaceShape();
   const config = useEnvironmentServerConfig(environmentId);
   const projects = useProjects();
@@ -368,15 +442,38 @@ export function D4AgentComposer({
   const gt = useGT();
   const theme = useUniwindTheme();
   const [focused, setFocused] = useState(false);
+  const [rowWidth, setRowWidth] = useState(0);
+  const [attachments, setAttachments] = useState<readonly DraftComposerAttachment[]>([]);
+  const files = useRef<readonly DraftComposerAttachment[]>([]);
+  const mounted = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release temporary picker files when Nia's composer unmounts, including late selections.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      scheduleUnusedComposerAttachmentCleanup(files.current);
+    };
+  }, []);
+  const replaceAttachments = (next: readonly DraftComposerAttachment[]) => {
+    const removed = files.current.filter((file) => !next.includes(file));
+    files.current = next;
+    setAttachments(next);
+    if (removed.length) scheduleUnusedComposerAttachmentCleanup(removed);
+  };
+  const [picking, setPicking] = useState(false);
+  const capabilities = config?.environment.capabilities;
+  const maxBytes = capabilities?.fileAttachments?.maxUploadBytes;
+  const empty = !text.trim() && !attachments.length;
   const compact = useCompactComposerEditor(
     useComposerTextRole(),
-    text,
+    text.length > 0,
     Platform.OS === "ios" && focused,
+    attachments.length > 0,
   );
   const [picker, setPicker] = useState<"chat" | "task" | null>(null);
   const [saving, setSaving] = useState(false);
   const [origin, setOrigin] = useState<AgentDraftOrigin | null>(null);
-  if (!text.trim() && origin !== null) setOrigin(null);
+  if (empty && !picking && origin !== null) setOrigin(null);
   const bindDraft = () => setOrigin((current) => current ?? agentDraftOrigin(state));
   const moved = agentDraftMovedNotice(origin, state);
   const mentions = agentMentionOptions({
@@ -424,11 +521,11 @@ export function D4AgentComposer({
     },
     onChangeSelection: setSelection,
   });
-  const voicePresentation = resolveVoiceComposerPresentation(
-    voiceInput.state,
-    voiceInput.elapsedSeconds,
-  );
-  const showsDictation = voicePresentation.statusLabel !== null;
+  const voicePresentation = resolveVoiceComposerPresentation(voiceInput.state);
+  const showsDictationLevel =
+    voiceInput.state.phase === "recording" ||
+    voiceInput.state.phase === "transcribing" ||
+    voiceInput.state.phase === "post-processing";
   const taskGroups = groupByProvider(buildModelOptions(config, taskSelection, undefined, null));
   // Text-only providers cannot enforce Nia's tool allowlist, so they are not offered for chat.
   const chatOptions = buildModelOptions(config, chatSelection, undefined, null).filter((option) =>
@@ -441,18 +538,61 @@ export function D4AgentComposer({
         option.selection.instanceId === chatSelection?.instanceId &&
         option.selection.model === chatSelection?.model,
     ) ?? null;
-  const submit = async () => {
-    if (sending || !enabled || !allowed || !text.trim() || moved || voiceInput.blocksSubmission)
+  useImperativeHandle(insertQuoteRef, () => (quote: string) => {
+    const next = (textRef.current.trimEnd() + quoteAssistantCitations(quote)).trimStart();
+    if (sending || moved || !enabled || !allowed || voiceInput.freezesEditor || next.length > 16000)
+      return false;
+    bindDraft();
+    setText(next);
+    setSelection({ start: next.length, end: next.length });
+    editor.current?.focus();
+    return true;
+  });
+  const pick = async (source: ComposerMediaSource | "files") => {
+    if (picking || sending || moved || !enabled || !allowed || !capabilities?.attachmentUploads)
+      return;
+    setPicking(true);
+    setError(null);
+    bindDraft();
+    try {
+      const result = await pickAttachments(source, attachments.length, maxBytes);
+      const added = result.attachments;
+      if (mounted.current) {
+        replaceAttachments([...attachments, ...added]);
+        setError(result.error);
+      } else {
+        scheduleUnusedComposerAttachmentCleanup(added);
+      }
+    } catch {
+      setError(gt`Could not attach file`);
+    }
+    setPicking(false);
+  };
+  const submit = async (followUp: "queue" | "steer" = "queue") => {
+    if (sending || picking || !enabled || !allowed || empty || moved || voiceInput.blocksSubmission)
       return;
     const submitted = text;
     const target = origin ?? agentDraftOrigin(state);
     setSending(true);
     setError(null);
-    // A rejected command reads as null; the React Compiler cannot compile a conditional in try.
+    const uploaded = await Effect.runPromise(
+      Effect.forEach(attachments, (file) =>
+        uploadComposerAttachment(environmentId, file).pipe(
+          Effect.map((id) => uploadedReference(file, id)),
+        ),
+      ),
+    ).catch(() => null);
+    if (!uploaded || !mounted.current) {
+      setError(gt`Could not attach file`);
+      setSending(false);
+      return;
+    }
     const result = await send({
       environmentId,
       input: {
         text: submitted.trim(),
+        ...(uploaded.length ? { attachments: uploaded } : {}),
+        ...(running ? { followUpBehavior: followUp } : {}),
         taskModelSelection: taskSelection,
         expectedContext: target.context,
         expectedThreadId: target.threadId,
@@ -472,6 +612,7 @@ export function D4AgentComposer({
       if (stale) refresh();
     } else {
       setText((current) => (current === submitted ? "" : current));
+      replaceAttachments([]);
       onSessionSent(result.value.threadId);
       onSent();
       refresh();
@@ -529,23 +670,81 @@ export function D4AgentComposer({
             </GlassSurface>
           </ComposerPopoverAnchor>
         ) : null}
+        {showsDictationLevel ? (
+          <ComposerDictationLevelPill audioLevels={voiceInput.audioLevels} />
+        ) : null}
+        {onOpenApprovals && state.actionLog.some((record) => record.status === "pending")
+          ? (() => {
+              const pendingCount = state.actionLog.filter(
+                (record) => record.status === "pending",
+              ).length;
+              const label =
+                pendingCount === 1
+                  ? "1 approval waiting for you"
+                  : `${pendingCount} approvals waiting for you`;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  className="flex-row items-center justify-between gap-2 rounded-2xl border border-border bg-panel px-3.5 py-2.5 active:opacity-80"
+                  onPress={onOpenApprovals}
+                >
+                  <Text className="flex-1 text-sm font-medium text-foreground" numberOfLines={1}>
+                    {label}
+                  </Text>
+                  <Text className="text-sm font-medium text-primary-text">Review</Text>
+                </Pressable>
+              );
+            })()
+          : null}
         <ComposerSurface animateLayout={false} style={{ ...surfaceShape, overflow: "hidden" }}>
-          <View onLayout={compact.onRowLayout}>
-            <ComposerDictationDraftContent
-              compact
-              hidden={showsDictation}
-              className="flex-row items-end"
-            >
+          {attachments.length ? (
+            <View className="px-[14px] pb-2.5 pt-2">
+              <ComposerAttachmentStrip
+                environmentId={environmentId}
+                attachments={attachments}
+                onRemove={(id) => {
+                  if (!sending && !picking)
+                    replaceAttachments(attachments.filter((file) => file.id !== id));
+                }}
+              />
+            </View>
+          ) : null}
+          <View
+            onLayout={(event) => {
+              compact.onRowLayout(event);
+              setRowWidth(event.nativeEvent.layout.width);
+            }}
+          >
+            <View className="flex-row items-end">
+              <ComposerAttachmentButton
+                size={usesLargeControls ? "large" : "regular"}
+                disabled={
+                  !enabled ||
+                  !allowed ||
+                  !capabilities?.attachmentUploads ||
+                  sending ||
+                  picking ||
+                  !!moved ||
+                  voiceInput.freezesEditor
+                }
+                supportsFiles={maxBytes !== undefined}
+                onPickMedia={pick}
+                onPickFiles={() => pick("files")}
+              />
               <Animated.View
                 className="min-w-0 flex-1"
                 onLayout={compact.onEditorLayout}
                 style={[
+                  { minWidth: compact.isExpanded ? 0 : INLINE_EDITOR_MIN_WIDTH },
                   compact.containerStyle,
                   compact.isExpanded ? { flex: 0, width: 0 } : undefined,
                 ]}
               />
               <Animated.View style={compact.editorStyle}>
                 <ComposerEditor
+                  ref={editor}
+                  dictationEdit={voiceInput.dictationEdit}
                   placeholder="Message Nia"
                   multiline
                   {...compact.editorProps}
@@ -574,84 +773,72 @@ export function D4AgentComposer({
                 className="min-w-0 shrink flex-row items-center"
                 style={compact.isExpanded ? { flex: 1, justifyContent: "flex-end" } : undefined}
               >
-                <ComposerModelControl
-                  size={usesLargeControls ? "large" : "regular"}
-                  disabled={!canConfigure || saving || sending}
-                  iconOnly={!compact.isExpanded}
-                  modelOption={chatOption}
-                  selection={chatSelection}
-                  provider={
-                    config?.providers.find((p) => p.instanceId === chatSelection?.instanceId)
-                      ?.driver
-                  }
-                  prompt={text}
-                  surfaceColor={theme["--color-composer-panel"]}
-                  onPress={() => setPicker("chat")}
-                />
-                <ComposerInlineControl
-                  size={usesLargeControls ? "large" : "regular"}
-                  accessibilityLabel={`${gt({ context: "section heading for a scheduled task" })`Task`} · ${formatModelSelectionLabel(config?.providers, taskSelection)}`}
-                  disabled={!canConfigure || saving || sending}
-                  emphasized
-                  iconOnly={!compact.isExpanded}
-                  icon="brain"
-                  label={gt({ context: "section heading for a scheduled task" })`Task`}
-                  onPress={() => setPicker("task")}
-                />
+                <View className={compact.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
+                  <ComposerModelControl
+                    size={usesLargeControls ? "large" : "regular"}
+                    disabled={!canConfigure || saving || sending}
+                    iconOnly={!compact.isExpanded}
+                    modelNameOnly={rowWidth < 460}
+                    modelOption={chatOption}
+                    selection={chatSelection}
+                    provider={
+                      config?.providers.find((p) => p.instanceId === chatSelection?.instanceId)
+                        ?.driver
+                    }
+                    prompt={text}
+                    surfaceColor={theme["--color-composer-panel"]}
+                    onPress={() => setPicker("chat")}
+                  />
+                </View>
               </View>
-              {showsDictation ? null : (
-                <ComposerDictationStartAction
+              <ComposerDictationButton
+                size={usesLargeControls ? "large" : "regular"}
+                state={voiceInput.state}
+                statusLabel={voicePresentation.statusLabel}
+                isAvailable={voiceInput.isAvailable}
+                disabled={!enabled || !allowed || sending}
+                onStart={voiceInput.start}
+                onStop={voiceInput.stop}
+                onCancel={voiceInput.cancel}
+              />
+              {onStopThread &&
+              empty &&
+              voiceInput.state.phase !== "recording" &&
+              !voiceInput.sendPending ? (
+                <ComposerActionButton
                   size={usesLargeControls ? "large" : "regular"}
-                  state={voiceInput.state}
-                  isAvailable={voiceInput.isAvailable}
-                  disabled={!enabled || !allowed || sending}
-                  onStart={voiceInput.start}
-                  onCancel={voiceInput.cancel}
+                  accessibilityLabel={gt`Stop agent`}
+                  icon="stop.fill"
+                  variant="danger"
+                  disabled={sending}
+                  onPress={onStopThread}
+                />
+              ) : (
+                <SendActionButton
+                  size={usesLargeControls ? "large" : "regular"}
+                  presentation={presentation}
+                  accessibilityLabel={sending ? "Sending" : presentation.label}
+                  disabled={
+                    !enabled ||
+                    !allowed ||
+                    sending ||
+                    picking ||
+                    empty ||
+                    moved !== null ||
+                    voiceInput.blocksSubmission
+                  }
+                  onSend={(action) => void submit(action === "steer" ? "steer" : "queue")}
                 />
               )}
-              <ComposerActionButton
-                size={usesLargeControls ? "large" : "regular"}
-                accessibilityLabel={sending ? "Sending" : gt`Send`}
-                disabled={
-                  !enabled ||
-                  !allowed ||
-                  sending ||
-                  !text.trim() ||
-                  moved !== null ||
-                  voiceInput.blocksSubmission
-                }
-                icon="arrow.up"
-                onPress={() => void submit()}
-                variant="primary"
-              />
-            </ComposerDictationDraftContent>
+            </View>
           </View>
-          {showsDictation ? (
-            <ComposerDictationToolbar showsDictation>
-              <View className="h-11 flex-row items-center px-2">
-                <ComposerDictationCancelAction
-                  size={usesLargeControls ? "large" : "regular"}
-                  presentation={voicePresentation}
-                  onCancel={voiceInput.cancel}
-                />
-                <ComposerDictationStatus
-                  audioLevels={voiceInput.audioLevels}
-                  elapsedSeconds={voiceInput.elapsedSeconds}
-                  phase={voiceInput.state.phase}
-                  presentation={voicePresentation}
-                />
-                <ComposerDictationPrimaryAction
-                  size={usesLargeControls ? "large" : "regular"}
-                  state={voiceInput.state}
-                  presentation={voicePresentation}
-                  isAvailable={voiceInput.isAvailable}
-                  disabled={!enabled || !allowed || sending}
-                  onStart={voiceInput.start}
-                  onConfirm={voiceInput.stop}
-                  onCancel={voiceInput.cancel}
-                />
-              </View>
-            </ComposerDictationToolbar>
+
+          {voiceInput.state.phase === "error" ? (
+            <ComposerDictationError
+              error={voiceInput.state.error}
+              code={voiceInput.state.errorCode}
+              onDismiss={voiceInput.cancel}
+            />
           ) : null}
         </ComposerSurface>
         {moved ? (
@@ -691,7 +878,20 @@ export function D4AgentComposer({
           );
         }}
         onClose={() => setPicker(null)}
-      />
+      >
+        {picker === "chat" ? (
+          <Pressable
+            accessibilityRole="button"
+            className="mx-5 min-h-[44px] flex-row items-center border-b border-border-subtle active:opacity-70"
+            onPress={() => setPicker("task")}
+          >
+            <Text
+              className="flex-1 text-base text-primary-text"
+              numberOfLines={1}
+            >{`${gt({ context: "section heading for a scheduled task" })`Task`} · ${formatModelSelectionLabel(config?.providers, taskSelection)}`}</Text>
+          </Pressable>
+        ) : null}
+      </ModelPickerSheet>
     </View>
   );
 }

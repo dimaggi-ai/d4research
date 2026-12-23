@@ -9,7 +9,7 @@ import { lacksReadOnlySandbox } from "../provider/advisorySandbox.ts";
 import { applicableUsageWindows } from "./limitFailover.ts";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-// @effect-diagnostics nodeBuiltinImport:off -- bounded binary Git output and no-follow file descriptors.
+// oxlint-disable effecttsgo/node-builtin-import -- bounded binary Git output and no-follow file descriptors.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
 import * as NodeCrypto from "node:crypto";

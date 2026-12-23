@@ -1,8 +1,8 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The APNs integration case generates a key and serves HTTP/2 on loopback.
+// oxlint-disable effecttsgo/node-builtin-import -- The APNs integration case generates a key and serves HTTP/2 on loopback.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
-import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as EffectNodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -40,7 +40,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
 import { AuthSessionId } from "@d4research/contracts";
 import * as Apns from "../notifications/Apns.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as AgentMonitor from "./AgentMonitorReactor.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -50,11 +50,8 @@ const database = SqlitePersistence.layerMemory;
 const stores = Layer.mergeAll(
   database,
   EventStore.layer.pipe(Layer.provide(database)),
-  ProjectionStore.layer.pipe(
-    Layer.provide(NodePlatformCrypto.layerDigest),
-    Layer.provide(database),
-  ),
-);
+  ProjectionStore.layer.pipe(Layer.provide(database)),
+).pipe(Layer.provideMerge(EffectNodeCrypto.layerDigest));
 const services = Layer.mergeAll(
   stores,
   EventSink.layer.pipe(Layer.provide(stores)),
@@ -193,7 +190,7 @@ const seed = (id: string, status: OrchestrationV2Run["status"] = "running") =>
             status: "running",
             cwd: "/workspace",
             model: modelSelection.model,
-            capabilities: CodexProviderCapabilitiesV2,
+            capabilities: CodexProviderCapabilities,
             createdAt: at,
             updatedAt: at,
             lastError: null,

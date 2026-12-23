@@ -59,27 +59,27 @@ import * as EnvironmentTheme from "../../../environmentTheme.ts";
 import * as GitManager from "../../../git/GitManager.ts";
 import * as IssueService from "../../../issue/IssueService.ts";
 import * as PullRequestService from "../../../pullRequest/PullRequestService.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
-import * as MilestoneHub from "../../../milestones/MilestoneHub.ts";
-import * as ThreadViewers from "../../../orchestration-v2/ThreadViewers.ts";
-import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
 import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
-import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
-import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
-import * as McpSignIn from "../../../mcpApps/McpSignIn.ts";
-import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
-import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
-import * as Workflows from "../../../workflows/Workflows.ts";
+import { HandoffImport } from "../../../peer/handoff/HandoffImport.ts";
+import { HomeWidgetService } from "../../../homeWidgets.ts";
+import { HostResources } from "../../../resourceTelemetry/HostResources.ts";
+import { McpSignIn } from "../../../mcpApps/McpSignIn.ts";
+import { MilestoneHub } from "../../../milestones/MilestoneHub.ts";
+import { ThreadHandoff } from "../../../peer/handoff/ThreadHandoff.ts";
+import { ThreadImportService } from "../../../orchestration-v2/ThreadImportService.ts";
+import * as ThreadViewers from "../../../orchestration-v2/ThreadViewers.ts";
+import { Workflows } from "../../../workflows/Workflows.ts";
+import { WorkspaceFolders } from "../../../workspace/WorkspaceFolders.ts";
 
 const layerStubServices = Layer.mergeAll(
   Layer.mock(EnvironmentTheme.EnvironmentThemeService)({}),
   Layer.mock(GitManager.GitManager)({}),
   Layer.mock(IssueService.IssueService)({}),
-  Layer.mock(PullRequestService.PullRequestService)({}),
+  Layer.mock(PullRequestService.PullRequestService)({ pollsChecks: () => false }),
+  Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
   Layer.mock(TaskFolders.TaskFolders)({}),
-  Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
-  ThreadViewers.layer,
-  MilestoneHub.layer,
   Layer.mock(ThreadIssueService.ThreadIssueService)({}),
   Layer.mock(AssetSigner.AssetSigner)({}),
   Layer.mock(AlmanacService)({}),
@@ -117,12 +117,16 @@ const layerStubServices = Layer.mergeAll(
   Layer.mock(SourceControlRepositoryService.SourceControlRepositoryService)({}),
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
   Layer.mock(ThreadSearch.ThreadSearch)({}),
-  Layer.mock(HandoffImport.HandoffImport)({}),
-  Layer.mock(HostResources.HostResources)({}),
-  Layer.mock(McpSignIn.McpSignIn)({}),
-  Layer.mock(ThreadHandoff.ThreadHandoff)({}),
-  Layer.mock(ThreadImportService.ThreadImportService)({}),
-  Layer.mock(Workflows.Workflows)({}),
+  Layer.mock(HandoffImport)({}),
+  Layer.mock(HomeWidgetService)({}),
+  Layer.mock(HostResources)({}),
+  Layer.mock(McpSignIn)({}),
+  Layer.mock(MilestoneHub)({}),
+  Layer.mock(ThreadHandoff)({}),
+  Layer.mock(ThreadImportService)({}),
+  ThreadViewers.layer,
+  Layer.mock(Workflows)({}),
+  Layer.mock(WorkspaceFolders)({}),
   McpProviderSessions.layer,
 );
 

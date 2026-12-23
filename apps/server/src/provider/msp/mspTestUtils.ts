@@ -1,11 +1,29 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { Effect, Schema } from "effect";
 import { MuseSettings } from "@d4research/contracts";
-import { execScriptSource, writeFakeCli } from "@d4research/provider-testing/fakeCli";
+import { writeFakeCli } from "@d4research/provider-testing/fakeCli";
+
+// A fake CLI that checks its leading arguments, then runs a Node script in-process.
+function execScriptSource(options: {
+  readonly scriptPath: string;
+  readonly expectedArgs?: ReadonlyArray<string>;
+}): string {
+  return [
+    'import { pathToFileURL } from "node:url";',
+    "const args = process.argv.slice(2);",
+    `const expected = ${JSON.stringify(options.expectedArgs ?? [])};`,
+    "if (expected.some((value, index) => args[index] !== value)) {",
+    '  process.stderr.write(`unexpected args: ${args.join(" ")}\\n`);',
+    "  process.exit(11);",
+    "}",
+    `await import(pathToFileURL(${JSON.stringify(options.scriptPath)}).href);`,
+    "",
+  ].join("\n");
+}
 
 const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 

@@ -157,21 +157,46 @@ agent_id="t3research-local"
 if [ -n "$escalate_as_deny" ] || [ "$dialect" = "antigravity" ]; then
   agent_id="t3research-local-no-dialog"
 fi
+# Only explicitly linked threads carry a task tag. Never start Beads on the hook path.
+if [[ -n ${HOME:-} && ${T3CODE_THREAD_ID:-} =~ ^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,179}$ ]]; then
+  binding="$HOME/.local/state/tg-beads/links/$T3CODE_THREAD_ID"
+  if [[ -f $binding && ! -L $binding ]] && IFS= read -r tag 2>/dev/null < "$binding" &&
+    [[ $tag =~ ^t3research-local-beads-[a-f0-9]{32}$ ]]; then
+    agent_id="$tag"
+  fi
+fi
+# Probe Core flags once (reading /dev/null so tool-call stdin stays untouched). Unknown flags
+# make Core fail closed, so optional capabilities are gated on `hook -h`.
+probe_seconds="$core_seconds"
+if [ "$probe_seconds" -gt 5 ]; then
+  probe_seconds=5
+fi
+hook_help="$(limited "$probe_seconds" "$guard_bin" hook -h </dev/null 2>&1 || true)"
+
+# Rotate decisions.jsonl before a single huge file slows down per-call chain checks or gets
+# truncated mid-write. Default 10 MiB; set T3RESEARCH_TOOL_GUARD_AUDIT_ROTATE_BYTES=0 to disable.
+audit_rotate_args=()
+audit_rotate_bytes="${T3RESEARCH_TOOL_GUARD_AUDIT_ROTATE_BYTES:-10485760}"
+case "$audit_rotate_bytes" in '' | *[!0-9]*) audit_rotate_bytes=10485760 ;; esac
+if [ "$audit_rotate_bytes" -gt 0 ]; then
+  case "$hook_help" in
+    *-audit-rotate-bytes*) audit_rotate_args=(-audit-rotate-bytes "$audit_rotate_bytes") ;;
+  esac
+fi
+
 # Decision-model review of escalations (Drex, through the local `decide` CLI). Core runs the
 # reviewer only for an escalated call and writes its score, model and prompt hash into that
 # call's audit record. A score at or below the maximum clears the escalation; any reviewer error
 # keeps it. Off with T3RESEARCH_TOOL_GUARD_MODEL=0. Skipped when the Core binary predates
-# -escalation-reviewer: an unknown flag would fail every call closed. The probe reads no stdin,
-# which holds the tool call. `type -P` skips the decide() function above and finds only the CLI.
-# Read the help in full before matching: under pipefail, `| grep -q` closes the pipe early, Core dies
-# of SIGPIPE and about one call in ten silently lost its review.
+# -escalation-reviewer: an unknown flag would fail every call closed. `type -P` skips the
+# decide() function above and finds only the CLI. The help is read in full before matching: under
+# pipefail, `| grep -q` closes the pipe early, Core dies of SIGPIPE and the call loses its review.
 review_args=()
 reviewer="$script_dir/t3research-tool-guard-reviewer"
 decide_bin="$(type -P decide)"
 if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   [ -n "$decide_bin" ] &&
-  guard_help="$(limited 5 "$guard_bin" hook -h </dev/null 2>&1)" &&
-  [[ "$guard_help" == *-escalation-reviewer-max-score* ]]; then
+  [[ "$hook_help" == *-escalation-reviewer-max-score* ]]; then
   export T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE="${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.30}"
   # A long command is read in parts, which takes longer than Core's 8 second default.
   review_args=(-escalation-reviewer "$reviewer" -escalation-reviewer-timeout 15s
@@ -179,7 +204,7 @@ if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   # Without this a command with a word Core cannot read ($OUT/log), "/" or "~" is refused, however
   # harmless it is. With it the reviewer reads the command. Any word that names a protected path,
   # its directory or a link to it is still refused before the reviewer runs.
-  [[ "$guard_help" != *-protect-review* ]] || review_args+=(-protect-review)
+  [[ "$hook_help" != *-protect-review* ]] || review_args+=(-protect-review)
   # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
   # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
   export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
@@ -187,8 +212,11 @@ if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
   decide_target="$(readlink -f "$decide_bin" 2>/dev/null)"
   [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
   IFS=: read -ra path_dirs <<<"${PATH:-}"
+  # Only a directory searched before the one that holds decide can shadow it. Protecting a decide in
+  # every later one refused each command that names /usr/bin, /bin or ~/go.
   for dir in "${path_dirs[@]}"; do
     case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
+    [ "${dir%/}/decide" != "$decide_bin" ] || break
   done
   [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
 fi
@@ -199,6 +227,7 @@ guard() {
     -agent-id "$agent_id" \
     -dialect "$dialect" \
     -audit-log "$data_dir/decisions.jsonl" \
+    ${audit_rotate_args[@]+"${audit_rotate_args[@]}"} \
     "${protect_args[@]}" \
     ${review_args[@]+"${review_args[@]}"} \
     -fail-closed-tools "$fail_closed_tools" \

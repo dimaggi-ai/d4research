@@ -1,4 +1,3 @@
-import { unquoteGitPatchPath } from "@d4research/shared/gitPatchPath";
 import { describe, expect, it } from "vite-plus/test";
 
 import { azureDevOpsFilePatch, MAX_FILE_DIFF_EDITS } from "./azureDevOpsDiff.ts";

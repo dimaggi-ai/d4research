@@ -1,3 +1,4 @@
+import { useMessages } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import {
   dayLabel,
@@ -287,6 +288,7 @@ function NotePage({
   onOpen,
   onDeleted,
 }: ViewProps & { memory: AlmanacMemory; onDeleted: () => void }) {
+  const m = useMessages();
   const update = useAtomCommand(almanac.almanacUpdateCommand);
   const forget = useAtomCommand(almanac.almanacForgetCommand);
   const canUpdate = useAtomValue(almanac.almanacUpdateCommand.permissionAtom(environmentId));
@@ -308,7 +310,7 @@ function NotePage({
     });
     setBusy(false);
     if (result._tag === "Success") setDraft(null);
-    else setError(formatEnvironmentQueryError(result.cause));
+    else setError(formatEnvironmentQueryError(result.cause, m));
   };
   const remove = async () => {
     setBusy(true);
@@ -316,7 +318,7 @@ function NotePage({
     const result = await forget({ environmentId, input: { memoryId: memory.id } });
     setBusy(false);
     if (result._tag === "Success") onDeleted();
-    else setError(formatEnvironmentQueryError(result.cause));
+    else setError(formatEnvironmentQueryError(result.cause, m));
   };
   return (
     <>

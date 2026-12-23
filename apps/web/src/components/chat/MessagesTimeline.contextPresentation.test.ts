@@ -1,9 +1,12 @@
 import { EnvironmentId } from "@d4research/contracts";
-import { formatComposerContextReference } from "@d4research/shared/composerContextReferences";
+import {
+  environmentContextRecord,
+  formatComposerContextReference,
+} from "@d4research/shared/composerContextReferences";
+import { mSource } from "gt-react";
 import { isValidElement, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { environmentContextRecord } from "~/lib/composerContextRecords";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { ThreadRouteView } from "../ThreadRouteView";
 
@@ -16,11 +19,12 @@ const context = {
   reference,
   annotationImage: null,
   attachment: null,
-  resolvedTheme: "dark" as const,
   copyMarkdown: formatComposerContextReference(reference),
   onExpandImage: () => {},
   onExpandVideo: () => {},
   onOpenFile: () => {},
+  m: mSource,
+  locale: undefined,
 };
 
 describe("user message context presentation", () => {
@@ -31,7 +35,7 @@ describe("user message context presentation", () => {
   });
 
   it("renders a sent machine mention as a machine chip", async () => {
-    const { userMessageContextPresentationRegistry } = await import("./MessagesTimeline");
+    const { userMessageContextPresentationRegistry } = await import("./UserMessageContextChips");
 
     const chip = userMessageContextPresentationRegistry.render("environment", record, context);
     expect(isValidElement(chip)).toBe(true);

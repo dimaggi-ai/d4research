@@ -11,8 +11,6 @@ downloads, and mobile-store apps install T3 Code, not d4research.
 
 ## Start d4research
 
-Install the `t3` command to `~/.local/bin`:
-
 ```bash
 git clone git@github.com:dimaggi-ai/d4research.git
 cd d4research
@@ -88,7 +86,7 @@ compare against the version their package manager offers, which can trail the
 npm release; update Claude installed with Chocolatey through Chocolatey.
 
 The managed runtimes for Antigravity and for Codex connected through ChatGPT
-first install the release T3 Code tested. When T3 Code finds a newer compatible
+first install the release d4research tested. When d4research finds a newer compatible
 release, their setup in **Settings → Providers** offers an update.
 
 Add another provider instance for a separate account or configuration. Each

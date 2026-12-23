@@ -1,4 +1,4 @@
-import { createServer, type Socket } from "node:net";
+import * as NodeNet from "node:net";
 
 export interface GuardReview {
   session: string;
@@ -10,9 +10,9 @@ export interface GuardReview {
 export async function openGuardReview(dir: string) {
   const name = dir + "/review.sock";
   let sequence = 0;
-  const clients = new Set<Socket>();
+  const clients = new Set<NodeNet.Socket>();
   let review: ((call: GuardReview, signal: AbortSignal) => Promise<boolean>) | undefined;
-  const server = createServer((socket) => {
+  const server = NodeNet.createServer((socket) => {
     clients.add(socket);
     const cancellation = new AbortController();
     socket.on("error", () => socket.destroy());

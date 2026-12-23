@@ -1,8 +1,15 @@
-import * as Option from "effect/Option";
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@d4research/contracts";
+import type { EnvironmentProject } from "@d4research/client-runtime/state/models";
 import { createEnvironmentProjectAtoms } from "@d4research/client-runtime/state/projects";
 import { createProjectEnvironmentAtoms } from "@d4research/client-runtime/state/projects";
 import { createEnvironmentRpcQueryAtomFamily } from "@d4research/client-runtime/state/runtime";
+import {
+  buildProjectGroups,
+  memberIconFallbacks,
+  sameProjects,
+  type ProjectGroupingSettings,
+} from "@d4research/client-runtime/state/project-grouping";
 import { WS_METHODS } from "@d4research/contracts";
 
 import { environmentCatalog } from "../connection/catalog";
@@ -10,7 +17,9 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentShell, environmentSnapshotAtom, expectsPrimaryEnvironment } from "./shell";
 import { parseScopedProjectKey } from "@d4research/client-runtime/environment";
 import { AVAILABLE_CONNECTION_STATE } from "@d4research/client-runtime/connection";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { serverEnvironment } from "./server";
 
 export const agentProjectIdAtom = Atom.family((environmentId: EnvironmentId) =>
@@ -26,6 +35,54 @@ export const environmentProjects = createEnvironmentProjectAtoms({
   serverConfigValueAtom: serverEnvironment.configValueAtom,
   agentProjectIdAtom,
 });
+
+// Share one lookup across sidebar rows, thread chips and headers without rebuilding it on thread updates.
+export const projectIconFallbacksByKeyAtom = Atom.family((settings: ProjectGroupingSettings) =>
+  Atom.make((get): ReadonlyMap<string, ReadonlyArray<EnvironmentProject>> => {
+    const groups = buildProjectGroups({
+      projects: get(environmentProjects.projectsAtom),
+      settings,
+      preferredEnvironmentId: get(primaryEnvironmentIdAtom),
+      groupScratchProjects: true,
+    });
+    const previous = Option.getOrNull(
+      get.self<ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>>(),
+    );
+    const byKey = new Map<string, ReadonlyArray<EnvironmentProject>>();
+    let unchanged = previous !== null;
+    for (const group of groups) {
+      if (group.members.length < 2) continue;
+      const members = group.members.map(({ project }) => project);
+      for (const member of members) {
+        const key = `${member.environmentId}:${member.id}`;
+        const next = memberIconFallbacks(members, group.representative, member);
+        const prior = previous?.get(key);
+        const fallbacks = prior !== undefined && sameProjects(prior, next) ? prior : next;
+        if (fallbacks !== prior) unchanged = false;
+        byKey.set(key, fallbacks);
+      }
+    }
+    return previous !== null && unchanged && byKey.size === previous.size ? previous : byKey;
+  }).pipe(Atom.withLabel("web-project-icon-fallbacks")),
+);
+
+const EMPTY_ICON_FALLBACKS = [] as const;
+const EMPTY_ICON_FALLBACKS_BY_KEY_ATOM = Atom.make<
+  ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>
+>(new Map()).pipe(Atom.withLabel("web-project-icon-fallbacks:empty"));
+
+export function useProjectIconFallbacks(
+  project: EnvironmentProject | null,
+  settings: ProjectGroupingSettings,
+) {
+  const key = project ? `${project.environmentId}:${project.id}` : null;
+  const matches = useAtomValue(
+    key === null ? EMPTY_ICON_FALLBACKS_BY_KEY_ATOM : projectIconFallbacksByKeyAtom(settings),
+    (byKey) => (key === null ? undefined : byKey.get(key)),
+  );
+  return matches ?? EMPTY_ICON_FALLBACKS;
+}
+
 export const projectEnvironment = createProjectEnvironmentAtoms(connectionAtomRuntime, {
   projectAtom: environmentProjects.projectAtom,
 });

@@ -65,7 +65,9 @@ test("Mobile Usage formats costs in German", IOS, async ({ t3, app, screen, devi
   await device.alert("accept").catch(() => {});
   await screen.getByLabel("Deutsch", { exact: true }).tap();
   await screen.getByText("Sprache", { exact: true }).first().waitFor();
-  await device.openLink("t3code-dev://settings/usage?tab=usage", { app: "ai.dimaggi.d4research.dev" });
+  await device.openLink("t3code-dev://settings/usage?tab=usage", {
+    app: "ai.dimaggi.d4research.dev",
+  });
   await device.alert("accept").catch(() => {});
   const cost = screen.getByText(/^(?:\$0\.02|0,02\s?\$)\*$/);
   await cost.waitFor();

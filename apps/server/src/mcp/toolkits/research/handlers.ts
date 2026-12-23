@@ -1,6 +1,5 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import * as Schema from "effect/Schema";
-// @effect-diagnostics nodeBuiltinImport:off - Hash persisted request identity without retaining additional prompt content.
+// oxlint-disable effecttsgo/node-builtin-import -- Hash persisted request identity without retaining additional prompt content.
 import * as NodeCrypto from "node:crypto";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
 import { D4AgentStore } from "../../../d4Agent/D4AgentStore.ts";
@@ -427,6 +426,7 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
           : yield* resolveResearchRunDirectory(artifactRoot, input.orchestratorThreadId, true).pipe(
               Effect.mapError(
                 () =>
+                  // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
                   new ResearchDelegateError({
                     detail:
                       "Could not bind research artifact storage. Check server folder permissions.",
@@ -439,6 +439,7 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
       const notesSettings = yield* settingsService.getSettings.pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
             new ResearchDelegateError({
               detail: "Could not read Notes settings.",
               failureKind: "error",
@@ -552,6 +553,7 @@ export const runBoundedDelegation = Effect.fn("runBoundedDelegation")(
         }).pipe(
           Effect.mapError(
             () =>
+              // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
               new ResearchDelegateError({
                 detail:
                   "Saved step evidence is unavailable; restore the step's artifact before continuing.",
@@ -784,6 +786,7 @@ export const makeResearchDelegateHandler =
       ).pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
             new ResearchDelegateError({
               detail: "Context operation refused; inspect the selected scope configuration.",
               failureKind: "authorization",
@@ -889,7 +892,7 @@ export const makeResearchDelegateHandler =
         return { name: input.promptFileName, content: file.content };
       });
 
-      const watch = yield* Effect.gen(function* () {
+      const reserveWatch = Effect.fn("ResearchDelegate.reserveWatch")(function* () {
         if (scope?.pipelineId !== nanoPipeline) return null;
         const { threadId, turnId } = invocation.thread;
         let waiting = "";
@@ -1082,6 +1085,7 @@ export const makeResearchDelegateHandler =
             ),
         };
       });
+      const watch = yield* reserveWatch();
       const attempt = (resolution: typeof targetResolution) =>
         runBoundedDelegation({
           requireFresh: watch !== null,
@@ -1179,6 +1183,7 @@ const researchArtifactReadHandler = Effect.fn("researchArtifactReadHandler")(
         runDirectory: yield* resolveResearchRunDirectory(root, threadId).pipe(
           Effect.mapError(
             () =>
+              // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
               new ResearchArtifactReadError({
                 detail: "Could not locate this thread's saved artifacts.",
               }),

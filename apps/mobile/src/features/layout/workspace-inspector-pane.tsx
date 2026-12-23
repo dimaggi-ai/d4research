@@ -1,10 +1,8 @@
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Animated, {
-  cubicBezier,
   runOnJS,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withTiming,
   type SharedValue,
@@ -16,10 +14,10 @@ import { WorkspacePaneDivider } from "./workspace-pane-divider";
 import { InspectorPanes } from "./inspector-host";
 import type { InspectorContent } from "./inspector-panes";
 
-// CSS form of WORKSPACE_PANE_TIMING's Easing.inOut(Easing.cubic).
-const PANE_EASING = cubicBezier(0.65, 0, 0.35, 1);
-
-/** Pass layout props to avoid an import cycle with AdaptiveWorkspaceLayout. */
+/**
+ * Receives the pane layout via props (not the workspace context hook) so this module stays
+ * import-cycle-free with AdaptiveWorkspaceLayout.
+ */
 export function WorkspaceInspectorPane(props: {
   readonly renderedInspectorWidth: SharedValue<number>;
   readonly active?: boolean;
@@ -40,10 +38,10 @@ export function WorkspaceInspectorPane(props: {
 
   const inspectorProgress = useSharedValue(inspectorVisible ? 1 : 0);
   const { renderedInspectorWidth } = props;
-  const reduceMotion = useReducedMotion();
+  const renderedContentWidth = useSharedValue(inspectorWidth ?? 0);
 
   const onClosed = props.onClosed;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- animates the Reanimated inspector progress and width shared values when visibility or width changes
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Animate the native inspector position and width when visibility or resizing changes.
   useEffect(() => {
     inspectorProgress.set(
       withTiming(inspectorVisible ? 1 : 0, WORKSPACE_PANE_TIMING, (finished) => {
@@ -65,6 +63,16 @@ export function WorkspaceInspectorPane(props: {
     resizing,
   ]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the native content width aligned with the inspector during resizing and transitions.
+  useEffect(() => {
+    const targetWidth = inspectorWidth ?? 0;
+    if (!inspectorVisible || resizing) {
+      renderedContentWidth.set(targetWidth);
+      return;
+    }
+    renderedContentWidth.set(withTiming(targetWidth, WORKSPACE_PANE_TIMING));
+  }, [inspectorVisible, inspectorWidth, renderedContentWidth, resizing]);
+
   const inspectorStyle = useAnimatedStyle(
     () => ({
       opacity: inspectorProgress.value,
@@ -73,24 +81,20 @@ export function WorkspaceInspectorPane(props: {
     }),
     [],
   );
-  // A hidden or resizing pane takes its width at once; a visible one eases with the column.
-  const inspectorContentStyle = {
-    width: inspectorWidth ?? 0,
-    transitionProperty: "width",
-    transitionDuration:
-      !inspectorVisible || resizing || reduceMotion ? 0 : WORKSPACE_PANE_TIMING.duration,
-    transitionTimingFunction: PANE_EASING,
-  } as const;
-  const beginResize = () => {
+  const inspectorContentStyle = useAnimatedStyle(() => ({ width: renderedContentWidth.value }), []);
+  const beginResize = useCallback(() => {
     resizeStartWidth.current = inspectorWidth ?? 0;
     setResizing(true);
-  };
-  const resizeBy = (delta: number) => {
-    setAuxiliaryPaneWidth(resizeStartWidth.current + delta);
-  };
-  const endResize = () => {
+  }, [inspectorWidth]);
+  const resizeBy = useCallback(
+    (delta: number) => {
+      setAuxiliaryPaneWidth(resizeStartWidth.current + delta);
+    },
+    [setAuxiliaryPaneWidth],
+  );
+  const endResize = useCallback(() => {
     setResizing(false);
-  };
+  }, []);
 
   return (
     <>

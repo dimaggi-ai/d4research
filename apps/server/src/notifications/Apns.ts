@@ -90,9 +90,12 @@ const make = Effect.fn("Apns.make")(function* (
   let cached: { text: string; transport: ReturnType<typeof createApnsTransport> } | undefined;
 
   const transport = Effect.fn("Apns.transport")(function* () {
-    const stored = yield* secrets
-      .get(secretName)
-      .pipe(Effect.mapError(() => new ApnsError({ operation: "configuration" })));
+    const stored = yield* (
+      secrets
+        .get(secretName)
+        // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
+        .pipe(Effect.mapError(() => new ApnsError({ operation: "configuration" })))
+    );
     if (Option.isNone(stored)) {
       cached = undefined;
       return undefined;
@@ -101,6 +104,7 @@ const make = Effect.fn("Apns.make")(function* (
     if (cached?.text === text) return cached.transport;
     const credentials = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(credentialsSchema))(
       text,
+      // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
     ).pipe(Effect.mapError(() => new ApnsError({ operation: "configuration" })));
     const client = yield* Effect.try({
       try: () => createApnsTransport(credentials, options),
@@ -110,9 +114,12 @@ const make = Effect.fn("Apns.make")(function* (
     return client;
   });
   const activeSession = Effect.fn("Apns.activeSession")(function* (sessionId: AuthSessionId) {
-    const session = yield* sessions
-      .getById({ sessionId })
-      .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })));
+    const session = yield* (
+      sessions
+        .getById({ sessionId })
+        // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
+        .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })))
+    );
     const now = yield* Clock.currentTimeMillis;
     return Option.isSome(session) &&
       session.value.revokedAt === null &&
@@ -216,10 +223,12 @@ const make = Effect.fn("Apns.make")(function* (
       yield* secrets.set(secretName, new TextEncoder().encode(encoded));
       cached = undefined;
     },
+    // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
     Effect.mapError(() => new ApnsError({ operation: "configuration" })),
   );
   const disable = secrets
     .remove(secretName)
+    // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
     .pipe(Effect.mapError(() => new ApnsError({ operation: "configuration" })));
 
   const send = Effect.fn("Apns.send")(function* (
@@ -278,6 +287,7 @@ const make = Effect.fn("Apns.make")(function* (
       // A response to an old token must not remove a concurrently refreshed registration.
       yield* sql`DELETE FROM apns_registrations WHERE device_id=${registration.device_id} AND device_token=${registration.device_token}
         AND topic=${registration.topic} AND environment=${registration.environment} AND session_id=${registration.session_id}`.pipe(
+        // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
         Effect.mapError(() => new ApnsError({ operation: "storage" })),
       );
     }
@@ -309,6 +319,7 @@ const make = Effect.fn("Apns.make")(function* (
     const monitor = yield* AgentMonitor.AgentMonitorReactor;
     const reportKey = update.report.reportKey;
     const devices = yield* registrations.pipe(
+      // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
       Effect.mapError(() => new ApnsError({ operation: "storage" })),
     );
     yield* Effect.forEach(
@@ -318,9 +329,12 @@ const make = Effect.fn("Apns.make")(function* (
           const existing =
             yield* sql`SELECT 1 FROM agent_monitor_device_claims WHERE thread_id=${update.threadId} AND report_key=${reportKey} AND client_id=${device.device_id}`;
           if (existing.length > 0) return;
-          const claim = yield* monitor
-            .claimAttention({ threadId: update.threadId, reportKey, clientId: device.device_id })
-            .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })));
+          const claim = yield* (
+            monitor
+              .claimAttention({ threadId: update.threadId, reportKey, clientId: device.device_id })
+              // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
+              .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })))
+          );
           // Claim before contacting APNs: an ambiguous network failure cannot safely be retried.
           if (claim.claimed) {
             const result = yield* send(client, device, payload(device, "agent", update.threadId));
@@ -340,14 +354,19 @@ const make = Effect.fn("Apns.make")(function* (
     if (!client) return;
     const monitor = yield* AgentMonitor.AgentMonitorReactor;
     for (const update of yield* monitor.snapshot.pipe(
+      // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
       Effect.mapError(() => new ApnsError({ operation: "storage" })),
     ))
       yield* deliverAgent(update);
     const d4 = yield* D4Agent.D4Agent;
-    const state = yield* d4
-      .getSystemHealth()
-      .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })));
+    const state = yield* (
+      d4
+        .getSystemHealth()
+        // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
+        .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })))
+    );
     const devices = yield* registrations.pipe(
+      // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
       Effect.mapError(() => new ApnsError({ operation: "storage" })),
     );
     for (const check of state.systemHealth) {
@@ -356,9 +375,12 @@ const make = Effect.fn("Apns.make")(function* (
         devices,
         (device) =>
           Effect.gen(function* () {
-            const claim = yield* d4
-              .claimSystemAttention({ reportKey: check.reportKey, clientId: device.device_id })
-              .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })));
+            const claim = yield* (
+              d4
+                .claimSystemAttention({ reportKey: check.reportKey, clientId: device.device_id })
+                // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
+                .pipe(Effect.mapError(() => new ApnsError({ operation: "storage" })))
+            );
             if (claim.claimed) {
               const result = yield* send(client, device, payload(device, "system", state.threadId));
               if (result.retryable)
@@ -376,6 +398,7 @@ const make = Effect.fn("Apns.make")(function* (
     const client = yield* transport();
     if (!client) return yield* new ApnsError({ operation: "configuration" });
     const devices = yield* registrations.pipe(
+      // oxlint-disable-next-line t3code/require-error-cause -- ApnsError is a contracts wire error with no cause field; its operation names the failure
       Effect.mapError(() => new ApnsError({ operation: "storage" })),
     );
     const results = yield* Effect.forEach(

@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { describe, vi } from "vite-plus/test";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
@@ -11,7 +12,11 @@ import { openMediaFile } from "./assets/MediaFile.ts";
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 
-const fileResponseLayer = Layer.mergeAll(NodeHttpPlatform.layer, NodeServices.layer);
+const fileResponseLayer = Layer.mergeAll(
+  NodeHttpPlatform.layer,
+  NodeServices.layer,
+  NodeCrypto.layer,
+);
 
 describe("video asset byte ranges", () => {
   it.effect("uses current descriptor metadata after an in-place truncate or extension", () =>
@@ -355,16 +360,14 @@ describe("assetResponseHeaders", () => {
       assetResponseHeaders("/attachments/upload.bin", { mimeType: "text/html" }),
     ).toMatchObject({
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy":
-        "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
+      "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
     });
   });
   it("serves HTML assets as utf-8 inside a sandboxed origin", () => {
     for (const path of ["/workspace/page.html", "/workspace/PAGE.HTM", "/tmp/report.html"]) {
       expect(assetResponseHeaders(path)).toMatchObject({
         "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy":
-          "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads",
+        "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
       });
     }
   });

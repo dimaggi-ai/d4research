@@ -36,11 +36,10 @@ vi.mock("./question-attachments", async (importOriginal) => ({
   questionAttachmentPreparationAtom: fixture.preparationAtom,
 }));
 vi.mock("./entities", () => ({
-  useServerConfigs: () =>
-    new Map([
-      [
-        "environment-1",
-        {
+  useThreadShell: () => null,
+  useEnvironmentServerConfig: (environmentId: string | null) =>
+    environmentId === "environment-1"
+      ? {
           environment: {
             capabilities: {
               questionAttachments: true,
@@ -48,9 +47,8 @@ vi.mock("./entities", () => ({
               fileAttachments: { maxUploadBytes: 20_000_000 },
             },
           },
-        },
-      ],
-    ]),
+        }
+      : null,
 }));
 vi.mock("./session", () => ({ readEnvironmentScope: () => true }));
 vi.mock("./threads", () => ({ threadEnvironment: {} }));

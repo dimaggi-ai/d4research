@@ -319,22 +319,25 @@ export async function mobileQueueWhileRunning({ page, context, app, screenshotDi
       panelControls && panelControls.x >= 0 && panelControls.x + panelControls.width <= width,
       `Panel controls must fit inside the header at ${width}px`,
     );
-    // V2 moved Git actions from the header overflow into thread details.
+    // Git actions are hidden in thread details by default, so check one that is always listed.
     await header.getByRole("button", { name: "Toggle thread details panel", exact: true }).click();
-    const initializeGit = page.getByRole("button", { name: "Initialize Git", exact: true });
-    await initializeGit.waitFor({ state: "visible", timeout: 5000 });
+    const detailsAction = page.getByRole("button", {
+      name: "Add project script",
+      exact: true,
+    });
+    await detailsAction.waitFor({ state: "visible", timeout: 5000 });
     NodeAssert.equal(
-      await initializeGit.evaluate((button) => {
+      await detailsAction.evaluate((button) => {
         const rect = button.getBoundingClientRect();
         return button.contains(
           document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2),
         );
       }),
       true,
-      "The menu Git action must stay named and unobstructed",
+      "The thread details action must stay named and unobstructed",
     );
     await page.keyboard.press("Escape");
-    await initializeGit.waitFor({ state: "hidden" });
+    await detailsAction.waitFor({ state: "hidden" });
     // Visiting header actions blurs and collapses the phone composer.
     const expandAfterMenu = page.getByRole("button", { name: "Expand composer", exact: true });
     if (await expandAfterMenu.isVisible()) await expandAfterMenu.click();

@@ -4,6 +4,7 @@ import type {
 } from "@d4research/client-runtime/state/shell";
 import { EnvironmentId, ProjectId, ThreadId } from "@d4research/contracts";
 import { assert, it } from "@effect/vitest";
+import { mSource } from "gt-react-native";
 
 import {
   buildShowcaseAgentActivity,
@@ -47,12 +48,12 @@ const threads = [
 ];
 
 it("waits until every staged thread and its project have loaded", () => {
-  assert.isNull(buildShowcaseAgentActivity(threads.slice(1), projects, NOW));
-  assert.isNull(buildShowcaseAgentActivity(threads, projects.slice(0, 2), NOW));
+  assert.isNull(buildShowcaseAgentActivity(threads.slice(1), projects, NOW, mSource));
+  assert.isNull(buildShowcaseAgentActivity(threads, projects.slice(0, 2), NOW, mSource));
 });
 
 it("stages relay-shaped rows against the seeded threads", () => {
-  const activity = buildShowcaseAgentActivity(threads, projects, NOW);
+  const activity = buildShowcaseAgentActivity(threads, projects, NOW, mSource);
   assert.isNotNull(activity);
   if (!activity) return;
 
@@ -74,7 +75,7 @@ it("stages relay-shaped rows against the seeded threads", () => {
 });
 
 it("encodes the Android Live Update and its alert like a relay push", () => {
-  const activity = buildShowcaseAgentActivity(threads, projects, NOW);
+  const activity = buildShowcaseAgentActivity(threads, projects, NOW, mSource);
   assert.isNotNull(activity);
   if (!activity) return;
   const data = showcaseAndroidActivityData(activity, NOW);

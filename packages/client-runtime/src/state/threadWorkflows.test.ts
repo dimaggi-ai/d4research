@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { OrchestrationV2ThreadProjection } from "@d4research/contracts";
+import { RunId, type OrchestrationV2ThreadProjection } from "@d4research/contracts";
 
 import {
   canForkProjectedAssistantItem,
   deriveThreadQueueWorkflowState,
   resolveLatestMergeBackRun,
   statusPingDispatchMode,
+  queuedRunMoves,
   threadCanSteer,
   threadSupportsProviderHandoff,
 } from "./threadWorkflows.ts";
@@ -101,6 +102,29 @@ describe("thread workflows", () => {
       }),
     ).toBe(true);
     expect(threadSupportsProviderHandoff({ ...projection, providerThreads: [] })).toBe(false);
+  });
+
+  it("keeps provider switching after the next-turn selection moved to another provider", () => {
+    // t3_thread_configure saves the new provider before any turn runs on it.
+    const projection = {
+      thread: {
+        id: "thread",
+        activeProviderThreadId: "provider-thread",
+        modelSelection: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+      },
+      runs: [{ id: "run", status: "completed" }],
+      providerSessions: [],
+      providerThreads: [
+        {
+          id: "provider-thread",
+          appThreadId: "thread",
+          providerInstanceId: "codex",
+          providerSessionId: "detached-session",
+        },
+      ],
+    } as unknown as OrchestrationV2ThreadProjection;
+
+    expect(threadSupportsProviderHandoff(projection)).toBe(true);
   });
 
   it("sorts queued messages and gates promotion from capabilities", () => {
@@ -210,6 +234,32 @@ describe("thread workflows", () => {
     expect(
       state.queuedRuns.map(({ run, stopBlocksPromotion }) => [run.id, stopBlocksPromotion]),
     ).toEqual([["queued", blocked]]);
+  });
+
+  it("marks queued runs that must start their own turn", () => {
+    const state = deriveThreadQueueWorkflowState({
+      thread: { id: "thread", activeProviderThreadId: null },
+      turnItems: [],
+      runs: [
+        { id: "plain", status: "queued", userMessageId: "a", ordinal: 1 },
+        { id: "fresh", status: "queued", userMessageId: "b", ordinal: 2, freshContext: true },
+        { id: "result", status: "queued", userMessageId: "c", ordinal: 3, outputSchema: {} },
+      ],
+      messages: [
+        { id: "a", text: "A" },
+        { id: "b", text: "B" },
+        { id: "c", text: "C" },
+      ],
+      providerThreads: [],
+      providerTurns: [],
+      providerSessions: [],
+    } as never);
+
+    expect(state.queuedRuns.map(({ run, startsOwnTurn }) => [run.id, startsOwnTurn])).toEqual([
+      ["plain", false],
+      ["fresh", true],
+      ["result", true],
+    ]);
   });
 
   it.each(["completed"])(
@@ -487,5 +537,19 @@ describe("thread workflows", () => {
     } as never;
 
     expect(statusPingDispatchMode(projection)).toBe(expected);
+  });
+
+  it("resolves queued run reorder targets for move up and move down", () => {
+    const a = RunId.make("run-a");
+    const b = RunId.make("run-b");
+    const c = RunId.make("run-c");
+    const queued = [a, b, c].map((id) => ({ run: { id } }));
+    const targets = (index: number) =>
+      queuedRunMoves(queued, index).map((move) => move.beforeRunId);
+    expect(targets(0)).toEqual([undefined, c]);
+    expect(targets(1)).toEqual([a, null]);
+    expect(targets(2)).toEqual([b, undefined]);
+    expect(targets(-1)).toEqual([]);
+    expect(queuedRunMoves(queued.slice(0, 1), 0)).toEqual([]);
   });
 });

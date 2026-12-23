@@ -1,18 +1,15 @@
-import { Button, HStack, Picker, Popover, Spacer, Text, VStack } from "@expo/ui/swift-ui";
+import { Button, HStack, Picker, Popover, Text, VStack } from "@expo/ui/swift-ui";
 import {
   accessibilityLabel,
-  buttonBorderShape,
   buttonStyle,
   disabled,
   font,
   foregroundStyle,
   frame,
-  labelStyle,
   padding,
   pickerStyle,
   presentationBackground,
   tag,
-  tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -76,33 +73,19 @@ export function NumberField(props: NumberFieldProps) {
                 </Text>
               ))}
             </Picker>
-            <HStack>
+            <HStack spacing={24}>
               <Button
                 label={gt`Cancel`}
-                systemImage="xmark"
                 onPress={() => setOpen(false)}
-                modifiers={[
-                  labelStyle("iconOnly"),
-                  buttonStyle("bordered"),
-                  buttonBorderShape("circle"),
-                  tint(colors["--color-foreground"]),
-                ]}
+                modifiers={[foregroundStyle(colors["--color-primary-text"])]}
               />
-              <Spacer />
               <Button
                 label={gt`Done`}
-                systemImage="checkmark"
                 onPress={() => {
                   setOpen(false);
                   if (!props.disabled && draft !== props.value) props.onValueChange(draft);
                 }}
-                modifiers={[
-                  labelStyle("iconOnly"),
-                  buttonStyle("borderedProminent"),
-                  buttonBorderShape("circle"),
-                  tint(colors["--color-prominent-action"]),
-                  foregroundStyle(colors["--color-prominent-action-foreground"]),
-                ]}
+                modifiers={[foregroundStyle(colors["--color-primary-text"])]}
               />
             </HStack>
           </VStack>

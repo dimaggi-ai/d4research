@@ -3,8 +3,6 @@
 const CHUNK_RELOAD_GUARD_KEY = "t3code:chunk-load-reloaded-build";
 const STARTUP_RELOAD_GUARD_KEY = "t3code:chunk-load-reloaded";
 
-export const chunkLoadState = { reloadScheduled: false };
-
 export function installChunkLoadRecovery(
   target: EventTarget = window,
   getStorage: () => Storage = () => window.sessionStorage,
@@ -17,10 +15,9 @@ export function installChunkLoadRecovery(
     const reloaded = starting
       ? reloadOnce(getStorage, reload, STARTUP_RELOAD_GUARD_KEY, "1")
       : reloadOnceForChunkLoadError(getStorage, reload);
-    if (reloaded) {
-      chunkLoadState.reloadScheduled = true;
-      event.preventDefault();
-    }
+    if (!reloaded) return;
+    chunkLoadState.reloadScheduled = true;
+    event.preventDefault();
   };
   target.addEventListener("vite:preloadError", onPreloadError);
   return {
@@ -76,6 +73,7 @@ const CHUNK_LOAD_ERROR_PREFIXES = [
   "Failed to fetch dynamically imported module", // Chromium
   "error loading dynamically imported module", // Firefox
   "Importing a module script failed", // Safari
+  "Unable to preload CSS for ", // Vite
 ];
 
 export function isChunkLoadError(error: unknown): boolean {
@@ -83,4 +81,68 @@ export function isChunkLoadError(error: unknown): boolean {
   return (
     message !== undefined && CHUNK_LOAD_ERROR_PREFIXES.some((prefix) => message.startsWith(prefix))
   );
+}
+
+export const chunkLoadState = { reloadScheduled: false };
+
+let pendingOptionalLoads = 0;
+const optionalChunkErrors = new WeakSet<object>();
+const requiredChunkLoadErrors = new WeakSet<object>();
+
+/** Lets callers with a fallback handle a missing chunk without reloading the app. */
+export async function loadOptionalChunk<T>(load: () => Promise<T>): Promise<T> {
+  pendingOptionalLoads += 1;
+  try {
+    return await load();
+  } catch (error) {
+    if (typeof error === "object" && error !== null) optionalChunkErrors.add(error);
+    throw error;
+  } finally {
+    pendingOptionalLoads -= 1;
+  }
+}
+
+export function preloadChunk(load: () => Promise<unknown>): void {
+  void loadOptionalChunk(load).catch(() => {});
+}
+
+/**
+ * Marks errors from a user-initiated lazy chunk load as required so a concurrent
+ * speculative preload of the same chunk cannot suppress the one-shot reload.
+ */
+export function trackRequiredChunkLoad<T>(load: () => Promise<T>): Promise<T> {
+  let promise: Promise<T>;
+  try {
+    promise = load();
+  } catch (error) {
+    if (typeof error === "object" && error !== null) requiredChunkLoadErrors.add(error);
+    throw error;
+  }
+  return promise.catch((error: unknown) => {
+    if (typeof error === "object" && error !== null) requiredChunkLoadErrors.add(error);
+    throw error;
+  });
+}
+
+function scheduleChunkReload(): boolean {
+  if (!reloadOnceForChunkLoadError()) return false;
+  chunkLoadState.reloadScheduled = true;
+  return true;
+}
+
+// Registered from the entry before main loads, so main-chunk and route-chunk failures share one decision.
+export function handleChunkLoadErrors() {
+  window.addEventListener("vite:preloadError", (event) => {
+    const payload = (event as Event & { payload?: unknown }).payload;
+    if (pendingOptionalLoads > 0 && typeof payload === "object" && payload !== null) {
+      // Wait for the microtask checkpoint so the rejecting import's catch handler
+      // can tag `payload` before deciding whether the failed chunk was optional.
+      setTimeout(() => {
+        if (optionalChunkErrors.has(payload) && !requiredChunkLoadErrors.has(payload)) return;
+        scheduleChunkReload();
+      }, 0);
+      return;
+    }
+    if (scheduleChunkReload()) event.preventDefault();
+  });
 }

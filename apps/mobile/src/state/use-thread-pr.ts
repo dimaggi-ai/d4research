@@ -66,7 +66,11 @@ const pullRequestSummaryAtom = createLinkedPullRequestSummaryAtomFamily(
     }),
 );
 
-export { type ThreadPr, type ThreadPrPresentation } from "./thread-pr-presentation";
+export {
+  presentThreadPr,
+  type ThreadPr,
+  type ThreadPrPresentation,
+} from "./thread-pr-presentation";
 
 /** Seeds a pull request page with a summary already in memory, never another pull request's. */
 export function withKnownPullRequestSummary<
@@ -109,7 +113,7 @@ export function useThreadPr(thread: EnvironmentThreadShell | null): ThreadPrPres
               linkedPullRequest: thread.linkedPullRequest,
               branchPullRequest: thread.branchPullRequest,
             },
-            supportsLinks,
+            { threadPullRequests: supportsLinks },
             resolve,
           ),
     [pullRequests, thread, supportsLinks, resolve],

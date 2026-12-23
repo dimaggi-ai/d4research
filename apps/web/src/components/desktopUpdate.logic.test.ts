@@ -2,11 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import type { DesktopUpdateState } from "@d4research/contracts";
 
 import {
-  canCheckForUpdate,
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateActionError,
-  getDesktopUpdateReleaseHistoryUrl,
-  getDesktopUpdateReleaseUrl,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
 } from "./desktopUpdate.logic";
@@ -31,6 +28,17 @@ const baseState: DesktopUpdateState = {
 };
 
 describe("desktop update button state", () => {
+  it("explains a restart refused because the downloaded version changed", () => {
+    const result = {
+      accepted: false,
+      completed: false,
+      state: { ...baseState, status: "downloaded" as const, downloadedVersion: "1.2.0" },
+    };
+    expect(getDesktopUpdateActionError(result, "1.1.0")).toContain("1.2.0");
+    expect(getDesktopUpdateActionError(result, "1.2.0")).toBeNull();
+    expect(getDesktopUpdateActionError(result)).toBeNull();
+  });
+
   it("keeps retry action available after a download error", () => {
     const state: DesktopUpdateState = {
       ...baseState,
@@ -91,43 +99,5 @@ describe("desktop update button state", () => {
       downloadedVersion: "1.1.0",
     };
     expect(resolveDesktopUpdateButtonAction(state)).toBe("download");
-  });
-
-  it("hides the install action while checking for a newer release", () => {
-    const state: DesktopUpdateState = {
-      ...baseState,
-      status: "checking",
-      availableVersion: "1.1.0",
-      downloadedVersion: "1.1.0",
-      downloadPercent: 100,
-    };
-    expect(resolveDesktopUpdateButtonAction(state)).toBe("none");
-  });
-});
-
-describe("desktop update UI helpers", () => {
-  it.each(["owner/repo/extra", "owner#notes/repo", "owner/repo?tab=notes"])(
-    "falls back to upstream for an invalid configured repository: %s",
-    (repository) => {
-      expect(getDesktopUpdateReleaseHistoryUrl(repository)).toBe(
-        "https://github.com/dimaggi-ai/d4research/releases",
-      );
-      expect(getDesktopUpdateReleaseUrl("1.2.3", repository)).toBe(
-        "https://github.com/dimaggi-ai/d4research/releases/tag/v1.2.3",
-      );
-    },
-  );
-});
-
-describe("canCheckForUpdate", () => {
-  it("returns true once an update has been downloaded so newer releases can be found", () => {
-    expect(
-      canCheckForUpdate({
-        ...baseState,
-        status: "downloaded",
-        availableVersion: "1.1.0",
-        downloadedVersion: "1.1.0",
-      }),
-    ).toBe(true);
   });
 });

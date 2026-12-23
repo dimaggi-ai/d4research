@@ -2,13 +2,10 @@ import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Dialog from "./Dialog";
 import { useIsFocused } from "@react-navigation/native";
 import { requireNativeModule } from "expo";
-import { settlePromise, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react-native";
+import { useMessages, msg } from "gt-react-native";
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { Keyboard } from "react-native";
 
-import { m } from "../../i18n/messages";
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import { fullscreenVideoClosed, fullscreenVideoOpened } from "../../lib/videoAudioSession";
 import type { AttachPreviewFile } from "../../lib/mediaActionsSource";
@@ -32,6 +29,8 @@ function NativeVideoPreview(props: {
   readonly source: VideoPreviewSource;
   readonly onRequestClose: () => void;
 }) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const { source } = props;
   const localAttachment = source.type === "local" ? source.attachment : null;
   const identifier = useId();
@@ -103,16 +102,16 @@ function NativeVideoPreview(props: {
       // AVKit gives no retry, so re-mint now; the cached URL may simply have expired.
       if (ready) void refreshAssetUrl();
       Dialog.alert(
-        m(msg("Could not open video")),
+        readMessages()(msg("Could not open video")),
         ready
-          ? m(
+          ? readMessages()(
               msg(
                 "This video couldn't be loaded or played. Check the connection, or touch and hold the video to save or share the original.",
               ),
             )
           : error instanceof Error
-            ? (errorDisplayMessage(error, m) ?? error.message)
-            : m(msg("Could not load this video.")),
+            ? (errorDisplayMessage(error, readMessages()) ?? error.message)
+            : readMessages()(msg("Could not load this video.")),
       );
       onRequestClose();
     });

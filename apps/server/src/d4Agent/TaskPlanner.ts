@@ -2,6 +2,7 @@ import type { D4AgentAction, D4AgentTaskPlan } from "@d4research/contracts";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
@@ -150,10 +151,12 @@ const askJev = Effect.fn("askJev")(
 /** The server-side key stays in the server environment; without it planning is skipped. */
 export const jevPlanner = TaskPlanner.of({
   plan: Effect.fn("TaskPlanner.plan")(function* (input) {
-    const apiKey = (yield* Config.String("TYPESAFE_API_KEY").pipe(
-      Config.withDefault(""),
-      Effect.orElseSucceed(() => ""),
-    )).trim();
+    const apiKey = Redacted.value(
+      yield* Config.Redacted("TYPESAFE_API_KEY").pipe(
+        Config.withDefault(Redacted.make("")),
+        Effect.orElseSucceed(() => Redacted.make("")),
+      ),
+    ).trim();
     return apiKey ? yield* askJev(input, apiKey) : null;
   }),
 });

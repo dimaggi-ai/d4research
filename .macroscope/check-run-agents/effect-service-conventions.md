@@ -27,7 +27,7 @@ showToolCalls: true
 
 # Effect service review
 
-Review changed TypeScript and directly affected call sites for the conventions below. They apply when a pull request creates, moves, refactors, or consumes an Effect service, or adds server behavior. Authors read the same rules in `docs/internals/effect-services.md`; keep the two in step. Review only the changed behavior and affected call sites; older unrelated code is not a finding. Do not demand repository-wide cleanup.
+Review changed TypeScript and directly affected call sites for the conventions below. They apply when a pull request creates, moves, refactors, or consumes an Effect service, or adds server behavior. Authors read the same rules in `docs/internals/02_effect-services.md`; keep the two in step. Review only the changed behavior and affected call sites; older unrelated code is not a finding. Do not demand repository-wide cleanup.
 
 ## Imports and module namespaces
 
@@ -91,9 +91,11 @@ Review changed TypeScript and directly affected call sites for the conventions b
 
 ## Change discipline
 
-- Every new or broadened directive that disables a lint, type-checker, LSP, or static-analysis diagnostic needs an adjacent comment explaining why. The directive itself is not an explanation; a missing one is a concrete violation.
-- Leave whether a change needs permanent tests to `docs/internals/15_testing.md` and `Test Signal` (do not require new tests for mechanical refactors or import-only changes). When tests are added, use test layers for external services rather than mocking core business logic.
-- Do not require `Layer.effect`, universal namespace imports, generic `make`/`layer` names for abstract-port implementations, or separate error classes for diagnostic-only fields.
+- Preserve useful comments, invariants, and specification documentation while moving code.
+- Require every new or broadened directive that disables or suppresses a lint, type-checker, LSP, or other static-analysis diagnostic to have an adjacent comment explaining why that diagnostic must be disabled there. The directive itself is not an explanation. Report a missing explanation as a concrete violation.
+- Do not add large tests solely to prove a mechanical refactor. Update existing tests and imports as needed.
+- If backend behavior changes, require focused tests. Use test implementations/layers for external services only; do not mock out core business logic.
+- Do not require `Layer.effect`, universal namespace imports, generic `make`/`layer` names for abstract-port implementations, separate error classes for diagnostic-only fields, or new tests for import-only changes.
 
 ## Reporting
 

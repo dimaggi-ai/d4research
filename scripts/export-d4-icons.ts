@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 // Standalone Node asset-export CLI.
 import * as NodeCrypto from "node:crypto";
 import * as NodeChildProcess from "node:child_process";

@@ -1,7 +1,7 @@
 apply plugin: 'com.android.library'
 apply plugin: 'org.jetbrains.kotlin.android'
 
-group = 'ai.dimaggi.previewtunnel'
+group = 'com.t3tools.previewtunnel'
 version = '0.0.0'
 
 android {

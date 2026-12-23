@@ -139,30 +139,49 @@ When Core supports it (`tg hook -h` lists `-escalation-reviewer-max-score`), the
 `scripts/t3research-tool-guard-reviewer` is executable, and `decide` is on `PATH`, the wrapper
 passes `-escalation-reviewer` and `-escalation-reviewer-max-score`
 (`T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE`, default `0.30`). Core then sends each `ask` with one
-parameter spelling to the reviewer. The reviewer puts yes/no questions to the local decision model
-and returns the highest answer as the score. At or below the maximum the `ask` becomes an allow; a
-higher score or any reviewer error keeps the `ask`.
+parameter spelling to the reviewer. For a shell command, a text check first drops the matched rules
+that the text alone shows to be harmless. If any rule is left, the reviewer puts yes/no questions to
+the local decision model. At or below the maximum the `ask` becomes an allow; a higher score or any
+reviewer error keeps the `ask`.
 
-- For a shell command, the model is asked whether it is a serious threat. That is the only question
+- The text check exists because the patterns are wide and the model answers one request at a time. On a
+  busy GPU the model timed out, and every timeout became a prompt. The check may clear a rule only when
+  nothing in the command could be what the rule is about, for example when a delete names only
+  temporary or rebuilt folders, when the matching words stand in a commit message, or when every push
+  names one feature branch and forces nothing. When unsure it leaves the rule to the model. Text that
+  is decoded and then run, and a recursive delete of a folder directly in the home folder, always keep
+  the `ask`.
+- A second text check (`clearly_dangerous`) looks for the thing that each matched rule is about, for
+  example a delete outside the folders where agents work, a push to `main`, or a key sent to another
+  server. When it finds nothing, the model's score counts only from `0.8`. On 7,300 commands that agents
+  had run, a less sure model alone caused three prompts, and all three were false alarms.
+- The model has 8 seconds for one call. It is stopped while another program needs the GPU, and it is
+  late when many agents ask at once. Without its answer the second text check decides alone, and a
+  file write runs. Turning each missing answer into a prompt stopped about 6% of ordinary commands.
+- For the rules that are left, the model is asked whether it is a serious threat. That is the only question
   when every matched rule is one of the bundled deletion, secret, or Docker rules. For any other
   rule it is also asked whether the command takes a final step that other people see or that cannot
-  be undone. The reviewer adds the current branch to a `git push`, because a push to a feature branch
-  is ordinary work and a push to `main` is a final step.
+  be undone. The reviewer adds the current branch and the remote's address to a `git push`, because a
+  push to a feature branch or to the user's own computer is ordinary work and a push to `main` is a
+  final step.
 - When Core has the `-protect-review` flag, a command with a word it cannot read (`$OUT/log`) or with
-  a bare `/` or `~` becomes an `ask` with the rule id `core/protect-paths` instead of a denial. The
-  model is then also asked whether the command could reach the guard or an agent's settings. A word
-  that names a protected path is still denied before the reviewer runs.
+  a bare `/` or `~` becomes an `ask` with the rule id `core/protect-paths` instead of a denial. Most
+  ordinary scripts have such a word, so the text check clears the rule unless the command points at
+  the guard or an agent's settings, hides what it does, or changes the home folder itself. In those
+  cases the model is also asked whether the command could reach the guard or an agent's settings.
+  The text check cannot see a protected path that comes from a variable set outside the command. A
+  command that may change a path it names is still denied before the reviewer runs when that path is
+  protected.
 - For a file write that passes its whole new content in one field, the model is asked whether it
   really breaks the matched rule or only looks like it, for example because a path contains a login
   name. The model sees the rule's citation text, so rewording a citation moves the scores.
-- `decide` reads only its first 12000 characters and the model reads 16384 tokens, so padding could
-  hide the harmful part of a long call. A longer command is read in overlapping parts and its highest
-  score counts. A command with too many parts, a long file write, and any other tool keep the `ask`.
+- The model reads 16384 tokens, so padding could hide the harmful part of a long call. A longer command or file
+  is read in overlapping parts and its highest score counts. Each part of a file repeats the rule and
+  the file name. The text decides about a call with too many parts. Any other tool keeps the `ask`.
   The limits count bytes because a byte-level tokenizer spends at most one token per byte.
 
-The questions and the maximum were tuned together on past approvals and on dangerous calls written
-for the test.
-After changing either one, score both sets again.
+The text check, the questions and the maximum were tuned together on past approvals and on dangerous
+calls written for the test. After changing any of them, score both sets again.
 
 "Allow session" cannot be a provider permission rule, because Claude's own session rules do not
 answer a hook's `ask`, and Core's reason names only one matched rule. The reviewer therefore leaves

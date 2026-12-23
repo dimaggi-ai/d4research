@@ -259,3 +259,5 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md) for policy and [AGENTS.md](./AGENTS.md)
 ## Attribution
 
 d4research is a product-research fork of [T3 Code](https://github.com/pingdotgg/t3code) by [Ping](https://ping.gg). The application architecture, event-sourced server, provider adapters, and multi-surface clients are inherited from T3 Code. Compatibility names (`t3`, `T3CODE_HOME`, package identifiers) are retained where changing them would break protocols, storage, or deployment workflows.
+
+d4research is unofficial and is not affiliated with or endorsed by T3 Tools, Inc. The MIT license covers the source code only, not the T3 Code name, wordmark, logos, or application icons; see [TRADEMARK.md](./TRADEMARK.md).

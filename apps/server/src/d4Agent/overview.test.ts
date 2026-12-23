@@ -4,6 +4,7 @@ import {
   ingestOverview,
   markOverviewDelivered,
   matchesOverviewFilter,
+  narrationMessages,
   overviewDue,
   overviewHeartbeatId,
   overviewHeartbeatOutcome,
@@ -18,6 +19,7 @@ import {
   pendingOverview,
   sortOverview,
   updateOverview,
+  withoutNarration,
   type OverviewInput,
   type OverviewItem,
   type OverviewSnapshot,
@@ -99,6 +101,39 @@ describe("overview ingestion and delivery", () => {
       pendingOverview(next, "Global", now + 1000).map((item) => item.key),
       ["b"],
     );
+  });
+
+  it("recovers a mail notice silently suppressed by an older server without reopening dismissed mail", () => {
+    const plain = input("mail-invite:legacy", {
+      title: "Muse invitation",
+      severity: "attention",
+      recommendation: "The email says the invitation expires soon. Check the original email.",
+    });
+    const feed = snapshot([plain], { source: "mail" });
+    const old = delivered(ingestOverview([], feed, now, true));
+    const upgraded = {
+      ...feed,
+      items: [{ ...plain, invitation: { service: "Muse" as const, deadline: null } }],
+    };
+    const migrated = ingestOverview(old, upgraded, now + 1, true);
+    assert.lengthOf(pendingOverview(migrated, "Global", now + 1), 1);
+    assert.isEmpty(
+      pendingOverview(
+        ingestOverview(delivered(migrated), upgraded, now + 2, true),
+        "Global",
+        now + 2,
+      ),
+    );
+    for (const status of ["snoozed", "acknowledged"] as const) {
+      const held = old.map((row) => ({ ...row, status, snoozedUntil: now + day }));
+      const formatted = {
+        ...upgraded,
+        items: upgraded.items.map((item) => ({ ...item, recommendation: "Reformatted deadline" })),
+      };
+      assert.isEmpty(
+        pendingOverview(ingestOverview(held, formatted, now + 1, true), "Global", now + 1),
+      );
+    }
   });
 
   it("refreshes lastSeenAt on every current snapshot without changing firstSeenAt or revision", () => {
@@ -393,6 +428,19 @@ describe("overview ingestion and delivery", () => {
     assert.equal(lines[OVERVIEW_POST_LIMIT], "+2 more");
     const expired = initial([input("expired", { expiresAt: "2026-10-26T14:00:00.000Z" })]);
     assert.isEmpty(pendingOverview(expired, "Global", now));
+    const stale = initial([
+      input("invite", {
+        invitation: { service: "Email", deadline: "2026-10-26T18:00:00Z" },
+        expiresAt: "2026-11-16T18:00:00Z",
+      }),
+    ]);
+    assert.isEmpty(pendingOverview(stale, "Global", now));
+    const dated = initial([
+      input("dated", { invitation: { service: "Email", deadline: "2026-10-26" } }),
+    ]);
+    const midnight = Date.parse("2026-10-27T00:00:00");
+    assert.lengthOf(pendingOverview(dated, "Global", midnight - 1), 1);
+    assert.isEmpty(pendingOverview(dated, "Global", midnight));
   });
 });
 
@@ -479,6 +527,22 @@ it("first ingestion ignores expired items when selecting the five current notice
   assert.deepEqual(
     pendingOverview(items, "Global", now).map((item) => item.key),
     ["current"],
+  );
+  const mail = ingestOverview(
+    [],
+    snapshot(
+      [
+        ...Array.from({ length: 6 }, (_, i) => input(String(i), { severity: "attention" })),
+        input("z-invite", { invitation: { service: "GitHub", deadline: null } }),
+      ],
+      { source: "mail" },
+    ),
+    now,
+    false,
+  );
+  assert.include(
+    pendingOverview(mail, "Global", now).map((item) => item.key),
+    "z-invite",
   );
 });
 it("repeated snapshots preserve arrival ordering while refreshing lastSeenAt", () => {
@@ -624,4 +688,36 @@ it("a heartbeat turn shows only a final reply that is not the silent marker", ()
   assert.equal(outcome("completed", 0), "failed");
   assert.equal(outcome("interrupted", 1), "failed");
   assert.equal(overviewHeartbeatOutcome([], [], "d4-overview:abc"), "open");
+});
+
+it("keeps only the last reply of a turn in Nia's saved history", () => {
+  const message = (id: string, runId: string | null, text: string, role = "assistant") => ({
+    id,
+    runId,
+    role,
+    text,
+  });
+  const narration = narrationMessages([
+    message("u1", "run-1", "Status", "user"),
+    message("a1", "run-1", "I'll check the threads."),
+    message("a2", "run-1", "Two are running."),
+    message("a3", "run-1", " "),
+    message("b1", "run-2", "Backup failed."),
+    message("c1", null, "Outside a turn."),
+  ]);
+  assert.deepEqual([...narration], ["a1"]);
+
+  const pi = (turn: string, part: number) => ({
+    id: `message:provider:pi:native-item:provider-turn%3A${turn}%3Am${part}%3Ac1`,
+  });
+  const saved = [
+    pi("t1", 1),
+    pi("t1", 4),
+    { id: "d4-agent:1" },
+    pi("t2", 2),
+    pi("t3", 1),
+    { id: "message:provider:claude:1" },
+    { id: "message:provider:claude:2" },
+  ];
+  assert.deepEqual(withoutNarration(saved), saved.slice(1));
 });

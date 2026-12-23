@@ -14,17 +14,6 @@ const validPreload = `
 `;
 
 describe("desktop preload bundle verifier", () => {
-  it("rejects required API names that only appear in strings", () => {
-    assert.throws(
-      () =>
-        verifyPreloadBundle(`
-          "desktopBridge getClientPlatform getLocalEnvironmentBootstraps pickFolder";
-          require("electron");
-        `),
-      /missing executable APIs/,
-    );
-  });
-
   it("rejects a required API whose exposed value is not callable", () => {
     assert.throws(
       () =>

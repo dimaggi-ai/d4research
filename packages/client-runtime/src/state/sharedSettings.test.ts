@@ -1,123 +1,55 @@
-import { ProjectId } from "@d4research/contracts";
-import { supportsSharedSettingsSync, splitSharedServerPatch } from "./sharedSettings.ts";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@d4research/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import { EnvironmentId } from "@d4research/contracts";
 
-import { filterSharedServerPatch } from "./sharedSettings.ts";
+import type { ProjectGroup } from "./projectGrouping.ts";
+import { isSettingsConfigPending, isSettingsScopeConfigPending } from "./sharedSettings.ts";
 
-describe("supportsSharedSettingsSync", () => {
-  it("accepts connected servers after their configuration loads", () => {
+const ready = { connection: { phase: "connected" as const }, serverConfig: {} };
+const awaitingConfig = { connection: { phase: "connected" as const }, serverConfig: null };
+const connecting = { connection: { phase: "connecting" as const }, serverConfig: null };
+const offline = { connection: { phase: "offline" as const }, serverConfig: null };
+
+describe("isSettingsConfigPending", () => {
+  it("waits while an environment is connecting or its config is arriving, unless one is ready", () => {
+    expect(isSettingsConfigPending([offline, connecting])).toBe(true);
+    expect(isSettingsConfigPending([awaitingConfig])).toBe(true);
+    expect(isSettingsConfigPending([connecting, ready])).toBe(false);
+    expect(isSettingsConfigPending([offline])).toBe(false);
+  });
+});
+
+describe("isSettingsScopeConfigPending", () => {
+  const local = EnvironmentId.make("local");
+  const remote = EnvironmentId.make("remote");
+  const environments = [
+    [local, connecting],
+    [remote, ready],
+  ] as const;
+  const projectGroups = [
+    { key: "app", members: [{ project: { environmentId: local } }] },
+  ] as unknown as ProjectGroup[];
+
+  it("a selected project waits for its own environments even when another is ready", () => {
     expect(
-      supportsSharedSettingsSync({
-        connection: { phase: "connected" },
-        serverConfig: { environment: { capabilities: { threadAutoSettlement: true } } },
+      isSettingsScopeConfigPending(environments, {
+        selectedIds: null,
+        selectedProjectKey: null,
+        projectGroups,
+      }),
+    ).toBe(false);
+    expect(
+      isSettingsScopeConfigPending(environments, {
+        selectedIds: null,
+        selectedProjectKey: "app",
+        projectGroups,
       }),
     ).toBe(true);
     expect(
-      supportsSharedSettingsSync({
-        connection: { phase: "connected" },
-        serverConfig: { environment: { capabilities: {} } },
-      }),
-    ).toBe(true);
-    expect(
-      supportsSharedSettingsSync({
-        connection: { phase: "reconnecting" },
-        serverConfig: { environment: { capabilities: { threadAutoSettlement: true } } },
+      isSettingsScopeConfigPending(environments, {
+        selectedIds: new Set([remote]),
+        selectedProjectKey: "app",
+        projectGroups,
       }),
     ).toBe(false);
   });
-});
-
-describe("splitSharedServerPatch", () => {
-  it("keeps the research notes folder on its destination environment", () => {
-    const patch = { research: { notesFolder: "/notes/research" } };
-    expect(splitSharedServerPatch(patch)).toEqual({ sharedPatch: {}, localPatch: patch });
-  });
-  it("keeps project overrides local: project ids belong to one environment", () => {
-    const patch = {
-      projectSettingsOverrides: { [ProjectId.make("project")]: { defaultAutoPull: true } },
-      sidebarAutoSettleOnMerge: false,
-    };
-    expect(splitSharedServerPatch(patch)).toEqual({
-      sharedPatch: { sidebarAutoSettleOnMerge: false },
-      localPatch: { projectSettingsOverrides: patch.projectSettingsOverrides },
-    });
-  });
-
-  it.each([
-    {
-      instanceId: ProviderInstanceId.make("codex"),
-      model: "gpt-5.6-sol",
-      options: [{ id: "reasoningEffort", value: "low" }],
-    },
-    {
-      instanceId: ProviderInstanceId.make("claudeAgent"),
-      model: "claude-sonnet-4-6",
-      options: [{ id: "effort", value: "high" }],
-    },
-    DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
-  ])("shares the text generation model and options, including reset (%j)", (selection) => {
-    const patch = { textGenerationModelSelection: selection };
-    expect(splitSharedServerPatch(patch)).toEqual({ sharedPatch: patch, localPatch: {} });
-  });
-
-  it("routes preference keys to the shared patch and machine keys to the local patch", () => {
-    const { sharedPatch, localPatch } = splitSharedServerPatch({
-      sidebarAutoSettleAfterDays: 7,
-      sidebarAutoSettleOnMerge: false,
-      continueThreadsAfterServerUpdate: true,
-      enableAgentBrowserAccess: false,
-      defaultThreadEnvMode: "worktree",
-      newWorktreesStartFromOrigin: true,
-    });
-    expect(sharedPatch).toEqual({
-      sidebarAutoSettleAfterDays: 7,
-      sidebarAutoSettleOnMerge: false,
-      continueThreadsAfterServerUpdate: true,
-      newWorktreesStartFromOrigin: true,
-    });
-    expect(localPatch).toEqual({
-      enableAgentBrowserAccess: false,
-      defaultThreadEnvMode: "worktree",
-    });
-  });
-});
-
-describe("filterSharedServerPatch", () => {
-  it.each(["missing", "disabled", "different-driver", "enabled"] as const)(
-    "shares a custom model only when its target provider is enabled (%s)",
-    (availability) => {
-      const instanceId = ProviderInstanceId.make("codex_personal");
-      const selection = {
-        instanceId,
-        model: "gpt-5.6-luna",
-        options: [{ id: "reasoningEffort", value: "low" }],
-      };
-      const instance = {
-        driver: ProviderDriverKind.make(
-          availability === "different-driver" ? "claudeAgent" : "codex",
-        ),
-        enabled: availability !== "disabled",
-        config: {},
-      };
-      const settings = {
-        ...DEFAULT_SERVER_SETTINGS,
-        providerInstances: availability === "missing" ? {} : { [instanceId]: instance },
-      };
-      const patch = { sidebarAutoSettleAfterDays: 7, textGenerationModelSelection: selection };
-      const sourceSettings = {
-        ...settings,
-        providerInstances: {
-          [instanceId]: { ...instance, driver: ProviderDriverKind.make("codex"), enabled: true },
-        },
-      };
-      expect(filterSharedServerPatch(patch, settings, sourceSettings)).toEqual(
-        availability === "enabled" ? patch : { sidebarAutoSettleAfterDays: 7 },
-      );
-    },
-  );
 });

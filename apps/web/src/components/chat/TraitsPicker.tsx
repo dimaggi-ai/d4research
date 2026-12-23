@@ -22,9 +22,10 @@ import {
   isClaudeUltrathinkPrompt,
   resolveSelectableModel,
 } from "@d4research/shared/model";
-import { msg, T, useMessages, type Msg } from "gt-react";
+import { type M, mSource, msg, T, useMessages, type Msg } from "gt-react";
 import { memo } from "react";
 import { GaugeIcon } from "lucide-react";
+import type { EffortDisplay } from "@d4research/contracts/settings";
 import {
   Menu,
   MenuGroup,
@@ -36,10 +37,11 @@ import {
 } from "../ui/menu";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { ComposerControl, ComposerControlIcon, type ComposerControlSize } from "./ComposerControl";
+import { EffortGlyph, resolveEffortGlyph } from "./EffortGlyph";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -124,7 +126,7 @@ function getSelectedTraits(
   modelOptions: ProviderOptions | null | undefined,
   allowPromptInjectedEffort: boolean,
   includePlanAgent: boolean | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const caps = getProviderModelCapabilities(models, model, provider, includePlanAgent);
   const modelIsUnavailable =
@@ -245,17 +247,20 @@ export function getTraitsSectionVisibility(input: {
  * `withImplicitFastModeDefault`) so the persisted selection matches what the
  * picker would write.
  */
-export function getReasoningTraitStep(input: {
-  provider: ProviderDriverKind;
-  instanceId: ProviderInstanceId;
-  model: string;
-  models: ReadonlyArray<ServerProviderModel>;
-  modelOptions: ProviderOptions | undefined;
-  reportedModelSelection: ModelSelection | null | undefined;
-  prompt: string;
-  includePlanAgent?: boolean | undefined;
-  direction: 1 | -1;
-}) {
+export function getReasoningTraitStep(
+  input: {
+    provider: ProviderDriverKind;
+    instanceId: ProviderInstanceId;
+    model: string;
+    models: ReadonlyArray<ServerProviderModel>;
+    modelOptions: ProviderOptions | undefined;
+    reportedModelSelection: ModelSelection | null | undefined;
+    prompt: string;
+    includePlanAgent?: boolean | undefined;
+    direction: 1 | -1;
+  },
+  m: M,
+) {
   const selected = getSelectedTraits(
     input.provider,
     input.models,
@@ -264,6 +269,7 @@ export function getReasoningTraitStep(input: {
     input.modelOptions,
     true,
     input.includePlanAgent,
+    m,
   );
   if (selected.modelIsUnavailable || selected.ultrathinkInBodyText) return null;
   const descriptor = selected.selectDescriptors.find(isReasoningSelect);
@@ -388,7 +394,12 @@ export const ULTRATHINK_IN_BODY_NOTE = msg(
   'Your prompt contains "ultrathink" in the text. Remove it to change this option.',
 );
 
-export const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: TraitsSelectionInput) {
+type TraitsPickerProps = TraitsSelectionInput & { closeOnClick?: boolean };
+
+export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
+  closeOnClick = true,
+  ...props
+}: TraitsPickerProps) {
   const traits = useTraitsSelection(props);
   const resolve = useMessages();
   const {
@@ -450,7 +461,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: Trai
                   key={option.id}
                   value={option.id}
                   hideIndicator
-                  closeOnClick
+                  closeOnClick={closeOnClick}
                   disabled={ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id}
                 >
                   <span className="flex w-full min-w-0 flex-col">
@@ -482,7 +493,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(props: Trai
               onValueChange={(value) => traits.changeBoolean(descriptor.id, value === "on")}
             >
               {(["on", "off"] as const).map((value) => (
-                <MenuRadioItem key={value} value={value} hideIndicator closeOnClick>
+                <MenuRadioItem key={value} value={value} hideIndicator closeOnClick={closeOnClick}>
                   <span className="flex w-full min-w-0 items-center justify-between gap-3">
                     <span>
                       {value === "on" ? (
@@ -506,11 +517,13 @@ export const TraitsPicker = memo(function TraitsPicker({
   size = "sm",
   hidden = false,
   disabled = false,
+  effortDisplay = "label",
   ...props
-}: TraitsSelectionInput & {
+}: TraitsPickerProps & {
   size?: ComposerControlSize;
   hidden?: boolean;
   disabled?: boolean;
+  effortDisplay?: EffortDisplay;
 }) {
   const [isMenuOpen, setIsMenuOpen] = useComposerMenuState(hidden || disabled);
   const traits = useTraitsSelection(props);
@@ -518,18 +531,59 @@ export const TraitsPicker = memo(function TraitsPicker({
   if (!traits.hasAnyControls) {
     return null;
   }
-  const { label: triggerLabel } = buildTraitsTriggerDisplay(
-    {
-      descriptors: traits.descriptors,
-      primarySelectDescriptorId: traits.primarySelectDescriptor?.id ?? null,
-      ultrathinkPromptControlled: traits.ultrathinkPromptControlled,
-      modelSelection:
-        props.instanceId && props.model
-          ? { instanceId: props.instanceId, model: props.model, options: props.modelOptions ?? [] }
-          : null,
-      reportedModelSelection: props.reportedModelSelection,
-    },
+  const displayInput = {
+    primarySelectDescriptorId: traits.primarySelectDescriptor?.id ?? null,
+    ultrathinkPromptControlled: traits.ultrathinkPromptControlled,
+    modelSelection:
+      props.instanceId && props.model
+        ? { instanceId: props.instanceId, model: props.model, options: props.modelOptions ?? [] }
+        : null,
+    reportedModelSelection: props.reportedModelSelection,
+  };
+  const { label: triggerLabel, speedIcon } = buildTraitsTriggerDisplay(
+    { ...displayInput, descriptors: traits.descriptors },
     resolve,
+  );
+  const reasoning =
+    effortDisplay === "bars" ? (traits.descriptors.find(isReasoningSelect) ?? null) : null;
+  const resolvedGlyph = reasoning
+    ? resolveEffortGlyph(
+        reasoning,
+        traits.ultrathinkPromptControlled && reasoning.id === traits.primarySelectDescriptor?.id
+          ? "ultrathink"
+          : getDescriptorStringValue(
+              reasoning,
+              displayInput.modelSelection,
+              displayInput.reportedModelSelection,
+            ),
+      )
+    : null;
+  // Levels outside the bar scale, such as Max, keep their name.
+  const glyph = resolvedGlyph?.special === null ? resolvedGlyph : null;
+  // The bars stand for the level and for normal speed; everything else is still spelled out.
+  const visibleLabel = glyph
+    ? buildTraitsTriggerDisplay(
+        {
+          ...displayInput,
+          descriptors: traits.descriptors.filter(
+            (descriptor) =>
+              descriptor !== reasoning &&
+              (speedIcon !== null ||
+                (descriptor.id !== "fastMode" &&
+                  !(
+                    descriptor.id === "serviceTier" &&
+                    descriptor.type === "select" &&
+                    getDescriptorStringValue(descriptor) === "default"
+                  ))),
+          ),
+        },
+        resolve,
+      ).label
+    : triggerLabel;
+  const icon = glyph ? (
+    <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} />
+  ) : (
+    <ComposerControlIcon icon={GaugeIcon} size={size} />
   );
   const isCodexStyle = props.provider === "codex";
 
@@ -564,15 +618,17 @@ export const TraitsPicker = memo(function TraitsPicker({
           <span
             className={cn("flex min-w-0 w-full items-center", size === "xs" ? "gap-1" : "gap-1.5")}
           >
-            <ComposerControlIcon icon={GaugeIcon} size={size} />
-            <span data-composer-control-label className="min-w-0 truncate">
-              {triggerLabel}
-            </span>
+            {icon}
+            {visibleLabel ? (
+              <span data-composer-control-label className="min-w-0 truncate">
+                {visibleLabel}
+              </span>
+            ) : null}
           </span>
         ) : (
           <>
-            <ComposerControlIcon icon={GaugeIcon} size={size} />
-            <span data-composer-control-label>{triggerLabel}</span>
+            {icon}
+            {visibleLabel ? <span data-composer-control-label>{visibleLabel}</span> : null}
           </>
         )}
       </SharedTooltipTrigger>

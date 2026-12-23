@@ -513,7 +513,6 @@ it.effect("distinguishes missing limits and a failed probe from zero usage", () 
 it.effect("exposes the same usage buckets and defaults to today in the requested timezone", () => {
   const h = harness();
   return Effect.gen(function* () {
-    yield* TestClock.setTime(Date.parse("2026-10-18T01:00:00Z"));
     const result = yield* call("t3_usage_read", {
       timeZone: "America/Vancouver",
       awaitRefresh: true,
@@ -538,7 +537,11 @@ it.effect("exposes the same usage buckets and defaults to today in the requested
       ],
       sources: [{ sourceLabel: "Work", instanceId: "claude-work" }],
     });
-  }).pipe(Effect.provide(h.layer));
+  }).pipe(
+    Effect.provide(h.layer),
+    // Set before the layer starts: jumping decades past its periodic work replays every tick.
+    (test) => Effect.andThen(TestClock.setTime(Date.parse("2026-10-18T01:00:00Z")), test),
+  );
 });
 
 it.effect(

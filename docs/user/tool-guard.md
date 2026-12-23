@@ -75,16 +75,19 @@ writes policy decisions to a local audit log. Full access turns off the provider
 prompts, and Tool Guard still applies. Tool Guard is an additional layer over native provider
 permissions, not a replacement. To stop it, disable it in Settings.
 
-On macOS and Linux, if the local decision model (`decide`) is installed, it checks the commands and
-file changes that a review rule stops. Calls it finds harmless, such as deleting build output or
-pushing a feature branch, run without a prompt. A Deny rule blocks the call without asking the
-model. Tools that send, post or merge something, such as a mail or pull request tool, always ask,
-because the model judges only commands and file changes.
+On macOS and Linux, if the local decision model (`decide`) is installed, Tool Guard checks the commands
+and file changes that a review rule stops. It clears commands that are plainly harmless, such as
+deleting build output, and asks the model about the rest. You get a prompt when the command itself
+shows a dangerous or final step and the model agrees, or when the model alone is sure. If the model
+does not answer within 8 seconds, the text of the command decides: `git push origin main` still asks,
+and a file change runs. A Deny rule blocks the call without asking the model. Tools that send, post or
+merge something, such as a mail or pull request tool, always ask, because only commands and file
+changes are checked this way.
 
 In Claude and Pi threads, **Allow session** covers later calls that match the same review rules
 until that agent session ends. A call the model rates as risky, such as a force-push or deleting a
-source folder, asks every time and offers no session approval. Without the decision model, every
-review asks each time.
+source folder, asks every time and offers no session approval. Without the decision model installed,
+every review asks each time.
 
 In Codex threads on Linux, a review appears in d4research as a one-time approval and expires after
 about 100 seconds. Codex on other systems, Agy, OpenCode, and Grok in **Full access** cannot pause for

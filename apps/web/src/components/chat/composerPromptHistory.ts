@@ -1,3 +1,4 @@
+import "../../composer-markdown-math";
 import { resolveUserMessagePresentation } from "@d4research/client-runtime/user-message";
 import {
   EnvironmentContextRecord,
@@ -9,20 +10,23 @@ import {
   collectComposerContextReferences,
   replaceComposerContextReferences,
 } from "@d4research/shared/composerContextReferences";
+import {
+  indexOfStandaloneTerminalLabel,
+  legacyReviewCommentSpans,
+} from "@d4research/shared/composerContextLegacy";
 import { restoreTrailingTokenSpace } from "@d4research/shared/composerInlineTokens";
+import { trimMessageText } from "@d4research/shared/model";
 import { Schema } from "effect";
-import { collectComposerPromptInlineTokens } from "../../composer-editor-mentions";
+import { collectComposerPromptInlineTokens } from "@d4research/client-runtime/composer-editor/mentions";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
 
 const CLAUDE_ULTRATHINK_PREFIX = "Ultrathink:\n";
-const REVIEW_COMMENT_BLOCK_PATTERN = /<review_comment\b[^>]*>[\s\S]*?<\/review_comment>/g;
-const TRAILING_LEGACY_CONTEXT =
-  /\n*<(terminal_context|element_context|preview_annotation)>\n([\s\S]*?)\n<\/\1>\s*$/;
+const LEGACY_CONTEXT_TAGS = ["terminal_context", "element_context", "preview_annotation"] as const;
 
 const isThreadContextRecord = Schema.is(ThreadContextRecord);
 const isEnvironmentContextRecord = Schema.is(EnvironmentContextRecord);
 
-export type ComposerPromptHistoryMessage = Parameters<typeof resolveUserMessagePresentation>[0] & {
+type ComposerPromptHistoryMessage = Parameters<typeof resolveUserMessagePresentation>[0] & {
   readonly id: string;
   readonly context?: OrchestrationMessageContext | undefined;
 };
@@ -35,7 +39,7 @@ export interface ComposerPromptHistoryMentions {
 
 const NO_MENTIONS: ComposerPromptHistoryMentions = { threadContexts: [], environmentContexts: [] };
 
-export interface ComposerPromptHistoryEntry {
+interface ComposerPromptHistoryEntry {
   readonly id: string;
   readonly prompt: string;
   readonly mentions: ComposerPromptHistoryMentions;
@@ -63,29 +67,39 @@ function findActive(
   return entries.findLastIndex((entry) => entry.prompt === position.recalled);
 }
 
-export interface ComposerPromptHistoryStep {
+interface ComposerPromptHistoryStep {
   readonly position: ComposerPromptHistoryPosition | null;
   readonly prompt: string;
   readonly mentions: ComposerPromptHistoryMentions;
 }
 
-function stripTrailingReviewComments(prompt: string): string {
-  let cut = prompt.length;
-  for (const match of [...prompt.matchAll(REVIEW_COMMENT_BLOCK_PATTERN)].toReversed()) {
-    const blockEnd = match.index + match[0].length;
-    if (prompt.slice(blockEnd, cut).trim().length > 0) break;
-    cut = match.index;
-  }
-  return cut === prompt.length ? prompt : prompt.slice(0, cut).trimEnd();
+function trimmedEnd(text: string, end: number): number {
+  let trimmed = end;
+  while (trimmed > 0 && /\s/.test(text[trimmed - 1]!)) trimmed -= 1;
+  return trimmed;
 }
 
 /**
- * Inline terminal chips are sent as `@terminal-1:12-13` labels in the text with
- * their content in the trailing block. Once the block is stripped the label
- * points at nothing, so remove it too.
+ * The appended context block that ends `text.slice(0, end)`. It opens on the first opening line
+ * after any earlier closing line of the same tag, so a block the user wrote before it stays.
  */
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function trailingLegacyContext(text: string, end: number) {
+  for (const tag of LEGACY_CONTEXT_TAGS) {
+    const close = `\n</${tag}>`;
+    if (!text.endsWith(close, end)) continue;
+    const open = `<${tag}>\n`;
+    const closeAt = end - close.length;
+    const previousClose = closeAt > 0 ? text.lastIndexOf(close, closeAt - 1) : -1;
+    let start = 0;
+    if (previousClose >= 0 || !text.startsWith(open)) {
+      const lineBreak = text.indexOf(`\n${open}`, Math.max(previousClose, 0));
+      if (lineBreak < 0) return null;
+      start = lineBreak + 1;
+    }
+    if (start + open.length > closeAt) return null;
+    return { tag, start, body: text.slice(start + open.length, closeAt) };
+  }
+  return null;
 }
 
 function stripInlineTerminalLabels(prompt: string, headers: ReadonlyArray<string>): string {
@@ -94,8 +108,7 @@ function stripInlineTerminalLabels(prompt: string, headers: ReadonlyArray<string
     const match = /^(.+?) lines? (\d+(?:-\d+)?)$/.exec(header);
     if (!match) continue;
     const label = `@${match[1]!.trim().toLowerCase().replace(/\s+/g, "-")}:${match[2]}`;
-    const labelPattern = new RegExp(`(?<![\\w@.-])${escapeRegExp(label)}(?![\\d-])`);
-    const index = result.search(labelPattern);
+    const index = indexOfStandaloneTerminalLabel(result, label);
     if (index < 0) continue;
     let end = index + label.length;
     let start = index;
@@ -110,33 +123,36 @@ export function recallableComposerPrompt(
   messageText: string,
   keptContextIds: ReadonlySet<string> = new Set(),
 ): string {
-  let prompt = messageText.trim();
+  let prompt = trimMessageText(messageText);
   if (prompt.startsWith(CLAUDE_ULTRATHINK_PREFIX)) {
     prompt = prompt.slice(CLAUDE_ULTRATHINK_PREFIX.length);
   }
 
-  while (prompt.length > 0) {
-    const withoutReviewComments = stripTrailingReviewComments(prompt);
-    if (withoutReviewComments !== prompt) {
-      prompt = withoutReviewComments;
+  // Parsed once and peeled by offset: reparsing after every block is quadratic in a long message.
+  const reviewComments = legacyReviewCommentSpans(prompt);
+  const terminalHeaders: string[] = [];
+  let end = prompt.length;
+  for (;;) {
+    const review = reviewComments.at(-1);
+    if (review && review.end >= end) {
+      reviewComments.pop();
+      if (review.end === end) end = trimmedEnd(prompt, review.start);
       continue;
     }
-    const legacy = TRAILING_LEGACY_CONTEXT.exec(prompt);
-    if (legacy) {
-      if (
-        legacy[1] === "preview_annotation" &&
-        /^<preview_annotation>\s*$/m.test(legacy[2]!) &&
-        !/^(?:Id|Page|Comment|Targets): /m.test(legacy[2]!)
-      )
-        break;
-      const headers = Array.from(legacy[2]!.matchAll(/^- (.+):$/gm), (match) => match[1]!);
-      if (legacy[1] !== "preview_annotation" && headers.length === 0) break;
-      prompt = prompt.slice(0, legacy.index).trimEnd();
-      if (legacy[1] === "terminal_context") prompt = stripInlineTerminalLabels(prompt, headers);
-      continue;
-    }
-    break;
+    const legacy = trailingLegacyContext(prompt, end);
+    if (!legacy) break;
+    if (
+      legacy.tag === "preview_annotation" &&
+      /^<preview_annotation>\s*$/m.test(legacy.body) &&
+      !/^(?:Id|Page|Comment|Targets): /m.test(legacy.body)
+    )
+      break;
+    const headers = Array.from(legacy.body.matchAll(/^- (.+):$/gm), (match) => match[1]!);
+    if (legacy.tag !== "preview_annotation" && headers.length === 0) break;
+    if (legacy.tag === "terminal_context") terminalHeaders.push(...headers);
+    end = trimmedEnd(prompt, legacy.start);
   }
+  prompt = stripInlineTerminalLabels(prompt.slice(0, end), terminalHeaders);
 
   // Chips without a record the draft can hold would render as unavailable.
   for (const reference of collectComposerContextReferences(prompt).toReversed()) {
@@ -147,7 +163,7 @@ export function recallableComposerPrompt(
     prompt = prompt.slice(0, start) + prompt.slice(end);
   }
 
-  const trimmed = prompt.trim();
+  const trimmed = trimMessageText(prompt);
   if (
     trimmed === ATTACHMENT_ONLY_BOOTSTRAP_PROMPT ||
     trimmed.startsWith(PLAN_IMPLEMENTATION_PROMPT_PREFIX)
@@ -200,6 +216,7 @@ export function buildComposerPromptHistoryEntries(
   const entries: ComposerPromptHistoryEntry[] = [];
   for (const message of messages) {
     if (message.role !== "user") continue;
+    // Automations and other agents send user-role messages; recall only what the user typed.
     if (resolveUserMessagePresentation(message).attribution !== null) continue;
     const { prompt, mentions } = recallComposerMessage(message);
     if (prompt.length === 0) continue;

@@ -5,7 +5,11 @@ import * as Dialog from "../../components/ui/Dialog";
 import { TextInputWrapper } from "expo-paste-input";
 import { AppTextInput as TextInput } from "../../components/ui/AppText";
 import { useNativePaste } from "../../lib/useNativePaste";
-import { convertPastedImagesToAttachments } from "../../lib/composerImages";
+import {
+  convertPastedImagesToAttachments,
+  type ComposerMediaSource,
+} from "../../lib/composerImages";
+import { loadResizeImageAttachments } from "../../state/preferences";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS, type UserInputQuestion } from "@d4research/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { View, type TextInputInstance } from "react-native";
@@ -14,8 +18,8 @@ import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
+import { useMessages, useGT } from "gt-react-native";
+
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { useServerConfigs } from "../../state/entities";
@@ -40,6 +44,7 @@ export function QuestionAttachments(props: {
   onChangeText: (value: string) => void;
   onInputFocusChange?: ((focused: boolean) => void) | undefined;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { selectedThread } = useThreadSelection();
   const navigation = useNavigation();
@@ -47,25 +52,30 @@ export function QuestionAttachments(props: {
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
   const configs = useServerConfigs();
   const drafts = useAtomValue(composerDraftsAtom);
+  const scopeKey = JSON.stringify([
+    selectedThread?.environmentId,
+    selectedThread?.id,
+    props.requestId,
+    props.question.id,
+  ]);
+  // A focused input that unmounts never delivers its onBlur, so release focus here or
+  // the screen would keep treating the keyboard as owned by a removed input.
   const focusedRef = useRef(false);
   const onInputFocusChange = props.onInputFocusChange;
-  // The caller keys this component by request and question, so unmounting ends any open
-  // picker's scope.
-  const pickerScope = useRef<{ active: boolean }>({ active: false });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens a scope that native picker and paste callbacks check, and closes it on unmount
+  const releaseFocus = useEffectEvent(() => {
+    if (focusedRef.current) onInputFocusChange?.(false);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Releases the external composer focus registration on unmount.
+  useEffect(() => () => releaseFocus(), []);
+  const pickerScope = useRef<{ key: string; active: boolean } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Scopes asynchronous native attachment-picker replies to the mounted question.
   useEffect(() => {
-    const scope = { active: true };
+    const scope = { key: scopeKey, active: true };
     pickerScope.current = scope;
     return () => {
       scope.active = false;
     };
-  }, []);
-  // Unmounted inputs never emit onBlur; explicitly release keyboard ownership.
-  const releaseFocus = useEffectEvent(() => {
-    if (focusedRef.current) onInputFocusChange?.(false);
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases keyboard ownership on unmount, since an unmounted native input never emits blur
-  useEffect(() => () => releaseFocus(), []);
+  }, [scopeKey]);
   // A controlled value makes Fabric rebuild the native text on every keystroke, which discards
   // iOS's pending autocorrection. The input owns its text; the only outside write is an option
   // selection clearing the draft.
@@ -99,7 +109,12 @@ export function QuestionAttachments(props: {
   };
   const paste = useNativePaste((uris) => {
     const scope = pickerScope.current;
-    if (!selectedThread || props.disabled || !configs.get(selectedThread.environmentId)) return;
+    if (
+      !selectedThread ||
+      props.disabled ||
+      !configs.get(selectedThread.environmentId)?.environment.capabilities.questionAttachments
+    )
+      return;
     const key = questionAttachmentDraftKey(
       selectedThread.environmentId,
       selectedThread.id,
@@ -107,10 +122,11 @@ export function QuestionAttachments(props: {
       props.question.id,
     );
     const preparation = startQuestionImagePreparation(key);
-    void convertPastedImagesToAttachments({ uris })
+    void loadResizeImageAttachments()
+      .then((resizeImages) => convertPastedImagesToAttachments({ uris, resizeImages }))
       .then((result) =>
         preparation.complete(result, {
-          isActive: () => scope.active,
+          isActive: () => scope?.active === true,
           append: (attachments) => append(key, attachments),
         }),
       )
@@ -129,7 +145,7 @@ export function QuestionAttachments(props: {
   if (!selectedThread || props.question.allowCustomAnswer === false) return null;
   const { environmentId, id: threadId } = selectedThread;
   const capabilities = configs.get(environmentId)?.environment.capabilities;
-  const canAttach = capabilities !== undefined;
+  const canAttach = capabilities?.questionAttachments === true;
   const key = questionAttachmentDraftKey(
     environmentId,
     threadId,
@@ -137,14 +153,15 @@ export function QuestionAttachments(props: {
     props.question.id,
   );
   const attachments = drafts[key]?.attachments ?? [];
-  const pick = async (kind: "media" | "files") => {
+  const pick = async (kind: ComposerMediaSource | "files") => {
     const scope = pickerScope.current;
     const picked = await settlePromise(async () => {
       const result = await pickQuestionAttachments({
         key,
         kind,
         maxUploadBytes: capabilities?.fileAttachments?.maxUploadBytes,
-        isActive: () => scope.active,
+        resizeImages: await loadResizeImageAttachments(),
+        isActive: () => scope?.active === true,
         append: (attachments) => append(key, attachments),
       });
       if (result.error || result.rejected > 0)
@@ -160,13 +177,12 @@ export function QuestionAttachments(props: {
       {canAttach ? (
         <ComposerAttachmentButton
           disabled={props.disabled}
-          supportsFiles
-          onPickMedia={() => pick("media")}
+          supportsFiles={Boolean(capabilities?.fileAttachments)}
+          onPickMedia={pick}
           onPickFiles={() => pick("files")}
         />
       ) : null}
       <ComposerAttachmentStrip
-        environmentId={environmentId}
         attachments={attachments}
         onRemove={(id) => {
           if (!props.disabled) removeComposerDraftAttachment(key, id);

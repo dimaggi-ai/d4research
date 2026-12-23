@@ -1,5 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node";
-import { AuthOrchestrationOperateScope, AuthSessionId } from "@d4research/contracts";
+import { AuthProvidersManageScope, AuthSessionId } from "@d4research/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -16,6 +16,7 @@ import {
   selectHandoffCompressionPlan,
 } from "./http.ts";
 import { PortableSkillsInventory, type InstallSkillResult } from "./skillsInventory.ts";
+import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 
 const authenticatedRouteLayer = Layer.mock(EnvironmentAuth.EnvironmentAuth)({
   authenticateHttpRequest: () =>
@@ -23,8 +24,15 @@ const authenticatedRouteLayer = Layer.mock(EnvironmentAuth.EnvironmentAuth)({
       sessionId: AuthSessionId.make("skill-route-test"),
       subject: "skill-route-test",
       method: "bearer-access-token",
-      scopes: [AuthOrchestrationOperateScope],
+      scopes: [AuthProvidersManageScope],
     }),
+});
+const knownWorkspacesLayer = Layer.mock(KnownWorkspaces.KnownWorkspaces)({
+  contains: (realPath) => Effect.succeed(realPath.startsWith("/workspace/")),
+  assertContains: (cwd) =>
+    cwd.startsWith("/workspace/")
+      ? Effect.void
+      : Effect.fail(new KnownWorkspaces.UnknownWorkspaceError({ cwd })),
 });
 const portableSkillsLayer = Layer.mock(PortableSkillsInventory)({
   get: Effect.succeed([]),
@@ -45,7 +53,9 @@ const withSkillInstallRoute = <A, E, R>(
         disableListenLog: true,
         disableLogger: true,
       }).pipe(
-        Layer.provide(Layer.merge(authenticatedRouteLayer, portableSkillsLayer)),
+        Layer.provide(
+          Layer.mergeAll(authenticatedRouteLayer, portableSkillsLayer, knownWorkspacesLayer),
+        ),
         Layer.build,
       );
       return yield* run;
@@ -263,6 +273,24 @@ describe("skill install HTTP boundary", () => {
       }),
     ),
   );
+
+  it.effect("rejects an unknown explicit cwd without invoking the installer", () => {
+    let calls = 0;
+    return withSkillInstallRoute(
+      () => {
+        calls += 1;
+        return Effect.succeed({ ok: false, status: 400, message: "unused" });
+      },
+      Effect.gen(function* () {
+        const response = yield* postInstallJson({
+          url: "https://example.test/review.git",
+          cwd: "/etc",
+        });
+        expect(response.status).toBe(403);
+        expect(calls).toBe(0);
+      }),
+    );
+  });
 
   it.effect("rejects malformed JSON without invoking the installer", () => {
     let calls = 0;

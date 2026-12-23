@@ -1,4 +1,8 @@
-import { EnvironmentId, type ServerConfig, type ServerSelfUpdateOutcome } from "@d4research/contracts";
+import {
+  EnvironmentId,
+  type ServerConfig,
+  type ServerSelfUpdateOutcome,
+} from "@d4research/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -159,7 +163,7 @@ describe("retryFailedUpdateRunServers", () => {
     });
     setUpdateEverythingRun(() => ({
       localVersion: null,
-      phase: "servers",
+      phase: "updating",
       restartAt: null,
       machines: [...serverVersions.keys()].map(failedMachine),
     }));

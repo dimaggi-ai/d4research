@@ -1,4 +1,5 @@
 import type { ChatViewComposerHandle } from "../ChatView";
+import { quoteAssistantCitations } from "@d4research/shared/assistantCitations";
 import {
   D4AgentError,
   DEFAULT_SERVER_SETTINGS,
@@ -26,8 +27,9 @@ import {
 import { fileAttachmentTooLargeMessage } from "@d4research/client-runtime/state/attachments";
 import { createModelSelection } from "@d4research/shared/model";
 import { useAtomValue } from "@effect/atom-react";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { PaperclipIcon, XIcon } from "lucide-react";
+import { PaperclipIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useImperativeHandle,
@@ -55,11 +57,12 @@ import {
   resolveAppModelSelectionState,
 } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
-import { useProjects, useThreadShell, useThreadShells } from "../../state/entities";
+import { useProjects, useThreadShell, useVisibleThreadShells } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { usePreparedConnection } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { deriveCanInterruptRunningThread } from "../../session-logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
@@ -67,6 +70,7 @@ import { TraitsPicker } from "../chat/TraitsPicker";
 import { VoiceConversationButton } from "../chat/VoiceConversationControl";
 import {
   classifyComposerAttachmentFile,
+  environmentFileUploadLimit,
   fileAttachmentCapabilityBlockReason,
   fileAttachmentStagingLimit,
   normalizeComposerImageFileMimeType,
@@ -127,7 +131,7 @@ export function D4AgentComposer({
   );
   const providersByEnvironment = useEnvironmentProviders();
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const [text, setText] = useState("");
   const [cursor, setCursor] = useState(0);
   const editorRef = useRef<ComposerPromptEditorHandle>(null);
@@ -161,7 +165,7 @@ export function D4AgentComposer({
   useImperativeHandle(ref, () => ({
     getPrompt: () => text,
     insertTextAtEnd: (inserted) => {
-      const next = `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${inserted}`;
+      const next = `${text.trimEnd()}${text.trim() ? "\n\n" : ""}${quoteAssistantCitations(inserted).trimStart()}`;
       if (disabled || moved || next.length > MAX_PROMPT_LENGTH) return false;
       bindDraft();
       focusAfterMention.current = true;
@@ -176,32 +180,30 @@ export function D4AgentComposer({
   // Both models are server settings, so every client shows and changes the same ones. Never fall
   // back to Nia's picker default: the task model has its own default.
   const taskSelection = settings ? resolveD4AgentTaskModelSelection(settings.d4Agent) : null;
-  const allEntries = settings ? providerInstanceEntriesFor(providers, settings, null) : [];
-  const entries = allEntries.filter((entry) => supportsD4AgentDriver(entry.driverKind));
+  const entries = settings
+    ? providerInstanceEntriesFor(providers, settings, null).filter((entry) =>
+        supportsD4AgentDriver(entry.driverKind),
+      )
+    : [];
   const entry = entries.find((candidate) => candidate.instanceId === selection?.instanceId);
   const modelOptions =
     settings && selection
       ? getCustomModelOptionsByInstance(settings, providers, selection.instanceId, selection.model)
       : new Map();
-  const taskModelOptions =
-    settings && taskSelection
-      ? getCustomModelOptionsByInstance(
-          settings,
-          providers,
-          taskSelection.instanceId,
-          taskSelection.model,
-        )
-      : new Map();
+  const uploadLimit = environmentFileUploadLimit(
+    config,
+    Option.getOrNull(usePreparedConnection(environmentId)),
+  );
   const capability = {
     attachmentUploadsCapabilityKnown: config !== null,
     supportsAttachmentUploads: config?.environment.capabilities.attachmentUploads === true,
-    maxFileAttachmentBytes:
-      config?.environment.capabilities.fileAttachments?.maxUploadBytes ?? null,
+    ...uploadLimit,
   };
   const stagingLimit = fileAttachmentStagingLimit(capability);
   const attachmentBlock = fileAttachmentCapabilityBlockReason({
     ...capability,
     files: attachments.filter((attachment) => attachment.type === "file"),
+    environmentId,
   });
   const mentions = agentMentionOptions({
     environmentId,
@@ -225,15 +227,13 @@ export function D4AgentComposer({
     };
   }, []);
 
-  const saveSelection = async (
-    patch: { modelSelection: ModelSelection } | { taskModelSelection: ModelSelection },
-  ) => {
+  const saveModel = async (modelSelection: ModelSelection) => {
     if (!settings || !canConfigure || saving) return;
     setSaving(true);
     await (async () => {
       const result = await updateSettings({
         environmentId,
-        input: { patch: { d4Agent: { ...settings.d4Agent, ...patch } } },
+        input: { patch: { d4Agent: { ...settings.d4Agent, modelSelection } } },
       });
       if (result._tag === "Failure") setError("Could not save Nia settings.");
     })()
@@ -626,6 +626,13 @@ export function D4AgentComposer({
             </div>
             <ComposerFooter.Root>
               <ComposerFooter.Controls>
+                <ComposerControl
+                  aria-label="Attach files"
+                  disabled={disabled || preparing || !capability.supportsAttachmentUploads}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  <ComposerControlIcon icon={PlusIcon} />
+                </ComposerControl>
                 {selection ? (
                   <ProviderModelPicker
                     environmentId={environmentId}
@@ -635,11 +642,10 @@ export function D4AgentComposer({
                     instanceEntries={entries}
                     modelOptionsByInstance={modelOptions}
                     triggerAriaLabel="Nia model"
+                    triggerClassName="min-w-32 flex-1 text-start"
                     disabled={!canConfigure || saving || sending}
                     onInstanceModelChange={(instanceId, model) =>
-                      void saveSelection({
-                        modelSelection: createModelSelection(instanceId, model),
-                      })
+                      void saveModel(createModelSelection(instanceId, model))
                     }
                   />
                 ) : null}
@@ -657,38 +663,16 @@ export function D4AgentComposer({
                     }}
                     modelOptions={selection.options}
                     onModelOptionsChange={(options) =>
-                      void saveSelection({
-                        modelSelection: createModelSelection(
-                          selection.instanceId,
-                          selection.model,
-                          options,
-                        ),
-                      })
+                      void saveModel(
+                        createModelSelection(selection.instanceId, selection.model, options),
+                      )
                     }
                     allowPromptInjectedEffort={false}
                     disabled={!canConfigure || saving || sending}
                   />
                 ) : null}
-                {taskSelection ? (
-                  <ProviderModelPicker
-                    environmentId={environmentId}
-                    activeInstanceId={taskSelection.instanceId}
-                    model={taskSelection.model}
-                    lockedProvider={null}
-                    instanceEntries={allEntries}
-                    modelOptionsByInstance={taskModelOptions}
-                    triggerAriaLabel="Nia task model"
-                    triggerClassName="min-w-32 shrink-0"
-                    disabled={!canConfigure || saving || sending}
-                    onInstanceModelChange={(instanceId, model) =>
-                      void saveSelection({
-                        taskModelSelection: createModelSelection(instanceId, model),
-                      })
-                    }
-                  />
-                ) : null}
               </ComposerFooter.Controls>
-              <ComposerFooter.Actions>
+              <ComposerFooter.Actions className="ms-auto">
                 <input
                   ref={fileInput}
                   type="file"
@@ -701,13 +685,6 @@ export function D4AgentComposer({
                   }}
                 />
 
-                <ComposerControl
-                  aria-label="Attach files"
-                  disabled={disabled || preparing || !capability.supportsAttachmentUploads}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <ComposerControlIcon icon={PaperclipIcon} />
-                </ComposerControl>
                 <NiaVoice
                   key={`${environmentId}:${state.brainContext}:${state.threadId}`}
                   environmentId={environmentId}

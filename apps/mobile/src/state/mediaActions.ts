@@ -3,8 +3,8 @@ import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import * as Dialog from "../components/ui/Dialog";
 import type { AttachPreviewFile, MediaActionsSource } from "../lib/mediaActionsSource";
 import { useNavigation } from "@react-navigation/native";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { useMessages, msg, useGT } from "gt-react-native";
+
 import {
   formatFilePathForClipboard,
   type MediaActionId,
@@ -16,6 +16,7 @@ import {
   type SessionGrantInput,
 } from "@d4research/contracts";
 import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState } from "react";
@@ -45,17 +46,19 @@ function allowsHostMedia(session: SessionGrantInput | null) {
 function canReadHostMedia(environmentId: EnvironmentId | null): boolean {
   if (environmentId === null) return true;
   const result = appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId));
-  return result._tag !== "Failure" && allowsHostMedia(AsyncResult.getOrElse(result, () => null));
+  return result._tag !== "Failure" && allowsHostMedia(Option.getOrNull(AsyncResult.value(result)));
 }
 
 export function useMediaActions(
   source: MediaActionsSource | undefined,
   onOpenFile?: () => void,
   options?: {
-    readonly getSaveImageSignal?: () => AbortSignal;
+    /** Lets a started save finish after the viewer closes; only its result UI stops with unmount. */
+    readonly keepSavingAfterClose?: boolean;
     readonly onAttachFile?: AttachPreviewFile | undefined;
   },
 ) {
+  const m = useMessages();
   const navigation = useNavigation();
   const gt = useGT();
   const hostEnvironmentId =
@@ -90,17 +93,17 @@ export function useMediaActions(
 
   const run = (
     kind: NonNullable<typeof busy>,
-    task: (source: MediaActionsSource, signal: AbortSignal) => Promise<void>,
+    task: (source: MediaActionsSource, signal: AbortSignal, mounted: AbortSignal) => Promise<void>,
   ) => {
     if (!source || controller.current || !canReadHostMedia(hostEnvironmentId)) return;
     const request = new AbortController();
     controller.current = request;
     setBusy(kind);
     const signal =
-      kind === "save-to-library" && options?.getSaveImageSignal
-        ? options.getSaveImageSignal()
+      kind === "save-to-library" && options?.keepSavingAfterClose
+        ? new AbortController().signal
         : request.signal;
-    return task(source, signal)
+    return task(source, signal, request.signal)
       .catch((error: unknown) => {
         if (!signal.aborted) {
           Dialog.alert(
@@ -173,7 +176,7 @@ export function useMediaActions(
   };
 
   const saveToLibrary = () =>
-    run("save-to-library", async (source, signal) => {
+    run("save-to-library", async (source, signal, mounted) => {
       if (savedTimer.current !== null) {
         clearTimeout(savedTimer.current);
         savedTimer.current = null;
@@ -188,7 +191,7 @@ export function useMediaActions(
       if (result === null) return;
       if (AsyncResult.isFailure(result)) throw squashAtomCommandFailure(result);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      if (!signal.aborted) {
+      if (!mounted.aborted) {
         setSaved(true);
         savedTimer.current = setTimeout(() => {
           savedTimer.current = null;
@@ -197,7 +200,7 @@ export function useMediaActions(
       }
       // The menu or viewer stays as it was, so Android says where the file went.
       if (Platform.OS === "android") {
-        const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";
+        const folder = libraryKind === "video" ? "Movies/d4research" : "Pictures/d4research";
         ToastAndroid.show(gt`Saved to ${{ folder }}`, ToastAndroid.SHORT);
       } else if (Platform.OS === "ios") {
         AccessibilityInfo.announceForAccessibility(m(msg("Saved to Photos")));

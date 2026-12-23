@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderDriverKind, type ModelCapabilities } from "@d4research/contracts";
 
 import {
   definitionFromDraft,

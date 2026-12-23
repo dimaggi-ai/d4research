@@ -1,10 +1,12 @@
 import type { EnvironmentId, UsageLimitsReport } from "@d4research/contracts";
+import type { TimestampFormat } from "@d4research/contracts/settings";
 import { limitsNotice } from "@d4research/shared/usageLimitsCopy";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { mSource, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { GaugeIcon } from "lucide-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
+import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
@@ -50,7 +52,7 @@ export function usageLimitsBannerItem(
   report: UsageLimitsReport,
   environmentId: EnvironmentId,
   onDismiss: () => void,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
   const [first] = report.accounts;
   const single = report.accounts.length === 1 && first ? first : null;
@@ -77,6 +79,55 @@ export function usageLimitsBannerItem(
     dismissLabel: resolve(msg("Dismiss usage limits")),
     onDismiss,
     children: <UsageLimitsBannerBody report={report} environmentId={environmentId} />,
+  };
+}
+
+export function modelFallbackBannerItem(
+  {
+    fallbackModelName,
+    defaultProviderName,
+    defaultModelName,
+    resetsAt,
+    timestampFormat,
+    onUseDefault,
+    onDismiss,
+  }: {
+    readonly fallbackModelName: string;
+    readonly defaultProviderName: string;
+    readonly defaultModelName: string;
+    readonly resetsAt: string | null;
+    readonly timestampFormat: TimestampFormat;
+    readonly onUseDefault: () => void;
+    readonly onDismiss: () => void;
+  },
+  resolve: MessageResolver = mSource,
+): ComposerBannerStackItem {
+  return {
+    id: "fallback-model",
+    variant: "info",
+    priority: "notice",
+    icon: <GaugeIcon />,
+    title: resolve(msg`Using ${{ model: fallbackModelName }}`),
+    description: resetsAt
+      ? resolve(
+          msg`${{ provider: defaultProviderName }} is out of usage · resets ${{
+            time: formatUpcomingTimestamp(
+              resetsAt,
+              timestampFormat,
+              Date.now(),
+              undefined,
+              resolve,
+            ),
+          }}`,
+        )
+      : resolve(msg`${{ provider: defaultProviderName }} is out of usage`),
+    actions: (
+      <Button size="xs" variant="ghost" onClick={onUseDefault}>
+        {resolve(msg`Use ${{ model: defaultModelName }}`)}
+      </Button>
+    ),
+    dismissLabel: resolve(msg("Dismiss fallback model notice")),
+    onDismiss,
   };
 }
 

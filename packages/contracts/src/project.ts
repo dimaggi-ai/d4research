@@ -22,8 +22,6 @@ const PROJECT_SEARCH_ENTRIES_MAX_LIMIT = 200;
 const PROJECT_SEARCH_CONTENTS_MAX_LIMIT = 500;
 const PROJECT_SEARCH_CODE_MAX_LIMIT = 200;
 export const PROJECT_SEARCH_CONTENTS_QUERY_MAX_LENGTH = 256;
-const PROJECT_READ_FILE_PATH_MAX_LENGTH = 512;
-const PROJECT_DELETE_ENTRY_PATH_MAX_LENGTH = 512;
 const PROJECT_FILE_PATH_MAX_LENGTH = 4096;
 
 export const ProjectScriptIcon = Schema.Literals([
@@ -190,7 +188,7 @@ const ProjectMonogramIcon = Schema.Struct({
   text: ProjectMonogramText,
   color: ProjectIconColor,
 });
-export const ProjectFaviconPath = TrimmedNonEmptyString.check(
+export const ProjectFaviconPath = NonBlankString.check(
   Schema.isMaxLength(1024),
   Schema.isPattern(/\.(?:avif|gif|icns|ico|jpe?g|png|svg|webp)$/i),
 );
@@ -252,7 +250,7 @@ export const Project = Schema.Struct({
   workspaceRoot: TrimmedNonEmptyString,
   workspaceRoots: Schema.optional(Schema.Array(ProjectWorkspace)),
   repositoryIdentity: Schema.optional(Schema.NullOr(RepositoryIdentity)),
-  faviconPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  faviconPath: Schema.optional(Schema.NullOr(NonBlankString)),
   projectIcon: Schema.optional(Schema.NullOr(ReceivedProjectIcon)),
   defaultModelSelection: Schema.NullOr(ModelSelection),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),
@@ -293,7 +291,7 @@ export const ProjectUpdatePayload = Schema.Struct({
   defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
   autoPull: Schema.optional(Schema.Boolean),
   projectIcon: Schema.optional(Schema.NullOr(ProjectIconOverride)),
-  faviconPath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  faviconPath: Schema.optional(Schema.NullOr(NonBlankString)),
   defaultThreadEnvMode: Schema.optional(Schema.NullOr(ThreadEnvMode)),
   scripts: Schema.optional(Schema.Array(ProjectScript)),
   trackedFolders: Schema.optional(
@@ -331,6 +329,10 @@ export const ProjectMutation = Schema.Union([
     commandId: CommandId,
     projectId: ProjectId,
     force: Schema.optional(Schema.Boolean),
+    // The threads a confirm counted: a forced delete refuses when the project gained one since.
+    expectedThreadIds: Schema.optional(Schema.Array(ThreadId)),
+    // The shell sequence those threads were read at: a thread changed after it was not confirmed.
+    snapshotSequence: Schema.optional(NonNegativeInt),
   }),
 ]);
 export type ProjectMutation = typeof ProjectMutation.Type;
@@ -407,7 +409,7 @@ export const ProjectSearchContentsResult = Schema.Struct({
 export type ProjectSearchContentsResult = typeof ProjectSearchContentsResult.Type;
 
 export const ProjectListEntriesInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   directoryPath: Schema.optional(Schema.String),
 });
 export type ProjectListEntriesInput = typeof ProjectListEntriesInput.Type;
@@ -484,7 +486,7 @@ export class ProjectSearchEntriesError extends Schema.TaggedError<ProjectSearchE
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- derives `message` from the other fields so callers do not pass it
   constructor(
     props: ProjectEntriesFailureContext & {
       readonly cwd: string;
@@ -515,7 +517,7 @@ export class ProjectSearchContentsError extends Schema.TaggedError<ProjectSearch
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- derives `message` from the other fields so callers do not pass it
   constructor(
     props: ProjectEntriesFailureContext & {
       readonly cwd: string;
@@ -586,16 +588,16 @@ export class ProjectSearchCodeError extends Schema.TaggedError<ProjectSearchCode
 export class ProjectListEntriesError extends Schema.TaggedError<ProjectListEntriesError>()(
   "ProjectListEntriesError",
   {
-    cwd: Schema.optional(TrimmedNonEmptyString),
+    cwd: Schema.optional(NonBlankString),
     failure: Schema.optional(ProjectEntriesFailure),
-    normalizedCwd: Schema.optional(TrimmedNonEmptyString),
+    normalizedCwd: Schema.optional(NonBlankString),
     timeout: Schema.optional(TrimmedNonEmptyString),
     detail: Schema.optional(TrimmedNonEmptyString),
     message: TrimmedNonEmptyString,
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- derives `message` from the other fields so callers do not pass it
   constructor(props: ProjectEntriesFailureContext & { readonly cwd: string }) {
     super({
       ...props,
@@ -632,7 +634,7 @@ export type ProjectReadFileResult = typeof ProjectReadFileResult.Type;
 export const ProjectLocateFileInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   // Workspace-relative or absolute, as in `ProjectReadFileInput`.
-  relativePath: TrimmedNonEmptyString.check(Schema.isMaxLength(PROJECT_READ_FILE_PATH_MAX_LENGTH)),
+  relativePath: TrimmedNonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
 });
 export type ProjectLocateFileInput = typeof ProjectLocateFileInput.Type;
 
@@ -671,6 +673,8 @@ export const ProjectFileFailure = Schema.Literals([
   "path_not_file",
   "path_not_found",
   "binary_file",
+  // Only for a write that names `ifRevisions`.
+  "changed_on_disk",
   "operation_failed",
 ]);
 export type ProjectFileFailure = typeof ProjectFileFailure.Type;
@@ -715,7 +719,7 @@ export class ProjectReadFileError extends Schema.TaggedError<ProjectReadFileErro
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- derives `message` from the other fields so callers do not pass it
   constructor(props: ProjectFileFailureContext) {
     super({
       ...props,
@@ -730,6 +734,10 @@ export const ProjectWriteFileInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   relativePath: Schema.NonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
   contents: Schema.String,
+  // `fileContentRevision` of each text this write may replace. A file with any other text than these
+  // and `contents`, or a deleted one, stays as it is and the write fails with `changed_on_disk`.
+  // Omitted, it replaces what is there.
+  ifRevisions: Schema.optional(Schema.Array(Schema.String)),
 });
 export type ProjectWriteFileInput = typeof ProjectWriteFileInput.Type;
 
@@ -780,7 +788,7 @@ export class ProjectWriteFileError extends Schema.TaggedError<ProjectWriteFileEr
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- derives `message` from the other fields so callers do not pass it
   constructor(props: ProjectFileFailureContext) {
     super({
       ...props,
@@ -793,9 +801,7 @@ export class ProjectWriteFileError extends Schema.TaggedError<ProjectWriteFileEr
 
 export const ProjectDeleteEntryInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
-  relativePath: TrimmedNonEmptyString.check(
-    Schema.isMaxLength(PROJECT_DELETE_ENTRY_PATH_MAX_LENGTH),
-  ),
+  relativePath: TrimmedNonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
 });
 export type ProjectDeleteEntryInput = typeof ProjectDeleteEntryInput.Type;
 
@@ -818,7 +824,7 @@ export class ProjectDeleteEntryError extends Schema.TaggedError<ProjectDeleteEnt
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- derives `message` from the other fields so callers do not pass it
   constructor(props: ProjectFileFailureContext) {
     super({
       ...props,

@@ -22,6 +22,7 @@ import * as TestSourceControlHost from "@d4research/source-control-testing/TestS
 import * as GitHubClient from "../shared/definition.ts";
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
+import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
 type Reply = { readonly status?: number; readonly body: unknown };
@@ -156,7 +157,7 @@ const installedOn = (sent: Sent): Reply =>
     ? {
         body: {
           installations: [
-            { id: 1, repository_selection: "all", account: { login: "dimaggi-ai" } },
+            { id: 1, repository_selection: "all", account: { login: "pingdotgg" } },
             { id: 2, repository_selection: "selected", account: { login: "acme" } },
           ],
         },
@@ -371,6 +372,11 @@ describe("GitHub requests with the app sign-in", () => {
       yield* readUser.pipe(Effect.provide(withToken.layer));
       expect(signedIn.requests.map((sent) => sent.token)).toEqual(["ghu_current"]);
       expect(withToken.requests.map((sent) => sent.token)).toEqual(["saved-pat"]);
+      const admitsRead = Effect.flatMap(GitHubRequestPolicy.GitHubRequestPolicy, (policy) =>
+        policy.admitsRead("github.com", "acme/web"),
+      );
+      expect(yield* admitsRead.pipe(Effect.provide(signedIn.layer))).toBe(false);
+      expect(yield* admitsRead.pipe(Effect.provide(withToken.layer))).toBe(true);
     });
   });
 
@@ -451,7 +457,7 @@ describe("GitHubAppAccess", () => {
     });
     return Effect.gen(function* () {
       const access = yield* GitHubAppAccess.GitHubAppAccess;
-      expect(yield* access.reach("github.com", "dimaggi-ai/d4research")).toBe("covered");
+      expect(yield* access.reach("github.com", "pingdotgg/t3code")).toBe("covered");
       expect(yield* access.reach("github.com", "acme/one")).toBe("covered");
       expect(yield* access.reach("github.com", "acme/two")).toBe("not-covered");
       expect(yield* access.reach("github.com", "https://github.com/Acme/One.git")).toBe("covered");
@@ -494,7 +500,7 @@ describe("GitHubAppAccess", () => {
         access
           .credentialFor("github.com", repository)
           .pipe(Effect.map((held) => Redacted.value(held.token)));
-      expect(yield* tokenFor("dimaggi-ai/d4research")).toBe("ghu_current");
+      expect(yield* tokenFor("pingdotgg/t3code")).toBe("ghu_current");
       expect(yield* tokenFor("someone/else")).toBe("gh-token");
     }).pipe(Effect.provide(layer));
   });

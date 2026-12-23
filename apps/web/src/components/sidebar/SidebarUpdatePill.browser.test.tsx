@@ -135,4 +135,43 @@ describe("SidebarUpdatePill update everything", () => {
     await expect.element(page.getByRole("table")).not.toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "Update", exact: true })).toBeDisabled();
   });
+
+  it("still surfaces the update button for remote or provider updates when desktop updates are disabled", async () => {
+    const disabled: DesktopUpdateState = {
+      ...nightlyUpdate([]),
+      enabled: false,
+      status: "disabled",
+      availableVersion: null,
+      message: "Automatic updates on Linux require the AppImage or the .deb package.",
+    };
+    const checkForUpdate = vi.fn(async () => ({ checked: false, state: disabled }));
+    using _bridge = stubGlobal("desktopBridge", { checkForUpdate });
+    setup(disabled, { isElectron: true, hasUpdates: true });
+    await using screen = await render(<SidebarUpdatePill />);
+
+    const button = screen.getByRole("button", { name: "Update everything" });
+    await expect.element(button).toBeVisible();
+    await userEvent.click(button);
+
+    await expect.element(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    expect(checkForUpdate).not.toHaveBeenCalled();
+  });
+
+  it("exposes the machines as a table with each value in its column", async () => {
+    const label = "DESKTOP-WORKSTATION-UPSTAIRS";
+    setup(null, {
+      hasUpdates: true,
+      rows: [{ environmentId: null, label, app: "this-app", skipped: null, providers: ["Claude"] }],
+    });
+    await using screen = await render(<SidebarUpdatePill />);
+    await userEvent.click(screen.getByRole("button", { name: "Update everything" }));
+
+    const table = page.getByRole("table");
+    await expect.element(table.getByRole("columnheader", { name: "Machine" })).toBeVisible();
+    await expect.element(table.getByRole("columnheader", { name: "d4research" })).toBeVisible();
+    await expect.element(table.getByRole("columnheader", { name: "Providers" })).toBeVisible();
+    const row = table.getByRole("row", { name: new RegExp(label) });
+    await expect.element(row.getByRole("cell", { name: label, exact: true })).toBeVisible();
+    await expect.element(row.getByRole("cell", { name: "Claude", exact: true })).toBeVisible();
+  });
 });

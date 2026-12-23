@@ -1,5 +1,4 @@
 import { assert, it } from "@effect/vitest";
-import { CALM_HOST_PRESSURE } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -31,8 +30,8 @@ it.effect(
                 totalMemoryBytes: 1000 * 1024,
                 availableMemoryBytes: 400 * 1024,
               }),
-              pressure: Stream.empty,
-              readPressure: Effect.succeed(CALM_HOST_PRESSURE),
+              pressure: Stream.never,
+              readPressure: Effect.die("the monitor does not read host pressure"),
             }),
           ),
         ),

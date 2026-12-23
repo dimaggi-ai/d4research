@@ -3,8 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { shouldFadeThreadRow } from "./thread-row-emphasis";
 
 describe("shouldFadeThreadRow", () => {
-  it("fades background work", () => {
-    expect(shouldFadeThreadRow({ status: "preparing", selected: false })).toBe(true);
+  it("recedes background work", () => {
     expect(shouldFadeThreadRow({ status: "working", selected: false })).toBe(true);
     expect(shouldFadeThreadRow({ status: "waiting", selected: false })).toBe(true);
   });

@@ -2,7 +2,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ServerNpmReleaseError } from "@d4research/contracts";
 import * as HostProcess from "@d4research/shared/HostProcess";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -150,6 +149,22 @@ it.effect("falls back to public npm only when npm is not installed", () =>
       "https://registry.npmjs.org/d4research/9.9.9",
       "https://registry.npmjs.org/d4research/latest",
     ]);
+  }),
+);
+
+it.effect("retries a failed lookup instead of caching the failure", () =>
+  Effect.gen(function* () {
+    let calls = 0;
+    const service = yield* makeService(() => {
+      calls += 1;
+      return calls === 1
+        ? Effect.succeed({ ...output(""), timedOut: true })
+        : Effect.succeed(output(JSON.stringify(version)));
+    });
+    const first = yield* service.get({ spec: "latest" }).pipe(Effect.result);
+    expect(Result.isFailure(first)).toBe(true);
+    expect(yield* service.get({ spec: "latest" })).toEqual({ version });
+    expect(calls).toBe(2);
   }),
 );
 

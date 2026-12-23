@@ -4,7 +4,7 @@
 const MARKER = "<!-- test-delta -->";
 const NET_CASES_TO_REPORT = 8;
 const NET_LINES_TO_REPORT = 150;
-const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const TEST_FILE = /\.(?:test|spec|story)\.[cm]?[jt]sx?$/;
 // `<` admits type arguments, as in `it.each<Row>(...)`, which may span lines.
 const TEST_CASE = /^\s*(?:it|test)(?:\.\w+)*\s*[(<]/;
 const isBrowserTest = (path) => path.includes(".browser.test.");
@@ -112,7 +112,7 @@ function render(delta) {
   }
   lines.push(
     "",
-    "Proof of a fix is not automatically a permanent CI test—keep new tests only when they clear the keep bar in [Testing](https://github.com/dimaggi-ai/d4research/blob/main/docs/internals/15_testing.md).",
+    "Proof of a fix is not automatically a permanent CI test—keep new tests only when they clear the keep bar in [Testing](https://github.com/pingdotgg/t3code/blob/main/docs/internals/15_testing.md).",
   );
   return lines.join("\n");
 }

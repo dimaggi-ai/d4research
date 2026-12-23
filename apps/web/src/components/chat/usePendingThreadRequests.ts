@@ -1,7 +1,6 @@
-import { msg } from "gt-react";
-import { thrownErrorMessage } from "@d4research/client-runtime/errors";
-import { m } from "~/i18n/messages";
 import type { ThreadStructure } from "@d4research/client-runtime/state/models";
+import { useMessages, msg } from "gt-react";
+import { thrownErrorMessage } from "@d4research/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -12,7 +11,8 @@ import {
   type UserInputAttachments,
 } from "@d4research/contracts";
 import {
-  derivePendingThreadRequests,
+  type PendingThreadRequests,
+  questionAnswerModel,
   seedUserInputDraftAnswers,
   userInputDraftKey,
 } from "@d4research/client-runtime/state/thread-requests";
@@ -35,12 +35,6 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { composerDraftContentChanged } from "./composerSend.logic";
 import {
-  buildPendingUserInputAnswers,
-  setPendingUserInputCustomAnswer,
-  togglePendingUserInputOptionSelection,
-  type PendingUserInputDraftAnswer,
-} from "@d4research/client-runtime/state/pending-user-input";
-import {
   carryDisplacedCustomAnswerIntoPrompt,
   withdrawDisplacedCustomAnswerFromPrompt,
   derivePendingUserInputProgress,
@@ -48,7 +42,14 @@ import {
   projectPendingUserInputAnswer,
 } from "../../pendingUserInput";
 import {
+  buildPendingUserInputAnswers,
+  setPendingUserInputCustomAnswer,
+  togglePendingUserInputOptionSelection,
+  type PendingUserInputDraftAnswer,
+} from "@d4research/client-runtime/state/pending-user-input";
+import {
   changeQuestionAttachmentPreparation,
+  hasActiveVoiceInputForQuestionRequest,
   moveDraftAttachments,
   questionAttachmentDraftId,
   setQuestionAttachmentsAside,
@@ -69,6 +70,7 @@ import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
 import { returnPreparingComposerImagesFromThread } from "./preparingComposerImages";
+import { notifyIfDraftWorkPending } from "./pendingDraftWork";
 
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
 const NO_PENDING_REQUESTS = { approvals: [], userInputs: [] } as const;
@@ -296,9 +298,9 @@ function makePendingCustomAnswerSetter(input: {
 export function usePendingThreadRequests(input: {
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
-  // The effect that prunes stale question drafts re-runs when this object changes.
-  readonly activeThread: { readonly id: ThreadId } | undefined;
-  readonly serverProjection: ThreadStructure | null;
+  readonly serverProjection: Pick<ThreadStructure, "thread"> | null;
+  /** The thread's pending requests, read apart from `serverProjection` so tool calls leave it be. */
+  readonly pendingRequests: PendingThreadRequests | null;
   readonly supportsQuestionAttachments: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly setComposerDraftPrompt: (target: ScopedThreadRef | DraftId, prompt: string) => void;
@@ -306,10 +308,12 @@ export function usePendingThreadRequests(input: {
   readonly composerRef: RefObject<ChatComposerHandle | null>;
   readonly setThreadError: (threadId: ThreadId, error: string | null) => void;
 }) {
+  const m = useMessages();
   const {
     environmentId,
     activeThreadId,
     serverProjection,
+    pendingRequests: threadPendingRequests,
     supportsQuestionAttachments,
     composerDraftTarget,
     setComposerDraftPrompt,
@@ -346,7 +350,11 @@ export function usePendingThreadRequests(input: {
     RuntimeRequestId[]
   >([]);
   const pendingRequests =
-    serverProjection === null ? NO_PENDING_REQUESTS : derivePendingThreadRequests(serverProjection);
+    serverProjection !== null &&
+    serverProjection.thread.id === activeThreadId &&
+    threadPendingRequests !== null
+      ? threadPendingRequests
+      : NO_PENDING_REQUESTS;
   // The projection changes on every streamed event, so shared empties keep the
   // composer and approval panel from re-rendering while nothing is pending.
   const pendingApprovals =
@@ -430,6 +438,12 @@ export function usePendingThreadRequests(input: {
       const attachmentsByQuestionId = new Map<string, UserInputAttachments[string]>();
       const providerAnswers = { ...answers };
       const threadDraft = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
+      const pick =
+        typeof composerDraftTarget !== "string" &&
+        threadDraft?.modelSelectionExplicit &&
+        threadDraft.activeProvider
+          ? threadDraft.modelSelectionByProvider[threadDraft.activeProvider]
+          : undefined;
       const questionDrafts = pendingInput.questions.map((question) => {
         const target = questionAttachmentDraftId(
           environmentId,
@@ -495,12 +509,14 @@ export function usePendingThreadRequests(input: {
         );
         return;
       }
+      if (questionDrafts.some(({ target }) => notifyIfDraftWorkPending(target, m))) return;
       const result = await respondToThreadUserInput({
         environmentId,
         input: {
           threadId: activeThreadId,
           requestId,
           answers: providerAnswers,
+          ...questionAnswerModel(pendingInput, serverProjection?.thread.modelSelection, pick),
           ...(attachmentsByQuestionId.size > 0
             ? { attachmentsByQuestionId: Object.fromEntries(attachmentsByQuestionId) }
             : {}),
@@ -702,7 +718,33 @@ export function usePendingThreadRequests(input: {
     const { activePendingProgress, activePendingResolvedAnswers } =
       readPendingUserInputDraft(draftScope);
     if (!activePendingProgress?.canAdvance) return;
+    if (
+      activeThreadId &&
+      activePendingProgress.activeQuestion &&
+      notifyIfDraftWorkPending(
+        questionAttachmentDraftId(
+          environmentId,
+          activeThreadId,
+          activePendingUserInput.requestId,
+          activePendingProgress.activeQuestion.id,
+        ),
+        m,
+      )
+    ) {
+      return;
+    }
     if (activePendingProgress.isLastQuestion) {
+      if (
+        activeThreadId &&
+        hasActiveVoiceInputForQuestionRequest(
+          environmentId,
+          activeThreadId,
+          activePendingUserInput.requestId,
+          activePendingUserInput.questions,
+        )
+      ) {
+        return;
+      }
       if (activePendingResolvedAnswers) {
         void onRespondToUserInput(activePendingUserInput.requestId, activePendingResolvedAnswers);
       }

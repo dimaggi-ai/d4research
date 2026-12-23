@@ -4,7 +4,6 @@ import {
   type MobileFontId,
   type MobileMonoFontId,
 } from "./fontFamilies";
-import { BUILT_IN_THEME_IDS, type BuiltInThemeId } from "@d4research/shared/themePalettes";
 import {
   DEFAULT_MOBILE_THEME_ID,
   MOBILE_PALETTE_THEME_IDS,

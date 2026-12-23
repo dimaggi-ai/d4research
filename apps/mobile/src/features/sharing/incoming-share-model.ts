@@ -4,16 +4,14 @@ import {
   fileAttachmentTooLargeMessage,
 } from "@d4research/client-runtime/state/attachments";
 import {
-  isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@d4research/contracts";
+import { imageMimeType } from "@d4research/shared/image";
 import * as Schema from "effect/Schema";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
-import { msg, plural, part } from "gt-react-native";
-
-import { m } from "../../i18n/messages";
+import { type M, mSource, getMessages, msg, plural, part } from "gt-react-native";
 
 import { DraftComposerAttachmentSchema } from "../../lib/composer-image-schema";
 import { fitComposerImage } from "../../lib/composerImageFit";
@@ -135,10 +133,13 @@ export interface IncomingShareFileReader {
   readonly readSize?: (uri: string) => Promise<number | null>;
 }
 
-export function selectIncomingShareAttachments(input: {
-  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
-  readonly maxFileAttachmentBytes: number | null;
-}): {
+export function selectIncomingShareAttachments(
+  input: {
+    readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+    readonly maxFileAttachmentBytes: number | null;
+  },
+  m: M = mSource,
+): {
   readonly attachments: ReadonlyArray<DraftComposerAttachment>;
   readonly warnings: ReadonlyArray<string>;
 } {
@@ -169,17 +170,20 @@ export function selectIncomingShareAttachments(input: {
   return { attachments, warnings };
 }
 
-export function selectIncomingShareAttachmentsForServer(input: {
-  readonly attachments: ReadonlyArray<DraftComposerAttachment>;
-  readonly serverConfig: {
-    readonly environment: {
-      readonly capabilities: {
-        readonly attachmentUploads?: boolean;
-        readonly fileAttachments?: { readonly maxUploadBytes: number };
+export function selectIncomingShareAttachmentsForServer(
+  input: {
+    readonly attachments: ReadonlyArray<DraftComposerAttachment>;
+    readonly serverConfig: {
+      readonly environment: {
+        readonly capabilities: {
+          readonly attachmentUploads?: boolean;
+          readonly fileAttachments?: { readonly maxUploadBytes: number };
+        };
       };
-    };
-  } | null;
-}):
+    } | null;
+  },
+  m: M = mSource,
+):
   | { readonly status: "pending" }
   | {
       readonly status: "ready";
@@ -197,10 +201,13 @@ export function selectIncomingShareAttachmentsForServer(input: {
       : null;
   return {
     status: "ready",
-    ...selectIncomingShareAttachments({
-      attachments: input.attachments,
-      maxFileAttachmentBytes,
-    }),
+    ...selectIncomingShareAttachments(
+      {
+        attachments: input.attachments,
+        maxFileAttachmentBytes,
+      },
+      m,
+    ),
   };
 }
 
@@ -285,7 +292,9 @@ export async function buildIncomingShareDraft(input: {
   readonly fileReader: IncomingShareFileReader;
   readonly id: string;
   readonly createdAt: string;
+  readonly resizeImages?: boolean;
 }): Promise<IncomingShareDraft> {
+  const m = await getMessages();
   const attachments: DraftComposerAttachment[] = [];
   const warnings: string[] = [];
   const consumedResolvedPayloadIndexes = new Set<number>();
@@ -344,14 +353,6 @@ export async function buildIncomingShareDraft(input: {
       nonBlankName(payload.originalName) ??
       fallbackName(uri, index, mimeType);
     if (payload.shareType !== "image") {
-      // The patched native module never emits a blank display name, but keep
-      // the guard: an empty name would fail the attachment name contract.
-      const originalName = "originalName" in payload ? payload.originalName : undefined;
-      const sharedFileName =
-        typeof originalName === "string" && originalName.trim().length > 0
-          ? originalName
-          : undefined;
-      const name = resolved?.originalName ?? sharedFileName ?? fallbackName(uri, index, mimeType);
       if (!uri) {
         warnings.push(m(msg("One shared file could not be read.")));
         continue;
@@ -441,7 +442,8 @@ export async function buildIncomingShareDraft(input: {
       await releaseOwnedFiles(input.fileReader, [uri, payload.value]);
       continue;
     }
-    if (!isProviderSendTurnSupportedImageMimeType(mimeType)) {
+    const supportedImageMimeType = imageMimeType({ name, mimeType });
+    if (supportedImageMimeType === null) {
       warnings.push(m(msg`'${{ name }}' is not a supported image type.`));
       await releaseOwnedFiles(input.fileReader, [uri, payload.value]);
       continue;
@@ -463,9 +465,10 @@ export async function buildIncomingShareDraft(input: {
       // Rendered from the bytes already read, since the provider's file may not be readable
       // by the native image loader.
       const fitted = await fitComposerImage({
-        uri: `data:${mimeType};base64,${sharedBase64}`,
-        mimeType,
+        uri: `data:${supportedImageMimeType};base64,${sharedBase64}`,
+        mimeType: supportedImageMimeType,
         base64: sharedBase64,
+        resize: input.resizeImages,
       });
       const base64 = fitted?.base64 ?? sharedBase64;
       const decodedSize = estimateBase64ByteSize(base64);
@@ -492,7 +495,7 @@ export async function buildIncomingShareDraft(input: {
           id: `${input.id}-image-${index}`,
           type: "image",
           name,
-          mimeType,
+          mimeType: supportedImageMimeType,
           sizeBytes,
           fileUri: persistedImageUri,
           previewUri: persistedImageUri,
@@ -500,12 +503,12 @@ export async function buildIncomingShareDraft(input: {
         retainedImageUri = persistedImageUri;
         continue;
       }
-      const dataUrl = `data:${mimeType};base64,${base64}`;
+      const dataUrl = `data:${supportedImageMimeType};base64,${base64}`;
       attachments.push({
         id: `${input.id}-image-${index}`,
         type: "image",
         name,
-        mimeType,
+        mimeType: supportedImageMimeType,
         sizeBytes: decodedSize,
         dataUrl,
         // The share provider's file is temporary. A data-backed preview keeps

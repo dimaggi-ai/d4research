@@ -1,4 +1,3 @@
-// @effect-diagnostics preferSchemaOverJson:off -- Fixtures assert raw JSON wire values and provider output.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it, afterEach, expect, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -43,9 +42,9 @@ layer("GitLabCli.layer", (it) => {
             JSON.stringify({
               iid: 42,
               title: "Add MR thread creation",
-              web_url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/42",
+              web_url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
               target_branch: "main\u00a0",
-              source_branch: "feature/mr-threads",
+              source_branch: "feature/mr-threads\u00a0",
               sha: "a".repeat(40),
               state: "closed",
               closed_at: "2026-08-23T10:00:00Z",
@@ -59,20 +58,18 @@ layer("GitLabCli.layer", (it) => {
         ),
       );
 
-      const result = yield* Effect.gen(function* () {
-        const glab = yield* GitLabCli.GitLabCli;
-        return yield* glab.getMergeRequest({
-          cwd: "/repo",
-          reference: "42",
-        });
+      const glab = yield* GitLabCli.GitLabCli;
+      const result = yield* glab.getMergeRequest({
+        cwd: "/repo",
+        reference: "42",
       });
 
       assert.deepStrictEqual(result, {
         number: 42,
         title: "Add MR thread creation",
-        url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/42",
+        url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
         baseRefName: "main\u00a0",
-        headRefName: "feature/mr-threads",
+        headRefName: "feature/mr-threads\u00a0",
         headSha: "a".repeat(40),
         state: "closed",
         closedAt: "2026-08-23T10:00:00Z",
@@ -100,6 +97,14 @@ layer("GitLabCli.layer", (it) => {
           'Failed to get merge request 42: oauth2: "invalid_grant" "The provided authorization grant is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client."',
         ),
         "authentication",
+      );
+      assert.strictEqual(classifyFailure?.("glab: 404 Project Not Found (HTTP 404)"), "not-found");
+      assert.strictEqual(classifyFailure?.("glab: HTTP 404"), "not-found");
+      assert.strictEqual(
+        classifyFailure?.(
+          'Get "https://127.0.0.1:1/api/v4/projects/team404%2Frepo/merge_requests/404": dial tcp 127.0.0.1:1: connect: connection refused',
+        ),
+        null,
       );
     }),
   );
@@ -139,14 +144,14 @@ layer("GitLabCli.layer", (it) => {
               {
                 iid: 0,
                 title: "invalid",
-                web_url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/0",
+                web_url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/0",
                 target_branch: "main",
                 source_branch: "feature/invalid",
               },
               {
                 iid: 43,
                 title: "  Valid MR  ",
-                web_url: " https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/43 ",
+                web_url: " https://gitlab.com/pingdotgg/t3code/-/merge_requests/43 ",
                 target_branch: " main ",
                 source_branch: " feature/mr-list ",
                 state: "merged",
@@ -157,20 +162,18 @@ layer("GitLabCli.layer", (it) => {
         ),
       );
 
-      const result = yield* Effect.gen(function* () {
-        const glab = yield* GitLabCli.GitLabCli;
-        return yield* glab.listMergeRequests({
-          cwd: "/repo",
-          headSelector: "feature/mr-list",
-          state: "all",
-        });
+      const glab = yield* GitLabCli.GitLabCli;
+      const result = yield* glab.listMergeRequests({
+        cwd: "/repo",
+        headSelector: "feature/mr-list",
+        state: "all",
       });
 
       assert.deepStrictEqual(result, [
         {
           number: 43,
           title: "Valid MR",
-          url: "https://gitlab.com/dimaggi-ai/d4research/-/merge_requests/43",
+          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/43",
           baseRefName: "main",
           headRefName: "feature/mr-list",
           state: "merged",
@@ -192,6 +195,27 @@ layer("GitLabCli.layer", (it) => {
             "20",
             "--output",
             "json",
+          ],
+        }),
+      );
+    }),
+  );
+
+  it.effect("lists another project's MRs through the checkout's host", () =>
+    Effect.gen(function* () {
+      mockedRun.mockReturnValueOnce(Effect.succeed(processOutput("[]")));
+      const glab = yield* GitLabCli.GitLabCli;
+      yield* glab.listMergeRequests({
+        cwd: "/repo",
+        headSelector: "feature/fork-work",
+        state: "all",
+        repository: "you/repo",
+      });
+      expect(mockedRun).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          args: [
+            "api",
+            "projects/you%2Frepo/merge_requests?source_branch=feature%2Ffork-work&state=all&per_page=20&page=1",
           ],
         }),
       );

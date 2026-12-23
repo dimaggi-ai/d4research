@@ -9,20 +9,21 @@ import { useRef, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
 import {
   isAtomCommandInterrupted,
-  squashAtomCommandFailure,
+  atomCommandFailureMessage,
 } from "@d4research/client-runtime/state/runtime";
 import { formatBytes } from "../../lib/formatBytes";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@d4research/client-runtime/relative-time";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useDebouncedValue } from "../../state/queries";
 import { AnimatedHeight } from "../AnimatedHeight";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { getMessages, mSource, msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { useFormattingLocale } from "../../i18n/I18nProvider";
+import type { MessageResolver } from "../../i18n/messages";
 
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -91,6 +92,7 @@ export function WorktreesDirectoryRow() {
           autoCapitalize="none"
           spellCheck={false}
           placeholder={mixed ? gt`Mixed` : gt`Default`}
+          dir="ltr"
           defaultValue={mixed ? "" : settings.worktreesDirectory}
           onFocus={(event) => {
             draft.current = event.target.value;
@@ -258,7 +260,11 @@ function RetentionControl({
               onPaste={() => setHeld(false)}
               onBlur={() => setEdited(false)}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.nativeEvent.isComposing || event.keyCode === 229) {
+                  // Base UI's Escape dismiss skips isComposing, not a bare keyCode 229 from an IME.
+                  if (event.key === "Escape") event.stopPropagation();
+                  return;
+                }
                 if (event.key === "Enter") {
                   // Blurring lets NumberField parse the visible text and commit it once. It
                   // skips an unedited value, so an untouched draft is committed here.
@@ -306,7 +312,7 @@ const KEEP_WHEN_LABELS = {
 function lastRunSummary(
   entries: readonly { readonly label: string; readonly counts: string }[],
   machineCount: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const first = entries[0];
   if (!first) return "";
@@ -325,6 +331,7 @@ function CleanupResults({
   environmentLabel: string;
 }) {
   const gt = useGT();
+  const locale = useFormattingLocale();
   return (
     <>
       {report.entries.map((entry, index) => {
@@ -386,8 +393,8 @@ function CleanupResults({
                       ? gt`${plural(
                           { count: entry.files },
                           {
-                            one: part`${{ formatted: entry.files.toLocaleString() }} file`,
-                            other: part`${{ formatted: entry.files.toLocaleString() }} files`,
+                            one: part`${{ formatted: entry.files.toLocaleString(locale) }} file`,
+                            other: part`${{ formatted: entry.files.toLocaleString(locale) }} files`,
                           },
                         )}`
                       : null,
@@ -406,8 +413,8 @@ function CleanupResults({
           {gt`${plural(
             { omitted: report.omittedCount },
             {
-              one: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString() }} more result.`,
-              other: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString() }} more results.`,
+              one: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more result.`,
+              other: part`${{ environment: environmentLabel }}: ${{ count: report.omittedCount.toLocaleString(locale) }} more results.`,
             },
           )}`}
         </p>
@@ -496,11 +503,11 @@ function CleanupSection() {
           ? gt`${plural(
               { count: report.counts.failed },
               {
-                one: part`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, nowMs, messages) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered. ${{ count: report.counts.failed }} item couldn't be removed.`,
-                other: part`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, nowMs, messages) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered. ${{ count: report.counts.failed }} items couldn't be removed.`,
+                one: part`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered. ${{ count: report.counts.failed }} item couldn't be removed.`,
+                other: part`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered. ${{ count: report.counts.failed }} items couldn't be removed.`,
               },
             )}`
-          : gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, nowMs, messages) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered.`
+          : gt`Last run ${{ when: formatRelativeTimeLabel(report.finishedAt, messages, nowMs) }}. ${{ bytes: formatBytes(report.bytesFreed) }} recovered.`
         : query?.failed
           ? gt`Could not load the last run.`
           : query?.loading
@@ -530,7 +537,7 @@ function CleanupSection() {
             toastManager.add({
               type: "error",
               title: gt`Could not run cleanup on ${{ label: environment.label }}`,
-              description: String(squashAtomCommandFailure(result)),
+              description: atomCommandFailureMessage(result, await getMessages()),
             });
           }
         }),
@@ -754,20 +761,6 @@ export function WorktreeCleanupSection() {
               }
             />
             <SettingsRow
-              title={gt`Delete merged worktrees`}
-              status={ruleStatus("worktreeOnMerge")}
-              managedPaths={lockablePath("worktreeOnMerge")}
-              description={gt`Remove worktrees whose pull request is merged and whose commits are included in the default branch.`}
-              serverScoped={!isProjectScope}
-              control={
-                <Switch
-                  aria-label={gt`Delete merged worktrees`}
-                  checked={settings.worktreeOnMerge}
-                  onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
-                />
-              }
-            />
-            <SettingsRow
               title={gt`Delete inactive worktrees`}
               status={ruleStatus("worktreeAfterDays")}
               managedPaths={lockablePath("worktreeAfterDays")}
@@ -783,14 +776,59 @@ export function WorktreeCleanupSection() {
                 />
               }
             />
+            {connectedEnvironments.length > 0 &&
+              connectedEnvironments.every(
+                (environment) =>
+                  environment.serverConfig?.environment.capabilities.settledWorktreeCleanup ===
+                  true,
+              ) && (
+                <SettingsRow
+                  title={gt`Delete settled worktrees`}
+                  managedPaths={lockablePath("worktreeSettledAfterDays")}
+                  status={[
+                    ruleStatus("worktreeSettledAfterDays"),
+                    environments.length > connectedEnvironments.length
+                      ? gt`Offline machines will not get this setting`
+                      : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(". ")}
+                  description="Remove worktrees this many days after their thread settles; 0 means next cleanup. Turn off “Delete worktrees when threads settle” to use a delay. Branches and thread history are kept."
+                  serverScoped={!isProjectScope}
+                  control={
+                    <RetentionControl
+                      label={gt`Delete settled worktrees`}
+                      value={settings.worktreeSettledAfterDays}
+                      minimum={0}
+                      onChange={(worktreeSettledAfterDays, onFailed) =>
+                        updateWorktree({ worktreeSettledAfterDays }, { onFailed })
+                      }
+                    />
+                  }
+                />
+              )}
             <SettingsRow
-              title={gt`Delete worktrees when threads settle`}
-              status={ruleStatus("worktreeOnSettle")}
-              description={gt`Remove the worktree as soon as a thread settles. The branch and the conversation are kept; a worktree with local changes is not touched.`}
+              title={gt`Delete merged worktrees`}
+              status={ruleStatus("worktreeOnMerge")}
+              managedPaths={lockablePath("worktreeOnMerge")}
+              description={gt`Remove worktrees whose pull request is merged and whose commits are included in the default branch.`}
               serverScoped={!isProjectScope}
               control={
                 <Switch
-                  aria-label={gt`Delete worktrees when threads settle`}
+                  aria-label={gt`Delete merged worktrees`}
+                  checked={settings.worktreeOnMerge}
+                  onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
+                />
+              }
+            />
+            <SettingsRow
+              title="Delete worktrees when threads settle"
+              status={ruleStatus("worktreeOnSettle")}
+              description="Remove the worktree as soon as a thread settles. The branch and the conversation are kept; a worktree with local changes is not touched."
+              serverScoped={!isProjectScope}
+              control={
+                <Switch
+                  aria-label="Delete worktrees when threads settle"
                   checked={settings.worktreeOnSettle}
                   onCheckedChange={(worktreeOnSettle) => updateWorktree({ worktreeOnSettle })}
                 />
@@ -800,37 +838,6 @@ export function WorktreeCleanupSection() {
               // The keep-when search result lands on this section, not its row.
               targetIds={["storage-worktrees", setting("storage-worktree-keep-when").id]}
             >
-              {connectedEnvironments.length > 0 &&
-                connectedEnvironments.every(
-                  (environment) =>
-                    environment.serverConfig?.environment.capabilities.settledWorktreeCleanup ===
-                    true,
-                ) && (
-                  <SettingsRow
-                    title={gt`Delete settled worktrees`}
-                    managedPaths={lockablePath("worktreeSettledAfterDays")}
-                    status={[
-                      ruleStatus("worktreeSettledAfterDays"),
-                      environments.length > connectedEnvironments.length
-                        ? gt`Offline machines will not get this setting`
-                        : undefined,
-                    ]
-                      .filter(Boolean)
-                      .join(". ")}
-                    description={gt`Remove worktrees this many days after their thread settles; 0 means next cleanup. Turn off “Delete worktrees when threads settle” to use a delay. Branches and thread history are kept.`}
-                    serverScoped={!isProjectScope}
-                    control={
-                      <RetentionControl
-                        label={gt`Delete settled worktrees`}
-                        value={settings.worktreeSettledAfterDays}
-                        minimum={0}
-                        onChange={(worktreeSettledAfterDays, onFailed) =>
-                          updateWorktree({ worktreeSettledAfterDays }, { onFailed })
-                        }
-                      />
-                    }
-                  />
-                )}
               <SettingsRow
                 title={gt`Delete unchanged worktrees`}
                 status={ruleStatus("worktreeUnchanged")}

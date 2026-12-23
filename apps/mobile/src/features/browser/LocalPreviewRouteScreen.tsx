@@ -1,7 +1,7 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@d4research/contracts";
 import { normalizePreviewUrl } from "@d4research/shared/preview";
-import { msg, useGT } from "gt-react-native";
+import { useMessages, msg, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,7 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { m } from "../../i18n/messages";
+
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -43,6 +43,7 @@ export function LocalPreviewScreen(props: {
   readonly onClose: () => void;
   readonly onMaximize?: (url: string) => void;
 }) {
+  const m = useMessages();
   const { environmentId, onMaximize } = props;
   const gt = useGT();
   const initialUrl = forDevice(props.url);
@@ -166,14 +167,14 @@ export function LocalPreviewScreen(props: {
                     variant="plain"
                     title={
                       outdated
-                        ? gt`Update T3 Code on ${{ environment: environmentLabel }}`
+                        ? gt`Update d4research on ${{ environment: environmentLabel }}`
                         : disconnected
                           ? gt`Not connected to ${{ environment: environmentLabel }}`
                           : gt`Can't reach ${{ host: hostOf(current) }}`
                     }
                     detail={
                       outdated
-                        ? gt`${{ environment: environmentLabel }} runs a version of T3 Code that can't open its localhost pages on this device. Update it there, then try again.`
+                        ? gt`${{ environment: environmentLabel }} runs a version of d4research that can't open its localhost pages on this device. Update it there, then try again.`
                         : disconnected
                           ? gt`Pages on ${{ environment: environmentLabel }}’s localhost load through its connection. Try again once it reconnects.`
                           : gt`Nothing is listening on port ${{ port: portOf(current) }} on ${{ environment: environmentLabel }}. Start the server there, then try again.`

@@ -2,40 +2,37 @@ import {
   TurnItemId,
   NodeId,
   MessageId,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderSessionId,
   ProviderDriverKind,
+  ProviderInstanceId,
   ProviderTurnId,
   RunAttemptId,
   RunId,
   RuntimeRequestId,
-  ThreadId,
-  type OrchestrationV2ExecutionNode,
+  WORKSPACE_MISSING_ERROR_CODE,
   type OrchestrationV2RunStatus,
   type OrchestrationV2RuntimeRequest,
 } from "@d4research/contracts";
 import * as DateTime from "effect/DateTime";
-import { createModelCapabilities, createModelSelection } from "@d4research/shared/model";
-import { usageLimitBlockedRun } from "@d4research/shared/orchestrationV2ThreadError";
+import {
+  usageLimitBlockedRun,
+  usageLimitNoticeResetAt,
+} from "@d4research/shared/orchestrationV2ThreadError";
 import { describe, expect, it } from "vite-plus/test";
 
 import { v2Projection } from "./orchestrationV2TestFixtures.ts";
 import {
   canResumeThread,
-  deriveReportedModelSelection,
   deriveLatestThreadRun,
-  deriveProviderSubagentStatus,
   deriveResumableRunId,
-  deriveRunlessWorkStartedAt,
   deriveThreadActivityRun,
   deriveThreadRuntime,
-  formatModelSelectionEffort,
-  formatSubagentEffort,
+  formatSelectedEffort,
   isBackgroundWorkStopPending,
   presentRunStop,
-  readSelectedEffortValue,
   threadRuntimeHasInterruptibleRun,
+  deriveThreadPendingBackgroundTasks,
   resolveThreadWorkPhase,
 } from "./threadExecution.ts";
 
@@ -259,6 +256,22 @@ describe("thread execution presentation", () => {
       lastErrorClass: null,
     });
     expect(deriveResumableRunId(providerError, deriveThreadRuntime(providerError))).toBeNull();
+    const workspaceMissing = {
+      ...projection,
+      turnItems: [
+        {
+          ...item,
+          failure: {
+            ...item.failure,
+            class: "provider_error" as const,
+            code: WORKSPACE_MISSING_ERROR_CODE,
+          },
+        },
+      ],
+    };
+    expect(deriveResumableRunId(workspaceMissing, deriveThreadRuntime(workspaceMissing))).toBe(
+      failed.id,
+    );
   });
 
   it("keeps live activity attached to an executing run when a newer run is queued", () => {
@@ -382,6 +395,44 @@ describe("thread execution presentation", () => {
     });
     expect(threadRuntimeHasInterruptibleRun(runtime)).toBe(false);
   });
+
+  it("names a starting provider by its instance display name, falling back to the driver label", () => {
+    const startingRun = run("run-starting", 1, "starting");
+    const projection = { ...v2Projection, runs: [startingRun], updatedAt: now };
+    const instanceId = startingRun.providerInstanceId;
+    const driver = ProviderDriverKind.make("acpRegistry");
+
+    expect(
+      deriveThreadActivityRun(projection, [{ instanceId, driver, displayName: "OMP" }])
+        ?.providerStartingLabel,
+    ).toBe("Starting OMP");
+    expect(
+      deriveThreadActivityRun(projection, [{ instanceId, driver, displayName: undefined }])
+        ?.providerStartingLabel,
+    ).toBe("Starting ACP Registry");
+  });
+});
+
+describe("formatSelectedEffort", () => {
+  const selection = (id: string, value: string) => ({
+    instanceId: ProviderInstanceId.make("pi"),
+    model: "pi-model",
+    options: [{ id, value }],
+  });
+
+  it("shows the picker's label for an explicit effort and keeps unknown values", () => {
+    const descriptors = [
+      {
+        id: "effort",
+        label: "Effort",
+        type: "select" as const,
+        options: [{ id: "xhigh", label: "Extra High" }],
+      },
+    ];
+    expect(formatSelectedEffort(selection("effort", "xhigh"), descriptors)).toBe("Extra High");
+    expect(formatSelectedEffort(selection("effort", "legacy"), descriptors)).toBe("legacy");
+    expect(formatSelectedEffort(selection("thinking", "high"))).toBe("high");
+  });
 });
 
 describe("presentRunStop", () => {
@@ -442,150 +493,8 @@ describe("presentRunStop", () => {
   });
 });
 
-describe("deriveRunlessWorkStartedAt", () => {
-  const later = DateTime.makeUnsafe("2026-07-28T10:05:00.000Z");
-  const rootTurn = (
-    status: OrchestrationV2ExecutionNode["status"],
-    startedAt = now,
-  ): OrchestrationV2ExecutionNode => ({
-    id: NodeId.make("child-root"),
-    threadId: v2Projection.thread.id,
-    runId: null,
-    parentNodeId: null,
-    rootNodeId: NodeId.make("child-root"),
-    kind: "root_turn",
-    status,
-    countsForRun: false,
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    runtimeRequestId: null,
-    checkpointScopeId: null,
-    startedAt,
-    completedAt: null,
-  });
-
-  const nativeChild = {
-    ...v2Projection,
-    thread: {
-      ...v2Projection.thread,
-      creationSource: "provider" as const,
-      lineage: {
-        parentThreadId: ThreadId.make("parent"),
-        relationshipToParent: "subagent" as const,
-        rootThreadId: ThreadId.make("parent"),
-      },
-    },
-  };
-
-  it("times a provider-native subagent from its runless root turn while it works", () => {
-    const projection = {
-      ...nativeChild,
-      thread: {
-        ...nativeChild.thread,
-        activeProviderThreadId: ProviderThreadId.make("native-child"),
-      },
-      nodes: [rootTurn("running", later)],
-    };
-    expect(deriveRunlessWorkStartedAt(projection)).toBe("2026-07-28T10:05:00.000Z");
-    expect(deriveThreadRuntime(projection)).toBeNull();
-  });
-
-  it("ignores root turns that belong to a run, and threads the provider does not run", () => {
-    const owned = { ...rootTurn("running"), runId: RunId.make("run-1") };
-    expect(deriveRunlessWorkStartedAt({ ...nativeChild, nodes: [owned] })).toBeNull();
-    expect(
-      deriveRunlessWorkStartedAt({ ...v2Projection, nodes: [rootTurn("running")] }),
-    ).toBeNull();
-  });
-});
-
-describe("deriveProviderSubagentStatus", () => {
-  const root = {
-    id: NodeId.make("child-root"),
-    threadId: v2Projection.thread.id,
-    runId: null,
-    parentNodeId: null,
-    rootNodeId: NodeId.make("child-root"),
-    kind: "root_turn" as const,
-    status: "completed" as const,
-    countsForRun: false,
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    runtimeRequestId: null,
-    checkpointScopeId: null,
-    startedAt: now,
-    completedAt: now,
-  };
-  const child = (creationSource: "provider" | "mcp") => ({
-    ...v2Projection,
-    thread: {
-      ...v2Projection.thread,
-      creationSource,
-      lineage: {
-        parentThreadId: ThreadId.make("parent"),
-        relationshipToParent: "subagent" as const,
-        rootThreadId: ThreadId.make("parent"),
-      },
-    },
-    nodes: [root],
-  });
-
-  it("leaves T3 delegated tasks and ordinary threads alone", () => {
-    expect(deriveProviderSubagentStatus(child("mcp"))).toBeNull();
-    expect(deriveProviderSubagentStatus({ ...v2Projection, nodes: [root] })).toBeNull();
-  });
-});
-
-describe("provider-reported model selection", () => {
-  const selected = v2Projection.thread.modelSelection;
-  const reported = { ...selected, options: [{ id: "reasoningEffort", value: "default" }] };
-  const providerThread = {
-    id: ProviderThreadId.make("active"),
-    driver: ProviderDriverKind.make("codex"),
-    providerInstanceId: selected.instanceId,
-    providerSessionId: ProviderSessionId.make("session"),
-    appThreadId: v2Projection.thread.id,
-    ownerNodeId: null,
-    nativeThreadRef: null,
-    nativeConversationHeadRef: null,
-    status: "idle" as const,
-    firstRunOrdinal: null,
-    lastRunOrdinal: null,
-    handoffIds: [],
-    forkedFrom: null,
-    createdAt: now,
-    updatedAt: now,
-    nativeMetadata: { modelSelection: reported },
-  };
-  const projection = {
-    ...v2Projection,
-    thread: { ...v2Projection.thread, activeProviderThreadId: providerThread.id },
-    providerThreads: [providerThread],
-  };
-
-  it("reads only the active provider thread's reported selection", () => {
-    expect(deriveReportedModelSelection(projection)).toBe(reported);
-    expect(
-      deriveReportedModelSelection({
-        ...projection,
-        thread: { ...projection.thread, activeProviderThreadId: null },
-      }),
-    ).toBeNull();
-    expect(
-      deriveReportedModelSelection({
-        ...projection,
-        providerThreads: [
-          { ...providerThread, providerInstanceId: ProviderInstanceId.make("other") },
-        ],
-      }),
-    ).toBeNull();
-  });
-});
-
 describe("resolveThreadWorkPhase", () => {
-  const tasks = [{ taskId: "verification", kind: "command" as const }];
+  const tasks = [{ taskId: "verification", kind: "command" as const, awaited: true as const }];
   it.each(["preparing", "queued", "starting", "running"] as const)(
     "keeps a foreground %s turn Working even if an older background roster remains",
     (status) => {
@@ -610,6 +519,12 @@ describe("resolveThreadWorkPhase", () => {
       resolveThreadWorkPhase({ runtime: { status: "completed" }, pendingBackgroundTasks: [] }),
     ).toBeNull();
     expect(resolveThreadWorkPhase({ runtime: { status: "idle" } })).toBeNull();
+    expect(
+      resolveThreadWorkPhase({
+        runtime: { status: "completed" },
+        pendingBackgroundTasks: [{ taskId: "dev-server", kind: "command" }],
+      }),
+    ).toBeNull();
   });
   it("does not claim Monitoring for failed or limited turns with a lingering roster", () => {
     expect(
@@ -623,107 +538,6 @@ describe("resolveThreadWorkPhase", () => {
   });
 });
 
-describe("formatModelSelectionEffort", () => {
-  it("labels an old Ultracode effort by the effort it runs at", () => {
-    const models = [
-      {
-        slug: "claude-opus-5-5",
-        name: "Claude Opus 5.5",
-        isCustom: false,
-        capabilities: createModelCapabilities({
-          optionDescriptors: [
-            {
-              id: "effort",
-              label: "Reasoning",
-              type: "select",
-              options: [
-                { id: "high", label: "High", isDefault: true },
-                { id: "xhigh", label: "Extra High" },
-              ],
-            },
-            { id: "ultracode", label: "Ultracode", type: "boolean" },
-          ],
-        }),
-      },
-    ];
-    const selection = createModelSelection(
-      ProviderInstanceId.make("claudeAgent"),
-      "claude-opus-5-5",
-      [{ id: "effort", value: "ultracode" }],
-    );
-
-    expect(formatModelSelectionEffort(selection, models)).toBe("Extra High");
-  });
-
-  it("reads ACP thought_level and role: reasoning controls for cataloged and uncataloged models", () => {
-    const models = [
-      {
-        slug: "gemini-4-neon",
-        name: "Gemini 4 Neon",
-        isCustom: false,
-        capabilities: createModelCapabilities({
-          optionDescriptors: [
-            {
-              id: "thought_level",
-              label: "Thinking",
-              type: "select",
-              role: "reasoning",
-              options: [
-                { id: "medium", label: "Medium", isDefault: true },
-                { id: "high", label: "High" },
-              ],
-            },
-          ],
-        }),
-      },
-      {
-        slug: "acp-custom-agent",
-        name: "ACP Custom Agent",
-        isCustom: false,
-        capabilities: createModelCapabilities({
-          optionDescriptors: [
-            {
-              id: "custom_thinking_mode",
-              label: "Thinking",
-              type: "select",
-              role: "reasoning",
-              options: [{ id: "deep", label: "Deep" }],
-            },
-          ],
-        }),
-      },
-    ];
-    const antigravitySelection = createModelSelection(
-      ProviderInstanceId.make("antigravity"),
-      "gemini-4-neon",
-      [{ id: "thought_level", value: "high" }],
-    );
-    const customSelection = createModelSelection(
-      ProviderInstanceId.make("acpRegistry"),
-      "acp-custom-agent",
-      [{ id: "custom_thinking_mode", value: "deep" }],
-    );
-    const uncatalogedSelection = createModelSelection(
-      ProviderInstanceId.make("antigravity"),
-      "gemini-4-neon-preview",
-      [{ id: "thought_level", value: "high" }],
-    );
-
-    expect(formatModelSelectionEffort(antigravitySelection, models)).toBe("High");
-    expect(formatModelSelectionEffort(customSelection, models)).toBe("Deep");
-    expect(
-      formatSubagentEffort({
-        modelSlug: "gemini-4-neon-preview",
-        modelSelection: uncatalogedSelection,
-        provider: { driver: ProviderDriverKind.make("antigravity"), models },
-      }),
-    ).toBe("high");
-    expect(
-      readSelectedEffortValue(customSelection, models[1]?.capabilities?.optionDescriptors),
-    ).toBe("deep");
-  });
-});
-
 describe("isBackgroundWorkStopPending", () => {
   const sent = { threadKey: "env:thread", taskIds: ["dev-server"], retryAt: null };
   const accepted = { ...sent, retryAt: 10_000 };
@@ -733,5 +547,213 @@ describe("isBackgroundWorkStopPending", () => {
     expect(isBackgroundWorkStopPending(accepted, "env:thread", [{ taskId: "next" }], false)).toBe(
       false,
     );
+  });
+});
+
+describe("deriveThreadPendingBackgroundTasks", () => {
+  const providerInstanceId = v2Projection.thread.providerInstanceId;
+  const runOf = (ordinal: number, status: string) => ({
+    id: RunId.make(`run-${ordinal}`),
+    ordinal,
+    status,
+  });
+  const itemOf = (ordinal: number, type: string, nativeId: string, input: string) => ({
+    id: TurnItemId.make(`item-${nativeId}`),
+    type,
+    status: "running",
+    title: null,
+    runId: RunId.make(`run-${ordinal}`),
+    nativeItemRef: { nativeId },
+    input,
+  });
+  const projection = (overrides: object) =>
+    ({ ...v2Projection, ...overrides }) as unknown as typeof v2Projection;
+
+  it("uses the shell's full roster when older subagent rows are outside loaded history", () => {
+    const pendingBackgroundTasks = [
+      { taskId: "older-child-1", kind: "subagent" },
+      { taskId: "older-child-2", kind: "subagent" },
+      { taskId: "recent-child", kind: "subagent" },
+      { taskId: "shell-1", kind: "command", awaited: true },
+    ] as const;
+    const detail = projection({
+      runs: [runOf(3, "completed")],
+      turnItems: [itemOf(3, "subagent", "recent-child", "")],
+    });
+
+    expect(
+      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks, runtime: null }),
+    ).toEqual(pendingBackgroundTasks);
+    expect(
+      deriveThreadPendingBackgroundTasks(detail, { pendingBackgroundTasks: [], runtime: null }),
+    ).toEqual([]);
+  });
+
+  it.each(["queued", "preparing", "running"] as const)(
+    "keeps an earlier run's background shell while a %s follow-up run has a foreground command",
+    (followUpStatus) => {
+      expect(
+        deriveThreadPendingBackgroundTasks(
+          projection({
+            runs: [runOf(1, "completed"), runOf(2, followUpStatus)],
+            turnItems: [
+              itemOf(1, "command_execution", "shell-1", "sleep 600"),
+              itemOf(2, "command_execution", "shell-2", "sleep 15"),
+            ],
+          }),
+          {
+            pendingBackgroundTasks: [],
+            runtime: {
+              status: followUpStatus,
+              activeRunId: followUpStatus === "queued" ? null : RunId.make("run-2"),
+              providerInstanceId,
+              providerName: null,
+              lastError: null,
+              updatedAt: DateTime.formatIso(now),
+            },
+          },
+        ),
+      ).toEqual([{ taskId: "shell-1", runId: "run-1", description: "sleep 600", kind: "command" }]);
+    },
+  );
+
+  it("does not list a live run's child from the provider roster as background", () => {
+    // The roster is not run-tied; Muse keys it by the child session id its rows carry.
+    expect(
+      deriveThreadPendingBackgroundTasks(
+        projection({
+          runs: [runOf(1, "completed"), runOf(2, "running")],
+          providerThreads: [
+            {
+              id: "provider-thread-1",
+              providerInstanceId,
+              pendingBackgroundTasks: [
+                { taskId: "child-session-1", kind: "subagent" },
+                { taskId: "child-session-2", kind: "subagent" },
+              ],
+            },
+          ],
+          turnItems: [
+            { ...itemOf(1, "subagent", "child-session-1", ""), prompt: "child 1" },
+            { ...itemOf(2, "subagent", "child-session-2", ""), prompt: "child 2" },
+          ],
+        }),
+      ),
+    ).toEqual([{ taskId: "child-session-1", kind: "subagent", providerInstanceId }]);
+  });
+
+  it("keeps an earlier run's roster-only monitor while a follow-up run executes", () => {
+    // Claude completes the Monitor launch row on success; only the roster tracks the task.
+    expect(
+      deriveThreadPendingBackgroundTasks(
+        projection({
+          runs: [runOf(1, "completed"), runOf(2, "running")],
+          providerThreads: [
+            {
+              id: "provider-thread-1",
+              providerInstanceId,
+              pendingBackgroundTasks: [{ taskId: "b1htjkjev", kind: "monitor" }],
+            },
+          ],
+          turnItems: [
+            { ...itemOf(1, "dynamic_tool", "toolu-monitor", ""), status: "completed" },
+            itemOf(2, "command_execution", "shell-2", "sleep 15"),
+          ],
+        }),
+      ),
+    ).toEqual([{ taskId: "b1htjkjev", kind: "monitor" }]);
+  });
+
+  it("keeps the provider roster while a follow-up run only waits in the queue", () => {
+    expect(
+      deriveThreadPendingBackgroundTasks(
+        projection({
+          runs: [runOf(1, "waiting"), runOf(2, "queued")],
+          providerThreads: [
+            {
+              id: "provider-thread-1",
+              providerInstanceId,
+              pendingBackgroundTasks: [{ taskId: "task-1", kind: "background_task" }],
+            },
+          ],
+        }),
+      ),
+    ).toEqual([{ taskId: "task-1", kind: "background_task" }]);
+  });
+});
+
+describe("usageLimitNoticeResetAt", () => {
+  const runId = RunId.make("limited-run");
+  const stoppedAt = "2026-07-28T10:00:00.000Z";
+  const retryAt = "2026-07-28T10:02:00.000Z";
+  const expired = "2026-07-28T09:00:00.000Z";
+  const later = "2026-07-28T11:00:00.000Z";
+  const recovery = { runId, resetAt: retryAt, autoResume: true, snooze: false };
+  const cancelled = { ...recovery, autoResume: false };
+  const snoozed = { ...cancelled, snooze: true };
+  const otherRun = { ...recovery, runId: RunId.make("earlier-run") };
+  it.each([
+    ["the provider's later reset", later, recovery, null, stoppedAt, later],
+    [
+      "a retry armed for the run when the provider gave no reset",
+      null,
+      recovery,
+      null,
+      stoppedAt,
+      retryAt,
+    ],
+    [
+      "a retry armed for the run over an expired reset",
+      expired,
+      recovery,
+      null,
+      stoppedAt,
+      retryAt,
+    ],
+    ["a retry the recovery's pending snooze holds", null, snoozed, retryAt, stoppedAt, retryAt],
+    [
+      "the expired reset when the recovery is for another run",
+      expired,
+      otherRun,
+      null,
+      stoppedAt,
+      expired,
+    ],
+    [
+      "nothing when the recovery's own reset has expired",
+      null,
+      { ...recovery, resetAt: expired },
+      null,
+      stoppedAt,
+      null,
+    ],
+    [
+      "the expired reset after auto-resume is cancelled",
+      expired,
+      cancelled,
+      null,
+      stoppedAt,
+      expired,
+    ],
+    [
+      "nothing after Stop holds the retry without auto-resume",
+      null,
+      cancelled,
+      null,
+      stoppedAt,
+      null,
+    ],
+    ["nothing once the recovery's snooze has passed", null, snoozed, retryAt, retryAt, null],
+  ] as const)("offers %s", (_label, resetAt, limitRecovery, snoozedUntil, now, expected) => {
+    expect(
+      usageLimitNoticeResetAt({
+        runId,
+        resetAt,
+        stoppedAtMs: Date.parse(stoppedAt),
+        recovery: limitRecovery,
+        snoozedUntilMs: snoozedUntil === null ? null : Date.parse(snoozedUntil),
+        nowMs: Date.parse(now),
+      }),
+    ).toBe(expected);
   });
 });

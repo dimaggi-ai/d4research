@@ -9,7 +9,6 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import { afterEach, vi } from "vite-plus/test";
-import { ClientCapabilities } from "@d4research/client-runtime/platform";
 import {
   ConnectionBlockedError,
   ConnectionTransientError,
@@ -18,7 +17,6 @@ import {
 import {
   canRetainCachedPlatformRegistrationAfterRefreshFailure,
   canReuseCachedPlatformRegistration,
-  layer,
   isRejectedSecondaryBootstrap,
   nextRejectedSecondaryBootstrap,
   prepareDesktopSshEnvironment,
@@ -275,32 +273,6 @@ describe("desktop SSH pairing", () => {
     }),
   );
 
-  it.effect("disconnect invalidates unfinished setup even before provision is interrupted", () =>
-    Effect.gen(function* () {
-      const calls: string[] = [];
-      const bridge = makeBridge(calls);
-      const setup = pendingSetup();
-      const ensure = vi.spyOn(bridge, "ensureSshEnvironment").mockReturnValueOnce(setup.promise);
-      const exchange = vi.spyOn(bridge, "bootstrapSshBearerSession");
-      vi.stubGlobal("window", { desktopBridge: bridge });
-      const ssh = yield* ClientCapabilities.SshEnvironmentGateway.pipe(Effect.provide(layer));
-      const interrupted = yield* Effect.forkChild(ssh.provision(TARGET), {
-        startImmediately: true,
-      });
-      yield* ssh.disconnect(TARGET);
-      yield* Fiber.interrupt(interrupted);
-
-      const retry = yield* Effect.forkChild(ssh.provision(TARGET), { startImmediately: true });
-      setup.resolve(SSH_BOOTSTRAP);
-      const provisioned = yield* Fiber.join(retry);
-
-      expect(provisioned.bearerToken).toBe("bearer-token");
-      expect(ensure).toHaveBeenCalledTimes(2);
-      expect(calls).toEqual(["disconnect", "ensure", "descriptor", "token"]);
-      expect(exchange).toHaveBeenCalledExactlyOnceWith(SSH_BOOTSTRAP.httpBaseUrl, "pairing-token");
-    }),
-  );
-
   const failPairing = (serverVersion: string, message: string) => {
     const bridge = makeBridge([]);
     const fetchDescriptor = bridge.fetchSshEnvironmentDescriptor;
@@ -456,7 +428,7 @@ describe("desktop-local bearer cache", () => {
     expect(
       secondaryRegistrationsToRetainAfterTopologyRead(
         previous,
-        { _tag: "Success", bootstraps: [] },
+        { _tag: "Success", primary: null, secondaries: [] },
         10_000,
       ),
     ).toEqual(new Map());

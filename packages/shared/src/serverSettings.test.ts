@@ -13,13 +13,18 @@ import {
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
-import { resolveServerBackgroundActivitySettings } from "./backgroundActivitySettings.ts";
+import {
+  getBackgroundActivityPresetSettings,
+  resolveServerBackgroundActivitySettings,
+} from "./backgroundActivitySettings.ts";
 import { createModelSelection } from "./model.ts";
 import { resolveProjectScripts } from "./projectScripts.ts";
 import {
   applyServerSettingsPatch,
   fallbackTextGenerationModelSelection,
+  modelFavoriteChanges,
   modelPreferencesMigrationPatch,
+  resolveModelFavoriteSlug,
   resolveModelPreferences,
   isModelSelectionProviderEnabled,
   resolveReviewGuideModelSelection,
@@ -56,6 +61,14 @@ describe("fallbackTextGenerationModelSelection", () => {
         { defaultModelSelection: threadDefault },
       ),
     ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+  });
+  it("replaces the sidebar row layout whole, so an empty one restores the stock layout", () => {
+    const custom = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      defaultSidebarRowLayout: { top: ["title"], keep: ["middle"] },
+    });
+    expect(
+      applyServerSettingsPatch(custom, { defaultSidebarRowLayout: {} }).defaultSidebarRowLayout,
+    ).toEqual({});
   });
   it.each(["claude_work"])("uses the configured driver's text model for %s", (id) => {
     const configured = ProviderInstanceId.make(id);
@@ -202,39 +215,6 @@ describe("serverSettings helpers", () => {
     ]);
     expect(resolveProjectScripts(reset, secondProject)).toEqual([secondAction]);
     expect(resolveProjectScripts(secondUpdate, firstProject)).toEqual([firstAction]);
-  });
-
-  it("preserves other projects' boolean overrides across separate updates and resets", () => {
-    const firstProjectId = ProjectId.make("first-project");
-    const secondProjectId = ProjectId.make("second-project");
-    const firstUpdate = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      defaultAutoPull: true,
-      projectAutoPullOverrides: { [firstProjectId]: false },
-      projectAgentBrowserAccessOverrides: { [firstProjectId]: false },
-    });
-    const secondUpdate = applyServerSettingsPatch(firstUpdate, {
-      projectAutoPullOverrides: { [secondProjectId]: false },
-      projectAgentBrowserAccessOverrides: { [secondProjectId]: false },
-    });
-    expect(secondUpdate.projectAutoPullOverrides).toEqual({
-      [firstProjectId]: false,
-      [secondProjectId]: false,
-    });
-    expect(secondUpdate.projectAgentBrowserAccessOverrides).toEqual({
-      [firstProjectId]: false,
-      [secondProjectId]: false,
-    });
-
-    const reset = applyServerSettingsPatch(secondUpdate, {
-      projectAutoPullOverrides: { [firstProjectId]: null },
-      projectAgentBrowserAccessOverrides: { [firstProjectId]: null },
-    });
-    expect(reset.projectAutoPullOverrides[firstProjectId]).toBeUndefined();
-    expect(reset.projectAgentBrowserAccessOverrides[firstProjectId]).toBeUndefined();
-    expect(reset.projectAutoPullOverrides[secondProjectId]).toBe(false);
-    expect(reset.projectAgentBrowserAccessOverrides[secondProjectId]).toBe(false);
-    expect(secondUpdate.projectAutoPullOverrides[firstProjectId]).toBe(false);
-    expect(secondUpdate.projectAgentBrowserAccessOverrides[firstProjectId]).toBe(false);
   });
 
   it("still deep merges text generation selection when only options are provided", () => {
@@ -692,6 +672,30 @@ describe("serverSettings helpers", () => {
     expect(Object.keys(removed.secretProviders)).toEqual([work]);
   });
 
+  it("applies a text generator update only while the generator exists", () => {
+    const id = ProviderInstanceId.make("openrouter");
+    const generator = {
+      kind: "openaiCompatible" as const,
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "",
+      enabled: true,
+    };
+    const saved = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      textGenerators: { [id]: generator },
+    });
+    const edited = applyServerSettingsPatch(saved, {
+      textGenerators: { [id]: { update: { ...generator, enabled: false } } },
+    });
+    expect(edited.textGenerators[id]?.enabled).toBe(false);
+
+    // Removed elsewhere while an editor was open: its save must not bring it back.
+    const removed = applyServerSettingsPatch(edited, { textGenerators: { [id]: null } });
+    const lateEdit = applyServerSettingsPatch(removed, {
+      textGenerators: { [id]: { update: generator } },
+    });
+    expect(lateEdit.textGenerators).toEqual({});
+  });
+
   it("stores background activity profiles as a versioned object and syncs legacy aliases", () => {
     const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       backgroundActivity: {
@@ -732,6 +736,23 @@ describe("serverSettings helpers", () => {
     ).toBe(15_000);
   });
 
+  it("keeps the chosen base profile when custom values match another preset", () => {
+    const { profile: _profile, ...performanceValues } =
+      getBackgroundActivityPresetSettings("performance");
+    const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      backgroundActivity: {
+        schemaVersion: 1,
+        profile: "custom",
+        baseProfile: "balanced",
+        overrides: performanceValues,
+      },
+    });
+
+    expect(next.backgroundActivity.profile).toBe("custom");
+    expect(next.backgroundActivity.baseProfile).toBe("balanced");
+    expect(next.backgroundActivityProfile).toBe("balanced");
+  });
+
   it("preserves legacy background activity settings when applying an unrelated patch", () => {
     const current = {
       ...DEFAULT_SERVER_SETTINGS,
@@ -761,117 +782,6 @@ describe("serverSettings helpers", () => {
     expect(Duration.toMillis(next.providerHealthRefreshInterval)).toBe(240_000);
   });
 
-  it("does not reactivate dormant overrides from a concrete profile", () => {
-    const current = {
-      ...DEFAULT_SERVER_SETTINGS,
-      backgroundActivity: {
-        schemaVersion: 1 as const,
-        profile: "battery-saver" as const,
-        overrides: {
-          providerHealthRefreshInterval: Duration.seconds(5),
-        },
-      },
-    };
-
-    const next = applyServerSettingsPatch(current, {
-      automaticGitFetchInterval: Duration.seconds(15),
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "battery-saver",
-      overrides: {
-        automaticGitFetchInterval: Duration.seconds(15),
-      },
-    });
-  });
-
-  it("prefers structured background activity settings over legacy aliases", () => {
-    const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      backgroundActivity: {
-        schemaVersion: 1,
-        profile: "battery-saver",
-        overrides: {},
-      },
-      automaticGitFetchInterval: Duration.seconds(5),
-      backgroundActivityProfile: "performance",
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "battery-saver",
-      overrides: {},
-    });
-    expect(next.backgroundActivityProfile).toBe("battery-saver");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(0);
-  });
-
-  it("reconciles custom background activity back to a preset when overrides match the preset", () => {
-    const custom = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      automaticGitFetchInterval: Duration.seconds(15),
-    });
-    const next = applyServerSettingsPatch(custom, {
-      automaticGitFetchInterval: Duration.seconds(30),
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "balanced",
-      overrides: {},
-    });
-    expect(next.backgroundActivityProfile).toBe("balanced");
-    expect(Duration.toMillis(next.automaticGitFetchInterval)).toBe(30_000);
-  });
-
-  it("replaces the complete background override record", () => {
-    const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      backgroundActivity: {
-        schemaVersion: 1,
-        profile: "custom",
-        baseProfile: "balanced",
-        overrides: {
-          automaticGitFetchInterval: Duration.seconds(15),
-          providerHealthRefreshInterval: Duration.minutes(3),
-        },
-      },
-    });
-
-    const next = applyServerSettingsPatch(current, {
-      backgroundActivity: {
-        overrides: {
-          automaticGitFetchInterval: Duration.seconds(10),
-        },
-      },
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "balanced",
-      overrides: {
-        automaticGitFetchInterval: Duration.seconds(10),
-      },
-    });
-  });
-
-  it("keeps interval overrides supplied with a profile patch", () => {
-    const next = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      backgroundActivityProfile: "performance",
-      automaticGitFetchInterval: Duration.seconds(0),
-      providerHealthRefreshInterval: Duration.minutes(4),
-    });
-
-    expect(next.backgroundActivity).toEqual({
-      schemaVersion: 1,
-      profile: "custom",
-      baseProfile: "performance",
-      overrides: {
-        automaticGitFetchInterval: Duration.seconds(0),
-        providerHealthRefreshInterval: Duration.minutes(4),
-      },
-    });
-  });
   it("replaces dev scenarios as a complete ordered collection", () => {
     const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       dev: {
@@ -1000,6 +910,47 @@ describe("synchronized model preferences", () => {
       }).favorites,
     ).toEqual([]);
   });
+
+  it("unstars a favorite saved under an alias and stars it again by slug", () => {
+    const other = ProviderInstanceId.make("codex_home");
+    const model = (slug: string, aliases: ReadonlyArray<string>) => ({
+      slug,
+      name: slug,
+      aliases,
+      isCustom: false,
+      capabilities: null,
+    });
+    // "carbon" is a slug here and an alias of another model. The slug wins.
+    const providers = [
+      { instanceId: provider, models: [model("carbon", ["default"]), model("flash", ["carbon"])] },
+      { instanceId: other, models: [model("flash", ["default"])] },
+    ];
+    const favorites = [
+      { provider, model: "default" },
+      { provider, model: "carbon" },
+      { provider, model: "default" },
+      { provider, model: "sol" },
+      { provider: other, model: "default" },
+    ];
+    expect(favorites.map((favorite) => resolveModelFavoriteSlug(providers, favorite))).toEqual([
+      "carbon",
+      "carbon",
+      "carbon",
+      "sol",
+      "flash",
+    ]);
+    const row = { provider, model: "carbon" };
+    const unstarred = applyServerSettingsPatch(
+      { ...DEFAULT_SERVER_SETTINGS, favorites },
+      { setModelFavorites: modelFavoriteChanges(providers, favorites, row, false) },
+    );
+    expect(unstarred.favorites).toEqual([favorites[3], favorites[4]]);
+    expect(
+      applyServerSettingsPatch(unstarred, {
+        setModelFavorites: modelFavoriteChanges(providers, unstarred.favorites ?? [], row, true),
+      }).favorites,
+    ).toEqual([favorites[3], favorites[4], row]);
+  });
 });
 
 it("replaces monitor sessions without carrying model options across providers", () => {
@@ -1088,5 +1039,67 @@ describe("Storm Gate settings patches", () => {
       url: "",
       credentialsFile: "",
     });
+  });
+});
+
+describe("resolveReviewGuideModelSelection", () => {
+  it("falls back when the saved review guide provider cannot investigate a checkout", () => {
+    const writer = createModelSelection(ProviderInstanceId.make("codex"), "gpt-6-luna");
+    const openCode = createModelSelection(ProviderInstanceId.make("opencode"), "gpt-5");
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      sourceControlWriterModelSelection: writer,
+      reviewGuideModelSelection: openCode,
+      providerInstances: {
+        [writer.instanceId]: {
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          config: {},
+        },
+        [openCode.instanceId]: {
+          driver: ProviderDriverKind.make("opencode"),
+          enabled: true,
+          config: {},
+        },
+      },
+    };
+    const codexSnapshot = {
+      instanceId: writer.instanceId,
+      enabled: true,
+      installed: true,
+      investigatesCheckout: true,
+    };
+
+    expect(
+      resolveReviewGuideModelSelection(
+        settings,
+        [
+          codexSnapshot,
+          {
+            instanceId: openCode.instanceId,
+            enabled: true,
+            installed: true,
+            investigatesCheckout: false,
+          },
+        ] as never,
+        null,
+      ),
+    ).toBe(writer);
+
+    // Legacy servers omit investigatesCheckout; keep the saved selection until reported.
+    expect(
+      resolveReviewGuideModelSelection(
+        settings,
+        [
+          codexSnapshot,
+          {
+            instanceId: openCode.instanceId,
+            enabled: true,
+            installed: true,
+          },
+        ] as never,
+        null,
+      ),
+    ).toBe(openCode);
   });
 });

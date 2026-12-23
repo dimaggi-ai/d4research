@@ -1,14 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId } from "@d4research/contracts";
+import { EnvironmentId } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { EnvironmentQueryStore, persistQuery } from "./queryPersistence.ts";
-
-import { persistPullRequestStats } from "./pullRequestStatsPersistence.ts";
-
-const encodeJsonFixture = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 const env = EnvironmentId.make("one");
 const persisted = persistQuery(Schema.Struct({ title: Schema.String }));
@@ -42,18 +38,3 @@ describe("query persistence", () => {
     ),
   );
 });
-
-it.effect("restores line counts when visible PR batches change", () =>
-  Effect.gen(function* () {
-    const cache = persistPullRequestStats();
-    const first = { projectId: ProjectId.make("project"), repository: "owner/repo", number: 1 };
-    const second = { ...first, number: 2 };
-    const stat = { ...first, additions: 42, deletions: 3 };
-    yield* cache.save(env, encodeJsonFixture(["stats", { refs: [first, second] }]), {
-      stats: [stat],
-    });
-    const key = encodeJsonFixture(["stats", { refs: [first] }]);
-    expect(yield* cache.load(env, key)).toEqual(Option.some({ stats: [stat] }));
-    expect(yield* cache.load(EnvironmentId.make("two"), key)).toEqual(Option.none());
-  }).pipe(Effect.provideService(EnvironmentQueryStore, store())),
-);

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@d4research/contracts";
 import {
   buildSidebarProjectSnapshots,
-  resolveSidebarProjectScopeKey,
+  resolveSidebarProjectScopeKeys,
 } from "./sidebarProjectGrouping";
 import { derivePhysicalProjectKey, type ProjectGroupingSettings } from "./logicalProject";
 import type { Project } from "./types";
@@ -40,24 +40,34 @@ const groups = buildSidebarProjectSnapshots({
   primaryEnvironmentId: project.environmentId,
   resolveEnvironmentLabel: () => "Local",
 });
-describe("resolveSidebarProjectScopeKey", () => {
+describe("resolveSidebarProjectScopeKeys", () => {
   it.each([derivePhysicalProjectKey(project), "local:notes", "target"])(
     "resolves saved key %s through the current logical group",
     (key) => {
       expect(
-        resolveSidebarProjectScopeKey({ groups, key, settings, canClearMissingScope: true }),
-      ).toBe("target");
+        resolveSidebarProjectScopeKeys({
+          groups,
+          keys: [key],
+          settings,
+          canClearMissingScope: true,
+        }),
+      ).toEqual(["target"]);
     },
   );
   it("ignores removed slots while preserving temporarily disconnected scopes", () => {
     expect(
-      resolveSidebarProjectScopeKey({
+      resolveSidebarProjectScopeKeys({
         groups,
-        key: "removed",
+        keys: ["removed"],
         settings,
         canClearMissingScope: true,
       }),
-    ).toBeNull();
-    expect(resolveSidebarProjectScopeKey({ groups, key: "removed", settings })).toBe("removed");
+    ).toEqual([]);
+    expect(resolveSidebarProjectScopeKeys({ groups, keys: ["removed"], settings })).toEqual([
+      "removed",
+    ]);
+    expect(resolveSidebarProjectScopeKeys({ groups, keys: ["rail-group:old"], settings })).toEqual(
+      [],
+    );
   });
 });

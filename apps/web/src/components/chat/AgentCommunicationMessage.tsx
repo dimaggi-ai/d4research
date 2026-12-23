@@ -5,11 +5,12 @@ import {
   CornerUpRightIcon,
   MessageSquareIcon,
 } from "lucide-react";
+import ReactMarkdown, { type Components } from "react-markdown";
+import { CHAT_MARKDOWN_REMARK_PLUGINS } from "@d4research/shared/markdownPipeline";
 import {
   communicationStatusTone,
   type CommunicationMessage,
 } from "@d4research/client-runtime/state/thread-communication";
-import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
 import { cn } from "../../lib/utils";
 import { communicationStatusClasses } from "./agentCommunicationStyles";
@@ -40,6 +41,19 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 const PREVIEW_HEIGHT_REM = 10;
+
+const fullMarkdownComponents: Components = {
+  a: ({ children, href }) => (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  ),
+  img: ({ alt }) => <span className="text-muted-foreground">{alt || "Image attachment"}</span>,
+};
+const previewMarkdownComponents: Components = {
+  ...fullMarkdownComponents,
+  a: ({ children }) => <span>{children}</span>,
+};
 
 function plainText(markdown: string) {
   return markdown
@@ -86,7 +100,6 @@ export const AgentCommunicationMessage = memo(function AgentCommunicationMessage
         ? element.clientHeight
         : PREVIEW_HEIGHT_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
     setOverflows(element.scrollHeight > limit + 1);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Edited text changes the rendered height.
   }, [mode, message.text]);
   const truncated =
     overflows ||
@@ -167,12 +180,14 @@ export const AgentCommunicationMessage = memo(function AgentCommunicationMessage
                 "[mask-image:linear-gradient(to_bottom,black_65%,transparent)]",
             )}
           >
-            <div className="min-w-0 text-sm leading-relaxed text-foreground/85 [overflow-wrap:anywhere] [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
-              <ChatMarkdown
-                text={mode === "full" ? message.text : preview}
-                cwd={undefined}
-                parseRawHtml={false}
-              />
+            <div className="chat-markdown min-w-0 text-sm leading-relaxed text-foreground/85 [overflow-wrap:anywhere] [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
+              <ReactMarkdown
+                remarkPlugins={CHAT_MARKDOWN_REMARK_PLUGINS}
+                skipHtml
+                components={mode === "full" ? fullMarkdownComponents : previewMarkdownComponents}
+              >
+                {mode === "full" ? message.text : preview}
+              </ReactMarkdown>
             </div>
           </div>
         )}

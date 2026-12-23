@@ -61,4 +61,35 @@ describe("Tool Guard policy client", () => {
       message: "Rejected.",
     });
   });
+
+  it("routes policy reads and saves to the selected environment httpBaseUrl", async () => {
+    const readFetcher = vi.fn(async () => Response.json({ ok: true, policy, source: "managed" }));
+    const saveFetcher = vi.fn(async () => Response.json({ ok: true, message: "Saved." }));
+
+    await expect(
+      requestToolGuardPolicy(readFetcher, undefined, "http://100.64.0.40:43123/stale-base"),
+    ).resolves.toEqual({
+      ok: true,
+      policy,
+      source: "managed",
+    });
+    expect(readFetcher).toHaveBeenCalledWith(
+      "http://100.64.0.40:43123/api/tool-guard/policy",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+
+    await expect(
+      saveToolGuardPolicy(policy, saveFetcher, "http://100.64.0.40:43123/stale-base"),
+    ).resolves.toEqual({
+      ok: true,
+      message: "Saved.",
+    });
+    expect(saveFetcher).toHaveBeenCalledWith(
+      "http://100.64.0.40:43123/api/tool-guard/policy",
+      expect.objectContaining({
+        method: "PUT",
+        body: JSON.stringify({ policy }),
+      }),
+    );
+  });
 });

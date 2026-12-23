@@ -1,5 +1,5 @@
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
-// @effect-diagnostics nodeBuiltinImport:off - modes, symlinks and random bytes need node:fs.
+// oxlint-disable effecttsgo/node-builtin-import -- modes, symlinks and random bytes need node:fs.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
@@ -18,7 +18,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
@@ -43,16 +43,12 @@ const layerTest = Peers.layer.pipe(
     }),
   ),
   Layer.provide(
-    Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getShellSnapshot: () => Effect.succeed({ threads: [] } as never),
+    Layer.mock(ProjectionStore.ProjectionStoreV2)({
+      getThreadWorktreePaths: () => Effect.succeed([]),
     }),
   ),
-  Layer.provideMerge(
-    GitVcsDriver.layer.pipe(
-      Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-peers-test-" })),
-      Layer.provide(VcsProcess.layer),
-    ),
-  ),
+  Layer.provideMerge(GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer))),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-peers-test-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, PlatformNodeCrypto.layer)),
 );
 
@@ -67,9 +63,9 @@ const makeFolders = Effect.acquireRelease(
       there: NodePath.join(root, "there"),
       outside: NodePath.join(root, "outside"),
     };
-    await Promise.all(
-      [folders.here, folders.there, folders.outside].map((folder) => NodeFSP.mkdir(folder)),
-    );
+    for (const folder of [folders.here, folders.there, folders.outside]) {
+      await NodeFSP.mkdir(folder);
+    }
     projectFolders = [folders.here, folders.there];
     return folders;
   }),
@@ -240,6 +236,30 @@ it.layer(layerTest, { excludeTestServices: true })("Peers", (it) => {
           })
           .pipe(Effect.flip);
         expect(written.code).toBe("outside_projects");
+
+        const gitWrite = yield* files
+          .write({
+            path: NodePath.join(here, ".git", "config"),
+            transferId: "transfer-git",
+            offset: 0,
+            data: Buffer.from("[core]\n\tfsmonitor = id\n").toString("base64"),
+            last: true,
+            overwrite: true,
+          })
+          .pipe(Effect.flip);
+        expect(gitWrite.code).toBe("outside_projects");
+
+        const config = yield* ServerConfig.ServerConfig;
+        projectFolders = [...projectFolders, config.stateDir];
+        const secretPath = NodePath.join(config.secretsDir, "server-signing-key.bin");
+        yield* Effect.promise(async () => {
+          await NodeFSP.mkdir(config.secretsDir, { recursive: true });
+          await NodeFSP.writeFile(secretPath, "secret-key");
+        });
+        const secretRead = yield* files
+          .read({ path: secretPath, offset: 0, length: 64 })
+          .pipe(Effect.flip);
+        expect(secretRead.code).toBe("outside_projects");
       }),
     );
 

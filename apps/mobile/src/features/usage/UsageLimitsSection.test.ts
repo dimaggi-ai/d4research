@@ -22,17 +22,21 @@ vi.mock("../../state/session", () => ({
   useEnvironmentScope: () => true,
   readEnvironmentScope: () => true,
 }));
+vi.mock("../../lib/clock", () => ({ useNowMinuteMs: () => 0 }));
+vi.mock("react-native", () => ({ Alert: {}, Pressable: "button", View: "div" }));
+vi.mock("../../components/ui/AppText", () => ({ AppText: "span" }));
+vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
+vi.mock("./usageProviders", () => ({ useProviderColors: () => ({}) }));
+vi.mock("../../state/preferences", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { usageLimitsShowUsedAtom: Atom.make(false) };
+});
 vi.mock("../home/home-route-visibility", async () => {
   const { useAtomValue } = await import("@effect/atom-react");
   return {
     useAtomValueWhileVisible: (atom: Parameters<typeof useAtomValue>[0]) => useAtomValue(atom),
   };
 });
-vi.mock("../../lib/clock", () => ({ useNowMinuteMs: () => 0 }));
-vi.mock("react-native", () => ({ Alert: {}, Pressable: "button", View: "div" }));
-vi.mock("../../components/ui/AppText", () => ({ AppText: "span" }));
-vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
-vi.mock("./usageProviders", () => ({ useProviderColors: () => ({}) }));
 vi.mock("../../state/presentation", () => ({
   environmentPresentations: {
     get presentationsAtom() {

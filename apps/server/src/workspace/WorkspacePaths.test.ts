@@ -5,8 +5,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
-import * as HostProcess from "@d4research/shared/HostProcess";
-
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 
 const layerTest = Layer.empty.pipe(
@@ -38,6 +36,18 @@ it.layer(layerTest)("WorkspacePathsLive", (it) => {
 
         expect(resolved).toBe(missingPath);
         expect(stat.type).toBe("Directory");
+      }),
+    );
+
+    it.effect("keeps trailing whitespace in a folder name", () =>
+      Effect.gen(function* () {
+        const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const spaced = path.join(yield* makeTempDir(), "docs ");
+        yield* fileSystem.makeDirectory(spaced);
+
+        expect(yield* workspacePaths.normalizeWorkspaceRoot(spaced)).toBe(spaced);
       }),
     );
   });

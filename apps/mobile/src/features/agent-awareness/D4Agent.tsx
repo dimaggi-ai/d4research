@@ -1,10 +1,17 @@
+import { useGT } from "gt-react-native";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { d4ActionFailureMessage } from "@d4research/client-runtime/d4-agent-action-feedback";
+import {
+  isNiaSystemRow,
+  niaConversationItems,
+  niaTrackingNotices,
+} from "@d4research/client-runtime/d4-agent-timeline";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { waitForD4AgentThreadShell } from "@d4research/client-runtime/state/server";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import { appAtomRegistry } from "../../state/atom-registry";
@@ -13,11 +20,14 @@ import {
   agentOpenFailureMessage,
   agentUnavailableMessage,
   actionFullText,
-  actionHeading,
   approveLabel,
-  launchTag,
-  niaTrackingNotices,
+  postTime,
 } from "./d4AgentPresentation";
+import {
+  actionHeading,
+  actionTargetThread,
+  launchTag,
+} from "@d4research/client-runtime/d4-agent-action";
 import { scopeProjectRef } from "@d4research/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { useLinkTo, useNavigation } from "@react-navigation/native";
@@ -36,11 +46,6 @@ import { formatModelSelectionLabel } from "@d4research/client-runtime/state/prov
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { useGT } from "gt-react-native";
-import {
-  isWaitingNotice,
-  withoutHeartbeatTrace,
-} from "@d4research/client-runtime/d4-agent-timeline";
 import { useEnvironmentConnectionState } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -152,6 +157,7 @@ export function D4AgentEntry({
     environmentId,
     config?.settings.d4Agent.enabled === true,
     sidebarVisible,
+    config?.d4AgentIdentity !== undefined,
   );
   const gt = useGT();
   const threadId = config?.settings.d4Agent.enabled ? identity.data?.threadId : null;
@@ -166,13 +172,15 @@ export function D4AgentEntry({
   const rows = Option.getOrNull(detail.data)?.visibleTurnItems ?? [];
   const notice = shell ? (identity.data?.latestNoticeAt ?? null) : null;
   const unread =
-    (notice !== null && Date.parse(notice) > visited) ||
-    withoutHeartbeatTrace(rows).some(
-      ({ item }) =>
-        ((item.type === "assistant_message" && !item.streaming && item.text.trim().length > 0) ||
-          (item.type === "notification" && item.source.kind === "system")) &&
-        DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
-    );
+    !selected &&
+    ((notice !== null && Date.parse(notice) > visited) ||
+      niaConversationItems(rows, shell?.runtime?.activeRunId ?? null).some(
+        ({ item }) =>
+          item.type === "assistant_message" &&
+          !item.streaming &&
+          item.text.trim().length > 0 &&
+          DateTime.toEpochMillis(item.completedAt ?? item.updatedAt) > visited,
+      ));
   const unreadLabel = unread ? gt`Updates` : null;
   const ensure = useAtomCommand(serverEnvironment.ensureD4AgentThread);
   const allowed = useAtomValue(serverEnvironment.ensureD4AgentThread.permissionAtom(environmentId));
@@ -278,13 +286,10 @@ export function D4AgentEntry({
 export function D4AgentPanel({
   environmentId,
   threadId,
-  showHistory,
   onNavigate,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  /** Set when the screen's app bar owns the History button; the panel then shows no button. */
-  showHistory?: boolean;
   onNavigate?: (() => void) | undefined;
 }) {
   const config = useEnvironmentServerConfig(environmentId);
@@ -297,7 +302,6 @@ export function D4AgentPanel({
     <D4AgentPanelContent
       environmentId={environmentId}
       threadId={threadId}
-      showHistory={showHistory}
       onNavigate={onNavigate}
     />
   ) : null;
@@ -305,14 +309,13 @@ export function D4AgentPanel({
 function D4AgentPanelContent({
   environmentId,
   threadId,
-  showHistory: controlledHistory,
   onNavigate,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  showHistory: boolean | undefined;
   onNavigate?: (() => void) | undefined;
 }) {
+  const gt = useGT();
   const query = useD4AgentState(environmentId);
   const resolve = useAtomCommand(serverEnvironment.resolveD4AgentAction);
   const allowed = useAtomValue(
@@ -325,10 +328,7 @@ function D4AgentPanelContent({
     message: string;
     error: boolean;
   } | null>(null);
-  const [ownHistory, setShowHistory] = useState(false);
-  const showHistory = controlledHistory ?? ownHistory;
-  const [showReminders, setShowReminders] = useState(false);
-  const liveThread = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
+  const liveThread = useQuietThreadStructure({ environmentId, threadId })?.projection;
   const navigate = useLinkTo();
   const linkTo = (path: string) => {
     onNavigate?.();
@@ -339,62 +339,25 @@ function D4AgentPanelContent({
   const notices = niaTrackingNotices(state);
   const overviews = (liveThread?.visibleTurnItems ?? [])
     .flatMap((row) =>
-      !isWaitingNotice(row) && row.item.type === "notification" && row.item.source.kind === "system"
+      row.item.type === "notification" &&
+      isNiaSystemRow(row) &&
+      !row.item.id.startsWith("forgotten:")
         ? [row.item]
         : [],
     )
     .reverse();
-  const hasHistory =
+  const reminders = state.reminders ?? [];
+  const settled = state.actionLog.filter((record) => record.status !== "pending");
+  const hasContent =
+    reminders.length > 0 ||
+    state.actionLog.length > 0 ||
     notices.length > 0 ||
     overviews.length > 0 ||
-    state.actionLog.some((record) => record.status !== "pending");
-  const historyButton = controlledHistory === undefined && hasHistory;
-  const hasContent =
-    (state.reminders ?? []).length > 0 ||
-    state.actionLog.some((record) => record.status === "pending") ||
-    historyButton ||
-    (hasHistory && showHistory) ||
     !state.modelAvailable ||
     Boolean(query.error || decisionState?.error);
   if (!hasContent) return null;
   return (
     <View className="gap-3 px-4 py-2">
-      {(state.reminders ?? []).length > 0 || historyButton ? (
-        <View className="flex-row flex-wrap items-center gap-2">
-          {(state.reminders ?? []).length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showReminders }}
-              className="self-start rounded-full border border-border px-3 py-2"
-              onPress={() => setShowReminders(!showReminders)}
-            >
-              <Text className="text-sm text-primary-text">
-                Reminders · {state.reminders?.length}
-              </Text>
-            </Pressable>
-          ) : null}
-          {historyButton ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: showHistory }}
-              className="self-start rounded-full border border-border px-3 py-2"
-              onPress={() => setShowHistory(!showHistory)}
-            >
-              <Text className="text-sm text-primary-text">History</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-      {showReminders
-        ? state.reminders?.map((reminder) => (
-            <Text key={reminder.id} className="text-sm text-foreground">
-              <Text className="text-foreground-muted">
-                {new Date(reminder.at).toLocaleString()}
-              </Text>{" "}
-              {reminder.text}
-            </Text>
-          ))
-        : null}
       {!state.modelAvailable ? (
         <Text className="text-sm text-foreground-muted">
           {agentUnavailableMessage(state.unavailableReason)}
@@ -452,28 +415,41 @@ function D4AgentPanelContent({
           {decisionState.message}
         </Text>
       ) : null}
-      {showHistory
-        ? state.actionLog
-            .filter((record) => record.status !== "pending")
-            .slice(0, 20)
-            .map((record) => (
-              <AgentActionRecord
-                onNavigate={onNavigate}
-                key={record.id}
-                environmentId={environmentId}
-                record={record}
-                allowed={allowed}
-                busy={busy}
-                onResolve={async () => undefined}
-              />
-            ))
-        : null}
-      {showHistory && notices.length > 0 ? (
+      {reminders.length > 0 ? (
+        <View className="gap-2">
+          <Text className={EYEBROW}>{gt`Reminders`}</Text>
+          {reminders.map((reminder) => (
+            <View key={reminder.id} className={ROW_CARD}>
+              <Text className={LABEL}>{postTime(reminder.at)}</Text>
+              <Text selectable className={BODY}>
+                {reminder.text}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {settled.length > 0 ? (
+        <View className="gap-2">
+          <Text className={EYEBROW}>{gt`History`}</Text>
+          {settled.slice(0, 20).map((record) => (
+            <AgentActionRecord
+              onNavigate={onNavigate}
+              key={record.id}
+              environmentId={environmentId}
+              record={record}
+              allowed={allowed}
+              busy={busy}
+              onResolve={async () => undefined}
+            />
+          ))}
+        </View>
+      ) : null}
+      {notices.length > 0 ? (
         <View className="gap-2">
           <Text className={EYEBROW}>Task updates</Text>
           {notices.slice(0, 20).map((notice) => (
             <View key={notice.id} className={ROW_CARD}>
-              <Text className={LABEL}>{new Date(notice.createdAt).toLocaleString()}</Text>
+              <Text className={LABEL}>{postTime(notice.createdAt)}</Text>
               <Text selectable className={BODY}>
                 {notice.text}
               </Text>
@@ -497,13 +473,13 @@ function D4AgentPanelContent({
           ))}
         </View>
       ) : null}
-      {showHistory && overviews.length > 0 ? (
+      {overviews.length > 0 ? (
         <View className="gap-2">
           <Text className={EYEBROW}>Overview</Text>
           {overviews.slice(0, 10).map((item) => (
             <View key={item.id} className={ROW_CARD}>
               <Text className={LABEL}>
-                {DateTime.toDate(item.startedAt ?? item.updatedAt).toLocaleString()}
+                {postTime(DateTime.formatIso(item.startedAt ?? item.updatedAt))}
               </Text>
               <Text selectable className={BODY}>
                 {item.detail ?? item.summary}
@@ -555,8 +531,15 @@ function AgentActionRecord({
   const { height: windowHeight } = useWindowDimensions();
   const config = useEnvironmentServerConfig(environmentId);
   const tag = launchTag(record.type);
+  const gt = useGT();
   const project = useProject(
-    tag === null ? null : scopeProjectRef(environmentId, ProjectId.make(record.targetId)),
+    tag === null && record.type !== "schedule"
+      ? null
+      : scopeProjectRef(environmentId, ProjectId.make(record.targetId)),
+  );
+  const targetThreadId = actionTargetThread(record);
+  const targetThread = useThreadShell(
+    targetThreadId === null ? null : { environmentId, threadId: targetThreadId },
   );
   // A pending card shows the full action up front, so it can be approved in place.
   const pending = record.status === "pending";
@@ -582,9 +565,11 @@ function AgentActionRecord({
     allowed && !busy && detail.data?.id === record.id && detail.data.status === "pending";
   const sendAction = detail.data?.action.type === "send" ? detail.data.action : null;
   const switchAction = detail.data?.action.type === "switch-context" ? detail.data.action : null;
-  const heading = actionHeading(record, project?.title);
+  const heading = actionHeading(record, project?.title, targetThread?.title);
   const fullText = detail.data ? actionFullText(detail.data.action) : null;
-  const createdThreadId = record.threadId;
+  // Launch cards link the thread they created; thread actions link the thread they act on.
+  const linkedThreadId = record.threadId ?? (targetThread ? targetThreadId : null);
+  const launch = detail.data?.launch;
   const finalText = editedText ?? sendAction?.text ?? "";
   const launchAction =
     detail.data &&
@@ -627,9 +612,13 @@ function AgentActionRecord({
             <Text className={LABEL}>Pipeline · {launchAction.pipelineId}</Text>
           ) : null}
           <Text className={LABEL}>
-            Model · {formatModelSelectionLabel(config?.providers, launchAction.modelSelection)}
+            Model ·{" "}
+            {formatModelSelectionLabel(
+              config?.providers,
+              launch?.modelSelection ?? launchAction.modelSelection,
+            )}
           </Text>
-          {launchAction.modelSelection.options?.map((option) => (
+          {(launch?.modelSelection ?? launchAction.modelSelection).options?.map((option) => (
             <Text key={option.id} className={LABEL}>
               Task model option · {option.id}: {String(option.value)}
             </Text>
@@ -637,9 +626,22 @@ function AgentActionRecord({
           {"schedule" in launchAction ? (
             <Text className={LABEL}>Schedule · {actionScheduleLabel(launchAction.schedule)}</Text>
           ) : null}
-          <Text className={LABEL}>Final prompt</Text>
+          {launch ? (
+            <>
+              <Text selectable className={LABEL}>
+                {launch.workspace === "worktree"
+                  ? gt`Folder · ${{ folder: launch.workspaceRoot || gt`Project root` }} (new worktree)`
+                  : gt`Folder · ${{ folder: launch.workspaceRoot || gt`Project root` }}`}
+              </Text>
+              <Text className={LABEL}>{gt`Runtime · ${{ runtime: launch.runtimeMode }}`}</Text>
+              <Text className={LABEL}>{launch.mode === "loop" ? gt`Loop` : gt`Single task`}</Text>
+            </>
+          ) : null}
+          <Text className={LABEL}>
+            {launch ? gt`Exact prompt` : launchAction.type === "start" ? gt`Prompt` : gt`Request`}
+          </Text>
           <Text selectable className={BODY}>
-            {launchAction.text}
+            {launch?.prompt ?? launchAction.text}
           </Text>
         </View>
       ) : null}
@@ -708,7 +710,7 @@ function AgentActionRecord({
       <Text className={cn("font-t3-bold text-foreground", pending ? "text-base" : "text-sm")}>
         {heading.title}
       </Text>
-      <Text className={LABEL}>{new Date(record.createdAt).toLocaleString()}</Text>
+      <Text className={LABEL}>{postTime(record.createdAt)}</Text>
       {record.failure ? (
         <Text selectable className={ALERT}>
           Failed · {record.failure}
@@ -848,13 +850,13 @@ function AgentActionRecord({
           Could not restore this thread.
         </Text>
       ) : null}
-      {createdThreadId ? (
+      {linkedThreadId ? (
         <Pressable
           accessibilityRole="link"
           className="self-start py-1"
           onPress={() =>
             linkTo(
-              `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(createdThreadId)}`,
+              `/threads/${encodeURIComponent(environmentId)}/${encodeURIComponent(linkedThreadId)}`,
             )
           }
         >

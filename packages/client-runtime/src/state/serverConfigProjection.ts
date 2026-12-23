@@ -1,11 +1,16 @@
 import {
-  worstHostPressureLevel,
+  applyServerProviderCheckStamps,
   applyServerProviderDeltas,
+  applyServerSettingsWirePatch,
+  applyUsageLimitSourceCheckStamps,
   expandCompactServerConfig,
   expandProviderModelCapabilities,
+  expandProviderSkillLists,
+  worstHostPressureLevel,
   type ServerConfig,
   type ServerConfigStreamEvent,
 } from "@d4research/contracts";
+import { mergeWithDefaultKeybindings } from "@d4research/shared/keybindings";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 
@@ -23,7 +28,8 @@ export function withoutEnvironmentThemes(config: ServerConfig): ServerConfig {
   if (
     config.environmentThemes === undefined &&
     config.usageLimitSources === undefined &&
-    config.hostPressure === undefined
+    config.hostPressure === undefined &&
+    config.d4AgentIdentity === undefined
   ) {
     return config;
   }
@@ -31,6 +37,7 @@ export function withoutEnvironmentThemes(config: ServerConfig): ServerConfig {
     environmentThemes: _themes,
     usageLimitSources: _sources,
     hostPressure: _pressure,
+    d4AgentIdentity: _identity,
     ...rest
   } = config;
   return rest;
@@ -53,28 +60,63 @@ export function reuseUnchanged<T>(previous: unknown, next: T): T {
   }
   if (Array.isArray(next)) {
     const before = previous as ReadonlyArray<unknown>;
-    let same = before.length === next.length;
-    const merged = next.map((item, index) => {
-      const reused = reuseUnchanged(before[index], item);
-      if (reused !== before[index]) same = false;
-      return reused;
-    });
-    return (same ? previous : merged) as T;
+    let merged: Array<unknown> | undefined;
+    const sameLength = before.length === next.length;
+    for (let index = 0; index < next.length; index += 1) {
+      const reused = reuseUnchanged(before[index], next[index]);
+      if (merged !== undefined) {
+        merged[index] = reused;
+      } else if (!sameLength || !Object.is(reused, before[index])) {
+        merged = next.slice();
+        for (let copy = 0; copy < index; copy += 1) {
+          merged[copy] = before[copy];
+        }
+        merged[index] = reused;
+      }
+    }
+    return (merged === undefined ? (sameLength ? previous : next) : merged) as T;
   }
   // Decoded settings carry Durations, which are fresh instances on every push.
   if (Equal.isEqual(next)) return (Equal.equals(previous, next) ? previous : next) as T;
-  if (Object.getPrototypeOf(next) !== Object.prototype) return next;
+  if (
+    Object.getPrototypeOf(previous) !== Object.prototype ||
+    Object.getPrototypeOf(next) !== Object.prototype
+  ) {
+    return next;
+  }
   const before = previous as Record<string, unknown>;
   const after = next as Record<string, unknown>;
-  const keys = Object.keys(after);
-  let same = keys.length === Object.keys(before).length;
-  const merged: Record<string, unknown> = {};
-  for (const key of keys) {
-    const reused = reuseUnchanged(before[key], after[key]);
-    if (reused !== before[key] || !(key in before)) same = false;
-    merged[key] = reused;
+  let beforeCount = 0;
+  for (const key in before) {
+    if (Object.hasOwn(before, key)) beforeCount += 1;
   }
-  return (same ? previous : merged) as T;
+  let afterCount = 0;
+  let merged: Record<string, unknown> | undefined;
+  for (const key in after) {
+    if (!Object.hasOwn(after, key)) continue;
+    afterCount += 1;
+    const hasKey = Object.hasOwn(before, key);
+    const reused = hasKey ? reuseUnchanged(before[key], after[key]) : after[key];
+    if (merged !== undefined) {
+      merged[key] = reused;
+    } else if (!hasKey || !Object.is(reused, before[key])) {
+      merged = {};
+      for (const priorKey in after) {
+        if (priorKey === key) break;
+        if (Object.hasOwn(after, priorKey)) merged[priorKey] = before[priorKey];
+      }
+      merged[key] = reused;
+    }
+  }
+  if (merged !== undefined) return merged as T;
+  if (afterCount !== beforeCount) {
+    const pruned: Record<string, unknown> = {};
+    for (const key in after) {
+      if (Object.hasOwn(after, key)) pruned[key] = before[key];
+    }
+    return pruned as T;
+  }
+  return previous as T;
 }
 
 type ServerProviders = ServerConfig["providers"];
@@ -105,30 +147,76 @@ function withHeldProviderCatalogs(
   });
 }
 
-/** Puts model option descriptors a server sent once, as profiles, back on each model. */
+/** Expands compact snapshots, keybinding overrides, shared lists, and settings patches. */
 export function expandServerConfigStreamEvent(
   event: ServerConfigStreamEvent,
+  currentConfig?: Pick<ServerConfig, "settings">,
 ): ServerConfigStreamEvent {
   switch (event.type) {
-    case "compactSnapshot":
-      return { version: 1, type: "snapshot", config: expandCompactServerConfig(event.config) };
+    case "compactSnapshot": {
+      const expanded = expandCompactServerConfig(event.config);
+      return {
+        version: 1,
+        type: "snapshot",
+        config:
+          event.config.keybindingsOverridesOnly === true
+            ? { ...expanded, keybindings: mergeWithDefaultKeybindings(expanded.keybindings) }
+            : expanded,
+      };
+    }
+    case "keybindingsUpdated":
+      return event.payload.overridesOnly === true
+        ? {
+            version: 1,
+            type: "keybindingsUpdated",
+            payload: {
+              keybindings: mergeWithDefaultKeybindings(event.payload.keybindings),
+              issues: event.payload.issues,
+            },
+          }
+        : event;
     case "providerStatuses": {
-      const { providers, modelCapabilityProfiles: profiles } = event.payload;
-      return profiles === undefined
+      const { providers, modelCapabilityProfiles, providerSkillLists } = event.payload;
+      return modelCapabilityProfiles === undefined && providerSkillLists === undefined
         ? event
         : {
             ...event,
-            payload: { providers: expandProviderModelCapabilities(providers, profiles) },
+            payload: {
+              providers: expandProviderSkillLists(
+                expandProviderModelCapabilities(providers, modelCapabilityProfiles),
+                providerSkillLists,
+              ),
+            },
           };
     }
     case "providerStatusDeltas": {
-      const { providers, modelCapabilityProfiles: profiles } = event.payload;
-      return profiles === undefined
+      const { providers, modelCapabilityProfiles, providerSkillLists } = event.payload;
+      return modelCapabilityProfiles === undefined && providerSkillLists === undefined
         ? event
         : {
             ...event,
-            payload: { providers: expandProviderModelCapabilities(providers, profiles) },
+            payload: {
+              providers: expandProviderSkillLists(
+                expandProviderModelCapabilities(providers, modelCapabilityProfiles),
+                providerSkillLists,
+              ),
+            },
           };
+    }
+    case "settingsPatched": {
+      if (currentConfig === undefined) return event;
+      const { set, reset, ...telemetryStatus } = event.payload;
+      return {
+        version: 1,
+        type: "settingsUpdated",
+        payload: {
+          settings: applyServerSettingsWirePatch(currentConfig.settings, {
+            set,
+            ...(reset === undefined ? {} : { reset }),
+          }),
+          ...telemetryStatus,
+        },
+      };
     }
     default:
       return event;
@@ -137,8 +225,9 @@ export function expandServerConfigStreamEvent(
 
 export function applyServerConfigProjection(
   current: Option.Option<ServerConfigProjection>,
-  event: ServerConfigStreamEvent,
+  rawEvent: ServerConfigStreamEvent,
 ): Option.Option<ServerConfigProjection> {
+  const event = expandServerConfigStreamEvent(rawEvent, Option.getOrUndefined(current)?.config);
   switch (event.type) {
     case "snapshot": {
       // Wire snapshots never contain published themes. Keep the previous set
@@ -155,12 +244,14 @@ export function applyServerConfigProjection(
         heldPressure !== undefined && event.config.environment.capabilities.hostPressure === true
           ? heldPressure
           : undefined;
+      const identity = Option.getOrUndefined(current)?.config.d4AgentIdentity;
       const config: ServerConfig = {
         ...event.config,
         providers: withHeldProviderCatalogs(
           Option.getOrUndefined(current)?.config.providers,
           event.config.providers,
         ),
+        ...(identity === undefined ? {} : { d4AgentIdentity: identity }),
         ...(carriedThemes === undefined ? {} : { environmentThemes: carriedThemes }),
         ...(carriedSources === undefined ? {} : { usageLimitSources: carriedSources }),
         ...(carriedPressure === undefined ? {} : { hostPressure: carriedPressure }),
@@ -176,7 +267,7 @@ export function applyServerConfigProjection(
       return Option.map(current, (projection) => ({
         config: {
           ...projection.config,
-          keybindings: event.payload.keybindings,
+          keybindings: reuseUnchanged(projection.config.keybindings, event.payload.keybindings),
           issues: event.payload.issues,
         },
         latestEvent: event,
@@ -211,6 +302,12 @@ export function applyServerConfigProjection(
           source: "live",
         };
       });
+    case "d4AgentIdentityUpdated":
+      return Option.map(current, (projection) => ({
+        config: { ...projection.config, d4AgentIdentity: event.payload.identity },
+        latestEvent: event,
+        source: "live",
+      }));
     case "environmentThemesUpdated":
       return Option.map(current, (projection) => ({
         config: {
@@ -240,16 +337,104 @@ export function applyServerConfigProjection(
         });
       });
     case "usageLimitSourcesUpdated":
-      return Option.map(current, (projection) => ({
-        config: {
-          ...projection.config,
-          usageLimitSources: event.payload.sources.length > 0 ? event.payload.sources : undefined,
-        },
-        latestEvent: event,
-        source: "live",
-      }));
-    // Callers expand it into a `snapshot` first.
+      return Option.flatMap(current, (projection) => {
+        const previous = projection.config.usageLimitSources;
+        if (event.payload.sources.length === 0) {
+          // Omit rather than set undefined, so a reconnect snapshot still reuses this config.
+          if (!Object.hasOwn(projection.config, "usageLimitSources")) return current;
+          const { usageLimitSources: _previous, ...config } = projection.config;
+          return Option.some({ config, latestEvent: event, source: "live" });
+        }
+        const usageLimitSources = reuseUnchanged(previous, event.payload.sources);
+        if (usageLimitSources === previous) return current;
+        return Option.some({
+          config: { ...projection.config, usageLimitSources },
+          latestEvent: event,
+          source: "live",
+        });
+      });
+    // Callers expand compact and unchanged wire events first.
     case "compactSnapshot":
+    case "snapshotUnchanged":
+    case "settingsPatched":
       return current;
+    case "discoveryUpdated":
+      return Option.map(current, (projection) => {
+        const { payload } = event;
+        let next = projection.config;
+        if (payload.availableEditors !== undefined) {
+          const {
+            availableEditors: _editors,
+            shellRevealInFileManager: _reveal,
+            shellRevealInFileManagerKind: _revealKind,
+            ...rest
+          } = next;
+          next = {
+            ...rest,
+            availableEditors: reuseUnchanged(
+              projection.config.availableEditors,
+              payload.availableEditors,
+            ),
+            ...(payload.shellRevealInFileManager === undefined
+              ? {}
+              : { shellRevealInFileManager: payload.shellRevealInFileManager }),
+            ...(payload.shellRevealInFileManagerKind === undefined
+              ? {}
+              : { shellRevealInFileManagerKind: payload.shellRevealInFileManagerKind }),
+          };
+        }
+        if (payload.remoteOpenTargets !== undefined) {
+          next = {
+            ...next,
+            remoteOpenTargets: reuseUnchanged(
+              projection.config.remoteOpenTargets,
+              payload.remoteOpenTargets,
+            ),
+          };
+        }
+        if (payload.directEndpoints !== undefined) {
+          next = {
+            ...next,
+            directEndpoints: reuseUnchanged(
+              projection.config.directEndpoints,
+              payload.directEndpoints,
+            ),
+          };
+        }
+        return {
+          config: reuseUnchanged(projection.config, next),
+          latestEvent: event,
+          source: "live",
+        };
+      });
+    case "checkStampsUpdated":
+      return Option.map(current, (projection) => {
+        const { payload } = event;
+        let next = projection.config;
+        if (payload.providers !== undefined && payload.providers.length > 0) {
+          const providers = applyServerProviderCheckStamps(next.providers, payload.providers);
+          if (providers !== next.providers) {
+            next = { ...next, providers };
+          }
+        }
+        if (
+          payload.usageLimitSources !== undefined &&
+          payload.usageLimitSources.length > 0 &&
+          next.usageLimitSources !== undefined
+        ) {
+          const usageLimitSources = applyUsageLimitSourceCheckStamps(
+            next.usageLimitSources,
+            payload.usageLimitSources,
+          );
+          if (usageLimitSources !== next.usageLimitSources) {
+            next = { ...next, usageLimitSources };
+          }
+        }
+        return {
+          config: next,
+          latestEvent: event,
+          source: "live",
+        };
+      });
   }
 }

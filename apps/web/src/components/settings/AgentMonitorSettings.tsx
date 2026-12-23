@@ -17,7 +17,7 @@ import { createModelSelection } from "@d4research/shared/model";
 import { useState } from "react";
 import { useSkillsInventory } from "../../hooks/useSkillsInventory";
 import { usePreparedConnection } from "../../state/session";
-import { useThreadShells } from "../../state/entities";
+import { useQuietThreadShells } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { serverEnvironment, EMPTY_SERVER_PROVIDERS } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -51,7 +51,7 @@ export function AgentMonitorSettings() {
 function AgentMonitorForm() {
   const { environment } = useSettingsScope();
   const providersByEnvironment = useEnvironmentProviders();
-  const threads = useThreadShells();
+  const threads = useQuietThreadShells();
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const environmentId = environment?.environmentId ?? null;

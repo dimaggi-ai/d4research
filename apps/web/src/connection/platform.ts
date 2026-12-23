@@ -1,4 +1,4 @@
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 import {
   ClientCapabilities,
   PlatformConnectionSource,
@@ -22,7 +22,6 @@ import {
 } from "@d4research/client-runtime/connection";
 import { bootstrapRemoteBearerSession } from "@d4research/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@d4research/client-runtime/environment";
-import { EnvironmentRpcRequestObserver } from "@d4research/client-runtime/rpc";
 import { clearIssueCommentDraftsEnvironment } from "@d4research/client-runtime/state/issues";
 import {
   AuthStandardClientScopes,
@@ -53,20 +52,17 @@ import {
 import { clearComposerDraftsEnvironment } from "../composerDraftStore";
 import { APP_VERSION } from "../branding";
 import { clientPresentationMetadata } from "./clientMetadata";
-import { appAtomRegistry } from "../rpc/atomRegistry";
 import { isHostedStaticApp } from "../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
-import { acknowledgeRpcRequest, trackRpcRequestSent } from "../rpc/requestLatencyState";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   desktopLocalConnectionId,
-  readDesktopSecondaryBootstrapsResult,
-  type DesktopSecondaryBootstrapsRead,
+  readDesktopBootstrapsResult,
+  type DesktopBootstrapsRead,
 } from "./desktopLocal";
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
-import { m } from "../i18n/messages";
-
-let nextObservedRpcRequestId = 0;
+import { translatableDetail } from "@d4research/client-runtime/errors";
 
 function currentNetworkStatus(): "unknown" | "offline" | "online" {
   if (typeof navigator === "undefined") {
@@ -95,9 +91,51 @@ const layerConnectivity = Connectivity.layer({
   ),
 });
 
-const layerWakeups = Wakeups.layer({
-  changes: Stream.mergeAll(
+interface NetworkInformationLike extends EventTarget {
+  readonly type?: string;
+}
+
+// change also fires for same-network bandwidth and latency estimates; count only type changes.
+const networkPathChanges = Stream.callback<"network-changed">((queue) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const connection =
+        typeof navigator === "undefined"
+          ? undefined
+          : (navigator as Navigator & { readonly connection?: NetworkInformationLike }).connection;
+      if (connection?.type === undefined) return undefined;
+      let previous = connection.type;
+      const listener = () => {
+        const type = connection.type;
+        if (type === undefined || type === previous) return;
+        previous = type;
+        Queue.offerUnsafe(queue, "network-changed");
+      };
+      connection.addEventListener("change", listener);
+      return { connection, listener };
+    }),
+    (subscription) =>
+      Effect.sync(() =>
+        subscription?.connection.removeEventListener("change", subscription.listener),
+      ),
+  ).pipe(Effect.asVoid),
+);
+
+const layerWakeups = Layer.effect(
+  Wakeups.ConnectionWakeups,
+  Stream.mergeAll(
     [
+      // A lid wake can leave the window visible and the old socket open but silent.
+      Stream.callback<"application-active-long">((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() =>
+            window.desktopBridge?.onSystemResume?.(() => {
+              Queue.offerUnsafe(queue, "application-active-long");
+            }),
+          ),
+          (unsubscribe) => Effect.sync(() => unsubscribe?.()),
+        ).pipe(Effect.asVoid),
+      ),
       Stream.callback<"application-active">((queue) =>
         Effect.acquireRelease(
           Effect.sync(() => {
@@ -133,10 +171,15 @@ const layerWakeups = Wakeups.layer({
             }),
         ).pipe(Effect.asVoid),
       ),
+      networkPathChanges,
     ],
     { concurrency: "unbounded" },
+  ).pipe(
+    // All environments and subscriptions share one Electron listener.
+    Stream.share({ capacity: "unbounded" }),
+    Effect.map((changes) => ({ changes })),
   ),
-});
+);
 
 function sshPreparationError(cause: unknown) {
   const message = cause instanceof Error ? cause.message : String(cause);
@@ -148,16 +191,25 @@ function sshPreparationError(cause: unknown) {
   }
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    detail: m(msg`Could not prepare the SSH environment: ${{ message }}`),
+    ...translatableDetail(msg`Could not prepare the SSH environment: ${{ message }}`),
   });
 }
 
-// IPC keeps running after its waiter is interrupted. A retry can adopt only
-// that interrupted waiter's unfinished setup.
-const pendingSshSetups = new Map<
-  string,
-  { readonly promise: Promise<DesktopSshEnvironmentBootstrap>; signal: AbortSignal }
+// IPC keeps running after its waiter is interrupted. A retry can adopt only that interrupted
+// waiter's unfinished setup. Keyed per bridge so separate bridges never adopt each other's setup.
+const pendingSshSetups = new WeakMap<
+  DesktopBridge,
+  Map<string, { readonly promise: Promise<DesktopSshEnvironmentBootstrap>; signal: AbortSignal }>
 >();
+
+function pendingSshSetupsFor(bridge: DesktopBridge) {
+  let pending = pendingSshSetups.get(bridge);
+  if (!pending) {
+    pending = new Map();
+    pendingSshSetups.set(bridge, pending);
+  }
+  return pending;
+}
 
 const releaseSshTunnelClaim = (bridge: DesktopBridge, claim: string) =>
   Effect.tryPromise({
@@ -175,8 +227,9 @@ const ensureDesktopSshEnvironment = (
 ) =>
   Effect.tryPromise({
     try: (signal) => {
+      const pendingForBridge = pendingSshSetupsFor(bridge);
       const key = sshSetupKey(target, claimTunnel);
-      const pending = pendingSshSetups.get(key);
+      const pending = pendingForBridge.get(key);
       if (pending?.signal.aborted) {
         pending.signal = signal;
         return pending.promise;
@@ -188,9 +241,9 @@ const ensureDesktopSshEnvironment = (
         }),
         signal,
       };
-      pendingSshSetups.set(key, setup);
+      pendingForBridge.set(key, setup);
       const forget = () => {
-        if (pendingSshSetups.get(key) === setup) pendingSshSetups.delete(key);
+        if (pendingForBridge.get(key) === setup) pendingForBridge.delete(key);
       };
       void setup.promise.then((bootstrap) => {
         forget();
@@ -241,6 +294,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
   bootstrap: DesktopSshEnvironmentBootstrap,
   expectedEnvironmentId: EnvironmentId | undefined,
 ) {
+  const m = yield* Effect.promise(() => getMessages());
   const pairingToken = bootstrap.pairingToken;
   if (pairingToken === null) {
     return yield* new ConnectionBlockedError({
@@ -303,6 +357,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
       readonly bearerToken?: string;
     },
   ) {
+    const m = yield* Effect.promise(() => getMessages());
     const bearerToken = input.bearerToken;
     if (bearerToken !== undefined) {
       const bootstrap = yield* Effect.tryPromise({
@@ -357,7 +412,7 @@ const layerCapabilities = Layer.effectContext(
         catch: (cause) =>
           new ConnectionTransientError({
             reason: "remote-unavailable",
-            detail: m(
+            ...translatableDetail(
               msg`Could not load the desktop primary credential: ${{ cause: String(cause) }}`,
             ),
           }),
@@ -366,6 +421,7 @@ const layerCapabilities = Layer.effectContext(
     const ssh = ClientCapabilities.SshEnvironmentGateway.of({
       provision: Effect.fn("web.connectionPlatform.ssh.provision")(
         function* (target, expectedEnvironmentId) {
+          const m = yield* Effect.promise(() => getMessages());
           const bridge = window.desktopBridge;
           if (bridge === undefined) {
             return yield* new ConnectionBlockedError({
@@ -377,6 +433,7 @@ const layerCapabilities = Layer.effectContext(
         },
       ),
       prepare: Effect.fn("web.connectionPlatform.ssh.prepare")(function* (input) {
+        const m = yield* Effect.promise(() => getMessages());
         const bridge = window.desktopBridge;
         if (bridge === undefined) {
           return yield* new ConnectionBlockedError({
@@ -387,12 +444,14 @@ const layerCapabilities = Layer.effectContext(
         return yield* prepareDesktopSshEnvironment(bridge, input);
       }),
       disconnect: Effect.fn("web.connectionPlatform.ssh.disconnect")(function* (target) {
+        const m = yield* Effect.promise(() => getMessages());
         const bridge = window.desktopBridge;
         if (bridge === undefined) {
           return;
         }
-        pendingSshSetups.delete(sshSetupKey(target, false));
-        pendingSshSetups.delete(sshSetupKey(target, true));
+        const pending = pendingSshSetups.get(bridge);
+        pending?.delete(sshSetupKey(target, false));
+        pending?.delete(sshSetupKey(target, true));
         yield* Effect.tryPromise({
           try: () => bridge.disconnectSshEnvironment(target),
           catch: (cause) =>
@@ -433,6 +492,7 @@ const loadPrimaryConnectionRegistration = Effect.fn(
 const loadSecondaryConnectionRegistration = Effect.fn(
   "web.connectionPlatform.loadSecondaryConnectionRegistration",
 )(function* (entry: DesktopEnvironmentBootstrap) {
+  const m = yield* Effect.promise(() => getMessages());
   if (
     entry.httpBaseUrl === null ||
     entry.wsBaseUrl === null ||
@@ -525,10 +585,11 @@ export type PrimaryEnvironmentTargetRead =
     };
 
 function readPrimaryEnvironmentTargetResult(
-  readTarget: () => PrimaryEnvironmentTarget | null = readPrimaryEnvironmentTarget,
+  topologyRead: DesktopBootstrapsRead,
 ): PrimaryEnvironmentTargetRead {
+  if (topologyRead._tag === "Failure") return topologyRead;
   try {
-    return { _tag: "Success", target: readTarget() };
+    return { _tag: "Success", target: readPrimaryEnvironmentTarget(topologyRead.primary) };
   } catch (cause) {
     return { _tag: "Failure", cause };
   }
@@ -605,7 +666,7 @@ function isRejectedBootstrapCredentialError(error: ConnectionAttemptError): bool
 
 export function secondaryRegistrationsToRetainAfterTopologyRead(
   previous: ReadonlyMap<string, CachedPlatformRegistration>,
-  topologyRead: DesktopSecondaryBootstrapsRead,
+  topologyRead: DesktopBootstrapsRead,
   nowEpochMs: number,
 ): ReadonlyMap<string, CachedPlatformRegistration> {
   if (topologyRead._tag === "Success") {
@@ -635,7 +696,8 @@ const layerPlatformConnectionSource = Layer.effect(
       const next = new Map<string, CachedPlatformRegistration>();
       const registrations: Array<PlatformConnectionRegistration> = [];
 
-      const primaryTopologyRead = readPrimaryEnvironmentTargetResult();
+      const topologyRead = readDesktopBootstrapsResult();
+      const primaryTopologyRead = readPrimaryEnvironmentTargetResult(topologyRead);
       const retainedPrimary = primaryRegistrationToRetainAfterTopologyRead(
         previous,
         primaryTopologyRead,
@@ -674,7 +736,6 @@ const layerPlatformConnectionSource = Layer.effect(
         }
       }
 
-      const topologyRead = readDesktopSecondaryBootstrapsResult();
       for (const [id, cached] of secondaryRegistrationsToRetainAfterTopologyRead(
         previous,
         topologyRead,
@@ -691,7 +752,7 @@ const layerPlatformConnectionSource = Layer.effect(
       } else {
         const rejected = yield* Ref.get(rejectedRef);
         const nextRejected = new Map<string, RejectedSecondaryBootstrap>();
-        for (const bootstrap of topologyRead.bootstraps) {
+        for (const bootstrap of topologyRead.secondaries) {
           // The cached bearer belongs to the endpoint, not to the bootstrap
           // token it was exchanged for: a new token must not drop a live
           // session (its removal also clears the environment's drafts). The
@@ -794,7 +855,7 @@ const layerPlatformConnectionSource = Layer.effect(
 const layerEnvironmentOwnedDataCleanup = Layer.succeed(
   Persistence.EnvironmentOwnedDataCleanup,
   Persistence.EnvironmentOwnedDataCleanup.of({
-    // @effect-diagnostics-next-line effectFnOpportunity:off -- capability callback, not a reusable function
+    // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- capability callback, not a reusable function
     clear: (environmentId) =>
       Effect.sync(() => {
         clearComposerDraftsEnvironment(environmentId);
@@ -807,30 +868,13 @@ const layerEnvironmentOwnedDataCleanup = Layer.succeed(
   }),
 );
 
-const layerRpcRequestObserver = Layer.succeed(
-  EnvironmentRpcRequestObserver,
-  EnvironmentRpcRequestObserver.of({
-    // @effect-diagnostics-next-line effectFnOpportunity:off -- capability callback, not a reusable function
-    observe: ({ environmentId, method }) =>
-      Effect.sync(() => {
-        nextObservedRpcRequestId += 1;
-        const requestId = `${environmentId}:${nextObservedRpcRequestId}`;
-        trackRpcRequestSent(requestId, method, `${method} · ${environmentId}`);
-        return Effect.sync(() => {
-          acknowledgeRpcRequest(requestId);
-        });
-      }),
-  }),
-);
-
 type ConnectionPlatformLayerSource =
   | typeof ConnectionStorage.layer
   | typeof layerConnectivity
   | typeof layerWakeups
   | typeof layerCapabilities
   | typeof layerPlatformConnectionSource
-  | typeof layerEnvironmentOwnedDataCleanup
-  | typeof layerRpcRequestObserver;
+  | typeof layerEnvironmentOwnedDataCleanup;
 
 export const layer: Layer.Layer<
   Layer.Success<ConnectionPlatformLayerSource>,
@@ -843,7 +887,6 @@ export const layer: Layer.Layer<
   layerCapabilities,
   layerPlatformConnectionSource,
   layerEnvironmentOwnedDataCleanup,
-  layerRpcRequestObserver,
 );
 
 export function currentClientMetadata() {

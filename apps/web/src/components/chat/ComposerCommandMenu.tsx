@@ -1,9 +1,9 @@
 import { formatProviderSkillDisplayName } from "@d4research/shared/inlineSkills";
-import type { ComposerPathSearchTarget } from "@d4research/client-runtime/state/threads";
 import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@d4research/client-runtime/providerSkills";
+import type { ComposerPathSearchTarget } from "@d4research/client-runtime/state/threads";
 import {
   type EnvironmentId,
   type EnvironmentMachineKind,
@@ -27,16 +27,24 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-
-import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
+import {
+  memo,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
-import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ComposerBanner } from "./ComposerBanner";
 
@@ -46,7 +54,7 @@ export type ComposerCommandItem =
       type: "path";
       path: string;
       pathKind: ProjectEntry["kind"];
-      searchTarget?: ComposerPathSearchTarget;
+      searchTarget: ComposerPathSearchTarget;
       label: string;
       description: string;
     }
@@ -184,6 +192,7 @@ function isOwnFocusTarget(list: HTMLElement, listId: string, node: EventTarget |
 
 export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   listId: string;
+  composerFormRef: RefObject<HTMLFormElement | null>;
   items: ComposerCommandItem[];
   resolvedTheme: "light" | "dark";
   isLoading: boolean;
@@ -193,6 +202,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   activeItemId: string | null;
   onHighlightedItemChange: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
+  onDismiss: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -205,6 +215,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   const highlightScrollTopRef = useRef<number | null>(null);
   const pointerHighlightedItemIdRef = useRef<string | null>(null);
   const previousActiveItemIdRef = useRef(props.activeItemId);
+  const previousListIdRef = useRef<string | null>(null);
   const [descriptionDismissed, setDescriptionDismissed] = useState(false);
   const [highlightedItemId, setHighlightedItemId] = useState(props.activeItemId);
   if (highlightedItemId !== props.activeItemId) {
@@ -212,9 +223,10 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     setDescriptionDismissed(false);
   }
 
+  const { onHighlightedItemChange } = props;
   const onPointerHighlight = (itemId: string) => {
     pointerHighlightedItemIdRef.current = itemId;
-    props.onHighlightedItemChange(itemId);
+    onHighlightedItemChange(itemId);
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Scrolls the active command DOM row into the visible menu viewport.
@@ -236,21 +248,32 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a highlight that arrives while focus is elsewhere keeps its tooltip closed
   useEffect(() => {
     const list = listRef.current;
-    const arrived = previousActiveItemIdRef.current === null;
+    const arrived =
+      previousActiveItemIdRef.current === null || previousListIdRef.current !== props.listId;
     previousActiveItemIdRef.current = props.activeItemId;
+    previousListIdRef.current = props.listId;
     if (!arrived || !props.activeItemId || !list) return;
     if (!isOwnFocusTarget(list, props.listId, list.ownerDocument.activeElement)) {
       setDescriptionDismissed(true);
     }
   }, [props.activeItemId, props.listId]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a modal or outside focus must close the portaled tooltip too
+  const onOutsidePointerDown = useEffectEvent((event: PointerEvent) => {
+    const path = event.composedPath();
+    const list = listRef.current;
+    const composerForm = props.composerFormRef.current;
+    if ((list && path.includes(list)) || (composerForm && path.includes(composerForm))) return;
+    props.onDismiss();
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the portaled tooltip on modal/focus loss and dismisses the drawer on outside pointer down
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
     const doc = list.ownerDocument;
     const isOwn = (node: EventTarget | null) => isOwnFocusTarget(list, props.listId, node);
     const ac = new AbortController();
+    const onPointerDown = (event: PointerEvent) => onOutsidePointerDown(event);
     const onFocusIn = (event: FocusEvent) => {
       if (!isOwn(event.target) || list.closest(HIDDEN_BY_MODAL)) return;
       const vp = list.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
@@ -267,6 +290,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
       attributes: true,
       attributeFilter: ["aria-hidden", "inert"],
     });
+    doc.addEventListener("pointerdown", onPointerDown, { capture: true, signal: ac.signal });
     doc.addEventListener("focusin", onFocusIn, { capture: true, signal: ac.signal });
     doc.addEventListener("focusout", onFocusOut, { capture: true, signal: ac.signal });
     return () => {
@@ -341,7 +365,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             ))}
           </CommandList>
         ) : (
-          <div className="px-5 pt-3.5 pb-7">
+          <div className="px-5 py-3.5">
             {props.triggerKind === "directive" ? (
               <CommandGroup>
                 <CommandGroupLabel className="px-0 pt-0 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-secondary-label">
@@ -358,9 +382,9 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 </CommandGroupLabel>
                 <p className="text-secondary-label text-xs">
                   {props.isLoading
-                    ? gt`Searching workspace skills...`
+                    ? "Searching workspace skills..."
                     : (props.emptyStateText ??
-                      gt`No skills found. Try / to browse provider commands.`)}
+                      "No skills found. Try / to browse provider commands.")}
                 </p>
               </CommandGroup>
             ) : (
@@ -369,12 +393,12 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                   ? props.triggerKind === "slash-command"
                     ? gt`Searching workspace skills...`
                     : props.triggerKind === "pull-request"
-                      ? gt`Finding pull request...`
-                      : gt`Searching workspace files...`
+                      ? "Finding pull request..."
+                      : "Searching workspace files..."
                   : (props.emptyStateText ??
                     (props.triggerKind === "path"
-                      ? gt`No matching files or folders.`
-                      : gt`No matching command.`))}
+                      ? "No matching files or folders."
+                      : "No matching command."))}
               </p>
             )}
           </div>
@@ -406,9 +430,14 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rendered description so only cut-off text gets a tooltip
   useLayoutEffect(() => {
     const description = descriptionRef.current;
-    setDescriptionTruncated(
-      props.isActive && !!description && description.scrollWidth > description.clientWidth,
-    );
+    if (!props.isActive || !description) {
+      setDescriptionTruncated(false);
+      return;
+    }
+    const measure = () =>
+      setDescriptionTruncated(description.scrollWidth > description.clientWidth);
+    measure();
+    return observeResize(description, measure);
   }, [props.isActive]);
 
   return (
@@ -501,13 +530,16 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             render={
               <span
                 ref={descriptionRef}
+                dir={props.item.type === "path" ? "ltr" : "auto"}
                 className="min-w-0 flex-1 truncate text-left text-secondary-label text-xs"
               />
             }
           >
             {props.item.description}
           </TooltipTrigger>
-          <TooltipPopup>{props.item.description}</TooltipPopup>
+          <TooltipPopup dir={props.item.type === "path" ? "ltr" : undefined}>
+            {props.item.description}
+          </TooltipPopup>
         </Tooltip>
         {skillSourceKind ? (
           <SkillSourceBadge

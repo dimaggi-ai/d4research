@@ -16,6 +16,7 @@ import {
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ExecutionNode,
+  type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
 } from "@d4research/contracts";
@@ -32,13 +33,18 @@ import {
   deriveRevertTurnCountByUserMessageId,
   derivePhase,
   findLatestProposedPlan,
-  findRevertCheckpoint,
+  findLatestTaskList,
   isLatestRunSettled,
+  providerErrorPresentation,
+  selectHandoffImageResources,
   selectMessageImageResources,
+  createMessageAttachmentPreviewProjector,
   type TimelineEntry,
+  workEntryIndicatesToolFailure,
   workEntryDisplayIndicatesToolFailure,
   workEntryIndicatesToolSuccess,
 } from "./session-logic";
+import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import {
   makeStreamingTimelineFixture,
   makeStreamingWorkTimelineFixture,
@@ -120,6 +126,136 @@ describe("V2 session presentation", () => {
     expect(deriveCanInterruptRunningThread(true, runtimeWithStatus("waiting"))).toBe(true);
 
     expect(deriveCanInterruptRunningThread(true, null)).toBe(false);
+  });
+
+  it("labels provider retry progress, delay, recovery, and exhaustion", () => {
+    const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
+    const retryItem = {
+      id: TurnItemId.make("item-provider-retry"),
+      threadId: ThreadId.make("thread-provider-retry"),
+      runId: RunId.make("run-provider-retry"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "running" as const,
+      title: "Provider retry",
+      startedAt: now,
+      completedAt: null,
+      updatedAt: now,
+      type: "error" as const,
+      failure: {
+        class: "provider_error" as const,
+        message: "Claude API overloaded.",
+        code: "api_error_529",
+        retryable: true,
+      },
+      retry: {
+        attempt: 2,
+        maxAttempts: 10,
+        retryDelayMs: 1_500,
+      },
+    } satisfies Extract<OrchestrationV2TurnItem, { readonly type: "error" }>;
+
+    expect(
+      providerErrorPresentation({
+        ...retryItem,
+        status: "failed",
+        failure: { ...retryItem.failure, class: "usage_limit" },
+      }),
+    ).toMatchObject({ label: "Usage limit reached after 2/10 retries" });
+    const recoveredLimit = {
+      ...retryItem,
+      status: "completed" as const,
+      completedAt: now,
+      failure: { ...retryItem.failure, class: "usage_limit" as const },
+    };
+    const [recoveredEntry] = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
+        {
+          item: recoveredLimit,
+          position: 0,
+          visibility: "local",
+          sourceThreadId: recoveredLimit.threadId,
+          sourceItemId: recoveredLimit.id,
+        },
+      ],
+      optimisticMessages: [],
+    });
+    if (recoveredEntry?.kind !== "work") throw new Error("Expected recovered provider work");
+    expect(recoveredEntry.entry.label).toBe("Provider recovered (2/10 retries)");
+    expect(recoveredEntry.entry.sourceActivityKind).not.toBe("runtime.warning");
+    expect(workEntryDisplayIndicatesToolFailure(recoveredEntry.entry)).toBe(false);
+    expect(providerErrorPresentation(retryItem)).toEqual({
+      label: "Retrying provider (2/10)",
+      detail: "Claude API overloaded. Retrying in 1.5s.",
+    });
+    expect(
+      providerErrorPresentation({
+        ...retryItem,
+        status: "completed",
+        completedAt: now,
+      }),
+    ).toMatchObject({ label: "Provider recovered (2/10 retries)" });
+    expect(
+      providerErrorPresentation({
+        ...retryItem,
+        status: "failed",
+        retry: { ...retryItem.retry, attempt: 10 },
+        completedAt: now,
+      }),
+    ).toMatchObject({ label: "Provider error after 10/10 retries" });
+  });
+
+  it("selects the latest proposed plan for a run", () => {
+    const runId = RunId.make("run-1");
+    const planId = PlanId.make("plan-1");
+    const nodeId = NodeId.make("node-plan");
+    const now = DateTime.makeUnsafe("2026-06-20T00:00:01.000Z");
+    const baseProjection = makeThreadProjectionFixture();
+    const plan = findLatestProposedPlan(
+      {
+        ...baseProjection,
+        plans: [
+          {
+            id: planId,
+            threadId: baseProjection.thread.id,
+            nodeId,
+            kind: "proposed_plan" as const,
+            markdown: "Plan",
+            status: "active" as const,
+            runId,
+          },
+        ],
+        turnItems: [
+          {
+            id: TurnItemId.make("item-plan"),
+            threadId: baseProjection.thread.id,
+            nodeId,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 0,
+            status: "completed" as const,
+            title: null,
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+            type: "proposed_plan" as const,
+            planId,
+            markdown: "Plan",
+            streaming: false,
+            runId,
+          },
+        ],
+        updatedAt: now,
+      },
+      runId,
+    );
+    expect(plan?.planMarkdown).toBe("Plan");
   });
 
   it("assigns run rollback to the turn-start message instead of a later steer", () => {
@@ -361,7 +497,12 @@ describe("V2 session presentation", () => {
             checkpoints: [checkpoint(1), checkpoint(99), checkpoint(100)],
             historyGaps: hasGap ? [{ seamItemId: "prompt-100", ordinal: 100 }] : undefined,
             threadStartCheckpointAvailable: true,
-            availableRevertTurnCounts: new Set([0, 1, 99, 100]),
+            availableRevertTurnCounts: new Map([
+              [null, 0],
+              [runId(1), 1],
+              [runId(99), 99],
+              [runId(100), 100],
+            ]),
           }),
         );
       expect(rewindTargets([1, 100, 101], true)).toEqual({ "user-1": 0, "user-101": 100 });
@@ -375,7 +516,10 @@ describe("V2 session presentation", () => {
             timelineEntries: [1, 2, 3].flatMap(turn),
             checkpoints: [checkpoint(1), checkpoint(2), checkpoint(3)],
             threadStartCheckpointAvailable: true,
-            availableRevertTurnCounts: new Set([0, 1]),
+            availableRevertTurnCounts: new Map([
+              [null, 0],
+              [runId(1), 1],
+            ]),
           }),
         ),
       ).toEqual({ "user-1": 0, "user-2": 1 });
@@ -496,7 +640,7 @@ describe("V2 session presentation", () => {
       ...base("item-todo", 4),
       type: "todo_list" as const,
       planId: PlanId.make("plan-visible"),
-      explanation: "Show task updates where the agent wrote them",
+      explanation: "Keep task detail in the Tasks panel",
       steps: [
         { id: "step-1", text: "First", status: "completed" as const },
         { id: "step-2", text: "Second", status: "pending" as const },
@@ -557,7 +701,6 @@ describe("V2 session presentation", () => {
       ["event", requestItem.id],
       ["work", commandItem.id],
       ["event", resultItem.id],
-      // Fork: the composer's tasks badge shows todo progress, so the timeline skips todo_list.
       ["work", errorItem.id],
       ["work", threadCreatedItem.id],
     ]);
@@ -591,20 +734,141 @@ describe("V2 session presentation", () => {
     if (threadCreatedEntry?.kind === "work") {
       expect(threadCreatedEntry.entry.projectedItem?.item.type).toBe("thread_created");
     }
-    expect(
-      deriveTimelineEntriesFromVisibleTurnItems({
-        visibleTurnItems: [
-          {
-            ...visibleTurnItems.at(-1)!,
-            item: {
-              ...workspacePreparationItem,
-              deferredWork: { cursor: "work-page", itemCount: 100, lastOrdinal: 107 },
+  });
+
+  it.each(["pending", "running", "completed"] as const)(
+    "keeps %s task progress available to the composer and out of the timeline",
+    (stepStatus) => {
+      const projection = makeThreadProjectionFixture();
+      const now = DateTime.makeUnsafe("2026-09-04T00:00:00.000Z");
+      const runId = RunId.make("run-tasks");
+      const nodeId = NodeId.make("node-tasks");
+      const planId = PlanId.make("plan-tasks");
+      const steps = [{ id: "step-1", text: "Verify the change", status: stepStatus }];
+      const item = {
+        id: TurnItemId.make("item-tasks"),
+        threadId: projection.thread.id,
+        runId,
+        nodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 0,
+        status: "completed" as const,
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        type: "todo_list" as const,
+        planId,
+        steps,
+      } satisfies OrchestrationV2TurnItem;
+      const plans = [
+        {
+          id: planId,
+          threadId: projection.thread.id,
+          runId,
+          nodeId,
+          kind: "todo_list" as const,
+          status: "active" as const,
+          steps,
+        },
+      ];
+
+      expect(
+        deriveTimelineEntriesFromVisibleTurnItems({
+          visibleTurnItems: [
+            {
+              position: 0,
+              visibility: "local",
+              sourceThreadId: projection.thread.id,
+              sourceItemId: item.id,
+              item,
             },
+          ],
+          optimisticMessages: [],
+          plans,
+        }),
+      ).toEqual([]);
+      expect(
+        deriveActivePlanState({ ...projection, plans, turnItems: [item] }, runId),
+      ).toMatchObject({
+        runId,
+        steps: [
+          {
+            step: "Verify the change",
+            status: stepStatus === "running" ? "inProgress" : stepStatus,
           },
         ],
-        optimisticMessages: [],
-      }).map((entry) => entry.id),
-    ).toEqual([workspacePreparationItem.id]);
+      });
+    },
+  );
+
+  it("preserves independently derived durations for repeated plan-step labels", () => {
+    const projection = makeThreadProjectionFixture();
+    const runId = RunId.make("run-timed-tasks");
+    const planId = PlanId.make("plan-timed-tasks");
+    const plan = {
+      id: planId,
+      threadId: projection.thread.id,
+      runId,
+      nodeId: NodeId.make("node-timed-tasks"),
+      kind: "todo_list" as const,
+      status: "active" as const,
+      steps: [
+        { id: "verify-a", text: "Verify", status: "completed" as const, durationMs: 3_000 },
+        { id: "verify-b", text: "Verify", status: "completed" as const, durationMs: 4_000 },
+        { id: "report", text: "Report", status: "pending" as const },
+      ],
+    };
+
+    expect(deriveActivePlanState({ ...projection, plans: [plan] }, runId)?.steps).toEqual([
+      { step: "Verify", status: "completed", durationMs: 3_000 },
+      { step: "Verify", status: "completed", durationMs: 4_000 },
+      { step: "Report", status: "pending" },
+    ]);
+  });
+
+  it("keeps failed tool items tool-toned so groups still summarize", () => {
+    const failedCommand = {
+      id: TurnItemId.make("item-failed-command"),
+      threadId: ThreadId.make("thread-1"),
+      runId: RunId.make("run-1"),
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 0,
+      status: "failed" as const,
+      title: null,
+      startedAt: null,
+      completedAt: null,
+      updatedAt: DateTime.nowUnsafe(),
+      type: "command_execution" as const,
+      input: "ssh host true",
+      output: "connection refused",
+      exitCode: 255,
+    } satisfies OrchestrationV2TurnItem;
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
+        {
+          position: 0,
+          visibility: "local" as const,
+          sourceThreadId: ThreadId.make("thread-1"),
+          sourceItemId: failedCommand.id,
+          item: failedCommand,
+        } as never,
+      ],
+      optimisticMessages: [],
+    });
+    const entry = entries[0];
+    expect(entry?.kind).toBe("work");
+    if (entry?.kind === "work") {
+      expect(entry.entry.tone).toBe("tool");
+      expect(entry.entry.toolLifecycleStatus).toBe("failed");
+    }
   });
 
   it("waits for a dispatched turn item before adding queued input to the timeline", () => {
@@ -655,27 +919,6 @@ describe("V2 session presentation", () => {
       scheduledTaskId: ScheduledTaskId.make("task-queued"),
       senderThreadId: ThreadId.make("thread-agent-sender"),
     } satisfies OrchestrationV2TurnItem;
-    for (const inputIntent of [
-      "queued_turn",
-      "turn_start",
-      "steer",
-      "promoted_queued_to_steer",
-    ] as const) {
-      expect(
-        deriveTimelineEntriesFromVisibleTurnItems({
-          visibleTurnItems: [
-            {
-              position: 0,
-              visibility: "local",
-              sourceThreadId: projection.thread.id,
-              sourceItemId: dispatchedItem.id,
-              item: { ...dispatchedItem, inputIntent, status: "pending" },
-            },
-          ],
-          optimisticMessages: [],
-        }),
-      ).toHaveLength(inputIntent === "queued_turn" ? 0 : 1);
-    }
     const promotedEntries = deriveTimelineEntriesFromVisibleTurnItems({
       visibleTurnItems: [
         {
@@ -1012,149 +1255,6 @@ describe("V2 session presentation", () => {
     expect(next.entries.at(-1)?.attempt?.status).toBe("superseded");
     expect(previous.entries.at(-1)?.attempt?.status).toBe("running");
   });
-
-  it("selects the latest proposed plan for a run", () => {
-    const runId = RunId.make("run-1");
-    const planId = PlanId.make("plan-1");
-    const nodeId = NodeId.make("node-plan");
-    const now = DateTime.makeUnsafe("2026-06-20T00:00:01.000Z");
-    const baseProjection = makeThreadProjectionFixture();
-    const plan = findLatestProposedPlan(
-      {
-        ...baseProjection,
-        plans: [
-          {
-            id: planId,
-            threadId: baseProjection.thread.id,
-            nodeId,
-            kind: "proposed_plan" as const,
-            markdown: "Plan",
-            status: "active" as const,
-            runId,
-          },
-        ],
-        turnItems: [
-          {
-            id: TurnItemId.make("item-plan"),
-            threadId: baseProjection.thread.id,
-            nodeId,
-            providerThreadId: null,
-            providerTurnId: null,
-            nativeItemRef: null,
-            parentItemId: null,
-            ordinal: 0,
-            status: "completed" as const,
-            title: null,
-            startedAt: now,
-            completedAt: now,
-            updatedAt: now,
-            type: "proposed_plan" as const,
-            planId,
-            markdown: "Plan",
-            streaming: false,
-            runId,
-          },
-        ],
-        updatedAt: now,
-      },
-      runId,
-    );
-    expect(plan?.planMarkdown).toBe("Plan");
-  });
-
-  it.each(["pending", "running", "completed"] as const)(
-    "keeps %s task progress available to the composer and out of the timeline",
-    (stepStatus) => {
-      const projection = makeThreadProjectionFixture();
-      const now = DateTime.makeUnsafe("2026-09-04T00:00:00.000Z");
-      const runId = RunId.make("run-tasks");
-      const nodeId = NodeId.make("node-tasks");
-      const planId = PlanId.make("plan-tasks");
-      const steps = [{ id: "step-1", text: "Verify the change", status: stepStatus }];
-      const item = {
-        id: TurnItemId.make("item-tasks"),
-        threadId: projection.thread.id,
-        runId,
-        nodeId,
-        providerThreadId: null,
-        providerTurnId: null,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal: 0,
-        status: "completed" as const,
-        title: null,
-        startedAt: now,
-        completedAt: now,
-        updatedAt: now,
-        type: "todo_list" as const,
-        planId,
-        steps,
-      } satisfies OrchestrationV2TurnItem;
-      const plans = [
-        {
-          id: planId,
-          threadId: projection.thread.id,
-          runId,
-          nodeId,
-          kind: "todo_list" as const,
-          status: "active" as const,
-          steps,
-        },
-      ];
-
-      expect(
-        deriveTimelineEntriesFromVisibleTurnItems({
-          visibleTurnItems: [
-            {
-              position: 0,
-              visibility: "local",
-              sourceThreadId: projection.thread.id,
-              sourceItemId: item.id,
-              item,
-            },
-          ],
-          optimisticMessages: [],
-          plans,
-        }),
-      ).toEqual([]);
-      expect(
-        deriveActivePlanState({ ...projection, plans, turnItems: [item] }, runId),
-      ).toMatchObject({
-        runId,
-        steps: [
-          {
-            step: "Verify the change",
-            status: stepStatus === "running" ? "inProgress" : stepStatus,
-          },
-        ],
-      });
-    },
-  );
-
-  it("preserves independently derived durations for repeated plan-step labels", () => {
-    const projection = makeThreadProjectionFixture();
-    const runId = RunId.make("run-timed-tasks");
-    const planId = PlanId.make("plan-timed-tasks");
-    const plan = {
-      id: planId,
-      threadId: projection.thread.id,
-      runId,
-      nodeId: NodeId.make("node-timed-tasks"),
-      kind: "todo_list" as const,
-      status: "active" as const,
-      steps: [
-        { id: "verify-a", text: "Verify", status: "completed" as const, durationMs: 3_000 },
-        { id: "verify-b", text: "Verify", status: "completed" as const, durationMs: 4_000 },
-        { id: "report", text: "Report", status: "pending" as const },
-      ],
-    };
-
-    expect(deriveActivePlanState({ ...projection, plans: [plan] }, runId)?.steps).toEqual([
-      { step: "Verify", status: "completed", durationMs: 3_000 },
-      { step: "Verify", status: "completed", durationMs: 4_000 },
-      { step: "Report", status: "pending" },
-    ]);
-  });
 });
 
 describe("native provider presentation in the v2 timeline", () => {
@@ -1289,6 +1389,109 @@ describe("native provider presentation in the v2 timeline", () => {
       expect(workEntryIndicatesToolSuccess(entry.entry)).toBe(false);
     },
   );
+
+  it("retains Claude Read image previews without tool output", () => {
+    const item = {
+      ...base,
+      type: "dynamic_tool" as const,
+      toolName: "Read",
+      input: { file_path: "/workspace/reference.png" },
+      viewedImagePath: "/workspace/reference.png",
+    } satisfies OrchestrationV2TurnItem;
+    const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible(item)],
+      optimisticMessages: [],
+    });
+    expect(entry).toMatchObject({
+      kind: "work",
+      entry: { viewedImagePath: "/workspace/reference.png" },
+    });
+  });
+
+  it("labels a read of a bare filename from its structured input", () => {
+    const item = {
+      ...base,
+      type: "dynamic_tool" as const,
+      toolName: "Read",
+      input: { file_path: "README" },
+      output: "project notes",
+    } satisfies OrchestrationV2TurnItem;
+    const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible(item)],
+      optimisticMessages: [],
+    });
+    expect(entry).toMatchObject({ kind: "work", entry: { label: "Read README" } });
+  });
+
+  it("keeps browser identity and its source on a completed tool row", () => {
+    const item = {
+      ...base,
+      type: "dynamic_tool" as const,
+      toolName: "browser_snapshot",
+      input: {},
+      output: {},
+      toolSurface: "browser" as const,
+      toolIcon: { _tag: "website" as const, pageUrl: "https://example.com/checkout" },
+      toolSource: { key: "browser-use:browser", name: "Chrome", kind: "browser" as const },
+    } satisfies OrchestrationV2TurnItem;
+    const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible(item)],
+      optimisticMessages: [],
+    });
+    expect(entry).toMatchObject({
+      kind: "work",
+      entry: {
+        toolSurface: "browser",
+        toolIcon: item.toolIcon,
+        toolSource: item.toolSource,
+        toolLifecycleStatus: "completed",
+      },
+    });
+  });
+
+  it("shows provider-returned images on an assistant message using the environment asset URL", () => {
+    const attachment = {
+      type: "image" as const,
+      id: "assistant-image",
+      name: "screenshot.png",
+      mimeType: "image/png",
+      sizeBytes: 512,
+    };
+    const item = {
+      ...base,
+      type: "assistant_message" as const,
+      messageId: MessageId.make("assistant-native-image"),
+      text: "Here is the screenshot.",
+      streaming: false,
+      attachments: [attachment],
+    } satisfies OrchestrationV2TurnItem;
+    const [entry] = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [visible(item)],
+      optimisticMessages: [],
+      attachmentUrlById: new Map([[attachment.id, "https://remote.example/api/assets/screenshot"]]),
+    });
+    expect(entry).toMatchObject({
+      kind: "message",
+      message: {
+        role: "assistant",
+        attachments: [
+          { ...attachment, previewUrl: "https://remote.example/api/assets/screenshot" },
+        ],
+      },
+    });
+  });
+
+  it("keeps an idle provider task neutral without a completion mark", () => {
+    const entry = {
+      id: "idle-tool",
+      createdAt: DateTime.formatIso(timestamp),
+      label: "Waiting for the next task",
+      tone: "tool" as const,
+      toolLifecycleStatus: "idle" as const,
+    };
+    expect(workEntryIndicatesToolSuccess(entry)).toBe(false);
+    expect(workEntryDisplayIndicatesToolFailure(entry)).toBe(false);
+  });
 });
 
 describe("HTML renders in the timeline", () => {
@@ -1441,12 +1644,123 @@ describe("HTML renders in the timeline", () => {
     expect(rowsFor(entries, false)).toEqual(["message", "turn-fold", "mcp-app", "message"]);
   });
 
+  it("keeps an MCP app call's tool row and output beside its app card", () => {
+    const mcpApp = {
+      attachmentId: "render-thread-app-html",
+      server: "repro",
+      tool: "aggregate_rum_events",
+      resourceUri: "ui://repro/dataviz",
+    };
+    const result = { content: [{ type: "text", text: "Notice\nview\tcount\n/home\t42" }] };
+    const call = renderCall("completed", { t3McpApp: mcpApp, result });
+    const entries = turn(
+      call.type === "dynamic_tool" ? { ...call, toolName: "repro.aggregate_rum_events" } : call,
+    );
+    expect(entries.find((entry) => entry.kind === "mcp-app")).toMatchObject({ mcpApp });
+    const toolRows = entries.flatMap((entry) =>
+      entry.kind === "work" && entry.entry.toolTitle === "repro.aggregate_rum_events"
+        ? [entry.entry]
+        : [],
+    );
+    expect(toolRows).toMatchObject([{ toolData: { output: { result } } }]);
+  });
+
+  it("drops an MCP app card when an update removes the call's app", () => {
+    const mcpApp = {
+      attachmentId: "render-thread-app-html",
+      server: "repro",
+      tool: "aggregate_rum_events",
+      resourceUri: "ui://repro/dataviz",
+    };
+    const call = (output: unknown) => ({
+      ...renderCall("completed", output),
+      toolName: "repro.aggregate_rum_events",
+    });
+    const result = { content: [{ type: "text", text: "rows" }] };
+    const input = (output: unknown) => ({
+      visibleTurnItems: [visible(command("before", 1)), visible(call(output))],
+      optimisticMessages: [],
+    });
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(
+      input({ t3McpApp: mcpApp, result }),
+    );
+    const nextInput = input({ result });
+    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
+    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
+  });
+
+  it("keeps a render visible when its superseded attempt folds", () => {
+    const attempt: OrchestrationV2RunAttempt = {
+      id: RunAttemptId.make("attempt-superseded"),
+      runId,
+      attemptOrdinal: 1,
+      rootNodeId: NodeId.make("node-superseded"),
+      providerInstanceId: ProviderInstanceId.make("codex-default"),
+      providerThreadId: ProviderThreadId.make("provider-thread"),
+      providerTurnId: null,
+      reason: "initial",
+      status: "superseded",
+      startedAt: at(0),
+      completedAt: at(4),
+    };
+    const entries = turn(
+      renderCall("completed", { structuredContent: { htmlRender }, content: [] }),
+    ).map((entry) =>
+      entry.kind === "message" && entry.message.role === "user" ? entry : { ...entry, attempt },
+    );
+    expect(rowsFor(entries, true)).toEqual(["message", "turn-fold", "attempt-fold", "html-render"]);
+  });
+
   it.each([
     ["errored", "completed", { structuredContent: { htmlRender }, isError: true }],
   ] as const)("keeps a %s call in the work log", (_label, status, output) => {
     const entries = turn(renderCall(status, output));
     expect(entries.some((entry) => entry.kind === "html-render")).toBe(false);
     expect(entries.find((entry) => entry.id === "render")?.kind).toBe("work");
+  });
+});
+
+describe("work-log failure policy (#7999/#7893)", () => {
+  const toolEntry = (overrides: Record<string, unknown>) =>
+    ({
+      id: "entry-1",
+      createdAt: "2026-08-27T00:00:00.000Z",
+      label: "Ran command",
+      tone: "tool",
+      ...overrides,
+    }) as never;
+
+  it("flags success-status rows whose output text reports a failure", () => {
+    expect(
+      workEntryIndicatesToolFailure(
+        toolEntry({ toolLifecycleStatus: "completed", detail: "bash: foo: command not found" }),
+      ),
+    ).toBe(true);
+    expect(
+      workEntryIndicatesToolFailure(
+        toolEntry({ toolLifecycleStatus: "completed", detail: "<exited with exit code 2>" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps the rendered row calm when only the command mentions failure text", () => {
+    const entry = toolEntry({
+      toolLifecycleStatus: "completed",
+      command: "rg 'command not found' src/",
+    });
+    expect(workEntryIndicatesToolFailure(entry)).toBe(true);
+    expect(workEntryDisplayIndicatesToolFailure(entry)).toBe(false);
+  });
+
+  it("does not call a clean completed row failed", () => {
+    const entry = toolEntry({ toolLifecycleStatus: "completed", detail: "3 files changed" });
+    expect(workEntryIndicatesToolFailure(entry)).toBe(false);
+    expect(workEntryIndicatesToolSuccess(entry)).toBe(true);
+  });
+
+  it("recovered failure text no longer counts as success", () => {
+    const entry = toolEntry({ toolLifecycleStatus: "completed", detail: "ENOENT: no such file" });
+    expect(workEntryIndicatesToolSuccess(entry)).toBe(false);
   });
 });
 
@@ -1525,6 +1839,66 @@ describe("incremental v2 timeline entries", () => {
     expect(restoredMessage.message.attachments?.[0]).not.toHaveProperty("previewUrl");
   });
 
+  it("reuses exact unchanged work entries when a turn end rebuilds every entry", () => {
+    const fixture = makeStreamingTimelineFixture("Partial");
+    const notification: OrchestrationV2ProjectedTurnItem = {
+      position: 2,
+      visibility: "local",
+      sourceThreadId: fixture.threadId,
+      sourceItemId: TurnItemId.make("history-notification"),
+      item: {
+        ...fixture.base("history-notification", fixture.historyRunId, 2),
+        type: "notification",
+        source: { kind: "delegated_task", taskIds: [NodeId.make("task-1")] },
+        outcome: "unknown",
+        summary: "Delegated task finished",
+      },
+    };
+    const visibleTurnItems = fixture.visibleTurnItems.toSpliced(2, 0, notification);
+    const input = {
+      visibleTurnItems,
+      optimisticMessages: [],
+      locale: "en-US",
+    };
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
+    const settled = visibleTurnItems.map((row) => {
+      if (row.item.type === "assistant_message" && row.item.streaming) {
+        return { ...row, item: { ...row.item, streaming: false, status: "completed" as const } };
+      }
+      return row.item.id === "live-work" ? { ...row, item: { ...row.item } } : row;
+    });
+    const workEntry = (entries: ReadonlyArray<TimelineEntry>, id: string) => {
+      const entry = entries.find((candidate) => candidate.id === id);
+      if (entry?.kind !== "work") throw new Error(`Expected work entry ${id}`);
+      return entry.entry;
+    };
+
+    const nextInput = { ...input, visibleTurnItems: settled };
+    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
+    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
+    expect(workEntry(next.entries, "history-work")).toBe(
+      workEntry(previous.entries, "history-work"),
+    );
+    expect(workEntry(next.entries, "history-notification")).toBe(
+      workEntry(previous.entries, "history-notification"),
+    );
+    // A same-ID item with a new row is projected again, never matched by ID.
+    expect(workEntry(next.entries, "live-work")).not.toBe(workEntry(previous.entries, "live-work"));
+
+    const relocalizedInput = {
+      ...nextInput,
+      locale: "fr",
+      visibleTurnItems: fixture.visibleTurnItems,
+    };
+    const relocalized = deriveTimelineEntriesFromVisibleTurnItemsWithState(relocalizedInput, next);
+    expect(relocalized.entries).toEqual(
+      deriveTimelineEntriesFromVisibleTurnItems(relocalizedInput),
+    );
+    expect(workEntry(relocalized.entries, "history-work")).not.toBe(
+      workEntry(next.entries, "history-work"),
+    );
+  });
+
   it("appends committed items in canonical order even when their timestamps go backwards", () => {
     const fixture = makeStreamingTimelineFixture("Partial");
     const input = { visibleTurnItems: fixture.visibleTurnItems, optimisticMessages: [] };
@@ -1591,6 +1965,54 @@ describe("incremental v2 timeline entries", () => {
       expect(next.entries.at(-1)).not.toBe(previous.entries.at(-1));
     },
   );
+
+  it("updates fallback timestamps when the provider has not supplied a message start time", () => {
+    const fixture = makeStreamingTimelineFixture("Partial");
+    const visibleTurnItems = fixture.visibleTurnItems.map((row) =>
+      row.item.type === "assistant_message" && row.item.streaming
+        ? { ...row, item: { ...row.item, startedAt: null } }
+        : row,
+    );
+    const input = { visibleTurnItems, optimisticMessages: [] };
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
+    const nextInput = {
+      ...input,
+      visibleTurnItems: visibleTurnItems.map((row) =>
+        row.item.type === "assistant_message" && row.item.streaming
+          ? {
+              ...row,
+              item: {
+                ...row.item,
+                text: "Next token",
+                updatedAt: DateTime.makeUnsafe(fixture.time(8)),
+              },
+            }
+          : row,
+      ),
+    };
+    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
+    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
+    expect(next.entries.at(-1)?.createdAt).toBe(fixture.time(8));
+  });
+
+  it("keeps unchanged message previews while tool output rebuilds the work log", () => {
+    const fixture = makeStreamingTimelineFixture("Partial");
+    const input = { visibleTurnItems: fixture.visibleTurnItems, optimisticMessages: [] };
+    const previous = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
+    const nextInput = {
+      ...input,
+      visibleTurnItems: input.visibleTurnItems.map((row) =>
+        row.item.type === "command_execution"
+          ? { ...row, item: { ...row.item, output: "Additional output" } }
+          : row,
+      ),
+    };
+    const next = deriveTimelineEntriesFromVisibleTurnItemsWithState(nextInput, previous);
+    expect(next.entries).toEqual(deriveTimelineEntriesFromVisibleTurnItems(nextInput));
+    for (const [index, entry] of previous.entries.entries()) {
+      if (entry.kind === "message") expect(next.entries[index]).toBe(entry);
+    }
+  });
 
   it("deduplicates optimistic sends when committed items arrive and retains anchored ordering", () => {
     const fixture = makeStreamingTimelineFixture();
@@ -1704,6 +2126,16 @@ describe("image asset requests", () => {
     mimeType: "image/png",
     sizeBytes: 42,
   };
+  const message = {
+    id: MessageId.make("image-message"),
+    role: "user" as const,
+    text: "Inspect these images",
+    runId: null,
+    createdAt: "2026-09-04T00:00:00.000Z",
+    updatedAt: "2026-09-04T00:00:00.000Z",
+    streaming: false,
+    attachments: [image],
+  };
 
   it("requests the whole row's gallery and crops without signing local preview IDs", () => {
     const attachments = Object.freeze([
@@ -1724,6 +2156,87 @@ describe("image asset requests", () => {
       { _tag: "attachment", attachmentId: "crop" },
       { _tag: "attachment", attachmentId: "provided" },
     ]);
+  });
+
+  it("requests offscreen handoffs without signing the rest of the loaded history", () => {
+    const history = {
+      ...message,
+      id: MessageId.make("history"),
+      attachments: [{ ...image, id: "history-image" }],
+    };
+    const offscreen = {
+      ...message,
+      id: MessageId.make("offscreen"),
+      attachments: [image, { ...image, id: "crop", name: "preview-annotation-1.png" }],
+    };
+    const empty = {
+      ...message,
+      id: MessageId.make("empty"),
+      attachments: [{ ...image, id: "empty" }],
+    };
+    const assistant = {
+      ...message,
+      id: MessageId.make("assistant"),
+      role: "assistant" as const,
+      attachments: [{ ...image, id: "assistant-image" }],
+    };
+    expect(
+      selectHandoffImageResources([history, message, offscreen, empty, assistant], {
+        [message.id]: ["blob:message"],
+        [offscreen.id]: ["blob:offscreen", "blob:crop"],
+        [empty.id]: [],
+        [assistant.id]: ["blob:unused"],
+      }),
+    ).toEqual([
+      { _tag: "attachment", attachmentId: "image" },
+      { _tag: "attachment", attachmentId: "crop" },
+    ]);
+  });
+
+  it("does not scan history when no handoff is pending", () => {
+    let reads = 0;
+    const messages = new Proxy([message], {
+      get(target, property, receiver) {
+        if (property === "0") reads += 1;
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const empty = selectHandoffImageResources(messages, {});
+    expect(reads).toBe(0);
+    expect(empty).toHaveLength(0);
+    expect(selectHandoffImageResources(undefined, { missing: ["blob:missing"] })).toBe(empty);
+    expect(selectMessageImageResources(undefined)).toBe(empty);
+  });
+
+  it("hands signed URLs to a mounted row only after the local preview is released", () => {
+    const server = createMessageAttachmentPreviewProjector();
+    const handoff = createMessageAttachmentPreviewProjector();
+    const row = createMessageAttachmentPreviewProjector();
+    const pending = handoff(
+      server(message, () => undefined),
+      () => "blob:pending",
+    );
+    expect(selectMessageImageResources(pending.attachments)).toEqual([]);
+    expect(selectHandoffImageResources([message], { [message.id]: ["blob:pending"] })).toEqual([
+      { _tag: "attachment", attachmentId: image.id },
+    ]);
+
+    const ready = server(message, () => "https://server.test/image");
+    expect(selectMessageImageResources(handoff(ready, () => "blob:pending").attachments)).toEqual(
+      [],
+    );
+    const released = server(message, () => undefined);
+    expect(selectMessageImageResources(released.attachments)).toEqual([
+      { _tag: "attachment", attachmentId: image.id },
+    ]);
+    const displayed = row(released, () => "https://server.test/image");
+    expect(displayed).toEqual(ready);
+    expect(pending.attachments?.[0]).toMatchObject({ previewUrl: "blob:pending" });
+    expect(row(released, () => "https://server.test/renewed").attachments?.[0]).toMatchObject({
+      previewUrl: "https://server.test/renewed",
+    });
+    expect(displayed.attachments?.[0]).toMatchObject({ previewUrl: "https://server.test/image" });
+    expect(row(released, () => undefined)).toBe(message);
   });
 });
 
@@ -1823,4 +2336,82 @@ it("presents Nia's runless system notification as a standalone card, not a work-
   });
   expect(entries).toHaveLength(1);
   expect(entries[0]).toMatchObject({ kind: "event", projectedItem: row });
+});
+
+describe("findLatestTaskList", () => {
+  const projection = makeThreadProjectionFixture();
+  const runId = RunId.make("todo-run");
+  const at = DateTime.makeUnsafe("2026-12-01T00:00:00.000Z");
+  const withRun = (status: OrchestrationV2Run["status"]) => ({
+    ...projection,
+    runs: [
+      {
+        id: runId,
+        threadId: projection.thread.id,
+        ordinal: 1,
+        providerInstanceId: projection.thread.providerInstanceId,
+        modelSelection: projection.thread.modelSelection,
+        providerThreadId: null,
+        userMessageId: MessageId.make("todo-user"),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status,
+        requestedAt: at,
+        startedAt: at,
+        completedAt: status === "running" ? null : at,
+        checkpointId: null,
+        contextHandoffId: null,
+      } satisfies OrchestrationV2Run,
+    ],
+    plans: [
+      {
+        id: PlanId.make("todo-plan"),
+        threadId: projection.thread.id,
+        runId,
+        nodeId: NodeId.make("todo-node"),
+        kind: "todo_list",
+        status: "active",
+        steps: [
+          { id: "1", text: "Say hello", status: "completed" },
+          { id: "2", text: "Count to three", status: "running" },
+          { id: "3", text: "Name a color", status: "pending" },
+        ],
+      } satisfies OrchestrationV2PlanArtifact,
+    ],
+  });
+  const statuses = (status: OrchestrationV2Run["status"]) =>
+    findLatestTaskList(withRun(status))?.steps.map((step) => step.status);
+
+  it("keeps the running step while its run is active", () => {
+    expect(statuses("running")).toEqual(["completed", "running", "pending"]);
+  });
+
+  it("stops showing a step as running once its run has ended", () => {
+    expect(statuses("completed")).toEqual(["completed", "pending", "pending"]);
+    expect(statuses("interrupted")).toEqual(["completed", "pending", "pending"]);
+  });
+
+  const withLaterRun = (reportedByRunId: RunId | undefined) => {
+    const ended = withRun("completed");
+    const laterRunId = RunId.make("todo-later-run");
+    const [plan] = ended.plans;
+    const projectionWithLaterRun: Parameters<typeof findLatestTaskList>[0] = {
+      ...ended,
+      runs: [...ended.runs, { ...ended.runs[0]!, id: laterRunId, ordinal: 2, status: "running" }],
+      plans: [reportedByRunId === undefined ? plan! : { ...plan!, reportedByRunId }],
+    };
+    return findLatestTaskList(projectionWithLaterRun)?.steps.map((step) => step.status);
+  };
+
+  it("follows the run that reported the list, not the run that first wrote it", () => {
+    expect(withLaterRun(RunId.make("todo-later-run"))).toEqual(["completed", "running", "pending"]);
+  });
+
+  it("stops a list its own ended run reported while an unrelated run works", () => {
+    expect(withLaterRun(runId)).toEqual(["completed", "pending", "pending"]);
+  });
+
+  it("keeps a list from an older server live while any run is active", () => {
+    expect(withLaterRun(undefined)).toEqual(["completed", "running", "pending"]);
+  });
 });

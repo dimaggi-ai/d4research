@@ -1,6 +1,6 @@
 import * as ServerConfig from "../../../config.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
-// @effect-diagnostics nodeBuiltinImport:off - Filesystem boundary tests exercise native no-follow behavior.
+// oxlint-disable effecttsgo/node-builtin-import -- Filesystem boundary tests exercise native no-follow behavior.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

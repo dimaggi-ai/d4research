@@ -10,6 +10,7 @@ import {
 import { stormGate } from "../../state/storm-gate";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useMessages } from "gt-react";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -319,6 +320,7 @@ function SourceEditor({
   const save = useAtomCommand(stormGate.save);
   const canWrite = useAtomValue(stormGate.save.permissionAtom(environmentId));
   const [baseSource] = useState(source);
+  const m = useMessages();
   const [uri, setUri] = useState("");
   const [content, setContent] = useState(baseSource?.content ?? "");
   const [key, setKey] = useState(() => randomUUID());
@@ -342,7 +344,7 @@ function SourceEditor({
       });
       if (result._tag === "Failure")
         setError(
-          `${formatEnvironmentQueryError(result.cause)} Your draft is retained. If the source changed, copy your draft and reload its current revision before saving again.`,
+          `${formatEnvironmentQueryError(result.cause, m)} Your draft is retained. If the source changed, copy your draft and reload its current revision before saving again.`,
         );
       else onSaved(result.value.source_id);
     } catch (failure) {

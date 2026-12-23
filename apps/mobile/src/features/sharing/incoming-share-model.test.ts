@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@d4research/contracts";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
 
 import {
-  buildIncomingShareDraft,
-  hasIncomingShareContent,
   isOwnedShareFileUri,
   isShareFileUriUnderOwnedRoots,
   selectIncomingShareAttachments,
   selectIncomingShareAttachmentsForServer,
+  buildIncomingShareDraft,
+  hasIncomingShareContent,
 } from "./incoming-share-model";
 
 const nativeImage = vi.hoisted(() => ({
@@ -24,6 +25,7 @@ vi.mock("expo-image-manipulator", () => ({
     manipulate: (source: string | { width: number; height: number }) => {
       let size = typeof source === "string" ? { width: 3000, height: 1500 } : source;
       const context = {
+        release: vi.fn(),
         resize: (next: { width: number; height: number }) => {
           nativeImage.resize(next);
           size = next;
@@ -144,6 +146,58 @@ describe("incoming native shares", () => {
     expect(removeOwnedFile).not.toHaveBeenCalledWith(persistedUri);
   });
 
+  it("attaches a shared image labelled image/jpg as an image/jpeg image", async () => {
+    const persistedUri = "file:///documents/t3-composer-attachments/photo.jpg";
+
+    const draft = await buildIncomingShareDraft({
+      id: "share-jpg",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [
+        { shareType: "image", value: "content://shared/photo.jpg", mimeType: "image/jpg" },
+      ],
+      resolvedPayloads: [],
+      fileReader: {
+        readBase64: async () => "YWJj",
+        persistFile: async () => persistedUri,
+        readSize: async () => 3,
+        removeOwnedFile: async () => undefined,
+      },
+    });
+
+    expect(draft.warnings).toEqual([]);
+    expect(draft.attachments).toEqual([
+      expect.objectContaining({ type: "image", mimeType: "image/jpeg", fileUri: persistedUri }),
+    ]);
+  });
+
+  it("compresses oversized shared images without metadata when resizeImages is false", async () => {
+    nativeImage.resize.mockClear();
+    const oversizedBase64 = "A".repeat(Math.ceil((PROVIDER_SEND_TURN_MAX_IMAGE_BYTES + 1) / 3) * 4);
+    const persistedUri = "file:///documents/t3-composer-attachments/large.jpg";
+    const persistFile = vi.fn(async () => persistedUri);
+
+    const draft = await buildIncomingShareDraft({
+      id: "share-oversized-no-resize",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [
+        { shareType: "image", value: "content://shared/large.jpg", mimeType: "image/jpeg" },
+      ],
+      resolvedPayloads: [],
+      resizeImages: false,
+      fileReader: {
+        readBase64: async () => oversizedBase64,
+        persistFile,
+        readSize: async () => 3,
+        removeOwnedFile: async () => undefined,
+      },
+    });
+
+    expect(nativeImage.resize).not.toHaveBeenCalled();
+    expect(persistFile).toHaveBeenCalledWith("file:///cache/resized.png", "large.jpg");
+    expect(draft.attachments).toHaveLength(1);
+    expect(draft.warnings).toEqual([]);
+  });
+
   it("skips oversized images and releases the temporary native file", async () => {
     const image: SharePayload = {
       shareType: "image",
@@ -216,6 +270,42 @@ describe("incoming native shares", () => {
     ]);
     expect(readBase64).not.toHaveBeenCalled();
     expect(persistFile).toHaveBeenCalledWith(file.value, "report.pdf");
+    expect(removeOwnedFile).toHaveBeenCalledWith(file.value);
+  });
+
+  it("rejects shared files that exceed the generic attachment limit", async () => {
+    const file: SharePayload = {
+      shareType: "file",
+      value: "file:///shared/huge.zip",
+      mimeType: "application/zip",
+    };
+    const persistFile = vi.fn(async () => "file:///documents/huge.zip");
+    const removeOwnedFile = vi.fn(async () => undefined);
+
+    const result = await buildIncomingShareDraft({
+      id: "share-huge",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [file],
+      resolvedPayloads: [
+        {
+          ...file,
+          contentUri: file.value,
+          contentType: "file",
+          contentMimeType: "application/zip",
+          contentSize: PROVIDER_SEND_TURN_MAX_FILE_BYTES + 1,
+          originalName: "huge.zip",
+        },
+      ],
+      fileReader: {
+        readBase64: async () => "unused",
+        persistFile,
+        removeOwnedFile,
+      },
+    });
+
+    expect(result.attachments).toEqual([]);
+    expect(result.warnings).toEqual(["'huge.zip' exceeds the 50 MB attachment limit."]);
+    expect(persistFile).not.toHaveBeenCalled();
     expect(removeOwnedFile).toHaveBeenCalledWith(file.value);
   });
 
@@ -304,90 +394,6 @@ describe("incoming native shares", () => {
     ]);
   });
 
-  it("rejects shared files that exceed the generic attachment limit", async () => {
-    const file: SharePayload = {
-      shareType: "file",
-      value: "file:///shared/huge.zip",
-      mimeType: "application/zip",
-    };
-    const persistFile = vi.fn(async () => "file:///documents/huge.zip");
-    const removeOwnedFile = vi.fn(async () => undefined);
-
-    const result = await buildIncomingShareDraft({
-      id: "share-huge",
-      createdAt: "2026-07-15T10:00:00.000Z",
-      payloads: [file],
-      resolvedPayloads: [
-        {
-          ...file,
-          contentUri: file.value,
-          contentType: "file",
-          contentMimeType: "application/zip",
-          contentSize: PROVIDER_SEND_TURN_MAX_FILE_BYTES + 1,
-          originalName: "huge.zip",
-        },
-      ],
-      fileReader: {
-        readBase64: async () => "unused",
-        persistFile,
-        removeOwnedFile,
-      },
-    });
-
-    expect(result.attachments).toEqual([]);
-    expect(result.warnings).toEqual(["'huge.zip' exceeds the 50 MB attachment limit."]);
-    expect(persistFile).not.toHaveBeenCalled();
-    expect(removeOwnedFile).toHaveBeenCalledWith(file.value);
-  });
-
-  it.each([
-    { value: "file:///shared/clip.MOV", mimeType: "video/quicktime", originalName: "clip.MOV" },
-    { value: "content://media/videos/12", mimeType: "video/mp4", originalName: "clip.mp4" },
-  ])("imports a shared video from $value without reading it as an image", async (video) => {
-    const sizeBytes = 20 * 1024 * 1024;
-    const fileUri = `file:///documents/${video.originalName}`;
-    const readBase64 = vi.fn(async () => "unused");
-    const persistFile = vi.fn(async () => fileUri);
-    const removeOwnedFile = vi.fn(async () => undefined);
-
-    const result = await buildIncomingShareDraft({
-      id: "share-video",
-      createdAt: "2026-08-30T10:00:00.000Z",
-      payloads: [{ ...video, shareType: "video" }],
-      resolvedPayloads: [],
-      fileReader: { readBase64, persistFile, readSize: async () => sizeBytes, removeOwnedFile },
-    });
-
-    expect(result.warnings).toEqual([]);
-    expect(result.attachments).toEqual([
-      {
-        id: "share-video-file-0",
-        type: "file",
-        name: video.originalName,
-        mimeType: video.mimeType,
-        sizeBytes,
-        fileUri,
-      },
-    ]);
-    expect(readBase64).not.toHaveBeenCalled();
-    expect(removeOwnedFile).toHaveBeenCalledWith(video.value);
-    expect(
-      selectIncomingShareAttachments({
-        attachments: result.attachments,
-        maxFileAttachmentBytes: 50 * 1024 * 1024,
-      }),
-    ).toEqual({ attachments: result.attachments, warnings: [] });
-    expect(
-      selectIncomingShareAttachments({
-        attachments: result.attachments,
-        maxFileAttachmentBytes: 10 * 1024 * 1024,
-      }),
-    ).toEqual({
-      attachments: [],
-      warnings: [`'${video.originalName}' exceeds the 10 MB attachment limit.`],
-    });
-  });
-
   it("records the stored copy's measured size when a content URI under-reports", async () => {
     const file: SharePayload = {
       shareType: "file",
@@ -438,6 +444,33 @@ describe("incoming native shares", () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it("rejects a shared file whose persisted copy measures empty and releases the copy", async () => {
+    const file: SharePayload = {
+      shareType: "file",
+      value: "content://shared/report",
+      mimeType: "application/pdf",
+    };
+    const persistedUri = "file:///documents/report.pdf";
+    const removeOwnedFile = vi.fn(async (_uri: string) => undefined);
+
+    const result = await buildIncomingShareDraft({
+      id: "share-empty-copy",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [file],
+      resolvedPayloads: [],
+      fileReader: {
+        readBase64: async () => "unused",
+        persistFile: async () => persistedUri,
+        readSize: async (uri) => (uri.startsWith("content:") ? 42 : 0),
+        removeOwnedFile,
+      },
+    });
+
+    expect(result.attachments).toEqual([]);
+    expect(result.warnings).toEqual(["'report' is empty or could not be read."]);
+    expect(removeOwnedFile.mock.calls.map(([uri]) => uri)).toContain(persistedUri);
+  });
+
   it("keeps the Android display name without copying the file into the Expo cache", async () => {
     const file = {
       shareType: "file" as const,
@@ -469,6 +502,60 @@ describe("incoming native shares", () => {
         fileUri: "file:///documents/quarterly-report.pdf",
       },
     ]);
+  });
+
+  it("keeps a no-copy file source that the returned attachment still owns", async () => {
+    const sourceUri = "file:///documents/report.pdf";
+    const removeOwnedFile = vi.fn(async () => undefined);
+
+    const result = await buildIncomingShareDraft({
+      id: "share-no-copy",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [{ shareType: "file", value: sourceUri, mimeType: "application/pdf" }],
+      resolvedPayloads: [],
+      fileReader: {
+        readBase64: async () => "unused",
+        readSize: async () => 42,
+        removeOwnedFile,
+      },
+    });
+
+    expect(result.attachments[0]).toMatchObject({ type: "file", fileUri: sourceUri });
+    expect(removeOwnedFile).not.toHaveBeenCalled();
+  });
+
+  it("keeps a persisted copy and releases distinct temporary source URIs", async () => {
+    const payloadUri = "content://shared/report";
+    const resolvedUri = "file:///cache/report.pdf";
+    const persistedUri = "file:///documents/report.pdf";
+    const removeOwnedFile = vi.fn(async (_uri: string) => undefined);
+
+    const result = await buildIncomingShareDraft({
+      id: "share-copy",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads: [{ shareType: "file", value: payloadUri, mimeType: "application/pdf" }],
+      resolvedPayloads: [
+        {
+          shareType: "file",
+          value: payloadUri,
+          mimeType: "application/pdf",
+          contentUri: resolvedUri,
+          contentType: "file",
+          contentMimeType: "application/pdf",
+          contentSize: 42,
+          originalName: "report.pdf",
+        },
+      ],
+      fileReader: {
+        readBase64: async () => "unused",
+        readSize: async () => 42,
+        persistFile: async () => persistedUri,
+        removeOwnedFile,
+      },
+    });
+
+    expect(result.attachments[0]).toMatchObject({ type: "file", fileUri: persistedUri });
+    expect(removeOwnedFile.mock.calls.map(([uri]) => uri)).toEqual([resolvedUri, payloadUri]);
   });
 
   it("keeps images and rejects shared files on servers without file support", () => {
@@ -567,6 +654,104 @@ describe("incoming native shares", () => {
         },
       }),
     ).toMatchObject({ status: "ready", attachments: [file] });
+  });
+
+  it("releases every temporary file when a share exceeds the attachment limit", async () => {
+    const payloads = Array.from({ length: PROVIDER_SEND_TURN_MAX_ATTACHMENTS + 1 }, (_, index) => ({
+      shareType: "image" as const,
+      value: `file:///shared/${index}.png`,
+      mimeType: "image/png",
+    }));
+    const removeOwnedFile = vi.fn(() => Promise.resolve());
+    const readBase64 = vi.fn(async () => "YWJj");
+
+    const result = await buildIncomingShareDraft({
+      id: "share-3",
+      createdAt: "2026-07-15T10:00:00.000Z",
+      payloads,
+      resolvedPayloads: [],
+      fileReader: { readBase64, removeOwnedFile },
+    });
+
+    expect(result.attachments).toHaveLength(PROVIDER_SEND_TURN_MAX_ATTACHMENTS);
+    expect(result.warnings).toEqual([
+      `Only the first ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS} shared images were attached.`,
+    ]);
+    expect(readBase64).toHaveBeenCalledTimes(PROVIDER_SEND_TURN_MAX_ATTACHMENTS);
+    expect(removeOwnedFile).toHaveBeenCalledTimes(payloads.length);
+  });
+
+  it("maps duplicate image payloads to distinct resolved files", async () => {
+    const duplicate: SharePayload = {
+      shareType: "image",
+      value: "content://shared/screenshot",
+      mimeType: "image/png",
+    };
+    const resolvedPayloads: ResolvedSharePayload[] = [
+      {
+        ...duplicate,
+        contentUri: "file:///cache/first.png",
+        contentType: "image",
+        contentMimeType: "image/png",
+        contentSize: 3,
+        originalName: "first.png",
+      },
+      {
+        ...duplicate,
+        contentUri: "file:///cache/second.png",
+        contentType: "image",
+        contentMimeType: "image/png",
+        contentSize: 3,
+        originalName: "second.png",
+      },
+    ];
+    const readBase64 = vi.fn(async (uri: string) =>
+      uri.includes("first") ? "Zmlyc3Q=" : "c2Vjb25k",
+    );
+    const removeOwnedFile = vi.fn(async () => undefined);
+
+    const result = await buildIncomingShareDraft({
+      id: "share-duplicates",
+      createdAt: "2026-07-16T08:00:00.000Z",
+      payloads: [duplicate, duplicate],
+      resolvedPayloads,
+      fileReader: { readBase64, removeOwnedFile },
+    });
+
+    expect(readBase64.mock.calls.map(([uri]) => uri)).toEqual([
+      "file:///cache/first.png",
+      "file:///cache/second.png",
+    ]);
+    expect(result.attachments.map((attachment) => attachment.name)).toEqual([
+      "first.png",
+      "second.png",
+    ]);
+    expect(removeOwnedFile).toHaveBeenCalledWith("file:///cache/first.png");
+    expect(removeOwnedFile).toHaveBeenCalledWith("file:///cache/second.png");
+  });
+
+  it("keeps imported content when temporary-file cleanup fails", async () => {
+    const image: SharePayload = {
+      shareType: "image",
+      value: "file:///shared/screenshot.png",
+      mimeType: "image/png",
+    };
+
+    const result = await buildIncomingShareDraft({
+      id: "share-cleanup-failure",
+      createdAt: "2026-07-16T08:00:00.000Z",
+      payloads: [image],
+      resolvedPayloads: [],
+      fileReader: {
+        readBase64: async () => "YWJj",
+        removeOwnedFile: async () => {
+          throw new Error("file is busy");
+        },
+      },
+    });
+
+    expect(result.attachments).toHaveLength(1);
+    expect(result.warnings).toEqual([]);
   });
 });
 

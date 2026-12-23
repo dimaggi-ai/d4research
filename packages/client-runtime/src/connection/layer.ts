@@ -49,7 +49,13 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       );
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),
   );
-  return layerConnectionStartup.pipe(Layer.provideMerge(layerConnectionServices));
+  const layerServerConfigSubscription = Layer.succeed(RpcSession.ServerConfigSubscription, options);
+  return layerConnectionStartup.pipe(
+    Layer.provideMerge(layerConnectionServices),
+    Layer.provideMerge(layerServerConfigSubscription),
+    // Exposed so HTTP loaders share the driver's authorization caches.
+    Layer.provideMerge(authorizationLayer),
+  );
 }
 
 export const layer = layerWithOptions({});

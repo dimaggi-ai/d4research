@@ -110,7 +110,7 @@ describe("highlightReviewSelectedLines", () => {
         change: "add",
         oldLineNumber: null,
         newLineNumber: 1,
-        oldPosition: 1,
+        oldPosition: 2,
         newPosition: 1,
         content: "const after = 2;",
         additionTokenIndex: 0,

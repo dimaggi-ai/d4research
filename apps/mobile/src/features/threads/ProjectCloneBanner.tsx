@@ -1,4 +1,3 @@
-import { Button } from "../../components/ui/Button";
 import { projectCloneDisplayName, type ProjectCloneSnapshot } from "@d4research/contracts";
 import { projectCloneProgressSummary } from "@d4research/client-runtime/contract-labels";
 import { T, useGT, useMessages, Var } from "gt-react-native";

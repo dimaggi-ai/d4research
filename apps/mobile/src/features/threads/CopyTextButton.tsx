@@ -1,10 +1,9 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useGT } from "gt-react-native";
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Pressable, type ColorValue } from "react-native";
 
-import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 
 const COPY_FEEDBACK_DURATION_MS = 1200;
@@ -12,6 +11,7 @@ const COPY_FEEDBACK_DURATION_MS = 1200;
 export const CopyTextButton = memo(function CopyTextButton(props: {
   readonly accessibilityLabel: string;
   readonly text: string;
+  readonly onBeforeCopy?: () => void;
   readonly onCopy?: () => Promise<void>;
   /** Lets a long-press menu wrap the button (`Menu` injects it on Android). */
   readonly onLongPress?: () => void;
@@ -23,11 +23,18 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
   readonly buttonSize?: number;
 }) {
   const gt = useGT();
-  const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
-  const feedbackEnded = useDeadlinePassed(
-    copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
+  const [copied, setCopied] = useState(false);
+  const resetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancels the copy-feedback timer when its button unmounts.
+  useEffect(
+    () => () => {
+      if (resetTimeoutRef.current) {
+        clearTimeout(resetTimeoutRef.current);
+      }
+    },
+    [],
   );
-  const copied = copiedAtMs !== null && !feedbackEnded;
 
   return (
     <Pressable
@@ -37,9 +44,11 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
       hitSlop={8}
       onLongPress={props.onLongPress}
       onPress={async () => {
+        props.onBeforeCopy?.();
         try {
           if (props.onCopy) await props.onCopy();
           else if (!(await tryCopyTextWithHaptic(props.text))) {
+            // A refused clipboard write is the common failure, and silence reads as success.
             Dialog.alert(gt`Could not copy`, gt`Try again.`);
             return;
           }
@@ -47,7 +56,14 @@ export const CopyTextButton = memo(function CopyTextButton(props: {
           Dialog.alert(gt`Could not copy`, gt`Try again.`);
           return;
         }
-        setCopiedAtMs(Date.now());
+        setCopied(true);
+        if (resetTimeoutRef.current) {
+          clearTimeout(resetTimeoutRef.current);
+        }
+        resetTimeoutRef.current = setTimeout(() => {
+          setCopied(false);
+          resetTimeoutRef.current = null;
+        }, COPY_FEEDBACK_DURATION_MS);
       }}
       style={({ pressed }) => ({
         width: props.buttonSize ?? 30,

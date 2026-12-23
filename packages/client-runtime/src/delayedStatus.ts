@@ -1,5 +1,3 @@
-// @effect-diagnostics globalTimers:off - Display timing for React hooks, outside an Effect runtime.
-
 const STATUS_SHOW_DELAY_MS = 400;
 const STATUS_MIN_VISIBLE_MS = 400;
 

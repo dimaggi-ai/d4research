@@ -1,9 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentPresentation } from "@d4research/client-runtime/connection";
+import type {
+  EnvironmentConnectionPresentation,
+  EnvironmentPresentation,
+} from "@d4research/client-runtime/connection";
 import {
   createEnvironmentPresentationAtoms,
   createEnvironmentSummaryAtoms,
 } from "@d4research/client-runtime/state/presentation";
+import { createMcpFailuresAtom } from "@d4research/client-runtime/tools-settings";
 import type { EnvironmentId } from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -17,10 +21,13 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   serverConfigValueAtom: serverEnvironment.configValueAtom,
 });
 
-export const { connectedEnvironmentIdsAtom } = createEnvironmentSummaryAtoms({
-  catalogValueAtom: environmentCatalog.catalogValueAtom,
-  presentationAtom: environmentPresentations.presentationAtom,
-});
+export const mcpFailuresByEnvironmentAtom = createMcpFailuresAtom(environmentPresentations);
+
+export const { connectedEnvironmentIdsAtom, identitiesAtom: environmentIdentitiesAtom } =
+  createEnvironmentSummaryAtoms({
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    presentationAtom: environmentPresentations.presentationAtom,
+  });
 
 export const threadListEnvironmentsAtom = createThreadListEnvironmentsAtom(
   environmentServerConfigsAtom,
@@ -42,4 +49,18 @@ export function useEnvironmentPresentation(environmentId: EnvironmentId | null) 
     isReady: catalog.isReady,
     presentation,
   };
+}
+
+const EMPTY_ENVIRONMENT_CONNECTION_ATOM = Atom.make<EnvironmentConnectionPresentation | null>(
+  null,
+).pipe(Atom.withLabel("mobile-environment-connection:empty"));
+
+export function useEnvironmentConnection(environmentId: EnvironmentId | null) {
+  const isReady = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) => catalog.isReady);
+  const connection = useAtomValue(
+    environmentId === null
+      ? EMPTY_ENVIRONMENT_CONNECTION_ATOM
+      : environmentPresentations.connectionAtom(environmentId),
+  );
+  return { isReady, connection };
 }

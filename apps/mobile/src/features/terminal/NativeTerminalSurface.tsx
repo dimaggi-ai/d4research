@@ -14,13 +14,13 @@ import {
   type NativeSyntheticEvent,
   type TextInputInstance,
   type ViewProps,
+  useColorScheme,
 } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { MOBILE_TYPOGRAPHY } from "../../lib/typography";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import {
-  getNativeTerminalHardwareKeyRevision,
   resolveNativeTerminalSurfaceView,
   supportsNativeTerminalOutput,
   type NativeTerminalSurfaceHandle,
@@ -28,6 +28,7 @@ import {
 import {
   buildGhosttyThemeConfig,
   getMobileTerminalTheme,
+  getPierreTerminalTheme,
   type TerminalTheme,
 } from "./terminalTheme";
 import { useTerminalSurfaceBuffer } from "./useTerminalSurfaceBuffer";
@@ -231,8 +232,9 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
   ...props
 }: ReadyTerminalSurfaceProps) {
   const fontSize = props.fontSize ?? MOBILE_TYPOGRAPHY.label.fontSize;
-  const { themeAppearance, themeId, monoFontFamily } = useAppearancePreferences();
-  const theme = props.theme ?? getMobileTerminalTheme(themeId, themeAppearance);
+  const appearanceScheme = useColorScheme() === "light" ? "light" : "dark";
+  const theme = props.theme ?? getPierreTerminalTheme(appearanceScheme);
+  const { monoFontFamily } = useAppearancePreferences();
   const { onInput, onResize } = props;
   const [NativeTerminalSurfaceView] = useState(resolveNativeTerminalSurfaceView);
   const hasNativeSurface = Boolean(NativeTerminalSurfaceView);
@@ -241,7 +243,6 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
     terminalDebugLog("native:surface", {
       terminalKey: props.terminalKey,
       native: hasNativeSurface,
-      hardwareKeyRevision: getNativeTerminalHardwareKeyRevision(),
       bufferLen: props.buffer.length,
       isRunning: props.isRunning,
     });
@@ -310,7 +311,7 @@ const ReadyTerminalSurface = memo(function ReadyTerminalSurface({
       <View style={props.style}>
         <NativeTerminalSurfaceView
           ref={nativeRef}
-          appearanceScheme={themeAppearance}
+          appearanceScheme={appearanceScheme}
           autoFocus={!props.readOnly && (props.autoFocus ?? true)}
           readOnly={props.readOnly ?? false}
           backgroundColor={theme.background}

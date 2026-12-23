@@ -1,6 +1,4 @@
 import { assert, describe, it } from "@effect/vitest";
-import * as HostProcess from "@d4research/shared/HostProcess";
-import * as Effect from "effect/Effect";
 import { beforeEach, vi } from "vite-plus/test";
 
 const { getSystemLocaleMock, getUserDefaultMock } = vi.hoisted(() => ({

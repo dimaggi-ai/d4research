@@ -6,8 +6,7 @@ import {
   type ServerProvider,
   type ServerProviderUsageWindow,
 } from "@d4research/contracts";
-import { exhaustedUsageWindow, paceOf } from "@d4research/shared/usageLimits";
-import { windowLimitsModel } from "../provider/claudeUsageLimits.ts";
+import { exhaustedUsageWindow, paceOf, windowLimitsModel } from "@d4research/shared/usageLimits";
 
 /** Runs on the user's own machines and has no quota. The app's Fallback model setting overrides it. */
 export const LOCAL_FALLBACK_MODEL_SELECTION: ModelSelection = {

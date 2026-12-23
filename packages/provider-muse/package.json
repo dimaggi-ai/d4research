@@ -4,29 +4,15 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    "./client": {
-      "types": "./src/client.ts",
-      "import": "./src/client.ts"
-    },
-    "./settings": {
-      "types": "./src/settings.ts",
-      "import": "./src/settings.ts"
-    },
-    "./server": {
-      "types": "./src/server.ts",
-      "import": "./src/server.ts"
-    },
-    "./server/usage": {
-      "types": "./src/server/usage.ts",
-      "import": "./src/server/usage.ts"
-    },
-    "./testing": {
-      "types": "./src/testing.ts",
-      "import": "./src/testing.ts"
-    }
+    "./client": "./src/client.ts",
+    "./settings": "./src/settings.ts",
+    "./server": "./src/server.ts",
+    "./server/driver": "./src/server/driver.ts",
+    "./server/MuseUsageHome": "./src/server/MuseUsageHome.ts",
+    "./server/usage": "./src/server/usage.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
@@ -34,16 +20,12 @@
     "@d4research/provider-core": "workspace:*",
     "@d4research/shared": "workspace:*",
     "@muse-code/sdk": "1.4.6",
-    "@d4research/contracts": "workspace:*",
-    "@d4research/provider-core": "workspace:*",
-    "@d4research/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@d4research/provider-testing": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@d4research/provider-testing": "workspace:*",
     "@types/node": "catalog:",
     "vite-plus": "catalog:"
   }

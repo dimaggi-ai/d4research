@@ -5,9 +5,10 @@ import type {
   ThreadPullRequestLink,
 } from "@d4research/contracts";
 
+import { parseUrl } from "./url.ts";
+
 import { parseChangeRequestUrl } from "./changeRequestUrl.ts";
 import { canonicalRepositoryKey } from "./sourceControl.ts";
-import { parseUrl } from "./url.ts";
 
 type ThreadPullRequestKeySource = ThreadPullRequestKey & {
   readonly authority?: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- run actual bounded Git and node test processes in a disposable fixture.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- run actual bounded Git and node test processes in a disposable fixture.
 import * as NodeChildProcess from "node:child_process";
 import { D4AgentStore, type StoredState } from "../../../d4Agent/D4AgentStore.ts";
 import { taskScopeHash } from "../../../d4Agent/brainScope.ts";
@@ -437,6 +437,7 @@ describe("research delegate handler", () => {
           updateSettings: () => Effect.die("unused"),
           updateProviderInstance: () => Effect.die("unused"),
           updateProjectMcpServer: () => Effect.die("unused"),
+          updateProjectSettingsOverrides: () => Effect.die("unused"),
           withSettingsSnapshot: () => Effect.die("unused"),
           streamChanges: Stream.empty,
           subscribeChanges: Effect.succeed(Stream.empty),
@@ -877,6 +878,7 @@ const makeInlineDelegationHarness = Effect.fnUntraced(function* (
         updateSettings: () => Effect.die("unused"),
         updateProviderInstance: () => Effect.die("unused"),
         updateProjectMcpServer: () => Effect.die("unused"),
+        updateProjectSettingsOverrides: () => Effect.die("unused"),
         withSettingsSnapshot: () => Effect.die("unused"),
         streamChanges: Stream.empty,
         subscribeChanges: Effect.succeed(Stream.empty),
@@ -1063,13 +1065,15 @@ it("requires the actual approved test through delegation and detects changes aft
         thread: { ...harness.invocation.thread, threadId },
       }),
       Effect.provide(
-        Layer.mock(D4AgentStore)({
-          workspace: cwd,
-          get: Ref.get(state),
-          update: (change) => Ref.updateAndGet(state, change),
-        }),
+        Layer.merge(
+          Layer.mock(D4AgentStore)({
+            workspace: cwd,
+            get: Ref.get(state),
+            update: (change) => Ref.updateAndGet(state, change),
+          }),
+          harness.layer,
+        ),
       ),
-      Effect.provide(harness.layer),
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer), Effect.runPromise);
 });

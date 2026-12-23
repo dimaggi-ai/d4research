@@ -2,11 +2,10 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { FitSheet } from "../../../components/ui/FitSheet";
 import { SheetHeader } from "../../../components/ui/SheetHeader";
-import { Button } from "../../../components/ui/Button";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { T, useGT, Var } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, View } from "react-native";
 import { formatDiffCount } from "@d4research/client-runtime/diff-count";
 
 import { SymbolView } from "../../../components/ui/AppSymbol";
@@ -22,6 +21,7 @@ import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-
 import { useSelectedThreadGitState } from "../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../state/vcs";
+import { SheetActionButton } from "./gitSheetComponents";
 
 type GitCommitSheetProps = StaticScreenProps<
   {
@@ -54,7 +54,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
   const gitActions = useSelectedThreadGitActions(repository);
   const { canWriteSourceControl, canCreateFeatureBranch } = gitActions;
 
-  const gitStatus = useEnvironmentQuery(
+  const slimGitStatus = useEnvironmentQuery(
     selectedThread !== null && selectedThreadCwd !== null
       ? vcsEnvironment.status({
           environmentId: selectedThread.environmentId,
@@ -62,9 +62,33 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
         })
       : null,
   );
+  const gitStatus = useEnvironmentQuery(
+    selectedThread !== null && selectedThreadCwd !== null
+      ? vcsEnvironment.status({
+          environmentId: selectedThread.environmentId,
+          input: { cwd: selectedThreadCwd, omitWorkingTreeFiles: false },
+        })
+      : null,
+  );
 
-  const isDefaultRef = gitStatus.data?.isDefaultRef ?? false;
-  const allFiles = gitStatus.data?.workingTree?.files ?? [];
+  // Retained full-file status can lag behind slim status across the idle TTL after a branch change.
+  const hasStaleBranchFullStatus =
+    gitStatus.data !== null &&
+    slimGitStatus.data !== null &&
+    gitStatus.data.refName !== slimGitStatus.data.refName;
+  const commitStatus = hasStaleBranchFullStatus
+    ? slimGitStatus.data
+    : (gitStatus.data ?? slimGitStatus.data);
+  const hasFullFiles = commitStatus !== null && commitStatus.workingTree.filesOmitted !== true;
+  const isAwaitingBranchFiles = hasStaleBranchFullStatus && !hasFullFiles;
+  const rawFilesError = gitStatus.error ?? (!hasFullFiles ? slimGitStatus.error : null) ?? null;
+  const isFilesLoading =
+    (Boolean(gitStatus.isPending) && (!hasFullFiles || rawFilesError !== null)) ||
+    (commitStatus !== null && !hasFullFiles && rawFilesError === null);
+  const filesError = isFilesLoading ? null : rawFilesError;
+  const hasCurrentFiles = hasFullFiles && rawFilesError === null;
+  const isDefaultRef = commitStatus?.isDefaultRef ?? false;
+  const allFiles = hasCurrentFiles ? commitStatus.workingTree.files : [];
 
   const selectionKey =
     selectedThread !== null && selectedThreadCwd !== null
@@ -91,7 +115,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
     }
   }
   const [selectionBranch, setSelectionBranch] = useState(
-    retained !== undefined ? retained.refName : (gitStatus.data?.refName ?? null),
+    retained !== undefined ? retained.refName : (commitStatus?.refName ?? null),
   );
   const [consumedTransfer, setConsumedTransfer] = useState<typeof retained>();
   const createdBranch =
@@ -99,22 +123,36 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       ? retained.createdBranch
       : undefined;
   const busy = gitState.gitOperationLabel !== null || createdBranch === null;
-  if (gitStatus.data && selectionBranch !== gitStatus.data.refName && createdBranch !== null) {
-    setSelectionBranch(gitStatus.data.refName);
+  if (
+    !isAwaitingBranchFiles &&
+    commitStatus &&
+    selectionBranch !== commitStatus.refName &&
+    createdBranch !== null
+  ) {
+    setSelectionBranch(commitStatus.refName);
     setConsumedTransfer(retained);
-    if (createdBranch !== gitStatus.data.refName) {
+    if (createdBranch !== commitStatus.refName) {
       setExcludedFiles(new Set());
     }
   }
+  const [isEditingFiles, setIsEditingFiles] = useState(false);
 
   const selectedFiles = allFiles.filter((file) => !excludedFiles.has(file.path));
   const allSelected = selectedFiles.length === allFiles.length;
   const noneSelected = selectedFiles.length === 0;
   const selectedInsertions = selectedFiles.reduce((sum, file) => sum + file.insertions, 0);
   const selectedDeletions = selectedFiles.reduce((sum, file) => sum + file.deletions, 0);
+  const selectedFilePreview = selectedFiles.slice(0, 3);
 
   const runCommitAction = async (featureBranch: boolean) => {
-    if (!canWriteSourceControl || (featureBranch && !canCreateFeatureBranch)) return;
+    if (
+      !canWriteSourceControl ||
+      (featureBranch && !canCreateFeatureBranch) ||
+      !hasCurrentFiles ||
+      noneSelected ||
+      busy
+    )
+      return;
     const commitMessage = dialogCommitMessage.trim();
     const submitted = {
       refName: selectionBranch,
@@ -131,6 +169,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       action: "commit",
       featureBranch,
       ...(commitMessage ? { commitMessage } : {}),
+      ...(commitStatus?.refName ? { expectedBranch: commitStatus.refName } : {}),
       ...(excludedFiles.size > 0 ? { filePaths: selectedFiles.map((file) => file.path) } : {}),
       onProgress: (event) => {
         if (event.kind === "action_failed") checkedOutBranch = event.createdBranch;
@@ -158,7 +197,10 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       header={
         <SheetHeader
           title={gt`Commit changes`}
-          subtitle={[repository?.name, gitStatus.data?.refName ?? gt`(detached HEAD)`]
+          subtitle={[
+            repository?.name,
+            commitStatus !== null ? (commitStatus.refName ?? gt`(detached HEAD)`) : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
           onCancel={() => navigation.goBack()}
@@ -170,148 +212,219 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
       automaticallyAdjustKeyboardInsets
       contentContainerClassName="px-5 pt-4 gap-5"
     >
-      {isDefaultRef ? (
-        <Text className="text-sm text-warning-foreground">
-          <T>You’re on the default branch. You can create a new branch when committing.</T>
-        </Text>
-      ) : null}
-      <View className="gap-2">
-        <Text className="text-sm font-t3-medium text-foreground">
-          <T>Commit message</T>
+      <View className="gap-3 bg-card p-4 android:rounded-[20px] ios:rounded-[22px] ios:border ios:border-border">
+        <View className="android:gap-1 ios:flex-row ios:items-center ios:justify-between ios:gap-3">
+          <Text className="text-foreground-muted text-sm font-medium">Branch</Text>
+          <Text className="text-foreground text-base android:font-t3-medium ios:font-t3-bold">
+            {commitStatus?.refName ?? "(detached HEAD)"}
+          </Text>
+        </View>
+        {isDefaultRef ? (
+          <Text className="text-xs leading-normal text-warning-foreground">
+            Warning: this is the default branch.
+          </Text>
+        ) : null}
+      </View>
+
+      <View className="gap-3 bg-card p-4 android:rounded-[20px] ios:rounded-[22px] ios:border ios:border-border">
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="gap-1">
+            <Text className="text-foreground text-base android:font-t3-medium ios:font-t3-bold">
+              Files
+            </Text>
+            {hasCurrentFiles ? (
+              <Text className="text-foreground-muted text-xs leading-normal">
+                {selectedFiles.length} selected · +{formatDiffCount(selectedInsertions)} / -
+                {formatDiffCount(selectedDeletions)}
+              </Text>
+            ) : null}
+          </View>
+          <View className="flex-row items-center gap-2">
+            {allFiles.length > 0 && isEditingFiles ? (
+              <Pressable
+                className="rounded-full px-3 android:min-h-12 android:justify-center android:active:bg-subtle ios:bg-subtle ios:py-2"
+                onPress={() =>
+                  setExcludedFiles(
+                    allSelected
+                      ? new Set([...excludedFiles, ...allFiles.map((file) => file.path)])
+                      : new Set(),
+                  )
+                }
+              >
+                <Text className="android:text-primary-text android:text-sm android:font-t3-medium ios:text-foreground ios:text-2xs ios:font-t3-bold ios:uppercase">
+                  {allSelected ? "Deselect all" : "Select all"}
+                </Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              className="rounded-full px-3 android:min-h-12 android:justify-center android:active:bg-subtle ios:bg-subtle ios:py-2"
+              onPress={() => setIsEditingFiles((current) => !current)}
+            >
+              <Text className="android:text-primary-text android:text-sm android:font-t3-medium ios:text-foreground ios:text-2xs ios:font-t3-bold ios:uppercase">
+                {isEditingFiles ? "Done" : "Edit"}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {isFilesLoading ? (
+          <View className="items-center py-4">
+            <ActivityIndicator />
+          </View>
+        ) : filesError !== null ? (
+          <View className="gap-3 py-3">
+            <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
+              {filesError}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              className="self-start rounded-full px-3 android:min-h-12 android:justify-center android:active:bg-subtle ios:bg-subtle ios:py-2"
+              onPress={() => {
+                gitStatus.refresh();
+                if (slimGitStatus.error !== null) slimGitStatus.refresh();
+              }}
+            >
+              <Text className="android:text-primary-text android:text-sm android:font-t3-medium ios:text-foreground ios:text-2xs ios:font-t3-bold ios:uppercase">
+                {gt`Try again`}
+              </Text>
+            </Pressable>
+          </View>
+        ) : !hasCurrentFiles || allFiles.length === 0 ? (
+          <Text className="text-foreground-secondary text-sm leading-normal">
+            No changed files are available to commit.
+          </Text>
+        ) : !isEditingFiles ? (
+          <View className="gap-2">
+            {selectedFilePreview.map((file) => (
+              <View key={file.path} className="flex-row items-center justify-between gap-3">
+                <Text className="text-foreground flex-1 text-sm font-medium" numberOfLines={1}>
+                  {file.path}
+                </Text>
+                <Text className="text-xs font-t3-bold text-adaptive-emerald-700-300">
+                  +{formatDiffCount(file.insertions)}
+                </Text>
+                <Text className="text-xs font-t3-bold text-adaptive-rose-700-300">
+                  -{formatDiffCount(file.deletions)}
+                </Text>
+              </View>
+            ))}
+            {selectedFiles.length > selectedFilePreview.length ? (
+              <Text className="text-foreground-muted text-xs leading-snug">
+                +{selectedFiles.length - selectedFilePreview.length} more files
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <View className="gap-2">
+            {allFiles.map((file) => {
+              const included = !excludedFiles.has(file.path);
+              return (
+                <Pressable
+                  key={file.path}
+                  className={cn(
+                    "px-4 py-3 android:rounded-xl ios:rounded-[18px] ios:border",
+                    included ? "android:bg-subtle ios:border-border" : "ios:border-border-subtle",
+                  )}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={file.path}
+                  accessibilityState={{ checked: included }}
+                  onPress={() => {
+                    setExcludedFiles((current) => {
+                      const next = new Set(current);
+                      if (next.has(file.path)) {
+                        next.delete(file.path);
+                      } else {
+                        next.add(file.path);
+                      }
+                      return next;
+                    });
+                  }}
+                >
+                  {Platform.OS !== "android" ? (
+                    <View
+                      className={`absolute inset-0 rounded-[18px] ${included ? "bg-card" : "bg-subtle"}`}
+                    />
+                  ) : null}
+                  <View className="flex-row items-start justify-between gap-3">
+                    {Platform.OS === "android" ? (
+                      <View
+                        className={cn(
+                          "mt-0.5 size-5 items-center justify-center rounded-sm",
+                          included ? "bg-primary" : "border border-input-border",
+                        )}
+                      >
+                        {included ? (
+                          <SymbolView
+                            name="checkmark"
+                            size={16}
+                            tintColorClassName="accent-primary-foreground"
+                            type="monochrome"
+                          />
+                        ) : null}
+                      </View>
+                    ) : null}
+                    <View className="flex-1 gap-1">
+                      <Text
+                        selectable
+                        className={`text-sm font-t3-bold ${included ? "text-foreground" : "text-foreground-muted"}`}
+                      >
+                        {file.path}
+                      </Text>
+                      {!included ? (
+                        <Text className="text-foreground-muted text-2xs leading-normal">
+                          Excluded from this commit
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View className="items-end gap-1">
+                      <Text className="text-xs font-t3-bold text-adaptive-emerald-700-300">
+                        +{formatDiffCount(file.insertions)}
+                      </Text>
+                      <Text className="text-xs font-t3-bold text-adaptive-rose-700-300">
+                        -{formatDiffCount(file.deletions)}
+                      </Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      <View className="android:gap-3 android:rounded-[20px] android:bg-card android:p-4 ios:gap-2">
+        <Text className="text-foreground android:text-base android:font-t3-medium ios:text-sm ios:font-t3-bold">
+          Commit message
         </Text>
         <TextInput
           multiline
           accessibilityLabel={gt`Commit message`}
           value={dialogCommitMessage}
           onChangeText={setDialogCommitMessage}
-          placeholder={gt`Describe your changes…`}
+          placeholder={gt`Leave empty to auto-generate`}
           textAlignVertical="top"
-          className="min-h-24 rounded-xl bg-subtle px-4 py-3 text-base"
+          className="min-h-[128px] px-4 py-3.5 android:rounded-xl android:bg-sheet-solid ios:rounded-[20px]"
         />
-        <Text className="text-xs text-foreground-muted">
-          <T>Leave empty to generate a message automatically.</T>
-        </Text>
       </View>
-      <View>
-        <View className="flex-row items-center justify-between gap-2 pb-2">
-          <View className="flex-1 gap-1">
-            <Text className="text-base font-t3-bold text-foreground">
-              <T>Changed files</T>
-            </Text>
-            <Text className="text-xs text-foreground-muted">
-              <T>
-                <Var>{selectedFiles.length}</Var> of <Var>{allFiles.length}</Var> selected · +
-                <Var>{formatDiffCount(selectedInsertions)}</Var> −
-                <Var>{formatDiffCount(selectedDeletions)}</Var>
-              </T>
-            </Text>
-          </View>
-          {allFiles.length > 0 ? (
-            <Button
-              label={
-                allSelected
-                  ? gt`Deselect all`
-                  : gt({ context: "selects every changed file to commit" })`Select all`
-              }
-              tone="text"
-              onPress={() =>
-                setExcludedFiles(
-                  allSelected
-                    ? new Set([...excludedFiles, ...allFiles.map((file) => file.path)])
-                    : new Set(),
-                )
-              }
-            />
-          ) : null}
+
+      <View className="android:gap-2 ios:flex-row ios:gap-3">
+        <View className="ios:flex-1">
+          <SheetActionButton
+            icon="arrow.branch"
+            label={gt`Commit on new branch`}
+            disabled={!canWriteSourceControl || !canCreateFeatureBranch || noneSelected || busy}
+            onPress={() => void runCommitAction(true)}
+          />
         </View>
-        {allFiles.length === 0 ? (
-          <Text className="py-4 text-sm text-foreground-muted">
-            <T>No changed files to commit.</T>
-          </Text>
-        ) : (
-          allFiles.map((file) => {
-            const included = !excludedFiles.has(file.path);
-            const slash = file.path.lastIndexOf("/");
-            const name = file.path.slice(slash + 1);
-            const directory = slash >= 0 ? file.path.slice(0, slash) : null;
-            return (
-              <Pressable
-                key={file.path}
-                className="min-h-16 flex-row items-center gap-3 border-t border-border-subtle py-3"
-                accessibilityRole="checkbox"
-                accessibilityLabel={file.path}
-                accessibilityState={{ checked: included }}
-                onPress={() =>
-                  setExcludedFiles((current) => {
-                    const next = new Set(current);
-                    if (next.has(file.path)) next.delete(file.path);
-                    else next.add(file.path);
-                    return next;
-                  })
-                }
-              >
-                <View
-                  className={cn(
-                    "size-5 items-center justify-center rounded-full",
-                    included ? "bg-primary" : "border border-input-border",
-                  )}
-                >
-                  {included ? (
-                    <SymbolView
-                      name="checkmark"
-                      size={13}
-                      tintColorClassName="accent-primary-foreground"
-                    />
-                  ) : null}
-                </View>
-                <View className="flex-1 gap-1">
-                  <Text
-                    numberOfLines={1}
-                    ellipsizeMode="middle"
-                    className="text-sm font-t3-medium text-foreground"
-                  >
-                    {name}
-                  </Text>
-                  {directory ? (
-                    <Text
-                      numberOfLines={1}
-                      ellipsizeMode="middle"
-                      className="text-xs text-foreground-muted"
-                    >
-                      {directory}
-                    </Text>
-                  ) : null}
-                </View>
-                <View className="flex-row gap-2">
-                  <Text className="text-xs text-adaptive-emerald-700-300">
-                    +{formatDiffCount(file.insertions)}
-                  </Text>
-                  <Text className="text-xs text-adaptive-rose-700-300">
-                    −{formatDiffCount(file.deletions)}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })
-        )}
-      </View>
-      <View className="gap-2">
-        <Button
-          label={gt`Commit changes`}
-          icon="checkmark"
-          tone="primary"
-          fullWidth
-          disabled={!canWriteSourceControl || noneSelected || busy}
-          onPress={() => void runCommitAction(false)}
-        />
-        <Button
-          label={gt`Commit on a new branch`}
-          icon="arrow.branch"
-          tone="text"
-          fullWidth
-          disabled={!canWriteSourceControl || !canCreateFeatureBranch || noneSelected || busy}
-          onPress={() => void runCommitAction(true)}
-        />
+        <View className="ios:flex-1">
+          <SheetActionButton
+            icon="checkmark.circle"
+            label={gt`Commit`}
+            tone="primary"
+            disabled={!canWriteSourceControl || noneSelected || busy}
+            onPress={() => void runCommitAction(false)}
+          />
+        </View>
       </View>
     </FitSheet>
   );

@@ -7,11 +7,11 @@ import {
 } from "@d4research/client-runtime/state/vcs";
 import type { ScopedThreadRef } from "@d4research/contracts";
 import { Atom } from "effect/reactivity";
-import * as Haptics from "expo-haptics";
 import { msg, useMessages } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 
 import type { MessageResolver } from "../i18n/messages";
+import { useAppForeground } from "../lib/appState";
 import { appAtomRegistry } from "./atom-registry";
 import { vcsActionManager } from "./vcs";
 
@@ -61,12 +61,6 @@ export function showGitActionResult({
   threadRef,
   ...notification
 }: GitActionResultNotification & { readonly threadRef: ScopedThreadRef }): void {
-  // Best effort: devices without a haptics engine reject.
-  Haptics.notificationAsync(
-    notification.type === "success"
-      ? Haptics.NotificationFeedbackType.Success
-      : Haptics.NotificationFeedbackType.Error,
-  ).catch(() => undefined);
   const key = gitActionResultKey(threadRef);
   const results = new Map(appAtomRegistry.get(gitActionResultsAtom));
   const previous = results.get(key);
@@ -142,10 +136,11 @@ export function useGitActionProgress(
     resultKey === null ? undefined : results.get(resultKey)?.notification,
   );
   const resolve = useMessages();
+  const foreground = useAppForeground();
 
   // Only a running action shows elapsed time, so only it subscribes to the second tick.
   const nowMs = useSyncExternalStore(
-    actionState.isRunning ? secondTick.subscribe : subscribeNever,
+    actionState.isRunning && foreground ? secondTick.subscribe : subscribeNever,
     secondTick.getSnapshot,
   );
 

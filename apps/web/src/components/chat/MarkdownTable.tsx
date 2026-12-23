@@ -1,6 +1,6 @@
+import { useRef, useState, type ComponentProps } from "react";
 import { T, useGT } from "gt-react";
 import { CheckIcon, CopyIcon, Maximize2Icon, Minimize2Icon } from "lucide-react";
-import { useRef, useState, type ComponentProps } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { getClientSettings } from "../../hooks/useSettings";
@@ -10,12 +10,13 @@ import {
   serializeTableElementToCsv,
   serializeTableElementToHtml,
   serializeTableElementToMarkdown,
-} from "../../markdown-clipboard";
+} from "@d4research/shared/markdownClipboard";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { ScrollArea } from "../ui/scroll-area";
 import { reportMarkdownActionFailure, type TableCopyFormat } from "./markdownActionFailure";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 
 type TableTextFormat = Exclude<TableCopyFormat, "png" | "chat">;
 
@@ -70,6 +71,9 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
   });
   const expandLabel = expanded ? gt`Collapse table cells` : gt`Expand table cells`;
   const copyLabel = copied ? gt`Copied` : gt`Copy table`;
+  // Insecure origins (plain http over a LAN or tailnet) have no async clipboard for images.
+  const canCopyPng =
+    typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
 
   // React calls this with null when a previous attach returned no cleanup.
   const attachContainer = (container: HTMLDivElement | null) => {
@@ -89,9 +93,6 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       containerRef.current = null;
     };
   };
-  // Insecure origins (plain http over a LAN or tailnet) have no async clipboard for images.
-  const canCopyPng =
-    typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
 
   const handleCopy = (format: TableTextFormat) => {
     const table = containerRef.current?.querySelector("table");
@@ -131,21 +132,27 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       {/* Stays within the row's px-1: the chat lane clips sideways overflow. */}
       <div className="mt-0.5 -mx-1 flex items-center justify-between select-none">
         {hasClippedCells ? (
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant={expanded ? "secondary" : "ghost-muted"}
-                size="icon-xs"
-                aria-pressed={expanded}
-                onClick={() => setExpanded((value) => !value)}
-                aria-label={expandLabel}
-              />
-            }
-            label={expandLabel}
-          >
-            {expanded ? <Minimize2Icon className="size-3" /> : <Maximize2Icon className="size-3" />}
-          </SharedTooltipTrigger>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant={expanded ? "secondary" : "ghost-muted"}
+                  size="icon-xs"
+                  aria-pressed={expanded}
+                  onClick={() => setExpanded((value) => !value)}
+                  aria-label={expandLabel}
+                />
+              }
+            >
+              {expanded ? (
+                <Minimize2Icon className="size-3" />
+              ) : (
+                <Maximize2Icon className="size-3" />
+              )}
+            </TooltipTrigger>
+            <TooltipPopup side="top">{expandLabel}</TooltipPopup>
+          </Tooltip>
         ) : (
           <span />
         )}

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- exercise the host Git executable in a disposable real repository.
+// oxlint-disable effecttsgo/node-builtin-import -- exercise the host Git executable in a disposable real repository.
 import { it as effectIt } from "@effect/vitest";
 import { expect, it } from "vite-plus/test";
 import * as DateTime from "effect/DateTime";

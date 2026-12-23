@@ -1,4 +1,7 @@
-import { Connection } from "@d4research/client-runtime/connection";
+import * as ClientState from "@d4research/client-runtime/state/client-state";
+import { Connection, type ConnectionTarget } from "@d4research/client-runtime/connection";
+import { ClientCapabilities } from "@d4research/client-runtime/platform";
+import type { ServerConfigSubscriptionOptions } from "@d4research/client-runtime/state/server";
 import { ShellSnapshotLoader } from "@d4research/client-runtime/state/shell";
 import {
   BoundedThreadSnapshotLoader,
@@ -10,12 +13,32 @@ import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
 
 import { isGuestPage } from "../guestPage";
+import { isLocalEnvironmentDisabled } from "../localEnvironment";
 
 import * as Runtime from "../lib/runtime";
 import * as BackgroundActivityReporter from "../lib/backgroundActivityReporter";
 import * as PeerRelayHost from "../lib/peerRelayHost";
 import * as SharedEnvironmentHost from "../lib/sharedEnvironmentHost";
 import * as ConnectionPlatform from "./platform";
+
+/** Only the local machine's environment feeds theme palettes; skip remote theme streams unless local is off and host lookup runs asynchronously. */
+export function shouldSubscribeEnvironmentThemes(target: ConnectionTarget): boolean {
+  return target._tag === "PrimaryConnectionTarget" || isLocalEnvironmentDisabled();
+}
+
+export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
+  keybindingsOverridesOnly: true,
+  sparseSettings: true,
+  environmentThemes: shouldSubscribeEnvironmentThemes,
+  usageLimitSources: true,
+  hostPressure: true,
+  usageLimitsCommand: true,
+  providerCatalogsOnDemand: true,
+  providerCatalogDigests: true,
+  providerStatusDeltas: true,
+  modelCapabilityProfiles: true,
+  providerSkillLists: true,
+} satisfies ServerConfigSubscriptionOptions;
 
 const layerProvidedConnectionPlatform = ConnectionPlatform.layer.pipe(Layer.provide(Runtime.layer));
 
@@ -24,9 +47,13 @@ const layerSnapshotLoader = Layer.mergeAll(
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
   PullRequestDiffLoader.layer,
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
+const layerClientState = ClientState.layer();
+
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof Runtime.layer
@@ -34,14 +61,12 @@ type ConnectionLayerSource =
   | typeof BackgroundActivityReporter.layerObserver
   | typeof BackgroundActivityReporter.layer;
 
-const layerProvidedClientConnection = layerSnapshotLoader.pipe(
+const layerProvidedClientConnection = layerClientState.pipe(
+  Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(
     Connection.layerWithOptions({
-      environmentThemes: true,
-      usageLimitSources: true,
-      hostPressure: true,
-      usageLimitsCommand: true,
-      modelCapabilityProfiles: true,
+      ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
+      pingInterval: "10 seconds",
     }),
   ),
   Layer.provideMerge(

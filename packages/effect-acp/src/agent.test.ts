@@ -57,7 +57,10 @@ it.effect("effect-acp agent handles core agent requests and outbound client requ
     const cancelReceived = yield* Deferred.make<void>();
     const extReceived = yield* Deferred.make<void>();
     const scope = yield* Scope.make();
-    const context = yield* Layer.buildWithScope(AcpAgent.layer(stdio), scope);
+    const context = yield* Layer.buildWithScope(
+      Layer.effect(AcpAgent.AcpAgent, AcpAgent.make(stdio)),
+      scope,
+    );
 
     yield* Effect.gen(function* () {
       const agent = yield* AcpAgent.AcpAgent;
@@ -229,7 +232,10 @@ it.effect("effect-acp agent keeps RPC ids within int32 and apart from extension 
   Effect.gen(function* () {
     const { stdio, input, output } = yield* makeInMemoryStdio();
     const scope = yield* Scope.make();
-    const context = yield* Layer.buildWithScope(AcpAgent.layer(stdio), scope);
+    const context = yield* Layer.buildWithScope(
+      Layer.effect(AcpAgent.AcpAgent, AcpAgent.make(stdio)),
+      scope,
+    );
 
     yield* Effect.gen(function* () {
       const agent = yield* AcpAgent.AcpAgent;
@@ -397,7 +403,10 @@ it.effect("effect-acp agent answers a request whose handler dies with an error f
   Effect.gen(function* () {
     const { stdio, input, output } = yield* makeInMemoryStdio();
     const scope = yield* Scope.make();
-    const context = yield* Layer.buildWithScope(AcpAgent.layer(stdio), scope);
+    const context = yield* Layer.buildWithScope(
+      Layer.effect(AcpAgent.AcpAgent, AcpAgent.make(stdio)),
+      scope,
+    );
     const agent = yield* Effect.service(AcpAgent.AcpAgent).pipe(Effect.provide(context));
     yield* agent.handleInitialize(() => Effect.die(new Error("handler bug")));
 

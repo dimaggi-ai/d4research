@@ -1,4 +1,3 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import {
   ApprovalRequestId,
   MessageId,
@@ -20,9 +19,9 @@ import type { ProviderAdapterShape } from "../Services/ProviderAdapter.ts";
 import type { ProviderAdapterError } from "../Errors.ts";
 
 const isReadOnlySandbox = Schema.is(Schema.Struct({ type: Schema.Literal("readOnly") }));
-const isProviderAdapterV2Error = Schema.is(V2.ProviderAdapterV2Error);
+const isProviderAdapterV2Error = Schema.is(V2.ProviderAdapterError);
 
-const decodeEvent = Schema.decodeUnknownSync(Schema.toType(V2.ProviderAdapterV2Event));
+const decodeEvent = Schema.decodeUnknownSync(Schema.toType(V2.ProviderAdapterEvent));
 const decodeCursor = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const encodeCursor = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
@@ -135,7 +134,7 @@ function requestKind(type: string) {
 /** Each run owns its ordinals and accumulated deltas; native item ids remain stable. */
 export function makeLegacyTurnTranslator(
   input: Pick<
-    V2.ProviderAdapterV2TurnInput,
+    V2.ProviderAdapterTurnInput,
     | "threadId"
     | "runId"
     | "attemptId"
@@ -185,7 +184,7 @@ export function makeLegacyTurnTranslator(
     items.set(key, item);
     return emit("turn_item.updated", { turnItem: item });
   };
-  const translate = (event: ProviderRuntimeEvent): Array<V2.ProviderAdapterV2Event> => {
+  const translate = (event: ProviderRuntimeEvent): Array<V2.ProviderAdapterEvent> => {
     if (terminal) return [];
     const now = DateTime.makeUnsafe(event.createdAt);
     const key = event.itemId ?? event.providerRefs?.providerItemId ?? event.type;
@@ -371,7 +370,7 @@ export function makeLegacyTurnTranslator(
       case "turn.aborted": {
         terminal = true;
         const status = event.type === "turn.aborted" ? "interrupted" : event.payload.state;
-        const result: Array<V2.ProviderAdapterV2Event> = [];
+        const result: Array<V2.ProviderAdapterEvent> = [];
         for (const [itemKey, item] of items) {
           if (item.streaming === true)
             result.push(
@@ -468,7 +467,7 @@ export function makeLegacyTurnTranslator(
 export function makeLegacyAdapterV2(
   adapter: ProviderAdapterShape<ProviderAdapterError>,
   instanceId: ProviderInstanceId,
-): V2.ProviderAdapterV2["Service"] {
+): V2.ProviderAdapter["Service"] {
   const driver = adapter.provider;
   const capabilities = legacyAdapterCapabilities(adapter);
   return {
@@ -498,13 +497,11 @@ export function makeLegacyAdapterV2(
           lastError: null,
         };
         const scope = yield* Effect.scope;
-        const events = yield* PubSub.unbounded<
-          V2.ProviderAdapterV2Event | V2.ProviderAdapterV2Error
-        >();
+        const events = yield* PubSub.unbounded<V2.ProviderAdapterEvent | V2.ProviderAdapterError>();
         let thread: OrchestrationV2ProviderThread | undefined;
         let translator: ReturnType<typeof makeLegacyTurnTranslator> | undefined;
         let nativeTurnId: TurnId | undefined;
-        const publish = (event: V2.ProviderAdapterV2Event) =>
+        const publish = (event: V2.ProviderAdapterEvent) =>
           PubSub.publish(events, event).pipe(Effect.asVoid);
         const protocol = (cause: unknown) =>
           new V2.ProviderAdapterProtocolError({
@@ -572,7 +569,7 @@ export function makeLegacyAdapterV2(
           Effect.forkScoped({ startImmediately: true }),
         );
         yield* Effect.addFinalizer(() => adapter.stopSession(input.threadId).pipe(Effect.ignore));
-        const ensureThread: V2.ProviderAdapterV2SessionRuntime["ensureThread"] = Effect.fn(
+        const ensureThread: V2.ProviderAdapterSessionRuntime["ensureThread"] = Effect.fn(
           "LegacyAdapterV2.ensureThread",
         )((args) =>
           Effect.gen(function* () {
@@ -775,7 +772,7 @@ export function makeLegacyAdapterV2(
                 cause: "The native adapter does not support conversation forks.",
               }),
             ),
-        } satisfies V2.ProviderAdapterV2SessionRuntime;
+        } satisfies V2.ProviderAdapterSessionRuntime;
       }),
     ),
   };

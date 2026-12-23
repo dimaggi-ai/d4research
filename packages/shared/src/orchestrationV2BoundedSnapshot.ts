@@ -30,11 +30,13 @@ export function omitLocalVisibleTurnItems(
 export function restoreLocalVisibleTurnItems(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadProjection {
-  const local = projection.visibleTurnItems
-    .filter((row) => isLocalTimelineRow(projection, row))
-    .map((row) => row.item);
-  if (local.length === 0) return projection;
-  return { ...projection, turnItems: [...local, ...projection.turnItems] };
+  const turnItems: OrchestrationV2ProjectedTurnItem["item"][] = [];
+  for (const row of projection.visibleTurnItems) {
+    if (isLocalTimelineRow(projection, row)) turnItems.push(row.item);
+  }
+  if (turnItems.length === 0) return projection;
+  for (const item of projection.turnItems) turnItems.push(item);
+  return { ...projection, turnItems };
 }
 
 /** Undoes both opt-in compactions; bodies carry their own markers, so they need no flag. */
@@ -42,9 +44,9 @@ export function boundedSnapshotProjection(snapshot: {
   readonly projection: OrchestrationV2ThreadProjection;
   readonly turnItemsOmitLocalVisible?: true | undefined;
 }): OrchestrationV2ThreadProjection {
-  return restoreSnapshotBodies(
-    snapshot.turnItemsOmitLocalVisible === true
-      ? restoreLocalVisibleTurnItems(snapshot.projection)
-      : snapshot.projection,
-  );
+  // Restore bodies before duplicating the local references so the second list needs no scan.
+  const restored = restoreSnapshotBodies(snapshot.projection);
+  return snapshot.turnItemsOmitLocalVisible === true
+    ? restoreLocalVisibleTurnItems(restored)
+    : restored;
 }

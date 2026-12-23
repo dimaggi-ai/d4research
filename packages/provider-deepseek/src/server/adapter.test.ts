@@ -35,7 +35,7 @@ import {
 } from "@d4research/contracts";
 import * as McpProviderSessions from "@d4research/provider-core/server/McpProviderSessions";
 import type * as Adapter from "@d4research/provider-core/server/ProviderAdapter";
-import type { ProviderAdapterV2RuntimePolicy } from "@d4research/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterRuntimePolicy } from "@d4research/provider-core/server/ProviderAdapter";
 import { D4_AGENT_PREFIX } from "@d4research/provider-core/server/d4AgentPolicy";
 import { historicalMessage } from "@d4research/provider-core/server/handoffBudget";
 import { DeepSeekSettings, isLoopbackEndpoint } from "../settings.ts";
@@ -68,7 +68,7 @@ const reply = (body: unknown, status = 200) =>
 const open = (
   client: HttpClient.HttpClient,
   options: {
-    policy?: ProviderAdapterV2RuntimePolicy;
+    policy?: ProviderAdapterRuntimePolicy;
     config?: typeof config;
     appContext?: ReadonlyArray<{ key: string; text: string }>;
     existingProviderThread?: OrchestrationV2ProviderThread;
@@ -150,13 +150,13 @@ const open = (
         .pipe(Effect.provideService(FetchHttpClient.Fetch, globalThis.fetch));
     // One long-lived consumer: a per-turn Stream run would drop events that share a pulled chunk
     // with the terminal, hiding duplicate terminals.
-    const observed = yield* Queue.unbounded<Adapter.ProviderAdapterV2Event>();
+    const observed = yield* Queue.unbounded<Adapter.ProviderAdapterEvent>();
     yield* runtime.events.pipe(
       Stream.runForEach((event) => Queue.offer(observed, event)),
       Effect.forkScoped,
     );
     const takeTurn = Effect.gen(function* () {
-      const events: Adapter.ProviderAdapterV2Event[] = [];
+      const events: Adapter.ProviderAdapterEvent[] = [];
       while (true) {
         const event = yield* Queue.take(observed);
         events.push(event);
@@ -530,27 +530,17 @@ const niaRegistration = {
   authorizationHeader: "Bearer test-secret",
   browserToolsAvailable: false,
 };
+// The real in-memory store backs everything except the Nia registration `read` returns.
+const mcpLayer = (read: McpProviderSessions.McpProviderSessions["Service"]["read"]) =>
+  Layer.effect(
+    McpProviderSessions.McpProviderSessions,
+    Effect.gen(function* () {
+      const base = yield* McpProviderSessions.McpProviderSessions;
+      return McpProviderSessions.McpProviderSessions.of({ ...base, read });
+    }),
+  ).pipe(Layer.provide(McpProviderSessions.layer));
 const mcpService = (present = true) =>
-  McpProviderSessions.McpProviderSessions.of({
-    set: () => Effect.void,
-    clear: () => Effect.void,
-    recordHtmlRender: () => Effect.void,
-    takeHtmlRender: () => Effect.undefined,
-    read: () => Effect.succeed(present ? niaRegistration : undefined),
-    toolResultEpoch: () => Effect.succeed(0),
-    recordToolResult: () => Effect.void,
-    takeToolResult: () => Effect.undefined,
-    clearToolResults: () => Effect.void,
-    recordApprovalRequest: () => Effect.die("unused"),
-    findApprovalRequest: () => Effect.undefined,
-    forgetApprovalRequest: () => Effect.void,
-    showsApprovalRequests: () => Effect.void,
-    recoversToolResultImages: () => Effect.void,
-    areToolResultImagesRecovered: () => Effect.succeed(false),
-    areApprovalRequestsShown: () => Effect.succeed(false),
-    answerApprovalRequests: () => Effect.void,
-    takeApprovalRequest: () => Effect.undefined,
-  });
+  mcpLayer(() => Effect.succeed(present ? niaRegistration : undefined));
 const sse = (toolCall: boolean) =>
   new Response(
     [
@@ -725,10 +715,7 @@ describe("Nia DeepSeek adapter", () => {
         );
         assert.equal(history[3]?.tool_call_id, "call-1");
         yield* test.expectNoLateTerminal(2);
-      }).pipe(
-        Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService()),
-        Effect.scoped,
-      ),
+      }).pipe(Effect.provide(mcpService()), Effect.scoped),
   );
 
   it.effect.each(["session", "instance"] as const)(
@@ -755,10 +742,7 @@ describe("Nia DeepSeek adapter", () => {
         );
         assert.equal(server.modelRequests.length, 0);
         assert.equal(server.toolCalls.length, 0);
-      }).pipe(
-        Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService()),
-        Effect.scoped,
-      ),
+      }).pipe(Effect.provide(mcpService()), Effect.scoped),
   );
 
   it.effect.each(["instance", "thread", "credential", "endpoint", "authorization"] as const)(
@@ -769,10 +753,7 @@ describe("Nia DeepSeek adapter", () => {
         vi.stubGlobal("fetch", fetch);
         let current = niaRegistration;
         const test = yield* open(reply(completion("unused")), { policy: niaPolicy }).pipe(
-          Effect.provideService(McpProviderSessions.McpProviderSessions, {
-            ...mcpService(),
-            read: () => Effect.sync(() => current),
-          }),
+          Effect.provide(mcpLayer(() => Effect.sync(() => current))),
         );
         current = {
           ...niaRegistration,
@@ -805,9 +786,7 @@ describe("Nia DeepSeek adapter", () => {
         vi.stubGlobal("fetch", fetch);
         const effect = open(reply(completion("unused")), { policy: niaPolicy });
         const test = yield* servicePresent
-          ? effect.pipe(
-              Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService(false)),
-            )
+          ? effect.pipe(Effect.provide(mcpService(false)))
           : effect;
         yield* test.start(1);
         const events = yield* test.takeTurn;
@@ -859,10 +838,7 @@ describe("Nia DeepSeek adapter", () => {
       assert.ok(failed?.type === "provider_turn.updated");
       assert.equal(failed.providerTurn.tokenUsage?.usedTokens, 13);
       assert.equal(failed.providerTurn.tokenUsage?.maxTokens, config.contextWindowTokens);
-    }).pipe(
-      Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService()),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provide(mcpService()), Effect.scoped),
   );
 
   it.effect("restores a tool call from the journal when the server dies before events commit", () =>
@@ -929,10 +905,7 @@ describe("Nia DeepSeek adapter", () => {
         ["system", "user", "assistant", "tool", "user"],
       );
       assert.deepStrictEqual(resumed?.[1], { role: "user", content: "[runtime context]\nHello" });
-    }).pipe(
-      Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService()),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provide(mcpService()), Effect.scoped),
   );
 
   it.effect("clears durable Nia history when recovery forces a fresh thread", () =>
@@ -966,10 +939,7 @@ describe("Nia DeepSeek adapter", () => {
         { role: "system", content: D4_AGENT_PREFIX },
         { role: "user", content: "Fresh prompt" },
       ]);
-    }).pipe(
-      Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService()),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provide(mcpService()), Effect.scoped),
   );
 
   it.effect("refuses a Nia turn rather than overwrite an unreadable journal", () =>
@@ -998,10 +968,7 @@ describe("Nia DeepSeek adapter", () => {
       );
       assert.equal(reset._tag, "Failure");
       assert.equal(yield* corrupt.contents(), '{"history":');
-    }).pipe(
-      Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService()),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provide(mcpService()), Effect.scoped),
   );
 
   it.effect("aborts a pending Nia tool request and closes its tool node with one terminal", () =>
@@ -1052,9 +1019,6 @@ describe("Nia DeepSeek adapter", () => {
       );
       assert.equal(history?.at(-1)?.tool_call_id, "call-1");
       assert.match(history?.at(-1)?.content ?? "", /completionVerified/);
-    }).pipe(
-      Effect.provideService(McpProviderSessions.McpProviderSessions, mcpService()),
-      Effect.scoped,
-    ),
+    }).pipe(Effect.provide(mcpService()), Effect.scoped),
   );
 });

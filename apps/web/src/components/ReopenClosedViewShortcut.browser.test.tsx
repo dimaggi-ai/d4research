@@ -235,12 +235,12 @@ describe("root reopen shortcut", () => {
       kind: "panel-tab",
       threadRef: PULL_REQUESTS_PANEL_REF,
       surface: {
-        id: "pull-request:remote:project-1:github.com:dimaggi-ai/d4research#42",
+        id: "pull-request:remote:project-1:github.com:pingdotgg/t3code#42",
         kind: "pull-request",
         environmentId: "remote",
         projectId: "project-1",
         host: "github.com",
-        repository: "dimaggi-ai/d4research",
+        repository: "pingdotgg/t3code",
         number: 42,
       },
     });
@@ -277,11 +277,20 @@ describe("root reopen shortcut", () => {
     expect(router.state.location.search).toEqual({
       involvement: "reviewing",
       state: "merged",
-      repository: "dimaggi-ai/d4research",
+      repository: "pingdotgg/t3code",
       number: 42,
       selectedProjectId: "project-1",
       selectedHost: "github.com",
       selectedEnvironmentId: "remote",
     });
+  });
+
+  it("forwards thread.copyReference to the desktop preview bridge", async () => {
+    setup();
+    await using _view = await renderShortcut();
+
+    expect(state.setShortcuts).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ command: "thread.copyReference" })]),
+    );
   });
 });

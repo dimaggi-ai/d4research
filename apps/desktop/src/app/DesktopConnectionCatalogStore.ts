@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - `node:crypto` names the backup of an undecryptable catalog by its content.
+// oxlint-disable effecttsgo/node-builtin-import -- `node:crypto` names the backup of an undecryptable catalog by its content.
 import * as NodeCrypto from "node:crypto";
 
 import {
@@ -376,6 +376,7 @@ const migrateSavedEnvironmentRecords = Effect.fn(
     credentials,
     remoteDpopTokens: [],
     disabledEnvironmentIds: [],
+    pinnedEnvironmentIds: [],
   };
 });
 
@@ -526,6 +527,81 @@ export const make = Effect.gen(function* () {
     },
   );
 
+  const decryptLocalDocument = Effect.fn("desktop.connectionCatalogStore.decryptLocalDocument")(
+    function* (document: EncryptedConnectionCatalogDocument) {
+      if (document.encryption !== "aes-256-gcm") {
+        return yield* new DesktopConnectionCatalogStoreDocumentDecodeError({
+          catalogPath: localCatalogPath,
+          cause: new Error("Unsupported local connection encryption format."),
+        });
+      }
+      const key = yield* readLocalKey;
+      const encrypted = yield* decodeSecretBytes(localCatalogPath, document.encryptedCatalog);
+      return yield* Effect.try({
+        try: () => decryptLocalCatalog(encrypted, key),
+        catch: (cause) =>
+          new DesktopConnectionCatalogStoreProtectionError({
+            operation: "decrypt-catalog",
+            catalogPath: localCatalogPath,
+            cause,
+          }),
+      });
+    },
+  );
+
+  // A local catalog this build cannot decrypt or decode may still hold saved environments and
+  // credentials, so a save copies it aside instead of destroying it.
+  const keepUnreadableLocalCatalog = Effect.gen(function* () {
+    const readable = yield* readDocument(fileSystem, localCatalogPath).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.succeed(true),
+          onSome: ({ document }) =>
+            decryptLocalDocument(document).pipe(
+              Effect.flatMap(decodeRuntimeConnectionCatalogDocumentJson),
+              Effect.as(true),
+            ),
+        }),
+      ),
+      Effect.orElseSucceed(() => false),
+    );
+    if (readable) {
+      return;
+    }
+    const keptPath = `${localCatalogPath}.unreadable-${yield* Clock.currentTimeMillis}`;
+    yield* fileSystem.copyFile(localCatalogPath, keptPath).pipe(
+      Effect.mapError(
+        (cause) =>
+          new DesktopConnectionCatalogStoreWriteError({
+            operation: "keep-unreadable-catalog",
+            path: keptPath,
+            cause,
+          }),
+      ),
+    );
+    yield* Effect.logWarning("Kept an unreadable connection catalog before replacing it.", {
+      keptPath,
+    });
+  });
+
+  // An unreadable catalog may still hold another build's saved environments and credentials.
+  const keepUnreadableCatalogFile = Effect.gen(function* () {
+    const keptPath = `${catalogPath}.unreadable-${yield* Clock.currentTimeMillis}`;
+    yield* fileSystem.copyFile(catalogPath, keptPath).pipe(
+      Effect.mapError(
+        (cause) =>
+          new DesktopConnectionCatalogStoreWriteError({
+            operation: "keep-unreadable-catalog",
+            path: keptPath,
+            cause,
+          }),
+      ),
+    );
+    yield* Effect.logWarning("Kept an unreadable connection catalog before replacing it.", {
+      keptPath,
+    });
+  });
+
   const writeCatalog = Effect.fn("desktop.connectionCatalogStore.writeCatalog")(function* (
     catalog: string,
   ) {
@@ -618,81 +694,22 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  // An unreadable catalog may still hold another build's saved environments and credentials.
-  const keepUnreadableCatalogFile = Effect.fn("keepUnreadableCatalogFile")(function* (
-    savedPath: string,
-  ) {
-    const keptPath = `${savedPath}.unreadable-${yield* Clock.currentTimeMillis}`;
-    yield* fileSystem.copyFile(savedPath, keptPath).pipe(
-      Effect.mapError(
-        (cause) =>
-          new DesktopConnectionCatalogStoreWriteError({
-            operation: "keep-unreadable-catalog",
-            path: keptPath,
-            cause,
-          }),
-      ),
-    );
-    yield* Effect.logWarning("Kept an unreadable connection catalog before replacing it.", {
-      keptPath,
-    });
-  });
-
-  const decryptLocalDocument = Effect.fn("desktop.connectionCatalogStore.decryptLocalDocument")(
-    function* ({ document }: { readonly document: EncryptedConnectionCatalogDocument }) {
-      if (document.encryption !== "aes-256-gcm") {
-        return yield* new DesktopConnectionCatalogStoreDocumentDecodeError({
-          catalogPath: localCatalogPath,
-          cause: new Error("Unsupported local connection encryption format."),
-        });
-      }
-      const key = yield* readLocalKey;
-      const encrypted = yield* decodeSecretBytes(localCatalogPath, document.encryptedCatalog);
-      return Option.some(
-        yield* Effect.try({
-          try: () => decryptLocalCatalog(encrypted, key),
-          catch: (cause) =>
-            new DesktopConnectionCatalogStoreProtectionError({
-              operation: "decrypt-catalog",
-              catalogPath: localCatalogPath,
-              cause,
-            }),
-        }),
-      );
-    },
-  );
-
-  const keepUnreadableCatalog = (
-    savedPath: string,
-    decrypt: (snapshot: {
-      readonly document: EncryptedConnectionCatalogDocument;
-      readonly raw: string;
-    }) => Effect.Effect<
-      Option.Option<string>,
-      | DesktopConnectionCatalogStoreDecodeError
-      | DesktopConnectionCatalogStoreDocumentDecodeError
-      | DesktopConnectionCatalogStoreProtectionError
-      | DesktopConnectionCatalogStoreWriteError
-    >,
-  ) =>
-    readDocument(fileSystem, savedPath).pipe(
-      Effect.flatMap(Option.match({ onNone: () => Effect.succeedNone, onSome: decrypt })),
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.void,
-          onSome: (catalog) =>
-            decodeRuntimeConnectionCatalogDocumentJson(catalog).pipe(Effect.asVoid),
-        }),
-      ),
-      Effect.catchTags({
-        DesktopConnectionCatalogStoreReadError: () => keepUnreadableCatalogFile(savedPath),
-        DesktopConnectionCatalogStoreDocumentDecodeError: () =>
-          keepUnreadableCatalogFile(savedPath),
-        DesktopConnectionCatalogStoreDecodeError: () => keepUnreadableCatalogFile(savedPath),
-        DesktopConnectionCatalogStoreProtectionError: () => keepUnreadableCatalogFile(savedPath),
-        SchemaError: () => keepUnreadableCatalogFile(savedPath),
+  const keepUnreadableCatalog = readDocument(fileSystem, catalogPath).pipe(
+    Effect.flatMap(Option.match({ onNone: () => Effect.succeedNone, onSome: decryptDocument })),
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.void,
+        onSome: (catalog) =>
+          decodeRuntimeConnectionCatalogDocumentJson(catalog).pipe(Effect.asVoid),
       }),
-    );
+    ),
+    Effect.catchTags({
+      DesktopConnectionCatalogStoreReadError: () => keepUnreadableCatalogFile,
+      DesktopConnectionCatalogStoreDocumentDecodeError: () => keepUnreadableCatalogFile,
+      DesktopConnectionCatalogStoreDecodeError: () => keepUnreadableCatalogFile,
+      SchemaError: () => keepUnreadableCatalogFile,
+    }),
+  );
 
   const migrateLegacyCatalog = Effect.gen(function* () {
     if (!(yield* encryptionAvailable)) {
@@ -739,7 +756,7 @@ export const make = Effect.gen(function* () {
     get: Effect.gen(function* () {
       const local = yield* readDocument(fileSystem, localCatalogPath);
       if (Option.isSome(local)) {
-        return yield* decryptLocalDocument(local.value);
+        return Option.some(yield* decryptLocalDocument(local.value.document));
       }
       const document = yield* readDocument(fileSystem, catalogPath);
       if (Option.isNone(document)) {
@@ -762,10 +779,10 @@ export const make = Effect.gen(function* () {
         ),
       );
       if (localExists || !(yield* encryptionAvailable)) {
-        yield* keepUnreadableCatalog(localCatalogPath, decryptLocalDocument);
+        yield* keepUnreadableLocalCatalog;
         yield* writeLocalCatalog(catalog);
       } else {
-        yield* keepUnreadableCatalog(catalogPath, decryptDocument);
+        yield* keepUnreadableCatalog;
         yield* writeCatalog(catalog);
       }
       return true;

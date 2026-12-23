@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -45,7 +44,7 @@ const SESSION_TTL = Duration.minutes(2);
 const REQUEST_TIMEOUT = Duration.seconds(30);
 
 /** A client of the server at `origin`, signed in as a short-lived session for the scope. */
-const serverClient = Effect.fn("RunningServer.serverClient")(function* (
+export const serverClient = Effect.fn("RunningServer.serverClient")(function* (
   origin: string,
   scopes: ReadonlyArray<AuthEnvironmentScope>,
 ) {
@@ -57,7 +56,7 @@ const serverClient = Effect.fn("RunningServer.serverClient")(function* (
   return yield* HttpApiClient.make(EnvironmentHttpApi, {
     baseUrl: origin,
     transformClient: HttpClient.mapRequest(HttpClientRequest.bearerToken(session.token)),
-  }).pipe(Effect.provide(FetchHttpClient.layer));
+  });
 });
 
 // The request never reached a server, so it changed nothing there.

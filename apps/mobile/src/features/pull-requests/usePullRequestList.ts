@@ -8,6 +8,7 @@ import {
 import { RegistryContext, useAtomMount, useAtomSubscribe, useAtomValue } from "@effect/atom-react";
 import {
   executeAtomQuery,
+  isAwaitingAnswer,
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@d4research/client-runtime/state/runtime";
@@ -19,10 +20,9 @@ import type {
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
-import { msg, useMessages } from "gt-react-native";
+import { type M, getMessages, msg, useMessages } from "gt-react-native";
 import { use, useMemo, useState } from "react";
 import { environmentCatalog } from "../../connection/catalog";
-import { m } from "../../i18n/messages";
 import {
   composerPullRequests,
   pullRequestListPagesFamily,
@@ -101,6 +101,7 @@ async function loadNextPages(
   retry: boolean,
   signal: AbortSignal,
 ) {
+  const m = await getMessages();
   const responses = await Promise.allSettled(
     continuations(registry, targets).map(async ({ target, pages, input }) => {
       const response = await executeAtomQuery(
@@ -130,10 +131,10 @@ async function loadNextPages(
       }
       registry.set(pagesAtom, next);
       if (input.cursors && Object.keys(next.nextCursors).length && sameAsSent)
-        throw new Error(m(msg("Couldn't advance the list. Try again.")));
+        throw new Error((await getMessages())(msg("Couldn't advance the list. Try again.")));
     }),
   );
-  return requestErrors(responses);
+  return requestErrors(responses, m);
 }
 
 async function refreshHeads(
@@ -141,6 +142,7 @@ async function refreshHeads(
   targets: readonly ListTarget[],
   signal: AbortSignal,
 ) {
+  const m = await getMessages();
   const responses = await Promise.allSettled(
     targets.map(async (target) => {
       await runAtomCommand(
@@ -167,7 +169,7 @@ async function refreshHeads(
       );
     }),
   );
-  return requestErrors(responses);
+  return requestErrors(responses, m);
 }
 
 // One load of each kind per list scope. The atoms are not kept alive, so leaving a scope (a
@@ -361,6 +363,22 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
       }),
     [sources, messages],
   );
+  const answeredHeads = useMemo(
+    () =>
+      sources.flatMap(({ target, result, pages }) =>
+        pages === null || result._tag === "Failure"
+          ? []
+          : [
+              {
+                environmentId: target.environmentId,
+                projectId: target.input.projectId,
+                projectIds: target.input.projectIds,
+                head: pages.head,
+              },
+            ],
+      ),
+    [sources],
+  );
   const listing = useMemo(
     () => ({ ...data, entries, errors: [...data.errors, ...errors] }),
     [data, entries, errors],
@@ -368,8 +386,9 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
   return {
     data: listing,
     entries,
+    answeredHeads,
     error: errors.map((error) => error.message).join("\n") || null,
-    isPending: sources.some(({ result }) => result.waiting) && !data.entries.length,
+    isPending: sources.some(({ result }) => isAwaitingAnswer(result)) && !data.entries.length,
     continued: data.continued,
     loadMore,
     onRefresh,
@@ -384,7 +403,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
   };
 }
 
-function requestErrors(results: readonly PromiseSettledResult<unknown>[]) {
+function requestErrors(results: readonly PromiseSettledResult<unknown>[], m: M) {
   return (
     results
       .flatMap((result) =>

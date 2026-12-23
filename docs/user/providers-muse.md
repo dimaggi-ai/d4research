@@ -4,7 +4,7 @@ Run [Muse Code](https://dev.meta.ai/docs/muse-code) on your d4research server. M
 
 ## Set up Muse Code
 
-1. Install Muse Code on the server machine and run `muse login` as the user running T3 Code.
+1. Install Muse Code on the server machine and run `muse login` as the user running d4research.
 2. Open **Settings → Providers**, select the environment, enable **Muse Code** (set **Binary path** if not on `PATH`), and refresh provider status.
 
 > Note: Provider status does not verify login—if you are signed out, turns fail until you run `muse login` on the host.
@@ -16,7 +16,7 @@ Run [Muse Code](https://dev.meta.ai/docs/muse-code) on your d4research server. M
 ## Models, permissions, and limitations
 
 - **Models**: Reported by Muse on the host (refresh provider status after config changes). If a listed model fails with an access error, pick another or add an allowed ID under **Custom models**.
-- **Permission modes**: Supports **Supervised** and **Full access** only (**Auto** and **Auto-accept edits** are unavailable).
+- **Permission modes**: **Supervised** asks before commands and edits; **Auto** uses Muse's own reviewer; **Full access** runs without approval prompts. **Auto-accept edits** is unavailable.
 - **Skills**: Muse loads its own skills (`muse skills` on the host); they do not appear in the composer's `$` menu.
 - **Forks & rewind**: Forking starts a new session with copied conversation context; conversation rewind is not supported.
 - **d4research tools**: Muse can use d4research's MCP tools, including Dev and Research pipelines through the per-thread `t3-code` MCP server, when reachable (turns continue without them if unavailable). Muse does not offer a separate Plan mode in d4research.

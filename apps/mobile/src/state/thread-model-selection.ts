@@ -1,7 +1,12 @@
-import { runAtomCommand, squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
+import {
+  isAtomCommandInterrupted,
+  runAtomCommand,
+  squashAtomCommandFailure,
+} from "@d4research/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import {
   AuthOrchestrationOperateScope,
+  DEFAULT_PROVIDER_INTERACTION_MODE,
   type EnvironmentId,
   type ModelSelection,
   type ThreadId,
@@ -9,9 +14,9 @@ import {
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import * as Dialog from "../components/ui/Dialog";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { type M, msg } from "gt-react-native";
 import { appAtomRegistry } from "./atom-registry";
+import { serverEnvironment } from "./server";
 import { activeComposerDraftKey, getQueuedRunEdit, isQueuedRunEditSaving } from "./queued-run-edit";
 import { readEnvironmentScope } from "./session";
 import { environmentThreadShells, threadEnvironment } from "./threads";
@@ -28,6 +33,7 @@ export function selectThreadModel(
     readonly draftKey?: string;
   },
   value: ModelSelection,
+  m: M,
 ): void {
   const threadKey = scopedThreadKey(ref.environmentId, ref.threadId);
   // Its own object, so an older reply for an equal pick cannot release this one.
@@ -38,9 +44,15 @@ export function selectThreadModel(
     getQueuedRunEdit(threadKey),
   );
   if (draftKey !== threadKey && isQueuedRunEditSaving(threadKey)) return;
+  const provider = appAtomRegistry
+    .get(serverEnvironment.configValueAtom(ref.environmentId))
+    ?.providers.find((candidate) => candidate.instanceId === modelSelection.instanceId);
   const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   updateComposerDraftSettings(draftKey, {
     modelSelection,
+    ...(provider?.showInteractionModeToggle === false
+      ? { interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE }
+      : {}),
     ...(draftKey === threadKey && thread ? { modelSelectionBasis: thread.modelSelection } : {}),
   });
   if (draftKey !== threadKey) return;
@@ -61,7 +73,7 @@ export function selectThreadModel(
     // Released on the reply, so a later change from another client shows.
     if (result._tag === "Success") {
       releaseComposerDraftModelSelection(threadKey, modelSelection);
-    } else {
+    } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
         m(msg("Could not apply model selection")),

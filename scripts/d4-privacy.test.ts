@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - This repository privacy test scans source files directly.
+// oxlint-disable effecttsgo/node-builtin-import -- This repository privacy test scans source files directly.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeURL from "node:url";
 import * as NodePath from "node:path";
@@ -32,14 +32,33 @@ it("keeps product source and manifests free of tracking SDKs and external trace 
   const violations: string[] = [];
   for (const root of ["apps", "packages"]) {
     for await (const file of sourceFiles(NodePath.join(repoRoot, root))) {
-      if (!/\.(tsx?|jsx?|mjs|cjs|astro|html|json)$/.test(file)) continue;
+      if (!/\.(tsx?|jsx?|mjs|cjs|astro|html|json|swift|kt|gradle)$/.test(file)) continue;
       if (/\.(test|spec)\./.test(file) || file.includes("/e2e/")) continue;
       const source = await NodeFSP.readFile(NodePath.join(repoRoot, root, file), "utf8");
       const tracking =
-        /(?:@clerk\/|AnalyticsService|collects anonymous usage data|@sentry\/|posthog-js|posthog-node|@segment\/analytics|mixpanel-browser|@amplitude\/analytics|@vercel\/analytics|googletagmanager\.com|google-analytics\.com|api\.axiom\.co|navigator\.sendBeacon\s*\()/i;
+        /(?:@clerk\/|clerk-ios|T3Clerk|ClerkKit|AnalyticsService|collects anonymous usage data|@sentry\/|posthog-js|posthog-node|@segment\/analytics|mixpanel-browser|@amplitude\/analytics|@vercel\/analytics|googletagmanager\.com|google-analytics\.com|api\.axiom\.co|navigator\.sendBeacon\s*\()/i;
       const externalExporter = /Otlp(?:Tracer|Metrics|Logger)\.(?:make|layer)\s*\(/;
       if (tracking.test(source) || externalExporter.test(source))
         violations.push(`${root}/${file}`);
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+it("keeps installers, updaters, and model manifests isolated from upstream T3 release channels", async () => {
+  const isolatedFiles = [
+    "scripts/install.sh",
+    "scripts/install.ps1",
+    "apps/server/src/provider/ModelManifest.ts",
+    "apps/desktop/src/updates/DesktopUpdates.ts",
+    "apps/desktop/src/app/DesktopStartupRecovery.ts",
+    "apps/server/src/cli/update.ts",
+  ];
+  const violations: string[] = [];
+  for (const rel of isolatedFiles) {
+    const source = await NodeFSP.readFile(NodePath.join(repoRoot, rel), "utf8");
+    if (/(?:pingdotgg\/t3code|["']pingdotgg["']|https?:\/\/t3\.codes\/)/i.test(source)) {
+      violations.push(rel);
     }
   }
   expect(violations).toEqual([]);

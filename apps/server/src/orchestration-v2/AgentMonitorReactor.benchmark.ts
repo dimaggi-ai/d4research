@@ -1,4 +1,3 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -48,14 +47,12 @@ export const runMonitorBenchmark = Effect.fn("AgentMonitorReactor.benchmark.runM
       const initialSweepMs = performance.now() - started;
       // SQLite rejects any unexpected writes during all measured unchanged sweeps.
       const sql = yield* SqlClient.SqlClient;
-      const legacyEvidenceSweepMs = includeLegacy
-        ? yield* Effect.gen(function* () {
-            yield* sql`DROP INDEX agent_monitor_progress`;
-            const elapsed = yield* measureLegacyMonitorSweep;
-            yield* sql`CREATE INDEX agent_monitor_progress ON orchestration_v2_projection_turn_items(run_id, provider_turn_id, updated_at DESC)`;
-            return elapsed;
-          })
-        : null;
+      let legacyEvidenceSweepMs: number | null = null;
+      if (includeLegacy) {
+        yield* sql`DROP INDEX agent_monitor_progress`;
+        legacyEvidenceSweepMs = yield* measureLegacyMonitorSweep;
+        yield* sql`CREATE INDEX agent_monitor_progress ON orchestration_v2_projection_turn_items(run_id, provider_turn_id, updated_at DESC)`;
+      }
       yield* sql`CREATE TRIGGER benchmark_no_projection_write BEFORE UPDATE ON orchestration_v2_projection_threads
     BEGIN SELECT RAISE(ABORT, 'unchanged sweep wrote a projection'); END`;
       yield* sql`CREATE TRIGGER benchmark_no_observation_write BEFORE INSERT ON agent_monitor_observations

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   connected: true,
   toggle: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),
   send: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),
+  updateSettings: vi.fn(async (_input: unknown) => ({ _tag: "Success" })),
   defaultWorker: { instanceId: "codex", model: "gpt-default" },
   explicitWorker: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
 }));
@@ -50,11 +51,16 @@ vi.mock("../../state/server", () => ({
     scheduledTasksLive: () => "tasks",
     setScheduledTaskEnabled: { permissionAtom: () => "allowed", kind: "toggle" },
     sendD4AgentMessage: { permissionAtom: () => "allowed", kind: "send" },
+    updateSettings: { permissionAtom: () => "allowed", kind: "update-settings" },
   },
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: { kind: string }) =>
-    command.kind === "toggle" ? mocks.toggle : mocks.send,
+    command.kind === "toggle"
+      ? mocks.toggle
+      : command.kind === "update-settings"
+        ? mocks.updateSettings
+        : mocks.send,
 }));
 vi.mock("../../state/query", () => ({
   useEnvironmentQuery: () => ({
@@ -160,8 +166,10 @@ vi.mock("../settings/settingsLayout", () => ({
 vi.mock("../chat/ProviderModelPicker", () => ({
   ProviderModelPicker: ({
     onInstanceModelChange,
+    triggerAriaLabel,
   }: {
     onInstanceModelChange: (instanceId: string, model: string) => void;
+    triggerAriaLabel?: string;
   }) => (
     <button
       type="button"
@@ -169,7 +177,7 @@ vi.mock("../chat/ProviderModelPicker", () => ({
         onInstanceModelChange(mocks.explicitWorker.instanceId, mocks.explicitWorker.model)
       }
     >
-      Worker picker
+      {triggerAriaLabel === "Nia task model" ? triggerAriaLabel : "Worker picker"}
     </button>
   ),
 }));
@@ -186,6 +194,7 @@ async function setupFixture() {
   mocks.connected = true;
   mocks.toggle.mockClear();
   mocks.send.mockClear();
+  mocks.updateSettings.mockClear();
   host = document.createElement("div");
   document.body.append(host);
   root = await renderComponent(null, { container: host, router: false });
@@ -212,6 +221,19 @@ async function open(inputState = state) {
 function button(text: string) {
   return [...host.querySelectorAll("button")].find((node) => node.textContent === text)!;
 }
+it("saves the picked task model on the server", async () => {
+  await using _fixture = await setupFixture();
+  await open();
+  await act(async () => button("Nia task model").click());
+  expect(mocks.updateSettings).toHaveBeenCalledWith({
+    environmentId: "env:synthetic",
+    input: {
+      patch: { d4Agent: { projectContexts: {}, taskModelSelection: mocks.explicitWorker } },
+    },
+  });
+  expect(mocks.send).not.toHaveBeenCalled();
+});
+
 it("lists status, next run and latest execution link; disables the exact selected job", async () => {
   await using _fixture = await setupFixture();
   await open();

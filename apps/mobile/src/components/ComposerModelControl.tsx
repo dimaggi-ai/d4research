@@ -20,6 +20,7 @@ export function ComposerModelControl(props: {
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
   readonly iconOnly?: boolean;
+  readonly modelNameOnly?: boolean;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
@@ -43,14 +44,15 @@ export function ComposerModelControl(props: {
     : "";
   const badge = props.modelOption?.providerBadge;
   const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
-  const providerNameLabel = badge
-    ? providerInstanceNameLabel({
-        provider: props.modelOption?.providerDriver,
-        iconUrl: props.modelOption?.providerIconUrl,
-        displayName: badge.displayName,
-        showBadge: badge.showBadge,
-      })
-    : null;
+  const providerNameLabel =
+    badge && !props.modelNameOnly
+      ? providerInstanceNameLabel({
+          provider: props.modelOption?.providerDriver,
+          iconUrl: props.modelOption?.providerIconUrl,
+          displayName: badge.displayName,
+          showBadge: badge.showBadge,
+        })
+      : null;
   const shortLabel = props.modelOption?.shortName ?? label;
   return (
     <ComposerInlineControl
@@ -72,6 +74,7 @@ export function ComposerModelControl(props: {
             provider={props.modelOption?.providerDriver}
             displayName={badge.displayName}
             accentColor={badge.accentColor}
+            badgeText={badge.initials}
             showBadge
             surfaceColor={props.surfaceColor}
             size={size}
@@ -101,7 +104,7 @@ export function ComposerModelControl(props: {
             {shortLabel}
             {summary ? ` · ${summary}` : ""}
           </Text>
-        ) : summary ? (
+        ) : summary && !props.modelNameOnly ? (
           <Text
             className={
               props.size === "large"

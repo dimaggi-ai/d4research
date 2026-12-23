@@ -1,7 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Option from "effect/Option";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { vi } from "vite-plus/test";
 import { ProviderInstanceId } from "@d4research/contracts";
 import { RegistryContext } from "@effect/atom-react";
@@ -29,6 +33,14 @@ import { createMobilePreferencesState } from "./preferences";
 import { useAtomCommand } from "./use-atom-command";
 import * as MobilePreferences from "../persistence/mobile-preferences";
 
+function deferred<A>() {
+  let resolve!: (value: A) => void;
+  const promise = new Promise<A>((resume) => {
+    resolve = resume;
+  });
+  return { promise, resolve } as const;
+}
+
 function makePreferencesState(
   service: Omit<MobilePreferences.MobilePreferencesStore["Service"], "update"> &
     Partial<Pick<MobilePreferences.MobilePreferencesStore["Service"], "update">>,
@@ -53,6 +65,76 @@ function makePreferencesState(
 }
 
 describe("mobile preferences state", () => {
+  it.effect("shares one preference load across consumers", () =>
+    Effect.gen(function* () {
+      const load = vi.fn(() =>
+        Promise.resolve<MobilePreferences.Preferences>({ baseFontSize: 17 }),
+      );
+      const state = makePreferencesState({
+        load: Effect.promise(load),
+        savePatch: (patch) => Effect.succeed(patch),
+      });
+      const registry = AtomRegistry.make();
+      const unmountFirst = registry.mount(state.preferencesAtom);
+      const unmountSecond = registry.mount(state.preferencesAtom);
+
+      expect(
+        yield* AtomRegistry.getResult(registry, state.preferencesAtom, {
+          suspendOnWaiting: true,
+        }),
+      ).toEqual({ baseFontSize: 17 });
+      expect(load).toHaveBeenCalledTimes(1);
+
+      unmountSecond();
+      unmountFirst();
+      registry.dispose();
+    }),
+  );
+
+  it.effect("preserves an optimistic patch when the initial load finishes later", () =>
+    Effect.gen(function* () {
+      const pendingLoad = deferred<MobilePreferences.Preferences>();
+      const savePatch = vi.fn((patch: Partial<MobilePreferences.Preferences>) =>
+        Effect.succeed(patch),
+      );
+      const state = makePreferencesState({
+        load: Effect.promise(() => pendingLoad.promise),
+        savePatch,
+      });
+      const registry = AtomRegistry.make();
+      const unmountPreferences = registry.mount(state.preferencesAtom);
+
+      const save = yield* Effect.forkChild(
+        Effect.exit(
+          state.savePreferences.run(registry, {
+            collapsedProjectGroups: ["project:new"],
+          }),
+        ),
+        { startImmediately: true },
+      );
+      pendingLoad.resolve({
+        baseFontSize: 18,
+        collapsedProjectGroups: ["project:old"],
+      });
+
+      const preferences = yield* AtomRegistry.getResult(registry, state.preferencesAtom, {
+        suspendOnWaiting: true,
+      });
+      const saveResult = yield* Fiber.join(save);
+      expect(preferences).toEqual({
+        baseFontSize: 18,
+        collapsedProjectGroups: ["project:new"],
+      });
+      expect(savePatch).toHaveBeenCalledWith({
+        collapsedProjectGroups: ["project:new"],
+      });
+      expect(Exit.isFailure(saveResult)).toBe(false);
+
+      unmountPreferences();
+      registry.dispose();
+    }),
+  );
+
   it.effect("keeps both favorites when the React command sends updates before a render", () =>
     Effect.gen(function* () {
       let persisted: MobilePreferences.Preferences = { modelFavorites: [] };
@@ -114,6 +196,117 @@ describe("mobile preferences state", () => {
       );
       expect(persisted.modelFavorites).toEqual([{ provider, model: "sol" }]);
 
+      expect(persisted.streamingHapticsEnabled).toBeUndefined();
+      yield* Effect.promise(() => savePreferences({ streamingHapticsEnabled: true }));
+      expect(persisted.streamingHapticsEnabled).toBe(true);
+      yield* Effect.promise(() => savePreferences({ streamingHapticsEnabled: false }));
+      expect(persisted.streamingHapticsEnabled).toBe(false);
+
+      unmountPreferences();
+      registry.dispose();
+    }),
+  );
+
+  it.effect("does not roll back a newer optimistic write with the same value", () =>
+    Effect.gen(function* () {
+      let saveCount = 0;
+      const firstStarted = yield* Deferred.make<void>();
+      const failFirst = yield* Deferred.make<void>();
+      const state = makePreferencesState({
+        load: Effect.succeed({ baseFontSize: 16, codeFontSize: 13 }),
+        savePatch: (patch) => {
+          saveCount += 1;
+          return saveCount === 1
+            ? Deferred.succeed(firstStarted, undefined).pipe(
+                Effect.andThen(Deferred.await(failFirst)),
+                Effect.andThen(
+                  Effect.fail(
+                    new MobilePreferences.MobilePreferencesSaveError({
+                      cause: new Error("write failed"),
+                    }),
+                  ),
+                ),
+              )
+            : Effect.succeed(patch);
+        },
+      });
+      const registry = AtomRegistry.make();
+      const unmountPreferences = registry.mount(state.preferencesAtom);
+      yield* AtomRegistry.getResult(registry, state.preferencesAtom, {
+        suspendOnWaiting: true,
+      });
+      const first = yield* Effect.forkChild(
+        Effect.exit(state.savePreferences.run(registry, { baseFontSize: 18 })),
+      );
+      yield* Deferred.await(firstStarted);
+      yield* state.savePreferences.run(registry, { baseFontSize: 18, codeFontSize: 15 });
+      yield* Deferred.succeed(failFirst, undefined);
+      expect(Exit.isFailure(yield* Fiber.join(first))).toBe(true);
+      expect(Option.getOrThrow(AsyncResult.value(registry.get(state.preferencesAtom)))).toEqual({
+        baseFontSize: 18,
+        codeFontSize: 15,
+      });
+      unmountPreferences();
+      registry.dispose();
+    }),
+  );
+
+  it.effect("rolls back an optimistic field when its save fails", () =>
+    Effect.gen(function* () {
+      const state = makePreferencesState({
+        load: Effect.succeed({ baseFontSize: 16 }),
+        savePatch: () =>
+          Effect.fail(
+            new MobilePreferences.MobilePreferencesSaveError({ cause: new Error("write failed") }),
+          ),
+      });
+      const registry = AtomRegistry.make();
+      const unmountPreferences = registry.mount(state.preferencesAtom);
+      yield* AtomRegistry.getResult(registry, state.preferencesAtom, {
+        suspendOnWaiting: true,
+      });
+      const result = yield* Effect.exit(state.savePreferences.run(registry, { baseFontSize: 18 }));
+      expect(Exit.isFailure(result)).toBe(true);
+      expect(Option.getOrThrow(AsyncResult.value(registry.get(state.preferencesAtom)))).toEqual({
+        baseFontSize: 16,
+      });
+      unmountPreferences();
+      registry.dispose();
+    }),
+  );
+
+  it.effect("rolls back to the last confirmed value after a later save fails", () =>
+    Effect.gen(function* () {
+      let saveCount = 0;
+      const state = makePreferencesState({
+        load: Effect.succeed({ baseFontSize: 16 }),
+        savePatch: () => {
+          saveCount += 1;
+          return saveCount === 1
+            ? Effect.succeed({ baseFontSize: 14 })
+            : Effect.fail(
+                new MobilePreferences.MobilePreferencesSaveError({
+                  cause: new Error("write failed"),
+                }),
+              );
+        },
+      });
+      const registry = AtomRegistry.make();
+      const unmountPreferences = registry.mount(state.preferencesAtom);
+      yield* AtomRegistry.getResult(registry, state.preferencesAtom, {
+        suspendOnWaiting: true,
+      });
+      yield* state.savePreferences.run(registry, { baseFontSize: 14 });
+      expect(saveCount).toBe(1);
+      expect(Option.getOrThrow(AsyncResult.value(registry.get(state.preferencesAtom)))).toEqual({
+        baseFontSize: 14,
+      });
+      const result = yield* Effect.exit(state.savePreferences.run(registry, { baseFontSize: 18 }));
+      expect(Exit.isFailure(result)).toBe(true);
+      expect(saveCount).toBe(2);
+      expect(Option.getOrThrow(AsyncResult.value(registry.get(state.preferencesAtom)))).toEqual({
+        baseFontSize: 14,
+      });
       unmountPreferences();
       registry.dispose();
     }),

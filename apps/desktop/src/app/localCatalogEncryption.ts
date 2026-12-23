@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Effect Crypto provides randomness/digests, not AES-GCM.
+// oxlint-disable effecttsgo/node-builtin-import -- Effect Crypto provides randomness/digests, not AES-GCM.
 import * as NodeCrypto from "node:crypto";
 
 const NONCE_BYTES = 12;

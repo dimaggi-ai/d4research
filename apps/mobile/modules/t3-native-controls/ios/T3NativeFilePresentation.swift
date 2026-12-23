@@ -1,3 +1,5 @@
+import EventKit
+import EventKitUI
 import ImageIO
 import QuickLook
 import UIKit
@@ -30,9 +32,9 @@ private let spinnerDelayNanoseconds: UInt64 = 250_000_000
 
 /// Quick Look for PDFs and documents; images open in T3NativeImageViewer.
 final class T3NativeFilePresentation: NSObject, QLPreviewControllerDataSource,
-  QLPreviewControllerDelegate, UIAdaptivePresentationControllerDelegate {
+  QLPreviewControllerDelegate, UIAdaptivePresentationControllerDelegate, EKEventEditViewDelegate {
   let identifier: String
-  private var controller: FilePreviewController?
+  private var controller: UIViewController?
   private let completion: (Error?) -> Void
   private let onFinish: () -> Void
   private weak var sources: T3PresentationSources?
@@ -82,6 +84,14 @@ final class T3NativeFilePresentation: NSObject, QLPreviewControllerDataSource,
     }
     switch result {
     case .success(let file):
+      if file.pathExtension.lowercased() == "ics",
+         let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 1_048_576,
+         let text = try? String(contentsOf: file, encoding: .utf8),
+         let draft = CalendarDraft(text) {
+        self.file = file
+        showCalendar(draft, presenter: presenter)
+        return
+      }
       // Quick Look knows which formats it renders; refuse before presenting so the caller
       // can fall back instead of showing an "unsupported format" page.
       guard QLPreviewController.canPreview(file as NSURL) else {
@@ -100,6 +110,34 @@ final class T3NativeFilePresentation: NSObject, QLPreviewControllerDataSource,
       openError = error
       finish()
     }
+  }
+
+  private func showCalendar(_ draft: CalendarDraft, presenter: UIViewController) {
+    cancelLoading()
+    let store = EKEventStore()
+    let event = EKEvent(eventStore: store)
+    event.title = draft.title
+    event.timeZone = draft.allDay ? nil : draft.zone
+    event.isAllDay = draft.allDay
+    event.startDate = draft.start
+    event.endDate = draft.end
+    event.location = draft.location
+    event.notes = draft.notes
+    event.url = draft.url
+    let editor = EKEventEditViewController()
+    editor.eventStore = store
+    editor.event = event
+    editor.editViewDelegate = self
+    controller = editor
+    presenter.present(editor, animated: !UIAccessibility.isReduceMotionEnabled) { [self] in
+      resumePendingDismissal()
+    }
+    editor.presentationController?.delegate = self
+  }
+
+  func eventEditViewController(_ controller: EKEventEditViewController,
+                               didCompleteWith action: EKEventEditViewAction) {
+    dismiss()
   }
 
   private func show(file: URL, title: String, presenter: UIViewController) {

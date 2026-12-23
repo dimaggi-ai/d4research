@@ -11,6 +11,19 @@ const input = {
 };
 
 describe("resolveMarkdownMediaPreview", () => {
+  it("opens calendar downloads from the thread and public links as documents", () => {
+    expect(resolveMarkdownMediaPreview("/tmp/library%20event.ICS", input)).toMatchObject({
+      kind: "document",
+      source: {
+        mimeType: "text/calendar",
+        resource: { path: "/tmp/library event.ICS", disposition: "attachment" },
+      },
+    });
+    expect(resolveMarkdownMediaPreview("https://example.com/event.ics?v=1", input)).toMatchObject({
+      kind: "document",
+      source: { mimeType: "text/calendar" },
+    });
+  });
   it("provides extensionless image actions only for image embeds", () => {
     const href = "https://cdn.example.com/render?id=42";
     expect(resolveMarkdownMediaPreview(href, input)).toBeNull();
@@ -19,6 +32,46 @@ describe("resolveMarkdownMediaPreview", () => {
       source: { actionsSource: { reference: { kind: "url", url: href }, mimeType: "image/*" } },
     });
   });
+
+  it.each([
+    ["/tmp/frame%23one.png", "/tmp/frame#one.png"],
+    ["/tmp/frame%3Fone.png", "/tmp/frame?one.png"],
+    ["/tmp/frame%2523one.png", "/tmp/frame%23one.png"],
+  ])("keeps encoded filename semantics for %s", (href, path) => {
+    expect(resolveMarkdownMediaPreview(href, input)).toMatchObject({
+      kind: "image",
+      source: {
+        resource: { path },
+        actionsSource: { reference: { kind: "file", path } },
+      },
+    });
+  });
+
+  it.each([
+    "/tmp/frame%23one.png:12",
+    "/tmp/frame%3Fone.png:12:3",
+    "/tmp/frame%2523one.png:12",
+    "/tmp/report%23one.pdf:12#page=2",
+  ])("leaves positioned file link %s to source navigation", (href) => {
+    expect(resolveMarkdownMediaPreview(href, input)).toBeNull();
+  });
+
+  it.each(["file://server/share/frame.png", "\\\\server\\share\\frame.png"])(
+    "renders the network path %s only from the project's own share",
+    (href) => {
+      const path = "\\\\server\\share\\frame.png";
+      expect(resolveMarkdownMediaPreview(href, input)).toBeNull();
+      expect(
+        resolveMarkdownMediaPreview(href, { ...input, workspaceRoot: "\\\\server\\share" }),
+      ).toMatchObject({
+        kind: "image",
+        source: {
+          resource: { path },
+          actionsSource: { reference: { kind: "file", path } },
+        },
+      });
+    },
+  );
 
   it.each(["./image.png"])("uses the draft workspace when no thread exists: %s", (href) => {
     expect(

@@ -271,14 +271,12 @@ const make = Effect.gen(function* () {
         catch: (cause) => new SharedEnvironmentError({ reason: "unavailable", cause }),
       });
       const path = rest.slice(split);
-      if (
-        !(
-          path === "/ws" ||
-          path === "/.well-known/t3/environment" ||
-          path.startsWith("/api/") ||
-          path.startsWith("/assets/")
-        )
-      )
+      if (!(
+        path === "/ws" ||
+        path === "/.well-known/t3/environment" ||
+        path.startsWith("/api/") ||
+        path.startsWith("/assets/")
+      ))
         return yield* new SharedEnvironmentError({ reason: "unavailable" });
       const upgrade = request.headers.upgrade?.toLowerCase() === "websocket";
       const actor = yield* (

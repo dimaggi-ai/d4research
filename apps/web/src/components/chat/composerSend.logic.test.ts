@@ -3,7 +3,11 @@ import { scopeThreadRef } from "@d4research/client-runtime/environment";
 import { describe, expect, it } from "vite-plus/test";
 import type { ComposerThreadDraftState } from "../../composerDraftStore";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
-import { composerDraftContentChanged, multipleModelSendBlock } from "./composerSend.logic";
+import {
+  composerDraftContentChanged,
+  environmentsReadingEveryThread,
+  multipleModelSendBlock,
+} from "./composerSend.logic";
 
 const local = EnvironmentId.make("local");
 const localThread = threadContextRecord(scopeThreadRef(local, ThreadId.make("a")), "Local");
@@ -34,10 +38,10 @@ it("detects draft edits during upload preparation without treating upload metada
     nonPersistedImageIds: [],
     persistedAttachments: [],
     terminalContexts: [],
-    previewAnnotations: [],
-    reviewComments: [],
     elementContexts: [],
     pastedContexts: [],
+    previewAnnotations: [],
+    reviewComments: [],
     threadContexts: [],
     environmentContexts: [],
     replyTo: null,
@@ -57,6 +61,12 @@ it("detects draft edits during upload preparation without treating upload metada
   expect(composerDraftContentChanged(draft, { ...draft, threadContexts: [localThread] })).toBe(
     true,
   );
+  expect(
+    composerDraftContentChanged(draft, {
+      ...draft,
+      pastedContexts: [{ id: "paste", name: "log", content: "log", fromFile: false }],
+    }),
+  ).toBe(true);
   expect(composerDraftContentChanged(draft, { ...draft, images: [{ ...image }] })).toBe(false);
   expect(
     composerDraftContentChanged(draft, {
@@ -96,5 +106,31 @@ describe("multipleModelSendBlock", () => {
     { selectionCount: 0 },
   ])("needs a new Git thread with a branch and models (%o)", (override) => {
     expect(multipleModelSendBlock({ ...ready, ...override })).toBe("needs-new-git-thread");
+  });
+});
+
+describe("environmentsReadingEveryThread", () => {
+  const remote = EnvironmentId.make("remote");
+  const remoteThread = threadContextRecord(scopeThreadRef(remote, ThreadId.make("b")), "Remote");
+  const readers = (
+    threadContexts: ReadonlyArray<typeof localThread>,
+    draftEnvironmentId: EnvironmentId,
+    linked: ReadonlyArray<EnvironmentId>,
+  ) =>
+    environmentsReadingEveryThread({
+      threadContexts,
+      candidateEnvironmentIds: [local, remote],
+      draftEnvironmentId,
+      linkedEnvironments: new Map(linked.map((id) => [id, id])),
+    });
+
+  it("keeps only a machine holding every thread, even when the draft's machine links to it", () => {
+    expect(readers([remoteThread], local, [remote])).toEqual([remote]);
+  });
+
+  it("counts the draft's machine through its links when the threads are split", () => {
+    expect(readers([localThread, remoteThread], local, [remote])).toEqual([local]);
+    expect(readers([localThread, remoteThread], local, [])).toEqual([]);
+    expect(readers([localThread, remoteThread], remote, [])).toEqual([]);
   });
 });

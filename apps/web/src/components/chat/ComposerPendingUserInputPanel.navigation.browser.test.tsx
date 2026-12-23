@@ -7,23 +7,40 @@ import {
   TurnItemId,
   type OrchestrationV2ThreadProjection,
 } from "@d4research/contracts";
-import { makeThreadRequestsResolvedAnnouncer } from "@d4research/client-runtime/state/thread-requests";
-import { useLayoutEffect, useRef, type ComponentProps } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import {
+  derivePendingThreadRequests,
+  makeThreadRequestsResolvedAnnouncer,
+} from "@d4research/client-runtime/state/thread-requests";
+import { useLayoutEffect, useRef, type ComponentProps, useState } from "react";
 import { userEvent } from "vite-plus/test/browser";
+import { expect, it, vi } from "vite-plus/test";
+
+import {
+  togglePendingUserInputOptionSelection,
+  type PendingUserInputDraftAnswer,
+} from "@d4research/client-runtime/state/pending-user-input";
 
 vi.mock(import("../ChatMarkdown"), async (importOriginal) => ({
   ...(await importOriginal()),
   default: (({ text }: { text: string }) => <p>{text}</p>) as never,
 }));
 
-import { act, fakeTimers, render } from "../../../test/render";
+import {
+  act,
+  fakeTimers,
+  render,
+  render as renderComponent,
+  type Screen,
+} from "../../../test/render";
 import { threadContextRecord } from "@d4research/shared/composerContextReferences";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { threadContextReference } from "../../lib/composerContextRecords";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import { formatInlineContextReference } from "@d4research/client-runtime/composer-editor/inline-context-references";
 import { questionAttachmentDraftId } from "../../questionAttachments";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
+import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
+import { pendingDraftWork } from "./pendingDraftWork";
+import { toastManager } from "../ui/toast";
 import { usePendingThreadRequests, usePendingUserInputDraft } from "./usePendingThreadRequests";
 
 const threadRef = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
@@ -41,6 +58,107 @@ const prompt = {
     multiSelect: false,
   })),
 };
+
+function Questions({ initialIndex = 0 }: { initialIndex?: number }) {
+  const [questionIndex, setQuestionIndex] = useState(initialIndex);
+  const [answers, setAnswers] = useState<Record<string, PendingUserInputDraftAnswer>>({});
+  const advance = () => setQuestionIndex(questionIndex + 1);
+  return (
+    <>
+      <output>{questionIndex}</output>
+      <button onClick={advance}>Next</button>
+      <button onClick={() => setQuestionIndex(questionIndex - 1)}>Previous</button>
+      <ComposerPendingUserInputPanel
+        pendingUserInputs={[prompt]}
+        cwd="/repo"
+        threadRef={threadRef}
+        disabled={false}
+        respondingRequestIds={[]}
+        answers={answers}
+        questionIndex={questionIndex}
+        onAdvance={advance}
+        onToggleOption={(questionId, value) => {
+          const question = prompt.questions.find((entry) => entry.id === questionId)!;
+          setAnswers((existing) => ({
+            ...existing,
+            [questionId]: togglePendingUserInputOptionSelection(
+              question,
+              existing[questionId],
+              value,
+            ),
+          }));
+          return true;
+        }}
+        onDismiss={() => {}}
+      />
+    </>
+  );
+}
+
+let root: Screen;
+let container: HTMLDivElement;
+async function setupFixture() {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = await renderComponent(null, { container: container, router: false });
+  return {
+    async [Symbol.asyncDispose]() {
+      await root[Symbol.asyncDispose]();
+      container.remove();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    },
+  };
+}
+
+function buttonWithText(text: string) {
+  const button = [...document.querySelectorAll("button")].find((element) =>
+    element.textContent?.includes(text),
+  );
+  expect(button, `button ${text}`).toBeDefined();
+  return button!;
+}
+
+async function chooseOption() {
+  await act(async () => buttonWithText("Incremental").click());
+}
+
+async function navigate(label: string) {
+  await act(async () => buttonWithText(label).click());
+}
+interface ProbeProps {
+  environmentId: EnvironmentId;
+  projection: OrchestrationV2ThreadProjection;
+  loading?: boolean;
+  draftTarget?: DraftId;
+}
+
+function useProbeRequests({ environmentId, projection, loading = false, draftTarget }: ProbeProps) {
+  const promptRef = useRef("");
+  const composerRef = useRef(null);
+  const requests = usePendingThreadRequests({
+    environmentId,
+    activeThreadId: projection.thread.id,
+    serverProjection: loading ? null : projection,
+    pendingRequests: loading ? null : derivePendingThreadRequests(projection),
+    supportsQuestionAttachments: false,
+    composerDraftTarget: draftTarget ?? { environmentId, threadId: projection.thread.id },
+    setComposerDraftPrompt: (target, prompt) =>
+      useComposerDraftStore.getState().setPrompt(target, prompt),
+    promptRef,
+    composerRef,
+    setThreadError: () => {},
+  });
+  const draft = usePendingUserInputDraft({
+    environmentId,
+    activeThreadId: projection.thread.id,
+    activePendingUserInput: requests.activePendingUserInput,
+    supportsQuestionAttachments: false,
+  });
+  return { ...requests, ...draft };
+}
+
+let requests: ReturnType<typeof useProbeRequests>;
 
 function questionProjection(threadId: ThreadId, requestIds = ["first", "second"]) {
   const projection = makeThreadProjectionFixture();
@@ -80,40 +198,6 @@ function questionProjection(threadId: ThreadId, requestIds = ["first", "second"]
   } satisfies OrchestrationV2ThreadProjection;
 }
 
-interface ProbeProps {
-  environmentId: EnvironmentId;
-  projection: OrchestrationV2ThreadProjection;
-  loading?: boolean;
-  draftTarget?: DraftId;
-}
-
-function useProbeRequests({ environmentId, projection, loading = false, draftTarget }: ProbeProps) {
-  const promptRef = useRef("");
-  const composerRef = useRef(null);
-  const requests = usePendingThreadRequests({
-    environmentId,
-    activeThreadId: projection.thread.id,
-    activeThread: loading ? undefined : projection.thread,
-    serverProjection: loading ? null : projection,
-    supportsQuestionAttachments: false,
-    composerDraftTarget: draftTarget ?? { environmentId, threadId: projection.thread.id },
-    setComposerDraftPrompt: (target, prompt) =>
-      useComposerDraftStore.getState().setPrompt(target, prompt),
-    promptRef,
-    composerRef,
-    setThreadError: () => {},
-  });
-  const draft = usePendingUserInputDraft({
-    environmentId,
-    activeThreadId: projection.thread.id,
-    activePendingUserInput: requests.activePendingUserInput,
-    supportsQuestionAttachments: false,
-  });
-  return { ...requests, ...draft };
-}
-
-let requests: ReturnType<typeof useProbeRequests>;
-
 function PendingRequestsProbe(props: ProbeProps) {
   const state = useProbeRequests(props);
   useLayoutEffect(() => {
@@ -122,39 +206,92 @@ function PendingRequestsProbe(props: ProbeProps) {
   return null;
 }
 
-it("retains answers, selections and question position after leaving chat, including while the projection reloads", async () => {
+function activeIndex() {
+  return container.querySelector("output")!.textContent;
+}
+
+it("does not skip the next unanswered question after manual advance", async () => {
   using _timers = fakeTimers();
-  const environmentId = EnvironmentId.make("remount-environment");
-  const projection = questionProjection(threadRef.threadId);
-  const probe = (loading = false) => (
-    <PendingRequestsProbe environmentId={environmentId} projection={projection} loading={loading} />
-  );
-  await using screen = await render(probe());
-  await act(() =>
-    requests.onChangeActivePendingUserInputCustomAnswer("question-0", "Keep my text"),
-  );
-  await act(() => requests.onAdvanceActivePendingUserInput());
-  await act(() => requests.onSelectActivePendingUserInputOption("question-1", "Incremental"));
-  await act(() => requests.onAdvanceActivePendingUserInput());
-  const expected = {
-    activePendingQuestionIndex: 2,
-    activePendingDraftAnswers: {
-      "question-0": { customAnswer: "Keep my text" },
-      "question-1": { selectedOptionValues: ["Incremental"] },
-    },
-  };
-  expect(requests).toMatchObject(expected);
+  await using _fixture = await setupFixture();
+  await act(async () => await root.rerender(<Questions />));
+  await chooseOption();
+  await navigate("Next");
+  expect(activeIndex()).toBe("1");
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(activeIndex()).toBe("1");
 
-  // New thread and Settings both unmount the chat that owns this hook.
-  await screen.rerender(null);
-  await screen.rerender(probe());
-  expect(requests).toMatchObject(expected);
+  await chooseOption();
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(activeIndex()).toBe("2");
+});
 
-  await screen.rerender(null);
-  await screen.rerender(probe(true));
-  expect(requests.activePendingUserInput).toBeNull();
-  await screen.rerender(probe());
-  expect(requests).toMatchObject(expected);
+it("does not undo previous-question navigation with a stale timer", async () => {
+  using _timers = fakeTimers();
+  await using _fixture = await setupFixture();
+  await act(async () => await root.rerender(<Questions initialIndex={1} />));
+  await chooseOption();
+  await navigate("Previous");
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(activeIndex()).toBe("0");
+});
+
+it("restores displaced answers without retaining a duplicate draft", async () => {
+  const environmentId = EnvironmentId.make("displaced-environment");
+  const draftTarget = { environmentId, threadId: threadRef.threadId };
+  const draftPrompt = () => useComposerDraftStore.getState().getComposerDraft(draftTarget)?.prompt;
+  using toast = vi.spyOn(toastManager, "add");
+  const probe = (threadId: ThreadId) => (
+    <PendingRequestsProbe environmentId={environmentId} projection={questionProjection(threadId)} />
+  );
+  await using screen = await render(probe(threadRef.threadId));
+
+  await act(() => requests.onSelectActivePendingUserInputOption("question-0", "Incremental"));
+  expect(toast).not.toHaveBeenCalled();
+
+  await act(() => requests.onChangeActivePendingUserInputCustomAnswer("question-0", "first try"));
+  await act(() => requests.onSelectActivePendingUserInputOption("question-0", "Incremental"));
+  expect(draftPrompt()).toBe("first try");
+  expect(toast).toHaveBeenCalledTimes(1);
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "info",
+      title: "Your typed text was set aside",
+      description: "It will be back in the composer once the question is answered.",
+      data: { threadRef: draftTarget },
+    }),
+  );
+
+  await act(() => requests.onChangeActivePendingUserInputCustomAnswer("question-0", "second try"));
+  expect(draftPrompt()).toBe("first try");
+  expect(requests.activePendingDraftAnswers["question-0"]).toMatchObject({
+    customAnswer: "second try",
+  });
+  expect(toast).toHaveBeenCalledTimes(1);
+
+  // The hook outlives a thread switch; text set aside in another thread is in another draft.
+  await screen.rerender(probe(ThreadId.make("other-thread")));
+  await act(() => requests.onChangeActivePendingUserInputCustomAnswer("question-0", "elsewhere"));
+  await act(() => requests.onSelectActivePendingUserInputOption("question-0", "Incremental"));
+  await screen.rerender(probe(threadRef.threadId));
+
+  // regression: #35205 undo puts the set-aside text back, so the draft must not keep a copy to resend
+  await act(() => requests.onChangeActivePendingUserInputCustomAnswer("question-0", "first try"));
+  expect(draftPrompt() ?? "").toBe("");
+
+  // Text set aside into a queued-message edit draft never withdraws from the thread draft.
+  await screen.rerender(
+    <PendingRequestsProbe
+      environmentId={environmentId}
+      projection={questionProjection(threadRef.threadId)}
+      draftTarget={DraftId.make("queued-edit")}
+    />,
+  );
+  await act(() => requests.onChangeActivePendingUserInputCustomAnswer("question-0", "foo"));
+  await act(() => requests.onSelectActivePendingUserInputOption("question-0", "Incremental"));
+  await screen.rerender(probe(threadRef.threadId));
+  useComposerDraftStore.getState().setPrompt(draftTarget, "foo");
+  await act(() => requests.onChangeActivePendingUserInputCustomAnswer("question-0", "foo"));
+  expect(draftPrompt()).toBe("foo");
 });
 
 function QuestionPositionProbe(props: ProbeProps) {
@@ -175,10 +312,11 @@ function QuestionPositionProbe(props: ProbeProps) {
   );
 }
 
-it("stays on an unanswered question when the composer submits", async () => {
+it("stays on an unanswered question or one with pending draft work when the composer submits", async () => {
+  const environmentId = EnvironmentId.make("unanswered-environment");
   await using screen = await render(
     <QuestionPositionProbe
-      environmentId={EnvironmentId.make("unanswered-environment")}
+      environmentId={environmentId}
       projection={questionProjection(threadRef.threadId)}
     />,
   );
@@ -187,12 +325,82 @@ it("stays on an unanswered question when the composer submits", async () => {
   await expect.element(screen.getByRole("status")).toHaveTextContent("Question 1");
 
   await userEvent.click(screen.getByRole("button", { name: "Choose Incremental" }));
+  const questionKey = questionAttachmentDraftId(
+    environmentId,
+    threadRef.threadId,
+    "first",
+    "question-0",
+  );
+  pendingDraftWork.begin(questionKey);
+  try {
+    await userEvent.click(submit);
+    await expect.element(screen.getByRole("status")).toHaveTextContent("Question 1");
+  } finally {
+    pendingDraftWork.end(questionKey);
+  }
+
   await userEvent.click(submit);
   await expect.element(screen.getByRole("status")).toHaveTextContent("Question 2");
 });
 
-it("isolates drafts by environment, thread and request and discards only resolved requests", async () => {
+function PanelProbe(props: ProbeProps) {
+  const state = useProbeRequests(props);
+  return (
+    <>
+      <button type="button">Elsewhere</button>
+      <ComposerPendingUserInputPanel
+        pendingUserInputs={state.pendingUserInputs}
+        cwd={undefined}
+        threadRef={threadRef}
+        respondingRequestIds={[]}
+        answers={state.activePendingDraftAnswers}
+        questionIndex={state.activePendingQuestionIndex}
+        onToggleOption={state.onSelectActivePendingUserInputOption}
+        onAdvance={state.onAdvanceActivePendingUserInput}
+        onDismiss={() => {}}
+      />
+    </>
+  );
+}
+
+it("keeps keyboard focus on the options when an answer moves to the next question", async () => {
+  await using screen = await render(
+    <PanelProbe
+      environmentId={EnvironmentId.make("focus-environment")}
+      projection={questionProjection(threadRef.threadId)}
+    />,
+  );
   using _timers = fakeTimers();
+  const option = screen.getByRole("button", { name: /Incremental/ });
+  option.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await act(() => vi.advanceTimersByTime(200));
+  await expect.element(screen.getByText("Choose for question 2")).toBeVisible();
+  await expect.element(option).toHaveFocus();
+  await expect
+    .element(screen.getByRole("group", { name: "Choose for question 2" }))
+    .toContainElement(option.element() as HTMLElement);
+
+  const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
+  elsewhere.element().focus();
+  await userEvent.keyboard("1");
+  await act(() => vi.advanceTimersByTime(200));
+  await expect.element(screen.getByText("Choose for question 3")).toBeVisible();
+  await expect.element(elsewhere).toHaveFocus();
+});
+
+it("still auto-advances once after the answer draft rerenders the same question", async () => {
+  using _timers = fakeTimers();
+  await using _fixture = await setupFixture();
+  await act(async () => await root.rerender(<Questions />));
+  await chooseOption();
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(activeIndex()).toBe("1");
+  await act(async () => vi.advanceTimersByTime(200));
+  expect(activeIndex()).toBe("1");
+});
+
+it("isolates drafts by environment, thread and request and discards only resolved requests", async () => {
   const environmentId = EnvironmentId.make("scope-environment");
   const projection = questionProjection(threadRef.threadId);
   const scopes = [

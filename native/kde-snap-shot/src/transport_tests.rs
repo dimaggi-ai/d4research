@@ -127,7 +127,7 @@ impl LoadedScript {
             .call_method(
                 Some(destination.as_str()),
                 "/com/t3tools/KdeCapture",
-                Some("ai.dimaggi.KdeCapture"),
+                Some("com.t3tools.KdeCapture"),
                 "Reply",
                 &(value,),
             )

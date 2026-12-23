@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@d4research/client-runtime/state/shell";
 import type {
+  ExecutionEnvironmentCapabilities,
   PullRequestSummary,
   ThreadPullRequestKey,
   ThreadPullRequestLink,
@@ -17,13 +18,14 @@ import {
   resolveThreadPullRequestBadge,
   threadPullRequestKeyOf,
 } from "@d4research/client-runtime/thread-pull-requests";
-import { msg, select, part, plural } from "gt-react-native";
+import { mSource, msg, select, part, plural } from "gt-react-native";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 export type ThreadPr = NonNullable<VcsStatusResult["pr"]>;
 
 export interface ThreadPrPresentation {
+  readonly changeRequest: ChangeRequestTerminology;
   readonly number: number;
   readonly state: ThreadPr["state"] | null;
   readonly kind: "pull-request" | "stack";
@@ -31,7 +33,6 @@ export interface ThreadPrPresentation {
   readonly isDraft: boolean;
   readonly updatedAt: string | null;
   readonly url: string;
-  readonly changeRequest: ChangeRequestTerminology;
   readonly label: string;
   readonly accessibilityLabel: string;
   readonly textClassName: string;
@@ -51,19 +52,19 @@ function prStateKey(state: ThreadPr["state"] | "draft" | null) {
 export function presentThreadPr(
   pr: ThreadPr,
   provider: VcsStatusResult["sourceControlProvider"] | null | undefined,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadPrPresentation {
   const { changeRequest } = sourceControlClients.get(provider?.kind);
   const isDraft = pr.state === "open" && pr.isDraft === true;
   return {
     kind: "pull-request",
+    changeRequest,
     others: 0,
     number: pr.number,
     state: pr.state,
     isDraft,
     updatedAt: pr.updatedAt ?? null,
     url: pr.url,
-    changeRequest,
     label: String(pr.number),
     accessibilityLabel: resolve(
       msg`${select(
@@ -108,7 +109,7 @@ export function presentThreadPr(
 
 export function presentThreadLinkedPullRequests(
   links: ReadonlyArray<ThreadPullRequestLink>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ThreadPrPresentation | null {
   const link = resolveThreadCurrentPullRequestLink(links);
   const badge = resolveThreadPullRequestBadge(links);
@@ -134,13 +135,13 @@ export function presentThreadLinkedPullRequests(
         : String(link.number);
   return {
     kind: badge.kind,
+    changeRequest,
     others: badge.kind === "pull-request" ? badge.others : 0,
     number: link.number,
     state,
     isDraft,
     updatedAt: snapshot?.updatedAt ?? null,
     url: link.url,
-    changeRequest,
     label,
     accessibilityLabel:
       badge.kind === "stack"
@@ -352,10 +353,12 @@ export function presentThreadLinkedPullRequests(
 
 export function resolveThreadPrSource(
   thread: Pick<EnvironmentThreadShell, "pullRequests" | "linkedPullRequest" | "branchPullRequest">,
-  /** False until the server config loads; the stored references serve until then. */
-  supportsSnapshots: boolean,
-  resolve: MessageResolver = m,
+  capabilities:
+    | Pick<ExecutionEnvironmentCapabilities, "threadPullRequests" | "threadPullRequestLinking">
+    | undefined,
+  resolve: MessageResolver = mSource,
 ) {
+  const supportsSnapshots = capabilities?.threadPullRequests === true;
   const linkedPresentation = supportsSnapshots
     ? presentThreadLinkedPullRequests(thread.pullRequests, resolve)
     : null;
@@ -368,7 +371,10 @@ export function resolveThreadPrSource(
   return { linkedPresentation, pullRequestRef };
 }
 
-export function resolveThreadPrBadgeAction(pr: ThreadPrPresentation, resolve: MessageResolver = m) {
+export function resolveThreadPrBadgeAction(
+  pr: ThreadPrPresentation,
+  resolve: MessageResolver = mSource,
+) {
   return pr.kind === "stack" || pr.others > 0
     ? {
         kind: "list" as const,
@@ -425,6 +431,7 @@ export function knownPullRequestSummary(
   }
   for (const thread of threads) {
     for (const link of thread.pullRequests) {
+      if (link.source === "stack-dismissed") continue;
       const snapshot = link.snapshot;
       if (snapshot?.updatedAt == null || threadPullRequestKeyOf(link) !== key) continue;
       consider(

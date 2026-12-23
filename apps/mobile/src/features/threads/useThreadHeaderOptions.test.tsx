@@ -34,14 +34,26 @@ vi.mock("../workspace/useAndroidWorkspaceNavigation", () => ({
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => () => {} }));
 
 vi.mock("../../state/session", () => ({
-  useEnvironmentScope: () => true,
   readEnvironmentScope: () => true,
+  useEnvironmentScope: () => true,
+  useEnvironmentScopeDenied: () => false,
 }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
-vi.mock("../../state/server", () => ({ serverEnvironment: { configValueAtom: () => ({}) } }));
+// The title menu and PR links reach the connection runtime, which loads Expo native modules.
+vi.mock("../../state/server", async () => {
+  const { Atom } = await import("effect/reactivity");
+  return { serverEnvironment: { configValueAtom: () => Atom.make(null) } };
+});
 vi.mock("../../state/shell", () => ({ shellEnvironment: { openInEditor: {} } }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: () => {} }));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => () => {} }));
+vi.mock("../../state/entities", () => ({ useThreadShell: () => null }));
+vi.mock("../../state/pull-request-observations", () => ({
+  useReconciledThreadPullRequests: () => [],
+}));
+vi.mock("../../state/use-remote-environment-registry", () => ({
+  useRemoteEnvironmentRuntime: () => null,
+}));
+vi.mock("../home/useThreadListActions", () => ({ useThreadListActions: () => ({}) }));
+vi.mock("./CustomSnoozeSheet", () => ({ CustomSnoozeSheet: () => null }));
 vi.mock("../../components/ui/AppBar", () => ({
   AppBar: (props: import("../../components/ui/AppBar.types").AppBarProps) => {
     harness.renderedMenus = props.menus ?? [];
@@ -143,7 +155,7 @@ function Header(props: {
         onRunProjectScript: async () => {},
       }}
       hasThreadCwd
-      cwd={null}
+      cwd="/repo"
       inspectorMode={null}
       onOpenFilesInspector={() => {}}
     />

@@ -1,44 +1,91 @@
 import {
   CommandId,
+  type ComposerContextRecord,
   type EnvironmentId,
   type ModelSelection,
+  type OrchestrationMessageContext,
+  type ProviderInteractionMode,
   type ScopedThreadRef,
   type ThreadId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  type ResponseContextRecord,
 } from "@d4research/contracts";
+import {
+  wasBootstrapThreadDeleted,
+  wasBootstrapThreadNotCreated,
+} from "@d4research/client-runtime/errors";
 import { Atom } from "effect/reactivity";
-import { msg, plural, part } from "gt-react";
+import { type M, getMessages, msg, plural, part } from "gt-react";
 import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@d4research/client-runtime/state/runtime";
-import { m } from "../../i18n/messages";
+import { readLocalApi } from "../../localApi";
 import {
   getUploadedAttachments,
+  readAttachmentUpload,
   refreshExpiredAttachmentUploads,
 } from "../../lib/attachmentUploadQueue";
-import { findRevertCheckpoint } from "../../session-logic";
+import { findRevertCheckpoint } from "@d4research/client-runtime/state/thread-checkpoints";
 import { type ChatMessage } from "../../types";
-import { randomUUID } from "~/lib/utils";
-import { toastManager } from "../ui/toast";
+import { newThreadId, randomUUID } from "~/lib/utils";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
   type ComposerThreadTarget,
+  terminalContextDedupKey,
   useComposerDraftStore,
   DraftId,
 } from "../../composerDraftStore";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@d4research/shared/composerContextReferences";
+import { serializeLegacyContextMessage } from "@d4research/shared/composerContextLegacySend";
+import { createModelSelection } from "@d4research/shared/model";
+import type { ProviderInstanceEntry } from "../../providerInstances";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { environmentServerConfigsAtom } from "../../state/server";
+import {
+  environmentFileUploadLimit,
+  fileAttachmentCapabilityBlockReason,
+} from "./composerAttachmentFiles";
+import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
 import {
   cloneComposerImageForRetry,
   type ComposerSendSnapshot,
+  formatOutgoingPrompt,
+  getAntigravitySendBlockReason,
   readFileAsDataUrl,
   prepareRevertedMessageAttachments,
+  resolveComposerInteractionMode,
   waitForRevertedMessage,
+  withMessageContext,
 } from "../ChatView.logic";
 import { readPreparedConnection } from "../../state/session";
 import { recallComposerMessage } from "./composerPromptHistory";
-import { fileContextReference, imageContextReference } from "../../lib/composerContextRecords";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import {
+  asKnownContextRecord,
+  copyableAttachmentContextRecord,
+  fileContextReference,
+  imageContextReference,
+  responseContextReference,
+  reviewCommentContextId,
+  reviewCommentContextReference,
+  reviewCommentFromRecord,
+  terminalContextDraftFromRecord,
+  terminalContextReference,
+} from "../../lib/composerContextRecords";
+import type { TerminalContextDraft } from "../../lib/terminalContext";
+import type { ReviewCommentContext } from "../../reviewCommentContext";
+import {
+  collectInlineContextIds,
+  formatInlineContextReference,
+} from "@d4research/client-runtime/composer-editor/inline-context-references";
+import {
+  COMPOSER_CONTEXT_CLIPBOARD_MIME,
+  encodeComposerContextFragment,
+} from "@d4research/shared/composerContextClipboard";
+import { namedClipboardTarget, writeTextToClipboard } from "../../hooks/useCopyToClipboard";
+import { rememberCopiedComposerAttachments } from "../../lib/copiedComposerAttachments";
 
 // Kept per route so a send in flight, and the multiple-model selections, survive
 // ChatView remounting while the user navigates.
@@ -59,6 +106,96 @@ export function draftSendState(routeKey: string) {
     draftSendStateByRouteKey.set(routeKey, state);
   }
   return state;
+}
+
+/**
+ * Starts one thread of a multiple-model send. A request that may have
+ * reached the server before failing is remembered by `retryKey`, so sending
+ * again cannot silently create a duplicate thread; its failure toast offers
+ * to open that thread or to allow the retry.
+ */
+export async function startFanoutThread(input: {
+  readonly retryKey: string;
+  readonly model: string;
+  readonly uncertainSubmissions: Map<string, ThreadId>;
+  readonly start: (threadId: ThreadId) => Promise<AtomCommandResult<unknown, unknown>>;
+  readonly openThread: (threadId: ThreadId) => void;
+}): Promise<boolean> {
+  const m = await getMessages();
+  const { retryKey, uncertainSubmissions } = input;
+  const uncertainThreadId = uncertainSubmissions.get(retryKey);
+  const targetThreadId = uncertainThreadId ?? newThreadId();
+  let requestMayHaveStarted = false;
+  try {
+    if (uncertainThreadId) {
+      throw new Error(
+        m(
+          msg(
+            "The previous request may have started. Open its thread to check before sending again.",
+          ),
+        ),
+      );
+    }
+    requestMayHaveStarted = true;
+    const result = await input.start(targetThreadId);
+    if (result._tag === "Failure") {
+      const error = squashAtomCommandFailure(result);
+      if (wasBootstrapThreadDeleted(error) || wasBootstrapThreadNotCreated(error)) {
+        requestMayHaveStarted = false;
+      }
+      throw error;
+    }
+    return true;
+  } catch (error) {
+    if (requestMayHaveStarted && !uncertainSubmissions.has(retryKey)) {
+      uncertainSubmissions.set(retryKey, targetThreadId);
+    }
+    const retainedThreadId = uncertainSubmissions.get(retryKey);
+    const failureToastId = toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: m(msg`Could not start ${{ model: input.model }}`),
+        description: error instanceof Error ? error.message : m(msg("Failed to send message.")),
+        ...(retainedThreadId
+          ? {
+              timeout: 0,
+              data: {
+                secondaryActionProps: {
+                  children: m(msg("Allow retry")),
+                  onClick: () => {
+                    void readLocalApi()
+                      ?.dialogs.confirm(
+                        m(
+                          msg(
+                            "The previous request may already be running. Check its thread first. Allow another send that could create a duplicate thread?",
+                          ),
+                        ),
+                      )
+                      .then(
+                        (confirmed) => {
+                          if (
+                            confirmed &&
+                            uncertainSubmissions.get(retryKey) === retainedThreadId
+                          ) {
+                            uncertainSubmissions.delete(retryKey);
+                            toastManager.close(failureToastId);
+                          }
+                        },
+                        () => undefined,
+                      );
+                  },
+                },
+              },
+              actionProps: {
+                children: m(msg("Open thread")),
+                onClick: () => input.openThread(retainedThreadId),
+              },
+            }
+          : {}),
+      }),
+    );
+    return false;
+  }
 }
 
 /**
@@ -94,6 +231,7 @@ export async function rewindToMessage(input: {
   | { readonly error: string; readonly prompt?: never }
   | { readonly error: null; readonly prompt: string }
 > {
+  const m = await getMessages();
   const { message, environmentId, draftTarget } = input;
   try {
     if (input.composerHasPendingAttachments) {
@@ -120,7 +258,6 @@ export async function rewindToMessage(input: {
     const commandId = CommandId.make(randomUUID());
     const unrestored = await waitForRevertedMessage(
       input.routeThreadRef,
-      message.id,
       input.turnCount,
       commandId,
       async () => {
@@ -192,6 +329,46 @@ export async function rewindToMessage(input: {
         return chip === undefined ? [] : [[record.contextId, chip] as const];
       }),
     );
+    // Terminal excerpts go back as drafts; one the draft already holds keeps its chip.
+    const heldTerminalContexts = store.getComposerDraft(draftTarget)?.terminalContexts ?? [];
+    const terminalContexts: TerminalContextDraft[] = [];
+    for (const candidate of message.context?.records ?? []) {
+      const record = asKnownContextRecord(candidate);
+      if (record?.kind !== "terminal") continue;
+      const held = [...heldTerminalContexts, ...terminalContexts];
+      const imported = terminalContextDraftFromRecord(record, input.threadId);
+      const kept = held.find(
+        (entry) => terminalContextDedupKey(entry) === terminalContextDedupKey(imported),
+      );
+      const restored =
+        kept ??
+        (held.some((entry) => entry.id === imported.id)
+          ? { ...imported, id: randomUUID() }
+          : imported);
+      if (!kept) terminalContexts.push(restored);
+      attachmentChips.set(
+        record.contextId,
+        formatInlineContextReference(terminalContextReference(restored)),
+      );
+    }
+    // Diff comments go back as drafts; the store replaces by id, so a held id gets a fresh one.
+    const heldReviewComments = store.getComposerDraft(draftTarget)?.reviewComments ?? [];
+    const reviewComments: ReviewCommentContext[] = [];
+    for (const candidate of message.context?.records ?? []) {
+      const record = asKnownContextRecord(candidate);
+      if (record?.kind !== "review-comment") continue;
+      const imported = reviewCommentFromRecord(record);
+      const restored = [...heldReviewComments, ...reviewComments].some(
+        (entry) => entry.id === imported.id,
+      )
+        ? { ...imported, id: randomUUID() }
+        : imported;
+      reviewComments.push(restored);
+      attachmentChips.set(
+        record.contextId,
+        formatInlineContextReference(reviewCommentContextReference(restored)),
+      );
+    }
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
     const { prompt: restoredPrompt, mentions } = recallComposerMessage(message, attachmentChips);
     const nextPrompt =
@@ -206,6 +383,18 @@ export async function rewindToMessage(input: {
     store.addEnvironmentContexts(draftTarget, mentions.environmentContexts, {
       appendReference: false,
     });
+    store.addTerminalContexts(
+      draftTarget,
+      terminalContexts.filter((context) =>
+        restoredPrompt.includes(terminalContextReference(context).contextId),
+      ),
+      { appendReference: false },
+    );
+    for (const comment of reviewComments) {
+      if (restoredPrompt.includes(reviewCommentContextId(comment.id))) {
+        store.addReviewComment(draftTarget, comment, { appendReference: false });
+      }
+    }
     store.addImages(draftTarget, images, { allowDuplicates: true });
     store.addFiles(draftTarget, restoredFiles, { allowDuplicates: true });
     return { error: null, prompt: nextPrompt };
@@ -214,6 +403,16 @@ export async function rewindToMessage(input: {
       error: error instanceof Error ? error.message : m(msg("Failed to revert thread state.")),
     };
   }
+}
+
+/**
+ * The reply leads the message, so its card sits above the text it is about. Text that
+ * already points at that response, from a pasted card, keeps its one reference.
+ */
+export function withReplyReference(prompt: string, replyTo: ResponseContextRecord | null): string {
+  return replyTo && !collectInlineContextIds(prompt).includes(replyTo.contextId)
+    ? `${formatInlineContextReference(responseContextReference(replyTo))} ${prompt}`
+    : prompt;
 }
 
 function withRestored<T>(
@@ -274,6 +473,106 @@ export function restoreComposerDraft(
 export interface MultipleModelTarget {
   readonly selection: ModelSelection;
   readonly text: string;
+  readonly interactionMode: ProviderInteractionMode;
+}
+
+/**
+ * The thread each selected model starts for a multiple-model send, in
+ * selection order, or why that model cannot take the message.
+ */
+export function resolveMultipleModelTargets(
+  input: {
+    readonly selections: ReadonlyArray<ModelSelection>;
+    readonly providerInstanceEntries: ReadonlyArray<ProviderInstanceEntry>;
+    readonly messageText: string;
+    readonly planModeEnabled: boolean;
+    readonly interactionMode: ProviderInteractionMode;
+  },
+  m: M,
+): Array<MultipleModelTarget | { readonly error: string }> {
+  const { messageText, planModeEnabled } = input;
+  return input.selections.map((selection) => {
+    const provider = input.providerInstanceEntries.find(
+      (entry) => entry.instanceId === selection.instanceId,
+    );
+    if (!provider?.enabled || !provider.isAvailable || provider.status !== "ready") {
+      return { error: m(msg`Provider for ${{ model: selection.model }} is unavailable.`) };
+    }
+    const providerBlockReason = getAntigravitySendBlockReason(
+      provider.snapshot,
+      selection.model,
+      m,
+    );
+    if (providerBlockReason) return { error: providerBlockReason };
+    const providerState = getComposerProviderState({
+      provider: provider.driverKind,
+      model: selection.model,
+      models: provider.models,
+      modelOptions: selection.options,
+      promptInjectionState: getComposerPromptInjectionState(messageText),
+      planModeEnabled,
+    });
+    return {
+      selection: createModelSelection(
+        selection.instanceId,
+        selection.model,
+        providerState.modelOptionsForDispatch,
+      ),
+      text: formatOutgoingPrompt({
+        provider: provider.driverKind,
+        model: selection.model,
+        models: provider.models,
+        effort: providerState.promptEffort,
+        text: messageText || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      }),
+      interactionMode: resolveComposerInteractionMode({
+        planModeEnabled,
+        provider: provider.snapshot,
+        interactionMode: input.interactionMode,
+      }).interactionMode,
+    };
+  });
+}
+
+/** What the environment's server takes now; a reconnect during a send can change it. */
+export function liveAttachmentCapabilities(
+  environmentId: EnvironmentId,
+  files: ReadonlyArray<ComposerFileAttachment>,
+  m: M,
+) {
+  const config = appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId) ?? null;
+  const supportsAttachmentUploads = config?.environment.capabilities.attachmentUploads === true;
+  return {
+    supportsAttachmentUploads,
+    fileBlockReason: fileAttachmentCapabilityBlockReason(
+      {
+        files,
+        environmentId,
+        attachmentUploadsCapabilityKnown: config !== null,
+        supportsAttachmentUploads,
+        ...environmentFileUploadLimit(config, readPreparedConnection(environmentId)),
+      },
+      m,
+    ),
+  };
+}
+
+/**
+ * The text and context a turn carries, for the server as it is now. Servers from before inline
+ * context drop the records and forward the links as literal text, so theirs goes in the text.
+ */
+export function turnMessageBody(input: {
+  readonly environmentId: EnvironmentId;
+  readonly text: string;
+  readonly context: OrchestrationMessageContext | undefined;
+}): ReturnType<typeof withMessageContext> {
+  const { text, context } = input;
+  const supportsInlineMessageContext =
+    appAtomRegistry.get(environmentServerConfigsAtom).get(input.environmentId)?.environment
+      .capabilities.inlineMessageContext === true;
+  return context === undefined || supportsInlineMessageContext
+    ? withMessageContext({ text, context })
+    : { text: serializeLegacyContextMessage({ text, records: context.records }) };
 }
 
 /**
@@ -289,6 +588,7 @@ export function prepareTurnAttachments(input: {
   const { environmentId, usesAttachmentUploads, draftTarget } = input;
   return Promise.all(
     input.attachments.map(async (attachment) => {
+      const m = await getMessages();
       if (usesAttachmentUploads) {
         await refreshExpiredAttachmentUploads({
           environmentId,
@@ -314,5 +614,68 @@ export function prepareTurnAttachments(input: {
         ...(attachment.source ? { source: attachment.source } : {}),
       };
     }),
+  );
+}
+
+/**
+ * Copies a message that could not be sent. Its attachments copy as context records, so pasting
+ * the message brings them back.
+ */
+export async function copyFailedMessage(input: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly prompt: string;
+  readonly records: ReadonlyArray<ComposerContextRecord>;
+  readonly attachments: ReadonlyArray<ComposerImageAttachment | ComposerFileAttachment>;
+}): Promise<void> {
+  const inlineContextIds = new Set<string>(collectInlineContextIds(input.prompt));
+  const records: ComposerContextRecord[] = [];
+  const screenshotContextIds = new Set<string>();
+  for (const candidate of input.records) {
+    const record = asKnownContextRecord(candidate);
+    if (record?.kind === "image" || record?.kind === "file") continue;
+    if (!inlineContextIds.has(candidate.contextId)) continue;
+    records.push(candidate);
+    if (record?.kind === "preview-annotation" && record.screenshotContextId) {
+      screenshotContextIds.add(record.screenshotContextId);
+    }
+  }
+  const files = new Map<string, File>();
+  const standaloneReferences: string[] = [];
+  for (const attachment of input.attachments) {
+    const record = copyableAttachmentContextRecord(attachment, readAttachmentUpload(attachment.id));
+    if (!record) continue;
+    records.push(record);
+    if (attachment.file) files.set(record.attachmentId, attachment.file);
+    if (!inlineContextIds.has(record.contextId) && !screenshotContextIds.has(record.contextId)) {
+      standaloneReferences.push(
+        formatInlineContextReference({
+          kind: record.kind,
+          contextId: record.contextId,
+          label: record.label,
+        }),
+      );
+    }
+  }
+  // Attachments sent beside the text get a chip, so the copy carries every one of them.
+  const text =
+    standaloneReferences.length === 0
+      ? input.prompt
+      : `${input.prompt}\n${standaloneReferences.join(" ")}`;
+  const fragment =
+    records.length === 0
+      ? null
+      : encodeComposerContextFragment({
+          version: 1,
+          source: { environmentId: input.environmentId, threadId: input.threadId },
+          records,
+        });
+  if (fragment) rememberCopiedComposerAttachments(input.environmentId, files);
+  // Text alone would paste chips with no attachment behind them.
+  await writeTextToClipboard(
+    text,
+    namedClipboardTarget("failed message"),
+    fragment ? { [COMPOSER_CONTEXT_CLIPBOARD_MIME]: fragment } : undefined,
+    { requireHtml: fragment !== null },
   );
 }

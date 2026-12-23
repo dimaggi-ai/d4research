@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off preferSchemaOverJson:off
+// oxlint-disable effecttsgo/node-builtin-import -- a standalone stdio mock host with no Effect runtime
 import * as NodeFS from "node:fs";
 import * as NodeReadline from "node:readline";
 

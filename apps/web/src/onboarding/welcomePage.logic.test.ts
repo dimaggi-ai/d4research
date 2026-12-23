@@ -1,4 +1,11 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@d4research/contracts";
+import {
+  ProjectId,
+  resolveProviderInstanceEnabled,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+  type ServerSettings,
+} from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -6,6 +13,7 @@ import {
   codexCardProvider,
   codexNeedsSetup,
   groupWelcomeAgents,
+  turnedOnInstance,
 } from "./welcomePage.logic";
 
 function provider(name: string, overrides: Partial<ServerProvider> = {}): ServerProvider {
@@ -35,22 +43,127 @@ describe("groupWelcomeAgents", () => {
     const groups = groupWelcomeAgents(
       [
         provider("Zeta", { auth: { status: "unauthenticated" }, status: "error" }),
-        provider("Codex"),
+        provider("Kiro"),
         provider("Pi", { enabled: false, status: "disabled" }),
         provider("Grok", { installed: false, status: "error", auth: { status: "unknown" } }),
         provider("Claude"),
         provider("Cursor", { installed: false, status: "warning", auth: { status: "unknown" } }),
+        // Dev servers always have this one ready; it must not count as a set-up agent.
+        { ...provider("Replay"), instanceId: ProviderInstanceId.make("devReplay") },
       ],
       undefined,
       nameOf,
       allowAll,
     );
 
-    expect(names(groups.found)).toEqual(["Claude", "Codex", "Zeta"]);
+    expect(names(groups.found)).toEqual(["Claude", "Kiro", "Zeta"]);
     // Cursor is still being checked; it stays listed instead of disappearing.
-    expect(names(groups.available)).toEqual(["Cursor", "Grok", "Pi"]);
+    expect(names(groups.available)).toEqual(["Cursor", "Grok", "Pi", "Replay"]);
     expect(groups.checking).toBe(true);
     expect(groups.readyCount).toBe(2);
+  });
+
+  it("puts Claude Code, Codex, and Antigravity first in that order, whatever their state", () => {
+    const named = (name: string, driver: string, overrides: Partial<ServerProvider> = {}) =>
+      provider(name, { driver: ProviderDriverKind.make(driver), ...overrides });
+    const groups = groupWelcomeAgents(
+      [
+        named("Antigravity", "antigravity", { enabled: false, status: "disabled" }),
+        // A second Codex account is listed like any other agent; the default instance leads.
+        named("Codex_Work", "codex"),
+        named("Codex", "codex", {
+          instanceId: ProviderInstanceId.make("codex"),
+          installed: false,
+          status: "error",
+          auth: { status: "unknown" },
+        }),
+        named("Claude", "claudeAgent", { instanceId: ProviderInstanceId.make("claudeAgent") }),
+        provider("Pi"),
+      ],
+      undefined,
+      nameOf,
+      allowAll,
+    );
+
+    expect(names(groups.firstClass)).toEqual(["Claude", "Codex", "Antigravity"]);
+    expect(names(groups.found)).toEqual(["Codex_Work", "Pi"]);
+    expect(groups.readyCount).toBe(3);
+  });
+
+  it("uses this computer's settings and keeps agents that failed to load with the found ones", () => {
+    const acpRegistry = ProviderDriverKind.make("acpRegistry");
+    const settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides"> = {
+      providerInstances: {
+        [ProviderInstanceId.make("pi")]: { driver: ProviderDriverKind.make("pi") },
+        [ProviderInstanceId.make("registry")]: { driver: acpRegistry },
+      },
+      projectSettingsOverrides: {
+        [ProjectId.make("project-a")]: {
+          providerInstances: { [ProviderInstanceId.make("pi")]: { enabled: true } },
+        },
+      },
+    };
+    const groups = groupWelcomeAgents(
+      [
+        // The server checks Pi because project A turns it on; new projects still cannot use it.
+        provider("Pi"),
+        provider("Broken", {
+          enabled: false,
+          installed: false,
+          status: "error",
+          availability: "unavailable",
+          unavailableReason: "Invalid config for instance 'broken'.",
+        }),
+        // Signed in and healthy, but the server knows this CLI version is broken.
+        provider("Codex", {
+          compatibilityAdvisory: {
+            status: "broken",
+            message: "Update Codex to 0.170 or later.",
+            recommendedVersion: "0.170.0",
+            recommendedRange: null,
+          },
+        }),
+        // An ACP agent that is not prepared looks like one still being checked.
+        provider("Registry", {
+          driver: acpRegistry,
+          installed: false,
+          status: "warning",
+          auth: { status: "unknown" },
+        }),
+      ],
+      settings,
+      nameOf,
+      allowAll,
+    );
+
+    // Fork divergence: Codex heads the page as a first-class agent instead of joining the found ones.
+    expect(names(groups.firstClass)).toEqual(["Codex"]);
+    expect(names(groups.found)).toEqual(["Broken", "Registry"]);
+    expect(names(groups.available)).toEqual(["Pi"]);
+    expect(groups.readyCount).toBe(0);
+    expect(groups.checking).toBe(false);
+  });
+
+  it("leaves out agents the computer's policy does not allow, ready or not", () => {
+    const groups = groupWelcomeAgents(
+      [provider("Kiro"), provider("Blocked")],
+      undefined,
+      nameOf,
+      (entry) => entry.driver !== "blocked",
+    );
+
+    expect(names(groups.found)).toEqual(["Kiro"]);
+    expect(groups.readyCount).toBe(1);
+  });
+
+  it("reports checking before the computer has sent its providers", () => {
+    expect(groupWelcomeAgents(undefined, undefined, nameOf, allowAll)).toEqual({
+      checking: true,
+      readyCount: 0,
+      firstClass: [],
+      found: [],
+      available: [],
+    });
   });
 });
 
@@ -91,6 +204,16 @@ describe("cliTerminalStep", () => {
     // Signed in from its home files with the binary gone: the installer.
     expect(step({ installed: false, status: "error" })).toBe("open");
     expect(step()).toBe("done");
+  });
+});
+
+describe("turnedOnInstance", () => {
+  it("turns an agent on even when older settings keep it off inside its config", () => {
+    const pi = ProviderDriverKind.make("pi");
+    expect(resolveProviderInstanceEnabled(turnedOnInstance({ driver: pi }))).toBe(true);
+    const migrated = turnedOnInstance({ driver: pi, config: { enabled: false, binaryPath: "pi" } });
+    expect(resolveProviderInstanceEnabled(migrated)).toBe(true);
+    expect(migrated.config).toEqual({ enabled: true, binaryPath: "pi" });
   });
 });
 

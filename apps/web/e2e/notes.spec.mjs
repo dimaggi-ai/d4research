@@ -43,9 +43,8 @@ export async function notesFlows({ page, context, app, screenshotDir }) {
     window.WebSocket = class extends Native {
       constructor(...args) {
         super(...args);
-        // A fixture request may begin midway through a multipart startup snapshot.
-        // Reassemble from the first frame, independently of request listeners.
-        const frames = new EventTarget();
+        // A fixture request can start halfway through a split startup snapshot.
+        // Assemble frames from the first message on each socket.
         let pending = "";
         this.addEventListener("message", ({ data }) => {
           if (typeof data !== "string") return;
@@ -53,12 +52,12 @@ export async function notesFlows({ page, context, app, screenshotDir }) {
             pending += data.slice(1);
             return;
           }
-          const whole = pending + data;
+          const frame = pending + data;
           pending = "";
-          frames.dispatchEvent(new MessageEvent("message", { data: whole }));
+          this.dispatchEvent(new CustomEvent("notes-frame", { detail: frame }));
         });
         this.addEventListener("open", () => {
-          window.__notesSocket = { socket: this, frames };
+          window.__notesSocket = this;
         });
       }
     };
@@ -68,26 +67,26 @@ export async function notesFlows({ page, context, app, screenshotDir }) {
   const workspace = NodePath.join(app.baseDir, "notes-workspace");
   await NodeFSP.mkdir(workspace, { recursive: true });
   const ids = await page.evaluate(async (workspaceRoot) => {
-    const { socket, frames } = window.__notesSocket;
+    const socket = window.__notesSocket;
     let nextId = 910000;
     const request = async (tag, payload) => {
       const id = nextId++;
       return new Promise((resolve, reject) => {
         const receive = (event) => {
-          const packet = JSON.parse(event.data);
+          const packet = JSON.parse(event.detail);
           if (packet._tag !== "Exit" || Number(packet.requestId) !== id) return;
           deadline.removeEventListener("abort", onTimeout);
-          frames.removeEventListener("message", receive);
+          socket.removeEventListener("notes-frame", receive);
           if (packet.exit._tag === "Success") resolve();
           else reject(new Error(JSON.stringify(packet.exit)));
         };
         const deadline = AbortSignal.timeout(10_000);
         const onTimeout = () => {
-          frames.removeEventListener("message", receive);
+          socket.removeEventListener("notes-frame", receive);
           reject(new Error("Notes fixture RPC timeout"));
         };
         deadline.addEventListener("abort", onTimeout, { once: true });
-        frames.addEventListener("message", receive);
+        socket.addEventListener("notes-frame", receive);
         socket.send(JSON.stringify({ _tag: "Request", id, tag, headers: [], payload }));
       });
     };

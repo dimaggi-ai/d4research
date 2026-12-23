@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "static-bundles",
+      "upstream": [
+        "apps/server/src/http.ts",
+        "apps/server/scripts/cli.ts",
+        "apps/web/vite.config.ts"
+      ],
+      "local": [
+        "scripts/stage-static-assets.mjs",
+        "ops/caddy/static-assets.caddy",
+        "ops/docker/Caddyfile.qa",
+        "ops/docker/Dockerfile.qa",
+        "compose.qa.yaml"
+      ],
+      "symbols": ["loadImmutableBuildAssets", "listEligibleAssets", "stageAssets", "d4_bundle"],
+      "invariant": "Serve only staged, manifest-listed JS and CSS with content hashes directly from Caddy. Keep the app fallback for misses, private assets, HTML, service workers, APIs and WebSockets. Full gzip requests must return 200 and decode to the original bytes.",
+      "tests": [
+        "scripts/stage-static-assets.test.ts",
+        "scripts/test-docker-deployment.sh",
+        "apps/server/src/http.test.ts"
+      ]
+    },
+    {
+      "id": "unsplit-chat",
+      "upstream": [
+        "apps/web/src/components/ChatView.tsx",
+        "apps/web/src/components/chat/ChatComposer.tsx",
+        "apps/web/src/components/chat/chatViewSend.ts",
+        "apps/web/src/components/chat/ChatBannerLane.tsx",
+        "apps/web/src/components/chat/ChatRightPanel.tsx",
+        "apps/web/src/components/chat/ChatTerminalDrawers.tsx",
+        "apps/web/src/components/chat/ComposerAttachmentStrip.tsx",
+        "apps/web/src/components/chat/ComposerCommandMenuLayer.tsx",
+        "apps/web/src/components/chat/ComposerControlsBar.tsx",
+        "apps/web/src/components/chat/ComposerFooterControls.tsx",
+        "apps/web/src/components/chat/ThreadTimeline.tsx",
+        "apps/web/src/components/chat/ThreadVisitWatermark.tsx",
+        "apps/web/src/components/chat/TriageDraftHero.tsx",
+        "apps/web/src/components/chat/canvasStore.ts",
+        "apps/web/src/components/chat/composerAttachmentReferences.ts",
+        "apps/web/src/components/chat/composerCommandKey.ts",
+        "apps/web/src/components/chat/composerControlsOwnership.ts",
+        "apps/web/src/components/chat/optimisticUserMessages.ts",
+        "apps/web/src/components/chat/useAttachmentPreviewHandoff.ts",
+        "apps/web/src/components/chat/useChatTerminalActions.ts",
+        "apps/web/src/components/chat/useComposerAttachmentIntake.ts",
+        "apps/web/src/components/chat/useComposerImageGroups.ts",
+        "apps/web/src/components/chat/useComposerMenuItems.ts",
+        "apps/web/src/components/chat/useComposerProviderModel.ts",
+        "apps/web/src/components/chat/useComposerRestingTransition.ts",
+        "apps/web/src/components/chat/useComposerResume.ts",
+        "apps/web/src/components/chat/useComposerSend.ts",
+        "apps/web/src/components/chat/useDraftHeroLayoutTransition.ts",
+        "apps/web/src/components/chat/useMultipleModelSend.ts",
+        "apps/web/src/components/chat/useProjectCloneBanner.tsx",
+        "apps/web/src/components/chat/usePullRequestDraftThread.ts",
+        "apps/web/src/components/chat/useRestingComposerControlsLayout.ts",
+        "apps/web/src/components/chat/useRightPanelActions.ts",
+        "apps/web/src/components/chat/useSystemComposerBanners.tsx",
+        "apps/web/src/components/chat/useTimelineRewind.ts"
+      ],
+      "local": [
+        "apps/web/src/components/ChatView.tsx",
+        "apps/web/src/components/chat/ChatComposer.tsx"
+      ],
+      "symbols": ["ChatView", "ChatComposer", "draftFanoutSelectionsAtom", "draftSendState"],
+      "invariant": "Upstream split these two files into hooks and small components. The fork keeps them whole, so port each upstream change by hand. State that both files share stays in chatViewSend.ts, because a second copy of an atom is a second state. The fork's send waits for images and uploads in the composer without upstream's held-send banner, so ChatView.browser.test.tsx leaves out upstream's tests for that banner, for sends that clear the composer before the upload ends, and for oversized pastes that become a path.",
+      "tests": ["apps/web/src/components/ChatView.browser.test.tsx"]
+    }
+  ]
+}

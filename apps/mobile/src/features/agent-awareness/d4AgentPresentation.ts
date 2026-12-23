@@ -1,3 +1,5 @@
+import { launchTag } from "@d4research/client-runtime/d4-agent-action";
+import { niaTrackingNotices } from "@d4research/client-runtime/d4-agent-timeline";
 import type {
   D4AgentAction,
   D4AgentActionSummary,
@@ -76,32 +78,6 @@ export function actionFullText(action: D4AgentAction): string | null {
   return null;
 }
 
-// Context switches carry a readable server-filled preview; launches name their project; other
-// actions show their raw target.
-export function actionHeading(
-  record: Pick<D4AgentActionSummary, "type" | "targetId" | "preview">,
-  projectTitle?: string,
-): { title: string; detail: string } {
-  if (record.type === "switch-context") return { title: record.preview, detail: "" };
-  if (launchTag(record.type) !== null)
-    return { title: projectTitle ?? record.targetId, detail: record.preview };
-  if (record.type === "continue-on") return { title: "Switch model", detail: record.preview };
-  return { title: `${record.type} · ${record.targetId}`, detail: record.preview };
-}
-
-/** The tag of an action that creates a thread, or null for every other action. */
-export function launchTag(type: D4AgentActionSummary["type"]): string | null {
-  return type === "prepare-routine"
-    ? "Prepare routine"
-    : type === "start"
-      ? "New thread"
-      : type === "research"
-        ? "Research"
-        : type === "pipeline"
-          ? "Pipeline"
-          : null;
-}
-
 export function approveLabel(type: D4AgentActionSummary["type"]): string {
   return type === "activate-routine"
     ? "Activate routine"
@@ -157,22 +133,6 @@ export function latestNiaNotice(state: D4AgentState): string | null {
   return niaTrackingNotices(state).at(0)?.createdAt ?? null;
 }
 
-/** The same supplemental notices shown in chat and History. */
-export function niaTrackingNotices<
-  Entry extends { id: string; role: string; context: string },
->(state: {
-  readonly brainContext: string;
-  readonly transcript?: ReadonlyArray<Entry> | undefined;
-}): ReadonlyArray<Entry> {
-  return [...(state.transcript ?? [])]
-    .filter(
-      (entry) =>
-        entry.role === "system" &&
-        entry.context === state.brainContext &&
-        /^(?:action-created|report|archived|inbox):/.test(entry.id),
-    )
-    .reverse();
-}
 /** Route for a Nia file link: workspace files open relative to the workspace, others by absolute path. */
 export function niaFileLinkRoute(
   href: string,

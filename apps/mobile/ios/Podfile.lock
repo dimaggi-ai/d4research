@@ -298,46 +298,6 @@ PODS:
     - ReactNativeDependencies
   - glog (0.3.5):
     - ReactNativeDependencies
-  - GoogleUtilities (8.1.5):
-    - GoogleUtilities/AppDelegateSwizzler (= 8.1.5)
-    - GoogleUtilities/Environment (= 8.1.5)
-    - GoogleUtilities/Logger (= 8.1.5)
-    - GoogleUtilities/MethodSwizzler (= 8.1.5)
-    - GoogleUtilities/Network (= 8.1.5)
-    - "GoogleUtilities/NSData+zlib (= 8.1.5)"
-    - GoogleUtilities/Privacy (= 8.1.5)
-    - GoogleUtilities/Reachability (= 8.1.5)
-    - GoogleUtilities/SwizzlerTestHelpers (= 8.1.5)
-    - GoogleUtilities/UserDefaults (= 8.1.5)
-  - GoogleUtilities/AppDelegateSwizzler (8.1.5):
-    - GoogleUtilities/Environment
-    - GoogleUtilities/Logger
-    - GoogleUtilities/Network
-    - GoogleUtilities/Privacy
-  - GoogleUtilities/Environment (8.1.5):
-    - GoogleUtilities/Privacy
-  - GoogleUtilities/Logger (8.1.5):
-    - GoogleUtilities/Environment
-    - GoogleUtilities/Privacy
-  - GoogleUtilities/MethodSwizzler (8.1.5):
-    - GoogleUtilities/Logger
-    - GoogleUtilities/Privacy
-  - GoogleUtilities/Network (8.1.5):
-    - GoogleUtilities/Logger
-    - "GoogleUtilities/NSData+zlib"
-    - GoogleUtilities/Privacy
-    - GoogleUtilities/Reachability
-  - "GoogleUtilities/NSData+zlib (8.1.5)":
-    - GoogleUtilities/Privacy
-  - GoogleUtilities/Privacy (8.1.5)
-  - GoogleUtilities/Reachability (8.1.5):
-    - GoogleUtilities/Logger
-    - GoogleUtilities/Privacy
-  - GoogleUtilities/SwizzlerTestHelpers (8.1.5):
-    - GoogleUtilities/MethodSwizzler
-  - GoogleUtilities/UserDefaults (8.1.5):
-    - GoogleUtilities/Logger
-    - GoogleUtilities/Privacy
   - hermes-engine (260318099.0.4):
     - hermes-engine/Pre-built (= 260318099.0.4)
   - hermes-engine/Pre-built (260318099.0.4)
@@ -2474,7 +2434,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RecaptchaInterop (101.0.0)
   - RNGestureHandler (3.3.0):
     - hermes-engine
     - RCTRequired
@@ -2871,7 +2830,6 @@ DEPENDENCIES:
   - "FBLazyVector (from `../../../node_modules/.pnpm/react-native@0.88.0_@babel+core@7.29.7_supports-color@8.1.1__@react-native+metro-config_4bbd3f1473e0b719a3b6bb196a69f292/node_modules/react-native/Libraries/FBLazyVector`)"
   - fmt (from `build/rndeps-facades/fmt`)
   - glog (from `build/rndeps-facades/glog`)
-  - GoogleUtilities
   - "hermes-engine (from `../../../node_modules/.pnpm/react-native@0.88.0_@babel+core@7.29.7_supports-color@8.1.1__@react-native+metro-config_4bbd3f1473e0b719a3b6bb196a69f292/node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)"
   - "LiquidGlass (from `../../../node_modules/.pnpm/@callstack+liquid-glass@0.3.0_react-native@0.88.0_@babel+core@7.29.7_supports-color@8.1_ccbf4e33a1ec733beeede3762193ebfc/node_modules/@callstack/liquid-glass`)"
   - RCT-Folly (from `build/rndeps-facades/RCT-Folly`)
@@ -2957,7 +2915,6 @@ DEPENDENCIES:
   - "ReactCommon/turbomodule/core (from `../../../node_modules/.pnpm/react-native@0.88.0_@babel+core@7.29.7_supports-color@8.1.1__@react-native+metro-config_4bbd3f1473e0b719a3b6bb196a69f292/node_modules/react-native/ReactCommon`)"
   - "ReactNativeDependencies (from `../../../node_modules/.pnpm/react-native@0.88.0_@babel+core@7.29.7_supports-color@8.1.1__@react-native+metro-config_4bbd3f1473e0b719a3b6bb196a69f292/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)"
   - "ReactNativeEnrichedMarkdown (from `../../../node_modules/.pnpm/react-native-enriched-markdown@file+apps+mobile+deps+react-native-enriched-markdown-1.2_b1ae12d4005ca2d5b44575afb7808f60/node_modules/react-native-enriched-markdown`)"
-  - RecaptchaInterop
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.3.0_patch_hash=abe20e1d1c23549297cbbc818e14fe479b4145593_3c7abaa39ec3a55c3e031a68da77b2ad/node_modules/react-native-gesture-handler`)"
   - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.7.1_patch_hash=95ee26e5fcab5f50bc4b4c47b3f7e6278a0b20850205ef_ddc1a0254dea3036b2c5e6dc0a8bd6f9/node_modules/react-native-reanimated`)"
   - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@file+apps+mobile+deps+react-native-screens-5.0.0-t3.48.tgz_react-n_2bfc7a3432c03d5f4e042b285d59077a/node_modules/react-native-screens`)"
@@ -2974,13 +2931,11 @@ DEPENDENCIES:
 
 SPEC REPOS:
   trunk:
-    - GoogleUtilities
     - libavif
     - libdav1d
     - libwebp
     - ReachabilitySwift
     - React-Codegen
-    - RecaptchaInterop
     - SDWebImage
     - SDWebImageAVIFCoder
     - SDWebImageSVGCoder
@@ -3359,7 +3314,6 @@ SPEC CHECKSUMS:
   FBLazyVector: 7f2e79a18f9e32521fffdda4a2e3375c969b6502
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
-  GoogleUtilities: 7dc09b3fa9ecb5c2298b952313d14628b61b9da3
   hermes-engine: 82e398b5bff0e418fd1246e00069d4ec594ea60a
   libavif: 5f8e715bea24debec477006f21ef9e95432e254d
   libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
@@ -3449,7 +3403,6 @@ SPEC CHECKSUMS:
   ReactCommon: 45dcd306c673c44a962e3b5370c430da02d5e353
   ReactNativeDependencies: d3b7423ba1e52525e42085c8470109abde583d2e
   ReactNativeEnrichedMarkdown: 71cfb86e51decdf7aebff9c60d71ace5bbe00050
-  RecaptchaInterop: 11e0b637842dfb48308d242afc3f448062325aba
   RNGestureHandler: 17695582bac32ffb8f6b9cb91b9a6544857444a7
   RNReanimated: c096e961d13684d7bc236200389fa01a22a70ca8
   RNScreens: cf76a383b9b47bf68bd69ac4b2c6b524ffad8b2c

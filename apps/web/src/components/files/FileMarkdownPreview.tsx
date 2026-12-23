@@ -3,7 +3,19 @@ import type { ScopedThreadRef } from "@d4research/contracts";
 import ChatMarkdown from "~/components/ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { resolvePathLinkTarget } from "@d4research/shared/fileLinks";
+import { isWindowsAbsolutePath } from "@d4research/shared/path";
 import { maskMarkdownFrontmatter } from "@d4research/shared/markdownFrontmatter";
+
+/** The folder a Markdown file's relative links and images resolve from. */
+export function fileMarkdownBaseDir(cwd: string, relativePath: string): string {
+  const slash = relativePath.lastIndexOf("/");
+  const lastSeparator = isWindowsAbsolutePath(cwd)
+    ? Math.max(slash, relativePath.lastIndexOf("\\"))
+    : slash;
+  return lastSeparator >= 0
+    ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
+    : cwd;
+}
 
 export function FileMarkdownPreview(props: {
   readonly cwd: string;
@@ -17,14 +29,7 @@ export function FileMarkdownPreview(props: {
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
 }) {
-  const lastSeparator = Math.max(
-    props.relativePath.lastIndexOf("/"),
-    props.relativePath.lastIndexOf("\\"),
-  );
-  const imageBaseDir =
-    lastSeparator >= 0
-      ? resolvePathLinkTarget(props.relativePath.slice(0, lastSeparator + 1), props.cwd)
-      : props.cwd;
+  const imageBaseDir = fileMarkdownBaseDir(props.cwd, props.relativePath);
 
   return (
     <ChatMarkdown

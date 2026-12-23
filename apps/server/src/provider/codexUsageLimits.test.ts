@@ -1,7 +1,6 @@
 import * as DateTime from "effect/DateTime";
 import { ProviderDriverKind, ProviderInstanceId } from "@d4research/contracts";
 import { exhaustedUsageWindow } from "@d4research/shared/usageLimits";
-import * as CodexErrors from "effect-codex-app-server/errors";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

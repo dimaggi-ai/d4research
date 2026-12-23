@@ -5,12 +5,14 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { planTraversal, summarizeTraversal } from "./qa-coverage.mjs";
 let startIsolatedApp, openAuthenticatedPage, openProject, stopIsolatedApp;
 
 const root = NodeURL.fileURLToPath(new URL("../../../", import.meta.url));
 const results = [];
 const scriptSha256 = NodeCrypto.createHash("sha256")
   .update(await NodeFSP.readFile(NodeURL.fileURLToPath(import.meta.url)))
+  .update(await NodeFSP.readFile(new URL("./qa-coverage.mjs", import.meta.url)))
   .digest("hex");
 const harnessSha256 = NodeCrypto.createHash("sha256")
   .update(await NodeFSP.readFile(new URL("./harness.mjs", import.meta.url)))
@@ -19,9 +21,20 @@ const startedAt = Date.now();
 const serverBin = process.env.T3_PWA_TEST_SERVER_BIN
   ? NodePath.resolve(process.env.T3_PWA_TEST_SERVER_BIN)
   : undefined;
-const onlyRoutes = process.env.QA_ROUTES?.split(",");
 const scratchRoot = process.env.QA_SCRATCH ?? NodeOS.tmpdir();
 const routes = [];
+for (const file of (await NodeFSP.readdir(NodePath.join(root, "apps/web/src/routes"))).sort()) {
+  if (!/^_chat\.settings\..*\.tsx$/.test(file)) continue;
+  const source = await NodeFSP.readFile(NodePath.join(root, "apps/web/src/routes", file), "utf8");
+  const match = source.match(/createFileRoute\(["']\/_chat(\/settings\/[^"']+)["']\)/);
+  NodeAssert.ok(match, `Cannot discover settings route in ${file}`);
+  routes.push(match[1]);
+}
+const plan = planTraversal(routes, process.env.QA_ROUTES);
+if (process.argv.includes("--list-routes")) {
+  console.log(plan.routes.join("\n"));
+  process.exit(0);
+}
 const visitedPages = new Map();
 const visitedRoutes = new Set();
 const requiredMainSurfaces = [
@@ -194,15 +207,35 @@ async function visit(route) {
   activeControl = "page content";
   await page.goto(new URL(route, app.webUrl).href, { waitUntil: "domcontentloaded" });
   await ready();
+  if (route === "/settings/beta") {
+    // Labs shows its switches only after its warning is accepted, once per browser profile.
+    const accept = page.getByRole("button", { name: "I understand", exact: true });
+    const row = page.locator('[data-slot="settings-row"]').first();
+    await accept.or(row).first().waitFor();
+    if (await accept.isVisible()) await accept.click();
+    await row.waitFor();
+  }
 }
 async function inventory(scope) {
   return scope.locator(selector).evaluateAll((elements) => {
     const counts = new Map();
+    // An icon grid is one choice among many: its first unselected icon stands for the rest.
+    const iconGrid = (el) => {
+      const icons = Array.from(
+        (el.matches("button[aria-pressed]:has(svg)") &&
+          el.closest('[data-slot="popover-popup"]')?.querySelectorAll("button[aria-pressed]")) ||
+          [],
+      );
+      return icons.length < 9 ? null : icons.find((icon) => icon.ariaPressed === "false");
+    };
     return elements
       .filter(
         (el) =>
           el.getClientRects().length &&
           !el.closest('[aria-hidden="true"]') &&
+          // Sample threads in the row layout preview: a click there only selects the sample.
+          !el.closest('[role="dialog"] [data-thread-item]') &&
+          [null, el].includes(iconGrid(el)) &&
           getComputedStyle(el).visibility !== "hidden",
       )
       .map((el) => {
@@ -320,6 +353,7 @@ async function inventory(scope) {
             return null;
           })(),
           modelSlug: el.closest("[data-model-slug]")?.getAttribute("data-model-slug") ?? null,
+          iconChoice: iconGrid(el) === el,
           nativeSelector,
           id,
           domPath: (() => {
@@ -433,7 +467,15 @@ async function locate(item, scope) {
       "menuitemcheckbox",
     ].includes(role)
   ) {
-    const semantic = scope.getByRole(role, { name: item.label, exact: true });
+    // A menu that counts its own switches ("3 of 3 on") is renamed by using it.
+    const counted = item.label.split(/\d+ of \d+/);
+    const semantic = scope.getByRole(role, {
+      name:
+        counted.length === 2
+          ? new RegExp(`^${counted.map(RegExp.escape).join("\\d+ of \\d+")}$`)
+          : item.label,
+      exact: true,
+    });
     if ((await semantic.count()) === 0)
       await semantic
         .first()
@@ -1845,6 +1887,12 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
               "CLIProxyAPI hub endpoint and management credential are absent from the isolated fixture",
             );
         }
+        if (item.label === "Only when a thread needs you")
+          return record(
+            "blocked",
+            name,
+            "System notifications are off and headless Chromium cannot grant them; this switch narrows them",
+          );
         if (item.label === "Agent device access") {
           const hub = scope.getByRole("switch", { name: "Device hub", exact: true });
           if ((await hub.count()) === 1 && (await hub.getAttribute("aria-checked")) === "false")
@@ -2716,30 +2764,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         };
         let provider;
         const changed = item.label === "Enable all" ? "true" : "false";
-        try {
-          const changedSaved = await persistedAfter(
-            () => loc.click(),
-            (saved) => canonical(saved) !== canonical(initialSaved),
-          );
-          const providers = [
-            ...new Set([...Object.keys(initialSaved), ...Object.keys(changedSaved)]),
-          ].filter(
-            (key) =>
-              JSON.stringify([...hidden(initialSaved, key)].sort()) !==
-              JSON.stringify([...hidden(changedSaved, key)].sort()),
-          );
-          NodeAssert.equal(
-            providers.length,
-            1,
-            "Bulk action must persist visibility for exactly one provider",
-          );
-          provider = providers[0];
-          await expectObserved(
-            () => switches.evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked"))),
-            original.map(() => changed),
-            "Bulk model visibility did not update every row",
-          );
-        } finally {
+        const restoreVisibility = async () => {
           if (!provider) {
             for (const state of original) {
               const toggle = box.getByRole("switch", { name: state.name, exact: true });
@@ -2747,9 +2772,7 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
                 await toggle.click();
               await expectState(toggle, "checked", state.checked);
             }
-            throw new Error(
-              "Bulk mutation did not identify its persisted provider; original UI visibility restored",
-            );
+            return;
           }
           await persistedAfter(
             () =>
@@ -2779,7 +2802,34 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
               );
             await expectState(toggle, "checked", state.checked);
           }
+        };
+        try {
+          const changedSaved = await persistedAfter(
+            () => loc.click(),
+            (saved) => canonical(saved) !== canonical(initialSaved),
+          );
+          const providers = [
+            ...new Set([...Object.keys(initialSaved), ...Object.keys(changedSaved)]),
+          ].filter(
+            (key) =>
+              JSON.stringify([...hidden(initialSaved, key)].sort()) !==
+              JSON.stringify([...hidden(changedSaved, key)].sort()),
+          );
+          NodeAssert.equal(
+            providers.length,
+            1,
+            "Bulk action must persist visibility for exactly one provider",
+          );
+          provider = providers[0];
+          await expectObserved(
+            () => switches.evaluateAll((els) => els.map((el) => el.getAttribute("aria-checked"))),
+            original.map(() => changed),
+            "Bulk model visibility did not update every row",
+          );
+        } finally {
+          await restoreVisibility();
         }
+        NodeAssert.ok(provider, "Bulk mutation did not identify its persisted provider");
         NodeAssert.equal(
           canonical(await readSaved()),
           canonical(initialSaved),
@@ -2884,7 +2934,17 @@ async function scan(scope, seen = new Set(), depth = 0, reopen) {
         / details$|Show where this value comes from$|^Send orb |^note\s*: qa-proposal-|^Past \d+h|^\d+ days|^(Day|Week|Month)$/.test(
           item.label,
         ) ||
-        item.label === "Issues" ||
+        [
+          "Issues",
+          "Knowledge",
+          "One environment",
+          "Multiple environments",
+          "Randomize",
+          "Spacer",
+        ].includes(item.label) ||
+        item.iconChoice ||
+        // The project under test, listed by name and folder.
+        item.label.startsWith("workspace /") ||
         item.popup ||
         item.tag === "a" ||
         ["tab", "radio", "menuitemradio", "option", "menuitem"].includes(item.role) ||
@@ -3110,7 +3170,7 @@ async function exerciseNotes() {
     });
     return threadId;
   }, workspace);
-  await page.getByRole("treeitem", { name: /^QA notes fixture,/ }).click();
+  await page.getByRole("button", { name: /^QA notes fixture,/ }).click();
   const notes = page.getByRole("button", { name: "Open thread notes", exact: true });
   await notes.waitFor();
   await notes.click();
@@ -3224,20 +3284,18 @@ async function report() {
       ],
     ),
   );
-  const missingRoutes = [...routes, "/usage"].filter((route) => !visitedRoutes.has(route));
-  const missingMainSurfaces = requiredMainSurfaces.filter((surface) => !mainSurfaces.get(surface));
-  const runCompleted =
-    traversalCompleted &&
-    !onlyRoutes &&
-    !stopping &&
-    missingRoutes.length === 0 &&
-    missingMainSurfaces.length === 0;
-  const complete = runCompleted && coverageGaps.length === 0;
+  const coverage = summarizeTraversal(plan, requiredMainSurfaces, {
+    visitedRoutes,
+    mainSurfaces,
+    traversalCompleted,
+    stopping,
+    coverageGaps,
+    failures: totals.fail,
+  });
+  const { complete, scopeComplete, missingRoutes, missingMainSurfaces } = coverage;
   const data = {
-    complete,
-    runCompleted,
-    missingRoutes,
-    missingMainSurfaces,
+    ...coverage,
+    plan,
     coverageGaps,
     sampling: [
       ...sampling,
@@ -3280,7 +3338,7 @@ async function report() {
     ].join("\n");
   await NodeFSP.writeFile(
     NodePath.join(out, "report.md"),
-    `# QA results\n\nCompleted route run: ${runCompleted}. Planned traversal complete: ${complete}. Repeated-control sampling and unexercised counts are listed below. Duration: ${data.durationSeconds} seconds.\n\n${Object.entries(
+    `# QA results\n\n${plan.focused ? "Focused replay" : "Full sweep"} of ${plan.routes.length} routes. Requested traversal complete: ${scopeComplete}. Full coverage plan complete: ${complete}. Repeated-control sampling and unexercised counts are listed below. Duration: ${data.durationSeconds} seconds.\n\n${Object.entries(
       totals,
     )
       .map(([k, v]) => `${k}: ${v}`)
@@ -3291,7 +3349,7 @@ async function report() {
       )}\n\n## Failures\n\n${table(results.filter((r) => r.status === "fail"))}\n\n## Sampling\n\n${JSON.stringify(data.sampling, null, 2)}\n\n## Coverage gaps\n\n${JSON.stringify({ missingRoutes, missingMainSurfaces, coverageGaps }, null, 2)}\n\n## All results\n\n${table(results)}\n`,
   );
   console.log(`TOTALS ${JSON.stringify(totals)}\nREPORT ${out}`);
-  if (totals.fail) process.exitCode = 1;
+  process.exitCode = coverage.exitCode;
 }
 async function cleanup() {
   cleanupPromise ??= (async () => {
@@ -3315,13 +3373,6 @@ process.on("SIGINT", () => void stop("SIGINT"));
 process.on("SIGTERM", () => void stop("SIGTERM"));
 const deadline = setTimeout(() => void stop("20-minute run deadline exceeded"), 20 * 60 * 1000);
 try {
-  for (const file of (await NodeFSP.readdir(NodePath.join(root, "apps/web/src/routes"))).sort()) {
-    if (!/^_chat\.settings\..*\.tsx$/.test(file)) continue;
-    const source = await NodeFSP.readFile(NodePath.join(root, "apps/web/src/routes", file), "utf8");
-    const match = source.match(/createFileRoute\(["']\/_chat(\/settings\/[^"']+)["']\)/);
-    NodeAssert.ok(match, `Cannot discover settings route in ${file}`);
-    routes.push(match[1]);
-  }
   // The dev runner and Vite read repository env files even with a clean environment.
   // Suppress those reads in child Node processes without reading or changing the files.
   const preload = NodePath.join(scratch, "no-dotenv.mjs");
@@ -3523,11 +3574,11 @@ syncBuiltinESMExports();
     }
     return route.continue();
   });
-  if (onlyRoutes) {
+  if (plan.focused) {
     await openProject(page, app.workspace);
     await ready();
   }
-  if (!onlyRoutes) {
+  if (!plan.focused) {
     routeDeadline = Date.now() + 110000;
     activePage = "main";
     await attempt("project add and open", async () => {
@@ -3635,11 +3686,8 @@ syncBuiltinESMExports();
     });
     await attempt("notes", exerciseNotes);
   }
-  for (const route of onlyRoutes
-    ? onlyRoutes.filter((route) => routes.includes(route) || route === "/usage")
-    : [...routes, "/usage"]) {
+  for (const route of plan.routes) {
     if (stopping) break;
-    if (onlyRoutes && !onlyRoutes.includes(route)) continue;
     const routeStarted = Date.now();
     routeDeadline =
       routeStarted +
@@ -3650,7 +3698,7 @@ syncBuiltinESMExports();
           : route === "/settings/keybindings"
             ? 180000
             : route === "/settings/general"
-              ? 65000
+              ? 90000
               : route === "/settings/access"
                 ? 65000
                 : route === "/settings/threads" || route === "/usage"

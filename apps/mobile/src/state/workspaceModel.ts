@@ -1,4 +1,3 @@
-export { projectEnvironmentConnectionSummary as projectWorkspaceEnvironment } from "@d4research/client-runtime/state/presentation";
 export {
   isEnvironmentShellPending,
   projectWorkspaceState,
@@ -7,3 +6,4 @@ export {
   type WorkspaceEnvironment,
   type WorkspaceState,
 } from "@d4research/client-runtime/state/workspace";
+export { projectEnvironmentConnectionSummary as projectWorkspaceEnvironment } from "@d4research/client-runtime/state/presentation";

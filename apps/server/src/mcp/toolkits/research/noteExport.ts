@@ -1,5 +1,5 @@
 import * as HostProcess from "@d4research/shared/HostProcess";
-// @effect-diagnostics nodeBuiltinImport:off - Native no-follow file handles and exclusive publishing protect artifact boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- Native no-follow file handles and exclusive publishing protect artifact boundaries.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import * as Schema from "effect/Schema";

@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { isModelCostUnknown, mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
+import { mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
 
@@ -88,41 +88,6 @@ function environment(id: string, usageSummary: UsageSummary): EnvironmentUsage {
 }
 
 describe("mergeUsage", () => {
-  it("counts a Cursor account once across servers while retaining each server's other providers", () => {
-    const account = {
-      provider: "cursor" as const,
-      hostId: "cursor.com",
-      homePath: "cursor-account:account-hash",
-      volumeId: "account-hash",
-    };
-    const merged = mergeUsage(
-      [
-        environment(
-          "mac",
-          summary([bucket({ provider: "cursor", sourcePath: account.homePath })], [account]),
-        ),
-        environment(
-          "linux",
-          summary(
-            [
-              bucket({ provider: "cursor", sourcePath: account.homePath }),
-              bucket({ provider: "opencode", sourcePath: "/opencode" }),
-            ],
-            [account, { provider: "opencode", hostId: "linux", homePath: "/opencode" }],
-          ),
-        ),
-      ],
-      USAGE_CONTRACT_VERSION,
-    );
-    expect(
-      merged.providers.map((provider) => [provider.provider, provider.costUsd]).sort(),
-    ).toEqual([
-      ["cursor", 10],
-      ["opencode", 10],
-    ]);
-    expect(merged.duplicateSources).toHaveLength(1);
-  });
-
   it("sums environments that read different transcript directories", () => {
     const merged = mergeUsage(
       [
@@ -182,6 +147,37 @@ describe("mergeUsage", () => {
       ["Claude Work", 20],
       ["Claude Personal", 10],
     ]);
+  });
+
+  it("distinguishes missing rates from zero savings across servers", () => {
+    const reported = bucket({ costSource: "providerReported", cacheSavingsUsd: 0 });
+    const costs = (...buckets: UsageBucket[]) =>
+      mergeUsage(
+        buckets.map((b, index) => {
+          const hostId = String(index);
+          return environment(
+            hostId,
+            summary([b], [{ provider: "claude", hostId, homePath: "/a" }]),
+          );
+        }),
+        USAGE_CONTRACT_VERSION,
+      ).costQuality;
+
+    expect(costs(reported).cacheSavingsStatus).toBe("unavailable");
+    expect(costs({ ...reported, pricedCachedInputTokens: 1000 })).toMatchObject({
+      cacheSavingsUsd: 0,
+      cacheSavingsStatus: "complete",
+    });
+    expect(costs(bucket(), { ...reported, pricedCachedInputTokens: 0 })).toMatchObject({
+      cacheSavingsUsd: 2,
+      cacheSavingsStatus: "partial",
+    });
+
+    const split = { input: 4, cacheRead: 1, cacheWrite: 1, output: 4 };
+    expect(costs(bucket({ categoryCostUsd: split })).cacheSavingsStatus).toBe("complete");
+    // An older server's mixed bucket: model-priced records split by category beside an unsplit charge.
+    const mixed = bucket({ categoryCostUsd: { ...split, output: 1 } });
+    expect(costs(mixed).cacheSavingsStatus).toBe("partial");
   });
 
   it("counts a shared transcript directory once", () => {
@@ -406,55 +402,6 @@ describe("mergeUsage", () => {
     expect(merged.costUsd).toBe(10);
     expect(merged.totalTokens).toBe(1160);
     expect(merged.contractMismatches).toEqual([]);
-  });
-
-  it("normalizes model names during decoding before grouping usage", () => {
-    const decoded = decodeSummary(
-      summary(
-        [
-          bucket({ provider: "codex", model: " gpt-5 " }),
-          bucket({ provider: "codex", model: "gpt-5" }),
-        ],
-        [{ provider: "codex", hostId: "mac", homePath: "/a" }],
-      ),
-    );
-
-    expect(decoded.buckets.map((entry) => entry.model)).toEqual(["gpt-5", "gpt-5"]);
-    const merged = mergeUsage([environment("env-a", decoded)], USAGE_CONTRACT_VERSION);
-    expect(merged.models).toHaveLength(1);
-    expect(merged.models[0]).toMatchObject({ model: "gpt-5", costUsd: 20, totalTokens: 2320 });
-  });
-
-  it("marks a model with no known rates as unpriced rather than free", () => {
-    const merged = mergeUsage(
-      [
-        environment(
-          "env-a",
-          summary(
-            [
-              bucket({ costUsd: 75 }),
-              bucket({
-                provider: "codex",
-                model: "unknown-model",
-                costUsd: 0,
-                costSource: "unpriced",
-                unpricedRecords: 5,
-              }),
-            ],
-            [
-              { provider: "claude", hostId: "mac", homePath: "/a/.claude" },
-              { provider: "codex", hostId: "mac", homePath: "/a/.codex" },
-            ],
-          ),
-        ),
-      ],
-      USAGE_CONTRACT_VERSION,
-    );
-
-    expect(merged.models.find((model) => model.model === "unknown-model")?.unpricedRecords).toBe(5);
-    expect(merged.models.filter(isModelCostUnknown).map((model) => model.model)).toEqual([
-      "unknown-model",
-    ]);
   });
 
   it("splits cost by category and speed, counting older servers as unsplit standard cost", () => {

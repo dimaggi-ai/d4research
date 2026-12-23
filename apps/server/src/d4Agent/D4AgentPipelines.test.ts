@@ -88,7 +88,10 @@ it.effect("launches Nano watcher only with the configured worker", () =>
         modelSelection,
       } as const;
       assert.isTrue(yield* Effect.isFailure(service.prepare(action, "Global")));
-      const worker = { instanceId: ProviderInstanceId.make("piStrata"), model: "glimmer-local/muse-glimmer-1.5" };
+      const worker = {
+        instanceId: ProviderInstanceId.make("piStrata"),
+        model: "glimmer-local/muse-glimmer-1.5",
+      };
       const prepared = yield* service.prepare({ ...action, modelSelection: worker }, "Global");
       yield* service.execute({ actionId: "watch", context: "Global", prepared, ...root });
       assert.equal(f.dispatch.mock.calls.length, 1);

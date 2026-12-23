@@ -1016,10 +1016,6 @@ spec(
       state: "visible",
       timeout: 20_000,
     });
-    await details.getByRole("button", { name: "Initialize Git", exact: true }).waitFor({
-      state: "visible",
-      timeout: 20_000,
-    });
     await toggleDetails.click();
     await details.waitFor({ state: "hidden", timeout: 20_000 });
     await page

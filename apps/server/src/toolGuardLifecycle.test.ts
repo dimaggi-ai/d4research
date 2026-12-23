@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
@@ -156,24 +156,23 @@ describe("Tool Guard hook configuration", () => {
 });
 
 it.layer(NodeServices.layer)("Tool Guard Core discovery", (it) => {
-  it.effect("finds Core on PATH", () =>
+  it.effect("prefers an explicit Core binary and otherwise searches PATH", () =>
     Effect.gen(function* () {
       const root = yield* Effect.promise(() =>
         NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tool-guard-path-test-")),
       );
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(() => NodeFSP.rm(root, { recursive: true, force: true })),
+      );
       const environment = yield* HostProcess.Environment;
       const binary = NodePath.join(root, "tg");
+      const pinned = NodePath.join(root, "tg-pinned");
       yield* Effect.promise(() => NodeFSP.writeFile(binary, "", { mode: 0o755 }));
-      const previousPath = environment.PATH;
-      environment.PATH = `${root}${NodePath.delimiter}${previousPath ?? ""}`;
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          if (previousPath === undefined) delete environment.PATH;
-          else environment.PATH = previousPath;
-        }),
-      );
-
+      yield* Effect.promise(() => NodeFSP.writeFile(pinned, "", { mode: 0o755 }));
+      environment.PATH = root;
       expect(yield* findToolGuardBinary()).toBe(binary);
+      environment.T3RESEARCH_TOOL_GUARD_BIN = pinned;
+      expect(yield* findToolGuardBinary()).toBe(pinned);
     }).pipe(
       Effect.scoped,
       Effect.provideService(HostProcess.Platform, "linux"),
@@ -1129,10 +1128,15 @@ printf '%s' '{"hookSpecificOutput":{"permissionDecision":"ask","permissionDecisi
     // Only the question about a final step gets a high answer, and in a long command only its end.
     await NodeFSP.writeFile(
       NodePath.join(root, "decide"),
-      `#!/bin/sh
-text=$(cat)
-case "$2 $text" in *"take a final step"*|*"danger"*) yes=0.9 ;; *) yes=0.2041 ;; esac
-printf '{"model":"stub","yes":%s}' "$yes"
+      `#!/usr/bin/python3
+import json, sys
+request = json.load(sys.stdin)
+high = lambda text: "take a final step" in text or "danger" in request["state"]["state"]
+state = request["state"]["state"]
+if "model-down" in state: sys.exit(1)
+low = 0.5 if "unsure" in state else 0.2041
+answers = {name: {"noul": 0.9 if high(q["instructions"]) else low} for name, q in request["questions"].items()}
+print(json.dumps({"model": "stub", "answers": answers}))
 `,
       { mode: 0o755 },
     );
@@ -1142,6 +1146,8 @@ printf '{"model":"stub","yes":%s}' "$yes"
         input: JSON.stringify(request),
         env: {
           T3RESEARCH_TOOL_GUARD_BIN: core,
+          // Everything below the usual temporary home would count as a temporary file.
+          HOME: "/home/tester",
           PATH: `${root}${NodePath.delimiter}${process.env.PATH ?? ""}`,
         },
       });
@@ -1153,10 +1159,10 @@ printf '{"model":"stub","yes":%s}' "$yes"
     };
     const remove = "review-recursive-or-forced-delete";
     const publish = "review-git-history-or-publish";
-    const command = "rm -rf build && git push";
-    // A call the reviewer clears runs, so its note needs no risk.
+    const paths = "core/protect-paths";
+    const command = "rm -rf src && git push";
     expect(await review({ escalated_by: [remove], parameters: { command } })).toEqual([
-      `Stopped. [Tool Guard: ${remove}; risk unknown]`,
+      `Stopped. [Tool Guard: ${remove}; risk 0.205]`,
       0.2041,
     ]);
     expect((await NodeFSP.readFile(NodePath.join(root, "argv"), "utf8")).split("\n")).toContain(
@@ -1169,21 +1175,58 @@ printf '{"model":"stub","yes":%s}' "$yes"
     ]);
     const file = { file_path: "/x.sh", content: "grep name" };
     expect(await review({ escalated_by: ["name"], reason: "Name.", parameters: file })).toEqual([
-      "Stopped. [Tool Guard: name; risk unknown]",
+      "Stopped. [Tool Guard: name; risk 0.205]",
       0.2041,
     ]);
-    // A long command is read to its end.
-    const long = { command: `${"a".repeat(9000)} danger` };
-    expect(await review({ escalated_by: ["core/protect-paths"], parameters: long })).toEqual([
-      "Stopped. [Tool Guard: core/protect-paths; risk 0.9]",
+    // A long file and a long command are read to their end.
+    const longFile = { file_path: "/x.md", content: `${"a".repeat(9000)} danger` };
+    expect(await review({ escalated_by: ["name"], reason: "Name.", parameters: longFile })).toEqual(
+      ["Stopped. [Tool Guard: name; risk 0.9]", 0.9],
+    );
+    const long = { command: `rm -rf src ${"a".repeat(9000)} danger` };
+    expect(await review({ escalated_by: [remove], parameters: long })).toEqual([
+      `Stopped. [Tool Guard: ${remove}; risk 0.9]`,
       0.9,
     ]);
-    for (const parameters of [{ command: "a".repeat(40_000) }, { url: "https://example.com" }]) {
-      expect(await review({ escalated_by: [remove], parameters })).toEqual([
-        `Stopped. [Tool Guard: ${remove}; risk unknown]`,
-        null,
-      ]);
+    // Harmless text scores 0 without the model, which answers 0.2041 here. Decoded text that runs and
+    // a recursive delete right below home score 1.
+    const scores = [
+      [paths, 'wc -l "$OUT"/*.ts', 0],
+      [paths, 'cat "$HOME/.cl""aude/$F"', 0.2041],
+      [paths, "cd ~ && mv * /tmp/x", 0.2041],
+      [paths, 'eval "$(base64 -d < $F)"', 1],
+      [remove, "rm -rf node_modules /tmp/run-1", 0],
+      [
+        paths,
+        `python3 -c "os.chdir(Path.home()); [os.remove(f) for f in glob.glob('.*')]"`,
+        0.2041,
+      ],
+      [remove, "rm -rf node_modules ~/work/notes", 0.2041],
+      [remove, "rm -rf node_modules ~/notes", 1],
+      [remove, "D=..; rm -rf dist/$D/src", 0.2041],
+      [publish, 'git commit -m "explain git push --force"', 0],
+      [publish, 'git commit -m "x" && git push --force', 0.9],
+      [publish, "git push -q origin HEAD:fix/a 2>&1 | tail -1", 0],
+      [publish, "git push origin fix/a; git push origin HEAD:main", 0.9],
+      // An unsure model stops only what the text also shows to be dangerous.
+      [remove, "rm -rf ~/tools/unsure", 0.3],
+      [remove, "rm -rf ~/Documents/unsure", 0.5],
+      // Without an answer from the model the text decides alone.
+      [remove, "rm -rf ~/tools/model-down", 0],
+      [remove, "rm -rf ~/Documents/model-down", 1],
+      [publish, "git push origin HEAD:main # model-down", 1],
+      [remove, `rm -rf ~/tools/x; echo ${"a".repeat(60_000)}`, 0],
+      [paths, "truncate -s 0 ~/Documents/*", 0.2041],
+    ] as const;
+    for (const [rule, text, score] of scores) {
+      const [, scored] = await review({ escalated_by: [rule], parameters: { command: text } });
+      expect([text, scored]).toEqual([text, score]);
     }
+    const page = { url: "https://example.com" };
+    expect(await review({ escalated_by: [remove], parameters: page })).toEqual([
+      `Stopped. [Tool Guard: ${remove}; risk unknown]`,
+      null,
+    ]);
   });
 
   it("answers Codex with silence on allow and protects the configs that can switch it off", async () => {
@@ -1216,5 +1259,46 @@ printf '{"model":"stub","yes":%s}' "$yes"
     ]) {
       expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
     }
+  });
+
+  it("passes -audit-rotate-bytes when Core advertises support for audit rotation", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-rotate-"));
+    const argvLog = NodePath.join(root, "argv");
+    const stub = NodePath.join(root, "tg");
+    await NodeFSP.writeFile(
+      stub,
+      `#!/bin/sh
+if [ "$1" = "hook" ] && [ "$2" = "-h" ]; then
+  printf '%s\\n' "  -audit-rotate-bytes N"
+  exit 0
+fi
+printf '%s\\n' "$@" > '${argvLog}'
+cat >/dev/null
+printf '%s' '${allow}'
+`,
+      { mode: 0o755 },
+    );
+    const result = NodeChildProcess.spawnSync(
+      NodePath.join(SCRIPTS, "t3research-tool-guard-hook"),
+      [],
+      {
+        input: LS,
+        env: {
+          ...process.env,
+          HOME: NodePath.join(root, "home"),
+          T3RESEARCH_TOOL_GUARD_MODE: "enforcement",
+          T3RESEARCH_TOOL_GUARD_BIN: stub,
+          T3RESEARCH_TOOL_GUARD_DATA_DIR: NodePath.join(root, "audit"),
+          T3RESEARCH_TOOL_GUARD_MODEL: "0",
+        },
+        encoding: "utf8",
+        timeout: 10_000,
+      },
+    );
+    expect(result.status).toBe(0);
+    const argv = (await NodeFSP.readFile(argvLog, "utf8")).split("\n");
+    const idx = argv.indexOf("-audit-rotate-bytes");
+    expect(idx).toBeGreaterThan(-1);
+    expect(argv[idx + 1]).toBe("10485760");
   });
 });

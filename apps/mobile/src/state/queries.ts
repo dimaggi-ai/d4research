@@ -10,7 +10,7 @@ import {
 import { foldPullRequestCompletionSearch } from "@d4research/shared/pullRequestComposerTrigger";
 import { resolveFilesystemReadAccess } from "@d4research/client-runtime/state/filesystem";
 import { environmentSession } from "./session";
-import { useEnvironmentPresentation } from "./presentation";
+import { useEnvironmentConnection } from "./presentation";
 import { mergeBranchRefPages, type VcsRefTarget } from "@d4research/client-runtime/state/vcs";
 import type {
   EnvironmentId,
@@ -31,8 +31,9 @@ import {
   type ThreadSearchResultsState,
   type ThreadSearchScope,
 } from "@d4research/client-runtime/state/thread-search";
-import { THREAD_SEARCH_QUERY_MAX_LENGTH, trimAsciiWhitespace } from "@d4research/contracts";
+import { trimAsciiWhitespace } from "@d4research/contracts";
 import { messageSearchTokens } from "@d4research/shared/paletteSearch";
+import { normalizeThreadSearchQuery } from "@d4research/shared/String";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import { turnItemDetailRevision } from "@d4research/client-runtime/work-log/item-detail";
@@ -239,7 +240,7 @@ export function useThreadSearch(
   readonly failed: boolean;
 } {
   // A pasted wall of text searches by its start rather than failing the request.
-  const normalizedQuery = query.trim().slice(0, THREAD_SEARCH_QUERY_MAX_LENGTH).trim();
+  const normalizedQuery = normalizeThreadSearchQuery(query);
   const scopedEnvironmentIds =
     scope.projectIdsByEnvironment === undefined
       ? environmentIds
@@ -396,7 +397,7 @@ export function usePaginatedBranches(
   );
   const results = useAtomValue(pagesAtom);
   const values = results.flatMap((result) => {
-    const value = AsyncResult.getOrElse(result, () => null);
+    const value = Option.getOrNull(AsyncResult.value(result));
     return value === null ? [] : [value];
   });
   const first = values[0] ?? null;
@@ -482,11 +483,11 @@ export function useComposerPathSearch(target: ComposerPathSearchTarget) {
       ? null
       : environmentSession.sessionStateAtom(debouncedTarget.environmentId),
   );
-  const fileEnvironment = useEnvironmentPresentation(debouncedTarget.environmentId);
+  const fileEnvironment = useEnvironmentConnection(debouncedTarget.environmentId);
   const fileAccess = resolveFilesystemReadAccess(
     {
       isCatalogReady: fileEnvironment.isReady,
-      connection: fileEnvironment.presentation?.connection ?? null,
+      connection: fileEnvironment.connection,
       session: fileAccessSession.data,
       sessionError: fileAccessSession.error,
     },

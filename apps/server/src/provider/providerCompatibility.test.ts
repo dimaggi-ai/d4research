@@ -1,11 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@d4research/contracts";
 import * as ModelManifest from "./ModelManifest.ts";
+import * as Schema from "effect/Schema";
 import {
   applyProviderCompatibility,
   ProviderCompatibilityPolicy,
   resolveProviderCompatibility,
 } from "./providerCompatibility.ts";
+
 const driver = ProviderDriverKind.make("codex");
 const policy: ProviderCompatibilityPolicy = {
   driver,
@@ -146,5 +148,32 @@ describe("provider compatibility", () => {
       applyProviderCompatibility({ ...broken, installed: false }, [], [policy])
         .compatibilityAdvisory,
     );
+  });
+
+  it("rejects invalid ranges and recommendations outside the first supported match", () => {
+    const decode = Schema.decodeUnknownSync(ProviderCompatibilityPolicy);
+    assert.doesNotThrow(() => decode(policy));
+    const prefixed = decode({
+      ...policy,
+      t3CodeRange: ">=v0.0.42 <v1",
+      recommendedRange: "^v2",
+      ranges: [{ range: ">=v2.0 <v3", status: "supported" }],
+    });
+    assert.strictEqual(
+      resolveProviderCompatibility([prefixed], driver, "2.0.0", "0.0.45")?.status,
+      "supported",
+    );
+    assert.strictEqual(
+      resolveProviderCompatibility([prefixed], driver, "3.0.0", "0.0.45")?.status,
+      "unknown",
+    );
+    for (const invalid of [
+      { ...policy, t3CodeRange: "*" },
+      { ...policy, recommendedVersion: "3.0.0" },
+      { ...policy, ranges: [{ range: ">=2.0.0 garbage", status: "supported" }] },
+      { ...policy, recommendedVersion: "2.0.0; echo unsafe" },
+      { ...policy, ranges: [{ range: ">=0.0.0", status: "broken" }, ...policy.ranges] },
+    ])
+      assert.throws(() => decode(invalid));
   });
 });

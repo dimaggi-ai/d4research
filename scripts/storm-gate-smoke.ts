@@ -1,7 +1,8 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Opt-in integration test creates an isolated temporary runtime home.
+// oxlint-disable effecttsgo/node-builtin-import -- Opt-in integration test creates an isolated temporary runtime home.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { DEFAULT_SERVER_SETTINGS } from "@d4research/contracts";
 import * as NodeAssert from "node:assert/strict";
@@ -50,6 +51,7 @@ async function main() {
       withSettingsSnapshot: (use) => use(settings),
       updateSettings: () => Effect.die("unused"),
       updateProviderInstance: () => Effect.die("unused"),
+      updateProjectMcpServer: () => Effect.die("unused"),
       streamChanges: Stream.empty,
       subscribeChanges: Effect.succeed(Stream.empty),
     }),
@@ -61,7 +63,7 @@ async function main() {
     Layer.provide(Secrets.layer),
     Layer.provide(config),
     Layer.provide(FetchHttpClient.layer),
-    Layer.provide(NodeServices.layer),
+    Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
   const run = Effect.gen(function* () {
     const human = yield* Service.StormGateHuman;

@@ -24,7 +24,7 @@ function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
     pr: {
       number: 42,
       title: "PR branch",
-      url: "https://github.com/dimaggi-ai/d4research/pull/42",
+      url: "https://github.com/pingdotgg/t3code/pull/42",
       baseRef: "main",
       headRef: "feature/current",
       state: "open",
@@ -37,7 +37,7 @@ function mergedFeaturePr(): NonNullable<VcsStatusResult["pr"]> {
   return {
     number: 42,
     title: "Feature PR",
-    url: "https://github.com/dimaggi-ai/d4research/pull/42",
+    url: "https://github.com/pingdotgg/t3code/pull/42",
     baseRef: "main",
     headRef: "feature/current",
     state: "merged",
@@ -49,9 +49,9 @@ describe("resolveDisplayedThreadPr", () => {
   const mergedPr = mergedFeaturePr();
   const linkedPullRequest = {
     projectId: ProjectId.make("project-1"),
-    repository: "dimaggi-ai/d4research",
+    repository: "pingdotgg/t3code",
     number: 42,
-    url: "https://github.com/dimaggi-ai/d4research/pull/42",
+    url: "https://github.com/pingdotgg/t3code/pull/42",
   };
   const provider = {
     kind: SourceControlProviderKind.make("github"),
@@ -91,7 +91,7 @@ describe("resolveDisplayedThreadPr", () => {
     const branchPr = { ...mergedPr, state: "open" as const };
     const dismissed = {
       host: "github.com",
-      repository: "dimaggi-ai/d4research",
+      repository: "pingdotgg/t3code",
       number: branchPr.number,
       url: branchPr.url,
       source: "stack-dismissed" as const,
@@ -112,7 +112,7 @@ describe("resolveDisplayedThreadPr", () => {
     const mainPr = {
       number: 99,
       title: "Unrelated main PR",
-      url: "https://github.com/dimaggi-ai/d4research/pull/99",
+      url: "https://github.com/pingdotgg/t3code/pull/99",
       baseRef: "develop",
       headRef: "main",
       state: "merged" as const,
@@ -172,6 +172,7 @@ describe("resolveThreadPullRequestBadgePresentation", () => {
       toneClassName: "text-muted-foreground",
       label: "PR #42, status pending",
       text: 42,
+      more: 0,
     });
   });
 
@@ -224,6 +225,7 @@ describe("resolveThreadPullRequestBadgePresentation", () => {
         toneClassName: expectedToneClassName,
         label: expectedLabel,
         text: fixture.number,
+        more: 0,
       });
     },
   );
@@ -245,6 +247,7 @@ describe("resolveThreadPullRequestBadgePresentation", () => {
         toneClassName: expectedToneClassName,
         label: `Stack of 3 pull requests, ${state}`,
         text: 3,
+        more: 2,
       });
     },
   );
@@ -276,6 +279,7 @@ describe("resolveThreadPullRequestBadgePresentation", () => {
         toneClassName: expectedToneClassName,
         label: `PR #42 - Closed: PR branch, and 2 more linked; overall ${state}`,
         text: "3 PRs",
+        more: 2,
       });
     },
   );

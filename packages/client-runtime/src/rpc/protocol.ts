@@ -1,4 +1,3 @@
-import { WsRpcGroup } from "@d4research/contracts";
 import * as Effect from "effect/Effect";
 import { RpcClient } from "effect/rpc";
 

@@ -6,8 +6,6 @@ import {
   agentOpenFailureMessage,
   agentUnavailableMessage,
   projectBelongsToAgentContext,
-  actionHeading,
-  actionTargetThread,
   guardNotice,
   agentActivityLabel,
   agentWatchLabel,
@@ -68,38 +66,6 @@ it("shows all projects in Global and only explicit mappings in work contexts", (
   expect(projectBelongsToAgentContext(workProject, "Dimaggi", mappings)).toBe(false);
   expect(projectBelongsToAgentContext(personalProject, "Personal", mappings)).toBe(true);
 });
-it("headlines a context switch with its target instead of the raw id", () => {
-  expect(
-    actionHeading({
-      type: "switch-context",
-      targetId: "thread-1",
-      preview: "Switch to Dimaggi: Provider setup",
-    }),
-  ).toEqual({ title: "Switch to Dimaggi: Provider setup", detail: "" });
-  expect(actionHeading({ type: "send", targetId: "thread-1", preview: "Draft" })).toEqual({
-    title: "send · thread-1",
-    detail: "Draft",
-  });
-});
-
-it("names a thread action's thread and does not repeat a command in its heading", () => {
-  expect(
-    actionHeading({ type: "send", targetId: "thread-1", preview: "Draft" }, undefined, "Fix CI"),
-  ).toEqual({ title: "send · Fix CI", detail: "Draft" });
-  expect(
-    actionHeading({ type: "pc", targetId: "pc:df -h", preview: "df -h" }, undefined, "ignored"),
-  ).toEqual({ title: "Host command", detail: "df -h" });
-  expect(
-    actionHeading({
-      type: "remind",
-      targetId: "remind:2026-10-27T15:00:00Z:Stand up",
-      preview: "Stand up",
-    }),
-  ).toEqual({ title: "Reminder", detail: "Stand up" });
-  expect(actionTargetThread({ type: "auto-archive", targetId: "thread-2" })).toBe("thread-2");
-  expect(actionTargetThread({ type: "start", targetId: "project-1" })).toBeNull();
-});
-
 it("says when Nia is working, failed, or idle", () => {
   const formatTime = () => "14:05";
   const runtime = (status: "running" | "waiting" | "failed" | "idle", lastError: string | null) =>

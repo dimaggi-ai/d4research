@@ -6,16 +6,20 @@ import { JunieDriver, type JunieDriverEnv } from "./Drivers/JunieDriver.ts";
 import {
   AcpRegistryDriver,
   type AcpRegistryDriverEnv,
-} from "@d4research/provider-acp-registry/server";
+} from "@d4research/provider-acp-registry/server/driver";
 import { AntigravityDriver, type AntigravityDriverEnv } from "./Drivers/AntigravityDriver.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "./Drivers/ClaudeDriver.ts";
 import { AgyDriver, type AgyDriverEnv } from "./Drivers/AgyDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import { CursorDriver, type CursorDriverEnv } from "@d4research/provider-cursor/server";
 import { FxDriver, type FxDriverEnv } from "@d4research/provider-fx/server";
-import { OpenCodeDriver, type OpenCodeDriverEnv } from "@d4research/provider-opencode/server";
-import { MuseDriver, type MuseDriverEnv } from "@d4research/provider-muse/server";
-import { PiDriver, type PiDriverEnv } from "@d4research/provider-pi/server";
+import { GrokDriver, type GrokDriverEnv } from "@d4research/provider-grok/server";
+import {
+  OpenCodeDriver,
+  type OpenCodeDriverEnv,
+} from "@d4research/provider-opencode/server/driver";
+import { MuseDriver, type MuseDriverEnv } from "@d4research/provider-muse/server/driver";
+import { PiDriver, type PiDriverEnv } from "@d4research/provider-pi/server/driver";
 import type {
   AnyProviderDriver,
   ProviderUsageReaderEnv,
@@ -32,6 +36,7 @@ export type BuiltInDriversEnv =
   | CursorDriverEnv
   | MuseDriverEnv
   | FxDriverEnv
+  | GrokDriverEnv
   | JunieDriverEnv
   | KiroDriverEnv
   | OpenCodeDriverEnv
@@ -43,6 +48,7 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   ClaudeDriver,
   AgyDriver,
   CursorDriver,
+  GrokDriver,
   MuseDriver,
   JunieDriver,
   FxDriver,

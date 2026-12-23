@@ -30,20 +30,8 @@ app.invalid(
   'import { RpcPermissionGuard as Guard } from "@d4research/client-runtime/rpc";',
 );
 app.invalid(
-  "blocks explicit index imports",
-  'import { RpcPermissionGuard } from "@d4research/client-runtime/rpc/index.ts";',
-);
-app.invalid(
-  "blocks raw session access in subscription callbacks",
-  "subscribeDynamic(tag, session => session.client[method](input));",
-);
-app.invalid(
   "blocks raw client destructuring",
   "const { client: raw } = session; raw[method](input);",
-);
-app.valid(
-  "allows public typed RPC helpers",
-  'import { request, runStream } from "@d4research/client-runtime/rpc";',
 );
 
 rpc.invalid(

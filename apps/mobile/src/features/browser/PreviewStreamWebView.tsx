@@ -14,6 +14,7 @@ import {
 } from "@d4research/client-runtime/preview/server-browser-stream";
 import type { EnvironmentId, PreviewStreamHostSetup } from "@d4research/contracts";
 import {
+  useEffect,
   useEffectEvent,
   useImperativeHandle,
   useLayoutEffect,
@@ -21,7 +22,7 @@ import {
   useState,
   type Ref,
 } from "react";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { type M, getMessages, msg, useGT, useMessages } from "gt-react-native";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { WebView } from "react-native-webview";
@@ -31,7 +32,6 @@ import { AppText } from "../../components/ui/AppText";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { Sheet } from "../../components/ui/Sheet";
 import { PdfPreview } from "../../components/PdfPreview";
-import { m } from "../../i18n/messages";
 import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
 import { removeDocumentPickerCacheFiles } from "../../lib/composerImages";
 import { beginForegroundHandoff } from "../../lib/foreground-handoff";
@@ -58,15 +58,13 @@ export interface PreviewPictureInPictureState {
 type NativeStreamBridge = {
   readonly ref?: Ref<PreviewStreamRef>;
   readonly onUnauthorized: () => void;
-  /** Asks for fresh access after a refusal, once `delayMs` has passed. */
-  readonly onRefused: (delayMs: number) => void;
   readonly onGone?: () => void;
   readonly onViewport?: (viewport: { readonly width: number; readonly height: number }) => void;
   /** The direction a drag scrolls the page, every few dozen pixels of it. */
   readonly onScrollDirection?: (direction: "up" | "down") => void;
   readonly onControl?: (control: PreviewStreamControl | null) => void;
   readonly onPictureInPicture?: (state: PreviewPictureInPictureState, detail?: string) => void;
-  /** True while frames show, so commands reach the page. */
+  /** True while frames show, so commands reach the page. Pass a stable function. */
   readonly onStreamingChange?: (streaming: boolean) => void;
   readonly compact?: boolean;
   readonly pdfUri?: string | null;
@@ -85,6 +83,7 @@ async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean)
       endHandoff();
     }
     for (const asset of result.canceled ? [] : result.assets) {
+      // React Native's FormData uploads a file part from its URI.
       stagedUris.push(asset.uri);
       body.append("file", {
         uri: asset.uri,
@@ -99,13 +98,16 @@ async function sendFilesToPage(chooser: PreviewStreamFileChooser, pick: boolean)
       body,
       credentials: chooser.credentials ? "include" : "omit",
     });
-    if (!response.ok) throw new Error((await response.text()) || m(msg("The upload was refused.")));
+    if (!response.ok)
+      throw new Error(
+        (await response.text()) || (await getMessages())(msg("The upload was refused.")),
+      );
   } finally {
     await removeDocumentPickerCacheFiles(stagedUris);
   }
 }
 
-function offerDownload(download: PreviewStreamDownload) {
+function offerDownload(download: PreviewStreamDownload, m: M) {
   Dialog.alert(m(msg`Downloaded ${{ fileName: download.fileName }}`), undefined, [
     { text: m(msg("Not now")), style: "cancel" },
     {
@@ -134,17 +136,10 @@ export function PreviewStreamWebView(
       readonly paused?: boolean;
     },
 ) {
-  const { access, error, refresh, retryAfter } = usePreviewStreamAccess(props.environmentId);
+  const { access, error, refresh } = usePreviewStreamAccess(props.environmentId);
   const gt = useGT();
   if (access && !props.paused) {
-    return (
-      <AuthorizedPreviewStream
-        {...props}
-        access={access}
-        onUnauthorized={refresh}
-        onRefused={retryAfter}
-      />
-    );
+    return <AuthorizedPreviewStream {...props} access={access} onUnauthorized={refresh} />;
   }
   return (
     <View
@@ -190,6 +185,14 @@ function AuthorizedPreviewStream({
   }
   const processRetried = useRef(false);
   const unauthorized = useRef(0);
+  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Owns the retry timer and cancels pending stream recovery on unmount.
+  useEffect(
+    () => () => {
+      if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
+    },
+    [],
+  );
   const configuration = JSON.stringify({
     access: props.access,
     threadId: props.threadId,
@@ -212,7 +215,14 @@ function AuthorizedPreviewStream({
       onUnauthorized={() => {
         const refusals = ++unauthorized.current;
         if (refusals >= MAX_REFUSALS) return false;
-        props.onRefused(refusals === 1 ? 0 : 1_000 * 2 ** (refusals - 1));
+        if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
+        refreshTimer.current = setTimeout(
+          () => {
+            refreshTimer.current = null;
+            props.onUnauthorized();
+          },
+          refusals === 1 ? 0 : 1_000 * 2 ** (refusals - 1),
+        );
         return true;
       }}
       onRetry={() => {
@@ -237,6 +247,7 @@ function AuthorizedPreviewStream({
 function PreviewStreamDocumentView({
   ref,
   configuration,
+  interactive,
   background,
   compact,
   pdfUri,
@@ -250,8 +261,9 @@ function PreviewStreamDocumentView({
   onRetry,
   onStreaming,
   onRecoverProcess,
-}: Omit<NativeStreamBridge, "onUnauthorized" | "onRefused"> & {
+}: Omit<NativeStreamBridge, "onUnauthorized"> & {
   readonly configuration: string;
+  readonly interactive: boolean;
   readonly background: string;
   readonly onUnauthorized: () => boolean;
   readonly onRetry: () => void;
@@ -263,26 +275,35 @@ function PreviewStreamDocumentView({
   const messages = useMessages();
   const active = useRef(false);
   const failed = useRef(false);
-  const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState<"connecting" | "streaming" | "error">("connecting");
   const [error, setError] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [hostSetup, setHostSetup] = useState<PreviewStreamHostSetup | null>(null);
+  const bootstrapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [control, setControl] = useState<PreviewStreamControl | null>(null);
   const dialogRef = useRef<PreviewStreamControl["dialog"]>(null);
   const [promptText, setPromptText] = useState("");
   const [password, setPassword] = useState("");
   const [fileChooser, setFileChooser] = useState<PreviewStreamFileChooser | null>(null);
+  const [uploadingChooser, setUploadingChooser] = useState<PreviewStreamFileChooser | null>(null);
+  const fileChooserBusy = fileChooser !== null && uploadingChooser === fileChooser;
   const answerFileChooser = (pick: boolean) => {
     const chooser = fileChooser;
-    if (!chooser) return;
-    setFileChooser(null);
-    void sendFilesToPage(chooser, pick).catch((cause: unknown) =>
-      Dialog.alert(
-        m(msg("Could not send the files to the page")),
-        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : undefined,
-      ),
-    );
+    if (!chooser || fileChooserBusy) return;
+    setUploadingChooser(chooser);
+    // A rejected upload leaves the page's chooser open, so keep offering it until one succeeds.
+    void sendFilesToPage(chooser, pick)
+      .then(
+        () => setFileChooser((current) => (current === chooser ? null : current)),
+        (cause: unknown) =>
+          Dialog.alert(
+            messages(msg("Could not send the files to the page")),
+            cause instanceof Error
+              ? (errorDisplayMessage(cause, messages) ?? cause.message)
+              : undefined,
+          ),
+      )
+      .finally(() => setUploadingChooser((current) => (current === chooser ? null : current)));
   };
   const [selectMenu, setSelectMenu] = useState<PreviewStreamSelectMenu | null>(null);
   const command = (input: PreviewStreamInput) =>
@@ -296,7 +317,7 @@ function PreviewStreamDocumentView({
       (text) => {
         if (text) command({ type: "text", text });
       },
-      () => Dialog.alert(m(msg("Could not read the clipboard"))),
+      () => Dialog.alert(messages(msg("Could not read the clipboard"))),
     );
   const clearBootstrapTimer = () => {
     if (bootstrapTimer.current === null) return;
@@ -306,7 +327,6 @@ function PreviewStreamDocumentView({
   const fail = (message: string) => {
     if (!active.current || failed.current) return;
     failed.current = true;
-    clearBootstrapTimer();
     webView.current?.injectJavaScript("window.T3PreviewStream?.stop(); true;");
     onStreamingChange?.(false);
     setControl(null);
@@ -317,7 +337,7 @@ function PreviewStreamDocumentView({
     setStatus("error");
   };
   const bootstrapTimedOut = useEffectEvent(() =>
-    fail(m(msg("Browser viewer could not start. Reconnect to try again."))),
+    fail(messages(msg("Browser viewer could not start. Reconnect to try again."))),
   );
   const streamEnded = useEffectEvent(() => {
     onStreamingChange?.(false);
@@ -353,7 +373,7 @@ function PreviewStreamDocumentView({
   }));
   const processTerminated = () => {
     if (!active.current || failed.current) return;
-    if (!onRecoverProcess()) fail(m(msg("Browser viewer stopped. Reconnect to try again.")));
+    if (!onRecoverProcess()) fail(messages(msg("Browser viewer stopped. Reconnect to try again.")));
   };
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
@@ -384,12 +404,19 @@ function PreviewStreamDocumentView({
           allowUniversalAccessFromFileURLs
           contentInsetAdjustmentBehavior="never"
           setSupportMultipleWindows={false}
+          // Tap probes often answer after the finger lifts; iOS would then refuse the keyboard.
+          // react-native-webview applies `false` app-wide for good, so only a typing view sets it.
+          keyboardDisplayRequiresUserAction={!interactive}
           allowsInlineMediaPlayback
           allowsPictureInPictureMediaPlayback
           mediaPlaybackRequiresUserAction={false}
           style={{ flex: 1, backgroundColor: background }}
-          onError={() => fail(m(msg("Browser viewer could not load. Reconnect to try again.")))}
-          onHttpError={() => fail(m(msg("Browser viewer could not load. Reconnect to try again.")))}
+          onError={() =>
+            fail(messages(msg("Browser viewer could not load. Reconnect to try again.")))
+          }
+          onHttpError={() =>
+            fail(messages(msg("Browser viewer could not load. Reconnect to try again.")))
+          }
           onContentProcessDidTerminate={processTerminated}
           onRenderProcessGone={processTerminated}
           onShouldStartLoadWithRequest={(request) =>
@@ -413,18 +440,20 @@ function PreviewStreamDocumentView({
               case "unauthorized":
                 if (!onUnauthorized()) {
                   fail(
-                    m(msg("This session can't open the browser stream. Reconnect to try again.")),
+                    messages(
+                      msg("This session can't open the browser stream. Reconnect to try again."),
+                    ),
                   );
                 }
                 return;
               case "gone":
                 setGone(true);
-                fail(m(msg("This tab was closed.")));
+                fail(messages(msg("This tab was closed.")));
                 onGone?.();
                 return;
               case "hostSetup":
                 setHostSetup({ need: message.need, command: message.command });
-                fail(previewStreamHostSetupMessage(message, m));
+                fail(previewStreamHostSetupMessage(message, messages));
                 return;
               case "viewport":
                 onViewport?.(message);
@@ -436,7 +465,7 @@ function PreviewStreamDocumentView({
                 void Clipboard.setStringAsync(message.text).catch(() => undefined);
                 return;
               case "download":
-                offerDownload(message);
+                offerDownload(message, messages);
                 return;
               case "fileChooser":
                 setFileChooser(message.chooser);
@@ -450,7 +479,7 @@ function PreviewStreamDocumentView({
               case "status":
                 if (message.status !== "connecting") clearBootstrapTimer();
                 if (message.status === "error") {
-                  fail(message.detail ?? m(msg("Browser stream failed.")));
+                  fail(message.detail ?? messages(msg("Browser stream failed.")));
                   return;
                 }
                 setStatus(message.status);
@@ -477,10 +506,16 @@ function PreviewStreamDocumentView({
             {fileChooser.multiple ? gt`The page asks for files.` : gt`The page asks for a file.`}
           </AppText>
           <View className="flex-row justify-end gap-3">
-            <Button label={gt`Cancel`} tone="text" onPress={() => answerFileChooser(false)} />
+            <Button
+              label={gt`Cancel`}
+              tone="text"
+              disabled={fileChooserBusy}
+              onPress={() => answerFileChooser(false)}
+            />
             <Button
               label={fileChooser.multiple ? gt`Choose files` : gt`Choose file`}
               tone="secondary"
+              disabled={fileChooserBusy}
               onPress={() => answerFileChooser(true)}
             />
           </View>

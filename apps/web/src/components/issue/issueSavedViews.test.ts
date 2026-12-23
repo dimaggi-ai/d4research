@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 import { EnvironmentId, ProjectId } from "@d4research/contracts";
 
 import { issueListPreferences, IssueListPreferencesSchema } from "./issueListPreferences";
-import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
+import { issueViewMatches } from "./issueSavedViews";
 
 const decodePreferences = Schema.decodeOption(IssueListPreferencesSchema);
 
@@ -26,20 +26,18 @@ const view = { id: "mine", name: "Issues Assigned to Me", preferences };
 
 describe("saved issue views", () => {
   it("matches regardless of label order", () => {
+    expect(issueViewMatches(view, { ...preferences, label: ["priority", "bug"], q: "crash" })).toBe(
+      true,
+    );
+    expect(issueViewMatches(view, { ...preferences, assignee: undefined })).toBe(false);
+    expect(issueViewMatches(view, { ...preferences, label: ["bug"] })).toBe(false);
     expect(
-      ISSUE_SAVED_VIEWS.matches(view, { ...preferences, label: ["priority", "bug"], q: "crash" }),
-    ).toBe(true);
-    expect(ISSUE_SAVED_VIEWS.matches(view, { ...preferences, assignee: undefined })).toBe(false);
-    expect(ISSUE_SAVED_VIEWS.matches(view, { ...preferences, label: ["bug"] })).toBe(false);
-    expect(
-      ISSUE_SAVED_VIEWS.matches(view, {
+      issueViewMatches(view, {
         ...preferences,
         hideProjects: preferences.hideProjects.toReversed(),
       }),
     ).toBe(true);
-    expect(ISSUE_SAVED_VIEWS.matches(view, { ...preferences, hideProjects: undefined })).toBe(
-      false,
-    );
+    expect(issueViewMatches(view, { ...preferences, hideProjects: undefined })).toBe(false);
   });
 
   it("keeps a selection of every project within what it reads back", () => {

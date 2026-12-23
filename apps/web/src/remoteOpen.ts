@@ -1,3 +1,4 @@
+// Remote opens use SSH editor links. Prefer the configured SSH alias, then advertised tailnet and mDNS names.
 import {
   connectionRoutes,
   isHostPrimaryConnectionTarget,
@@ -65,7 +66,6 @@ function firstSshTarget(routes: ReadonlyArray<ConnectionRoute>) {
   return null;
 }
 
-/** Remote opens use SSH editor links. Prefer the configured SSH alias, then advertised tailnet and mDNS names. */
 export function resolveRemoteOpenState(input: {
   readonly target: ConnectionTarget | null;
   /** The environment's saved routes, preferred route first. */

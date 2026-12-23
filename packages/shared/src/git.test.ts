@@ -4,12 +4,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyGitStatusStreamEvent,
+  branchNameFromTitle,
   formatGeneratedBranchName,
   isBareGitConfig,
   isTemporaryWorktreeBranch,
   normalizeGitRemoteUrl,
   parseGitRemoteRepository,
   parseOriginUrlFromGitConfig,
+  refSearchMatches,
   resolveAutoFeatureBranchName,
   sanitizeFeatureBranchName,
   WORKTREE_BRANCH_PREFIX,
@@ -35,6 +37,9 @@ describe("normalizeGitRemoteUrl", () => {
     expect(normalizeGitRemoteUrl("https://code.example.test/team/%C3%84pp.git")).toBe(
       normalizeGitRemoteUrl("git@code.example.test:team/Äpp.git"),
     );
+    for (const remote of ["git@gitlab.bücher.de:grp/proj.git", "ssh://gitlab.bücher.de/grp/proj"]) {
+      expect(normalizeGitRemoteUrl(remote)).toBe("gitlab.xn--bcher-kva.de/grp/proj");
+    }
     expect(normalizeGitRemoteUrl("ssh://git@code.example.test/owner/repo.git.git")).toBe(
       normalizeGitRemoteUrl("git@code.example.test:owner/repo.git.git"),
     );
@@ -142,6 +147,13 @@ describe("isBareGitConfig", () => {
     }
     expect(isBareGitConfig("[core]\nbare = 2\nbare = 0\n")).toBe(false);
     expect(isBareGitConfig("[core]\nbare = false\nbare = -2\n")).toBe(true);
+    expect(isBareGitConfig('[core]\nbare = " 1"\n')).toBe(true);
+    expect(isBareGitConfig('[core]\nbare = "1 "\n')).toBe(false);
+  });
+
+  it("keeps reading past U+2028 and U+2029 inside comments", () => {
+    expect(isBareGitConfig("[core] # note\u2028more\nbare = true\n")).toBe(true);
+    expect(isBareGitConfig("[core]\nbare # note\u2029more\n")).toBe(true);
   });
 });
 
@@ -153,12 +165,68 @@ describe("parseOriginUrlFromGitConfig", () => {
       '[remote "upstream"]',
       "\turl = https://github.com/other/repo.git",
       '[remote "origin"]',
-      "\turl = git@github.com:dimaggi-ai/d4research.git",
+      "\turl = git@github.com:pingdotgg/t3code.git",
       "\tfetch = +refs/heads/*:refs/remotes/origin/*",
       '[branch "main"]',
       "\tremote = origin",
     ].join("\n");
-    expect(parseOriginUrlFromGitConfig(config)).toBe("git@github.com:dimaggi-ai/d4research.git");
+    expect(parseOriginUrlFromGitConfig(config)).toBe("git@github.com:pingdotgg/t3code.git");
+  });
+
+  it("forgets only the remote whose URL list Git resets", () => {
+    const config = [
+      '[remote "origin"]',
+      "url = https://example.com/acme/old.git",
+      '[remote "upstream"]',
+      "url = https://example.com/acme/upstream.git",
+      '[remote "origin"]',
+      "url =",
+    ].join("\n");
+    expect(parseOriginUrlFromGitConfig(config)).toBe("https://example.com/acme/upstream.git");
+    const moved = [
+      config,
+      "url = https://example.com/acme/new.git",
+      "url = https://example.com/acme/mirror.git",
+    ].join("\n");
+    expect(parseOriginUrlFromGitConfig(moved)).toBe("https://example.com/acme/new.git");
+    expect(parseOriginUrlFromGitConfig(`${moved}\nurl = " " # keep`)).toBe(
+      "https://example.com/acme/new.git",
+    );
+    expect(parseOriginUrlFromGitConfig(`${moved}\nurl = "" # clear`)).toBe(
+      "https://example.com/acme/upstream.git",
+    );
+  });
+
+  it("decodes the escapes Git writes into config values", () => {
+    const config = '[remote "origin"]\n\turl = "/srv/a\\tb\\nc\\bd\\\\e\\"f.git"';
+    expect(parseOriginUrlFromGitConfig(config)).toBe('/srv/a\tb\nc\bd\\e"f.git');
+  });
+
+  it("handles whitespace around quotes as Git does", () => {
+    for (const [value, expected] of [
+      ['" /srv/a b "', " /srv/a b "],
+      ['"" /srv/y', "/srv/y"],
+      ['/srv/z ""', "/srv/z "],
+      ["/srv/a\tb", "/srv/a b"],
+      ['/srv/a   "" b', "/srv/a    b"],
+      ['"\\t/srv/t" # note', "\t/srv/t"],
+      ["/srv/q   # note", "/srv/q"],
+    ]) {
+      const config = `[remote "origin"]\n\turl = ${value}`;
+      expect(parseOriginUrlFromGitConfig(config), value).toBe(expected);
+    }
+  });
+
+  it("reads no origin from a whitespace-only first URL", () => {
+    for (const value of ['" "', '"\\t"']) {
+      const config = `[remote "origin"]\n\turl = ${value}\n\turl = https://github.com/example/second.git`;
+      expect(parseOriginUrlFromGitConfig(config), value).toBeNull();
+    }
+  });
+
+  it("reads a remote header that follows a UTF-8 BOM", () => {
+    const config = '\uFEFF[remote "origin"]\n\turl = https://github.com/acme/repo.git';
+    expect(parseOriginUrlFromGitConfig(config)).toBe("https://github.com/acme/repo.git");
   });
 
   it.each(["upstream"])(
@@ -173,6 +241,15 @@ describe("parseOriginUrlFromGitConfig", () => {
       expect(parseOriginUrlFromGitConfig(config)).toBe("https://github.com/acme/repo.git");
     },
   );
+});
+
+describe("refSearchMatches", () => {
+  it("matches composed and decomposed accents and keeps literal matches", () => {
+    expect(refSearchMatches("fix/cafe\u0301", "CAF\u00c9")).toBe(true);
+    expect(refSearchMatches("fix/caf\u00e9", "cafe\u0301")).toBe(true);
+    expect(refSearchMatches("fix/caf\u00e9\u0327", "caf\u00e9")).toBe(true);
+    expect(refSearchMatches("feat/caf\u00e9-bar", "cafe-bar")).toBe(true);
+  });
 });
 
 describe("isTemporaryWorktreeBranch", () => {
@@ -258,6 +335,22 @@ describe("sanitizeFeatureBranchName", () => {
       `feature/fix/${"x".repeat(60)}`,
     );
   });
+
+  it("keeps accented letters as their plain letters", () => {
+    expect(sanitizeFeatureBranchName("fix/Añadir validación del café")).toBe(
+      "feature/fix/anadir-validacion-del-cafe",
+    );
+  });
+
+  it("keeps words with letters that have no Unicode decomposition whole", () => {
+    expect(sanitizeFeatureBranchName("Größe der Straße korrigieren")).toBe(
+      "feature/grosse-der-strasse-korrigieren",
+    );
+    expect(sanitizeFeatureBranchName("fix/Đặt tên")).toBe("feature/fix/dat-ten");
+    expect(sanitizeFeatureBranchName("Napraw błąd w żółtym przycisku")).toBe(
+      "feature/napraw-blad-w-zoltym-przycisku",
+    );
+  });
 });
 
 describe("resolveAutoFeatureBranchName", () => {
@@ -283,6 +376,21 @@ describe("resolveAutoFeatureBranchName", () => {
     [undefined, ["feature", "feature-2"], "feature-3/update"],
   ])("resolves %s against namespace blockers %j", (preferredBranch, existingNames, expected) => {
     expect(resolveAutoFeatureBranchName(existingNames, preferredBranch)).toBe(expected);
+  });
+});
+
+describe("branchNameFromTitle", () => {
+  it.each([
+    [
+      "Fix the login redirect when the session has expired",
+      "fix-the-login-redirect-when-the-session",
+    ],
+    ["Größe in src/ui.ts", "grosse-in-src-ui-ts"],
+    // Letters that a name would lose, or none at all.
+    ["修复 login", null],
+    ["#1234", null],
+  ])("names %j", (title, expected) => {
+    expect(branchNameFromTitle(title)).toBe(expected);
   });
 });
 

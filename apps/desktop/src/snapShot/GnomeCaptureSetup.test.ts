@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Native extension installation uses isolated filesystem fixtures.
+// oxlint-disable effecttsgo/node-builtin-import -- Native extension installation uses isolated filesystem fixtures.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -70,7 +70,8 @@ it("installs exactly the bundled payload offline and leaves other extensions alo
 
 it.each([
   [{ state: 1, version: 3 }, "enabled"],
-  [{ state: 1, version: 2, shell: "51.0" }, "update-required"],
+  [{ state: 1, version: 1, shell: "50.0" }, "update-required"],
+  [{ state: 1, version: 2, shell: "51.0" }, "unsupported"],
   [{ state: 2, version: 3, enabled: false }, "extensions-disabled"],
   [{ shell: "52.0" }, "unsupported"],
 ] as const)("reports GNOME setup state %j", async (options, status) => {

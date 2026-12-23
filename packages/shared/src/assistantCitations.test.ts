@@ -1,22 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
+import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@d4research/contracts";
 import {
-  ASSISTANT_CITATION_CONTEXT_LENGTH,
-  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
-  ASSISTANT_CITATION_MAX_ID_LENGTH,
-  ASSISTANT_CITATION_MAX_TEXT_LENGTH,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-  type AssistantCitation,
-} from "@d4research/contracts";
-import {
-  assistantCitationLabel,
   assistantCitationsToPlainText,
   collectAssistantCitations,
   expandAssistantCitationsForProvider,
   formatAssistantCitationHref,
   parseAssistantCitationHref,
-  renderAssistantCitationsAsText,
   serializeAssistantCitation,
   withAssistantCitationComment,
 } from "./assistantCitations.ts";
@@ -97,7 +86,6 @@ describe("assistant citation references", () => {
       expect(collectAssistantCitations(prompt)).toEqual([]);
       expect(assistantCitationsToPlainText(prompt)).toBe(prompt);
       expect(expandAssistantCitationsForProvider(prompt)).toBe(prompt);
-      expect(renderAssistantCitationsAsText(prompt)).toBe(prompt);
     },
   );
 

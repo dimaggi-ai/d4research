@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- one synchronous lookup of a host executable.
+// oxlint-disable effecttsgo/node-builtin-import -- one synchronous lookup of a host executable.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

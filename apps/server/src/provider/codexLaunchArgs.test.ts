@@ -7,7 +7,6 @@ import { describe, it } from "vite-plus/test";
 import {
   codexAppServerArgs,
   codexExecLaunchArgs,
-  codexMcpListLaunchArgs,
   resolveCodexLaunchArgs,
 } from "./codexLaunchArgs.ts";
 
@@ -69,39 +68,10 @@ describe("codexExecLaunchArgs", () => {
       ["--strict-config", "--enable", "foo", "--config", "model=gpt 5"],
     );
   });
-
-  it("keeps user hooks, apps, and plugins off during text generation", () => {
-    const launchArgs =
-      "--enable hooks --enable=hooks --enable codex_hooks --enable=codex_hooks --enable apps --enable=apps --enable connectors --enable=connectors --enable plugins --enable=plugins --enable foo --disable hooks";
-    NodeAssert.deepStrictEqual(codexExecLaunchArgs(launchArgs), [
-      "--enable",
-      "foo",
-      "--disable",
-      "hooks",
-    ]);
-    NodeAssert.deepStrictEqual(codexMcpListLaunchArgs(launchArgs), [
-      "--enable",
-      "hooks",
-      "--enable=hooks",
-      "--enable",
-      "codex_hooks",
-      "--enable=codex_hooks",
-      "--enable",
-      "foo",
-      "--disable",
-      "hooks",
-    ]);
-  });
-
-  it("does not pair value-taking flags with adjacent flags", () => {
-    NodeAssert.deepStrictEqual(codexExecLaunchArgs("--config --strict-config --enable --disable"), [
-      "--strict-config",
-    ]);
-  });
 });
 
 it("enables web search as a config override, not --search", () => {
-  NodeAssert.deepStrictEqual(codexAppServerArgs("", null, true), [
+  NodeAssert.deepStrictEqual(codexAppServerArgs("", undefined, true), [
     "app-server",
     "-c",
     "thread_unload_delay_secs=0",
@@ -111,7 +81,7 @@ it("enables web search as a config override, not --search", () => {
 });
 
 it("omits the override when web search is off or unset", () => {
-  NodeAssert.deepStrictEqual(codexAppServerArgs("", null, false), [
+  NodeAssert.deepStrictEqual(codexAppServerArgs("", undefined, false), [
     "app-server",
     "-c",
     "thread_unload_delay_secs=0",
@@ -124,7 +94,7 @@ it("omits the override when web search is off or unset", () => {
 });
 
 it("lets an explicit launch-arg override win over the setting", () => {
-  NodeAssert.deepStrictEqual(codexAppServerArgs("-c tools.web_search=false", null, true), [
+  NodeAssert.deepStrictEqual(codexAppServerArgs("-c tools.web_search=false", undefined, true), [
     "app-server",
     "-c",
     "thread_unload_delay_secs=0",
@@ -142,34 +112,4 @@ it("keeps web search ahead of user launch args", () => {
     "tools.web_search=true",
     "--strict-config",
   ]);
-});
-
-describe.each(["", "="])("codex exec and mcp list launch args with -p%swork", (separator) => {
-  const launchArgs = `--strict-config --oss --local-provider ollama --profile local -p${separator}work -c${separator}model_provider=ollama --listen off --enable foo`;
-
-  it("keeps the local model provider flags for codex exec", () => {
-    NodeAssert.deepStrictEqual(codexExecLaunchArgs(launchArgs), [
-      "--strict-config",
-      "--oss",
-      "--local-provider",
-      "ollama",
-      "--profile",
-      "local",
-      "-p=work",
-      "-c=model_provider=ollama",
-      "--enable",
-      "foo",
-    ]);
-  });
-
-  it("keeps the selected profile and drops exec-only flags for codex mcp list", () => {
-    NodeAssert.deepStrictEqual(codexMcpListLaunchArgs(launchArgs), [
-      "--profile",
-      "local",
-      "-p=work",
-      "-c=model_provider=ollama",
-      "--enable",
-      "foo",
-    ]);
-  });
 });

@@ -1,9 +1,9 @@
 import * as HostProcess from "@d4research/shared/HostProcess";
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import * as NiaRequestRecovery from "./NiaRequestRecovery.ts";
 import { providerDecisionContext } from "./providerContext.ts";
 import * as OverviewThreads from "./OverviewThreads.ts";
 import * as Overview from "./overview.ts";
+import { invitationReminder } from "./mailInvitation.ts";
 import { buildBriefing, type D4Briefing } from "./briefing.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as OverviewInbox from "./OverviewInbox.ts";
@@ -208,6 +208,7 @@ export class D4Agent extends Context.Service<
       input: D4AgentClaimSystemAttentionInput,
     ) => Effect.Effect<{ readonly claimed: boolean }, D4AgentError>;
     readonly getIdentity: () => Effect.Effect<D4AgentIdentity>;
+    readonly identityChanges?: Stream.Stream<D4AgentIdentity>;
     readonly getAction: (input: D4AgentGetActionInput) => Effect.Effect<D4AgentActionRecord | null>;
     readonly getSystemHealth: () => Effect.Effect<D4AgentSystemHealthState, D4AgentError>;
     readonly getState: () => Effect.Effect<D4AgentState, D4AgentError>;
@@ -648,7 +649,9 @@ export const layer = Layer.effect(
     });
     const scopedThreads = Effect.fn("D4Agent.scopedThreads")(function* () {
       const { state, config } = yield* bound();
-      const shell = yield* threads.getShellSnapshot().pipe(Effect.mapError(threadError));
+      const shell = yield* threads
+        .getShellSnapshot({ location: "active" })
+        .pipe(Effect.mapError(threadError));
       return shell.threads.filter(
         (thread) =>
           thread.projectId !== state.projectId &&
@@ -920,17 +923,14 @@ export const layer = Layer.effect(
         ],
       }));
     });
-    // Opening a live chat needs no model. Rotating or recreating one starts a conversation, so
-    // those paths keep the availability gate.
-    const hasLiveChat = Effect.gen(function* () {
+    // Opening a chat to read needs no model, also after an idle close left only its history.
+    // A first chat, a deleted one and a changed scope start a conversation and stay gated.
+    const hasReadableChat = Effect.gen(function* () {
       const config = yield* settings;
       if (!config.enabled) return false;
       const state = yield* store.get;
-      if (
-        state.threadId === null ||
-        state.contextScopeHash !== contextScopeHash(state.brainContext, config)
-      )
-        return false;
+      if (state.threadId === null) return (state.chatThreadIds?.length ?? 0) > 0;
+      if (state.contextScopeHash !== contextScopeHash(state.brainContext, config)) return false;
       const shell = yield* threads
         .getThreadShell(state.threadId)
         .pipe(Effect.mapError(threadError));
@@ -943,7 +943,7 @@ export const layer = Layer.effect(
       const config = yield* settings;
       // Deterministic notices remain visible while the configured model is unavailable.
       const selection =
-        context === undefined && !(reopen && (yield* hasLiveChat))
+        context === undefined && !(reopen && (yield* hasReadableChat))
           ? yield* selected
           : config.modelSelection;
       if (selection === null) return yield* new D4AgentError({ reason: "model-not-selected" });
@@ -1120,13 +1120,12 @@ export const layer = Layer.effect(
         referenceSequence = sequence;
         if (!dirty) return cachedReferences!;
       }
-      const shell = yield* threads.getShellSnapshot().pipe(Effect.mapError(threadError));
-      const visible = shell.threads.filter(
-        (entry) =>
-          entry.deletedAt === null &&
-          entry.archivedAt === null &&
-          entry.projectId !== state.projectId,
-      );
+      const visible = (yield* projections.listActiveThreads().pipe(Effect.mapError(threadError)))
+        .filter((entry) => entry.projectId !== state.projectId)
+        .toSorted(
+          (left, right) =>
+            DateTime.toEpochMillis(left.updatedAt) - DateTime.toEpochMillis(right.updatedAt),
+        );
       const catalog: AgentReference[] = visible.map((entry) => ({
         kind: "thread",
         id: entry.id,
@@ -1232,6 +1231,7 @@ export const layer = Layer.effect(
           projection.runs,
           projection.messages,
         );
+        const narration = Overview.narrationMessages(projection.messages);
         const awaited = (yield* store.get).overviewHeartbeat;
         const outcome =
           awaited?.threadId === session.threadId
@@ -1267,6 +1267,7 @@ export const layer = Layer.effect(
             (message.role === "assistant" || message.role === "system") &&
             message.text.trim() &&
             !overviewHidden.has(message.id) &&
+            !narration.has(message.id) &&
             (message.runId === null || !summaryRuns.has(message.runId)),
         );
         if (messages.length > 0 || overviewHidden.size > 0) {
@@ -1286,8 +1287,11 @@ export const layer = Layer.effect(
           }));
           yield* store.update((value) => {
             // Posts of older builds can lie outside the snapshot window, so the prefix decides.
-            const all = (value.transcript ?? []).filter(
-              (old) => !overviewHidden.has(old.id) && !old.id.startsWith("d4-overview:"),
+            const all = Overview.withoutNarration(value.transcript ?? []).filter(
+              (old) =>
+                !overviewHidden.has(old.id) &&
+                !narration.has(old.id) &&
+                !old.id.startsWith("d4-overview:"),
             );
             for (const entry of entries) {
               const index = all.findIndex((old) => old.id === entry.id);
@@ -1459,9 +1463,11 @@ export const layer = Layer.effect(
         }));
       return identity;
     });
-    const digest = Effect.fn("D4Agent.digest")(function* () {
+    const digest = Effect.fn("D4Agent.digest")(function* (
+      scoped: ReadonlyArray<{ readonly id: ThreadId }>,
+    ) {
       const state = yield* scopedState;
-      const visible = new Set((yield* scopedThreads()).map((thread) => thread.id));
+      const visible = new Set(scoped.map((thread) => thread.id));
       return contentFreeDigest(
         (yield* monitor.snapshot.pipe(Effect.mapError(threadError))).filter((update) =>
           visible.has(update.threadId),
@@ -1471,10 +1477,11 @@ export const layer = Layer.effect(
       );
     });
     const list = Effect.fn("D4Agent.list")(function* () {
-      const reports = yield* digest();
+      const scoped = yield* scopedThreads();
+      const reports = yield* digest(scoped);
       const config = yield* settingsService.getSettings.pipe(Effect.mapError(storageError));
       const state = yield* scopedState;
-      const topLevel = (yield* scopedThreads()).filter(
+      const topLevel = scoped.filter(
         (thread) =>
           thread.deletedAt === null &&
           thread.archivedAt === null &&
@@ -2444,7 +2451,7 @@ export const layer = Layer.effect(
       const { threadId } = action;
       const change =
         action.type === "settle"
-          ? threads.settleThread({ commandId, threadId, byOwnAgent: false })
+          ? threads.closeThread({ action: "settle", commandId, threadId, byOwnAgent: false })
           : threads.dispatch(
               action.type === "snooze"
                 ? { type: "thread.snooze", commandId, threadId, snoozedUntil: action.until }
@@ -3268,6 +3275,7 @@ export const layer = Layer.effect(
           )
             return yield* new D4AgentError({ reason: "read-only" });
           yield* validateAction(action).pipe(
+            // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
             Effect.mapError(() => new D4AgentError({ reason: "action-unavailable" })),
           );
           yield* validateTarget(action);
@@ -3742,9 +3750,12 @@ export const layer = Layer.effect(
       const { state, config } = yield* bound();
       const listed = Option.isNone(scheduledTasks)
         ? []
-        : (yield* scheduledTasks.value
-            .list()
-            .pipe(Effect.mapError(() => new D4AgentError({ reason: "action-unavailable" })))).tasks;
+        : (yield* (
+            scheduledTasks.value
+              .list()
+              // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
+              .pipe(Effect.mapError(() => new D4AgentError({ reason: "action-unavailable" })))
+          )).tasks;
       return {
         hostRoutines: yield* hostRoutines(state.brainContext),
         scheduler: {
@@ -3858,7 +3869,9 @@ export const layer = Layer.effect(
       let collectedAt = state.overviewCollectedAt;
       if (Overview.overviewDue(config, [], now, collectedAt ?? state.heartbeatAt, false)) {
         collectedAt = now;
-        const shell = yield* threads.getShellSnapshot().pipe(Effect.mapError(threadError));
+        const shell = yield* threads
+          .getShellSnapshot({ location: "active", unsettledOnly: true })
+          .pipe(Effect.mapError(threadError));
         const own = new Set([
           ...(state.chatThreadIds ?? []),
           ...(state.agentThreads ?? []).map((entry) => entry.threadId),
@@ -4111,7 +4124,50 @@ export const layer = Layer.effect(
       )
         return;
       const identity = yield* ensure(context);
-      const selectedItems = items.slice(0, Overview.OVERVIEW_POST_LIMIT);
+      const invitations = items.filter((item) => item.source === "mail" && item.invitation);
+      // An expiring invitation must survive a silent model turn. A stable ID also covers a
+      // restart between recording the reminder and marking its revision delivered.
+      for (const item of invitations.slice(0, Overview.OVERVIEW_POST_LIMIT)) {
+        const id = Overview.overviewMessageId(context, [item]);
+        const reminder = invitationReminder(item.invitation!);
+        const messageId = MessageId.make(`d4-reminder:${id}`);
+        const text = `${reminder.title}\n${reminder.text}`;
+        const notice = {
+          id: messageId,
+          context,
+          role: "system",
+          text,
+          createdAt: DateTime.formatIso(yield* DateTime.now),
+          links: [],
+        } as const;
+        yield* threads
+          .dispatch({
+            type: "thread.system-message.record",
+            commandId: command(`invitation:${id}`),
+            threadId: identity.threadId,
+            messageId,
+            title: "Reminder",
+            text,
+          })
+          .pipe(Effect.mapError(threadError));
+        yield* store.update((value) => ({
+          ...value,
+          // A new background thread has no user turn in its snapshot window. Store the
+          // visible Global entry with the receipt, even when another chat is selected.
+          transcript: value.transcript?.some((entry) => entry.id === messageId)
+            ? value.transcript
+            : [...(value.transcript ?? []), notice].slice(-200),
+          overviewItems: (value.overviewItems ?? []).map((entry) =>
+            Overview.overviewIdentity(entry) === Overview.overviewIdentity(item) &&
+            entry.revision === item.revision
+              ? { ...entry, deliveredRevision: entry.revision, deliveredAt: now }
+              : entry,
+          ),
+        }));
+      }
+      const remaining = items.filter((item) => !invitations.includes(item));
+      if (remaining.length === 0) return;
+      const selectedItems = remaining.slice(0, Overview.OVERVIEW_POST_LIMIT);
       // The last delivery time keeps a retry on the same id, and gives a reopened or recurring
       // item a new one: a reused command id would be answered from its receipt without a run.
       const messageId = Overview.overviewMessageId(context, selectedItems, [
@@ -4740,7 +4796,8 @@ export const layer = Layer.effect(
                     continue;
                   // Retry only this idempotent lifecycle command if persistence is interrupted.
                   const settlement = yield* threads
-                    .settleThread({
+                    .closeThread({
+                      action: "settle",
                       commandId: command(`task-settle:${entry.actionId}:${completedRun.id}`),
                       expectedLatestRunId: completedRun.id,
                       threadId: entry.threadId,
@@ -4957,10 +5014,11 @@ export const layer = Layer.effect(
         const noticeNow = yield* Clock.currentTimeMillis;
         if (idleNoticesAt === undefined || noticeNow - idleNoticesAt >= IDLE_NOTICE_INTERVAL_MS) {
           idleNoticesAt = noticeNow;
-          const forgotten = yield* IdleNotices.scanWaitingThreads(
-            { store, threads, overviewThreads, excluded: forgottenExcluded },
-            noticeNow,
-          );
+          const forgotten =
+            (yield* IdleNotices.scanWaitingThreads(
+              { store, threads, overviewThreads, excluded: forgottenExcluded },
+              noticeNow,
+            )) ?? waitingCandidates;
           const needsUser = yield* ThreadContinuation.continueThreads(
             { store, threads, overviewThreads, decisions, judged: judgedRuns },
             config,
@@ -5215,6 +5273,7 @@ export const layer = Layer.effect(
         lock.withPermits(1)(
           Effect.gen(function* () {
             const context = yield* decodeBrainContext(input.context).pipe(
+              // oxlint-disable-next-line t3code/require-error-cause -- D4AgentError is a contracts wire error with no cause field; its reason names the failure
               Effect.mapError(() => new D4AgentError({ reason: "context" })),
             );
             yield* selected;
@@ -5345,27 +5404,9 @@ export const layer = Layer.effect(
         ),
       ),
       getIdentity: Effect.fn("D4Agent.getIdentity")(() =>
-        store.get.pipe(
-          Effect.map((state) => {
-            const threadId =
-              state.identityReady && state.threadId !== null
-                ? state.threadId
-                : state.chatThreadIds?.at(-1);
-            if (!threadId || state.projectId === null) return null;
-            const latestNoticeAt = state.transcript?.findLast(
-              (entry) =>
-                entry.role === "system" &&
-                entry.context === state.brainContext &&
-                /^(?:action-created|report|archived|forgotten|inbox):/.test(entry.id),
-            )?.createdAt;
-            return {
-              threadId,
-              projectId: state.projectId,
-              ...(latestNoticeAt ? { latestNoticeAt } : {}),
-            };
-          }),
-        ),
+        Effect.map(store.get, D4AgentStore.agentIdentity),
       ),
+      identityChanges: store.identityChanges ?? Stream.empty,
       getAction: Effect.fn("D4Agent.getAction")(({ actionId }) =>
         store.get.pipe(
           Effect.map(

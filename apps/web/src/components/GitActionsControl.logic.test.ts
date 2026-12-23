@@ -4,6 +4,7 @@ import { assert, describe, it } from "vite-plus/test";
 import {
   buildMenuItems,
   requiresDefaultBranchConfirmation,
+  resolveChangesTotals,
   resolveLiveThreadBranchUpdate,
   resolveQuickAction,
   getMenuActionDisabledReason,
@@ -169,6 +170,29 @@ describe("when: ref has no upstream configured", () => {
       disabled: false,
     });
   });
+
+  it("avoids push and PR actions when tracking a local branch with no remote", () => {
+    const localTracking = status({ hasPrimaryRemote: false, hasUpstream: true, aheadCount: 1 });
+    assert.deepEqual(
+      buildMenuItems(localTracking, false, false).map((item) => item.id),
+      ["commit"],
+    );
+    assert.deepEqual(
+      resolveQuickAction({ ...localTracking, hasWorkingTreeChanges: true }, false, false, false),
+      { kind: "run_action", action: "commit", label: "Commit", disabled: false },
+    );
+    const publish = { kind: "open_publish", label: "Publish repository", disabled: false };
+    assert.deepEqual(resolveQuickAction(localTracking, false, false, false), publish);
+    assert.deepEqual(
+      resolveQuickAction(
+        { ...localTracking, aheadCount: 0, aheadOfDefaultCount: 1 },
+        false,
+        false,
+        false,
+      ),
+      publish,
+    );
+  });
 });
 
 describe("requiresDefaultBranchConfirmation", () => {
@@ -213,5 +237,34 @@ describe("resolveAutoFeatureBranchName", () => {
       "fix toast copy",
     );
     assert.equal(ref, "feature/fix-toast-copy-3");
+  });
+
+  it("treats existing ref names as case-insensitive for collision checks", () => {
+    const ref = resolveAutoFeatureBranchName(["Feature/Ticket-1"], "feature/ticket-1");
+    assert.equal(ref, "feature/ticket-1-2");
+  });
+
+  it("falls back to feature/update when no preferred name is provided", () => {
+    const ref = resolveAutoFeatureBranchName(["main"]);
+    assert.equal(ref, "feature/update");
+  });
+});
+
+describe("resolveChangesTotals", () => {
+  it("omits the file breakdown when workingTree.files are omitted and no branch preview is cached", () => {
+    assert.deepEqual(
+      resolveChangesTotals(
+        status({
+          workingTree: {
+            files: [],
+            filesOmitted: true,
+            fileCount: 3,
+            insertions: 7,
+            deletions: 2,
+          },
+        }),
+      ),
+      { insertions: 7, deletions: 2, baseRef: null, breakdown: null },
+    );
   });
 });

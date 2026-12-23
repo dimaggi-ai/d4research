@@ -154,6 +154,27 @@ const zoneMinute = (now: number, timeZone: string): number | undefined => {
   }
 };
 
+/** Tool results carry UTC times; Nia needs both clocks to answer in the user's own time. */
+export function userClock(now: number, quiet: D4AgentSettings["quietHours"]): string {
+  const format = (timeZone: string | undefined) => {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    return `${formatter.format(now)} for the user (${formatter.resolvedOptions().timeZone})`;
+  };
+  const utc = DateTime.formatIso(DateTime.makeUnsafe(now));
+  try {
+    return `${utc}, which is ${format(quiet?.timeZone)}`;
+  } catch {
+    return `${utc}, which is ${format(undefined)}`;
+  }
+}
+
 export function isQuietHour(now: number, quiet: D4AgentSettings["quietHours"]): boolean {
   if (quiet === null || quiet.startMinute === quiet.endMinute) return false;
   const offsetParts = DateTime.toPartsUtc(
@@ -229,10 +250,27 @@ export function usageAttributes(input: {
 
 export function isAllowedAgentMcpRequest(value: unknown, userTurn = false): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const request = value as { method?: unknown; params?: { name?: unknown } };
+  const request = value as {
+    method?: unknown;
+    params?: { name?: unknown; arguments?: { action?: unknown } };
+  };
   if (request.method === "tools/call") {
     const name = request.params?.name;
-    return typeof name === "string" && (userTurn || D4_AGENT_TOOLS.includes(name));
+    if (typeof name !== "string") return false;
+    if (!userTurn) return D4_AGENT_TOOLS.includes(name);
+    // A user message authorizes a conversation, not delivery of a drafted reply.
+    // Only d4_agent_action binds the proposed text to the user's review card.
+    if (
+      name === "t3_thread_send" ||
+      name === "t3_thread_send_attachments" ||
+      name === "t3_peer_thread_send"
+    )
+      return false;
+    if (name === "t3_pending_request" || name === "t3_queue") {
+      const action = request.params?.arguments?.action;
+      return action === "list" || action === "read";
+    }
+    return true;
   }
   return [
     "initialize",

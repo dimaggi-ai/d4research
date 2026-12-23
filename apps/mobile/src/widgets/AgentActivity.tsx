@@ -1,15 +1,12 @@
 import { HStack, Image, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import type { ComponentProps } from "react";
 import {
-  accessibilityElement,
-  accessibilityLabel,
   activityBackgroundTint,
   font,
   foregroundStyle,
   frame,
   layoutPriority,
   lineLimit,
-  minimumScaleFactor,
   padding,
   resizable,
   widgetURL,
@@ -72,7 +69,9 @@ export interface AgentActivityProps {
   readonly activities: ReadonlyArray<AgentActivityRowProps>;
 }
 
-// Widget serialization excludes module helpers; use only imported view/modifier factories.
+// This function is serialized into the widget extension's JS bundle, so it
+// must stay self-contained: no references to module-scope helpers, only the
+// imported view/modifier factories.
 export function AgentActivity(
   props: AgentActivityProps,
   environment: LiveActivityEnvironment,
@@ -80,14 +79,17 @@ export function AgentActivity(
   "widget";
 
   const text = props.text;
-  // Hierarchical foregrounds inherit system tint and vibrancy.
+  // Hierarchical styles inherit the system's foreground treatment, including
+  // tinted and vibrant presentations, rather than resolving to a label color.
   type Foreground = Parameters<typeof foregroundStyle>[0];
   const primaryForeground = { type: "hierarchical", style: "primary" } as const;
   const secondaryForeground = { type: "hierarchical", style: "secondary" } as const;
   const monochrome =
     environment.widgetRenderingMode === "accented" || environment.widgetRenderingMode === "vibrant";
 
-  // iPhone uses dark Live Activity material, macOS light; choose the web palette variant by color scheme.
+  // On iPhone the LA sits on a dark material, but macOS (iPhone Mirroring /
+  // Mac notification center) renders it on a light one — so pick the web
+  // palette's light (-600) or dark (-300) variant off the color scheme.
   const isLightScheme = environment.colorScheme === "light";
   const phaseTint = (phase: AgentActivityPhase | undefined): Foreground => {
     if (environment.isLuminanceReduced) {
@@ -120,7 +122,9 @@ export function AgentActivity(
     if (phase === "running" || phase === "starting") return 2;
     return 3;
   };
-  // Mark in-flight rows stale after expiry so they cannot claim agents still work.
+  // Past the stale date the system stops vouching for the content, so every
+  // in-flight row degrades to "stale" rather than claiming an agent is still
+  // working.
   const activities: ReadonlyArray<AgentActivityRowProps> = environment.isStale
     ? props.activities.map((row) =>
         row.phase === "completed" || row.phase === "failed"
@@ -171,16 +175,15 @@ export function AgentActivity(
     : environment.isStale
       ? (text?.outOfDate ?? "Out of date")
       : (text?.active[String(props.activeCount)] ?? `${props.activeCount} active`);
-  const showCompactGlyph = !attentionRow && !failedRow && !allDone && !environment.isStale;
   const summary = attentionSuffix || activeLabel;
 
-  // Widget taps target the containing app, so its production scheme is safe in every build.
+  // Any registered scheme variant routes back to this app; taps are delivered
+  // to the widget's containing app, so the prod scheme is safe for all builds.
   const deepLinkRow = attentionRow ?? row0;
   const deepLink =
     deepLinkRow && deepLinkRow.deepLink.startsWith("/") && !deepLinkRow.deepLink.startsWith("//")
       ? `t3code://${deepLinkRow.deepLink.slice(1)}`
       : null;
-  const linkModifiers = deepLink ? [widgetURL(deepLink)] : [];
 
   type SFName = NonNullable<ComponentProps<typeof Image>["systemName"]>;
   const phaseSymbol = (phase: AgentActivityPhase): SFName => {
@@ -199,22 +202,14 @@ export function AgentActivity(
         return "clock.arrow.circlepath";
       case "running":
       default:
-        // Matches the thread list's Working indicator.
-        return "circle.dashed";
+        return "arrow.triangle.2.circlepath";
     }
   };
 
   // SF Symbols, like the logo, ignore frame/foregroundStyle applied directly to
   // the image; size + tint them through a container the resizable symbol fills.
-  const renderGlyph = (
-    systemName: SFName,
-    size: number,
-    color: Foreground,
-    modifiers: typeof linkModifiers = [],
-  ) => (
-    <HStack
-      modifiers={[frame({ width: size, height: size }), foregroundStyle(color), ...modifiers]}
-    >
+  const renderGlyph = (systemName: SFName, size: number, color: Foreground) => (
+    <HStack modifiers={[frame({ width: size, height: size }), foregroundStyle(color)]}>
       <Image systemName={systemName} modifiers={[resizable()]} />
     </HStack>
   );
@@ -230,7 +225,10 @@ export function AgentActivity(
       >
         {row.threadTitle}
       </Text>
-      {/* Bare texts share shrinkage proportionally; project frames or layoutPriority would prevent balanced truncation. */}
+      {/* No layoutPriority and no frame on the project: two bare texts take
+          their ideal width when it fits and shrink proportionally only when it
+          doesn't — so short rows never truncate, and long title + long project
+          truncate together. */}
       <Text modifiers={[font({ size: 11 }), foregroundStyle(secondaryForeground), lineLimit(1)]}>
         {row.projectTitle}
       </Text>
@@ -251,10 +249,8 @@ export function AgentActivity(
   // dropped), so we size it via a container frame the resizable image fills and
   // tint it through the container's foreground style, which the template image
   // inherits.
-  const renderLogo = (height: number, color: Foreground, modifiers: typeof linkModifiers = []) => (
-    <HStack
-      modifiers={[frame({ width: height * 1.5, height }), foregroundStyle(color), ...modifiers]}
-    >
+  const renderLogo = (height: number, color: Foreground) => (
+    <HStack modifiers={[frame({ width: height * 1.5, height }), foregroundStyle(color)]}>
       <Image assetName="T3Mark" modifiers={[resizable()]} />
     </HStack>
   );
@@ -345,30 +341,9 @@ export function AgentActivity(
         ) : null}
       </VStack>
     ),
-    compactLeading: renderLogo(14, tint, linkModifiers),
-    // While agents are only working, stay quiet: the thread list's Working
-    // glyph marks the activity without a count. Labels appear only for
-    // attention or outcomes.
-    compactTrailing: showCompactGlyph ? (
-      <HStack
-        modifiers={[
-          accessibilityElement("ignore"),
-          accessibilityLabel(agentsLabel),
-          ...linkModifiers,
-        ]}
-      >
-        {renderGlyph(phaseSymbol(heroRow?.phase ?? "running"), 14, tint)}
-      </HStack>
-    ) : (
-      <Text
-        modifiers={[
-          font({ weight: "semibold", size: 11 }),
-          foregroundStyle(tint),
-          lineLimit(1),
-          minimumScaleFactor(0.5),
-          ...linkModifiers,
-        ]}
-      >
+    compactLeading: renderLogo(14, tint),
+    compactTrailing: (
+      <Text modifiers={[font({ weight: "semibold", size: 11 }), foregroundStyle(tint)]}>
         {attentionRow
           ? attentionRow.phase === "waiting_for_approval"
             ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fallback for a Live Activity without translated text
@@ -381,9 +356,10 @@ export function AgentActivity(
             : activeLabel}
       </Text>
     ),
-    minimal: heroRow
-      ? renderGlyph(phaseSymbol(heroRow.phase), 13, phaseTint(heroRow.phase), linkModifiers)
-      : renderLogo(11, tint, linkModifiers),
+    minimal:
+      (attentionRow || failedRow || allDone) && heroRow
+        ? renderGlyph(phaseSymbol(heroRow.phase), 13, phaseTint(heroRow.phase))
+        : renderLogo(11, tint),
     expandedLeading: (
       <HStack spacing={5} alignment="center" modifiers={[padding({ leading: 4, vertical: 4 })]}>
         {renderLogo(15, tint)}

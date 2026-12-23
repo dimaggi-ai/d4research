@@ -24,7 +24,8 @@ const SELF = NodeURL.fileURLToPath(import.meta.url);
 // The wrapper asks the decision model about an escalated call, so a harmless one still runs here.
 // Its Windows version has no reviewer, so this file calls Core itself there.
 const WRAPPER =
-  process.platform === "win32"
+  // oxlint-disable-next-line t3code/no-global-process-runtime -- OpenCode loads this file on its own
+  NodeOS.platform() === "win32"
     ? null
     : NodePath.join(ROOT, "scripts", "t3research-tool-guard-hook");
 // Read once, so nothing that runs later in this process can turn the check off.

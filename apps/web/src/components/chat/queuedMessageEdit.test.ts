@@ -6,7 +6,10 @@ import {
   TurnItemId,
 } from "@d4research/contracts";
 import { scopeThreadRef } from "@d4research/client-runtime/environment";
-import { threadContextRecord } from "@d4research/shared/composerContextReferences";
+import {
+  environmentContextRecord,
+  threadContextRecord,
+} from "@d4research/shared/composerContextReferences";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   DraftId,
@@ -15,7 +18,7 @@ import {
   type ComposerImageAttachment,
 } from "../../composerDraftStore";
 import { readAttachmentUpload, useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
-import { environmentContextRecord, responseContextRecord } from "../../lib/composerContextRecords";
+import { responseContextRecord } from "../../lib/composerContextRecords";
 import { prepareQueuedEditAttachments, recoverQueuedMessageEdit } from "./queuedMessageEdit";
 
 const environmentId = EnvironmentId.make("remote-environment");
@@ -97,6 +100,18 @@ describe("queued message file edits", () => {
     },
   );
 
+  it("retains saved attachments alongside newly uploaded files", async () => {
+    const saved = { ...uploadedFile, id: "saved:earlier" };
+    const attachments = await prepareQueuedEditAttachments({
+      existingAttachments: [saved],
+      images: [],
+      files: [file],
+      uploadFiles: async () => [uploadedFile],
+      readImage: async () => "unused",
+    });
+    expect(attachments).toEqual([saved, uploadedFile]);
+  });
+
   it("preserves uploaded file references when a remote queue advance interrupts the edit", () => {
     const store = useComposerDraftStore.getState();
     const uploaded = {
@@ -106,7 +121,14 @@ describe("queued message file edits", () => {
       uploadEnvironmentId: environmentId,
     };
     store.addFiles(editTarget, [uploaded]);
-    expect(recoverQueuedMessageEdit({ ...originalMessage, originalText: "" })).toBe("kept");
+    expect(
+      recoverQueuedMessageEdit({
+        editTarget,
+        threadTarget,
+        originalText: "",
+        originalReplyTo: null,
+      }),
+    ).toBe("kept");
     expect(store.getComposerDraft(threadTarget)?.files).toEqual([uploaded]);
   });
 

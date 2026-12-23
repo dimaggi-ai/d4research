@@ -3,7 +3,6 @@ import {
   EnvironmentAuthorizationError,
   EnvironmentId,
 } from "@d4research/contracts";
-import { runAttachmentUploadCycle } from "@d4research/client-runtime/state/attachments";
 import * as Cause from "effect/Cause";
 import { AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "@effect/vitest";

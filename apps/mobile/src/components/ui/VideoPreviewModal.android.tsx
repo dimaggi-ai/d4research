@@ -1,12 +1,13 @@
+import { useIsFocused } from "@react-navigation/native";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
 import { videoMimeType } from "@d4research/shared/video";
 import { T, useGT, useMessages } from "gt-react-native";
-import { Modal, Pressable, View } from "react-native";
+import { useEffect, useEffectEvent, useState } from "react";
+import { Keyboard, Modal, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppActivityIndicator } from "./AppActivityIndicator";
-import { useLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
-import { usePreviewPresentation, videoPreviewKey } from "../../lib/previewPresentation";
+import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import { useMediaActions } from "../../state/mediaActions";
 import { type AttachPreviewFile, type MediaActionsSource } from "../../lib/mediaActionsSource";
 import {
@@ -63,11 +64,41 @@ function useLocalPlayback(source: LocalVideoPreviewSource): PlaybackState {
   const gt = useGT();
   const messages = useMessages();
   const { attachment } = source;
-  const preview = useLocalAttachmentPreview(attachment);
-  const { uri } = preview;
-  const error = preview.error
-    ? errorDisplayMessage(preview.error, messages) || gt`Could not load this video.`
-    : null;
+  const [uri, setUri] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // LocalPreviewModal is keyed by attachment ID and URI, so metadata changes retain playback.
+  const loadPreview = useEffectEvent((signal: AbortSignal) =>
+    loadLocalAttachmentPreview(attachment, signal),
+  );
+  const previewErrorMessage = useEffectEvent((cause: unknown) =>
+    cause instanceof Error
+      ? (errorDisplayMessage(cause, messages) ?? cause.message)
+      : gt`Could not load this video.`,
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hold the local playback file lease and release it when the selected file changes.
+  useEffect(() => {
+    const controller = new AbortController();
+    const loading = loadPreview(controller.signal);
+    void loading.then(
+      (file) => {
+        if (file === null) return;
+        if (controller.signal.aborted) file.dispose();
+        else setUri(file.uri);
+      },
+      (cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(previewErrorMessage(cause));
+        }
+      },
+    );
+    return () => {
+      controller.abort();
+      void loading.then(
+        (file) => file?.dispose(),
+        () => undefined,
+      );
+    };
+  }, []);
   const mimeType = videoMimeType(attachment) ?? attachment.mimeType;
   return {
     uri,
@@ -122,6 +153,8 @@ function OpenVideoPreviewModal(props: {
   });
   const saveToLibrary = mediaActions.actions.find(({ id }) => id === "save-to-library");
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Dismiss the native keyboard before opening fullscreen playback.
+  useEffect(() => Keyboard.dismiss(), []);
   return (
     <Modal
       visible
@@ -199,21 +232,24 @@ export function VideoPreviewModal(props: {
   readonly onRequestClose: () => void;
   readonly onAttachFile?: AttachPreviewFile | undefined;
 }) {
-  usePreviewPresentation(
-    props.source === null ? null : videoPreviewKey(props.source),
-    props.onRequestClose,
-  );
+  const isFocused = useIsFocused();
+  const hasSource = props.source !== null;
+  const onRequestClose = useEffectEvent(props.onRequestClose);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Close the native modal when navigation loses focus.
+  useEffect(() => {
+    if (!isFocused && hasSource) onRequestClose();
+  }, [isFocused, hasSource]);
   const { source } = props;
-  if (source === null) return null;
+  if (source === null || !isFocused) return null;
   return source.type === "local" ? (
     <LocalPreviewModal
-      key={videoPreviewKey(source)}
+      key={`local:${source.attachment.id}:${source.attachment.fileUri}`}
       source={source}
       onRequestClose={props.onRequestClose}
     />
   ) : (
     <MediaPreviewModal
-      key={videoPreviewKey(source)}
+      key={mediaVideoThumbnailKey(source)}
       source={source}
       onRequestClose={props.onRequestClose}
       onAttachFile={props.onAttachFile}

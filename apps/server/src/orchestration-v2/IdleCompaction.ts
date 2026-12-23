@@ -165,9 +165,15 @@ const make = Effect.gen(function* () {
         AND NOT EXISTS (SELECT 1 FROM orchestration_v2_projection_context_transfers transfer
           WHERE transfer.target_thread_id = t.thread_id AND transfer.type = 'merge_back' AND transfer.status = 'pending')
         AND json_extract(t.payload_json, '$.snoozedUntil') IS NULL
+        -- Mirrors isListedThreadLineage: subagents, side chats and workflow steps are not compacted.
         AND json_extract(t.payload_json, '$.lineage.relationshipToParent') IS NOT 'subagent'
+        AND json_extract(t.payload_json, '$.lineage.sideChat') IS NOT 1
+        AND json_extract(t.payload_json, '$.lineage.workflowStep') IS NOT 1
         AND p.driver IN ('claudeAgent', 'codex')
         AND p.status IN ('idle', 'not_loaded')
+        -- The prompt cache is per model, so compacting on a newly selected model reads cold.
+        AND json_extract(r.payload_json, '$.modelSelection.model')
+          IS json_extract(t.payload_json, '$.modelSelection.model')
         AND r.completed_at <= ${cutoff}
         AND used_tokens >= ${minTokens}
         AND lower(trim(json_extract(m.payload_json, '$.text'))) <> '/compact'

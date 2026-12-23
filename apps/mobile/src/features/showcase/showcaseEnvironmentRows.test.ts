@@ -21,6 +21,7 @@ function environment(
     connectionState: "connected",
     connectionError: null,
     connectionErrorTraceId: null,
+    isPinned: false,
   };
 }
 

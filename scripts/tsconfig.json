@@ -1,10 +1,9 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
     "types": ["node"],
     "lib": ["ESNext", "esnext.disposable"]
   },
   "include": ["**/*.ts"],
-  "exclude": ["qa-local-provider-adapters.ts", "record-claude-fixture.ts", "storm-gate-smoke.ts"]
+  "exclude": ["qa-local-provider-adapters.ts", "storm-gate-smoke.ts"]
 }

@@ -3,8 +3,7 @@ import type { ThreadPullRequestLink } from "@d4research/contracts";
 import { sourceControlClients } from "@d4research/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {
-  pullRequestListLines,
-  resolveThreadPullRequestChains,
+  openFirstPullRequestListLines,
   threadPullRequestKeyOf,
   type PullRequestListLine,
 } from "@d4research/client-runtime/thread-pull-requests";
@@ -41,21 +40,15 @@ export function useLinkedPullRequestLines(
   thread: EnvironmentThreadShell | null,
   runtime: EnvironmentRuntimeState | null,
 ) {
-  const supported = (runtime?.serverConfig ?? null) !== null;
+  const supported = runtime?.serverConfig?.environment.capabilities.threadPullRequests === true;
   const pullRequests = useReconciledThreadPullRequests(
     thread?.environmentId ?? null,
     thread?.pullRequests ?? NO_LINKS,
   );
-  return useMemo(() => {
-    const chains = resolveThreadPullRequestChains(supported ? pullRequests : []);
-    const open = chains.filter((chain) => chain.layers.some(isOpenLink));
-    const done = chains.filter((chain) => !chain.layers.some(isOpenLink));
-    return [...pullRequestListLines(open), ...pullRequestListLines(done)];
-  }, [pullRequests, supported]);
-}
-
-function isOpenLink(link: PullRequestListLine["link"]) {
-  return link.snapshot === null || link.snapshot.state === "open";
+  return useMemo(
+    () => openFirstPullRequestListLines(supported ? pullRequests : []),
+    [pullRequests, supported],
+  );
 }
 
 export function linkedPullRequestKey(line: PullRequestListLine) {
@@ -160,6 +153,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
             );
         });
       }}
+      // Steps in per layer like the web list, capped so deep stacks keep their width.
       style={{ paddingLeft: 16 + Math.min(depth, 3) * 16 }}
       className="flex-row gap-3 rounded-xl pr-4 active:bg-row-hover"
     >

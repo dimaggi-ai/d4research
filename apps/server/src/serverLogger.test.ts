@@ -1,7 +1,6 @@
-// @effect-diagnostics preferSchemaOverJson:off - These tests construct and inspect raw JSON wire fixtures independently of production codecs.
-import * as NodePath from "@effect/platform-node/NodePath";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import * as NodeOS from "node:os";
 import * as NodeUtil from "node:util";
 
 import { ExternalLauncherBrowserSpawnError } from "@d4research/contracts";
@@ -10,16 +9,20 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as Tracer from "effect/Tracer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestConsole from "effect/testing/TestConsole";
 
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ServerConfig from "./config.ts";
+import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as Sqlite from "./persistence/Sqlite.ts";
+import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ServerLogger from "./serverLogger.ts";
+import * as ServerSettings from "./serverSettings.ts";
 import {
   announceStartupPairingUrl,
   logBrowserAutoOpenUnavailable,
@@ -52,40 +55,24 @@ const layerCollector = (requests: Array<ExportedRequest>) =>
 const layerConfig = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =>
   Layer.effect(
     ServerConfig.ServerConfig,
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const baseDir = path.join(NodeOS.tmpdir(), "t3-server-logger-test");
-      const derivedPaths = yield* ServerConfig.deriveServerPaths(baseDir, undefined);
-      return ServerConfig.make({
+    Effect.map(ServerConfig.ServerConfig, (config) =>
+      ServerConfig.make({
+        ...config,
         logLevel: "Info",
-        traceMinLevel: "Info",
         traceTimingEnabled: false,
-        traceBatchWindowMs: 200,
         traceMaxBytes: 1024,
         traceMaxFiles: 1,
-        cwd: baseDir,
-        baseDir,
-        ...derivedPaths,
-        mode: "web",
-        autoBootstrapProjectFromCwd: false,
-        logWebSocketEvents: false,
-        tailscaleServeEnabled: false,
-        tailscaleServePort: 443,
-        port: 0,
-        host: undefined,
-        desktopBootstrapToken: undefined,
-        desktopTelemetryFd: undefined,
-        desktopTelemetryControlFd: undefined,
-        resourceMonitorPath: undefined,
-        staticDir: undefined,
-        devUrl: undefined,
-        devAllowedOrigins: [],
-        noBrowser: false,
-        startupPresentation: "browser",
         ...overrides,
-      });
-    }),
-  ).pipe(Layer.provide(NodePath.layer));
+      }),
+    ),
+  ).pipe(
+    Layer.provide(
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-server-logger-test-" }).pipe(
+        Layer.provide(NodeServices.layer),
+        Layer.orDie,
+      ),
+    ),
+  );
 
 /**
  * Runs `program` (one log line by default) inside a span so the tracer logger
@@ -144,6 +131,25 @@ const printThroughConsole = (
     );
     return printed.join("\n");
   });
+
+const layerExternalLauncher = (
+  launchBrowser: ExternalLauncher.ExternalLauncher["Service"]["launchBrowser"],
+) =>
+  Layer.succeed(
+    ExternalLauncher.ExternalLauncher,
+    ExternalLauncher.ExternalLauncher.of({
+      resolveAvailableEditors: () => Effect.succeed([]),
+      resolveFileManagerRevealKind: () => Effect.undefined,
+      resolveSettledAvailableEditors: () => Effect.succeed([]),
+      resolveSettledFileManagerRevealKind: () => Effect.undefined,
+      launchBrowser,
+      launchEditor: () => Effect.void,
+    }),
+  );
+
+const printedLines = Effect.map(TestConsole.logLines, (lines) =>
+  lines.map((line) => (Array.isArray(line) ? line.join(" ") : String(line))),
+);
 
 describe("ServerLoggerLive", () => {
   it.effect("prints request failures without their connection tickets", () =>
@@ -212,30 +218,62 @@ describe("ServerLoggerLive", () => {
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 
+    it.effect("keeps the token off the span events the trace file records", () =>
+      Effect.gen(function* () {
+        const { spans } = yield* logInSpanThrough({}, announce);
+
+        const events = JSON.stringify(
+          spans.flatMap((span) => span.events.map(([name, , attributes]) => [name, attributes])),
+        );
+        assert.include(events, "Authentication required");
+        assert.notInclude(events, pairingToken);
+      }).pipe(Effect.provide(TestConsole.layer)),
+    );
+
     it.effect("prints the pairing URL and opens the browser on the server's own URL", () =>
       Effect.gen(function* () {
         const launched: Array<string> = [];
+        let issuedPairingUrl: string | undefined;
+        const layerAuth = Layer.effect(
+          EnvironmentAuth.EnvironmentAuth,
+          Effect.map(EnvironmentAuth.EnvironmentAuth, (real) =>
+            EnvironmentAuth.EnvironmentAuth.of({
+              ...real,
+              issueStartupPairingUrl: (baseUrl) =>
+                real.issueStartupPairingUrl(baseUrl).pipe(
+                  Effect.tap((url) =>
+                    Effect.sync(() => {
+                      issuedPairingUrl = url;
+                    }),
+                  ),
+                ),
+            }),
+          ),
+        ).pipe(
+          Layer.provide(EnvironmentAuth.layer),
+          Layer.provide(ManagedPolicy.layerTest()),
+          Layer.provide(ServerSettings.layerTest()),
+          Layer.provide(Sqlite.layerMemory),
+          Layer.provide(ServerSecretStore.layer),
+          Layer.provide(ServerEnvironment.layerIdentity),
+          Layer.provideMerge(layerConfig({ host: "localhost", port: 3773 })),
+          Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        );
         yield* openStartupBrowser.pipe(
           Effect.provide(
             Layer.mergeAll(
-              layerConfig({ host: "localhost", port: 3773 }),
-              Layer.mock(EnvironmentAuth.EnvironmentAuth)({
-                issueStartupPairingUrl: (baseUrl) =>
-                  Effect.succeed(`${baseUrl}/pair#token=${pairingToken}`),
-              }),
-              Layer.mock(ExternalLauncher.ExternalLauncher)({
-                launchBrowser: (target) => Effect.sync(() => void launched.push(target)),
-              }),
+              layerAuth,
+              layerExternalLauncher((target) => Effect.sync(() => void launched.push(target))),
             ),
           ),
         );
 
         // Another OS account can read a launcher's command line, so the token stays off it.
         assert.deepStrictEqual(launched, ["http://localhost:3773"]);
-        const printed = (yield* TestConsole.logLines).map((line) =>
-          Array.isArray(line) ? line.join(" ") : String(line),
-        );
-        assert.isTrue(printed.some((line) => line.includes(`pairingUrl: ${pairingUrl}`)));
+        assert.isDefined(issuedPairingUrl);
+        assert.isTrue(issuedPairingUrl.startsWith("http://localhost:3773/pair#token="));
+        const printed = yield* printedLines;
+        assert.isTrue(printed.some((line) => line.trim() === `pairingUrl: ${issuedPairingUrl}`));
       }).pipe(Effect.provide(TestConsole.layer)),
     );
 

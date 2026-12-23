@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeFS from "node:fs";
 import * as NodeReadline from "node:readline";
+import { withoutSessionContext } from "../testkit/sessionContext.ts";
 
 interface ReplayEntry {
   readonly type: "emit_inbound" | "expect_outbound" | "runtime_exit";
@@ -116,12 +117,13 @@ function expandExpectedString(value: string): string {
 function matchesExpected(expected: unknown, actual: unknown): boolean {
   if (expected === "<any>") return true;
   if (typeof expected === "string" && typeof actual === "string") {
+    const text = withoutSessionContext(actual);
     const expanded = expandExpectedString(expected);
-    if (!expanded.includes("<any>")) return expanded === actual;
+    if (!expanded.includes("<any>")) return expanded === text;
     const parts = expanded.split("<any>");
     let offset = 0;
     for (const part of parts) {
-      const index = actual.indexOf(part, offset);
+      const index = text.indexOf(part, offset);
       if (index === -1) return false;
       offset = index + part.length;
     }
@@ -279,6 +281,21 @@ function flushInbound(): void {
   messages.forEach(send);
 }
 
+// Recordings made before the adapter sent a separate runtime instructions part lack it.
+function withoutUnrecordedRuntimeInstructions(
+  expected: unknown,
+  actual: LogicalFrame,
+): LogicalFrame {
+  const expectedPrompt = (expected as { params?: { prompt?: unknown } }).params?.prompt;
+  const params = actual.params as { prompt?: unknown } | undefined;
+  if (!Array.isArray(expectedPrompt) || !Array.isArray(params?.prompt)) return actual;
+  if (params.prompt.length !== expectedPrompt.length + 1) return actual;
+  const last = params.prompt.at(-1) as { type?: unknown; text?: unknown };
+  if (last.type !== "text" || typeof last.text !== "string") return actual;
+  if (!last.text.startsWith("<runtime_info>")) return actual;
+  return { ...actual, params: { ...params, prompt: params.prompt.slice(0, -1) } };
+}
+
 function handleMessage(message: JsonRpcMessage): void {
   if (stopped) return;
   const actual = logicalIncoming(message);
@@ -287,7 +304,10 @@ function handleMessage(message: JsonRpcMessage): void {
     return;
   }
   const entry = transcript.entries[cursor];
-  if (entry?.type !== "expect_outbound" || !matchesExpected(entry.frame, actual)) {
+  if (
+    entry?.type !== "expect_outbound" ||
+    !matchesExpected(entry.frame, withoutUnrecordedRuntimeInstructions(entry.frame, actual))
+  ) {
     stopWithFailure("Unexpected outbound ACP frame", actual);
     if (actual.kind === "request" && message.id !== undefined && message.id !== null) {
       send({

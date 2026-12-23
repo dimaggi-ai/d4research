@@ -13,6 +13,7 @@ import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSet
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { primaryServerProvidersAtom } from "../../state/server";
 import { listDevScenarios, nanoWatchPrompt } from "@d4research/shared/devPipeline";
+import { readableTextFile } from "../../lib/pastedContext";
 import { ACCEPTED_PROMPT_FILE_SUFFIXES, mergePromptFiles } from "../../lib/promptFiles";
 import {
   deriveDirectiveSuggestions,
@@ -33,7 +34,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 const ADD_PIPELINE_VALUE = "__add_pipeline__";
 
@@ -56,6 +57,7 @@ function samePipelines(
 }
 
 export function DevPipelinesSettingsPanel() {
+  const searchableSetting = useSearchableSetting();
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -152,7 +154,10 @@ export function DevPipelinesSettingsPanel() {
     const pending = attachFilesQueueRef.current.then(async () => {
       const target = pipelinesRef.current.find((candidate) => candidate.name === targetName);
       if (!target) return;
-      const result = await mergePromptFiles(target.promptFiles, selectedFiles);
+      const result = await mergePromptFiles(
+        target.promptFiles,
+        selectedFiles.map(readableTextFile),
+      );
       const next = replaceNamedPipelinePromptFiles(
         pipelinesRef.current,
         targetName,

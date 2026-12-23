@@ -1,5 +1,4 @@
 import * as Schema from "effect/Schema";
-// @effect-diagnostics preferSchemaOverJson:off
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as FileSystem from "effect/FileSystem";
@@ -20,8 +19,8 @@ import {
 } from "@d4research/shared/toolGuardRuntime";
 
 export const TOOL_GUARD_MANAGED_MARKER = "d4research-tool-guard-managed";
-const CODEX_HOOK_ARGS =
-  process.platform === "linux" ? "--escalate-as-deny --review-inbox" : "--escalate-as-deny";
+const codexHookArgs = (platform: NodeJS.Platform) =>
+  platform === "linux" ? "--escalate-as-deny --review-inbox" : "--escalate-as-deny";
 export const TOOL_GUARD_CORE_URL = "https://github.com/dimaggi-ai/tool-guard-core";
 
 export const ToolGuardLifecycleAction = [
@@ -610,7 +609,7 @@ const withManagedHook = (
   }
   return addManagedHook(
     current,
-    managedToolGuardCommand(hookPath, platform, kind === "codex" ? CODEX_HOOK_ARGS : ""),
+    managedToolGuardCommand(hookPath, platform, kind === "codex" ? codexHookArgs(platform) : ""),
     [GUARDED_TOOL_MATCHER, TOOL_GUARD_MCP_MATCHER],
   );
 };
@@ -795,7 +794,7 @@ const trustManagedCodexHookIn = Effect.fn("trustManagedCodexHookIn")(function* (
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   if (!(yield* fileSystem.exists(path.join(codexHome, "config.toml")))) return null;
-  const command = managedToolGuardCommand(hookPath, platform, CODEX_HOOK_ARGS);
+  const command = managedToolGuardCommand(hookPath, platform, codexHookArgs(platform));
   return yield* Effect.gen(function* () {
     const { client } = yield* withCodexAppServerClient({
       binaryPath: "codex",

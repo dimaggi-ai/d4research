@@ -1,4 +1,3 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { validateAgentTaskScope } from "../../../d4Agent/D4AgentTaskScope.ts";
@@ -44,6 +43,7 @@ const taskPipeline = Effect.gen(function* () {
   ).pipe(
     Effect.mapError(
       () =>
+        // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
         new PipelineToolError({
           detail: "Context operation refused; inspect the selected scope configuration.",
         }),
@@ -57,11 +57,10 @@ const handlers = {
     Effect.gen(function* () {
       const authorizedPipeline = yield* taskPipeline;
       const catalog = yield* Catalog.PipelineCatalog;
-      const pipelines = yield* catalog
-        .list(kind)
-        .pipe(
-          Effect.mapError(() => new PipelineToolError({ detail: "Could not read pipelines." })),
-        );
+      const pipelines = yield* catalog.list(kind).pipe(
+        // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
+        Effect.mapError(() => new PipelineToolError({ detail: "Could not read pipelines." })),
+      );
       return {
         pipelines: pipelines
           .filter(
@@ -86,6 +85,7 @@ const handlers = {
       const scenario = yield* catalog.get(kind, name).pipe(
         Effect.mapError(
           () =>
+            // oxlint-disable-next-line t3code/require-error-cause -- tool failure is encoded to the agent; the detail says what failed
             new PipelineToolError({
               detail: `No ${kind} pipeline named "${name}". Call pipeline_list to see available names.`,
             }),

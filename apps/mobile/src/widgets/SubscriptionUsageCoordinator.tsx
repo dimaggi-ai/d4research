@@ -2,15 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { useLocale, useMessages } from "gt-react-native";
 import * as Linking from "expo-linking";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect } from "react";
 import { Platform } from "react-native";
-import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "../state/presentation";
-import { republishAgentActivityWidget } from "./publishAgentActivityWidget";
 import { publishSubscriptionUsage } from "./publishSubscriptionUsage";
 import { buildSubscriptionUsageSnapshot } from "./subscriptionUsageSnapshot";
-import { createWidgetTheme } from "./widgetTheme";
+import { useSubscriptionUsageWidgetInstalled } from "./subscriptionUsageWidgetPresence";
 import type { MessageResolver } from "../i18n/messages";
 
 // Isolate quota changes from the much busier thread/config presentation stream.
@@ -37,52 +35,31 @@ function snapshotAtom(locale: string, resolve: MessageResolver) {
   return atom;
 }
 
-export function SubscriptionUsageCoordinator() {
-  const {
-    themeMode,
-    themeAppearance,
-    themeVariablesByAppearance,
-    isReady: appearanceReady,
-  } = useAppearancePreferences();
+function SubscriptionUsagePublisher({
+  locale,
+  resolve,
+}: {
+  readonly locale: string;
+  readonly resolve: MessageResolver;
+}) {
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
-  const resolve = useMessages();
-  const locale = useLocale();
   const snapshot = useAtomValue(snapshotAtom(locale, resolve));
-  const androidAppearance = Platform.OS === "android" ? themeAppearance : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes subscription usage and theme to the native home screen widget
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes subscription usage to the native home screen widget
   useEffect(() => {
-    if (!catalog.isReady || !appearanceReady) return;
+    if (!catalog.isReady) return;
     void Promise.resolve()
-      .then(() =>
-        publishSubscriptionUsage({
-          ...snapshot,
-          theme: createWidgetTheme(themeMode, themeVariablesByAppearance),
-        }),
-      )
+      .then(() => publishSubscriptionUsage(snapshot))
       .catch((error: unknown) => {
         console.warn("Could not update subscription usage widget", error);
       });
-  }, [
-    catalog.isReady,
-    appearanceReady,
-    snapshot,
-    themeMode,
-    themeVariablesByAppearance,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Android stores resolved colors; System appearance changes must republish them.
-    androidAppearance,
-  ]);
-  const republishActivity = useEffectEvent(() => {
-    republishAgentActivityWidget(resolve).catch((error: unknown) => {
-      console.warn("Could not update agent activity widget", error);
-    });
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- republishes the agent activity widget's copy in the new UI language
-  useEffect(
-    () => republishActivity(),
-    [
-      // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the widget's copy follows the UI language.
-      locale,
-    ],
-  );
+  }, [catalog.isReady, snapshot]);
   return null;
+}
+
+export function SubscriptionUsageCoordinator() {
+  const resolve = useMessages();
+  const locale = useLocale();
+  const widgetInstalled = useSubscriptionUsageWidgetInstalled();
+  if (!widgetInstalled) return null;
+  return <SubscriptionUsagePublisher locale={locale} resolve={resolve} />;
 }

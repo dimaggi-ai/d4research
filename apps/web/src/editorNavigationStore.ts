@@ -42,6 +42,10 @@ interface EditorNavigationState {
   recentFilesByWorkspace: Record<string, RecentEditorFile[]>;
   historyByWorkspace: Record<string, WorkspaceNavigationHistory>;
   navigationRequest: EditorNavigationRequest | null;
+  /** The last request a file panel acted on, so opening another file later does not replay it. */
+  handledNavigationRequestId: number;
+  /** Claims the pending request for the panel that opens its file. False when it was claimed before. */
+  claimNavigationRequest: (requestId: number) => boolean;
   recordRecentFile: (environmentId: EnvironmentId, cwd: string, path: string) => void;
   /**
    * Passively note the location the editor is currently showing so it becomes part of the
@@ -85,12 +89,24 @@ function promoteRecentFile(
   );
 }
 
+function nextRequestId(
+  state: Pick<EditorNavigationState, "navigationRequest" | "handledNavigationRequestId">,
+): number {
+  return (state.navigationRequest?.requestId ?? state.handledNavigationRequestId) + 1;
+}
+
 export const useEditorNavigationStore = create<EditorNavigationState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       recentFilesByWorkspace: {},
       historyByWorkspace: {},
       navigationRequest: null,
+      handledNavigationRequestId: 0,
+      claimNavigationRequest: (requestId) => {
+        if (get().handledNavigationRequestId >= requestId) return false;
+        set({ handledNavigationRequestId: requestId });
+        return true;
+      },
       recordRecentFile: (environmentId, cwd, path) =>
         set((state) => {
           const workspaceKey = editorWorkspaceKey(environmentId, cwd);
@@ -107,14 +123,21 @@ export const useEditorNavigationStore = create<EditorNavigationState>()(
           const workspaceKey = editorWorkspaceKey(environmentId, cwd);
           const history = state.historyByWorkspace[workspaceKey] ?? { entries: [], index: -1 };
           const next = normalizeLocation(location);
+          const request = state.navigationRequest;
+          const leftTarget =
+            request?.workspaceKey === workspaceKey &&
+            request.path !== next.path &&
+            request.requestId <= state.handledNavigationRequestId;
+          const cleared = leftTarget ? { navigationRequest: null } : {};
           const current = history.entries[history.index];
           if (current && current.path === next.path) {
-            return {};
+            return cleared;
           }
           const entries = [...history.entries.slice(0, history.index + 1), next].slice(
             -MAX_HISTORY_ENTRIES_PER_WORKSPACE,
           );
           return {
+            ...cleared,
             historyByWorkspace: {
               ...state.historyByWorkspace,
               [workspaceKey]: { entries, index: entries.length - 1 },
@@ -147,7 +170,7 @@ export const useEditorNavigationStore = create<EditorNavigationState>()(
               path: nextTarget.path,
               lineNumber: nextTarget.lineNumber,
               column: nextTarget.column,
-              requestId: (state.navigationRequest?.requestId ?? 0) + 1,
+              requestId: nextRequestId(state),
             },
             historyByWorkspace: {
               ...state.historyByWorkspace,
@@ -172,7 +195,7 @@ export const useEditorNavigationStore = create<EditorNavigationState>()(
               path: location.path,
               lineNumber: location.lineNumber,
               column: location.column,
-              requestId: (state.navigationRequest?.requestId ?? 0) + 1,
+              requestId: nextRequestId(state),
             },
             historyByWorkspace: {
               ...state.historyByWorkspace,
@@ -193,7 +216,7 @@ export const useEditorNavigationStore = create<EditorNavigationState>()(
               path: location.path,
               lineNumber: location.lineNumber,
               column: location.column,
-              requestId: (state.navigationRequest?.requestId ?? 0) + 1,
+              requestId: nextRequestId(state),
             },
             historyByWorkspace: {
               ...state.historyByWorkspace,

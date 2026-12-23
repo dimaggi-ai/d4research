@@ -1,4 +1,5 @@
-import { T, Var, useGT } from "gt-react";
+import { T, Var, useGT, useMessages } from "gt-react";
+import { providerErrorPresentation } from "@d4research/client-runtime/work-log/presentation";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type {
   EnvironmentId,
@@ -19,7 +20,7 @@ import {
   turnItemOutputImages,
   turnItemOutputText,
 } from "@d4research/client-runtime/work-log/item-detail";
-import { formatDiffCount } from "@d4research/client-runtime/diff-count";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ExternalLinkIcon, GitBranchIcon, RotateCcwIcon } from "lucide-react";
 import { memo, type ReactNode, Suspense, use } from "react";
 
@@ -39,15 +40,20 @@ import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { FileReadResult } from "./FileReadResult";
 import { FileSearchResults } from "./FileSearchResults";
-import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
+import {
+  CommandOutputNotice,
+  CommandOutputPanel,
+  useCommandOutputStreaming,
+} from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
-import { useInitialOutputReady, type TurnItemSource } from "./timelineRowContext";
+import type { TurnItemSource } from "./timelineRowContext";
 import {
   fileChangeInspectorPaths,
   fileReadNotFoundText,
   fileSearchInspectorShowsPattern,
+  labelNamesFile,
 } from "./V2ItemInspector.logic";
 
 interface V2ItemInspectorProps {
@@ -58,13 +64,13 @@ interface V2ItemInspectorProps {
   readonly onOpenToolDiff?: ((target: ToolCallDiffTarget) => void) | undefined;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
   readonly source?: TurnItemSource | undefined;
-  readonly onInitialOutputReady?: (() => void) | undefined;
+  readonly rowLabel?: string | undefined;
   readonly onOpenThread?: ((threadId: ThreadId) => void) | undefined;
-  /** Opens the run's diff when no per-item diff target is available. */
   readonly onOpenTurnDiff?: ((runId: RunId, filePath?: string) => void) | undefined;
-  readonly onRollbackCheckpoint?:
-    | ((input: { readonly checkpointId: string; readonly scopeId: string }) => void)
-    | undefined;
+  readonly onRollbackCheckpoint?: (input: {
+    readonly checkpointId: string;
+    readonly scopeId: string;
+  }) => void;
 }
 
 function jsonWithWrapPoints(text: string): ReactNode {
@@ -147,7 +153,6 @@ function useFetchedTurnItem(
   source: TurnItemSource | undefined,
   skip = false,
 ) {
-  const gt = useGT();
   const wireItem = projectedItem.item;
   const fetches = !skip && turnItemNeedsDetailFetch(wireItem);
   const detail = useTurnItemDetail(
@@ -170,12 +175,8 @@ function useFetchedTurnItem(
       images: turnItemOutputImages(item),
       environmentId,
       pending: item === wireItem && detail.isPending,
-      error:
-        item !== wireItem
-          ? null
-          : detail.data?.item === null
-            ? gt`Output is no longer available.`
-            : detail.error,
+      unavailable: item === wireItem && detail.data?.item === null,
+      error: item === wireItem ? detail.error : null,
       empty: fetches && item !== wireItem,
     },
   };
@@ -186,6 +187,7 @@ interface ToolOutputState {
   readonly images: ReturnType<typeof turnItemOutputImages>;
   readonly environmentId: EnvironmentId;
   readonly pending: boolean;
+  readonly unavailable: boolean;
   readonly error: string | null;
   readonly empty: boolean;
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
@@ -205,13 +207,48 @@ function ToolOutputImages(props: ToolOutputState) {
   ));
 }
 
+export function TurnItemDetailStatus(props: {
+  readonly pending: boolean;
+  readonly error: string | null;
+  readonly unavailable?: boolean;
+}) {
+  const gt = useGT();
+  if (props.pending) {
+    return (
+      <div className="text-muted-foreground text-xs italic">
+        <T>Loading output…</T>
+      </div>
+    );
+  }
+  if (props.unavailable) {
+    return (
+      <div className="text-muted-foreground text-xs italic">
+        {gt`Output is no longer available.`}
+      </div>
+    );
+  }
+  if (props.error) {
+    return (
+      <div className="text-destructive text-xs">
+        <T>
+          Couldn&apos;t load output: <Var>{props.error}</Var>
+        </T>
+      </div>
+    );
+  }
+  return null;
+}
+
 function ToolOutput(props: ToolOutputState) {
+  const gt = useGT();
   return props.output ? (
     <StructuredValue value={props.output} highlightJson />
   ) : props.pending ? (
     <div className="text-muted-foreground italic">
       <T>Loading output…</T>
     </div>
+  ) : props.unavailable ? (
+    <div className="text-muted-foreground italic">{gt`Output is no longer available.`}</div>
   ) : props.error ? (
     <div className="text-destructive">
       <T>
@@ -235,14 +272,12 @@ export function FetchedToolOutput(props: {
   readonly onImageExpand?: ((preview: ExpandedImagePreview) => void) | undefined;
   readonly source?: TurnItemSource | undefined;
   readonly showsViewedImage?: boolean;
-  readonly onInitialOutputReady?: (() => void) | undefined;
 }) {
   const { item, output } = useFetchedTurnItem(
     props.projectedItem,
     props.environmentId,
     props.source,
   );
-  useInitialOutputReady(output.pending, props.onInitialOutputReady);
   const excerpt =
     props.fileRead && !props.showsViewedImage && output.images.length === 0
       ? fileReadExcerpt(item)
@@ -309,19 +344,13 @@ function WebSearchResultLink(props: {
 
 function ToolCallBody(
   props: ToolOutputState & {
-    readonly command?: string;
-    readonly args?: unknown;
-    readonly tool?: Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>;
-    readonly exitCode?: number | undefined;
-    /** Replaces fetched output. */
-    readonly outputSlot?: ReactNode;
+    readonly tool: Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>;
   },
 ) {
-  const call = toolCallLines({ command: props.command, args: props.args });
+  const call = toolCallLines({ args: props.tool.input });
   return (
     <div className={cn("space-y-1.5", monoClassName)}>
       <ToolOutputImages {...props} />
-      {call.command ? <ShellCommandBlock command={call.command} /> : null}
       {call.args ? (
         <div className="text-foreground/85">
           {call.args.map((argument) => {
@@ -341,20 +370,16 @@ function ToolCallBody(
         </div>
       ) : null}
       {call.argsText ? <StructuredValue value={call.argsText} highlightJson /> : null}
-      {props.outputSlot ?? <ToolOutput {...props} />}
-      {props.exitCode !== undefined && props.exitCode !== 0 ? (
-        <div className="text-destructive">
-          <T>
-            exit <Var>{props.exitCode}</Var>
-          </T>
-        </div>
-      ) : null}
+      <ToolOutput {...props} />
     </div>
   );
 }
 
 export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspectorProps) {
   const gt = useGT();
+  const m = useMessages();
+  const locale = useFormattingLocale();
+  const formatDiffCount = new Intl.NumberFormat(locale).format;
   // Command rows stream their output, including the final output, from the server.
   const environmentStreamsOutput = useCommandOutputStreaming(props.environmentId);
   const streamsOutput =
@@ -369,55 +394,81 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
     streamsOutput,
   );
   const item = fetched.item;
-  const filePaths =
-    item.type === "file_change" ? fileChangeInspectorPaths(item, props.workspaceRoot) : null;
-  const showFileChangeCounts =
-    item.type === "file_change" && (item.additions !== undefined || item.deletions !== undefined);
-  const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
-  const outputState = fetched.output;
   const support = useV2ItemSupport({
     environmentId: props.environmentId,
     sourceThreadId: props.projectedItem.sourceThreadId,
     sourceItemId: props.projectedItem.sourceItemId,
   });
-  useInitialOutputReady(streamsOutput || outputState.pending, props.onInitialOutputReady);
-  const runId = item.type === "file_change" ? item.runId : null;
-  const canOpenDiff =
-    props.onOpenToolDiff !== undefined || (runId !== null && props.onOpenTurnDiff !== undefined);
+  // The fork's turn diff opens a file change when no tool-call diff target is wired.
+  const openTurnDiff =
+    item.type === "file_change" && item.runId !== null && props.onOpenTurnDiff
+      ? () => props.onOpenTurnDiff?.(item.runId!, item.fileName)
+      : null;
+  const canOpenDiff = props.onOpenToolDiff !== undefined || openTurnDiff !== null;
+  const filePaths =
+    item.type === "file_change" ? fileChangeInspectorPaths(item, props.workspaceRoot) : null;
+  const showFileChangeCounts =
+    item.type === "file_change" && (item.additions !== undefined || item.deletions !== undefined);
+  const rowNamesFile =
+    filePaths?.filePath != null && labelNamesFile(props.rowLabel ?? "", filePaths.filePath);
+  const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
+  const outputState = fetched.output;
+  const showsOutputStatus =
+    outputState.pending || outputState.unavailable || outputState.error !== null;
   return (
-    <div className="space-y-2 text-xs" data-v2-item-inspector={item.type}>
-      {item.type === "reasoning" && item.text ? (
-        <div className="rounded-md border border-border/45 bg-muted/15 p-2 italic text-muted-foreground">
-          <ChatMarkdown
-            text={item.text}
-            cwd={props.cwd}
-            threadRef={{
-              environmentId: props.environmentId,
-              threadId: props.projectedItem.sourceThreadId,
-            }}
-            lineBreaks
-          />
+    <div
+      className={cn("space-y-2 text-xs", item.type === "command_execution" && "pt-1")}
+      data-v2-item-inspector={item.type}
+    >
+      {item.type === "reasoning" && (item.text || showsOutputStatus) ? (
+        <div className="space-y-1.5">
+          {item.text ? (
+            <div className="rounded-md border border-border/45 bg-muted/15 p-2 italic text-muted-foreground">
+              <ChatMarkdown
+                text={item.text}
+                cwd={props.cwd}
+                threadRef={{
+                  environmentId: props.environmentId,
+                  threadId: props.projectedItem.sourceThreadId,
+                }}
+                lineBreaks
+              />
+            </div>
+          ) : null}
+          {showsOutputStatus ? <ToolOutput {...outputState} output={null} empty={false} /> : null}
         </div>
       ) : null}
 
       {item.type === "command_execution" ? (
-        <ToolCallBody
+        <ShellCommandBlock
           command={item.input}
-          exitCode={item.exitCode}
-          {...outputState}
-          onImageExpand={props.onImageExpand}
-          outputSlot={
-            streamsOutput ? (
-              <CommandOutputPanel
-                onInitialOutputReady={props.onInitialOutputReady}
-                environmentId={props.environmentId}
-                threadId={props.projectedItem.sourceThreadId}
-                itemId={props.projectedItem.sourceItemId}
-                source={props.source?.commandOutput}
-              />
-            ) : undefined
+          status={
+            item.exitCode !== undefined && item.exitCode !== 0 ? (
+              <span className="shrink-0 font-mono text-destructive">
+                <T>
+                  exit <Var>{item.exitCode}</Var>
+                </T>
+              </span>
+            ) : null
           }
-        />
+        >
+          {streamsOutput ? (
+            <CommandOutputPanel
+              environmentId={props.environmentId}
+              threadId={props.projectedItem.sourceThreadId}
+              itemId={props.projectedItem.sourceItemId}
+              source={props.source?.commandOutput}
+              resizable="full"
+            />
+          ) : (
+            <>
+              <ToolOutput {...outputState} />
+              {item.savedOutputPath !== undefined ? (
+                <CommandOutputNotice path={item.savedOutputPath} />
+              ) : null}
+            </>
+          )}
+        </ShellCommandBlock>
       ) : null}
 
       {item.type === "file_change" && filePaths ? (
@@ -429,7 +480,8 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               ))}
             </ul>
           ) : null}
-          {filePaths.filePath ? (
+          {/* Skipped only when the row's label names the file and the panel shows something else. */}
+          {filePaths.filePath && !(rowNamesFile && (showFileChangeCounts || canOpenDiff)) ? (
             <div className={cn("wrap-anywhere text-foreground", monoClassName)}>
               {filePaths.filePath}
             </div>
@@ -437,11 +489,14 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           {showFileChangeCounts || canOpenDiff ? (
             <div className="flex items-center gap-2">
               {showFileChangeCounts ? (
-                <span>
-                  <span className="text-diff-addition">
+                <span
+                  role="group"
+                  aria-label={gt`${{ additions: item.additions ?? 0 }} additions, ${{ deletions: item.deletions ?? 0 }} deletions`}
+                >
+                  <span aria-hidden="true" className="text-diff-addition">
                     +{formatDiffCount(item.additions ?? 0)}
                   </span>{" "}
-                  <span className="text-diff-deletion">
+                  <span aria-hidden="true" className="text-diff-deletion">
                     -{formatDiffCount(item.deletions ?? 0)}
                   </span>
                 </span>
@@ -451,15 +506,13 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
                   size="xs"
                   variant="outline"
                   onClick={() => {
-                    if (props.onOpenToolDiff) {
+                    if (props.onOpenToolDiff)
                       props.onOpenToolDiff({
                         threadId: props.projectedItem.sourceThreadId,
                         itemId: props.projectedItem.sourceItemId,
                         revision: turnItemDetailRevision(item),
                       });
-                    } else if (runId !== null) {
-                      props.onOpenTurnDiff?.(runId, item.fileName);
-                    }
+                    else openTurnDiff?.();
                   }}
                 >
                   <T>Open diff</T>
@@ -522,12 +575,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
       ) : null}
 
       {item.type === "dynamic_tool" ? (
-        <ToolCallBody
-          tool={item}
-          args={item.input}
-          {...outputState}
-          onImageExpand={props.onImageExpand}
-        />
+        <ToolCallBody tool={item} {...outputState} onImageExpand={props.onImageExpand} />
       ) : null}
 
       {item.type === "approval_request" ? <StructuredValue value={item.prompt} /> : null}
@@ -549,7 +597,9 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         />
       ) : null}
       {item.type === "system_notice" ? <StructuredValue value={item.message} /> : null}
-      {item.type === "error" ? <StructuredValue value={item.failure.message} /> : null}
+      {item.type === "error" ? (
+        <StructuredValue value={providerErrorPresentation(item, m, locale).detail} />
+      ) : null}
       {item.type === "todo_list" ? (
         <StructuredValue
           value={item.steps
@@ -560,6 +610,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
             .join("\n")}
         />
       ) : null}
+      {item.type === "proposed_plan" ? <StructuredValue value={item.markdown} /> : null}
 
       {item.type === "checkpoint" ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -578,7 +629,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
               }
             >
               <RotateCcwIcon className="size-3" />
-              <T>Roll back</T>
+              Roll back
             </Button>
           ) : null}
         </div>
@@ -591,7 +642,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           onClick={() => props.onOpenThread?.(item.targetThreadId)}
         >
           <GitBranchIcon className="size-3" />
-          <T>Open fork</T>
+          Open fork
         </Button>
       ) : null}
 
@@ -599,11 +650,9 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         <Button
           size="xs"
           variant="outline"
-          onClick={() => {
-            if (item.childThreadId !== null) props.onOpenThread?.(item.childThreadId);
-          }}
+          onClick={() => props.onOpenThread?.(item.childThreadId!)}
         >
-          <T>Open subagent thread</T>
+          Open subagent thread
         </Button>
       ) : null}
 
@@ -617,10 +666,8 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           </p>
           {support.contextTransfer ? (
             <p>
-              <T>
-                Transfer <Var>{support.contextTransfer.type.replaceAll("_", " ")}</Var> ·{" "}
-                <Var>{support.contextTransfer.status}</Var>
-              </T>
+              Transfer {support.contextTransfer.type.replaceAll("_", " ")} ·{" "}
+              {support.contextTransfer.status}
             </p>
           ) : null}
         </div>

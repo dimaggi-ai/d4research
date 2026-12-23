@@ -2,12 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   DEFAULT_SERVER_SETTINGS,
+  EnvironmentId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   supportsD4AgentDriver,
   type ModelSelection,
   type ServerConfig,
+  type ServerProvider,
   type ServerSettings,
 } from "@d4research/contracts";
 
@@ -21,24 +23,57 @@ import {
   resolveSelectableModelSelection,
   type ModelOption,
 } from "./modelOptions";
-import { groupModelsBySubProvider } from "@d4research/client-runtime/providerSubProviders";
 
 describe("mobile model options", () => {
   it("keeps both Pi local models in ordinary and Nia picker catalogs", () => {
     const slugs = ["kolibri/kolibri-1-q4_k_m", "qwen/qwen3.8-flash-next-iq3_s"];
-    const config = {
-      providers: [
-        {
-          instanceId: "piStrata",
-          driver: "pi",
-          enabled: true,
-          installed: true,
-          status: "ready",
-          auth: { status: "authenticated" },
-          models: slugs.map((slug) => ({ slug, name: slug, isCustom: false, capabilities: null })),
+    const provider: ServerProvider = {
+      instanceId: ProviderInstanceId.make("piStrata"),
+      driver: ProviderDriverKind.make("pi"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-11-07T00:00:00.000Z",
+      models: slugs.map((slug) => ({ slug, name: slug, isCustom: false, capabilities: null })),
+      slashCommands: [],
+      skills: [],
+    };
+    const config: ServerConfig = {
+      environment: {
+        environmentId: EnvironmentId.make("test-environment"),
+        label: "Test environment",
+        platform: { os: "linux", arch: "x64" },
+        serverVersion: "0.0.1",
+        capabilities: { repositoryIdentity: false },
+      },
+      auth: {
+        policy: "unsafe-no-auth",
+        bootstrapMethods: [],
+        sessionMethods: [],
+        sessionCookieName: "test-session",
+      },
+      cwd: "/workspace",
+      keybindingsConfigPath: "/workspace/keybindings.json",
+      keybindings: [],
+      issues: [],
+      providers: [provider],
+      availableEditors: [],
+      observability: {
+        logsDirectoryPath: "/tmp/d4research-test-logs",
+        localTracingEnabled: false,
+        otlpTracesEnabled: false,
+        otlpMetricsEnabled: false,
+      },
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: {
+          ...DEFAULT_SERVER_SETTINGS.providerInstances,
+          [provider.instanceId]: { driver: provider.driver, enabled: true, config: {} },
         },
-      ],
-    } as unknown as ServerConfig;
+      },
+    };
     const options = buildModelOptions(config, null, undefined, null);
     expect(options.map((option) => option.selection.model)).toEqual(slugs);
     expect(
@@ -146,6 +181,26 @@ describe("mobile model options", () => {
         (option) => option.providerKey === "codex",
       ),
     );
+  });
+
+  it("names two accounts of one provider apart when the server gives both the driver's name", () => {
+    const config = {
+      providers: ["antigravity", "antigravity_2"].map((instanceId) => ({
+        instanceId,
+        driver: "antigravity",
+        displayName: "Antigravity",
+        enabled: true,
+        installed: true,
+        status: "ready",
+        availability: "available",
+        auth: { status: "authenticated" },
+        models: [{ slug: "gemini", name: "Gemini", capabilities: null }],
+      })),
+    } as unknown as ServerConfig;
+    const groups = groupByProvider(buildModelOptions(config, null, undefined, null));
+
+    expect(groups.map((group) => group.providerLabel)).toEqual(["Antigravity", "Antigravity 2"]);
+    expect(groups.map((group) => group.models[0]?.providerBadge?.showBadge)).toEqual([true, true]);
   });
 
   it("keeps accounts in the continuation group and excludes other providers", () => {
@@ -445,6 +500,56 @@ describe("synchronized mobile model visibility", () => {
         .filter((option) => option.providerKey === other)
         .map((option) => option.selection.model),
     ).toEqual(["hidden", "first", "second", "custom"]);
+  });
+
+  it("keeps a hidden model out of implicit new-thread defaults", () => {
+    const remembered = { instanceId: provider, model: "hidden" };
+    const visible = { instanceId: provider, model: "first" };
+
+    expect(resolveDefaultableModelSelection(config, visible, null)).toEqual(visible);
+    expect(resolveDefaultableModelSelection(config, remembered, null)).toBeNull();
+    expect(resolveSelectableModelSelection(config, remembered, null)).toBeNull();
+  });
+
+  it("keeps a saved default alias on its catalog row and hides that row by its slug", () => {
+    const saved = {
+      instanceId: provider,
+      model: "antigravity-default",
+      options: [{ id: "thought_level", value: "high" }],
+    };
+    const withHidden = (hiddenModels: ReadonlyArray<string>) =>
+      ({
+        ...config,
+        settings: {
+          ...config.settings,
+          providerModelPreferences: { [provider]: { hiddenModels, modelOrder: [] } },
+        },
+        providers: config.providers.map((entry) => ({
+          ...entry,
+          driver: "antigravity",
+          models: models.map((model) =>
+            model.slug === "first" ? { ...model, isDefault: true, aliases: [saved.model] } : model,
+          ),
+        })),
+      }) as unknown as ServerConfig;
+    const slugs = (config: ServerConfig, includeHidden = false) =>
+      buildModelOptions(config, saved, provider, null, includeHidden).map((row) => row.slug);
+
+    const shown = withHidden([]);
+    expect(isModelSelectionUnavailable(shown, saved, null)).toBe(false);
+    expect(slugs(shown)).toEqual(["hidden", "first", "second", "custom"]);
+    expect(buildModelOptions(shown, saved, provider, null)[1]).toMatchObject({
+      isDefault: true,
+      selection: saved,
+    });
+
+    const hidden = withHidden(["first"]);
+    expect(slugs(hidden)).toEqual(["hidden", "second", "custom"]);
+    expect(buildModelOptions(hidden, saved, provider, null, true)[1]).toMatchObject({
+      slug: "first",
+      isHidden: true,
+      selection: saved,
+    });
   });
 
   describe("managed provider policy", () => {

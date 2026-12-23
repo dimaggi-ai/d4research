@@ -1,11 +1,10 @@
-import { settlePromise } from "@d4research/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@d4research/contracts";
 import { resolveMobileMarkdownMediaSource } from "../../lib/markdownMediaSource";
 import { getBrowseDirectoryPath } from "@d4research/client-runtime/state/projects";
 import { maskMarkdownFrontmatter } from "@d4research/shared/markdownFrontmatter";
-import { useGT } from "gt-react-native";
-import { useState } from "react";
 import { StackActions, useNavigation } from "@react-navigation/native";
+import { useGT } from "gt-react-native";
+import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import {
@@ -46,6 +45,8 @@ import {
   resolveWorkspaceFilePath,
 } from "./filePath";
 import { SourceFileSurface } from "./SourceFileSurface";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { serverEnvironment } from "../../state/server";
 
 interface MarkdownPreviewStyles {
   readonly nativeTextStyle: NativeMarkdownTextStyle;
@@ -53,7 +54,10 @@ interface MarkdownPreviewStyles {
 
 export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
   const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
-  const nativeMarkdownTypography = resolveNativeMarkdownTypography(appearance.baseFontSize);
+  const nativeMarkdownTypography = useMemo(
+    () => resolveNativeMarkdownTypography(appearance.baseFontSize),
+    [appearance.baseFontSize],
+  );
   const theme = useUniwindTheme();
   const body = theme["--color-md-body"];
   const strong = theme["--color-md-strong"];
@@ -65,28 +69,43 @@ export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
   const regularFontFamily = fontFamilies.regular;
   const boldFontFamily = fontFamilies.bold;
 
-  return {
-    nativeTextStyle: {
-      color: body,
-      strongColor: strong,
-      mutedColor: body,
-      linkColor: link,
-      inlineCodeColor: codeText,
-      codeColor: codeText,
-      codeBackgroundColor: codeBackground,
-      codeBlockBackgroundColor: codeBackground,
-      fileTextColor: codeText,
-      quoteMarkerColor: blockquoteBorder,
-      dividerColor: horizontalRule,
-      fontSize: nativeMarkdownTypography.fontSize,
-      lineHeight: nativeMarkdownTypography.lineHeight,
-      headingFontSizes: nativeMarkdownTypography.headingFontSizes,
-      fontFamily: regularFontFamily,
-      headingFontFamily: boldFontFamily,
-      boldFontFamily,
-      monoFontFamily,
-    },
-  };
+  return useMemo(() => {
+    return {
+      nativeTextStyle: {
+        color: body,
+        strongColor: strong,
+        mutedColor: body,
+        linkColor: link,
+        inlineCodeColor: codeText,
+        codeColor: codeText,
+        codeBackgroundColor: codeBackground,
+        codeBlockBackgroundColor: codeBackground,
+        fileTextColor: codeText,
+        skillTextColor: codeText,
+        quoteMarkerColor: blockquoteBorder,
+        dividerColor: horizontalRule,
+        fontSize: nativeMarkdownTypography.fontSize,
+        lineHeight: nativeMarkdownTypography.lineHeight,
+        headingFontSizes: nativeMarkdownTypography.headingFontSizes,
+        fontFamily: regularFontFamily,
+        headingFontFamily: boldFontFamily,
+        boldFontFamily,
+        monoFontFamily,
+      },
+    };
+  }, [
+    blockquoteBorder,
+    body,
+    codeBackground,
+    codeText,
+    horizontalRule,
+    link,
+    nativeMarkdownTypography,
+    regularFontFamily,
+    strong,
+    boldFontFamily,
+    monoFontFamily,
+  ]);
 }
 
 export function FileMarkdownPreview(props: {
@@ -103,17 +122,19 @@ export function FileMarkdownPreview(props: {
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [expandedFile, setExpandedFile] = useState<FilePreviewSource | null>(null);
   const [expandedVideo, setExpandedVideo] = useState<VideoPreviewSource | null>(null);
-  const handlePullToRefresh = async () => {
-    if (!props.onRefresh) {
+  const { onRefresh } = props;
+  const handlePullToRefresh = useCallback(async () => {
+    if (!onRefresh) {
       return;
     }
     setIsPullRefreshing(true);
-    // RefreshControl only needs the spinner cleared; the caller surfaces its own errors.
-    await settlePromise(async () => props.onRefresh?.());
-    setIsPullRefreshing(false);
-  };
-  const markdownDirectory = getBrowseDirectoryPath(
-    resolveWorkspaceFilePath(props.cwd, props.relativePath),
+    await Promise.resolve()
+      .then(() => onRefresh())
+      .finally(() => setIsPullRefreshing(false));
+  }, [onRefresh]);
+  const markdownDirectory = useMemo(
+    () => getBrowseDirectoryPath(resolveWorkspaceFilePath(props.cwd, props.relativePath)),
+    [props.cwd, props.relativePath],
   );
   const renderImage: MarkdownImageRenderer = (image) => {
     const media = resolveMobileMarkdownMediaSource(image.href, {
@@ -201,41 +222,56 @@ export function FileMarkdownPreview(props: {
     workspaceRoot: markdownDirectory,
     captured: props.captured,
   });
-  const openMedia = (href: string, imageEmbed = false) => {
-    const media = resolveMarkdownMediaPreview(href, {
-      environmentId: props.environmentId,
-      threadId: props.threadId ?? undefined,
-      workspaceRoot: markdownDirectory,
-      captured: props.captured,
-      imageEmbed,
-    });
-    if (!media || media.kind === "file") {
-      const fileLink = resolveMarkdownLinkPresentation(href);
-      if (props.captured || fileLink.kind !== "file") return false;
-      const target = resolveMarkdownFileLinkPath(props.cwd, markdownDirectory, fileLink.path);
-      if (target === null) return false;
-      const params = {
-        environmentId: String(props.environmentId),
-        path: fileRoutePathSegments(target),
-        ...(fileLink.line ? { line: String(fileLink.line) } : {}),
-      };
-      if (props.threadId) {
-        navigation.navigate("ThreadFile", { ...params, threadId: String(props.threadId) });
-      } else {
-        navigation.dispatch(StackActions.push("NewTaskFile", { ...params, cwd: props.cwd }));
+  const openMedia = useCallback(
+    (href: string, imageEmbed = false) => {
+      const media = resolveMarkdownMediaPreview(href, {
+        environmentId: props.environmentId,
+        threadId: props.threadId ?? undefined,
+        workspaceRoot: markdownDirectory,
+        captured: props.captured,
+        imageEmbed,
+      });
+      if (!media || media.kind === "file") {
+        const fileLink = resolveMarkdownLinkPresentation(href);
+        if (props.captured || fileLink.kind !== "file") return false;
+        const target = resolveMarkdownFileLinkPath(
+          props.cwd,
+          markdownDirectory,
+          fileLink.path,
+          appAtomRegistry.get(serverEnvironment.configValueAtom(props.environmentId))
+            ?.homeDirectory,
+        );
+        if (target === null) return false;
+        const params = {
+          environmentId: String(props.environmentId),
+          path: fileRoutePathSegments(target),
+          ...(fileLink.line ? { line: String(fileLink.line) } : {}),
+        };
+        if (props.threadId) {
+          navigation.navigate("ThreadFile", { ...params, threadId: String(props.threadId) });
+        } else {
+          navigation.dispatch(StackActions.push("NewTaskFile", { ...params, cwd: props.cwd }));
+        }
+        return true;
       }
+      if (media.kind === "video") setExpandedVideo(media.source);
+      else setExpandedFile(media.source);
       return true;
-    }
-    if (media.kind === "video") setExpandedVideo(media.source);
-    else setExpandedFile(media.source);
-    return true;
-  };
-  const onImagePress = (href: string) => {
-    openMedia(href, true);
-  };
-  const onLinkPress = (href: string) => {
-    if (!openMedia(href)) void tryOpenWebLink(href, "markdown-link");
-  };
+    },
+    [markdownDirectory, navigation, props.cwd, props.environmentId, props.threadId, props.captured],
+  );
+  const onImagePress = useCallback(
+    (href: string) => {
+      openMedia(href, true);
+    },
+    [openMedia],
+  );
+  const onLinkPress = useCallback(
+    (href: string) => {
+      if (!openMedia(href)) void tryOpenWebLink(href, "markdown-link");
+    },
+    [openMedia],
+  );
 
   const refreshControl = props.onRefresh ? (
     <RefreshControl refreshing={isPullRefreshing} onRefresh={() => void handlePullToRefresh()} />

@@ -29,9 +29,8 @@ proof from the same key moves the session's expiry 30 days out and returns a
 fresh token for the same session. The session itself must still be unexpired
 and unrevoked, so a device idle past the window pairs again. Renewal stays in place rather than issuing a
 successor, so live sockets keep their session, Sharing & access shows one row
-per device for its whole renewal window, and one revoke ends it. T3 Connect,
-CLI and desktop sessions never renew, so unlinking Connect or rotating
-their credential still cuts a device off.
+per device for its whole renewal window, and one revoke ends it. CLI and
+desktop sessions never renew, so rotating their credential still cuts a device off.
 
 A [peer link](remote.md#peer-links)'s session renews on use instead: its
 bearer token is never reissued, so the session row alone holds its deadline and
@@ -50,8 +49,7 @@ so nothing secret is stored. The share in the thread projection is the only
 state: replacing, closing, or archiving it revokes every token, and the
 orchestrator's serial commands make redeeming and sending happen once. Guest
 tokens never enter `SessionStore`, so no RPC, WebSocket, or MCP path can accept
-one. Guest routes also require T3 Connect to still serve the link's hostname;
-the request's Host header is not checked, because a LAN client can forge it.
+one.
 
 ### MCP clients are a separate audience
 

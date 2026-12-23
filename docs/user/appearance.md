@@ -1,29 +1,18 @@
-# Appearance and themes
+# Appearance
 
-Customize d4research's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
+Customize d4research's theme, light/dark appearance, glass opacity, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
+
+On web and desktop, the glass opacity setting in **Settings → Appearance** controls the transparency of menus, dialogs, and the composer; higher values make these surfaces more solid.
 
 ## Switch themes and appearance
 
 - **Web and desktop**: Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
   - Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
   - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
-  - The glass opacity setting controls the transparency of menus, dialogs, and the composer; higher values make these surfaces more solid.
 - **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes. See [Mobile appearance](./mobile-appearance.md).
-  - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
+  - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark).
 
-## Thread dashboard
-
-On web and desktop, open **Dashboard** above All projects in the project rail, or choose
-**Open dashboard** in the command palette. On deck combines active turns, background monitoring
-and unread results from all your projects and environments. Opening a card selects its project
-and conversation; the normal thread read tracking moves its completed result out of Ready.
-Settled project shortcuts still appear here. Offline environments are labeled with their last
-known activity.
-
-Choose **Status board** or **Project lanes** under **Settings → Appearance → Dashboard layout**.
-The choice is saved on this device. Filter by project or environment, search threads, and enable
-**Recently reviewed** to include completed results from the last 24 hours that you already opened.
-Unread results remain available until read.
+To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
 
 ## Composer context
 
@@ -31,11 +20,11 @@ Git-backed projects show branch and worktree controls below the composer before 
 
 ## Math
 
-Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in messages and Markdown previews on web, desktop, and mobile.
+Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
 
 - Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
 - Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer keeps TeX source editable.
+- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
 
 ## Motion
 
@@ -56,7 +45,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** mode can restyle d4research for you (for example, "give d4research a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
+An agent running on the same machine as the server in **Full access** mode can restyle d4research for you (for example, "give d4research a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits in **Settings → Appearance** (mobile: **Settings → Thread rows**) win.
 
 ## Environment themes
 

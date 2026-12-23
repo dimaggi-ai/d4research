@@ -85,6 +85,7 @@ const pageQuery = (input: { limit?: number; after?: string }) =>
   }).toString();
 const decode = <A>(schema: Schema.Codec<A>, value: unknown) =>
   Schema.decodeUnknownEffect(schema)(value).pipe(
+    // oxlint-disable-next-line t3code/require-error-cause -- StormGateError is a contracts wire error with no cause field; its code names the failure
     Effect.mapError(() => new C.StormGateError({ code: "malformed" })),
   );
 const scoped = (namespace: string, value: unknown) => ({ ...record(value), namespace });

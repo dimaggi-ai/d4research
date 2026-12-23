@@ -1,9 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off - execvp's X_OK test has no Effect FileSystem equivalent.
+// oxlint-disable effecttsgo/node-builtin-import -- execvp's X_OK test has no Effect FileSystem equivalent.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
 import { envTrampoline, supportsEnvChdir } from "@d4research/shared/envTrampoline";
 import * as HostProcess from "@d4research/shared/HostProcess";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
@@ -16,45 +17,204 @@ import * as CommandLine from "effect/process/CommandLine";
 // libuv's _PATH_DEFPATH, searched when the child environment has no PATH.
 const DEFAULT_PATH = "/usr/bin:/bin";
 
+export const AccessProbe = Context.Reference<typeof NodeFSP.access>(
+  "d4research/process/NonBlockingSpawner/AccessProbe",
+  { defaultValue: () => NodeFSP.access },
+);
+
+/**
+ * Lets an uninterruptible spawn be interrupted during its path checks, and only there: once the
+ * native launch begins, its caller must get the pid to signal the process.
+ */
+export const InterruptiblePathChecks = Context.Reference<boolean>(
+  "d4research/process/NonBlockingSpawner/InterruptiblePathChecks",
+  { defaultValue: () => false },
+);
+
+type CheckCaller = (error: NodeJS.ErrnoException | undefined) => void;
+
+interface PendingCheck {
+  readonly directory: string;
+  readonly key: string;
+  readonly run: () => Promise<NodeJS.ErrnoException | undefined>;
+  readonly callers: Set<CheckCaller>;
+  readonly abandon: AbortController;
+}
+
 // A check on a hung mount holds a libuv threadpool thread until the mount answers, and the
 // pool's four threads also compress every WebSocket frame. Checks therefore run one at a time
-// per directory and two at a time overall; the rest wait without holding a thread.
+// per directory and two at a time overall; the rest wait without holding a thread. Interruption
+// drops a waiting check, but a running one keeps its slot and directory until its call returns.
 const CHECK_LIMIT = 2;
-const directoryTails = new Map<string, Promise<unknown>>();
-const waiting: Array<() => void> = [];
+// A directory has an entry while one of its checks runs or is in `waiting`.
+const directoryWaiters = new Map<string, Set<PendingCheck>>();
+// Checks that have not started, so a burst of the same command shares one.
+const queuedChecks = new Map<string, PendingCheck>();
+const waiting = new Set<PendingCheck>();
 let running = 0;
 
-const access = async (path: string, mode: number) => {
-  if (running < CHECK_LIMIT) running++;
-  else await new Promise<void>((resume) => waiting.push(resume));
+// Binaries that passed, by the state they passed in: any write, chmod or replacement changes it.
+const passed = new Map<string, string>();
+const fileState = ({ dev, ino, ctimeMs }: NodeFS.Stats) => `${dev}:${ino}:${ctimeMs}`;
+
+// The `#!` interpreter of a script.
+const shebangInterpreter = async (path: string | Buffer, signal: AbortSignal) => {
+  const file = await NodeFSP.open(path, "r").catch(() => undefined);
+  if (file === undefined) return undefined;
   try {
-    await NodeFSP.access(path, mode);
-    // X_OK passes on a searchable directory, which Linux execve refuses with EACCES.
-    if (mode === NodeFS.constants.X_OK && (await NodeFSP.stat(path)).isDirectory()) {
-      return Object.assign(new Error(`access '${path}'`), { code: "EACCES" });
-    }
+    if (signal.aborted) return undefined;
+    const buffer = Buffer.alloc(256);
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
+    if (bytesRead < 2 || buffer[0] !== 0x23 || buffer[1] !== 0x21) return undefined;
+    // Kept as bytes: the kernel reads the path undecoded.
+    const isBlank = (byte: number | undefined) => byte === 0x20 || byte === 0x09;
+    let start = 2;
+    while (start < bytesRead && isBlank(buffer[start])) start++;
+    let end = start;
+    while (end < bytesRead && !isBlank(buffer[end]) && buffer[end] !== 0x0a) end++;
+    // Linux refuses an interpreter cut off by its 256-byte read with ENOEXEC, and execvp then
+    // runs the script with the shell.
+    if (end === buffer.length) return undefined;
+    return end === start ? undefined : Buffer.from(buffer.subarray(start, end));
+  } catch {
     return undefined;
+  } finally {
+    await file.close();
+  }
+};
+
+const access = async (
+  path: string,
+  mode: number,
+  cwd: string | undefined,
+  probeAccess: typeof NodeFSP.access,
+  signal: AbortSignal,
+) => {
+  try {
+    if (mode === NodeFS.constants.X_OK && passed.has(path)) {
+      const state = await NodeFSP.stat(path).then(fileState, () => undefined);
+      if (state === passed.get(path)) return undefined;
+      passed.delete(path);
+    }
+    // Follows `#!` interpreters, each of which execve fails on as it would on the script itself.
+    for (let depth = 0, target: string | Buffer = path; ; depth++) {
+      await probeAccess(target, mode);
+      if (signal.aborted || mode !== NodeFS.constants.X_OK) return undefined;
+      const stats = await NodeFSP.stat(target);
+      if (signal.aborted) return undefined;
+      // X_OK passes on a searchable directory, which Linux execve refuses with EACCES.
+      if (stats.isDirectory()) {
+        return Object.assign(new Error(`access '${target.toString()}'`), { code: "EACCES" });
+      }
+      // Opening a FIFO would wait for a writer.
+      if (!stats.isFile()) return undefined;
+      // Linux execve runs at most five scripts before the next file fails with ELOOP.
+      if (depth > 5) {
+        return Object.assign(new Error(`access '${target.toString()}'`), { code: "ELOOP" });
+      }
+      const interpreter = await shebangInterpreter(target, signal);
+      if (signal.aborted) return undefined;
+      if (interpreter === undefined) {
+        // A script also depends on its interpreters.
+        if (depth === 0) passed.set(path, fileState(stats));
+        return undefined;
+      }
+      target =
+        cwd === undefined || interpreter[0] === 0x2f
+          ? interpreter
+          : Buffer.concat([Buffer.from(`${cwd}/`), interpreter]);
+    }
   } catch (error) {
     return error as NodeJS.ErrnoException;
-  } finally {
+  }
+};
+
+const pendingCheck = (
+  directory: string,
+  key: string,
+  path: string,
+  mode: number,
+  cwd: string | undefined,
+  probeAccess: typeof NodeFSP.access,
+): PendingCheck => {
+  const abandon = new AbortController();
+  return {
+    directory,
+    key,
+    run: () => access(path, mode, cwd, probeAccess, abandon.signal),
+    callers: new Set(),
+    abandon,
+  };
+};
+
+const takeFirst = (queue: Set<PendingCheck> | undefined) => {
+  const [first] = queue ?? [];
+  if (first !== undefined) queue?.delete(first);
+  return first;
+};
+
+const startCheck = (entry: PendingCheck) => {
+  queuedChecks.delete(entry.key);
+  void entry.run().then((error) => {
+    releaseDirectory(entry.directory);
     // A waiter takes over the slot.
-    const next = waiting.shift();
+    const next = takeFirst(waiting);
     if (next === undefined) running--;
-    else next();
+    else startCheck(next);
+    for (const caller of entry.callers) caller(error);
+  });
+};
+
+const enqueue = (entry: PendingCheck) => {
+  if (running < CHECK_LIMIT) {
+    running++;
+    startCheck(entry);
+  } else {
+    waiting.add(entry);
+  }
+};
+
+const releaseDirectory = (directory: string) => {
+  const next = takeFirst(directoryWaiters.get(directory));
+  if (next === undefined) directoryWaiters.delete(directory);
+  else enqueue(next);
+};
+
+const cancelCheck = (entry: PendingCheck) => {
+  if (queuedChecks.get(entry.key) === entry) queuedChecks.delete(entry.key);
+  if (waiting.delete(entry)) releaseDirectory(entry.directory);
+  else directoryWaiters.get(entry.directory)?.delete(entry);
+};
+
+const queueCheck = (entry: PendingCheck) => {
+  queuedChecks.set(entry.key, entry);
+  const waiters = directoryWaiters.get(entry.directory);
+  if (waiters === undefined) {
+    directoryWaiters.set(entry.directory, new Set());
+    enqueue(entry);
+  } else {
+    waiters.add(entry);
   }
 };
 
 /** The errno error of `access(path, mode)`, or undefined when it passes. */
-const check = (directory: string, path: string, mode: number) => {
-  const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() =>
-    access(path, mode),
+const check = (directory: string, path: string, mode: number, cwd?: string) =>
+  Effect.flatMap(AccessProbe, (probeAccess) =>
+    Effect.callback<NodeJS.ErrnoException | undefined>((resume) => {
+      const key = `${mode}\0${path}\0${cwd ?? ""}`;
+      const caller: CheckCaller = (error) => resume(Effect.succeed(error));
+      const queued = queuedChecks.get(key);
+      const entry = queued ?? pendingCheck(directory, key, path, mode, cwd, probeAccess);
+      entry.callers.add(caller);
+      if (queued === undefined) queueCheck(entry);
+      return Effect.sync(() => {
+        entry.callers.delete(caller);
+        if (entry.callers.size > 0) return;
+        entry.abandon.abort();
+        cancelCheck(entry);
+      });
+    }),
   );
-  directoryTails.set(directory, result);
-  void result.then(() => {
-    if (directoryTails.get(directory) === result) directoryTails.delete(directory);
-  });
-  return Effect.promise(() => result);
-};
 
 // The PATH the child searches, from the environment Effect's Node spawner gives it.
 const childPath = ({ env, extendEnv }: ChildProcess.CommandOptions) => {
@@ -83,17 +243,17 @@ const spawnFailure = (command: ChildProcess.StandardCommand, code: "ENOENT" | "E
   });
 };
 
-// Node throws ENOTDIR synchronously, without the command, and Effect's spawner maps the throw.
-const notDirectoryFailure = (command: ChildProcess.StandardCommand) =>
+// Node throws ENOTDIR and ELOOP synchronously, without the command, and Effect's spawner maps the throw.
+const thrownSpawnFailure = (command: ChildProcess.StandardCommand, code: "ENOTDIR" | "ELOOP") =>
   PlatformError.systemError({
     _tag: "BadResource",
     module: "ChildProcess",
     method: "spawn",
     pathOrDescriptor: CommandLine.display([command.command, ...command.args], { format: "posix" }),
     syscall: "spawn",
-    cause: Object.assign(new Error("spawn ENOTDIR"), {
-      errno: -20,
-      code: "ENOTDIR",
+    cause: Object.assign(new Error(`spawn ${code}`), {
+      errno: code === "ENOTDIR" ? -20 : -40,
+      code,
       syscall: "spawn",
     }),
   });
@@ -116,6 +276,10 @@ const cwdFailure = (cwd: string, cause: NodeJS.ErrnoException) =>
     cause,
   });
 
+// Where each command was last found. The child searches PATH itself, so finding the command
+// anywhere on it settles the check, and Git, started many times a turn, needs one look.
+const lastFound = new Map<string, string>();
+
 /**
  * Fails as a native spawn does when the command is missing or not executable: callers read
  * that error to tell a CLI that is not installed from one that failed. When PATH is exhausted,
@@ -133,21 +297,41 @@ const findExecutable = Effect.fnUntraced(function* (
     : (childPath(command.options) ?? DEFAULT_PATH)
         .split(":")
         .map((entry) => `${fromCwd(entry || ".")}/${command.command}`);
-  let failure: "ENOENT" | "EACCES" | "ENOTDIR" = "ENOENT";
-  for (const candidate of candidates) {
-    const error = yield* check(
+  const checkCandidate = (candidate: string) =>
+    check(
       candidate.slice(0, candidate.lastIndexOf("/")) || "/",
       candidate,
       NodeFS.constants.X_OK,
+      cwd,
     );
+  const known = lastFound.get(command.command);
+  if (known !== undefined && candidates.includes(known)) {
+    if ((yield* checkCandidate(known)) === undefined) return;
+    lastFound.delete(command.command);
+  }
+  let failure: "ENOENT" | "EACCES" | "ENOTDIR" = "ENOENT";
+  for (const candidate of candidates) {
+    const error = yield* checkCandidate(candidate);
+    if (error === undefined && candidates.length > 1) lastFound.set(command.command, candidate);
     const code = error?.code;
+    if (code === "ELOOP") return yield* thrownSpawnFailure(command, "ELOOP");
     // Any other errno is left for `env` to report through its exit code.
     if (code !== "ENOENT" && code !== "EACCES" && code !== "ENOTDIR") return;
     if (failure !== "EACCES") failure = code;
   }
-  if (failure === "ENOTDIR") return yield* notDirectoryFailure(command);
+  if (failure === "ENOTDIR") return yield* thrownSpawnFailure(command, "ENOTDIR");
   return yield* spawnFailure(command, failure);
 });
+
+const hasNul = (value: string | Redacted.Redacted<string>) =>
+  (Redacted.isRedacted(value) ? Redacted.value(value) : value).includes("\0");
+
+// Effect deletes undefined env entries before Node validates keys or values.
+const hasEnvNul = (env: ChildProcess.CommandOptions["env"]) =>
+  env !== undefined &&
+  Object.entries(env).some(
+    ([key, value]) => value !== undefined && (key.includes("\0") || hasNul(value)),
+  );
 
 const make = Effect.gen(function* () {
   const native = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -158,12 +342,13 @@ const make = Effect.gen(function* () {
   // Runs inside the NonBlockingSpawner.spawn span.
   const prepareStandard = Effect.fnUntraced(function* (input: ChildProcess.StandardCommand) {
     const { cwd: givenCwd, shell, ...options } = input.options;
-    // Effect rejects a shell command with arguments, and a NUL, itself.
+    // Effect and Node reject a shell command with arguments, and NUL bytes, themselves.
     if (
       (shell && input.args.length > 0) ||
-      [input.command, ...input.args].some((arg) =>
-        (Redacted.isRedacted(arg) ? Redacted.value(arg) : arg).includes("\0"),
-      )
+      hasNul(input.command) ||
+      input.args.some(hasNul) ||
+      (givenCwd !== undefined && givenCwd.includes("\0")) ||
+      hasEnvNul(options.env)
     ) {
       return input;
     }
@@ -176,11 +361,13 @@ const make = Effect.gen(function* () {
     const trampoline = envTrampoline(command.command, command.args, cwd);
     if (trampoline === undefined) return input;
     if (givenCwd !== undefined && cwd !== undefined) {
-      const error = yield* check(cwd, givenCwd, NodeFS.constants.F_OK);
-      if (error !== undefined) return yield* cwdFailure(givenCwd, error);
       // Resolving `.` fails as the child's chdir would: ENOTDIR on a file, EACCES unsearchable.
       const chdirError = yield* check(cwd, `${cwd}/.`, NodeFS.constants.F_OK);
-      if (chdirError?.code === "ENOTDIR") return yield* notDirectoryFailure(command);
+      if (chdirError !== undefined || givenCwd !== cwd) {
+        const error = yield* check(cwd, givenCwd, NodeFS.constants.F_OK);
+        if (error !== undefined) return yield* cwdFailure(givenCwd, error);
+      }
+      if (chdirError?.code === "ENOTDIR") return yield* thrownSpawnFailure(command, "ENOTDIR");
       if (chdirError?.code === "EACCES") return yield* spawnFailure(command, "EACCES");
     }
     yield* findExecutable(ChildProcess.make(command.command, command.args, options), cwd);
@@ -198,7 +385,10 @@ const make = Effect.gen(function* () {
 
   return ChildProcessSpawner.make(
     Effect.fn("NonBlockingSpawner.spawn")(function* (command) {
-      return yield* native.spawn(yield* prepare(command));
+      const prepared = prepare(command);
+      return yield* native.spawn(
+        yield* (yield* InterruptiblePathChecks) ? Effect.interruptible(prepared) : prepared,
+      );
     }),
   );
 });

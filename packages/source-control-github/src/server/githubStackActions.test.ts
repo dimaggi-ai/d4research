@@ -1,4 +1,3 @@
-// @effect-diagnostics preferSchemaOverJson:off - These tests construct and inspect raw JSON wire fixtures independently of production codecs.
 import { expect, it } from "@effect/vitest";
 import * as Layer from "effect/Layer";
 import * as Effect from "effect/Effect";
@@ -66,8 +65,16 @@ const graphQlHttp = (send: Send) =>
     }),
   );
 
-const runGitHubStackAction = (send: Send, input: Parameters<typeof runStackAction>[0]) =>
-  runStackAction(input).pipe(
+const runGitHubStackAction = (
+  send: Send,
+  input: Omit<Parameters<typeof runStackAction>[0], "resolveMergeMethod"> & {
+    mergeMethod?: "squash";
+  },
+) =>
+  runStackAction({
+    ...input,
+    resolveMergeMethod: () => Effect.succeed(input.mergeMethod ?? "merge"),
+  }).pipe(
     Effect.provide(
       Layer.mergeAll(
         fakeGit,

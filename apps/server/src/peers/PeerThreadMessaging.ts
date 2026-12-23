@@ -278,6 +278,7 @@ const make = Effect.gen(function* () {
     Effect.tapError((error) =>
       Effect.logWarning("Peer response watch could not progress", { tag: error._tag }),
     ),
+    // oxlint-disable-next-line t3code/no-unbounded-retry -- a watch worker follows its peer until the watch is removed; FiberMap.remove interrupts it
     Effect.retry(Schedule.spaced("30 seconds")),
   );
 
@@ -339,6 +340,7 @@ const make = Effect.gen(function* () {
           Effect.tapError((error) =>
             Effect.logWarning("Peer response watches could not start", { tag: error._tag }),
           ),
+          // oxlint-disable-next-line t3code/no-unbounded-retry -- background supervisor for all watches; it runs until the service scope closes
           Effect.retry(Schedule.spaced("30 seconds")),
         ),
       );

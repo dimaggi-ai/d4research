@@ -2,8 +2,7 @@ import { msg, select, part, type Msg } from "gt-i18n";
 
 /**
  * Whole sentences for each T3 MCP tool row, keyed by the tool's labels from
- * `@d4research/shared/t3McpToolPresentation`. Resolve with `{ status }`, and for
- * `changeRequest` also `{ changeRequest, number }`.
+ * `@d4research/shared/t3McpToolPresentation`.
  */
 export interface T3ToolSentence {
   readonly detail: (values: { status: string }) => string | Msg;
@@ -1988,6 +1987,40 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
             declined: "Declined to send a message",
             stopped: "Stopped sending a message",
             other: "Sending a message",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Write\nWriting\nWrote\nT3 feedback",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Writing T3 feedback",
+            completed: "Wrote T3 feedback",
+            failed: "Failed to write T3 feedback",
+            declined: "Declined to write T3 feedback",
+            stopped: "Stopped writing T3 feedback",
+            other: "Writing T3 feedback",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Search\nSearching\nSearched\nT3 tools",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Searching T3 tools",
+            completed: "Searched T3 tools",
+            failed: "Failed to search T3 tools",
+            declined: "Declined to search T3 tools",
+            stopped: "Stopped searching T3 tools",
+            other: "Searching T3 tools",
           },
         )}`,
     },

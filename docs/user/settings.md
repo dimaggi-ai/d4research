@@ -51,9 +51,15 @@ In web and desktop, Nia's composer lets you change its model and, when supported
 reasoning effort. These choices are shared with Settings. You can attach images or
 files when the connected server supports attachments. Use the microphone to start a
 voice conversation. While Nia is running, choose **Queue** to send your next message
-after its current turn or **Steer** to update the current turn.
+after its current turn or **Steer** to update the current turn. The model for the tasks Nia
+starts is under **Tasks**.
 
-Nia shows the conversation for the selected context. Each model turn receives a compact status
+Nia shows the conversation for the selected context: your messages, Nia's replies, and the
+threads that wait for you. Reminders, task updates, and earlier actions are under **Activity**.
+To show tool calls too, turn on **Tool calls in chat**: in the chat's menu on web and desktop, or
+under **Activity** on iPhone and iPad.
+
+Each model turn receives a compact status
 digest; conversation content is fetched through a read tool when needed. The Nia
 settings section shows recent provider-reported input, output, and cache
 token counts. Missing counts appear as unavailable. Cache use depends on the
@@ -100,9 +106,9 @@ applies. Nia stops after ten messages in a row without one from you, or when a t
 after the last one. Threads that stopped more than two hours ago are left alone. To keep a thread
 stopped, settle, snooze, or archive it.
 
-Provider permission approvals for managed action threads remain manual. Proposed actions and
-their outcomes appear above the Nia conversation. These permissions do not grant authority to
-publish, push, or run sudo.
+Provider permission approvals for managed action threads remain manual. Proposed actions
+appear above the Nia conversation until you answer; their outcomes are under **Activity**. These
+permissions do not grant authority to publish, push, or run sudo.
 
 To give Nia more tools, open **Settings → General → MCP servers** and choose **Add MCP
 server**. Enter a command for a local server or a URL for a remote one. You can switch, edit, or

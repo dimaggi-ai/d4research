@@ -16,6 +16,7 @@ import {
   OrchestrationV2DomainEvent,
   type ServerProvider,
 } from "@d4research/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { DateTime, Deferred, Effect, Fiber, Layer, Schema, Stream } from "effect";
 import { InlineDelegationRunner } from "../mcp/toolkits/research/inlineDelegation.ts";
 import { OrchestrationEventStore } from "../persistence/OrchestrationEventStore.ts";
@@ -141,8 +142,11 @@ it.effect("leaves ordinary turns untouched", () =>
           Layer.mergeAll(
             Layer.mock(EventSinkV2)({}),
             Layer.mock(InlineDelegationRunner)({}),
-            Layer.mock(OrchestrationEventStore)({}),
-            IdAllocator.layer,
+            Layer.mock(OrchestrationEventStore)({
+              eventLogId: "test-log",
+              holdsCursor: () => true,
+            }),
+            IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
           ),
         ),
       ),
@@ -174,7 +178,7 @@ it.effect.each([
     }).pipe(
       Effect.provide(
         Layer.mergeAll(
-          IdAllocator.layer,
+          IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
           Layer.mock(InlineDelegationRunner)({
             run: (request) => {
               calls++;
@@ -187,7 +191,11 @@ it.effect.each([
               return Effect.succeed(answer);
             },
           }),
-          Layer.mock(OrchestrationEventStore)({ streamApplicationEvents: () => Stream.never }),
+          Layer.mock(OrchestrationEventStore)({
+            eventLogId: "test-log",
+            holdsCursor: () => true,
+            streamApplicationEvents: () => Stream.never,
+          }),
           Layer.mock(EventSinkV2)({
             writeIfRunCurrent: ({ events: next, effects: pending = [] }) => {
               effects.push(...pending);
@@ -237,7 +245,7 @@ it.effect("cancels adviser scope on interruption and persists a terminal tool re
       const stopped = yield* Deferred.make<void>();
       const events: OrchestrationV2DomainEvent[] = [];
       const layer = Layer.mergeAll(
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
         Layer.mock(InlineDelegationRunner)({
           run: () =>
             Deferred.succeed(started, undefined).pipe(
@@ -245,7 +253,11 @@ it.effect("cancels adviser scope on interruption and persists a terminal tool re
               Effect.ensuring(Deferred.succeed(stopped, undefined)),
             ),
         }),
-        Layer.mock(OrchestrationEventStore)({ streamApplicationEvents: () => Stream.never }),
+        Layer.mock(OrchestrationEventStore)({
+          eventLogId: "test-log",
+          holdsCursor: () => true,
+          streamApplicationEvents: () => Stream.never,
+        }),
         Layer.mock(EventSinkV2)({
           writeIfRunCurrent: ({ events: next }) => {
             events.push(...next);

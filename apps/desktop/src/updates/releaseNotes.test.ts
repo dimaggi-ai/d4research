@@ -3,6 +3,21 @@ import { describe, expect, it } from "vite-plus/test";
 import { normalizeDesktopUpdateReleaseNotes } from "./releaseNotes.ts";
 
 describe("normalizeDesktopUpdateReleaseNotes", () => {
+  it("preserves version and threshold comparisons mixed with HTML", () => {
+    const result = normalizeDesktopUpdateReleaseNotes(
+      "- Warn on Node < 24\n- Allow files > 1 MB\n- <b>Fix</b> flags",
+      "1.2.3",
+      "latest",
+    );
+    expect(result.releaseNotes).toEqual([
+      {
+        version: "1.2.3",
+        items: ["Fix flags", "Allow files > 1 MB", "Warn on Node < 24"],
+        totalItems: 3,
+      },
+    ]);
+  });
+
   it("shows the newest changes and counts all real changes", () => {
     const result = normalizeDesktopUpdateReleaseNotes(
       [
@@ -18,7 +33,7 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
         "- fix(opencode): handle child approvals, stops, and model catalogs by @human in #8480",
         "## New Contributors",
         "- @human made their first contribution in #8435",
-        "**Full Changelog**: https://github.com/dimaggi-ai/d4research/compare/old...new",
+        "**Full Changelog**: https://github.com/pingdotgg/t3code/compare/old...new",
       ].join("\n"),
       "0.0.36-nightly.20260828.1213",
       "nightly",
@@ -72,7 +87,7 @@ describe("normalizeDesktopUpdateReleaseNotes", () => {
         ...fixes,
         "<details>",
         "<summary>Full changelog</summary>",
-        "* fix: raw entry by @human in https://github.com/dimaggi-ai/d4research/pull/1",
+        "* fix: raw entry by @human in https://github.com/pingdotgg/t3code/pull/1",
         "</details>",
       ].join("\n"),
       "1.2.4",

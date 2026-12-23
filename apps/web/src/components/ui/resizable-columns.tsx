@@ -24,7 +24,10 @@ export function ResizableColumns(props: {
   secondMinPx?: number;
   className?: string;
   separatorLabel?: string;
+  /** Which columns are on screen. The first stays mounted either way, so it keeps its state. */
+  visible?: "both" | "first" | "second";
 }) {
+  const visible = props.visible ?? "both";
   const containerRef = useRef<HTMLDivElement>(null);
   const [ratio, setRatio] = useLocalStorage(props.storageKey, props.defaultRatio, Schema.Finite);
   const firstMinPx = props.firstMinPx ?? 160;
@@ -44,47 +47,60 @@ export function ResizableColumns(props: {
   return (
     <div
       ref={containerRef}
-      className={cn("grid h-full min-h-0 min-w-0", props.className)}
-      style={{ gridTemplateColumns: `${ratio * 100}% 5px minmax(0, 1fr)` }}
+      className={cn("relative grid h-full min-h-0 min-w-0", props.className)}
+      style={{
+        gridTemplateColumns:
+          visible === "both" ? `${ratio * 100}% 5px minmax(0, 1fr)` : "minmax(0, 1fr)",
+      }}
     >
       {/* The child stretches to the column: a flex item defaults to its content width, which left
           every caller's panel sized to its longest line and clipped instead of reflowing. */}
-      <div className="flex h-full min-h-0 min-w-0 overflow-hidden [&>*]:min-w-0 [&>*]:flex-1">
+      <div
+        inert={visible === "second"}
+        className={cn(
+          "flex h-full min-h-0 min-w-0 overflow-hidden [&>*]:min-w-0 [&>*]:flex-1",
+          visible === "second" && "pointer-events-none invisible absolute inset-0",
+        )}
+      >
         {props.first}
       </div>
-      <div
-        role="separator"
-        aria-label={props.separatorLabel ?? "Resize columns"}
-        aria-orientation="vertical"
-        aria-valuemin={15}
-        aria-valuemax={85}
-        aria-valuenow={Math.round(ratio * 100)}
-        tabIndex={0}
-        className="group relative z-10 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          updateFromClientX(event.clientX);
-        }}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-          updateFromClientX(event.clientX);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-          event.preventDefault();
-          setRatio((current) =>
-            Math.min(
-              MAX_RATIO,
-              Math.max(MIN_RATIO, current + (event.key === "ArrowLeft" ? -0.025 : 0.025)),
-            ),
-          );
-        }}
-      >
-        <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border/70 transition-colors group-hover:w-0.5 group-hover:bg-primary/50 group-focus-visible:w-0.5 group-focus-visible:bg-primary" />
-      </div>
-      <div className="flex h-full min-h-0 min-w-0 overflow-hidden [&>*]:min-w-0 [&>*]:flex-1">
-        {props.second}
-      </div>
+      {visible === "both" ? (
+        <div
+          role="separator"
+          aria-label={props.separatorLabel ?? "Resize columns"}
+          aria-orientation="vertical"
+          aria-valuemin={15}
+          aria-valuemax={85}
+          aria-valuenow={Math.round(ratio * 100)}
+          tabIndex={0}
+          className="group relative z-10 cursor-col-resize touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            updateFromClientX(event.clientX);
+          }}
+          onPointerMove={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            updateFromClientX(event.clientX);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            setRatio((current) =>
+              Math.min(
+                MAX_RATIO,
+                Math.max(MIN_RATIO, current + (event.key === "ArrowLeft" ? -0.025 : 0.025)),
+              ),
+            );
+          }}
+        >
+          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border/70 transition-colors group-hover:w-0.5 group-hover:bg-primary/50 group-focus-visible:w-0.5 group-focus-visible:bg-primary" />
+        </div>
+      ) : null}
+      {visible === "first" ? null : (
+        <div className="flex h-full min-h-0 min-w-0 overflow-hidden [&>*]:min-w-0 [&>*]:flex-1">
+          {props.second}
+        </div>
+      )}
     </div>
   );
 }

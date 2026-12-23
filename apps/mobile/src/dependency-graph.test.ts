@@ -35,9 +35,12 @@ function isRelevantForPlatform(filePath: string, platform: Platform): boolean {
 }
 
 function collectSourceFiles(dir: string, out: string[] = []): string[] {
-  for (const entry of NodeFS.readdirSync(dir)) {
-    const filePath = NodePath.join(dir, entry);
-    if (NodeFS.statSync(filePath).isDirectory()) {
+  for (const entry of NodeFS.readdirSync(dir, { withFileTypes: true })) {
+    const filePath = NodePath.join(dir, entry.name);
+    if (
+      entry.isDirectory() ||
+      (entry.isSymbolicLink() && NodeFS.statSync(filePath).isDirectory())
+    ) {
       collectSourceFiles(filePath, out);
     } else if (isGraphFile(filePath)) {
       out.push(filePath);
@@ -231,17 +234,18 @@ describe("mobile dependency graph", () => {
       });
 
     const ceilings: ReadonlyArray<readonly [Layer, Layer, number, string]> = [
-      ["state", "features", 7, "state must not add imports from features"],
+      // state -> features: upstream's linked-thread pairing, new-task workspace, pull-request
+      // list, and usage visibility edges, plus the fork's composer and connection hooks.
+      ["state", "features", 10, "state must not add imports from features"],
       ["lib", "features", 7, "lib must not add imports from features"],
       // components -> features: mostly the appearance preferences provider
       // and the layout toolbar bridges. Upstream's two PdfPreview variants
-      // also share the file feature's loading/error feedback, and upstream
-      // moved the citation and composer-context sheets into components.
-      ["components", "features", 40, "components must not add imports from features"],
-      // native -> features: native glue reading appearance/keyboard/review features.
-      // Upstream's font-family support added three appearance-provider reads
-      // (composer editors, enriched link variants) and a CopyTextButton import.
-      ["native", "features", 14, "native must not add imports from features"],
+      // also share the file feature's loading/error feedback, and upstream's menus
+      // report to the development perf probe.
+      ["components", "features", 41, "components must not add imports from features"],
+      // native -> features: native glue reading appearance/keyboard/review features, plus
+      // upstream's composer editors, link variants, code-block copy, and chip images.
+      ["native", "features", 15, "native must not add imports from features"],
       ["lib", "state", 12, "lib must not add imports from state"],
     ];
 

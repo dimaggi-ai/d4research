@@ -1,0 +1,388 @@
+{
+  "schemaVersion": 1,
+  "organization": "Example Corp",
+  "supportUrl": "https://it.example/t3",
+  "settings": {
+    "addProjectBaseDirectory": { "value": "", "locked": true },
+    "agentFeedback": { "value": { "mode": "off" }, "locked": true },
+    "agentMonitor": {
+      "value": {
+        "enabled": false,
+        "modelSelection": null,
+        "notificationsEnabled": false,
+        "stuckAfterMinutes": 15,
+        "notifyClasses": ["waiting", "stuck", "auth", "failed", "system"]
+      },
+      "locked": true
+    },
+    "almanac": {
+      "value": { "command": "", "url": "", "provider": "", "scope": "", "profile": "" },
+      "locked": true
+    },
+    "autoResumeAfterUsageLimit": { "value": true, "locked": true },
+    "autoResumeLimitedThreads": { "value": false, "locked": true },
+    "autoUpdateProviders": { "value": false, "locked": true },
+    "automaticGitFetchInterval": { "value": 30000, "locked": true },
+    "backgroundActivity": {
+      "value": { "schemaVersion": 1, "profile": "balanced", "overrides": {} },
+      "locked": true
+    },
+    "backgroundActivityProfile": { "value": "balanced", "locked": true },
+    "backgroundCompactionEnabled": { "value": false, "locked": true },
+    "branchNameInstructions": { "value": "", "locked": true },
+    "branchNamePrefix": { "value": "corp", "locked": false },
+    "branchNamingMode": { "value": "static", "locked": true },
+    "codexMcpToolApprovals": { "value": [], "locked": true },
+    "continueThreadsAfterServerUpdate": { "value": true, "locked": true },
+    "d4Agent": {
+      "value": {
+        "sessionIdleMinutes": 120,
+        "sessionBudgetPercent": 60,
+        "contextWindowTokens": null,
+        "agentThreadArchiveHours": null,
+        "limitFailover": "suggest",
+        "projectWorktreeBaseRefs": {},
+        "pipelineProjects": {},
+        "brainVaultPath": "",
+        "memoryEnabled": false,
+        "embeddingsEnabled": false,
+        "embeddingBaseUrl": null,
+        "embeddingModel": null,
+        "projectContexts": {},
+        "overviewSources": {},
+        "ctoEnabled": false,
+        "ctoBaseUrl": "http://127.0.0.1:9093",
+        "enabled": false,
+        "modelSelection": { "instanceId": "claudeAgent", "model": "claude-sonnet-5-5" },
+        "taskModelSelection": { "instanceId": "claudeAgent", "model": "claude-sonnet-5-5" },
+        "permissionMode": "read-only",
+        "heartbeatMinutes": null,
+        "quietHours": null,
+        "systemProbeEnabled": false,
+        "diskWarningPercent": 90,
+        "toolGuardUrl": null,
+        "mcpServers": []
+      },
+      "locked": true
+    },
+    "decision": { "value": { "baseUrl": "", "model": "openjev-0.1" }, "locked": true },
+    "defaultAppearance": { "value": "", "locked": true },
+    "defaultAppearanceSetAt": { "value": "", "locked": true },
+    "defaultAutoPull": { "value": false, "locked": true },
+    "defaultModelSelection": { "value": null, "locked": true },
+    "defaultProjectScripts": { "value": [], "locked": true },
+    "defaultRuntimeMode": { "value": "approval-required", "locked": true },
+    "defaultSidebarRowLayout": { "value": {}, "locked": true },
+    "defaultSidebarRowLayoutSetAt": { "value": "", "locked": true },
+    "defaultTheme": { "value": "", "locked": true },
+    "defaultThemeSetAt": { "value": "", "locked": true },
+    "defaultThreadEnvMode": { "value": "worktree", "locked": true },
+    "dev": { "value": { "scenarios": [], "activeScenario": "" }, "locked": true },
+    "deviceHosts": {
+      "value": [{ "kind": "ssh", "id": "mac-1", "label": "Mac 1", "target": "ci@mac-1" }],
+      "locked": true
+    },
+    "deviceOnboardingCompleted": { "value": false, "locked": true },
+    "disabledAgentMcpServers": { "value": [], "locked": true },
+    "disabledSkills": { "value": [], "locked": true },
+    "dismissedMcpSignIns": { "value": [], "locked": true },
+    "eagerMcpServers": { "value": [], "locked": true },
+    "easDeviceHosts": { "value": [], "locked": true },
+    "enableAgentBrowserAccess": { "value": false, "locked": true },
+    "enableAgentDeviceAccess": { "value": false, "locked": true },
+    "enableAssistantStreaming": { "value": false, "locked": true },
+    "enableDeviceSupport": { "value": false, "locked": true },
+    "enableLegacyTokenStreaming": { "value": false, "locked": true },
+    "enablePreviewTunnel": { "value": false, "locked": true },
+    "enableProviderUpdateChecks": { "value": true, "locked": true },
+    "environmentIcon": { "value": null, "locked": true },
+    "environmentName": { "value": "", "locked": true },
+    "fallbackModelSelection": { "value": null, "locked": true },
+    "deleteOldToolCalls": { "value": false, "locked": true },
+    "fastWorktreeCheckout": { "value": false, "locked": true },
+    "favorites": { "value": null, "locked": true },
+    "ghqCloneLayout": { "value": false, "locked": true },
+    "githubStarPromptDismissed": { "value": false, "locked": true },
+    "guestSharingEnabled": { "value": false, "locked": true },
+    "handoff": {
+      "value": {
+        "contextCompression": {
+          "mode": "bounded",
+          "judgeModel": "",
+          "judgeBaseUrl": "",
+          "secondaryJudgeModel": "",
+          "secondaryJudgeBaseUrl": "",
+          "enabled": false,
+          "backend": "local",
+          "localModel": "bonsai2-27b:latest",
+          "maxInputCharacters": 24000,
+          "maxOutputCharacters": 3000,
+          "customPrompt": ""
+        }
+      },
+      "locked": true
+    },
+    "hiddenThreadTags": { "value": [], "locked": true },
+    "hideTaggedThreads": { "value": false, "locked": true },
+    "idleCompaction": { "value": "off", "locked": true },
+    "idleCompactionAllowBackgroundWork": { "value": true, "locked": true },
+    "idleCompactionEnabled": { "value": false, "locked": true },
+    "idleCompactionMinutes": { "value": 5, "locked": true },
+    "idleCompactionTokens": { "value": 300000, "locked": true },
+    "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
+    "mcpGatewayEnabled": { "value": false, "locked": true },
+    "mcpServers": { "value": {}, "locked": true },
+    "multiworkBaseDirectory": { "value": "", "locked": true },
+    "newWorktreesStartFromOrigin": { "value": true, "locked": true },
+    "offeredSourceControlProviders": { "value": {}, "locked": true },
+    "pipelineTargetPolicy": { "value": "labeled-fallback", "locked": true },
+    "previousWorktreesDirectories": { "value": [], "locked": true },
+    "projectSettingsFolded": { "value": false, "locked": true },
+    "promptSuggestionsEnabled": { "value": true, "locked": true },
+    "providerDisplayNamesMigrated": { "value": false, "locked": true },
+    "providerHealthRefreshInterval": { "value": 300000, "locked": true },
+    "providerInstances": { "value": {}, "locked": true },
+    "providerModelPreferences": { "value": null, "locked": true },
+    "providers": {
+      "value": {
+        "codex": {
+          "enabled": true,
+          "binaryPath": "codex",
+          "homePath": "",
+          "shadowHomePath": "",
+          "launchArgs": "",
+          "webSearch": true,
+          "customModels": []
+        },
+        "claudeAgent": {
+          "enabled": true,
+          "binaryPath": "claude",
+          "configDir": "",
+          "homePath": "",
+          "customModels": [],
+          "launchArgs": "",
+          "autoCompactWindow": "",
+          "idleCompaction": "off"
+        },
+        "agy": {
+          "enabled": true,
+          "binaryPath": "agy",
+          "defaultModel": "default",
+          "launchArgs": "",
+          "customModels": []
+        },
+        "cursor": { "enabled": false, "customModels": [] },
+        "muse": {
+          "enabled": false,
+          "binaryPath": "muse",
+          "model": "",
+          "disableSandbox": false,
+          "sandboxNetwork": "",
+          "customModels": []
+        },
+        "grok": { "enabled": false, "binaryPath": "grok", "customModels": [] },
+        "junie": {
+          "enabled": true,
+          "binaryPath": "junie",
+          "defaultModel": "gpt-5.6-terra",
+          "customModels": []
+        },
+        "pi": { "enabled": false, "binaryPath": "pi", "launchArgs": "", "customModels": [] },
+        "acpRegistry": {
+          "source": "registry",
+          "enabled": true,
+          "agentId": "",
+          "commandPath": "",
+          "commandArgs": [],
+          "authMethodId": "",
+          "distribution": "auto",
+          "customModels": []
+        },
+        "opencode": {
+          "enabled": false,
+          "binaryPath": "opencode",
+          "serverUrl": "",
+          "serverPassword": "",
+          "customModels": []
+        },
+        "antigravity": {
+          "enabled": false,
+          "authMethod": "oauth-personal",
+          "apiKey": "",
+          "gcpProject": "",
+          "gcpLocation": "",
+          "binaryPath": "",
+          "customModels": []
+        }
+      },
+      "locked": true
+    },
+    "pullRequestMergeMethod": { "value": "squash", "locked": true },
+    "removeAgentCreditsOnMerge": { "value": false, "locked": true },
+    "research": {
+      "value": {
+        "notesFolder": "",
+        "scenarios": [],
+        "activeScenario": "",
+        "pipelinePrompt": "",
+        "promptFiles": [],
+        "bypassCompression": true
+      },
+      "locked": true
+    },
+    "responseStreamingMode": { "value": "paragraph", "locked": true },
+    "reviewGuideInstructions": { "value": "", "locked": true },
+    "reviewGuideModelSelection": { "value": null, "locked": true },
+    "reviewGuidesEnabled": { "value": false, "locked": true },
+    "secondBrain": {
+      "value": {
+        "path": "",
+        "injection": {
+          "enabled": true,
+          "coreBudgetChars": 8000,
+          "retrievalBudgetChars": 6000,
+          "retrievalResults": 4
+        },
+        "capture": "off",
+        "writeMode": "review",
+        "embeddings": {
+          "enabled": false,
+          "model": "nomic-embed-text",
+          "baseUrl": "http://127.0.0.1:11434"
+        },
+        "generateIndex": true,
+        "staleProjectDays": 30,
+        "reconcileIntervalSeconds": 300
+      },
+      "locked": true
+    },
+    "secretProviders": { "value": {}, "locked": true },
+    "sidebarAutoSettleAfterDays": { "value": 7, "locked": true },
+    "sidebarAutoSettleKeepPullRequests": { "value": false, "locked": true },
+    "sidebarAutoSettleMode": { "value": "never", "locked": true },
+    "sidebarAutoSettleOnMerge": { "value": true, "locked": true },
+    "simlockDeviceHosts": { "value": [], "locked": true },
+    "simlockDeviceHostsEnabled": { "value": false, "locked": true },
+    "skills": {
+      "value": { "enabledForNia": [], "enabledByDefault": [], "enabledByThread": {} },
+      "locked": true
+    },
+    "snoozeLimitedThreads": { "value": false, "locked": true },
+    "snoozePresets": {
+      "value": [
+        { "kind": "after", "minutes": 60 },
+        { "kind": "after", "minutes": 180 },
+        { "kind": "at", "day": "today", "time": "18:00" },
+        { "kind": "at", "day": "tomorrow", "time": "09:00" },
+        { "kind": "at", "day": "monday", "time": "09:00" }
+      ],
+      "locked": true
+    },
+    "sourceControlHosts": { "value": {}, "locked": true },
+    "sourceControlWriterModelSelection": { "value": null, "locked": true },
+    "sourceControlWritingStyle": {
+      "value": {
+        "mode": "repo_conventions",
+        "customInstructions": "",
+        "followChangeRequestTemplates": true
+      },
+      "locked": true
+    },
+    "speechAcceleration": { "value": "auto", "locked": true },
+    "speechModelId": { "value": "handy-computer/parakeet-unified-en-0.6b-gguf", "locked": true },
+    "speechModelUnloadTimeout": { "value": "min_15", "locked": true },
+    "speechPostProcessingModelSelection": { "value": null, "locked": true },
+    "speechProjectCustomWords": { "value": [], "locked": true },
+    "storageCleanup": {
+      "value": {
+        "worktreeKeepWhen": "uncommitted-changes",
+        "worktreeAfterDays": 7,
+        "worktreeSettledAfterDays": 3,
+        "worktreeOnMerge": false,
+        "worktreeOnDelete": false,
+        "worktreeUnchanged": false,
+        "browserArtifactsAfterDays": 14,
+        "logsAfterDays": 30
+      },
+      "locked": true
+    },
+    "stormGate": {
+      "value": {
+        "mode": "managed",
+        "url": "",
+        "credentialsFile": "",
+        "enabled": false,
+        "command": "",
+        "namespace": ""
+      },
+      "locked": true
+    },
+    "textGenerationModelSelection": {
+      "value": {
+        "instanceId": "codex",
+        "model": "gpt-6-luna",
+        "options": [{ "id": "reasoningEffort", "value": "low" }]
+      },
+      "locked": true
+    },
+    "textGenerators": { "value": {}, "locked": true },
+    "threadGroupsEnabled": { "value": false, "locked": true },
+    "threadTitleInstructions": { "value": "", "locked": true },
+    "usageHistoryRetentionDays": { "value": 92, "locked": true },
+    "usageLimitSources": { "value": {}, "locked": true },
+    "usageModelAliases": { "value": {}, "locked": true },
+    "usageModelFilter": { "value": { "include": [{ "model": "gpt-6-luna" }] }, "locked": true },
+    "usagePriceOverrides": { "value": {}, "locked": true },
+    "workflowSkippedRunsKept": { "value": 500, "locked": true },
+    "workflowsEnabled": { "value": false, "locked": true },
+    "worktreeCleanup": { "value": { "mode": "off" }, "locked": true },
+    "worktreeSubmodules": { "value": "recursive", "locked": true },
+    "worktreesDirectory": { "value": "", "locked": true }
+  },
+  "limits": {
+    "maxRuntimeMode": "auto-accept-edits",
+    "clients": ["desktop", "local-browser"],
+    "connect": false,
+    "webhookTasks": false,
+    "telemetry": false,
+    "browserCookieImport": false,
+    "previewTunnel": false,
+    "worktreeLayoutCommands": false,
+    "linkedEnvironments": false,
+    "providers": {
+      "allowedDrivers": [
+        "codex",
+        "claudeAgent",
+        "cursor",
+        "fx",
+        "opencode",
+        "antigravity",
+        "kiro",
+        "pi",
+        "muse",
+        "acpRegistry",
+        "deepseek",
+        "agy",
+        "grok",
+        "junie"
+      ],
+      "instances": {
+        "claudeAgent": {
+          "locked": true,
+          "binaryPath": "/opt/claude/bin/claude",
+          "environment": [{ "name": "CLAUDE_CODE_USE_BEDROCK", "value": "1" }]
+        },
+        "codex": {
+          "locked": false,
+          "launchArgs": "--strict-config",
+          "environment": [{ "name": "HTTPS_PROXY", "value": "http://gateway" }]
+        }
+      }
+    },
+    "updates": {
+      "mode": "auto",
+      "feedUrl": "https://updates.example/t3",
+      "allowNightly": false
+    }
+  }
+}

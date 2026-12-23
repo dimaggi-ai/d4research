@@ -1,5 +1,28 @@
 import type { ScopedThreadRef, ThreadId } from "@d4research/contracts";
 
+/** Base UI updates omit undefined; clear actions with defined actionProps and empty children, treated as
+ * invisible. */
+export function hasVisibleToastAction(actionProps: unknown): boolean {
+  if (actionProps == null || typeof actionProps !== "object") {
+    return false;
+  }
+  if (!("children" in actionProps)) {
+    return false;
+  }
+  const children = actionProps.children;
+  return children != null && children !== false && children !== "";
+}
+
+const LONG_ERROR_TOAST_DESCRIPTION_MIN_CHARS = 180;
+
+export function isLongErrorToastDescription(type: unknown, description: unknown): boolean {
+  return (
+    type === "error" &&
+    typeof description === "string" &&
+    description.length >= LONG_ERROR_TOAST_DESCRIPTION_MIN_CHARS
+  );
+}
+
 export function shouldHideCollapsedToastContent(
   visibleToastIndex: number,
   visibleToastCount: number,

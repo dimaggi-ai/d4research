@@ -1,3 +1,4 @@
+import { launchTag } from "@d4research/client-runtime/d4-agent-action";
 import type {
   D4AgentAction,
   D4AgentActionSummary,
@@ -7,7 +8,7 @@ import type {
   ProjectId,
   D4AgentSettings,
 } from "@d4research/contracts";
-import { D4AgentError, ThreadId } from "@d4research/contracts";
+import { D4AgentError } from "@d4research/contracts";
 import * as Schema from "effect/Schema";
 import {
   threadRuntimeIsActive,
@@ -69,43 +70,6 @@ export function projectBelongsToAgentContext(
   return context === "Global" || mappings[projectId] === context;
 }
 
-/** The thread an action acts on, so its card can name and open it. */
-export function actionTargetThread(
-  record: Pick<D4AgentActionSummary, "type" | "targetId">,
-): ThreadId | null {
-  return record.type === "send" ||
-    record.type === "interrupt" ||
-    record.type === "resume" ||
-    record.type === "continue-on" ||
-    record.type === "answer" ||
-    record.type === "archive" ||
-    record.type === "auto-archive"
-    ? ThreadId.make(record.targetId)
-    : null;
-}
-
-// Context switches carry a readable server-filled preview; launches name their project; thread
-// actions name their thread. Host commands and reminders already show their text as the detail,
-// so their target, which repeats it, is not shown.
-export function actionHeading(
-  record: Pick<D4AgentActionSummary, "type" | "targetId" | "preview">,
-  projectTitle?: string,
-  threadTitle?: string,
-): { title: string; detail: string } {
-  if (record.type === "switch-context") return { title: record.preview, detail: "" };
-  if (launchTag(record.type) !== null)
-    return { title: projectTitle ?? record.targetId, detail: record.preview };
-  if (record.type === "pc") return { title: "Host command", detail: record.preview };
-  if (record.type === "remind") return { title: "Reminder", detail: record.preview };
-  if (record.type === "continue-on")
-    return { title: threadTitle ?? record.targetId, detail: record.preview };
-  if (record.type === "cancel-reminder") return { title: "Cancel reminder", detail: "" };
-  return {
-    title: `${record.type} · ${(actionTargetThread(record) && threadTitle) || record.targetId}`,
-    detail: record.preview,
-  };
-}
-
 /** The untruncated text a pending card shows, where the summary preview is capped. */
 export function actionFullText(action: D4AgentAction): string | null {
   if (action.type === "activate-routine")
@@ -116,19 +80,6 @@ export function actionFullText(action: D4AgentAction): string | null {
   if (action.type === "pc") return action.command;
   if (action.type === "answer") return JSON.stringify(action.answers);
   return null;
-}
-
-/** The tag of an action that creates a thread, or null for every other action. */
-export function launchTag(type: D4AgentActionSummary["type"]): string | null {
-  return type === "prepare-routine"
-    ? "Prepare routine"
-    : type === "start"
-      ? "New thread"
-      : type === "research"
-        ? "Research"
-        : type === "pipeline"
-          ? "Pipeline"
-          : null;
 }
 
 export function approveLabel(type: D4AgentActionSummary["type"]): string {

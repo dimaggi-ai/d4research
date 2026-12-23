@@ -1,5 +1,4 @@
 import { EnvironmentId, ProjectId } from "@d4research/contracts";
-import { savedViewNameError } from "@d4research/client-runtime/saved-views";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -70,6 +70,10 @@ class FakeElement {
     return false;
   }
 
+  getAttribute(name: string) {
+    return this.attributes.get(name) ?? null;
+  }
+
   setAttribute(name: string, value: string) {
     this.attributes.set(name, value);
   }

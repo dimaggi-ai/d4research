@@ -1,4 +1,3 @@
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@d4research/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -48,6 +47,104 @@ describe("main app return location", () => {
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
     // Only the thread's own entry, never the entry before this document.
     expect(go.mock.calls).toEqual([[-1]]);
+  });
+
+  // Client navigation drops the trailing slash; only a page load keeps it in the pathname.
+  it("closes Usage loaded at its trailing-slash URL", async () => {
+    await using screen = await render(<ReturnControls />, { router: "/usage/" });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).not.toMatch(/^\/usage\/?$/));
+  });
+
+  it("does not return Back to a utility page loaded at its trailing-slash URL", async () => {
+    await using screen = await render(<ReturnControls />, { router: "/workflows/" });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    await settled(router, router.navigate({ href: "/pull-requests" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to app" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).not.toBe("/pull-requests"));
+    expect(router.state.location.pathname).not.toMatch(/^\/workflows\/?$/);
+  });
+
+  it("closes Settings opened over agent sign-in approval to the page before it", async () => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ href: "/approve-agent" }));
+    await settled(router, router.navigate({ href: "/settings/general" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
+  });
+
+  it("closes Settings to the page before it after Back from the Settings project importer", async () => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ href: "/settings/projects" }));
+    await settled(router, router.navigate({ href: "/welcome#projects:environment-one" }));
+    // The importer's Back, as the /welcome route wires it.
+    await settled(router, router.navigate({ to: "/settings/projects", replace: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
+  });
+
+  it("closes Settings to the page before it after history back from the Settings project importer", async () => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ href: "/settings/projects" }));
+    await settled(router, router.navigate({ href: "/welcome#projects:environment-one" }));
+    router.history.back();
+    await vi.waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/settings/projects"),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
+  });
+
+  it("leaves no stop on Settings for history back after Start from the Settings importer", async () => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ href: "/settings/about" }));
+    await settled(router, router.navigate({ href: "/welcome#agents:environment-one" }));
+    // The importer's Start, as the /welcome route's onDone wires it.
+    await settled(router, router.navigate({ to: "/", replace: true }));
+    router.history.back();
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe(THREAD_PATH));
+  });
+
+  it("closes Settings after Back from a project importer that has no page before it", async () => {
+    await using screen = await render(<ReturnControls />, {
+      router: "/welcome#projects:environment-one",
+    });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ to: "/settings/projects", replace: true }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
+  it("closes Settings opened over the Settings project importer back to the importer", async () => {
+    const importerHref = "/welcome#projects:environment-one";
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ href: "/settings/projects" }));
+    await settled(router, router.navigate({ href: importerHref }));
+    await settled(router, router.navigate({ href: "/settings/providers" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.href).toBe(importerHref));
   });
 
   it("leaves no stop on Settings for history back after it closes", async () => {

@@ -1,7 +1,5 @@
 import { EnvironmentId, ProjectId } from "@d4research/contracts";
 import { describe, expect, it } from "vite-plus/test";
-
-import { findScopedProject } from "./pullRequestList.logic";
 import { pullRequestFilterProjects } from "@d4research/client-runtime/pull-request-project-filter";
 
 const cups = EnvironmentId.make("env-cups");
@@ -14,7 +12,7 @@ const labels = new Map([
 function project(
   id: string,
   environmentId = nucbox,
-  canonicalKey: string | null = "github.com/dimaggi-ai/d4research",
+  canonicalKey: string | null = "github.com/pingdotgg/t3code",
 ) {
   return {
     id: ProjectId.make(id),

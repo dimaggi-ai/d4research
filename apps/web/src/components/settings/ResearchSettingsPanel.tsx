@@ -27,6 +27,7 @@ import {
   resolveResearchDirectives,
   type DirectiveSuggestion,
 } from "../../researchPipeline";
+import { readableTextFile } from "../../lib/pastedContext";
 import { ACCEPTED_PROMPT_FILE_SUFFIXES, mergePromptFiles } from "../../lib/promptFiles";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -43,13 +44,14 @@ import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { SettingsPageContainer } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 // Reserved dropdown value for the "Add scenario…" action; scenario names are
 // validated against RESEARCH_SCENARIO_NAME_REGEX so this can never collide.
 const ADD_SCENARIO_VALUE = "__add_scenario__";
 
 export function ResearchSettingsPanel() {
+  const searchableSetting = useSearchableSetting();
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
   const serverProviders = useAtomValue(primaryServerProvidersAtom);
@@ -120,7 +122,7 @@ export function ResearchSettingsPanel() {
 
   const attachFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const result = await mergePromptFiles(promptFiles, Array.from(files));
+    const result = await mergePromptFiles(promptFiles, Array.from(files, readableTextFile));
     setFileError(result.errors.length > 0 ? result.errors.join(" ") : null);
     updateScenario({ promptFiles: result.promptFiles });
   };
@@ -461,6 +463,7 @@ function NotesFolderSettings() {
 }
 
 function NotesFolderRow({ environmentId }: { environmentId: EnvironmentId }) {
+  const searchableSetting = useSearchableSetting();
   const folder = useEnvironmentSettings(environmentId).research.notesFolder;
   const update = useUpdateEnvironmentSettings(environmentId);
   const canWrite = useEnvironmentScope(environmentId, AuthSettingsWriteScope);

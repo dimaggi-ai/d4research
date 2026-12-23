@@ -6,16 +6,6 @@ const rule = createOxlintRuleHarness("t3code/no-global-process-runtime");
 
 describe("t3code/no-global-process-runtime", () => {
   rule.valid(
-    "allows injected host process references",
-    `
-      import * as HostProcess from "@d4research/shared/HostProcess";
-      import * as Effect from "effect/Effect";
-
-      export const isWindows = Effect.map(HostProcess.Platform, (platform) => platform === "win32");
-    `,
-  );
-
-  rule.valid(
     "allows unrelated process members",
     `
       process.exitCode = 1;

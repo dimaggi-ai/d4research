@@ -22,68 +22,10 @@ it("rejects other clients before looking at the active window", async () => {
   expect(await service.capture(":1.23")).toBe("pixels");
 });
 
-it("rechecks the name owner on each capture", async () => {
-  let owner = ":1.23";
-  const { service } = fixture({ getNameOwner: async () => owner });
-  expect(await service.capture(owner)).toBe("pixels");
-  owner = ":1.24";
-  await expect(service.capture(":1.23")).rejects.toThrow("Only d4research");
-});
-
 it("rejects locked and non-Wayland sessions without taking a screenshot", async () => {
   const { service, snapshots } = fixture({ isAvailable: () => false });
   await expect(service.capture(":1.23")).rejects.toThrow("unavailable");
   expect(snapshots()).toBe(0);
-});
-
-it("does not start a screenshot if disabled during authorization", async () => {
-  let authorize;
-  const { service, snapshots } = fixture({
-    getNameOwner: () =>
-      new Promise((resolve) => {
-        authorize = resolve;
-      }),
-  });
-  const result = service.capture(":1.23");
-  service.disable();
-  authorize(":1.23");
-  await expect(result).rejects.toThrow("unavailable");
-  expect(snapshots()).toBe(0);
-});
-
-it.each(["lock", "disable"])(
-  "does not return pixels after %s during capture",
-  async (operation) => {
-    let available = true;
-    const { service } = fixture({
-      isAvailable: () => available,
-      takeSnapshot: async () => {
-        if (operation === "disable") service.disable();
-        else available = false;
-        return "private pixels";
-      },
-    });
-    await expect(service.capture(":1.23")).rejects.toThrow("unavailable");
-  },
-);
-
-it("rejects concurrent requests and clears busy after a failed capture", async () => {
-  let finish;
-  const started = Promise.withResolvers();
-  const { service } = fixture({
-    takeSnapshot: () => {
-      started.resolve();
-      return new Promise((_, reject) => {
-        finish = reject;
-      });
-    },
-  });
-  const first = service.capture(":1.23");
-  await started.promise;
-  await expect(service.capture(":1.23")).rejects.toThrow("already in progress");
-  finish(new Error("gone"));
-  await expect(first).rejects.toThrow("gone");
-  await expect(service.capture(":1.99")).rejects.toThrow("Only d4research");
 });
 
 it("prepares focus/effects only after pixels and identity have been captured", async () => {

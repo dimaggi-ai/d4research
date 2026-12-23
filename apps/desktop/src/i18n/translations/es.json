@@ -1,367 +1,193 @@
 {
-  "9efc169699f9552b": "d4research failed to start",
-  "eb7a98801da6a8d7": "This T3 home is unavailable",
-  "0d4569fb5cff90e0": "Checking for a newer version…",
-  "be924a534cb8ecc5": [
-    "Version ",
-    [
-      "version"
-    ],
-    " is available. It can contain a fix."
+  "9efc169699f9552b": "d4research no pudo iniciarse",
+  "eb7a98801da6a8d7": "Este directorio de T3 no está disponible",
+  "e7c7952ecb630fef": "Introduce la URL raíz de un servidor de desarrollo de d4research activo en este dispositivo, en tu LAN o en tu tailnet.",
+  "be9c862bf6362cf6": "Introduce la ruta completa de una carpeta de compilación que contenga index.html.",
+  "2fcf62b16083c240": "No se pudo guardar la preferencia de interfaz",
+  "e65bbe9fcd576a10": "Aceptar",
+  "a296e790f9a214aa": ["¿Cambiar a ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": ["Al cambiar, se cerrará ", ["runningApp"], ". Los comandos de los terminales locales se detendrán y los agentes en ejecución podrían interrumpirse."],
+  "ca6445ddae9080f7": ["Cambiar a ", ["requestedApp"]],
+  "0d4569fb5cff90e0": "Buscando una versión más reciente…",
+  "be924a534cb8ecc5": ["La versión ", ["version"], " está disponible. Puede incluir una corrección."],
+  "72dea87608e4858d": ["Actualizar a ", ["version"]],
+  "6c20f0e321c37953": ["Descargando ", ["version"], "."],
+  "c94fd55a1205c79a": ["Descargando ", ["version"], " (", ["percent"], " %)."],
+  "542df728e6d87def": "Busca actualizaciones en la página de versiones.",
+  "c53bda742e62e95f": "Abrir versiones",
+  "c9205c4c6f68b323": "La política gestionada de tu organización impidió que d4research se iniciara. Envía los detalles de abajo a tu administrador de TI.",
+  "e115551ce5d9ab53": "Esta versión de d4research no admite el historial de migraciones de la base de datos. Usa la compilación que escribió por última vez en la base de datos o instala una actualización compatible.",
+  "2a1bb6d6e945a5e9": "Copiar detalles",
+  "36376190a4b2e0fa": "Salir",
+  "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
+  "4b99117c06a10209": ["Versión ", ["version"], ". Registros: ", ["logDir"]],
+  "a54a0d5b9c821d1a": ["Versión ", ["version"], ". d4research lo vuelve a intentar en segundo plano. Registros: ", ["logDir"]],
+  "01d33fee63a48a14": "d4research no pudo iniciarse",
+  "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
+  "9e9e576f41f2ba1d": "d4research usará el backend de Windows en este inicio y volverá a intentar WSL la próxima vez que se abra la app.",
+  "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
+  "76f293443fb4a021": "Se usa el backend de Windows para que d4research pueda abrirse. Vuelve a activar el backend de WSL en Ajustes > Compartir y acceso cuando la distro de WSL esté arreglada.",
+  "da2b0a3292c0ec22": "Otro servidor de d4research, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `t3 update`. Si el lanzador antiguo no puede actualizarse, ejecuta `t3 service uninstall` y, si quieres, reinstálalo con `t3 service install` desde una CLI actual. Usa `npx d4research@latest` si falta `t3` o está desactualizado, y pasa `--base-dir` con el directorio de T3 del servicio a cada comando. Después vuelve a abrir d4research. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución.",
+  "88ff3295cad2f813": [
+    "Otro servidor de d4research, como el servicio en segundo plano, está usando este directorio de datos, o hay configurado un servicio en segundo plano antiguo para él. Detén ese servidor o prueba `t3 update`. Si el lanzador antiguo no puede actualizarse, ejecuta `t3 service uninstall` y, si quieres, reinstálalo con `t3 service install` desde una CLI actual. Usa `npx d4research@latest` si falta `t3` o está desactualizado, y pasa `",
+    ["flag"],
+    "` a cada comando. Después vuelve a abrir d4research. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
   ],
-  "72dea87608e4858d": [
-    "Update to ",
-    [
-      "version"
-    ]
-  ],
-  "35f67807d7887f72": [
-    "Downloading ",
-    [
-      "version"
-    ],
-    ". d4research restarts when the download is done."
-  ],
-  "b546da821c1d1710": [
-    "Downloading ",
-    [
-      "version"
-    ],
-    " (",
-    [
-      "percent"
-    ],
-    "%). d4research restarts when the download is done."
-  ],
-  "bf2b26aeee1552f1": [
-    "Version ",
-    [
-      "version"
-    ],
-    " started correctly on this computer. Download it and install it to go back."
-  ],
-  "518893f91e445430": [
-    "Download ",
-    [
-      "version"
-    ]
-  ],
-  "60372d4553a730fd": "Get a different version from the releases page.",
-  "c53bda742e62e95f": "Open releases",
-  "c9205c4c6f68b323": "Your organization's managed policy stopped d4research from starting. Send the details below to your IT administrator.",
-  "01d33fee63a48a14": "d4research could not start",
-  "2a1bb6d6e945a5e9": "Copy details",
-  "36376190a4b2e0fa": "Quit",
-  "8ac85f6f6b935f15": "The server wrote no output.",
-  "a54a0d5b9c821d1a": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". d4research tries again in the background. Logs: ",
-    [
-      "logDir"
-    ]
-  ],
-  "4f12f349194f1c68": "WSL backend is still unavailable",
-  "9e9e576f41f2ba1d": "d4research will use the Windows backend for this launch and retry WSL the next time the app starts.",
-  "1d2cdba7f33a334f": "WSL backend couldn't start",
-  "76f293443fb4a021": "Falling back to the Windows backend so d4research can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "da2b0a3292c0ec22": "Another d4research server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx d4research@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "c31bbb359b69e2dd": [
-    "The d4research background service is using this T3 home (PID ",
-    [
-      "pid"
-    ],
-    ", port ",
-    [
-      "port"
-    ],
-    ", version ",
-    [
-      "version"
-    ],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
-  "6e91e4cd3249df6e": [
-    "The d4research background service is using this T3 home (PID ",
-    [
-      "pid"
-    ],
-    ", port ",
-    [
-      "port"
-    ],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
-  ],
+  "426d7219b1568983": ["El servicio en segundo plano de d4research está usando este directorio de T3 (PID ", ["pid"], ", puerto ", ["port"], ", versión ", ["version"], "). Detenlo con `", ["command"], "` y vuelve a abrir d4research. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."],
+  "fd0b09f4c6051bd3": ["El servicio en segundo plano de d4research está usando este directorio de T3 (PID ", ["pid"], ", puerto ", ["port"], "). Detenlo con `", ["command"], "` y vuelve a abrir d4research. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."],
   "7dbdd353e9723e4a": [
-    "Another d4research server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    [
-      "pid"
-    ],
-    ", port ",
-    [
-      "port"
-    ],
-    ", version ",
-    [
-      "version"
-    ],
-    "). If a d4research app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
+    "Otro servidor de d4research (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    ", versión ",
+    ["version"],
+    "). Si lo inició por SSH una app de d4research en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir d4research. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
   ],
   "a1c650d2b8bd0736": [
-    "Another d4research server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    [
-      "pid"
-    ],
-    ", port ",
-    [
-      "port"
-    ],
-    "). If a d4research app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen d4research. You can also set a separate T3CODE_HOME and pair with the running server."
+    "Otro servidor de d4research (por ejemplo, `t3 serve` o uno iniciado por SSH) está usando este directorio de T3 (PID ",
+    ["pid"],
+    ", puerto ",
+    ["port"],
+    "). Si lo inició por SSH una app de d4research en otra máquina, esa app lo reinicia: quita o desconecta allí ese entorno SSH, o cierra esa app. Después detén el servidor y vuelve a abrir d4research. También puedes definir otro T3CODE_HOME y emparejarte con el servidor en ejecución."
   ],
-  "90ccaf218f2b1927": "Set up Screen Recording",
-  "bec9cd92b8557fb9": "Set up Accessibility",
-  "b4083a48aa3b4572": "Set up Full Disk Access",
-  "399c67c8d01fcfa7": "Close permission helper",
-  "4dd84752076f0f88": "↑ Drag d4research into the list above",
-  "c5c641957b3e43ed": "Drag d4research to System Settings, or click to reveal in Finder",
-  "8930286b4c6e67d8": "No trusted authority issued this certificate.",
-  "fafa28a9a0c86ad8": "This certificate is not for this address.",
-  "534feb3050ddeb82": "This certificate has expired or is not valid yet.",
-  "b5c3a0e2519a5be0": [
-    [
-      "origin"
-    ],
-    " wants to use your camera and microphone"
-  ],
-  "b1ae3d5ae4066f18": [
-    [
-      "origin"
-    ],
-    " wants to use your microphone"
-  ],
-  "fae6dfa023d0a4a4": [
-    [
-      "origin"
-    ],
-    " wants to use your camera"
-  ],
-  "90d2b8528269f143": "macOS blocked d4research from using your camera and microphone",
-  "8bb01f2ce929f078": "macOS blocked d4research from using your microphone",
-  "55bc668fec24c4a0": "macOS blocked d4research from using your camera",
-  "c345d00924a92be1": "Open",
-  "744985ab3a0d1e4e": "Cancel",
-  "7fbe6d61df6b59b8": [
-    "Open this ",
-    [
-      "protocol"
-    ],
-    " link?"
-  ],
-  "e2bde7802b0fb8b2": [
-    "A page in the browser wants to open another application:\n\n",
-    [
-      "url"
-    ]
-  ],
-  "c4e4ae0b8fe1b147": "Trust and Remember",
-  "1c99bdb4ea717497": [
-    [
-      "host"
-    ],
-    " has an untrusted certificate"
-  ],
-  "cf80c5ce72c27154": [
-    "Issued to: ",
-    [
-      "name"
-    ]
-  ],
-  "b6276c40af82225c": [
-    "Issued by: ",
-    [
-      "name"
-    ]
-  ],
-  "d6aea91e5a2a33c0": [
-    "Valid: ",
-    [
-      "start"
-    ],
-    " – ",
-    [
-      "end"
-    ]
-  ],
-  "b6885e2f5a4dda1a": [
-    "Fingerprint: ",
-    [
-      "fingerprint"
-    ]
-  ],
-  "adb80c5e0028772a": "Trust it only if you know this certificate belongs to the site. Clearing this browser profile's cookies forgets it.",
-  "08b5d738539b7463": [
-    "Could not trust the certificate for ",
-    [
-      "host"
-    ]
-  ],
-  "2e7d9392f7b7a030": "d4research could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
-  "68efd8afc5acda41": "Allow",
-  "b99b41c2bbd45a69": "Block",
-  "50f30c68d9047924": [
-    [
-      "origin"
-    ],
-    " wants to know your location"
-  ],
-  "d2531b5fc19c58b3": [
-    [
-      "origin"
-    ],
-    " wants to see text and images copied to the clipboard"
-  ],
-  "e65bbe9fcd576a10": "OK",
-  "a23f326b9975bb4f": "Allow d4research in System Settings › Privacy & Security, then restart d4research.",
-  "2605288cfd106cc8": [
-    "Preview · ",
-    [
-      "title"
-    ]
-  ],
-  "5fc83e63e028cfed": "Browser preview",
-  "9a977b37cce7d9ea": "Unnamed passkey",
-  "8cfcc2b2943aae3e": "Choose a passkey",
+  "8d0e24a49eef1cd1": "Comprueba el servidor de desarrollo y vuelve a intentarlo.",
+  "84da4a267b180590": "Compila la app web en esta carpeta. La ventana se recarga cuando aparece index.html.",
+  "248cca9d2ff58753": "Frontend personalizado no disponible",
+  "54aa046892677e0e": "Reintentar",
+  "986a47a9a75b3176": "Usar el frontend incluido",
+  "90ccaf218f2b1927": "Configurar Grabación de pantalla",
+  "bec9cd92b8557fb9": "Configurar Accesibilidad",
+  "b4083a48aa3b4572": "Configurar Acceso total al disco",
+  "399c67c8d01fcfa7": "Cerrar el asistente de permisos",
+  "4dd84752076f0f88": "↑ Arrastra d4research a la lista de arriba",
+  "c5c641957b3e43ed": "Arrastra d4research a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
+  "8930286b4c6e67d8": "Ninguna autoridad de confianza emitió este certificado.",
+  "fafa28a9a0c86ad8": "Este certificado no es para esta dirección.",
+  "534feb3050ddeb82": "Este certificado ha caducado o aún no es válido.",
+  "b5c3a0e2519a5be0": [["origin"], " quiere usar tu cámara y tu micrófono"],
+  "b1ae3d5ae4066f18": [["origin"], " quiere usar tu micrófono"],
+  "fae6dfa023d0a4a4": [["origin"], " quiere usar tu cámara"],
+  "90d2b8528269f143": "macOS ha impedido que d4research use tu cámara y tu micrófono",
+  "8bb01f2ce929f078": "macOS ha impedido que d4research use tu micrófono",
+  "55bc668fec24c4a0": "macOS ha impedido que d4research use tu cámara",
+  "c345d00924a92be1": "Abrir",
+  "744985ab3a0d1e4e": "Cancelar",
+  "a1f25b9eb19f653d": ["No se puede cambiar a ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Comprueba que la aplicación siga instalada y que tengas permiso para abrirla.",
+  "bc6141a0927f0417": ["Después de este mensaje, se cerrará ", ["runningApp"], ". Abre ", ["requestedApp"], " manualmente para continuar."],
+  "7fbe6d61df6b59b8": ["¿Abrir este enlace ", ["protocol"], "?"],
+  "e2bde7802b0fb8b2": ["Una página del navegador quiere abrir otra aplicación:\n\n", ["url"]],
+  "c4e4ae0b8fe1b147": "Confiar y recordar",
+  "1c99bdb4ea717497": [["host"], " tiene un certificado que no es de confianza"],
+  "cf80c5ce72c27154": ["Emitido para: ", ["name"]],
+  "b6276c40af82225c": ["Emitido por: ", ["name"]],
+  "d6aea91e5a2a33c0": ["Válido: ", ["start"], " – ", ["end"]],
+  "b6885e2f5a4dda1a": ["Huella digital: ", ["fingerprint"]],
+  "adb80c5e0028772a": "Confía en él solo si sabes que este certificado pertenece al sitio. Al borrar las cookies de este perfil del navegador se olvida.",
+  "08b5d738539b7463": ["No se pudo confiar en el certificado de ", ["host"]],
+  "2e7d9392f7b7a030": "d4research no pudo guardar esta aprobación, así que la página sigue bloqueada. Comprueba que el disco no está lleno y que se puede escribir en su carpeta de datos y vuelve a intentarlo.",
+  "68efd8afc5acda41": "Permitir",
+  "b99b41c2bbd45a69": "Bloquear",
+  "50f30c68d9047924": [["origin"], " quiere conocer tu ubicación"],
+  "d2531b5fc19c58b3": [["origin"], " quiere ver el texto y las imágenes copiados al portapapeles"],
+  "a23f326b9975bb4f": "Permite d4research en Ajustes del Sistema › Privacidad y seguridad y, después, reinicia d4research.",
+  "3dc72d36f773ee32": "Salir",
+  "21da1557b49dac2b": "Permanecer",
+  "91e43e48467582a4": "¿Salir de esta página?",
+  "024cc23f99870bbd": "Es posible que los cambios que hiciste no se guarden.",
+  "2605288cfd106cc8": ["Vista previa · ", ["title"]],
+  "5fc83e63e028cfed": "Vista previa del navegador",
+  "9a977b37cce7d9ea": "Llave de acceso sin nombre",
+  "8cfcc2b2943aae3e": "Elige una llave de acceso",
+  "1cf3eda3c00343a1": "Si extrajiste una AppImage, cambia el acceso directo para que abra la AppImage original o instala el paquete .deb en Ubuntu o Debian. Si usaste un gestor de paquetes, actualiza desde él.",
   "936b24e87270b744": "Nightly",
-  "e0b83984bb26f730": "Stable",
-  "401d077e95c45668": "You're up to date!",
-  "3b86d0a78dc5bfd8": [
-    "d4research ",
-    [
-      "version"
-    ],
-    " is currently the newest version available."
-  ],
-  "bc180ba81f137d59": "Update available",
-  "925d7640aa60b44f": "A new version of d4research is available.",
-  "f30c6182d6a5819b": [
-    "d4research ",
-    [
-      "version"
-    ],
-    " is available."
-  ],
-  "2f4cb0245969025a": [
-    "You're running d4research ",
-    [
-      "version"
-    ],
-    "."
-  ],
-  "716c7a6c7bba40ad": "Download",
-  "e821adbeb7085e2f": "Later",
-  "6b1b0f96f8c91702": "Update downloading",
-  "fb034a8d4df0c398": "A new version of d4research is already downloading.",
-  "51b36d73619d46a5": [
-    "d4research ",
-    [
-      "version"
-    ],
-    " is already downloading."
-  ],
-  "e53efea34895f488": "Update ready",
-  "8a3f7141f8bc022e": "A new version of d4research is ready to install.",
-  "e1d1e07508a50a27": [
-    "d4research ",
-    [
-      "version"
-    ],
-    " is ready to install."
-  ],
-  "fb00011b634509ab": "d4research will restart to install it. Any running tasks will be interrupted.",
-  "2a756fa33474e953": "Restart",
-  "ff98238d55935e08": "Update check failed",
-  "fd5639b545281ae6": "Could not check for updates.",
-  "e370358afa225f8f": [
-    "This ",
-    [
-      "build"
-    ],
-    " build can't update from the ",
-    [
-      "saved"
-    ],
-    " track on its own. Switch the update track back to ",
-    [
-      "build"
-    ],
-    ", or use Review beside Update track to retry the switch to ",
-    [
-      "saved"
-    ],
-    "."
-  ],
-  "1f5f812f6dfbddce": "An unknown error occurred. Please try again later.",
-  "21f3082feec7a4a3": "Updates unavailable",
-  "f50c240922fc42a6": "Automatic updates are not available right now.",
-  "461d2709ee66419a": [
-    "About ",
-    [
-      "appName"
-    ]
-  ],
-  "7899be6b2ab267c9": "Check for Updates...",
-  "87111169e6f002e4": "Settings...",
-  "4a68edd86ac8138e": "Services",
-  "ea5807311cde5ccb": [
-    "Hide ",
-    [
-      "appName"
-    ]
-  ],
-  "ed6261c81e85b1be": "Hide Others",
-  "683ee862a8f20cb3": "Show All",
-  "3b81d07d6c446645": [
-    "Quit ",
-    [
-      "appName"
-    ]
-  ],
-  "0d91c5bf1f88e860": "File",
-  "3d4f5cfdfbc1ee83": "Close Developer Tools",
-  "2fc9e196cf9b50a6": "Close Window",
-  "e0475c1e40e72822": "Exit",
-  "f0a4283faf8a9b3e": "Quit",
-  "77e5b4caff8b68af": "Edit",
-  "cb7c384358c99ef5": "Undo",
-  "8b7c108f4c450ea9": "Redo",
-  "6b66a40eb1b6de36": "Cut",
-  "f1c4123bdda8f587": "Copy",
-  "0b59c01867047580": "Paste",
-  "875c75f97723efa8": "Paste as Text",
-  "2d865f0f73e3358d": "Delete",
-  "063d52948fe3de2b": "Select All",
-  "48b3cd9af32266c7": "Speech",
-  "1314a9133a4e95ce": "Start Speaking",
-  "bfea98a52f6d0ffa": "Stop Speaking",
-  "4590a513415c6cef": "View",
-  "cc423ba542c74378": "Reload",
-  "f3ff0e3448460f67": "Force Reload",
-  "27887a295c8c4ffa": "Toggle Developer Tools",
-  "3f9808d216329e7f": "Actual Size",
-  "02adc8412a6aa3bf": "Zoom In",
-  "5cba23e34a00dd4f": "Zoom Out",
-  "f2a4757041c347dd": "Toggle Full Screen",
-  "9729883c44cfa502": "Window",
-  "8a377dbaf8e3aa33": "Minimize",
+  "e0b83984bb26f730": "Estable",
+  "401d077e95c45668": "¡Estás al día!",
+  "3b86d0a78dc5bfd8": ["d4research ", ["version"], " es la versión más reciente disponible."],
+  "bc180ba81f137d59": "Actualización disponible",
+  "925d7640aa60b44f": "Hay una nueva versión de d4research disponible.",
+  "2f4cb0245969025a": ["Estás usando d4research ", ["version"], "."],
+  "716c7a6c7bba40ad": "Descargar",
+  "e821adbeb7085e2f": "Más tarde",
+  "6b1b0f96f8c91702": "Descargando actualización",
+  "fb034a8d4df0c398": "Ya se está descargando una nueva versión de d4research.",
+  "51b36d73619d46a5": ["Ya se está descargando d4research ", ["version"], "."],
+  "e53efea34895f488": "Actualización lista",
+  "8a3f7141f8bc022e": "Una nueva versión de d4research está lista para instalarse.",
+  "e1d1e07508a50a27": ["d4research ", ["version"], " está listo para instalarse."],
+  "fb00011b634509ab": "d4research se reiniciará para instalarla. Las tareas en ejecución se interrumpirán.",
+  "2a756fa33474e953": "Reiniciar",
+  "ff98238d55935e08": "Error al buscar actualizaciones",
+  "fd5639b545281ae6": "No se pudo buscar actualizaciones.",
+  "e370358afa225f8f": ["Esta compilación ", ["build"], " no puede actualizarse por sí sola desde el canal ", ["saved"], ". Vuelve a poner el canal de actualizaciones en ", ["build"], " o usa Revisar junto a Canal de actualizaciones para reintentar el cambio a ", ["saved"], "."],
+  "1f5f812f6dfbddce": "Se produjo un error desconocido. Vuelve a intentarlo más tarde.",
+  "21f3082feec7a4a3": "Actualizaciones no disponibles",
+  "f50c240922fc42a6": "Las actualizaciones automáticas no están disponibles ahora mismo.",
+  "461d2709ee66419a": ["Acerca de ", ["appName"]],
+  "7899be6b2ab267c9": "Buscar actualizaciones...",
+  "87111169e6f002e4": "Ajustes...",
+  "4a68edd86ac8138e": "Servicios",
+  "ea5807311cde5ccb": ["Ocultar ", ["appName"]],
+  "ed6261c81e85b1be": "Ocultar otros",
+  "683ee862a8f20cb3": "Mostrar todo",
+  "3b81d07d6c446645": ["Salir de ", ["appName"]],
+  "0d91c5bf1f88e860": "Archivo",
+  "3d4f5cfdfbc1ee83": "Cerrar las herramientas de desarrollo",
+  "2fc9e196cf9b50a6": "Cerrar ventana",
+  "e0475c1e40e72822": "Salir",
+  "f0a4283faf8a9b3e": "Salir",
+  "77e5b4caff8b68af": "Edición",
+  "cb7c384358c99ef5": "Deshacer",
+  "8b7c108f4c450ea9": "Rehacer",
+  "6b66a40eb1b6de36": "Cortar",
+  "f1c4123bdda8f587": "Copiar",
+  "0b59c01867047580": "Pegar",
+  "875c75f97723efa8": "Pegar como texto",
+  "2d865f0f73e3358d": "Eliminar",
+  "063d52948fe3de2b": "Seleccionar todo",
+  "48b3cd9af32266c7": "Voz",
+  "1314a9133a4e95ce": "Iniciar lectura",
+  "bfea98a52f6d0ffa": "Detener lectura",
+  "4590a513415c6cef": "Ver",
+  "cc423ba542c74378": "Recargar",
+  "f3ff0e3448460f67": "Forzar recarga",
+  "27887a295c8c4ffa": "Mostrar u ocultar las herramientas de desarrollo",
+  "dd0d11e600a7b1c0": "Usar interfaz personalizada…",
+  "2460235e5d97a094": "Interfaz guardada no disponible",
+  "65b878f79a7dbd5a": "Restaurar interfaz predeterminada",
+  "0ab7f3c4b5dc0f32": "Restaurar interfaz incluida",
+  "3f9808d216329e7f": "Tamaño real",
+  "02adc8412a6aa3bf": "Acercar",
+  "5cba23e34a00dd4f": "Alejar",
+  "f2a4757041c347dd": "Activar/desactivar pantalla completa",
+  "9729883c44cfa502": "Ventana",
+  "8a377dbaf8e3aa33": "Minimizar",
   "e70c04e71faf3b55": "Zoom",
-  "212f81a832f97856": "Bring All to Front",
-  "b6cdad5a66a21f36": "Help",
-  "45e4a6de6b15817b": "No suggestions",
-  "65f3b974446a77d7": "Copy Link",
-  "699e785bd8e7ccee": "Copy Email Address",
-  "7b82ecc522028dbb": "Copy Image",
-  "a99041bf11de0677": "Desktop config",
-  "4188ef53a7b02ef1": "Images"
+  "212f81a832f97856": "Traer todo al frente",
+  "b6cdad5a66a21f36": "Ayuda",
+  "cfbdf75fdb0c8102": "Interfaz personalizada",
+  "11b0926c8508c910": "d4research cargará esta interfaz al iniciarse. Puedes volver a la anterior desde Ver.",
+  "8186594f19285dea": "URL del servidor de desarrollo o carpeta de compilación",
+  "d0e24bc088b596e9": "Explorar…",
+  "823f1de841139edb": "Usa solo código de confianza.",
+  "bcc8af7701664bbc": "Esta interfaz y sus futuras modificaciones pueden acceder a tus entornos conectados y ejecutar comandos con tus permisos.",
+  "913be9aaf7c9ef7c": "Úsala bajo tu responsabilidad. La responsabilidad de T3 Tools es limitada.",
+  "5b9857a9cd0e7a6f": "Términos de servicio",
+  "da5fddb339325f89": "Guía de interfaces personalizadas",
+  "cb27bf7770f47446": "Confiar y usar",
+  "0b5b18ce5695dd0c": "Ha cambiado la identidad del servidor de la interfaz",
+  "15966797423d9820": "¿Confías en este servidor de interfaz?",
+  "b98a6454af6f04d4": "Con HTTP sin cifrar, otras personas pueden ver tu código y el tráfico de recarga en caliente. Usa HTTPS o Tailscale en redes compartidas.",
+  "4a406815f8830c75": "Compara esta huella con la que aparece en el terminal del servidor. Continúa solo si coinciden y confías en la red.",
+  "45e4a6de6b15817b": "Sin sugerencias",
+  "65f3b974446a77d7": "Copiar enlace",
+  "699e785bd8e7ccee": "Copiar dirección de correo",
+  "7b82ecc522028dbb": "Copiar imagen",
+  "a99041bf11de0677": "Configuración de escritorio",
+  "4188ef53a7b02ef1": "Imágenes",
+  "c38ec1ad5100c82e": "Se requiere una actualización manual",
+  "f30c6182d6a5819b": ["d4research ", ["version"], " está disponible."],
+  "50423d47fe8e463f": "Esta copia no puede instalar actualizaciones. Ejecuta la AppImage directamente o instala el paquete .deb en Ubuntu o Debian.",
+  "9836bb67559ddebc": "Abrir descargas"
 }

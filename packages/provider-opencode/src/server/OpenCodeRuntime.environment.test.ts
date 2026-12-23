@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -99,7 +100,7 @@ describe("startOpenCodeServerProcess", () => {
       expect(yield* fs.readFileString(configPath)).not.toContain("plugin.js");
     }).pipe(
       Effect.ensuring(Effect.sync(() => setToolGuardRuntimeEnabled(false))),
-      Effect.provide(NodeServices.layer),
+      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
   );
 });

@@ -1,7 +1,6 @@
-// @effect-diagnostics effectFnOpportunity:warning -- d4research module predating the Effect.fn style rule.
 import { ServerConfig } from "../../../config.ts";
 import * as HostProcess from "@d4research/shared/HostProcess";
-// @effect-diagnostics nodeBuiltinImport:off - Native no-follow file handles and exclusive publishing protect artifact boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- Native no-follow file handles and exclusive publishing protect artifact boundaries.
 import { exportResearchNote } from "./noteExport.ts";
 import * as NodeCrypto from "node:crypto";
 import {

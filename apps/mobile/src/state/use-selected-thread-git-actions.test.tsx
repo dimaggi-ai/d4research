@@ -23,19 +23,23 @@ vi.mock("./use-atom-command", () => ({
     (command: { run?: (registry: unknown, input: unknown) => unknown }) => (input: unknown) =>
       command.run?.(harness.registry, input) ?? Promise.resolve(AsyncResult.success({})),
 }));
-vi.mock("./vcs", () => ({
-  vcsEnvironment: {
-    refreshStatus: {
-      label: "refresh status",
-      run: async (_registry: unknown, input: unknown) => {
-        harness.refreshStatusCalls.push(input);
-        harness.onRefreshSettled();
-        return AsyncResult.success({});
+vi.mock("./vcs", async () => {
+  const Effect = await import("effect/Effect");
+  return {
+    vcsEnvironment: {
+      refreshStatus: {
+        label: "refresh status",
+        run: (_registry: unknown, input: unknown) =>
+          Effect.sync(() => {
+            harness.refreshStatusCalls.push(input);
+            harness.onRefreshSettled();
+            return {};
+          }),
       },
     },
-  },
-  vcsActionManager: { runStackedAction: () => "runStackedAction", track: vi.fn() },
-}));
+    vcsActionManager: { runStackedAction: () => "runStackedAction", track: vi.fn() },
+  };
+});
 vi.mock("./threads", () => ({ threadEnvironment: { updateMetadata: "updateMetadata" } }));
 vi.mock("./queries", () => ({ useBranches: () => ({ data: null, refresh: () => {} }) }));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid" }));
@@ -130,7 +134,7 @@ describe("useSelectedThreadGitActions", () => {
     await flush();
 
     expect(harness.refreshStatusCalls).toEqual([
-      { environmentId: "environment-1", input: { cwd: "/repo" } },
+      { environmentId: "environment-1", input: { cwd: "/repo", omitResult: true } },
     ]);
   });
 
@@ -151,8 +155,8 @@ describe("useSelectedThreadGitActions", () => {
     await flush();
 
     expect(harness.refreshStatusCalls).toEqual([
-      { environmentId: "environment-1", input: { cwd: "/repo" } },
-      { environmentId: "environment-1", input: { cwd: "/repo/worktree" } },
+      { environmentId: "environment-1", input: { cwd: "/repo", omitResult: true } },
+      { environmentId: "environment-1", input: { cwd: "/repo/worktree", omitResult: true } },
     ]);
   });
 
@@ -182,8 +186,8 @@ describe("useSelectedThreadGitActions", () => {
     await flush();
 
     expect(harness.refreshStatusCalls).toEqual([
-      { environmentId: "environment-1", input: { cwd: "/repo" } },
-      { environmentId: "environment-1", input: { cwd: "/repo" } },
+      { environmentId: "environment-1", input: { cwd: "/repo", omitResult: true } },
+      { environmentId: "environment-1", input: { cwd: "/repo", omitResult: true } },
     ]);
   });
 
@@ -206,7 +210,7 @@ describe("useSelectedThreadGitActions", () => {
     await flush();
 
     expect(harness.refreshStatusCalls).toEqual([
-      { environmentId: "environment-1", input: { cwd: "/repo" } },
+      { environmentId: "environment-1", input: { cwd: "/repo", omitResult: true } },
     ]);
   });
 });

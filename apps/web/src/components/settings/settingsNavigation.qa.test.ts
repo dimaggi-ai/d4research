@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  filterAvailableSettingsSearchItems,
   settingsNavGroups,
-  SETTINGS_SEARCH_ITEMS,
   SETTINGS_SECTION_LABELS,
   settingsForThisPlatform,
 } from "./settingsSearch";
@@ -33,8 +33,22 @@ describe("settings navigation QA", () => {
 
   it("routes every settings search result to a visible settings screen", () => {
     const visible = new Set<string>([...destinations, ...DETAIL_PAGES]);
-    expect(
-      settingsForThisPlatform(SETTINGS_SEARCH_ITEMS).filter((item) => !visible.has(item.to)),
-    ).toEqual([]);
+    const everyItem = filterAvailableSettingsSearchItems({
+      hasCloudPublicConfig: true,
+      hasEnvironment: true,
+      hasProviderSettingsEnvironment: true,
+      canManageLocalBackend: true,
+      isWslSettingsRowVisible: true,
+      hasThreadAutoSettlement: true,
+      managedTunnelActive: true,
+      hasPeerLinkHost: true,
+      hasFastWorktreeCheckoutEnvironment: true,
+      hasAgentFeedbackEnvironment: true,
+      hasTextGeneratorsEnvironment: true,
+      hasPrimaryEnvironment: true,
+      hasSecretProvidersEnvironment: true,
+      hasMcpGatewayEnvironment: true,
+    });
+    expect(settingsForThisPlatform(everyItem).filter((item) => !visible.has(item.to))).toEqual([]);
   });
 });

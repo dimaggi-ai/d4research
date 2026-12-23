@@ -1,4 +1,7 @@
-import type { OrchestrationV2FileChangeDetail, OrchestrationV2TurnItem } from "@d4research/contracts";
+import type {
+  OrchestrationV2FileChangeDetail,
+  OrchestrationV2TurnItem,
+} from "@d4research/contracts";
 import { turnItemHasDetail } from "@d4research/client-runtime/work-log/item-detail";
 import { isHostPath, resolveWorkspaceFilePath } from "@d4research/shared/path";
 import { collectToolFilePaths } from "@d4research/shared/toolActivity";
@@ -71,6 +74,19 @@ export function fileChangeInspectorPaths(
       text: formatFileChangeLine(change, workspaceRoot),
     })),
   };
+}
+
+/** The row label names the file by its path or a tail, optionally wrapped in localized text. */
+export function labelNamesFile(label: string, filePath: string): boolean {
+  const text = ` ${label.trim().replaceAll("\\", "/")} `;
+  const path = filePath.replaceAll("\\", "/");
+  for (let start = 0; start < path.length;) {
+    if (text.includes(` ${path.slice(start)} `)) return true;
+    const slash = path.indexOf("/", start);
+    if (slash === -1) break;
+    start = slash + 1;
+  }
+  return false;
 }
 
 export function inspectorRepeatsLabel(item: OrchestrationV2TurnItem, label: string): boolean {

@@ -9,7 +9,10 @@ import { planProjectRemoval } from "@d4research/client-runtime/state/projects";
 
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import type { Project } from "../../types";
-import { scopeProjectSettingsGroup } from "./ProjectSettingsPanel.logic";
+import {
+  projectGroupTitleNeedsUpdate,
+  scopeProjectSettingsGroup,
+} from "./ProjectSettingsPanel.logic";
 
 const localEnvironmentId = EnvironmentId.make("local");
 const remoteEnvironmentId = EnvironmentId.make("remote");
@@ -76,6 +79,26 @@ describe("scopeProjectSettingsGroup", () => {
       expect(group).toMatchObject(local);
     },
   );
+
+  it.each([1, 2])("names a scope of %i renamed checkouts after its own members", (count) => {
+    const local = makeProject(localEnvironmentId, { title: "My App", hasCustomTitle: true });
+    const remotes = Array.from({ length: count }, (_, index) =>
+      makeProject(remoteEnvironmentId, {
+        id: ProjectId.make(`remote-project-${index}`),
+        workspaceRoot: `/remote/repo-${index}`,
+        title: "Remote App",
+        hasCustomTitle: true,
+      }),
+    );
+    const group = projectGroup([local, ...remotes]);
+    const members = group.memberProjects.filter(
+      (member) => member.environmentId === remoteEnvironmentId,
+    );
+
+    expect(group.displayName).toBe("owner/repo");
+    expect(scopeProjectSettingsGroup(group, members).displayName).toBe("Remote App");
+    expect(scopeProjectSettingsGroup(group, group.memberProjects).displayName).toBe("owner/repo");
+  });
 });
 
 describe("project removal confirmation", () => {
@@ -103,23 +126,86 @@ describe("project removal confirmation", () => {
       hasOtherMembers: false,
       displayName: "Repo",
       threads: [
-        { environmentId: local.environmentId, projectId: local.id, lineage: listed },
+        { id: parentId, environmentId: local.environmentId, projectId: local.id, lineage: listed },
         {
+          id: ThreadId.make("subagent"),
           environmentId: local.environmentId,
           projectId: local.id,
           lineage: { ...child, relationshipToParent: "subagent" },
         },
         {
+          id: ThreadId.make("side-chat"),
           environmentId: local.environmentId,
           projectId: local.id,
           lineage: { ...child, relationshipToParent: "fork", sideChat: true },
         },
-        { environmentId: remote.environmentId, projectId: remote.id, lineage: listed },
+        {
+          id: ThreadId.make("remote"),
+          environmentId: remote.environmentId,
+          projectId: remote.id,
+          lineage: listed,
+        },
       ],
+      snapshotSequence: (environmentId) => (environmentId === local.environmentId ? 7 : undefined),
     });
     expect(plan.projectThreads).toHaveLength(3);
+    expect(plan.confirmedThreads(local)).toEqual({
+      expectedThreadIds: [parentId, ThreadId.make("subagent"), ThreadId.make("side-chat")],
+      snapshotSequence: 7,
+    });
     expect(plan.confirmationMessage).toBe(
       'Remove checkout "Repo" and delete its 1 thread?\nPath: /work/repo\nEnvironment: Local\nThose threads and any archived threads are deleted from d4research. Provider sessions are kept.\nOther entries in this grouped project are unaffected.\nThis action cannot be undone.',
     );
+  });
+
+  it("keeps an environment-filtered group scoped to its selected checkout", () => {
+    const plan = planProjectRemoval({
+      members: [remote],
+      groupMemberCount: 1,
+      hasOtherMembers: true,
+      displayName: "Repo",
+      threads: [],
+    });
+    expect(plan.targetKind).toBe("checkout");
+    expect(plan.confirmationMessage).toContain("Environment: Remote");
+    expect(plan.confirmationMessage).toContain(
+      "Other entries in this grouped project are unaffected.",
+    );
+    expect(plan.confirmationMessage).toContain(
+      "Any archived threads are deleted from d4research. Provider sessions are kept.",
+    );
+  });
+
+  // regression: #21409 project-wide removal must count every checkout's threads and keep files
+  it("states the full group count and preserves files when removing a project everywhere", () => {
+    const plan = planProjectRemoval({
+      members: [local, remote],
+      groupMemberCount: 2,
+      hasOtherMembers: false,
+      displayName: "Repo",
+      threads: [],
+    });
+    expect(plan.targetKind).toBe("project");
+    expect(plan.confirmationMessage).toContain("This removes 2 grouped project entries.");
+    expect(plan.confirmationMessage).toContain(
+      "This removes only the project entries, not the files on disk.",
+    );
+  });
+});
+
+describe("projectGroupTitleNeedsUpdate", () => {
+  const folderTitle = { title: "repo" };
+  const renamed = { title: "repo", hasCustomTitle: true };
+
+  // regression: #15049 renaming to the default folder title was never saved
+  it("saves a title that matches the folder default so the rename is recorded", () => {
+    expect(projectGroupTitleNeedsUpdate([folderTitle, folderTitle], "repo", true)).toBe(true);
+  });
+
+  it("skips untouched fields and renames every member already carries", () => {
+    expect(projectGroupTitleNeedsUpdate([folderTitle, { title: "other" }], "repo", false)).toBe(
+      false,
+    );
+    expect(projectGroupTitleNeedsUpdate([renamed, renamed], "repo", true)).toBe(false);
   });
 });

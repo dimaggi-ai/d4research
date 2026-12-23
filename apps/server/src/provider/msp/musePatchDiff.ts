@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- carried over from the fork's Effect language-service suppression
 import * as NodePath from "node:path";
 
 // Muse 1.3.0 item/readOutput returns files/hunks/lines JSON behind patchRef.

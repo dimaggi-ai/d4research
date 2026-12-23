@@ -6,9 +6,9 @@ import type { EnvironmentId, ThreadId } from "@d4research/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import * as Haptics from "expo-haptics";
-import { msg, useGT } from "gt-react-native";
-import { m } from "../../i18n/messages";
-import { useEffect, useRef } from "react";
+import { useMessages, msg, useGT } from "gt-react-native";
+
+import { useCallback, useEffect, useRef } from "react";
 import { AccessibilityInfo, Platform, ToastAndroid } from "react-native";
 
 import {
@@ -27,6 +27,7 @@ export function useFileChipShare(
   sourceIdentifier: string,
   onSavedToPhotos?: () => void,
 ) {
+  const m = useMessages();
   const gt = useGT();
   const connection = usePreparedConnection(environmentId);
   const httpBaseUrl = Option.isSome(connection) ? connection.value.httpBaseUrl : null;
@@ -35,72 +36,76 @@ export function useFileChipShare(
     reportFailure: false,
   });
   const requestRef = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight file share download when the component unmounts
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Aborts the attachment download when the sharing component unmounts.
   useEffect(() => () => requestRef.current?.abort(), []);
 
-  return (target: FileChipTarget, mode: "share" | "save-to-library" = "share") => {
-    const source = fileChipShareSource(target, threadId);
-    if (!source || requestRef.current) return;
-    const libraryKind = mode === "save-to-library" ? mediaLibraryKind(source.mimeType) : null;
-    if (mode === "save-to-library" && libraryKind === null) return;
-    const request = new AbortController();
-    requestRef.current = request;
-    void (async () => {
-      if (httpBaseUrl === null) throw new Error(gt`Reconnect to the environment and try again.`);
-      const result = await createUrl(
-        { environmentId, input: { resource: source.resource } },
-        { signal: request.signal },
-      );
-      if (request.signal.aborted) return;
-      const url =
-        result._tag === "Success" ? resolveAssetUrl(httpBaseUrl, result.value.relativeUrl) : null;
-      if (url === null) throw new Error(gt`The file could not be loaded. Reconnect and try again.`);
-      if (mode === "save-to-library") {
-        const file = await downloadAttachmentForPreview({
+  return useCallback(
+    (target: FileChipTarget, mode: "share" | "save-to-library" = "share") => {
+      const source = fileChipShareSource(target, threadId);
+      if (!source || requestRef.current) return;
+      const libraryKind = mode === "save-to-library" ? mediaLibraryKind(source.mimeType) : null;
+      if (mode === "save-to-library" && libraryKind === null) return;
+      const request = new AbortController();
+      requestRef.current = request;
+      void (async () => {
+        if (httpBaseUrl === null) throw new Error(gt`Reconnect to the environment and try again.`);
+        const result = await createUrl(
+          { environmentId, input: { resource: source.resource } },
+          { signal: request.signal },
+        );
+        if (request.signal.aborted) return;
+        const url =
+          result._tag === "Success" ? resolveAssetUrl(httpBaseUrl, result.value.relativeUrl) : null;
+        if (url === null)
+          throw new Error(gt`The file could not be loaded. Reconnect and try again.`);
+        if (mode === "save-to-library") {
+          const file = await downloadAttachmentForPreview({
+            url,
+            attachment: source,
+            signal: request.signal,
+          });
+          if (!file) return;
+          const saved = request.signal.aborted
+            ? null
+            : await settlePromise(() => saveToMediaLibrary(file.uri, source.mimeType, source.name));
+          file.dispose();
+          if (saved === null) return;
+          if (AsyncResult.isFailure(saved)) throw squashAtomCommandFailure(saved);
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+          if (Platform.OS === "android") {
+            const folder = libraryKind === "video" ? "Movies/d4research" : "Pictures/d4research";
+            ToastAndroid.show(gt`Saved to ${{ folder }}`, ToastAndroid.SHORT);
+          } else if (Platform.OS === "ios") {
+            if (onSavedToPhotos) onSavedToPhotos();
+            else AccessibilityInfo.announceForAccessibility(m(msg("Saved to Photos")));
+          }
+          return;
+        }
+        await downloadAndShareAttachment({
           url,
           attachment: source,
           signal: request.signal,
+          sourceIdentifier,
         });
-        if (!file) return;
-        const saved = request.signal.aborted
-          ? null
-          : await settlePromise(() => saveToMediaLibrary(file.uri, source.mimeType, source.name));
-        file.dispose();
-        if (saved === null) return;
-        if (AsyncResult.isFailure(saved)) throw squashAtomCommandFailure(saved);
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        if (Platform.OS === "android") {
-          const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";
-          ToastAndroid.show(gt`Saved to ${{ folder }}`, ToastAndroid.SHORT);
-        } else if (Platform.OS === "ios") {
-          if (onSavedToPhotos) onSavedToPhotos();
-          else AccessibilityInfo.announceForAccessibility(m(msg("Saved to Photos")));
-        }
-        return;
-      }
-      await downloadAndShareAttachment({
-        url,
-        attachment: source,
-        signal: request.signal,
-        sourceIdentifier,
-      });
-    })()
-      .catch((error: unknown) => {
-        if (!request.signal.aborted) {
-          Dialog.alert(
-            mode === "save-to-library"
-              ? libraryKind === "video"
-                ? gt`Could not save video`
-                : gt`Could not save image`
-              : gt`Could not share file`,
-            errorDisplayMessage(error, m) ?? gt`Try again.`,
-          );
-        }
-      })
-      .finally(() => {
-        if (requestRef.current === request) {
-          requestRef.current = null;
-        }
-      });
-  };
+      })()
+        .catch((error: unknown) => {
+          if (!request.signal.aborted) {
+            Dialog.alert(
+              mode === "save-to-library"
+                ? libraryKind === "video"
+                  ? gt`Could not save video`
+                  : gt`Could not save image`
+                : gt`Could not share file`,
+              errorDisplayMessage(error, m) ?? gt`Try again.`,
+            );
+          }
+        })
+        .finally(() => {
+          if (requestRef.current === request) {
+            requestRef.current = null;
+          }
+        });
+    },
+    [createUrl, environmentId, gt, httpBaseUrl, m, onSavedToPhotos, sourceIdentifier, threadId],
+  );
 }

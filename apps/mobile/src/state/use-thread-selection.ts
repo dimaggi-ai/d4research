@@ -1,33 +1,32 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useRoute, type RouteProp } from "@react-navigation/native";
-import { createContext, use, useState } from "react";
+import { createContext, use, useMemo, useState } from "react";
 import { useMessages } from "gt-react-native";
 import {
   EnvironmentId,
   ThreadId,
-  type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type ScopedProjectRef,
   type ScopedThreadRef,
 } from "@d4research/contracts";
-import {
-  presentThreadShell,
-  type EnvironmentThreadShell,
-} from "@d4research/client-runtime/state/shell";
+import type {
+  EnvironmentThreadOutline,
+  ThreadStructure,
+} from "@d4research/client-runtime/state/models";
+import { presentThreadShell } from "@d4research/client-runtime/state/shell";
 import {
   deriveLatestThreadRun,
-  deriveThreadRuntime,
+  deriveThreadStructureRuntime,
 } from "@d4research/client-runtime/state/thread-execution";
-import * as Option from "effect/Option";
+import { Atom } from "effect/reactivity";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useProject, useQuietThreadShell } from "./entities";
-import { useEnvironmentThread } from "./threads";
+import { environmentThreadDetails } from "./threads";
 import {
   resolvePendingThreadCreation,
   pendingThreadCreationOutcomesAtom,
   pendingThreadCreationShell,
-  selectThreadCreationDetail,
   type PendingThreadCreation,
 } from "./pending-thread-creation";
 import {
@@ -48,8 +47,15 @@ function firstRouteParam(value: string | string[] | undefined): string | null {
   return first === undefined || first.trim().length === 0 ? null : first;
 }
 
+const EMPTY_THREAD_OUTLINE_ATOM = Atom.make<EnvironmentThreadOutline | null>(null).pipe(
+  Atom.withLabel("mobile-thread-selection-outline:empty"),
+);
+const EMPTY_DETAIL_SHELL_ATOM = Atom.make<ReturnType<typeof threadDetailToShell>>(null).pipe(
+  Atom.withLabel("mobile-thread-selection-detail-shell:empty"),
+);
+
 function latestUserMessageAt(
-  projection: OrchestrationV2ThreadProjection,
+  projection: ThreadStructure,
 ): OrchestrationV2ThreadShell["latestUserMessageAt"] {
   for (let index = projection.messages.length - 1; index >= 0; index -= 1) {
     const message = projection.messages[index];
@@ -61,16 +67,15 @@ function latestUserMessageAt(
   return null;
 }
 
-function threadDetailToShell(
-  environmentId: EnvironmentId,
-  projection: OrchestrationV2ThreadProjection,
-): EnvironmentThreadShell {
+function threadDetailToShell(projection: ThreadStructure | null) {
+  if (projection === null) return null;
   const thread = projection.thread;
   const latestRun = deriveLatestThreadRun(projection);
-  const runtime = deriveThreadRuntime(projection);
+  const runtime = deriveThreadStructureRuntime(projection);
   const pendingRequest =
     projection.runtimeRequests.find((request) => request.status === "pending") ?? null;
-  return presentThreadShell(environmentId, {
+  const latestRunRecord = projection.runs.at(-1);
+  return {
     id: thread.id,
     projectId: thread.projectId,
     title: thread.title,
@@ -101,7 +106,11 @@ function threadDetailToShell(
     itemCount: projection.turnItems.length,
     visibleItemCount: projection.visibleTurnItems.length,
     createdAt: thread.createdAt,
-    updatedAt: thread.updatedAt,
+    updatedAt:
+      latestRunRecord?.completedAt ??
+      latestRunRecord?.startedAt ??
+      latestRunRecord?.requestedAt ??
+      thread.createdAt,
     archivedAt: thread.archivedAt,
     settledOverride: thread.settledOverride,
     settledAt: thread.settledAt,
@@ -113,37 +122,29 @@ function threadDetailToShell(
     snoozedUntil: thread.snoozedUntil ?? null,
     snoozedAt: thread.snoozedAt ?? null,
     deletedAt: thread.deletedAt,
-  });
+  } satisfies Parameters<typeof presentThreadShell>[1];
 }
 
 function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefined) {
   const resolve = useMessages();
   const routeParams = params ?? {};
-  const routeEnvironmentId = firstRouteParam(routeParams.environmentId);
-  const routeThreadId = firstRouteParam(routeParams.threadId);
-  // Retain the last complete thread ref while closing routes drop params.
-  const [lastRouteThreadRef, setLastRouteThreadRef] = useState<ScopedThreadRef | null>(null);
-  if (
-    routeEnvironmentId !== null &&
-    routeThreadId !== null &&
-    (lastRouteThreadRef?.environmentId !== routeEnvironmentId ||
-      lastRouteThreadRef.threadId !== routeThreadId)
-  ) {
-    setLastRouteThreadRef({
-      environmentId: EnvironmentId.make(routeEnvironmentId),
-      threadId: ThreadId.make(routeThreadId),
-    });
+  const routeThreadRef = useMemo<ScopedThreadRef | null>(() => {
+    const environmentId = firstRouteParam(routeParams.environmentId);
+    const threadId = firstRouteParam(routeParams.threadId);
+    if (!environmentId || !threadId) {
+      return null;
+    }
+
+    return {
+      environmentId: EnvironmentId.make(environmentId),
+      threadId: ThreadId.make(threadId),
+    };
+  }, [routeParams.environmentId, routeParams.threadId]);
+  const [lastRouteThreadRef, setLastRouteThreadRef] = useState(routeThreadRef);
+  if (routeThreadRef !== null && routeThreadRef !== lastRouteThreadRef) {
+    setLastRouteThreadRef(routeThreadRef);
   }
-  const selectedThreadRef =
-    routeEnvironmentId !== null && routeThreadId !== null
-      ? lastRouteThreadRef?.environmentId === routeEnvironmentId &&
-        lastRouteThreadRef.threadId === routeThreadId
-        ? lastRouteThreadRef
-        : {
-            environmentId: EnvironmentId.make(routeEnvironmentId),
-            threadId: ThreadId.make(routeThreadId),
-          }
-      : lastRouteThreadRef;
+  const selectedThreadRef = routeThreadRef ?? lastRouteThreadRef;
   const selectedThreadShell = useQuietThreadShell(selectedThreadRef);
   const selectedThreadKey =
     selectedThreadRef === null
@@ -151,65 +152,98 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
       : scopedThreadKey(selectedThreadRef.environmentId, selectedThreadRef.threadId);
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const creationOutcome = useAtomValue(pendingThreadCreationOutcomesAtom);
-  const { pendingCreation, detailRef: selectedThreadDetailRef } = selectThreadCreationDetail({
-    threadRef: selectedThreadRef,
-    threadKey: selectedThreadKey,
-    queuedMessagesByThreadKey,
-    outcomes: creationOutcome,
-  });
+  const pendingCreation = useMemo<PendingThreadCreation | null>(() => {
+    if (selectedThreadKey === null) {
+      return null;
+    }
+    const queued = queuedMessagesByThreadKey[selectedThreadKey]?.find(
+      (message) => message.creation !== undefined,
+    );
+    const outcome = creationOutcome[selectedThreadKey] ?? null;
+    const message = queued ?? outcome?.message ?? null;
+    return message === null ? null : { message, outcome };
+  }, [creationOutcome, queuedMessagesByThreadKey, selectedThreadKey]);
+  // Until the creation is delivered the server has no thread to subscribe
+  // to. Every detail reader must use this ref, not the route id: an earlier
+  // read gets a definitive not-found, which the thread state keeps as deleted.
+  const selectedThreadDetailRef =
+    selectedThreadShell !== null ||
+    pendingCreation === null ||
+    pendingCreation.outcome?.kind === "delivered"
+      ? selectedThreadRef
+      : null;
   const [previousCreation, setPreviousCreation] = useState<PendingThreadCreation | null>(null);
   const needsDetail =
     selectedThreadShell === null || pendingCreation !== null || previousCreation !== null;
-  const selectedThreadDetailState = useEnvironmentThread(
-    needsDetail ? (selectedThreadDetailRef?.environmentId ?? null) : null,
-    needsDetail ? (selectedThreadDetailRef?.threadId ?? null) : null,
+  const selectedThreadDetail =
+    useAtomValue(
+      needsDetail && selectedThreadDetailRef !== null
+        ? environmentThreadDetails.threadOutlineAtom(selectedThreadDetailRef)
+        : EMPTY_THREAD_OUTLINE_ATOM,
+    )?.projection ?? null;
+  // Run status and row counts come from the rows; held while equal so tool updates skip this screen.
+  const selectedThreadDetailShell = useAtomValue(
+    needsDetail && selectedThreadDetailRef !== null
+      ? environmentThreadDetails.structureValueAtom(selectedThreadDetailRef, threadDetailToShell)
+      : EMPTY_DETAIL_SHELL_ATOM,
   );
-  const selectedThreadDetail = Option.getOrNull(selectedThreadDetailState.data);
-  const selectedThread =
-    selectedThreadShell ??
-    (selectedThreadRef !== null && selectedThreadDetail !== null
-      ? threadDetailToShell(selectedThreadRef.environmentId, selectedThreadDetail)
-      : pendingCreation !== null
-        ? pendingThreadCreationShell(pendingCreation.message, resolve)
-        : null);
-  const resolvedCreation = resolvePendingThreadCreation({
+  const selectedThread = useMemo(
+    () =>
+      selectedThreadShell ??
+      (selectedThreadRef !== null && selectedThreadDetailShell !== null
+        ? presentThreadShell(selectedThreadRef.environmentId, selectedThreadDetailShell)
+        : pendingCreation !== null
+          ? pendingThreadCreationShell(pendingCreation.message, resolve)
+          : null),
+    [pendingCreation, resolve, selectedThreadDetailShell, selectedThreadRef, selectedThreadShell],
+  );
+  const selectedThreadCreation = resolvePendingThreadCreation({
     threadKey: selectedThreadKey,
     pending: pendingCreation,
     previous: previousCreation,
     detail: selectedThreadDetail,
   });
-  // Compare pendingCreation contents; new render-time objects would otherwise continually set state.
-  const creationUnchanged =
-    resolvedCreation === previousCreation ||
-    (resolvedCreation !== null &&
-      previousCreation !== null &&
-      resolvedCreation.message === previousCreation.message &&
-      resolvedCreation.outcome === previousCreation.outcome);
-  if (!creationUnchanged) {
-    setPreviousCreation(resolvedCreation);
+  if (previousCreation !== selectedThreadCreation) {
+    setPreviousCreation(selectedThreadCreation);
   }
-  const selectedThreadCreation = creationUnchanged ? previousCreation : resolvedCreation;
-  const selectedProjectRef: ScopedProjectRef | null =
-    selectedThread === null
-      ? null
-      : {
-          environmentId: selectedThread.environmentId,
-          projectId: selectedThread.projectId,
-        };
+  const selectedProjectRef = useMemo<ScopedProjectRef | null>(
+    () =>
+      selectedThread === null
+        ? null
+        : {
+            environmentId: selectedThread.environmentId,
+            projectId: selectedThread.projectId,
+          },
+    [selectedThread],
+  );
   const selectedThreadProject = useProject(selectedProjectRef);
   const selectedEnvironmentId = selectedThread?.environmentId ?? null;
   const selectedEnvironmentConnection = useSavedRemoteConnection(selectedEnvironmentId);
   const selectedEnvironmentRuntime = useRemoteEnvironmentRuntime(selectedEnvironmentId);
 
-  return {
-    selectedThreadRef,
-    selectedThread,
-    selectedThreadCreation,
-    selectedThreadDetailRef,
-    selectedThreadProject,
-    selectedEnvironmentConnection,
-    selectedEnvironmentRuntime,
-  };
+  return useMemo(
+    () => ({
+      selectedThreadRef,
+      selectedThread,
+      // Whether the shell rows hold the thread; `selectedThread` can also come from its detail.
+      selectedThreadListed: selectedThreadShell !== null,
+      selectedThreadCreation,
+      selectedThreadDetailRef,
+      selectedThreadProject,
+      selectedEnvironmentConnection,
+      selectedEnvironmentRuntime,
+    }),
+    [
+      selectedEnvironmentConnection,
+      selectedEnvironmentRuntime,
+      selectedThread,
+      selectedThreadCreation,
+      selectedThreadDetailRef,
+      selectedThreadProject,
+      selectedThreadRef,
+      selectedThreadShell,
+    ],
+  );
 }
 
 type ThreadSelectionState = ReturnType<typeof useResolvedThreadSelection>;

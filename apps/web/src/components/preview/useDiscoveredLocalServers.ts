@@ -37,7 +37,6 @@ export function useDiscoveredLocalServers(
       requestedUrl: server.url,
     })),
     configuredUrls: input.configuredUrls ?? [],
-    configuredUrlProbing: scannerState.configuredUrlProbing,
     recentlySeenUrls: input.recentlySeenUrls ?? [],
   });
 }
@@ -45,7 +44,6 @@ export function useDiscoveredLocalServers(
 export function mergeServers(input: {
   scanner: ReadonlyArray<DiscoveredLocalServer & { requestedUrl: string }>;
   configuredUrls: ReadonlyArray<string>;
-  configuredUrlProbing?: boolean;
   recentlySeenUrls: ReadonlyArray<string>;
 }): ReadonlyArray<PreviewableServer> {
   const seen = new Map<string, PreviewableServer>();
@@ -72,13 +70,13 @@ export function mergeServers(input: {
     const key = canonicalKey(server.host, server.port);
     const existing = seen.get(key);
     if (existing) {
-      // A live server supplies the navigation URL and process metadata and flips `listening`.
-      // A configured alias keeps its own URL as the history key only while URLs are not probed.
+      // Enrich a configured entry with live process metadata; flip
+      // `listening` so it pulses green like a scanner-discovered entry.
       seen.set(key, {
-        ...server,
-        requestedUrl:
-          input.configuredUrlProbing === false ? existing.requestedUrl : server.requestedUrl,
-        source: existing.source,
+        ...existing,
+        processName: server.processName ?? existing.processName,
+        pid: server.pid ?? existing.pid,
+        terminal: server.terminal ?? existing.terminal,
         listening: true,
       });
       continue;
@@ -118,8 +116,7 @@ export function mergeServers(input: {
 }
 
 function canonicalKey(host: string, port: number): string {
-  const normalizedHost = host.toLowerCase();
-  return `${isLoopbackHost(normalizedHost) ? "loopback" : normalizedHost}:${port}`;
+  return `${host.toLowerCase()}:${port}`;
 }
 
 function parseLocalUrl(raw: string): { host: string; port: number; url: string } | null {

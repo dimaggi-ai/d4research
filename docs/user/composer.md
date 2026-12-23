@@ -20,24 +20,24 @@ The composer renders Markdown live as you type and reveals raw markers when your
 
 Attach up to **100 files** per message:
 
-Paste or drag image files into the composer to attach them. Images are compressed client-side to
-the provider's attachment byte limit; files that cannot be decoded or remain too large after
-compression are rejected with an explanation.
+- **Images**: Up to 10 MiB each, 80 MiB total per message. HEIC/HEIF photos are converted to JPEG, and oversized photos are resized automatically.
+- **Other files (including videos)**: Up to 50 MiB each (subject to environment limits). On web and desktop, you can attach files up to 2 GiB each on this computer or over a direct LAN or Tailscale connection. Video attachments pass a file path. Only [Antigravity](./providers-antigravity.md#skills-and-attachments) sends supported videos natively to Gemini models.
 
-Pasting a large block of text or dropping a text, source, Markdown, JSON, or log file creates a
-collapsed text attachment that travels with the message. Text longer than 90,000 characters,
-three quarters of the provider's 120,000-character input limit, becomes a file attachment
-instead. A pasted block is saved as `pasted-text.txt`, and the agent receives the file on the
-environment's machine rather than its text in the message. For workspace files the agent can read
-directly, an `@` mention remains the simplest unabridged option.
+Files upload to the environment's machine as soon as you attach them, and all uploads must finish before sending. Retry or remove a failed upload. Provider and model limits still apply, including images already in the conversation.
 
-## Upload attachments
+- **Web and desktop**: Drag, paste, or pick files. Reloading before an upload finishes requires re-attaching.
+- **Mobile**: Pick files, share into d4research via the system share sheet, or drag images in Android split screen.
 
-Uploads begin when you add an attachment. All uploads must finish before the
-message can send. Retry or remove a failed upload. On web and desktop, reloading
-before an upload finishes requires you to attach that file again.
+Images are compressed client-side to the provider's attachment byte limit; files that cannot be
+decoded or remain too large after compression are rejected with an explanation. Dropping a text,
+source, Markdown, JSON, or log file creates a collapsed text attachment that travels with the
+message. For workspace files the agent can read directly, an `@` mention remains the simplest
+unabridged option.
 
-You can drag or paste images into the web or desktop composer. On web and desktop, HEIC and HEIF photos are converted to JPEG. Photos selected from the mobile photo library are converted too, and photos over the image limit are resized to fit. On mobile, you can also send files to d4research through another app's system share sheet. On Android, you can drag images from another app into the message input in split screen.
+In the desktop app, when the thread's environment runs on this computer, drag a
+folder onto the composer or choose **Folder…** from the attach button to add its
+path. Nothing is uploaded, so there is no size limit; the agent reads the folder
+in place.
 
 See [images and videos](#images-and-videos-in-messages) for previewing and saving media.
 
@@ -45,24 +45,13 @@ See [images and videos](#images-and-videos-in-messages) for previewing and savin
 
 ## Send while the agent is working
 
-Choose your default follow-up behavior in **Settings → Chat → Follow-up behavior** (per client):
-
-- **Queue**: Holds the message on the server for the next turn.
-- **Steer**: Injects the message into the running turn (when supported by the agent).
+Choose your default follow-up behavior in **Settings → Chat → Follow-up behavior** (per client).
+See [Queued follow-ups](#queued-follow-ups) for **Wait**, **Queue**, and **Steer**.
 
 Shortcuts while a turn is running:
 
 - **Opposite action**: `Cmd+Enter` (macOS) or `Ctrl+Enter` (Windows/Linux) uses the non-default action. If your send shortcut already requires `Cmd/Ctrl+Enter`, add `Shift`. On mobile, long-press the send button or use `Cmd/Ctrl+Return` on a hardware keyboard.
-- **Steer oldest queued message**: `Cmd+Shift+Enter` (macOS) or `Ctrl+Shift+Enter` (Windows/Linux) sends the first queued message as a steer without touching your current draft. Remap `thread.steerQueuedMessage` in **Settings → Keybindings**, or add a rule in your [keybindings file](./keybindings.md#edit-the-configuration-file) to trigger it on `mod+enter` when the composer is empty:
-
-```json
-{
-  "key": "mod+enter",
-  "command": "thread.steerQueuedMessage",
-  "when": "composerFocus && turnRunning && composerEmpty"
-}
-```
-
+- **Send oldest queued message now**: `Ctrl+Enter` sends the first queued message immediately outside the terminal and other text inputs (including while typing in the composer on macOS, or when the composer is empty on Windows/Linux). `Cmd+Shift+Enter` (macOS) or `Ctrl+Shift+Enter` (Windows/Linux) works from anywhere outside the terminal, including while typing in the composer. Remap `thread.steerQueuedMessage` in **Settings → Keybindings**.
 - **Edit most recently queued message**: `Option+Up` (macOS) or `Alt+Up` (Windows/Linux) at the start of the composer (`thread.editQueuedMessage`).
 
 Slash commands (such as `/compact` or `/context`) wait for the current turn to finish rather than steering into it. [Goal](#goals) commands are the exception.
@@ -78,19 +67,20 @@ hint. See [Handoff](./concepts.md#handoff).
 ## Queued follow-ups
 
 On web and desktop, a message sent during a running turn waits as a dashed bubble at the end of the
-conversation. **Settings → General → Follow-up behavior** chooses when it goes out. **Wait**, the
+conversation. **Settings → Chat → Follow-up behavior** chooses when it goes out. **Wait**, the
 default, sends it when the turn ends. **Queue** sends it after the agent's next tool call. **Steer**
 sends it into the running turn right away.
 
 The arrow under the bubble sends the message now. The X returns it to the composer. Stop returns
 every queued message to the composer. The setting applies to the current client. Muse and Agy
 cannot take a message during a turn, so their queued messages always wait for the turn to end.
-
-`Cmd+Shift+Enter` on macOS or `Ctrl+Shift+Enter` on Windows and Linux sends the oldest queued
-message now. Change `thread.steerQueuedMessage` in **Settings → Keybindings** to use another
-shortcut. The send waits while the agent needs an approval or an answer.
+The send-now shortcut waits while the agent needs an approval or an answer.
 
 Mobile keeps its own queue and is not affected by this setting.
+
+## Queue messages offline on mobile
+
+Mobile keeps local copies of draft attachments so you can preview them and queue messages offline. Uploads resume on reconnect, and drafts and queued messages survive app restarts.
 
 ## Approvals and user input
 
@@ -100,11 +90,11 @@ conversation entry. The composer also collects pending context you attach from e
 app — terminal selections, preview element annotations, and review comments — and sends them with
 the next message.
 
-## Stash
+## Custom models and defaults
 
-To rename a built-in model on every client, edit the server's `settings.json` in its `userdata`
-directory. Add a custom model entry with the built-in model ID and a new name under that provider
-instance:
+- **Remembered defaults**: d4research remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
+- **Custom models**: Add unlisted models in **Settings → Providers → Models** (web and desktop; not supported for Antigravity, which uses its account catalog).
+- **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 
 ```json
 {
@@ -116,8 +106,6 @@ instance:
   }
 }
 ```
-
-## Model defaults
 
 ## Ask another model one question
 
@@ -175,7 +163,7 @@ narrow layouts they collapse into one compact controls menu.
 
 ## Quote an assistant response
 
-- **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite in composer**. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
+- **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.
 - **Mobile**: Long-press an assistant response or proposed plan, select text, and tap **Cite**. Tap a quote chip to edit its comment, remove it, or jump to the source.
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).
@@ -186,11 +174,11 @@ On web and desktop, press `ArrowUp` in an empty composer to recall earlier promp
 
 ## Suggested next prompt
 
-Enable **Settings → Labs → Suggest next prompt** (web and desktop) to show a predicted next message in the empty composer after a Claude or Codex turn completes.
+After a turn completes, the empty composer shows a predicted next message (tab complete) for providers that support it. It is on by default. Turn it off in **Settings → Threads → Suggest next prompt** (web and desktop). Each environment keeps its own setting.
 
-- Press `Tab` to accept or `Escape` to dismiss.
-- Each suggestion uses one cached request against your plan's usage. Claude skips suggestions on the first turn and near usage limits.
-- Codex requires CLI version 0.165+ (update in **Settings → Providers**). Open Claude threads pick up the setting after restarting.
+- Press `Tab` or `Right Arrow` to accept or `Escape` to dismiss. On mobile, type a space in the empty composer to accept.
+- Each suggestion uses one cached request against your plan's usage. Predictions never run tools.
+- Open threads may need a restart to pick up a change to the setting. Codex needs CLI version 0.165+ (update in **Settings → Providers**).
 
 ## Edit an earlier prompt
 
@@ -200,65 +188,6 @@ On web and desktop, select **Edit from here** under a sent message to rewind the
 - **Revert files too**: Restores workspace files to the checkpoint before that message (including your own edits). Only available for worktree threads when no other thread or active session shares that directory.
 
 Rewinding removes later messages from the active thread and provider history (requires provider rewind support), but cannot undo external actions or separate provider memory.
-
-## Prompt stash
-
-On web and desktop, press `Cmd+S` (macOS) or `Ctrl+S` (Windows, Linux) to save
-the current prompt and its attachments. Wait for uploads to finish first.
-In an empty composer, the same shortcut restores a single stash or opens the
-stash menu when there are several.
-
-Stashes with uploaded files must be restored in their original environment.
-Files are retained for 24 hours. After an upload expires, restore the prompt,
-then use **Attach again** or remove the missing file before sending.
-
-## Voice input
-
-Use the composer's microphone or `mod+shift+d` to dictate into your draft. Audio
-is transcribed on an environment you choose in **Settings → Voice**, or on the Mac
-with Apple Speech in the macOS desktop app; nothing is sent until you choose one.
-See [Voice input](./voice-input.md).
-
-## Voice input on mobile
-
-Use the composer's microphone to record, then confirm to transcribe. Text is
-inserted where your selection was when recording started, ready for you to review
-and edit before sending.
-
-By default, audio stays on the phone. Local transcription needs a supported iPhone
-with iOS 26 or later, or Android 12 or later with compatible Google speech services.
-To use a paired environment instead, open **Settings → Voice → Transcribe on**,
-choose the environment, and confirm. Finished recordings go only to that environment,
-even when a draft belongs to another one. This also works on phones without local
-speech recognition. If the chosen environment disconnects, dictation stops; it never
-switches hosts. Choose **This device** to revoke access and discard pending audio.
-For [cloud dictation](./voice-input.md#choose-where-audio-goes), open **Cloud providers**
-under the environment in **Settings → Voice** and confirm which provider may receive recordings.
-On Android, keep d4research open while recording and transcribing.
-
-On-device dictation may need a network connection to download a speech model the
-first time. After that it works offline for that language. iPhone dictates in the
-first of your preferred languages (**Settings → General → Language & Region**)
-that Apple’s speech model supports. If none is supported, it tries the app’s
-language. Android transcribes on the device while you
-record and finishes after you stop. Recordings can be up to five
-minutes long. Canceling or an audio interruption discards the recording and
-preserves your existing draft. Navigating to another screen keeps dictation active;
-use the floating controls to finish or cancel. While recording, the screen stays
-awake; it can sleep normally once recording stops.
-
-Choose a preferred order in **Settings → Voice**. Voice input requests the first
-connected microphone in the list. The list mixes kinds (built-in, other wired, other
-Bluetooth, and CarPlay on iOS) with wired and Bluetooth devices you have dictated
-with, listed by name. Drag to rank them together:
-for example, put **Other Bluetooth** above your AirPods so a new headset is preferred
-while the AirPods microphone stays low. By default, CarPlay comes after the built-in
-microphone on iOS. Swipe a device left to forget it. Android may use another input
-when the preferred microphone cannot be routed. Devices with the same name may share
-a saved preference, but simultaneous same-name inputs remain separately selectable.
-
-d4research deletes the temporary recording from your phone after transcription or
-cancellation. The transcript stays in your draft until you send the message to the agent.
 
 ## Tidy a draft on iPhone and iPad
 
@@ -272,60 +201,81 @@ Code, file paths, URLs, mentions, skills, and attached context are kept exactly
 as written. If a rewrite would change any of them, your draft stays as it was.
 Drafts longer than 4,000 characters cannot be tidied.
 
+## Prompt stash
+
+On web and desktop, press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash the current draft and its attachments (wait for uploads to finish first). Press the same shortcut in an empty composer to restore the stash (or open the stash menu if you have multiple).
+
+- Holds up to 100 prompts in browser storage; stashes are never auto-deleted.
+- Stashes with uploaded files must be restored in their original environment. Uploads expire after 24 hours; use **Attach again** or remove expired files before sending.
+
+## Read replies aloud
+
+Choose a speech provider in **Settings → Voice → Read aloud**, then use **Read aloud**
+beside a completed assistant reply. Select it again to stop playback. Leaving the
+thread stops it; on mobile, screens opened over the thread, such as a file preview, keep it
+reading. Code blocks are skipped by default.
+
+The paragraph and the word being read are highlighted, and the thread scrolls along until
+you scroll away. The highlighted word is an estimate unless you download **Word timing** (about 200 MB) in
+**Settings → Voice → Read aloud**. With it, your environment lines the reply's words up with the
+audio, and reading picked up at a word starts right on it rather than at its sentence. Words not
+written in the Latin alphabet are still estimated.
+
+While a reply is read, a small player above the composer pauses, stops, and changes the speed,
+and brings you back to the word being read after you scroll away. Click or tap any word in the
+reply to continue reading from it. You can also select text in a reply and choose **Read from
+here**.
+
+System voices run on your device. d4research doesn't offer hosted read-aloud services.
+
+**Local model** reads replies on your selected environment, so the text never leaves it.
+Download a model once from the same settings page, where you can search models and filter them by
+language. The list starts filtered to your language, so clear the filter to see every model.
+Kokoro (about 220 MB) is the default, with natural English voices plus Spanish, French, Hindi,
+Italian, and Portuguese. Qwen3-TTS 1.7B (about 2.8 GB) sounds the most natural and reads numbers
+and units best in ten languages, but needs a GPU and about 7 GB of memory; Qwen3-TTS 0.6B (about
+2 GB) is close behind and lighter. Tiny models such as Kale TTS, Piper, Kitten TTS Mini, and
+Pocket TTS stay fast without a GPU, while the largest need a GPU and several gigabytes of memory.
+Models with recorded voices imitate speakers from LibriTTS-R audiobook recordings. A few models
+are licensed for non-commercial use only, and their descriptions say so. Like dictation models,
+they reuse a copy already in the Hugging Face cache, and on web or desktop you can paste the path
+of a copy elsewhere and choose **Use existing**. Local models use the GPU through Metal on Apple silicon Macs and Vulkan on Windows
+and Linux, and run on macOS, Windows, and Linux with glibc 2.28 or newer.
+
+On mobile, **Background playback** allows speech to continue while the app is in the background.
+
+## Voice input
+
+Dictate into the composer with the microphone button or `mod+shift+d` (web and desktop). Audio stays on-device or goes only to an environment/provider you explicitly choose in **Settings → Voice**. See [Voice input](./voice-input.md) for setup, mobile dictation, and microphone priority.
+
 ## Queued messages
 
-On web and desktop, the composer shows **Interrupt** while the agent is working and the draft is
-empty. Adding text or attachments replaces it with a send button for the action selected in [Follow-up behavior](#send-while-the-agent-is-working): a queue icon for Queue or a steer arrow for Steer. Click it or press your send shortcut to use that action. Hold `Cmd` on macOS or `Ctrl` on
-Windows and Linux to switch the button to the opposite action, then click, or use the opposite-action
-shortcut described above.
+Queued messages appear at the end of the thread (web/desktop) or above the composer (mobile). From a queued message you can:
 
 - **Send now**: Injects it immediately into a running turn (or moves a slash command to the front of the queue).
 - **Edit**: Opens the message and its attachments in the composer without losing your existing draft.
 - **Remove**: Cancels the queued message.
 
-If you stop the agent or the server restarts, queued messages keep their order and are held.
-Press **Resume** in an empty composer, or **Resume queue** in the mobile queue sheet, to continue. For stopped runs and usage limits,
-this uses the provider's native continuation without sending a new prompt. If the provider
-does not support it, send a message to continue instead. If the original request never reached
-the provider, Resume sends that request again.
+If you stop the agent or the server restarts, queued messages pause in order. Click **Resume** in an empty composer, **Resume queue** in the mobile queue sheet, or send a new message to continue. When the provider supports native continuation, **Resume** continues without sending a new prompt.
 
-Sending a new message also resumes the queue, unless it steers a turn that is already
-running. You can edit or remove held messages without starting them.
-
-The pencil on a queued message opens it in the composer for editing. The original message
-stays in the queue until you save, and it is highlighted while you edit. The message's
-attachments appear above the text with a remove control, and new images can be added the usual way.
-The checkmark saves the queued message in place; **Cancel** next to it leaves it unchanged. Whatever
-you had typed in the composer before starting the edit is restored afterwards. If the queued
-message starts or is removed while you are editing, the edit ends: changed content moves into the
-composer when it is empty, and is discarded otherwise.
+On web and desktop, the composer shows **Interrupt** while the agent is working and the draft is
+empty. Adding text or attachments replaces it with a send button for the action selected in
+[Follow-up behavior](#send-while-the-agent-is-working). Hold `Cmd` on macOS or `Ctrl` on Windows and
+Linux to switch the button to the opposite action.
 
 ## Commands and skills
 
 Type `/` for commands or `$` for skills from the selected environment and provider.
 
-The slash menu also includes skills unless you turn off **Settings → Chat →
-Show skills in slash menu**, under Advanced. Only skills enabled for the provider are listed.
+Type `:skill-name` to use the same skill picker as a text expander on web, desktop, or mobile. Choosing a local skill inserts its instructions into your draft, without the YAML metadata. Edit or remove the text before sending; the skill file stays available for reuse. Unreadable or truncated files leave your draft unchanged. Remote-only skills still use `$` invocation.
 
-After adding or changing skills, plugins, or MCP servers, use **Restart agent
-session** in the command palette on web and desktop. The conversation continues;
-your next message starts the agent again with the new setup.
-
-Provider commands must start the message to run. d4research commands such as
-`/model` and `/plan`, and skill mentions, work on any line.
-
-Send `/compact` in an existing conversation to reduce context usage when the
-provider supports it.
-
-Send `/clear` on its own, or pick it from the slash menu, to start a fresh session
-in the same thread. Your next message goes to a new provider session that doesn't see the
-earlier messages, and the thread marks where it began with **New session**.
-Earlier messages and diffs stay in the thread. Dismiss the notice above the
-composer to keep the current session instead.
-
-On web and desktop, turn on **Context window** in **Settings → Appearance →
-Thread details** to see context usage in the thread details card. It appears
-once the provider reports usage.
+- Skills also appear in the `/` menu unless you disable **Settings → Chat → Show skills in slash menu** (under Advanced).
+- Provider commands must start the message. `/model`, `/plan`, `/default`, and `$` skills work on any line.
+- `/fork` opens a new thread with the conversation through the last completed agent reply.
+- `/compact` reduces context usage when supported by the provider.
+- `/clear` starts a fresh provider session in the same thread (earlier messages and diffs stay visible above a **New session** divider).
+- After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
+- Turn on **Settings → Appearance → Thread details → Context window** to view reported context usage. For automatic idle compaction on Claude, see [compact long conversations](./providers-claude.md#compact-long-conversations).
 
 ### Compact sessions automatically
 
@@ -366,54 +316,11 @@ With Codex, Claude, and OpenCode 2.2.5+, send `/goal <criteria>` (for example, `
 
 Attached context—files, terminal excerpts, diff/file review comments, preview annotations, pull requests, and threads—appears as inline chips at your cursor. Click a chip to inspect or open its source; copy/paste and [Prompt stash](#prompt-stash) preserve chips across drafts.
 
-A pull request appears as its icon and number. Its color reflects whether it was open, draft,
-merged, or closed when it was attached. Select it to inspect the captured title and branches,
-then choose **Open pull request** to visit the pull request. On web and desktop, type `#` to browse the newest
-pull requests in the current project's repository. Pull requests linked to the thread are included
-from any repository and listed first, after any exact number match. Continue typing digits to filter the recent list
-by any part of its pull request numbers. A complete number is also resolved directly, even when that
-pull request is older than the recent list. Type a single word after `#` to search pull requests in
-the repository by text. Choose a result to insert it as a chip.
-
-Another thread can be context too. Type `@` followed by part of its title to pick one from
-the same server, or from a machine it links to while the Linked environments beta is on; those
-show the machine's name. On web and desktop you can also drag a thread out of the sidebar and
-drop it on the composer; a multi-selection drops together. On any client, **Copy thread** copies a
-link to the thread that pastes into a composer as its chip. The chip shows the thread's
-current title and opens it when selected. Your prompt only carries a reference: the agent reads the thread's
-history on demand, rather than embedding the full transcript in your prompt. Attaching a
-thread does not change it, and the agent cannot send messages to it unless you ask.
-
-A thread from a linked machine, picked, pasted or dropped, stays a reference that the agent reads
-on that machine. A pasted link to a thread on any other machine stays a link. Dropping a thread
-from any other environment attaches a saved transcript file. The source
-environment must be connected and up to date. The transcript includes the visible history and
-saved text context at the time of the drop; later messages and the contents of attached files
-are not copied. The agent can read the saved transcript after the source disconnects. Normal
-file attachment limits apply.
-
-Type `@` and part of a model or provider name, such as `@opus`, to name that model for the
-agent, for example when delegating. It does not change the thread's model. Join words with
-`:`, `/` or `-`, as in `@opus:opencode`.
-
-Images keep their thumbnail shelf above the text and also get a chip at your cursor, so you can
-say exactly which image you mean. Deleting an image chip leaves the image on the shelf; removing
-the thumbnail asks first when the image is still mentioned in your text, then removes both. Files
-exist only as chips: deleting a file's last chip removes the file from the message.
-
-Copy text that holds chips and paste it into another draft, in the same thread or another one,
-and the chips come along with what they point to. Images and files are fetched again from the
-environment they came from; while that happens the chip shows a dashed outline, and if it cannot
-complete d4research tells you and leaves the chip for you to remove or replace. A chip whose
-context is no longer available shows the same dashed outline; hover it for what to do.
-
-Copying a message with the copy button, or copying text out of it, gives other apps readable
-Markdown with a link in place of each chip. Older messages that were sent before chips still
-show their context. Stashing a prompt keeps its chips and what they point to; restoring brings
-them back.
-
-On mobile, tap a chip to inspect its content. File references open the current file; attached
-files show the copy that was attached to the message.
+- **Pull requests (`#`)**: On web and desktop, type `#` to browse recent PRs in the current repository (linked PRs appear first), type digits to match by number, or type a word to search by text.
+- **Threads (`@`)**: Type `@` and part of a thread title to reference a thread on the same server (or on a linked machine when Linked environments is enabled). You can also drag threads from the sidebar onto the composer, or paste a copied thread link. The prompt carries only a reference—the agent reads the thread on demand. Dropping a thread from an unlinked environment attaches a snapshot transcript file instead.
+- **Projects (`@`)**: Type `@` and part of a project name to insert its folder path. Projects on the thread's machine appear with their full paths, even outside the current workspace. This references the project folder without changing the thread's workspace; the agent's file access permissions still apply.
+- **Models (`@`)**: Type `@` and part of a model or provider name (e.g. `@opus` or `@opus:opencode`) to reference a model in your prompt (such as for delegation) without changing the thread's model.
+- **Images vs. files**: Images keep a thumbnail shelf above the composer plus optional inline chips; files live only as inline chips (deleting the last chip removes the file).
 
 ## Attached files
 
@@ -426,6 +333,7 @@ When a preview asks for a file password, enter it and select **Unlock**. d4resea
 Select an image or video attachment or link to preview it.
 
 - **Web and desktop**: Right-click media to save it or copy its path/URL.
+- **Desktop**: Right-click media or any file link and choose **Copy file** to paste the file itself into Finder, Explorer, or another app. A file on a remote environment is downloaded first. On Linux with Wayland, return to T3 Code if you switched away during the download; the copy finishes then.
 - **Mobile**: Long-press a thumbnail and choose **Save or share**.
 
 File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.
@@ -436,12 +344,4 @@ Following an agent's file link to a file outside the workspace opens it read-onl
 
 ## HTML and PDF files in the file viewer
 
-On web and desktop, HTML and PDF files open as rendered pages. Switch an HTML
-file to source view to read its markup; a link to a specific line opens source
-automatically. HTML previews cannot access your d4research session.
-
-The file viewer recognizes images, HTML, and PDF files by their filename extension,
-including filenames or folders containing `#` or `?`.
-
-On mobile, select a PDF attachment or link to open it. iOS uses the native viewer;
-Android opens a compatible installed file viewer.
+On web and desktop, HTML and PDF files open rendered (HTML previews are sandboxed from your d4research session; line-specific HTML links open source view). On mobile, PDFs open in the native iOS viewer or an installed Android viewer.

@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { View } from "react-native";
 
 import { AppText as Text, AppTextInput } from "../../../components/ui/AppText";
-import { ListChoiceRow as SettingsChoiceRow } from "../../../components/ui/ListChoiceRow";
+import { SettingsChoiceRow } from "./SettingsChoiceRow";
 import { SettingsSection } from "./SettingsSection";
 
 const MODES = {
@@ -32,33 +32,26 @@ export function BranchNamingSettings(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  // Save on exit too: Android Back hides the keyboard without ending editing.
-  type Field = "branchNamePrefix" | "branchNameInstructions";
-  const drafts = useRef<Partial<Record<Field, { text: string; over: string | null }>>>({});
-  const savedValue = (field: Field) =>
-    field === "branchNamePrefix" ? props.prefix : props.instructions;
-  const edit = (field: Field, text: string) => {
-    drafts.current[field] = { text, over: savedValue(field) };
-  };
-  // Drop a draft typed over an older saved value: the updated value has already remounted its input.
-  const take = (field: Field): ServerSettingsPatch => {
-    const draft = drafts.current[field];
-    delete drafts.current[field];
-    const saved = savedValue(field);
-    // Save even while disabled; the route queues behind pending writes and checks access.
-    if (draft === undefined || draft.over !== saved) return {};
-    const value = draft.text.trim();
-    return saved === null || value !== saved ? { [field]: value } : {};
-  };
-  const send = (patch: ServerSettingsPatch) => {
+  const drafts = useRef<{
+    prefix?: { saved: string | null; text: string };
+    instructions?: { saved: string | null; text: string };
+  }>({});
+  const saveDrafts = (field?: "prefix" | "instructions") => {
+    const patch: { branchNamePrefix?: string; branchNameInstructions?: string } = {};
+    for (const key of ["prefix", "instructions"] as const) {
+      if (field !== undefined && key !== field) continue;
+      const draft = drafts.current[key];
+      delete drafts.current[key];
+      if (!draft || draft.saved !== props[key] || draft.text.trim() === props[key]) continue;
+      if (key === "prefix") patch.branchNamePrefix = draft.text.trim();
+      else patch.branchNameInstructions = draft.text.trim();
+    }
     if (Object.keys(patch).length > 0) props.onChange(patch);
   };
-  // One patch, because the screen drops writes while another is in flight.
-  const saveDrafts = useEffectEvent(() =>
-    send({ ...take("branchNamePrefix"), ...take("branchNameInstructions") }),
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves unsent branch naming drafts to server settings when the section unmounts
-  useEffect(() => () => saveDrafts(), []);
+  // Android Back can unmount the screen without emitting onEndEditing.
+  const saveOnUnmount = useEffectEvent(() => saveDrafts());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Flush native input drafts when Android Back removes the screen without an editing event.
+  useEffect(() => () => saveOnUnmount(), []);
   return (
     <SettingsSection
       title={gt`Worktree branch naming`}
@@ -89,14 +82,20 @@ export function BranchNamingSettings(props: {
           <AppTextInput
             key={props.prefix}
             accessibilityLabel={gt`Branch prefix`}
-            onChangeText={(text) => edit("branchNamePrefix", text)}
+            onChangeText={(text) => {
+              drafts.current.prefix = { saved: props.prefix, text };
+            }}
             defaultValue={props.prefix ?? ""}
             placeholder={props.prefix === null ? gt`Mixed` : gt`No prefix`}
             editable={!props.disabled.prefix}
             autoCapitalize="none"
             autoCorrect={false}
             className="min-h-10 rounded-xl px-3 py-2 text-base text-foreground"
-            onEndEditing={() => send(take("branchNamePrefix"))}
+            onEndEditing={(event) => {
+              if (!drafts.current.prefix) return;
+              drafts.current.prefix.text = event.nativeEvent.text;
+              saveDrafts("prefix");
+            }}
           />
         </View>
       ) : null}
@@ -108,7 +107,9 @@ export function BranchNamingSettings(props: {
           <AppTextInput
             key={props.instructions}
             accessibilityLabel={gt`Branch naming instructions`}
-            onChangeText={(text) => edit("branchNameInstructions", text)}
+            onChangeText={(text) => {
+              drafts.current.instructions = { saved: props.instructions, text };
+            }}
             defaultValue={props.instructions ?? ""}
             placeholder={
               props.instructions === null
@@ -119,7 +120,11 @@ export function BranchNamingSettings(props: {
             multiline
             autoCapitalize="sentences"
             className="min-h-24 rounded-xl px-3 py-2 text-base text-foreground"
-            onEndEditing={() => send(take("branchNameInstructions"))}
+            onEndEditing={(event) => {
+              if (!drafts.current.instructions) return;
+              drafts.current.instructions.text = event.nativeEvent.text;
+              saveDrafts("instructions");
+            }}
           />
         </View>
       ) : null}

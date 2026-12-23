@@ -4,8 +4,8 @@ import {
   formatComposerContextReference,
   toKindScopedComposerContextId,
 } from "@d4research/shared/composerContextReferences";
-import { extractTrailingElementContexts, type ParsedElementContextEntry } from "./elementContext";
 import type { MessageResolver } from "~/i18n/messages";
+import { extractTrailingElementContexts, type ParsedElementContextEntry } from "./elementContext";
 
 export interface TerminalContextSelection {
   terminalId: string;

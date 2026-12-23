@@ -37,9 +37,11 @@ import {
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ThreadGroup,
+  type ThreadIssueLink,
 } from "@d4research/contracts";
 import { toServerClock } from "@d4research/client-runtime/clock";
 import { errorDisplayMessage } from "@d4research/client-runtime/errors";
+import { issueChoiceLabels } from "@d4research/client-runtime/issue-presentation";
 import { squashAtomCommandFailure } from "@d4research/client-runtime/state/runtime";
 import type { SnoozePresetSetting } from "@d4research/contracts/settings";
 import { canMarkThreadUnread } from "@d4research/client-runtime/state/thread-selection";
@@ -1697,21 +1699,29 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     thread.archivedAt === null;
   const navigation = useNavigation();
   const handleOpenIssues = useCallback(() => {
-    if (issueCount === 1 && firstIssue) {
+    const issues = thread.issues;
+    if (!issues || !firstIssue || !issueBadgeLabel) return;
+    const openIssue = (issue: ThreadIssueLink) =>
       navigation.dispatch(
         StackActions.push("Issue", {
           environmentId: String(thread.environmentId),
-          projectId: String(firstIssue.projectId),
-          tracker: firstIssue.tracker,
-          host: firstIssue.host,
-          scope: firstIssue.scope,
-          issueKey: firstIssue.key,
+          projectId: String(issue.projectId),
+          tracker: issue.tracker,
+          host: issue.host,
+          scope: issue.scope,
+          issueKey: issue.key,
         }),
       );
-      return;
-    }
-    onSelectThread(thread);
-  }, [firstIssue, issueCount, navigation, onSelectThread, thread]);
+    if (issues.length === 1) return openIssue(firstIssue);
+    const labels = issueChoiceLabels(issues);
+    void Dialog.choose(
+      issueBadgeLabel,
+      issues.map((issue, index) => ({
+        text: labels[index]!,
+        onPress: () => openIssue(issue),
+      })),
+    );
+  }, [firstIssue, issueBadgeLabel, navigation, thread.environmentId, thread.issues]);
   const handleRegenerateTitle = useCallback(
     () => onRegenerateThreadTitle(thread),
     [onRegenerateThreadTitle, thread],

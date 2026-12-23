@@ -11,6 +11,7 @@ import {
   issueProjectChoices,
   type IssueProjectFilter,
 } from "@d4research/client-runtime/issue-list";
+import { issueKeyIncludesScope } from "@d4research/client-runtime/issue-presentation";
 import type { MergedIssueList } from "@d4research/client-runtime/state/issues";
 import { issueTrackerDetailText } from "@d4research/client-runtime/state/issue-trackers";
 import { runAtomCommand } from "@d4research/client-runtime/state/runtime";
@@ -111,8 +112,7 @@ function IssueRow(props: Rows["issue"]) {
   const splitRole = useSplitRole();
   const { entry } = props;
   const status = issueStatus(entry.state);
-  // A Linear key already names its team; a git host's number needs the repository.
-  const keyNamesScope = entry.displayKey.startsWith(`${entry.scope}-`);
+  const keyNamesScope = issueKeyIncludesScope(entry);
   return (
     <ForgeListRow
       icon={status.icon}

@@ -14,7 +14,23 @@ import * as NodeURL from "node:url";
 // out of the way.
 const MODE = process.env.T3RESEARCH_TOOL_GUARD_MODE || "";
 // d4research always sets the binary, empty when it found no Core, so only PATH is a fallback.
-const TG = process.env.T3RESEARCH_TOOL_GUARD_BIN || "tg";
+const TG_RAW = process.env.T3RESEARCH_TOOL_GUARD_BIN || "tg";
+// Returns "" when there is no such program. A relative PATH entry is skipped, because it points into
+// the project, where the agent can write.
+function resolveOnPath(bin) {
+  if (NodePath.isAbsolute(bin)) return bin;
+  for (const dir of (process.env.PATH || "").split(NodePath.delimiter)) {
+    if (!NodePath.isAbsolute(dir)) continue;
+    for (const candidate of [NodePath.join(dir, bin), NodePath.join(dir, `${bin}.exe`)]) {
+      try {
+        NodeFS.accessSync(candidate, NodeFS.constants.X_OK);
+        if (NodeFS.statSync(candidate).isFile()) return candidate;
+      } catch {}
+    }
+  }
+  return "";
+}
+const TG = resolveOnPath(TG_RAW);
 const ROOT = __INTEGRATION_ROOT__;
 // Shadow mode records decisions without stopping calls; anything else enforces.
 const SHADOW = MODE === "shadow";
@@ -50,7 +66,30 @@ function protectedPaths(cwd) {
       ".grok/hooks",
       ".pi/extensions",
     ].map((relative) => NodePath.join(anyProject, relative)),
-    ...(NodePath.isAbsolute(TG) ? [TG] : []),
+    TG,
+    ...(() => {
+      const extra = [NodePath.join(home, ".config", "typesafe", "env")];
+      try {
+        const real = NodeFS.realpathSync(TG);
+        if (real && real !== TG) extra.push(real);
+      } catch {}
+      const decideBin = resolveOnPath("decide");
+      if (decideBin) {
+        extra.push(decideBin);
+        try {
+          const real = NodeFS.realpathSync(decideBin);
+          if (real && real !== decideBin) extra.push(real);
+        } catch {}
+      }
+      for (const dir of (process.env.PATH || "").split(NodePath.delimiter)) {
+        if (!NodePath.isAbsolute(dir)) continue;
+        // A tg or decide placed earlier on PATH would run on the next start.
+        for (const bin of NodePath.isAbsolute(TG_RAW) ? ["decide"] : ["decide", TG_RAW]) {
+          extra.push(NodePath.join(dir, bin), NodePath.join(dir, `${bin}.exe`));
+        }
+      }
+      return extra;
+    })(),
     ...[
       ".claude/settings.json",
       ".claude/settings.local.json",
@@ -69,6 +108,7 @@ function protectedPaths(cwd) {
 // Not exported: OpenCode calls every function a plugin module exports as a
 // plugin, so the default export must be the only one.
 function decide(cwd, toolName, args) {
+  if (!TG) return { decision: "deny", reason: "Tool Guard Core was not found." };
   const payload = JSON.stringify({
     hook_event_name: "PreToolUse",
     cwd,
@@ -77,6 +117,11 @@ function decide(cwd, toolName, args) {
   });
   const argv = [
     "hook",
+    // tg allows calls when it loaded no policy; a missing policy directory must
+    // not read as an approval. Shadow mode only records, so it never fails closed.
+    // First, because Core up to 0.8.1 stops at an unknown flag and then denies
+    // only when it has already read a fail-closed flag.
+    ...(SHADOW ? [] : ["-fail-closed"]),
     "-policy-dir",
     POLICIES,
     "-mode",
@@ -93,9 +138,6 @@ function decide(cwd, toolName, args) {
     AUDIT,
   ];
   for (const protectedPath of protectedPaths(cwd)) argv.push("-protect-path", protectedPath);
-  // tg allows calls when it loaded no policy; a missing policy directory must
-  // not read as an approval. Shadow mode only records, so it never fails closed.
-  if (!SHADOW) argv.push("-fail-closed");
   try {
     // tg opens the audit lock file without creating its directory.
     NodeFS.mkdirSync(NodePath.dirname(AUDIT), { recursive: true });

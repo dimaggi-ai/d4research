@@ -24,6 +24,11 @@ cd tool-guard-core
 make build
 ```
 
+d4research needs Core 0.9.0 or later. Core 0.8.1 and older lack options that d4research passes, so
+every guarded tool call is denied. On Linux and macOS the hook says to update Core. OpenCode and
+Windows show a shorter reason, such as "flag parse error". Until a 0.9.0 release is listed, build
+Core from source.
+
 The source build writes the executable under `bin/`. If it is not on `PATH`, set
 `T3RESEARCH_TOOL_GUARD_BIN` to its absolute path before starting d4research.
 
@@ -86,4 +91,6 @@ you can review exactly what would be enforced.
 
 Once the managed integration is installed, the same page becomes an editor: add, edit, or delete
 rules (rule id, effect, matched field, regex pattern, and description). Saved changes apply to the
-managed profile on this environment.
+managed profile on this environment. The editor shows one pattern. For a rule with several, it shows
+the first one: a change to its effect or description keeps the others, and a change to the pattern
+or field replaces them all.

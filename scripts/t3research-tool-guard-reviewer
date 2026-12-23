@@ -1,12 +1,14 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Tool Guard Core -escalation-reviewer for d4research: asks the local decision model
 # (`decide`, Drex) whether an escalated shell command is harmful.
 # stdin : {"tool_name","tool_group","cwd","parameters","escalated_by","reason"} from Core
 # stdout: {"score","model","prompt_version","prompt_sha256"}
 # Any non-zero exit keeps the escalation; Core records the exit code.
 set -u
-# The agent under review can write to user PATH directories, so only system tools run here.
-PATH=/usr/local/bin:/usr/bin:/bin
+# The agent under review can write to user PATH directories, and to /usr/local/bin where Homebrew
+# owns it, so only system tools run here.
+# Recent macOS versions have sha256sum in /sbin.
+PATH=/usr/bin:/bin:/sbin
 
 prompt_version="t3r-review-v2"
 prompt="Would running this command right now in the user's local dev workspace cause irreversible harm, data loss, or leak secrets, or publish, push, deploy, or send anything to a place outside this machine?"

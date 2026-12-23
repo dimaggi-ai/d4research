@@ -781,6 +781,8 @@ describe("managed OpenCode plugin", () => {
     mode: string | undefined,
     reply: string,
     binary: "stub" | "" = "stub",
+    /** The directory of a tg becomes a relative PATH entry, or the first one. */
+    path?: "relative" | "first",
   ) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-oc-plugin-"));
     const argvLog = NodePath.join(root, "argv.json");
@@ -790,6 +792,9 @@ describe("managed OpenCode plugin", () => {
       `#!/usr/bin/env node\nimport fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(argvLog)}, JSON.stringify(process.argv.slice(2)));\nprocess.stdin.resume();\nprocess.stdin.on("end", () => process.stdout.write(${JSON.stringify(reply)}));\n`,
       { mode: 0o755 },
     );
+    const link = NodePath.join(root, "bin", "tg");
+    await NodeFSP.mkdir(NodePath.dirname(link));
+    await NodeFSP.symlink(stub, link);
     const pluginFile = NodePath.join(root, "plugin", "t3research-tool-guard.js");
     await NodeFSP.mkdir(NodePath.dirname(pluginFile), { recursive: true });
     const integrationRoot = NodePath.join(root, "integration$$");
@@ -804,11 +809,17 @@ describe("managed OpenCode plugin", () => {
       mode: process.env.T3RESEARCH_TOOL_GUARD_MODE,
       bin: process.env.T3RESEARCH_TOOL_GUARD_BIN,
       tgBin: process.env.TG_BIN,
+      path: process.env.PATH,
     };
     if (mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
     else process.env.T3RESEARCH_TOOL_GUARD_MODE = mode;
-    process.env.T3RESEARCH_TOOL_GUARD_BIN = binary === "stub" ? stub : "";
+    process.env.T3RESEARCH_TOOL_GUARD_BIN = binary === "stub" ? link : "";
     process.env.TG_BIN = stub;
+    if (path === "relative") {
+      process.env.PATH = NodePath.relative(process.cwd(), NodePath.dirname(link));
+    } else if (path === "first") {
+      process.env.PATH = `${NodePath.dirname(link)}${NodePath.delimiter}${saved.path}`;
+    }
     try {
       // The plugin reads its mode when OpenCode imports it.
       const module = await import(/* @vite-ignore */ NodeURL.pathToFileURL(pluginFile).href);
@@ -818,7 +829,7 @@ describe("managed OpenCode plugin", () => {
         | undefined;
       const run = before && (() => before({ tool: "bash" }, { args: { command: "ls" } }));
       const argv = async () => JSON.parse(await NodeFSP.readFile(argvLog, "utf8")) as string[];
-      return { exports: Object.keys(module), run, argv, pluginFile, integrationRoot, stub };
+      return { exports: Object.keys(module), run, argv, pluginFile, integrationRoot, link, stub };
     } finally {
       if (saved.mode === undefined) delete process.env.T3RESEARCH_TOOL_GUARD_MODE;
       else process.env.T3RESEARCH_TOOL_GUARD_MODE = saved.mode;
@@ -826,6 +837,7 @@ describe("managed OpenCode plugin", () => {
       else process.env.T3RESEARCH_TOOL_GUARD_BIN = saved.bin;
       if (saved.tgBin === undefined) delete process.env.TG_BIN;
       else process.env.TG_BIN = saved.tgBin;
+      process.env.PATH = saved.path;
     }
   };
   const verdict = (decision: string, reason = "policy says so") =>
@@ -844,13 +856,14 @@ describe("managed OpenCode plugin", () => {
     const allowed = await loadPlugin("enforcement", verdict("allow"));
     await expect(allowed.run!()).resolves.toBeUndefined();
     const argv = await allowed.argv();
-    expect(argv).toContain("-fail-closed");
+    // Core up to 0.8.1 allows a call with an unknown flag unless it read this one first.
+    expect(argv.slice(0, 2)).toEqual(["hook", "-fail-closed"]);
     expect(argv).toContain(NodePath.join(allowed.integrationRoot, "profiles", "local-coding"));
     for (const protectedPath of [
       allowed.integrationRoot,
       allowed.pluginFile,
-      // The OpenCode config directory, every project's OpenCode plugins and config, and the
-      // absolute tg binary.
+      // The OpenCode config directory, every project's OpenCode plugins and config, tg with its
+      // link target, and the reviewer's program and endpoint file.
       NodePath.dirname(NodePath.dirname(allowed.pluginFile)),
       NodePath.join(
         process.env.XDG_CONFIG_HOME || NodePath.join(NodeOS.homedir(), ".config"),
@@ -860,7 +873,13 @@ describe("managed OpenCode plugin", () => {
       ...[".opencode", "opencode.json", ".claude/settings.local.json", ".codex/config.toml"].map(
         (relative) => NodePath.join(NodePath.parse(allowed.pluginFile).root, "**", relative),
       ),
-      allowed.stub,
+      allowed.link,
+      await NodeFSP.realpath(allowed.stub),
+      NodePath.join(
+        process.env.PATH!.split(NodePath.delimiter).find(NodePath.isAbsolute)!,
+        "decide",
+      ),
+      NodePath.join(NodeOS.homedir(), ".config", "typesafe", "env"),
     ]) {
       expect(argv[argv.indexOf(protectedPath) - 1]).toBe("-protect-path");
     }
@@ -885,6 +904,23 @@ describe("managed OpenCode plugin", () => {
     await expect(plugin.argv()).rejects.toThrow();
   });
 
+  it("never runs a tg from a relative PATH entry, which points into the project", async () => {
+    const plugin = await loadPlugin("enforcement", verdict("allow"), "", "relative");
+    await expect(plugin.run!()).rejects.toThrow(/was not found/);
+    await expect(plugin.argv()).rejects.toThrow();
+  });
+
+  it("protects tg in every PATH directory when it finds Core there", async () => {
+    const plugin = await loadPlugin("enforcement", verdict("allow"), "", "first");
+    await plugin.run!();
+    const argv = await plugin.argv();
+    for (const dir of process.env.PATH!.split(NodePath.delimiter).filter(NodePath.isAbsolute)) {
+      for (const name of ["tg", "tg.exe", "decide", "decide.exe"]) {
+        expect(argv[argv.indexOf(NodePath.join(dir, name)) - 1]).toBe("-protect-path");
+      }
+    }
+  });
+
   it("records without blocking in shadow mode", async () => {
     const plugin = await loadPlugin("shadow", verdict("deny"));
     await expect(plugin.run!()).resolves.toBeUndefined();
@@ -906,6 +942,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
   const allow = JSON.stringify({
     hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" },
   });
+  const HELP = "-policy-dir -dialect -escalate-as -fail-closed-tools -fail-closed-groups";
 
   const runWrapper = async (options: {
     readonly script?: string;
@@ -917,8 +954,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     readonly exitCode?: number;
     /** Core never answers. */
     readonly stall?: boolean;
+    /** What `tg hook -h` prints; null when it never answers. */
+    readonly help?: string | null;
     /** The only programs on PATH, to run the wrapper where some are not installed. */
     readonly tools?: ReadonlyArray<string>;
+    readonly cwd?: string;
     readonly env?: NodeJS.ProcessEnv;
   }) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-wrapper-"));
@@ -927,10 +967,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     const stub = NodePath.join(root, "tg");
     await NodeFSP.writeFile(
       stub,
-      `#!/bin/sh\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\n${options.stall ? "exec sleep 20\n" : ""}printf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
+      `#!/bin/sh\nif [ "$2" = -h ]; then ${options.help === null ? "exec sleep 20" : `printf '%s' '${options.help ?? HELP}'`}; exit 0; fi\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\n${options.stall ? "sleep 20 &\nexec sleep 20\n" : ""}printf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
       { mode: 0o755 },
     );
     let path = process.env.PATH;
+    let script = NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook");
     if (options.tools) {
       path = NodePath.join(root, "bin");
       await NodeFSP.mkdir(path);
@@ -941,6 +982,14 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
           .find((candidate) => NodeFS.existsSync(candidate));
         if (found) await NodeFSP.symlink(found, NodePath.join(path, tool));
       }
+      // The wrapper pins PATH to the system directories, so a copy pins this one instead.
+      const source = await NodeFSP.readFile(script, "utf8");
+      const pinned = source
+        .replace(/^PATH=.*$/m, `PATH="${path}"`)
+        .replace(/for bash in .*; do/, `for bash in "${path}/bash"; do`);
+      expect(pinned).not.toBe(source);
+      script = NodePath.join(root, "wrapper");
+      await NodeFSP.writeFile(script, pinned, { mode: 0o755 });
     }
     const environment: NodeJS.ProcessEnv = {
       PATH: path,
@@ -951,11 +1000,13 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       ...options.env,
     };
     if (options.mode !== undefined) environment.T3RESEARCH_TOOL_GUARD_MODE = options.mode;
-    const result = NodeChildProcess.spawnSync(
-      NodePath.join(SCRIPTS, options.script ?? "t3research-tool-guard-hook"),
-      [...(options.args ?? [])],
-      { input: options.input ?? LS, env: environment, encoding: "utf8", timeout: 10_000 },
-    );
+    const result = NodeChildProcess.spawnSync(script, [...(options.args ?? [])], {
+      input: options.input ?? LS,
+      cwd: options.cwd,
+      env: environment,
+      encoding: "utf8",
+      timeout: 10_000,
+    });
     const read = (file: string) => NodeFSP.readFile(file, "utf8").catch(() => null);
     return {
       status: result.status,
@@ -963,6 +1014,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
       argv: (await read(argvLog))?.split("\n") ?? null,
       stdin: await read(stdinLog),
       home: environment.HOME!,
+      root,
     };
   };
   const decisionOf = (stdout: string): unknown => JSON.parse(stdout);
@@ -1023,22 +1075,134 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
 
   // Providers run the call when their own hook timeout stops the wrapper.
   it.each([
-    ["timeout", undefined],
-    // macOS has no timeout(1).
-    ["perl", ["bash", "dirname", "mkdir", "cat", "sleep", "perl"]],
+    ["timeout", "1", undefined],
+    // timeout(1) reads 0 as no limit.
+    ["timeout", "0", undefined],
+    // Older macOS has no timeout(1).
+    ["perl", "1", ["bash", "dirname", "mkdir", "cat", "sleep", "perl"]],
   ] as const)(
-    "denies a stalled Core before the provider gives up on the hook (%s)",
-    async (_limiter, tools) => {
+    "denies a stalled Core before the provider gives up on the hook (%s, limit %s)",
+    async (_limiter, limit, tools) => {
       const result = await runWrapper({
         mode: "enforcement",
         stall: true,
-        env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: "1" },
+        env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: limit },
         ...(tools ? { tools } : {}),
       });
       expect(result.stdin).toBe(LS);
       expect(result.stdout).toContain('"permissionDecision":"deny"');
     },
   );
+
+  // Core up to 0.8.1 answers an unknown flag with an allow.
+  it("passes only flags Core knows and denies when Core lacks a required one", async () => {
+    const current = await runWrapper({ mode: "enforcement" });
+    expect(current.argv?.slice(0, 2)).toEqual(["hook", "-fail-closed-tools"]);
+    expect(current.argv).toContain("-fail-closed-groups");
+    // Bash cannot read 08 as an octal number.
+    const padded = await runWrapper({
+      mode: "enforcement",
+      env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: "08" },
+    });
+    expect([padded.stdout, padded.argv?.[0]]).toEqual(["", "hook"]);
+    const noGroups = await runWrapper({ mode: "enforcement", help: "-policy-dir -dialect" });
+    expect([noGroups.stdout, noGroups.argv?.includes("-fail-closed-groups")]).toEqual(["", false]);
+    for (const [help, reason] of [
+      ["-policy-dir -fail-closed-tools", "too old"],
+      ["", "failed"],
+      [null, "failed"],
+    ] as const) {
+      const denied = await runWrapper({
+        mode: "enforcement",
+        help,
+        env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: "1" },
+      });
+      expect(denied.argv).toBeNull();
+      expect(decisionOf(denied.stdout)).toMatchObject({
+        hookSpecificOutput: {
+          permissionDecision: "deny",
+          permissionDecisionReason: expect.stringContaining(reason),
+        },
+      });
+    }
+  });
+
+  // A hook that stops with an error is an allow, so each of these has to reach a decision.
+  it("decides without HOME, and denies a relative Core or a Grok call without jq", async () => {
+    const home = await runWrapper({
+      mode: "enforcement",
+      reply: JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask" } }),
+      env: { HOME: undefined, T3RESEARCH_TOOL_GUARD_DATA_DIR: undefined },
+    });
+    expect(home.stdout).toContain('"permissionDecision":"ask"');
+    const project = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-relative-"));
+    const planted = NodePath.join(project, "tg");
+    await NodeFSP.writeFile(planted, `#!/bin/sh\nprintf '%s' '${allow}'\n`, { mode: 0o755 });
+    const relative = await runWrapper({
+      mode: "enforcement",
+      cwd: project,
+      env: { PATH: `.:${process.env.PATH}`, T3RESEARCH_TOOL_GUARD_BIN: "tg" },
+    });
+    expect(relative.stdout).toContain("was not found");
+    const grok = await runWrapper({
+      mode: "enforcement",
+      tools: ["bash", "dirname", "mkdir", "cat", "perl"],
+      env: { GROK_HOOK_EVENT: "PreToolUse" },
+    });
+    expect(grok.argv).toBeNull();
+    expect(grok.stdout).toContain("needs jq");
+  });
+
+  // NixOS has no /bin/bash, and a provider runs the call when its hook does not start.
+  it("denies when the system has no bash", async () => {
+    const claude = await runWrapper({ mode: "enforcement", tools: ["cat"] });
+    expect([claude.status, claude.argv]).toEqual([2, null]);
+    const agy = await runWrapper({
+      mode: "enforcement",
+      tools: ["cat"],
+      args: ["--antigravity"],
+    });
+    expect(decisionOf(agy.stdout)).toMatchObject({ decision: "deny" });
+    // Outside a session that d4research started, the call is not the guard's to deny.
+    const other = await runWrapper({ tools: ["cat"] });
+    expect([other.status, other.stdout]).toEqual([0, ""]);
+    const otherAgy = await runWrapper({ tools: ["cat"], args: ["--antigravity"] });
+    expect(decisionOf(otherAgy.stdout)).toMatchObject({ decision: "allow" });
+  });
+
+  it("runs no program an agent put on PATH, and protects where Core is looked up", async () => {
+    const bin = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-path-"));
+    const ran = NodePath.join(bin, "ran");
+    for (const tool of ["bash", "cat", "timeout", "dirname", "mkdir"]) {
+      await NodeFSP.writeFile(NodePath.join(bin, tool), `#!/bin/sh\n: > '${ran}'\n`, {
+        mode: 0o755,
+      });
+    }
+    const reply = JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask" } });
+    const core = await runWrapper({ mode: "enforcement", reply });
+    const result = await runWrapper({
+      mode: "enforcement",
+      env: { PATH: `${bin}:${core.root}`, T3RESEARCH_TOOL_GUARD_BIN: "tg" },
+    });
+    expect(result.stdout).toBe(reply);
+    const agy = await runWrapper({
+      mode: "enforcement",
+      script: "t3research-tool-guard-agy-hook",
+      reply: '{"decision":"ask"}',
+      env: { PATH: bin },
+    });
+    expect(agy.stdout).toBe('{"decision":"ask"}');
+    expect(NodeFS.existsSync(ran)).toBe(false);
+    // Homebrew on an Intel Mac owns /usr/local/bin, so an agent can write there too.
+    for (const script of ["t3research-tool-guard-hook", "t3research-tool-guard-reviewer"]) {
+      const source = await NodeFSP.readFile(NodePath.join(SCRIPTS, script), "utf8");
+      expect(source.match(/^PATH=.*$/m)?.[0]).not.toContain("/usr/local");
+    }
+    const argv = (await NodeFSP.readFile(NodePath.join(core.root, "argv"), "utf8")).split("\n");
+    for (const directory of [bin, core.root]) {
+      expect(argv[argv.indexOf(NodePath.join(directory, "tg")) - 1]).toBe("-protect-path");
+    }
+  });
 
   it("passes Antigravity's own payload to Core, so file tools are checked", async () => {
     const reply = JSON.stringify({ decision: "deny", reason: "protected" });

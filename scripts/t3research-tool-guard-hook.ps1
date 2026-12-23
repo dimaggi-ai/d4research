@@ -128,15 +128,17 @@ if ($env:PI_CODING_AGENT_DIR -and [System.IO.Path]::IsPathRooted($env:PI_CODING_
 # PreToolUse and runs an "ask" as allow, and T3 approves a Grok "ask" in full access, so
 # there a review rule has to block.
 if ($dialect -eq "antigravity" -or $escalateAsDeny) { $protectArguments += @("-escalate-as", "deny") }
+# -fail-closed-tools comes first: Core up to 0.8.1 stops at an unknown flag and then denies only
+# when it has already read a fail-closed flag.
 try {
   $decision = $request | & $guardBinary hook `
+    -fail-closed-tools "bash,write,edit,multiedit,notebookedit,apply_patch,run_command,write_to_file,replace_file_content,multi_replace_file_content" `
     -policy-dir $policyDirectory `
     -mode $guardMode `
     -agent-id "d4research-local" `
     -dialect $dialect `
     -audit-log (Join-Path $dataDirectory "decisions.jsonl") `
-    @protectArguments `
-    -fail-closed-tools "bash,write,edit,multiedit,notebookedit,apply_patch,run_command,write_to_file,replace_file_content,multi_replace_file_content"
+    @protectArguments
   $guardExit = $LASTEXITCODE
 } catch {
   $guardExit = 1

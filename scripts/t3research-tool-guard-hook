@@ -1,6 +1,39 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Marker used by the T3Research status endpoint: t3research-tool-guard-hook
+
+# A hook entry does nothing outside a session that an enabled d4research environment launched.
+# Antigravity reads an empty reply as a failure, so it gets an explicit allow.
+if [ -z "${T3RESEARCH_TOOL_GUARD_MODE:-}" ]; then
+  if [ "${1:-}" = --antigravity ]; then
+    echo '{"decision":"allow","reason":"Tool Guard is not enabled for this session."}'
+  fi
+  exit 0
+fi
+
+# A provider that cannot start its hook runs the call. /bin/sh is at this path everywhere, while
+# NixOS has no /bin/bash, and an `env bash` could start a program the agent put on PATH.
+case "${BASH:-}" in
+  */bash) ;;
+  *)
+    for bash in /bin/bash /usr/bin/bash /run/current-system/sw/bin/bash; do
+      [ ! -x "$bash" ] || exec "$bash" "$0" "$@"
+    done
+    no_bash="Tool Guard needs bash, so this call was denied."
+    if [ "${1:-}" = --antigravity ]; then
+      printf '{"decision":"deny","reason":"%s"}\n' "$no_bash"
+      exit 0
+    fi
+    echo "$no_bash" >&2
+    exit 2
+    ;;
+esac
 set -u -o pipefail
+
+# Pin system PATH immediately so a user-writable PATH directory (~/.local/bin, or
+# /usr/local/bin where Homebrew owns it) cannot shadow timeout, jq, or cat. Keep orig_path
+# only to locate tg and decide before locking them down as absolute protected paths.
+orig_path="${PATH:-/usr/local/bin:/usr/bin:/bin}"
+PATH="/usr/bin:/bin:/run/current-system/sw/bin"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "$script_dir/.." && pwd)"
@@ -26,22 +59,25 @@ decide() {
   exit 0
 }
 
-# A hook entry does nothing outside a session that an enabled d4research environment launched.
-if [ -z "${T3RESEARCH_TOOL_GUARD_MODE:-}" ]; then
-  decide allow "Tool Guard is not enabled for this session."
-fi
-guard_mode="${T3RESEARCH_TOOL_GUARD_MODE:-enforcement}"
+guard_mode="$T3RESEARCH_TOOL_GUARD_MODE"
 if [ -d "$script_dir/../profiles" ]; then
   default_data_dir="$script_dir/../audit"
 else
-  default_data_dir="${T3CODE_HOME:-$HOME/.t3}/userdata/tool-guard"
+  default_data_dir="${T3CODE_HOME:-${HOME:-}/.t3}/userdata/tool-guard"
 fi
 data_dir="${T3RESEARCH_TOOL_GUARD_DATA_DIR:-$default_data_dir}"
 
 guard_bin="${T3RESEARCH_TOOL_GUARD_BIN:-tg}"
+guard_bin_raw="$guard_bin"
+case "$guard_bin" in
+  /*) ;;
+  *) guard_bin="$(PATH="$orig_path" type -P "$guard_bin" 2>/dev/null || true)" ;;
+esac
+# A relative PATH entry finds a tg in the project, where the agent can write.
+case "$guard_bin" in /*) ;; *) guard_bin="" ;; esac
 # A hook that prints nothing is an allow to Claude and Codex, so a Core that cannot run
 # has to deny instead.
-if ! command -v "$guard_bin" >/dev/null 2>&1; then
+if [ -z "$guard_bin" ] || [ ! -x "$guard_bin" ]; then
   decide deny "Tool Guard Core was not found, so this call was denied. Install Core or disable Tool Guard in d4research Settings."
 fi
 
@@ -64,31 +100,48 @@ policy_dir="${T3RESEARCH_TOOL_GUARD_POLICY_DIR:-$default_policy_dir}"
 
 mkdir -p "$data_dir" 2>/dev/null || true
 # Providers stop a hook after 30 seconds and then run the call, so a Core that stalls is
-# stopped first and the call denied. macOS has no timeout(1), so perl stands in for it there.
-# With none of them Core runs unbounded.
+# stopped first and the call denied. Older macOS has no timeout(1), so perl stands in for it
+# there. With neither of them Core runs unbounded.
 limiter=""
-for candidate in timeout gtimeout perl; do
+for candidate in timeout perl; do
   if command -v "$candidate" >/dev/null 2>&1; then
     limiter="$candidate"
     break
   fi
 done
 core_seconds="${T3RESEARCH_TOOL_GUARD_TIMEOUT:-20}"
-case "$core_seconds" in '' | *[!0-9]*) core_seconds=20 ;; esac
+# Three digits or more are above the limit, and a longer number would overflow the comparison.
+case "$core_seconds" in '' | *[!0-9]* | ???*) core_seconds=20 ;; esac
+core_seconds=$((10#$core_seconds)) # 08 and 09 are not octal numbers.
+if [ "$core_seconds" -lt 1 ]; then core_seconds=1; fi
+if [ "$core_seconds" -gt 20 ]; then core_seconds=20; fi
 limited() {
   local seconds="$1"
   shift
   case "$limiter" in
-    timeout | gtimeout) "$limiter" -s KILL "$seconds" "$@" ;;
+    timeout) timeout -s KILL "$seconds" "$@" ;;
     perl)
+      # Like timeout(1), stop the whole process group: a child of Core would hold the pipe open.
       perl -e 'my $seconds = shift; my $pid = fork; exit 127 unless defined $pid;
-        if (!$pid) { exec { $ARGV[0] } @ARGV; exit 127 }
-        $SIG{ALRM} = sub { kill "KILL", $pid; exit 124 }; alarm $seconds; waitpid $pid, 0;
+        if (!$pid) { setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127 }
+        $SIG{ALRM} = sub { kill "KILL", -$pid, $pid; exit 124 }; alarm $seconds; waitpid $pid, 0;
         exit(($? & 127) ? 128 + ($? & 127) : $? >> 8)' "$seconds" "$@"
       ;;
     *) "$@" ;;
   esac
 }
+# Core up to 0.8.1 answers an unknown flag with an allow, so ask it which flags it has. The probe
+# reads no stdin, which holds the tool call.
+help_seconds=$((core_seconds < 5 ? core_seconds : 5))
+hook_help="$(limited "$help_seconds" "$guard_bin" hook -h </dev/null 2>&1 || true)"
+case "$hook_help" in
+  *-dialect*) ;;
+  *-policy-dir*) decide deny "This Tool Guard Core is too old for d4research (tg hook has no -dialect option), so this call was denied. Update Core or disable Tool Guard in d4research Settings." ;;
+  *) decide deny "Tool Guard Core failed, so this call was denied." ;;
+esac
+if [ -n "${GROK_HOOK_EVENT:-}" ] && ! command -v jq >/dev/null 2>&1; then
+  decide deny "Tool Guard needs jq in /usr/bin to read Grok calls, so this call was denied."
+fi
 # Grok runs this hook from ~/.claude/settings.json but sends camelCase toolName/toolInput,
 # while Core reads Claude's tool_name/tool_input.
 guard_input() {
@@ -111,7 +164,22 @@ else
   guard_root="$policy_dir"
 fi
 protect_args=(-protect-path "$policy_dir" -protect-path "$guard_root")
-case "$guard_bin" in /*) protect_args+=(-protect-path "$guard_bin") ;; esac
+case "$guard_bin" in
+  /*)
+    protect_args+=(-protect-path "$guard_bin")
+    guard_target="$(readlink -f "$guard_bin" 2>/dev/null || true)"
+    [ -z "$guard_target" ] || [ "$guard_target" = "$guard_bin" ] || protect_args+=(-protect-path "$guard_target")
+    ;;
+esac
+case "$guard_bin_raw" in
+  /*) ;;
+  *)
+    IFS=: read -ra tg_path_dirs <<<"$orig_path"
+    for dir in "${tg_path_dirs[@]}"; do
+      case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/$guard_bin_raw") ;; esac
+    done
+    ;;
+esac
 # Providers also load config, hooks, and plugins from every project, and Core matches **
 # across path components.
 for protected in .opencode opencode.json opencode.jsonc .claude/settings.json \
@@ -153,30 +221,41 @@ fi
 # reviewer only for an escalated call and writes its score, model and prompt hash into that
 # call's audit record. A score at or below the maximum clears the escalation; any reviewer error
 # keeps it. Off with T3RESEARCH_TOOL_GUARD_MODEL=0. Skipped when the Core binary predates
-# -escalation-reviewer: an unknown flag would fail every call closed. The probe reads no stdin,
-# which holds the tool call. `type -P` skips the decide() function above and finds only the CLI.
+# -escalation-reviewer: an unknown flag would fail every call closed.
+# `type -P` skips the decide() function above and finds only the CLI.
 review_args=()
 reviewer="$script_dir/t3research-tool-guard-reviewer"
-decide_bin="$(type -P decide)"
+decide_bin="$(PATH="$orig_path" type -P decide 2>/dev/null || true)"
 if [ "${T3RESEARCH_TOOL_GUARD_MODEL:-1}" = "1" ] && [ -x "$reviewer" ] &&
-  [ -n "$decide_bin" ] &&
-  limited 5 "$guard_bin" hook -h </dev/null 2>&1 | grep -q -- '-escalation-reviewer-max-score'; then
-  review_args=(-escalation-reviewer "$reviewer"
-    -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
-  # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
-  # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
-  export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
-  protect_args+=(-protect-path "$decide_bin")
-  decide_target="$(readlink -f "$decide_bin" 2>/dev/null)"
-  [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
-  IFS=: read -ra path_dirs <<<"${PATH:-}"
-  for dir in "${path_dirs[@]}"; do
-    case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
-  done
-  [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
+  [ -n "$decide_bin" ]; then
+  case "$hook_help" in
+    *-escalation-reviewer-max-score*)
+      review_args=(-escalation-reviewer "$reviewer"
+        -escalation-reviewer-max-score "${T3RESEARCH_TOOL_GUARD_REVIEW_MAX_SCORE:-0.10}")
+      # The reviewer runs this exact decide. Protect it, its link target, a decide placed earlier
+      # on PATH, and the endpoint file, so the agent under review cannot swap its own reviewer.
+      export T3RESEARCH_TOOL_GUARD_DECIDE="$decide_bin"
+      protect_args+=(-protect-path "$decide_bin")
+      decide_target="$(readlink -f "$decide_bin" 2>/dev/null || true)"
+      [ -z "$decide_target" ] || protect_args+=(-protect-path "$decide_target")
+      IFS=: read -ra path_dirs <<<"$orig_path"
+      for dir in "${path_dirs[@]}"; do
+        case "$dir" in /*) protect_args+=(-protect-path "${dir%/}/decide") ;; esac
+      done
+      [ -z "${HOME:-}" ] || protect_args+=(-protect-path "$HOME/.config/typesafe/env")
+      ;;
+  esac
 fi
+fail_closed_groups=()
+case "$hook_help" in
+  *-fail-closed-groups*) fail_closed_groups=(-fail-closed-groups shell,filesystem_writes,network_egress) ;;
+esac
+# -fail-closed-tools comes first: Core up to 0.8.1 stops at an unknown flag and then denies only
+# when it has already read a fail-closed flag.
 guard() {
   guard_input | limited "$core_seconds" "$guard_bin" hook \
+    -fail-closed-tools "$fail_closed_tools" \
+    ${fail_closed_groups[@]+"${fail_closed_groups[@]}"} \
     -policy-dir "$policy_dir" \
     -mode "$guard_mode" \
     -agent-id "$agent_id" \
@@ -184,7 +263,6 @@ guard() {
     -audit-log "$data_dir/decisions.jsonl" \
     "${protect_args[@]}" \
     ${review_args[@]+"${review_args[@]}"} \
-    -fail-closed-tools "$fail_closed_tools" \
     "$@"
 }
 # This list replaces Core's default fail-closed set, so it names Antigravity's native shell and

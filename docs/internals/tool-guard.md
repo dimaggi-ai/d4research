@@ -40,21 +40,27 @@ Core 0.8.1 and older answer a flag they do not know with an explicit allow, unle
 already read a fail-closed flag. Every wrapper therefore passes its fail-closed flag first, right
 after `hook`. The wrappers need `-dialect`, which Core has from 0.9.0. The bash wrapper reads
 `tg hook -h` before the call, denies with a reason that says Core is too old when `-dialect` is
-missing, and passes `-fail-closed-groups` only when it is listed.
+missing, denies when there is no help at all, and passes `-fail-closed-groups` only when it is
+listed.
 
 The bash wrappers start through `/bin/sh`, because a provider runs the call when its hook cannot
 start and NixOS has no `/bin/bash`. The main one then runs itself with the bash in `/bin`,
-`/usr/bin`, or `/run/current-system/sw/bin`, denies when there is none, and sets `PATH` to system
-directories, so no program the agent put on `PATH` runs in the hook. The original `PATH` is used
-only to find `tg` and `decide`. Core's escalate-as-deny reason is
-rewritten to "Tool Guard review required; ask the user to run it." so the agent knows what to do.
+`/usr/bin`, or `/run/current-system/sw/bin`, denies when there is none, and sets `PATH` to those
+directories, so the programs it uses (`timeout`, `perl`, `jq`) are not ones the agent put on
+`PATH`. `/usr/local/bin` is left out because Homebrew on an Intel Mac makes it writable for the
+user. The original `PATH` is used only to find `tg` and `decide`, and their paths are protected. A
+relative path to `tg` counts as not found, because it points into the project.
 
-Grok has no managed entry of its own: it runs the hooks in `~/.claude/settings.json`, so it picks
-up the Claude entry. It sends `toolName`/`toolInput` instead of Claude's `tool_name`/`tool_input`,
-and the wrapper renames them when `GROK_HOOK_EVENT` is set. A Grok hook `ask` overrides
-always-approve and reaches T3 as an ACP permission request, which T3's full-access policy approves,
-so in full access the Grok adapter sets `T3RESEARCH_TOOL_GUARD_ESCALATE=deny` and the wrapper
-blocks instead.
+Core's escalate-as-deny reason is rewritten to "Tool Guard review required; ask the user to run
+it." so the agent knows what to do.
+
+Grok has no managed entry of its own: it runs the hooks in `~/.claude/settings.json`, so it picks up
+the Claude entry. It sends `toolName`/`toolInput` instead of Claude's `tool_name`/`tool_input`, and
+the wrapper renames them with `jq` when `GROK_HOOK_EVENT` is set. Without `jq` in a system directory
+it denies the call and names `jq`; recent macOS versions have it in `/usr/bin`. A Grok hook `ask`
+overrides always-approve and reaches T3 as an ACP permission request, which T3's full-access policy
+approves, so in full access the Grok adapter sets `T3RESEARCH_TOOL_GUARD_ESCALATE=deny` and the
+wrapper blocks instead.
 
 Pi has no hook config. The d4research Pi extension
 (`packages/provider-pi/src/server/mcpExtensionSource.ts`) runs the wrapper named by
@@ -132,8 +138,8 @@ directory, and policy directory.
 A provider that gives up on a slow hook runs the tool, and Claude reads a reply with no
 `permissionDecision` as an allow. The bash wrapper therefore kills Core after 20 seconds
 (`T3RESEARCH_TOOL_GUARD_TIMEOUT`, 1 to 20), which is below the 30 second hook timeout in the
-provider configs, and denies; it uses `timeout`, `gtimeout`, or a `perl` fallback, and runs Core unbounded
-when none exists. It also denies any non-empty Core reply that carries no decision. The
+provider configs, and denies; it uses `timeout` or a `perl` fallback, and runs Core unbounded
+when neither exists. It also denies any non-empty Core reply that carries no decision. The
 PowerShell wrapper has the second check but no time limit.
 
 ### Escalation reviewer
@@ -185,9 +191,13 @@ from the enforcement policy on every policy write ([`toolGuardPolicy.ts`][policy
 
 The bundled rules deny recursive deletion of system/home paths and secret exfiltration over the
 network. The secrets rule matches a shell command that names both a secret source (`env`, a bare
-`set`, a variable or file whose name marks it as a secret, an SSH private key used as input) and a
-program that sends data (`curl`, `wget`, `nc`, `ssh`, `scp` and similar). It compares text and does
-not follow the data, so it also denies a harmless command that names both. They escalate (require human review) recursive/forced deletes, git history rewrites
+`set` or `export`, a variable or file whose name marks it as a secret, an SSH private key or the
+whole `.ssh` folder used as input) and a program that sends data (`curl`, `wget`, `nc`, `ssh`,
+`scp` and similar). A network call in Python or JavaScript counts when the code is on the command
+line (`python3 -c`, `node -e`). Code in a file or a here-document does not, because agents write
+and search source files that way. The rule compares text and does not follow the data: it misses a
+secret copied to another file by an earlier command, and it denies a harmless command that names
+both. The rules escalate (require human review) recursive/forced deletes, git history rewrites
 and pushes, GitHub publishing actions, npm publishes, and privileged Docker use.
 
 ## Managed lifecycle

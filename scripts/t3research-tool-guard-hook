@@ -19,11 +19,11 @@ case "${BASH:-}" in
 esac
 set -u -o pipefail
 
-# Pin system PATH immediately so a user-writable PATH directory (~/.local/bin)
-# cannot shadow bash, timeout, jq, cat, or grep. Keep orig_path only to locate
-# tg and decide before locking them down as absolute protected paths.
+# Pin system PATH immediately so a user-writable PATH directory (~/.local/bin, or
+# /usr/local/bin where Homebrew owns it) cannot shadow timeout, jq, or cat. Keep orig_path
+# only to locate tg and decide before locking them down as absolute protected paths.
 orig_path="${PATH:-/usr/local/bin:/usr/bin:/bin}"
-PATH="/usr/local/bin:/usr/bin:/bin:/run/current-system/sw/bin"
+PATH="/usr/bin:/bin:/run/current-system/sw/bin"
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd "$script_dir/.." && pwd)"
@@ -57,7 +57,7 @@ guard_mode="${T3RESEARCH_TOOL_GUARD_MODE:-enforcement}"
 if [ -d "$script_dir/../profiles" ]; then
   default_data_dir="$script_dir/../audit"
 else
-  default_data_dir="${T3CODE_HOME:-$HOME/.t3}/userdata/tool-guard"
+  default_data_dir="${T3CODE_HOME:-${HOME:-}/.t3}/userdata/tool-guard"
 fi
 data_dir="${T3RESEARCH_TOOL_GUARD_DATA_DIR:-$default_data_dir}"
 
@@ -67,6 +67,8 @@ case "$guard_bin" in
   /*) ;;
   *) guard_bin="$(PATH="$orig_path" type -P "$guard_bin" 2>/dev/null || true)" ;;
 esac
+# A relative PATH entry finds a tg in the project, where the agent can write.
+case "$guard_bin" in /*) ;; *) guard_bin="" ;; esac
 # A hook that prints nothing is an allow to Claude and Codex, so a Core that cannot run
 # has to deny instead.
 if [ -z "$guard_bin" ] || [ ! -x "$guard_bin" ]; then
@@ -92,10 +94,10 @@ policy_dir="${T3RESEARCH_TOOL_GUARD_POLICY_DIR:-$default_policy_dir}"
 
 mkdir -p "$data_dir" 2>/dev/null || true
 # Providers stop a hook after 30 seconds and then run the call, so a Core that stalls is
-# stopped first and the call denied. macOS has no timeout(1), so perl stands in for it there.
-# With none of them Core runs unbounded.
+# stopped first and the call denied. Older macOS has no timeout(1), so perl stands in for it
+# there. With neither of them Core runs unbounded.
 limiter=""
-for candidate in timeout gtimeout perl; do
+for candidate in timeout perl; do
   if command -v "$candidate" >/dev/null 2>&1; then
     limiter="$candidate"
     break
@@ -110,23 +112,29 @@ limited() {
   local seconds="$1"
   shift
   case "$limiter" in
-    timeout | gtimeout) "$limiter" -s KILL "$seconds" "$@" ;;
+    timeout) timeout -s KILL "$seconds" "$@" ;;
     perl)
+      # Like timeout(1), stop the whole process group: a child of Core would hold the pipe open.
       perl -e 'my $seconds = shift; my $pid = fork; exit 127 unless defined $pid;
-        if (!$pid) { exec { $ARGV[0] } @ARGV; exit 127 }
-        $SIG{ALRM} = sub { kill "KILL", $pid; exit 124 }; alarm $seconds; waitpid $pid, 0;
+        if (!$pid) { setpgrp(0, 0); exec { $ARGV[0] } @ARGV; exit 127 }
+        $SIG{ALRM} = sub { kill "KILL", -$pid, $pid; exit 124 }; alarm $seconds; waitpid $pid, 0;
         exit(($? & 127) ? 128 + ($? & 127) : $? >> 8)' "$seconds" "$@"
       ;;
     *) "$@" ;;
   esac
 }
 # Core up to 0.8.1 answers an unknown flag with an allow, so ask it which flags it has. The probe
-# reads no stdin, which holds the tool call. A Core that prints no help fails the call below.
-hook_help="$(limited 5 "$guard_bin" hook -h </dev/null 2>&1 || true)"
+# reads no stdin, which holds the tool call.
+help_seconds=$((core_seconds < 5 ? core_seconds : 5))
+hook_help="$(limited "$help_seconds" "$guard_bin" hook -h </dev/null 2>&1 || true)"
 case "$hook_help" in
   *-dialect*) ;;
   *-policy-dir*) decide deny "This Tool Guard Core is too old for d4research (tg hook has no -dialect option), so this call was denied. Update Core or disable Tool Guard in d4research Settings." ;;
+  *) decide deny "Tool Guard Core failed, so this call was denied." ;;
 esac
+if [ -n "${GROK_HOOK_EVENT:-}" ] && ! command -v jq >/dev/null 2>&1; then
+  decide deny "Tool Guard needs jq in /usr/bin to read Grok calls, so this call was denied."
+fi
 # Grok runs this hook from ~/.claude/settings.json but sends camelCase toolName/toolInput,
 # while Core reads Claude's tool_name/tool_input.
 guard_input() {

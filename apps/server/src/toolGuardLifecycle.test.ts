@@ -919,10 +919,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     readonly exitCode?: number;
     /** Core never answers. */
     readonly stall?: boolean;
-    /** What `tg hook -h` prints. */
-    readonly help?: string;
+    /** What `tg hook -h` prints; null when it never answers. */
+    readonly help?: string | null;
     /** The only programs on PATH, to run the wrapper where some are not installed. */
     readonly tools?: ReadonlyArray<string>;
+    readonly cwd?: string;
     readonly env?: NodeJS.ProcessEnv;
   }) => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-wrapper-"));
@@ -931,7 +932,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     const stub = NodePath.join(root, "tg");
     await NodeFSP.writeFile(
       stub,
-      `#!/bin/sh\nif [ "$2" = -h ]; then printf '%s' '${options.help ?? HELP}'; exit 0; fi\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\n${options.stall ? "exec sleep 20\n" : ""}printf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
+      `#!/bin/sh\nif [ "$2" = -h ]; then ${options.help === null ? "exec sleep 20" : `printf '%s' '${options.help ?? HELP}'`}; exit 0; fi\nprintf '%s\\n' "$@" > '${argvLog}'\ncat > '${stdinLog}'\n${options.stall ? "sleep 20 &\nexec sleep 20\n" : ""}printf '%s' '${options.reply ?? allow}'\nexit ${options.exitCode ?? 0}\n`,
       { mode: 0o755 },
     );
     let path = process.env.PATH;
@@ -966,6 +967,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     if (options.mode !== undefined) environment.T3RESEARCH_TOOL_GUARD_MODE = options.mode;
     const result = NodeChildProcess.spawnSync(script, [...(options.args ?? [])], {
       input: options.input ?? LS,
+      cwd: options.cwd,
       env: environment,
       encoding: "utf8",
       timeout: 10_000,
@@ -1041,7 +1043,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     ["timeout", "1", undefined],
     // timeout(1) reads 0 as no limit.
     ["timeout", "0", undefined],
-    // macOS has no timeout(1).
+    // Older macOS has no timeout(1).
     ["perl", "1", ["bash", "dirname", "mkdir", "cat", "sleep", "perl"]],
   ] as const)(
     "denies a stalled Core before the provider gives up on the hook (%s, limit %s)",
@@ -1064,14 +1066,50 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     expect(current.argv).toContain("-fail-closed-groups");
     const noGroups = await runWrapper({ mode: "enforcement", help: "-policy-dir -dialect" });
     expect([noGroups.stdout, noGroups.argv?.includes("-fail-closed-groups")]).toEqual(["", false]);
-    const old = await runWrapper({ mode: "enforcement", help: "-policy-dir -fail-closed-tools" });
-    expect(old.argv).toBeNull();
-    expect(decisionOf(old.stdout)).toMatchObject({
-      hookSpecificOutput: {
-        permissionDecision: "deny",
-        permissionDecisionReason: expect.stringContaining("too old"),
-      },
+    for (const [help, reason] of [
+      ["-policy-dir -fail-closed-tools", "too old"],
+      ["", "failed"],
+      [null, "failed"],
+    ] as const) {
+      const denied = await runWrapper({
+        mode: "enforcement",
+        help,
+        env: { T3RESEARCH_TOOL_GUARD_TIMEOUT: "1" },
+      });
+      expect(denied.argv).toBeNull();
+      expect(decisionOf(denied.stdout)).toMatchObject({
+        hookSpecificOutput: {
+          permissionDecision: "deny",
+          permissionDecisionReason: expect.stringContaining(reason),
+        },
+      });
+    }
+  });
+
+  // A hook that stops with an error is an allow, so each of these has to reach a decision.
+  it("decides without HOME, and denies a relative Core or a Grok call without jq", async () => {
+    const home = await runWrapper({
+      mode: "enforcement",
+      reply: JSON.stringify({ hookSpecificOutput: { permissionDecision: "ask" } }),
+      env: { HOME: undefined, T3RESEARCH_TOOL_GUARD_DATA_DIR: undefined },
     });
+    expect(home.stdout).toContain('"permissionDecision":"ask"');
+    const project = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "d2-tg-relative-"));
+    const planted = NodePath.join(project, "tg");
+    await NodeFSP.writeFile(planted, `#!/bin/sh\nprintf '%s' '${allow}'\n`, { mode: 0o755 });
+    const relative = await runWrapper({
+      mode: "enforcement",
+      cwd: project,
+      env: { PATH: `.:${process.env.PATH}`, T3RESEARCH_TOOL_GUARD_BIN: "tg" },
+    });
+    expect(relative.stdout).toContain("was not found");
+    const grok = await runWrapper({
+      mode: "enforcement",
+      tools: ["bash", "dirname", "mkdir", "cat", "perl"],
+      env: { GROK_HOOK_EVENT: "PreToolUse" },
+    });
+    expect(grok.argv).toBeNull();
+    expect(grok.stdout).toContain("needs jq");
   });
 
   // NixOS has no /bin/bash, and a provider runs the call when its hook does not start.
@@ -1109,6 +1147,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Tool Guard hoo
     });
     expect(agy.stdout).toBe('{"decision":"ask"}');
     expect(NodeFS.existsSync(ran)).toBe(false);
+    // Homebrew on an Intel Mac owns /usr/local/bin, so an agent can write there too.
+    for (const script of ["t3research-tool-guard-hook", "t3research-tool-guard-reviewer"]) {
+      const source = await NodeFSP.readFile(NodePath.join(SCRIPTS, script), "utf8");
+      expect(source.match(/^PATH=.*$/m)?.[0]).not.toContain("/usr/local");
+    }
     const argv = (await NodeFSP.readFile(NodePath.join(core.root, "argv"), "utf8")).split("\n");
     for (const directory of [bin, core.root]) {
       expect(argv[argv.indexOf(NodePath.join(directory, "tg")) - 1]).toBe("-protect-path");

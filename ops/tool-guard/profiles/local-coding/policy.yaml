@@ -78,12 +78,36 @@ rules:
     rule_type: regex
     conditions:
       and:
-        - field: parameters.command
-          operator: regex
-          value: '(^|[^\w.-])(env|printenv)([^\w.-]|$)|\bset([''"\x60]|\s*(\d*[|;&)>]|#|\\|\n|$))|\b(export|declare|typeset)\s+-\w*p\b|\b(environ|getenv)\b|\$\{?[A-Za-z0-9_]*(KEY|PASSWD|BEARER|(PAT|AUTH(ORIZATION)?)(_|\b))|TOKEN|SECRET|PASSWORD|CREDENTIAL|\.(env|netrc|npmrc|pypirc)\b|\.aws/credentials\b|([@<(]\s*|\b(cat|scp|rsync)\s+(-[^i\s]\S*\s+)*|(-T|--upload-file)\s+)\S*\.ssh/id_[\w-]+([^.\w-]|$)'
-        - field: parameters.command
-          operator: regex
-          value: '\b(curl|wget|nc|ncat|netcat|socat|scp|rsync|sftp)\b|(^|[^.\w])ssh\b|\bopenssl\s+s_client\b|/dev/(tcp|udp)/|\b(urllib|requests\.|http\.client|fetch\()'
+        - or:
+            # Programs, files and code that read the environment.
+            - field: parameters.command
+              operator: regex
+              value: '(^|[^\w.-])(env|printenv)([^\w.-]|$)|\b(environ|getenv)\b|\.(env|netrc|npmrc|pypirc)\b|\.aws/credentials\b'
+            # Names that mark a value as a secret.
+            - field: parameters.command
+              operator: regex
+              value: '\$\{?[A-Za-z0-9_]*(KEY|PASSWD|BEARER|(PAT|AUTH(ORIZATION)?)(_|\b))|TOKEN|SECRET|PASSWORD|CREDENTIAL'
+            # A bare set, export, declare or typeset prints every variable. So does the -p option.
+            - field: parameters.command
+              operator: regex
+              value: '(^|[;&{\n]\s*|\|\s+|\b(then|do|else|sudo|command|builtin)\s+)(set|export|declare|typeset)(\s|\\\n)*(\d*[|;&>#\n]|$)|\b(export|declare|typeset)\s+-\w*p\b'
+            # The same inside $( ), backquotes, bash -c and eval.
+            - field: parameters.command
+              operator: regex
+              value: '[(\x60]\s*(set|export|declare|typeset)\s*(\d*[;&>)\x60\n]|\s\|)|(\beval|\s-\w*c)\s+[''\"]\s*(set|export|declare|typeset)\s*[|;&>''\"]'
+            # An SSH private key, or the whole .ssh folder, as input. Not a key that -i or -o only names.
+            - field: parameters.command
+              operator: regex
+              value: '([@<(]\s*|(-T|--(upload|post|body)-file)[\s=]\s*|\b(cat|base64|xxd|tar|zip|gzip)[ \t]+([^\s|;&<>)]+[ \t]+)*|\b(scp|rsync|sftp)[ \t]+((-\S*[^\sio]|-\S*[io][ \t]+\S+|[^-\s:|;&<>)][^\s:|;&<>)]*)[ \t]+)*)([''\"]?[^-\s:''\"][^\s:]*)?\.ssh(/(id_[\w-]*)?)?([^.\w/-]|$)'
+        - or:
+            # Programs that send data.
+            - field: parameters.command
+              operator: regex
+              value: '\b(curl|wget|nc|ncat|netcat|socat|scp|rsync|sftp)\b|(^|[^.\w])ssh\b|\bopenssl\s+s_client\b|/dev/(tcp|udp)/'
+            # Network calls in code on the command line. Not in a file the command only writes or searches.
+            - field: parameters.command
+              operator: regex
+              value: '\b(python[\d.]*|node|bun|deno)\s+(-\S+\s+)*(-\w*[ce]|--eval|eval)\b[\s\S]*\b(urllib|requests\.|http\.client|fetch\()'
     effect: deny
     citation:
       excerpt: "Piping environment variables or secrets to network commands is never permitted."

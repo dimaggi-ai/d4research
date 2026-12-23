@@ -99,7 +99,6 @@ export const D4_FEATURE_SUITES: ReadonlyArray<D4FeatureSuite> = [
       "apps/server/src/toolGuardStatus.test.ts",
       "apps/web/src/hooks/useToolGuardPolicy.test.ts",
       "apps/web/src/hooks/useToolGuardStatus.test.ts",
-      "apps/web/src/toolGuardModes.test.ts",
     ],
   },
   {

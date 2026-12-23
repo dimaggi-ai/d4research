@@ -485,7 +485,7 @@ function ProjectScriptEditorForm({
       trimmedWorkingDirectory.length > 0 &&
       !/^(?:\/|[A-Za-z]:[\\/])/.test(trimmedWorkingDirectory)
     ) {
-      setValidationError("Working directory must be an absolute path.");
+      setValidationError(gt`Working directory must be an absolute path.`);
       return;
     }
 

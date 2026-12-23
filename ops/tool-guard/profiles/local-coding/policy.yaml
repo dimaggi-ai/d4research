@@ -105,7 +105,7 @@ rules:
             # An SSH private key, or the whole .ssh folder, as input. Not a key that -i or -o only names.
             - field: parameters.command
               operator: regex
-              value: '([@<(]\s*|(-T|--(upload|post|body)-file)[\s=]\s*|\b(cat|base64|xxd|tar|zip|gzip)[ \t]+([^\s|;&<>)]+[ \t]+)*|\b(scp|rsync|sftp)[ \t]+((--\S+|-\S*=\S*|-\S*[^\sio]|-\w*[io][ \t]+\S+|[^-\s:|;&<>)][^\s:|;&<>)]*)[ \t]+)*)[''"]?([^-\s:''"<>|;&][^\s:]*/)?\.ssh(/(id_[\w-]*)?)?([^.\w/-]|$)'
+              value: '(([@<(]|<>)\s*|(-T|--(upload|post|body)-file)[\s=]\s*|\b(cat|base64|xxd|tar|zip|gzip)[ \t]+([^\s|;&<>)]+[ \t]+)*|\b(scp|rsync|sftp)[ \t]+((--\S+|-\S*=\S*|-\S*[^\sio]|-\w*[io][ \t]+\S+|[^-\s:|;&<>)][^\s:|;&<>)]*)[ \t]+)*)(([''"]?([/\\{,*]|[^-\s:''"<>|;&][^\s:<>|;&]*[/\\{,*''"]))?\.ssh([/\\](id_[\w-]*\\?)?)?|[''"]\.ssh([/\\][''"]?|[''"][/\\])id_[\w-]*\\?)([^.\w/\\-]|$)'
         - or:
             # Programs that send data. Not the folder .ssh.
             - field: parameters.command

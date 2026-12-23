@@ -32,6 +32,7 @@ import {
   useReopenedRemoteTasks,
   useThreadHasSubagents,
 } from "../state/entities";
+import { useStore } from "zustand";
 import { shallow } from "zustand/shallow";
 import { filterTerminalContextsWithText } from "../lib/terminalContext";
 import { use } from "react";
@@ -82,7 +83,11 @@ import {
 
 import { useComposerFocus } from "./chat/useComposerFocus";
 import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
-import { requestWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
+import {
+  requestWorkspaceContentFocus,
+  requestWorkspaceFocus,
+  workspaceAreaProps,
+} from "../lib/workspaceFocus";
 import { readThreadShell } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 import {
@@ -309,7 +314,7 @@ import { Debouncer } from "@tanstack/react-pacer";
 import { AsyncResult } from "effect/reactivity";
 import { Fragment, memo, type ReactNode, type RefObject, useEffectEvent } from "react";
 import { flushSync } from "react-dom";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { isMacPlatform } from "../lib/utils";
 import {
   assistantCitationFromLocation,
@@ -365,7 +370,6 @@ import {
 } from "../proposedPlan";
 import {
   DEFAULT_INTERACTION_MODE,
-  DEFAULT_THREAD_TERMINAL_ID,
   MAX_TERMINALS_PER_GROUP,
   type ChatMessage,
   type SessionPhase,
@@ -380,10 +384,12 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
 import { usePreviewPanelInlineSize } from "../hooks/usePreviewPanelInlineSize";
 import { resolveThreadWorkspaces } from "@d4research/shared/threadWorkspaces";
-import { type ThreadPanelPresentation } from "../rightPanelLayout";
+import { formatFilePathForClipboard } from "@d4research/client-runtime/media-actions";
+import { resolveWorkspaceFilePath } from "@d4research/shared/path";
 import { useRightPanelSheetLayout } from "../hooks/useRightPanelSheetLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
+  selectSelectedRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   withoutConversationSurfaces,
@@ -396,13 +402,21 @@ import {
   isPreviewSupportedInRuntime,
   setActivePreviewTab,
   useThreadPreviewState,
+  readThreadPreviewState,
 } from "../previewStateStore";
 import { isBrowserSettingsReadError, openUrlInPreview } from "../browser/openFileInPreview";
 import { resolveDiscoveredServerUrl } from "../browser/browserTargetResolver";
 import { previewRuntimeTabId } from "../browser/previewRuntimeTabId";
 
+import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { addBrowserSurface } from "./preview/addBrowserSurface";
 import { ThreadPreviewMiniPlayer } from "./preview/ThreadPreviewMiniPlayer";
+import { useThreadPreviewCanvasSource } from "./preview/threadPreviewMiniPlayerState";
+import {
+  createChatCanvasStore,
+  resolveChatCanvasModel,
+  selectCanvasMeasurements,
+} from "./chat/canvasStore";
 import { usePreviewSession } from "./preview/usePreviewSession";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
@@ -492,6 +506,9 @@ import {
 import { confirmTerminalClose } from "../lib/terminalCloseConfirm";
 
 import { focusActiveDrawerTerminal, focusActivePanelTerminal } from "../lib/terminalFocus";
+import { cycleThreadTerminal } from "../lib/cycleThreadTerminal";
+import { findReusableProjectScriptTerminal } from "../lib/projectScriptTerminal";
+import { dockFloatingPreviewInPanel, panelBrowserTabId } from "./preview/agentOpenedPreviews";
 import { resolveNewDraftStartFromOrigin } from "../lib/chatThreadActions";
 import {
   derivePhysicalProjectKey,
@@ -828,10 +845,6 @@ import type { CodexArtifactTemplate } from "@d4research/shared/codexArtifactTemp
 
 const TIMELINE_SCROLL_CANCEL_SENTINEL = Object.freeze({});
 const EMPTY_FEEDBACK_SUBMISSIONS: ReadonlyArray<CodexFeedbackSubmission> = [];
-// During an active turn the thread's updatedAt advances several times per
-// second, and every server-side visit is a full command dispatch plus a
-// broadcast to all shell subscribers.
-const VISIT_DISPATCH_THROTTLE_MS = 10_000;
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_RUNS: ThreadStructure["runs"] = [];
 const EMPTY_AUTO_UPDATE_ENVIRONMENTS: ReadonlyArray<EnvironmentPresentation> = [];
@@ -1844,6 +1857,7 @@ function ChatViewContent(props: ChatViewProps) {
     (clientSettings) => clientSettings.autoOpenPlanSidebar,
   );
   const navigate = useNavigate();
+  const router = useRouter();
   // Selects a quote link's location only: any other navigation would render the outgoing
   // thread once more before the route's params change.
   const routeCitationHref = useLocation({ select: selectAssistantCitationHref });
@@ -2159,7 +2173,6 @@ function ChatViewContent(props: ChatViewProps) {
   const storeSplitTerminal = useTerminalUiStateStore((s) => s.splitTerminal);
   const storeSplitTerminalVertical = useTerminalUiStateStore((s) => s.splitTerminalVertical);
   const storeNewTerminal = useTerminalUiStateStore((s) => s.newTerminal);
-  const storeSetActiveTerminal = useTerminalUiStateStore((s) => s.setActiveTerminal);
   const storeCloseTerminal = useTerminalUiStateStore((s) => s.closeTerminal);
   const serverThreadRefs = useThreadRefs();
   const serverThreadKeys = serverThreadRefs.map(scopedThreadKey);
@@ -2385,9 +2398,6 @@ function ChatViewContent(props: ChatViewProps) {
   const activeServerOrderedTerminalIds = activeThreadKnownSessions.map(
     (session) => session.target.terminalId,
   );
-  const activeKnownTerminalIds = [
-    ...new Set([...activeServerOrderedTerminalIds, ...terminalUiState.terminalIds]),
-  ];
   const activeTerminalLabelsById = (() => {
     const labels = new Map<string, string>();
     for (const session of activeThreadKnownSessions) {
@@ -2542,8 +2552,37 @@ function ChatViewContent(props: ChatViewProps) {
   const canMaximizeRightPanel = !embedded && rightPanelOpen && !shouldUsePlanSidebarSheet;
   const rightPanelMaximized = canMaximizeRightPanel && rightPanelState.maximized === true;
   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
-  const [threadPanelPresentation, setThreadPanelPresentation] =
-    useState<ThreadPanelPresentation>("inline");
+  const [chatCanvasStore] = useState(createChatCanvasStore);
+  const canOperatePreview = useEnvironmentScope(
+    activeThreadRef?.environmentId ?? null,
+    AuthPreviewOperateScope,
+  );
+  const shownPreviewMiniPlayer =
+    activeThreadRef &&
+    activePreviewMiniPlayer &&
+    previewMiniPlayerVisible &&
+    (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview)
+      ? activePreviewMiniPlayer
+      : null;
+  const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
+  // A page that brings its own header (Nia) shows no details card, so no lane is kept for one.
+  const detailsCardThread = embedded || header != null ? null : activeThreadRef;
+  const threadPanelInlineOpen = useRightPanelStore((state) =>
+    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
+  );
+  // Selects only the mode, so canvas resizes rerender the chat view only when the
+  // card switches presentation.
+  const threadPanelPresentation = useStore(
+    chatCanvasStore,
+    (state) =>
+      resolveChatCanvasModel({
+        measurements: selectCanvasMeasurements(state, rightPanelOpen),
+        detailsCardMeasurement: state.detailsCardMeasurement,
+        threadRef: detailsCardThread,
+        preview: canvasPreview,
+        detailsCardInlineOpen: threadPanelInlineOpen,
+      }).detailsCardMode,
+  );
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const threadPanelOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(
@@ -4431,15 +4470,23 @@ function ChatViewContent(props: ChatViewProps) {
       });
     }
     const targetCwd = options?.cwd ?? gitCwd ?? activeProject.workspaceRoot;
-    const baseTerminalId =
-      terminalUiState.activeTerminalId || activeKnownTerminalIds[0] || DEFAULT_THREAD_TERMINAL_ID;
-    const isBaseTerminalBusy = runningTerminalIds.includes(baseTerminalId);
-    const wantsNewTerminal =
-      script.stopOnSettle === true || Boolean(options?.preferNewTerminal) || isBaseTerminalBusy;
-    const shouldCreateNewTerminal =
-      wantsNewTerminal ||
+    const reusableTerminalId =
+      script.stopOnSettle ||
+      options?.preferNewTerminal ||
       !canReuseTerminal ||
-      !readEnvironmentScope(environmentId, AuthTerminalReadScope);
+      !readEnvironmentScope(environmentId, AuthTerminalReadScope)
+        ? null
+        : findReusableProjectScriptTerminal({
+            // Server sessions cover drawer terminals this client has not opened yet, such as one
+            // another window started; the helper drops panel-owned and setup-script shells.
+            drawerTerminalIds: [
+              ...new Set([...terminalUiState.terminalIds, ...activeServerOrderedTerminalIds]),
+            ],
+            activeTerminalId: terminalUiState.activeTerminalId,
+            panelTerminalIds,
+            runningTerminalIds,
+            closingTerminalIds: activeThreadRef ? closingTerminalIds(activeThreadRef) : [],
+          });
     const targetWorktreePath = options?.worktreePath ?? activeThread.worktreePath ?? null;
 
     setTerminalUiLaunchContext({
@@ -4447,19 +4494,20 @@ function ChatViewContent(props: ChatViewProps) {
       cwd: targetCwd,
       worktreePath: targetWorktreePath,
     });
-    setTerminalOpen(true);
     if (!activeThreadRef) {
       return;
     }
 
     const launched = terminalActions.launchTerminal({
+      // The drawer opens with the target already placed: opening it empty would claim
+      // DEFAULT_THREAD_TERMINAL_ID, which a right-panel terminal may already own.
       place: (terminalId) =>
-        shouldCreateNewTerminal
+        reusableTerminalId === null
           ? storeNewTerminal(activeThreadRef, terminalId)
-          : storeSetActiveTerminal(activeThreadRef, terminalId),
-      ...(shouldCreateNewTerminal
+          : storeEnsureTerminal(activeThreadRef, terminalId, { open: true }),
+      ...(reusableTerminalId === null
         ? { size: { cols: SCRIPT_TERMINAL_COLS, rows: SCRIPT_TERMINAL_ROWS } }
-        : { terminalId: baseTerminalId }),
+        : { terminalId: reusableTerminalId }),
       location: { cwd: targetCwd, worktreePath: targetWorktreePath },
       stopOnSettle: script.stopOnSettle ?? false,
       ...(options?.env ? { extraEnv: options.env } : {}),
@@ -4571,10 +4619,6 @@ function ChatViewContent(props: ChatViewProps) {
     });
   };
   const openProviderSetupStable = useStableCallback(openProviderSetup);
-  const canOperatePreview = useEnvironmentScope(
-    activeThreadRef?.environmentId ?? null,
-    AuthPreviewOperateScope,
-  );
   const createBrowserSurface = (profileId?: string) => {
     if (!activeThreadRef || !canOperatePreview) return;
     void addBrowserSurface({
@@ -4798,7 +4842,6 @@ function ChatViewContent(props: ChatViewProps) {
   const closePreviewPanel = () => {
     if (activeThreadRef) closeRightPanel(activeThreadRef, activeRightPanelSurface);
   };
-  useStableCallback(closePreviewPanel);
   const togglePreviewPanel = () => {
     if (!activeThreadRef || !browserAvailable) return;
     if (previewPanelOpen) {
@@ -4806,9 +4849,17 @@ function ChatViewContent(props: ChatViewProps) {
       return;
     }
     if (!canOperatePreview) return;
-    const activeTabId = activePreviewState.activeTabId;
-    if (activeTabId) {
-      useRightPanelStore.getState().openBrowser(activeThreadRef, activeTabId);
+    const panelSurface = selectSelectedRightPanelSurface(
+      useRightPanelStore.getState().byThreadKey,
+      activeThreadRef,
+    );
+    const tabId = panelBrowserTabId(
+      readThreadPreviewState(activeThreadRef),
+      panelSurface?.kind === "preview" ? panelSurface.resourceId : null,
+    );
+    if (tabId) {
+      useRightPanelStore.getState().openBrowser(activeThreadRef, tabId);
+      dockFloatingPreviewInPanel(activeThreadRef);
     } else {
       createBrowserSurface();
     }
@@ -4895,6 +4946,7 @@ function ChatViewContent(props: ChatViewProps) {
   const activateRightPanelSurface = (surface: RightPanelSurface) => {
     if (!activeThreadRef) return;
     useRightPanelStore.getState().activateSurface(activeThreadRef, surface.id);
+    dockFloatingPreviewInPanel(activeThreadRef);
     if (surface.kind === "preview" && surface.resourceId) {
       setActivePreviewTab(activeThreadRef, surface.resourceId);
     }
@@ -4925,12 +4977,25 @@ function ChatViewContent(props: ChatViewProps) {
       closePreviewPanel();
       return;
     }
-    useRightPanelStore.getState().toggleVisibility(activeThreadRef);
+    useRightPanelStore.getState().toggleVisibility(activeThreadRef, view !== window);
+    dockFloatingPreviewInPanel(activeThreadRef);
+    focusActivePanelTerminal(activeThreadRef);
   };
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {
     if (!activeThreadRef) return;
-    useRightPanelStore.getState().toggleThreadPanel(activeThreadRef, threadPanelPresentation);
+    const store = useRightPanelStore.getState();
+    if (threadPanelPresentation === "inline") {
+      const open = selectThreadPanelOpen(
+        store.threadPanelVisibilityByThreadKey,
+        activeThreadRef,
+        "inline",
+      );
+      if (!open) requestWorkspaceFocus({ area: "details" }, view.document);
+      else if (view.document.activeElement?.closest('[data-workspace-area="details"]'))
+        requestWorkspaceContentFocus(view.document);
+    }
+    store.toggleThreadPanel(activeThreadRef, threadPanelPresentation);
   };
   const toggleThreadPanelStable = useStableCallback(toggleThreadPanel);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Retained deferred panel maximize request consumption after layout becomes eligible; changing it risks dropping cross-route requests.
@@ -4941,7 +5006,16 @@ function ChatViewContent(props: ChatViewProps) {
     }
   }, [canMaximizeRightPanel, routeThreadRef]);
   const toggleRightPanelMaximized = () => {
-    if (!canMaximizeRightPanel || !activeThreadRef) return;
+    if (!activeThreadRef) return;
+    if (!rightPanelOpen) {
+      // A closed panel opens straight into maximized.
+      requestWorkspaceFocus({ area: "panel" }, view.document);
+      useRightPanelStore.getState().requestMaximize(activeThreadRef);
+      toggleRightPanel();
+      return;
+    }
+    if (!canMaximizeRightPanel) return;
+    if (!rightPanelMaximized) requestWorkspaceFocus({ area: "panel" }, view.document);
     useRightPanelStore.getState().setMaximized(activeThreadRef, !rightPanelMaximized);
   };
   const toggleRightPanelMaximizedStable = useStableCallback(toggleRightPanelMaximized);
@@ -4962,23 +5036,16 @@ function ChatViewContent(props: ChatViewProps) {
   };
   const moveRightPanelSurfacesStable = useStableCallback(moveRightPanelSurfaces);
   const copyRightPanelFilePath = (relativePath: string) => {
-    if (typeof window === "undefined" || !navigator.clipboard?.writeText) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: "Failed to copy path",
-          description: "Clipboard API unavailable.",
-        }),
-      );
-      return;
-    }
-
-    void navigator.clipboard.writeText(relativePath).then(
+    const cwd = gitCwd ?? activeProjectCwd;
+    const clipboardPath = formatFilePathForClipboard(
+      cwd ? resolveWorkspaceFilePath(relativePath, cwd) : relativePath,
+    );
+    void writeTextToClipboard(clipboardPath).then(
       () => {
         toastManager.add({
           type: "success",
           title: "Path copied",
-          description: relativePath,
+          description: clipboardPath,
         });
       },
       (error) => {
@@ -4998,8 +5065,8 @@ function ChatViewContent(props: ChatViewProps) {
     () =>
       subscribePreviewAction((action) => {
         if (action === "toggle-panel") togglePreviewPanelStable();
-      }),
-    [togglePreviewPanelStable],
+      }, view),
+    [togglePreviewPanelStable, view],
   );
   const persistThreadSettingsForNextTurn = async (input: {
     threadId: ThreadId;
@@ -6979,6 +7046,14 @@ function ChatViewContent(props: ChatViewProps) {
         if (!activeRightPanelSurface) return false;
         if (!event.repeat) closeRightPanelSurfaceStable(activeRightPanelSurface);
       },
+      "terminal.previous": ({ terminalFocusOwner }) =>
+        activeThreadRef !== null &&
+        terminalFocusOwner !== null &&
+        cycleThreadTerminal(activeThreadRef, terminalFocusOwner, "previous"),
+      "terminal.next": ({ terminalFocusOwner }) =>
+        activeThreadRef !== null &&
+        terminalFocusOwner !== null &&
+        cycleThreadTerminal(activeThreadRef, terminalFocusOwner, "next"),
       "terminal.split": ({ terminalFocusOwner }) => {
         if (!canOperateTerminal || conversationOnly) return false;
         if (terminalFocusOwner === "right-panel") return void splitPanelTerminalStable();
@@ -7261,6 +7336,7 @@ function ChatViewContent(props: ChatViewProps) {
     readonly runId: RunId;
   }) => {
     if (!activeThread || activeEnvironmentUnavailable) return;
+    const sourcePathname = (router.state.resolvedLocation ?? router.state.location).pathname;
     const targetThreadId = newThreadId();
     const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
     const result = await forkThreadFromRun({
@@ -7290,6 +7366,8 @@ function ChatViewContent(props: ChatViewProps) {
       );
       return;
     }
+    // The source is the chat on screen; latestLocation also holds a pending navigation away from it.
+    if (router.latestLocation.pathname !== sourcePathname) return;
     await navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(targetThreadRef),
@@ -10401,6 +10479,10 @@ function ChatViewContent(props: ChatViewProps) {
                   : null,
             }}
             controlsRef={threadFindControlsRef}
+            store={chatCanvasStore}
+            rightPanelOpen={rightPanelOpen}
+            threadRef={detailsCardThread}
+            preview={canvasPreview}
             isOpen={isThreadFindActive}
             onOpenChange={setIsThreadFindActive}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
@@ -11048,15 +11130,11 @@ function ChatViewContent(props: ChatViewProps) {
             {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser ? (
               <PreviewSessionSync threadRef={activeThreadRef} />
             ) : null}
-            {!embedded &&
-            activeThreadRef &&
-            activePreviewMiniPlayer &&
-            previewMiniPlayerVisible &&
-            (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview) ? (
+            {!embedded && activeThreadRef && shownPreviewMiniPlayer ? (
               <ThreadPreviewMiniPlayer
-                key={`${activeThreadKey}:${previewMiniPlayerSourceKey(activePreviewMiniPlayer.source)}`}
+                key={`${activeThreadKey}:${previewMiniPlayerSourceKey(shownPreviewMiniPlayer.source)}`}
                 threadRef={activeThreadRef}
-                miniPlayer={activePreviewMiniPlayer}
+                miniPlayer={shownPreviewMiniPlayer}
               />
             ) : null}
 
@@ -11074,7 +11152,6 @@ function ChatViewContent(props: ChatViewProps) {
                   <ThreadDetailsPanel
                     anchor={threadPanelPopoverAnchorRef}
                     handle={threadPanelPopoverHandle}
-                    onPresentationChange={setThreadPanelPresentation}
                     projectId={activeThread.projectId}
                     worktreePath={activeThread.worktreePath}
                     isServerThread={isServerThread}
@@ -11132,6 +11209,12 @@ function ChatViewContent(props: ChatViewProps) {
                     onAddProjectScript={saveProjectScriptStable}
                     onUpdateProjectScript={updateProjectScriptStable}
                     onDeleteProjectScript={deleteProjectScriptStable}
+                    usage={{
+                      providerInstanceId: activeProviderInstanceId,
+                      model: activeUsageModel,
+                      sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
+                      contextWindow: activeContextWindow,
+                    }}
                   />
                 ) : null}
 
@@ -11378,14 +11461,6 @@ function ChatViewContent(props: ChatViewProps) {
 const selectShellWorktreePath = (shell: EnvironmentThreadShell | null) =>
   shell?.worktreePath ?? null;
 
-export default function ChatView(props: ChatViewProps) {
-  return (
-    <DiffWorkerPoolProvider>
-      <ChatViewContent {...props} />
-    </DiffWorkerPoolProvider>
-  );
-}
-
 /** Keeps the thread's preview tabs synced while no browser panel is mounted. */
 // Chromium on Linux pastes PRIMARY into the focused editable unless the middle mouseup is cancelled.
 function preventMiddleClickPasteOutsideEditable(event: ReactMouseEvent) {
@@ -11398,87 +11473,14 @@ function PreviewSessionSync(props: { readonly threadRef: ScopedThreadRef }) {
   return null;
 }
 
-// The visit watermark is the one part of the chat view that follows the
-// shell's updatedAt, which ticks while a run streams. Keeping it in a leaf lets
-// ChatView read the quiet shell.
-function ThreadVisitWatermark(props: {
-  readonly threadRef: ScopedThreadRef;
-  readonly noticeAt: string | null | undefined;
-}) {
-  const serverThread = useThreadShell(props.threadRef);
-  const threadKey = scopedThreadKey(props.threadRef);
-  const markThreadVisited = useUiStateStore((store) => store.markThreadVisited);
-  const activeThreadLocalLastVisitedAt = useUiStateStore(
-    (store) => store.threadLastVisitedAtById[threadKey],
-  );
-  const visitThreadMutation = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
-  const lastDispatchedVisitRef = useRef<string | null>(null);
-  const lastVisitDispatchAtRef = useRef(0);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publishes the visible thread visit watermark to the server and owns its throttle timer.
-  useEffect(() => {
-    if (!serverThread?.id) return;
-    const threadUpdatedAt = Date.parse(serverThread.updatedAt);
-    if (Number.isNaN(threadUpdatedAt)) return;
-    const effectiveLastVisitedAt = resolveThreadLastVisitedAt(
-      serverThread.lastVisitedAt,
-      activeThreadLocalLastVisitedAt,
-    );
-    const lastVisitedAt = effectiveLastVisitedAt ? Date.parse(effectiveLastVisitedAt) : NaN;
-    if (!Number.isNaN(lastVisitedAt) && lastVisitedAt >= threadUpdatedAt) return;
-
-    if (serverThread.lastVisitedAt !== undefined) {
-      // Dedupe per watermark — the effect re-runs before the command's echo
-      // lands. The dedupe also keeps a mark-unread on the open thread sticky:
-      // the rewind leaves updatedAt untouched, so the already-dispatched key
-      // skips a fresh visit until new activity lands or the thread is reopened.
-      const dispatchKey = `${threadKey}:${serverThread.updatedAt}`;
-      if (lastDispatchedVisitRef.current === dispatchKey) return;
-      const dispatch = () => {
-        lastDispatchedVisitRef.current = dispatchKey;
-        lastVisitDispatchAtRef.current = Date.now();
-        void visitThreadMutation({
-          environmentId: serverThread.environmentId,
-          input: { threadId: serverThread.id, visitedAt: serverThread.updatedAt },
-        });
-      };
-      const latestRunCompletedAtMs = serverThread.latestRun?.completedAt
-        ? Date.parse(serverThread.latestRun.completedAt)
-        : NaN;
-      const hasUnseenCompletion =
-        !Number.isNaN(latestRunCompletedAtMs) &&
-        (Number.isNaN(lastVisitedAt) || latestRunCompletedAtMs > lastVisitedAt);
-      const hasUnseenNotice =
-        !!props.noticeAt &&
-        (Number.isNaN(lastVisitedAt) || Date.parse(props.noticeAt) > lastVisitedAt);
-      const elapsed = Date.now() - lastVisitDispatchAtRef.current;
-      if (hasUnseenCompletion || hasUnseenNotice || elapsed >= VISIT_DISPATCH_THROTTLE_MS) {
-        dispatch();
-        return;
-      }
-      const timer = setTimeout(dispatch, VISIT_DISPATCH_THROTTLE_MS - elapsed);
-      return () => clearTimeout(timer);
-    }
-
-    markThreadVisited(
-      scopedThreadKey(scopeThreadRef(serverThread.environmentId, serverThread.id)),
-      serverThread.updatedAt,
-    );
-  }, [
-    activeThreadLocalLastVisitedAt,
-    markThreadVisited,
-    props.noticeAt,
-    threadKey,
-    serverThread?.environmentId,
-    serverThread?.id,
-    serverThread?.lastVisitedAt,
-    serverThread?.latestRun?.completedAt,
-    serverThread?.updatedAt,
-    visitThreadMutation,
-  ]);
-  return null;
-}
-
 function pickedModelSelectionInput(modelSelection: ModelSelection | undefined) {
   return modelSelection === undefined ? {} : { modelSelection };
+}
+
+export default function ChatView(props: ChatViewProps) {
+  return (
+    <DiffWorkerPoolProvider>
+      <ChatViewContent {...props} />
+    </DiffWorkerPoolProvider>
+  );
 }

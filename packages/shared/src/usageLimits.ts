@@ -1075,7 +1075,7 @@ export function withUsageLimitsCommands(
 }
 
 /** The hubs an instance sends its requests through: those whose address is its endpoint. */
-function instanceHubs(
+export function instanceHubs(
   provider: ServerProvider,
   sources: UsageLimitSourceSnapshots,
 ): UsageLimitSourceSnapshots {

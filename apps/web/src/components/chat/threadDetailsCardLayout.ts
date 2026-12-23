@@ -2,8 +2,6 @@ import type { PreviewMiniPlayerFrame } from "../preview/previewMiniPlayerLayout"
 import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 
 export const THREAD_DETAILS_CARD_GAP = 12;
-// Keep in sync with --thread-details-panel-width, which sizes the popover and the find bar.
-const THREAD_DETAILS_CARD_WIDTH = 280;
 
 export function resolveThreadDetailsCardDensity(
   height: number,
@@ -17,7 +15,7 @@ export function resolveThreadDetailsCardDensity(
 export function resolveThreadDetailsCardLayout({
   container,
   narrowestWidth = container.width,
-  width = THREAD_DETAILS_CARD_WIDTH,
+  width,
   lane,
   frame,
   overlapsDetailsCard = false,
@@ -27,7 +25,7 @@ export function resolveThreadDetailsCardLayout({
   // While a panel animates the container, the card fits only if it fits at both ends.
   narrowestWidth?: number;
   /** The measured --thread-details-panel-width, which scales with the interface font size. */
-  width?: number;
+  width: number;
   lane: { padding: number; minChatWidth: number };
   frame: PreviewMiniPlayerFrame | null;
   overlapsDetailsCard?: boolean;

@@ -1,7 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { DeviceScreenSize } from "@d4research/client-runtime/device/stream";
 import { scopedThreadKey } from "@d4research/client-runtime/environment";
 import type { PreviewStreamViewport } from "@d4research/client-runtime/preview/server-browser-stream";
 import { FILL_PREVIEW_VIEWPORT, type ScopedThreadRef } from "@d4research/contracts";
+import { Atom } from "effect/reactivity";
 import { create } from "zustand";
 
 import { useBrowserSurfaceStore } from "~/browser/browserSurfaceStore";
@@ -11,13 +13,19 @@ import { useBrowserLayoutZoomFactor } from "~/browser/useBrowserLayoutZoomFactor
 import {
   type PreviewMiniPlayerSize,
   type PreviewMiniPlayerSource,
+  type PreviewMiniPlayerState,
   browserMiniPlayerSource,
   previewMiniPlayerSourceKey,
+  previewMiniPlayerSourceThreadRef,
 } from "~/previewMiniPlayerStore";
 import { useThreadPreviewState } from "~/previewStateStore";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
-import { deviceScreenKey } from "../device/deviceStreamScreen";
-import { resolvePreviewMiniPlayerSourceSize } from "./previewMiniPlayerLayout";
+import type { ChatCanvasPreview } from "../chat/chatCanvasLayout";
+import { deviceScreenKey, deviceStreamScreenAtom } from "../device/deviceStreamScreen";
+import {
+  resolveDeviceMiniPlayerSourceSize,
+  resolvePreviewMiniPlayerSourceSize,
+} from "./previewMiniPlayerLayout";
 
 // What the stream reports about its source. It lives outside the player so the
 // chat canvas lays out the frame from the same source size the player uses. One
@@ -34,6 +42,10 @@ export const useHeldSourceSize = create<{
   readonly key: string;
   readonly source: PreviewMiniPlayerSize;
 } | null>(() => null);
+
+const NO_DEVICE_SCREEN_ATOM = Atom.make<DeviceScreenSize | null>(null).pipe(
+  Atom.withLabel("device-stream-screen:none"),
+);
 
 export const streamedSourceKey = (threadRef: ScopedThreadRef, sourceKey: string) =>
   `${scopedThreadKey(threadRef)}\u0000${sourceKey}`;
@@ -84,4 +96,41 @@ export function useBrowserMiniPlayerSource(
           layoutZoomFactor,
         );
   return { serverEpoch: previewState.serverEpoch, snapshot, desktopOverlay, serverTab, sourceSize };
+}
+
+/** The mini player as the chat canvas lays it out; null when no player renders. */
+export function useThreadPreviewCanvasSource(
+  threadRef: ScopedThreadRef | null,
+  miniPlayer: PreviewMiniPlayerState | null,
+): ChatCanvasPreview | null {
+  const source = miniPlayer?.source ?? null;
+  const browser = useBrowserMiniPlayerSource(
+    threadRef && source?.kind === "browser"
+      ? previewMiniPlayerSourceThreadRef(threadRef, source)
+      : null,
+    source?.kind === "browser" ? source.tabId : null,
+  );
+  const sourceKey = source ? previewMiniPlayerSourceKey(source) : null;
+  const screen = useAtomValue(
+    threadRef && source?.kind === "device"
+      ? deviceStreamScreenAtom(miniPlayerDeviceViewId(threadRef, source))
+      : NO_DEVICE_SCREEN_ATOM,
+  );
+  const heldSource = useHeldSourceSize((state) =>
+    threadRef && sourceKey !== null && state?.key === streamedSourceKey(threadRef, sourceKey)
+      ? state.source
+      : null,
+  );
+  if (!miniPlayer || !source || sourceKey === null) return null;
+  if (source.kind === "browser" && !browser.snapshot) return null;
+  return {
+    key: sourceKey,
+    width: miniPlayer.width,
+    position: miniPlayer.position,
+    source:
+      heldSource ??
+      (source.kind === "browser"
+        ? browser.sourceSize
+        : resolveDeviceMiniPlayerSourceSize(source.platform, screen)),
+  };
 }

@@ -209,6 +209,7 @@ const threadRef: ScopedThreadRef = {
   threadId: ThreadId.make("thread"),
 };
 const container = { width: 1200, height: 800 };
+const placement = { x: 908, y: 0, right: 12, width: 280, height: 400 } as const;
 
 function setup(input: {
   workspaceRoot: string;
@@ -326,15 +327,14 @@ function Panel({
           lane: { padding: 48, minChatWidth: 640 },
           layout: resolveChatCanvasLayout({ container, preview: null }),
           previewKey: null,
-          registerTimeline: noop,
+          measureDetailsCard: noop,
           detailsCardTopInset: 0,
-          reportPreview: noop,
-          clearPreview: noop,
-          reportDetailsCard: noop,
+          preferredDetailsCard: placement,
+          detailsCardPlacement: placement,
         }}
       >
         <ThreadDetailsPanel
-          onPresentationChange={noop}
+          usage={{} as never}
           anchor={fixture.anchor}
           handle={fixture.handle}
           environmentId={threadRef.environmentId}

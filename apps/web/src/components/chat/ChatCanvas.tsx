@@ -1,8 +1,17 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
+import { useStore } from "zustand";
 import { ChatCanvasContext, ChatCanvasTimelineContext } from "./ChatCanvasContext";
-import { resolveChatCanvasLayout, type ChatCanvasPreview } from "./chatCanvasLayout";
-import type { PreviewMiniPlayerObstacles } from "../preview/previewMiniPlayerLayout";
+import type { ChatCanvasPreview } from "./chatCanvasLayout";
+import {
+  resolveCardLaneAnchor,
+  resolveChatCanvasModel,
+  selectCanvasMeasurements,
+  type ChatCanvasMeasurements,
+  type ChatCanvasStore,
+} from "./canvasStore";
+import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { observeResize } from "../../lib/observeResize";
+import type { ScopedThreadRef } from "@d4research/contracts";
 
 function panelWidthTransitions(element: HTMLElement) {
   const panels = element
@@ -36,74 +45,57 @@ function measureTransitionWidths(element: HTMLElement, transitions: CSSTransitio
   });
   const narrowestWidth = element.clientWidth;
   transitions.forEach((animation, index) => {
+    animation.currentTime = endTimes[index] ?? 0;
+  });
+  const endWidth = element.clientWidth;
+  transitions.forEach((animation, index) => {
     animation.currentTime = times[index] ?? null;
   });
-  return { transitions, narrowestWidth };
+  return { transitions, narrowestWidth, endWidth };
 }
 
 export function ChatCanvas({
+  store,
+  threadRef,
+  preview,
   composerOverlayElement,
   detailsCardTopInset = 0,
+  rightPanelOpen,
   children,
   ...props
 }: Omit<ComponentProps<"div">, "className" | "style" | "ref"> & {
+  store: ChatCanvasStore;
+  /** Beside the canvas, so it decides which remembered width the first layout uses. */
+  rightPanelOpen: boolean;
+  /** The thread whose details card sits on the canvas; other threads' measurements are stale. */
+  threadRef: ScopedThreadRef | null;
+  /** The thread's mini player while it renders on this canvas. */
+  preview: ChatCanvasPreview | null;
   composerOverlayElement: HTMLElement | null;
   detailsCardTopInset?: number;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const widthProbeRef = useRef<HTMLDivElement | null>(null);
   const htmlPreviewWidthProbeRef = useRef<HTMLDivElement | null>(null);
+  const detailsCardWidthProbeRef = useRef<HTMLDivElement | null>(null);
   const [timelineElement, registerTimeline] = useState<HTMLElement | null>(null);
-  const [preview, setPreview] = useState<ChatCanvasPreview | null>(null);
-  const [detailsCard, setDetailsCard] = useState<PreviewMiniPlayerObstacles["detailsCard"]>(null);
-  const reportDetailsCard = (next: PreviewMiniPlayerObstacles["detailsCard"]) => {
-    setDetailsCard((current) =>
-      current?.left === next?.left &&
-      current?.right === next?.right &&
-      current?.bottom === next?.bottom
-        ? current
-        : next,
-    );
-  };
-  const [measurements, setMeasurements] = useState({
-    width: 0,
-    narrowestWidth: 0,
-    height: 0,
-    padding: 48,
-    maxChatWidth: 768,
-    maxHtmlPreviewWidth: 768,
-    minChatWidth: 640,
-    composerHeight: 0,
-    timelineGutter: 0,
-    findBarLeft: 0,
-    findBarRight: 0,
-    findBarBottom: 0,
-  });
-  const reportPreview = (next: ChatCanvasPreview) => {
-    setPreview((current) =>
-      current?.key === next.key &&
-      current.width === next.width &&
-      current.position?.x === next.position?.x &&
-      current.position?.y === next.position?.y &&
-      current.source.width === next.source.width &&
-      current.source.height === next.source.height
-        ? current
-        : next,
-    );
-  };
-  const clearPreview = (key: string) =>
-    setPreview((current) => (current?.key === key ? null : current));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Observes canvas, find bar and composer DOM geometry to position the surrounding layout.
+  const measurements = useStore(store, (state) => selectCanvasMeasurements(state, rightPanelOpen));
+  const detailsCardMeasurement = useStore(store, (state) => state.detailsCardMeasurement);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes canvas, find bar and timeline resizes and writes the measurements to the canvas store
   useLayoutEffect(() => {
     const element = elementRef.current;
     const probe = widthProbeRef.current;
     const htmlPreviewProbe = htmlPreviewWidthProbeRef.current;
-    if (!element || !probe || !htmlPreviewProbe) return;
+    const detailsCardProbe = detailsCardWidthProbeRef.current;
+    if (!element || !probe || !htmlPreviewProbe || !detailsCardProbe) return;
     const findBar =
       detailsCardTopInset > 0 ? element.querySelector<HTMLElement>("[data-thread-find-bar]") : null;
     let disposed = false;
     // Seeking forces layout, so it runs once when a transition starts, not every frame.
-    let transitionWidths: ReturnType<typeof measureTransitionWidths> = null;
+    let transitionWidths:
+      | (NonNullable<ReturnType<typeof measureTransitionWidths>> &
+          NonNullable<ChatCanvasMeasurements["transition"]>)
+      | null = null;
     const measure = () => {
       const width = element.clientWidth;
       const transitions = panelWidthTransitions(element);
@@ -111,13 +103,20 @@ export function ChatCanvas({
         transitions.length !== (transitionWidths?.transitions.length ?? 0) ||
         transitions.some((animation, index) => animation !== transitionWidths?.transitions[index])
       ) {
-        const settling = measureTransitionWidths(element, transitions);
-        if (settling && transitionWidths) {
-          settling.narrowestWidth = Math.min(
-            settling.narrowestWidth,
-            transitionWidths.narrowestWidth,
-          );
-        }
+        const sampled = measureTransitionWidths(element, transitions);
+        // Toggling the right panel restarts this effect, so what a replaced transition was doing
+        // comes from the store. The new one starts from the frame it interrupted.
+        const previous = store.getState().measurements;
+        const settling = sampled && {
+          ...sampled,
+          narrowestWidth: previous.transition
+            ? Math.min(sampled.narrowestWidth, previous.narrowestWidth ?? previous.width)
+            : sampled.narrowestWidth,
+          // A canvas that mounts mid-transition has no earlier frame; it starts where it will end.
+          from: resolveCardLaneAnchor(
+            previous.width > 0 ? previous : { ...previous, width: sampled.endWidth },
+          ),
+        };
         transitionWidths = settling;
         // The last resize can arrive while the transitions still count as running.
         if (settling) {
@@ -132,74 +131,84 @@ export function ChatCanvas({
       const canvasBounds = element.getBoundingClientRect();
       const findBarBounds = findBar?.getBoundingClientRect();
       const styles = getComputedStyle(probe);
-      const next = {
-        findBarLeft: findBarBounds ? findBarBounds.left - canvasBounds.left : 0,
-        findBarRight: findBarBounds ? findBarBounds.right - canvasBounds.left : 0,
-        findBarBottom: findBarBounds ? findBarBounds.bottom - canvasBounds.top : 0,
-        width,
-        narrowestWidth: transitionWidths?.narrowestWidth ?? width,
-        height: element.clientHeight,
-        padding: Number.parseFloat(styles.paddingLeft),
-        maxChatWidth: Number.parseFloat(styles.width),
-        maxHtmlPreviewWidth: Number.parseFloat(getComputedStyle(htmlPreviewProbe).width),
-        minChatWidth: Number.parseFloat(styles.minWidth),
-        composerHeight: composerOverlayElement?.getBoundingClientRect().height ?? 0,
-        timelineGutter: timelineElement
-          ? (timelineElement.offsetWidth - timelineElement.clientWidth) / 2
-          : 0,
-      };
-      setMeasurements((current) =>
-        Object.keys(next).every(
-          (key) => current[key as keyof typeof current] === next[key as keyof typeof next],
-        )
-          ? current
-          : next,
+      store.getState().setMeasurements(
+        {
+          findBar:
+            detailsCardTopInset > 0
+              ? {
+                  left: findBarBounds ? findBarBounds.left - canvasBounds.left : 0,
+                  right: findBarBounds ? findBarBounds.right - canvasBounds.left : 0,
+                  bottom: findBarBounds ? findBarBounds.bottom - canvasBounds.top : 0,
+                }
+              : null,
+          width,
+          narrowestWidth: transitionWidths?.narrowestWidth ?? width,
+          ...(transitionWidths && {
+            transition: { from: transitionWidths.from, endWidth: transitionWidths.endWidth },
+          }),
+          height: element.clientHeight,
+          padding: Number.parseFloat(styles.paddingLeft),
+          maxChatWidth: Number.parseFloat(styles.width),
+          maxHtmlPreviewWidth: Number.parseFloat(getComputedStyle(htmlPreviewProbe).width),
+          minChatWidth: Number.parseFloat(styles.minWidth),
+          detailsCardWidth: Number.parseFloat(getComputedStyle(detailsCardProbe).width),
+          composerHeight: composerOverlayElement?.getBoundingClientRect().height ?? 0,
+          timelineGutter: timelineElement
+            ? (timelineElement.offsetWidth - timelineElement.clientWidth) / 2
+            : 0,
+        },
+        rightPanelOpen,
       );
     };
     measure();
-    const observed: Element[] = [element, probe, htmlPreviewProbe];
+    const observed: Element[] = [element, probe, htmlPreviewProbe, detailsCardProbe];
     if (findBar) observed.push(findBar);
-    if (composerOverlayElement) observed.push(composerOverlayElement);
     if (timelineElement) observed.push(timelineElement);
     const stopObserving = observeResize(observed, measure);
+    const stopObservingComposer = composerOverlayElement
+      ? observeResize([composerOverlayElement], () => {
+          store
+            .getState()
+            .setComposerHeight(
+              composerOverlayElement.getBoundingClientRect().height,
+              rightPanelOpen,
+            );
+        })
+      : null;
     return () => {
       disposed = true;
       stopObserving();
+      stopObservingComposer?.();
     };
-  }, [composerOverlayElement, timelineElement, detailsCardTopInset]);
-  const container = { width: measurements.width, height: measurements.height };
-  const findBar =
-    detailsCardTopInset > 0
-      ? {
-          left: measurements.findBarLeft,
-          right: measurements.findBarRight,
-          bottom: measurements.findBarBottom,
-        }
-      : null;
+  }, [store, composerOverlayElement, timelineElement, detailsCardTopInset, rightPanelOpen]);
+  const detailsCardInlineOpen = useRightPanelStore((state) =>
+    threadRef === null
+      ? false
+      : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
+  );
+  const model = resolveChatCanvasModel({
+    measurements,
+    detailsCardMeasurement,
+    threadRef,
+    preview,
+    detailsCardInlineOpen,
+  });
   const context = {
-    container,
-    lane: { padding: measurements.padding, minChatWidth: measurements.minChatWidth },
-    layout: resolveChatCanvasLayout({
-      ...measurements,
-      container,
-      preview,
-      detailsCard,
-      findBar,
-    }),
+    container: model.container,
+    lane: model.lane,
+    layout: model.layout,
     previewKey: preview?.key ?? null,
-    reportPreview,
-    clearPreview,
-    registerTimeline,
-    reportDetailsCard,
-    detailsCardTopInset: findBar?.bottom ?? 0,
+    measureDetailsCard: store.getState().measureDetailsCard,
+    detailsCardTopInset: model.detailsCardTopInset,
+    preferredDetailsCard: model.preferredDetailsCard,
+    detailsCardPlacement: model.detailsCardPlacement,
   };
   const { layout } = context;
   const frame = layout.overlapsChat ? layout.frame : null;
+  const height = model.container.height;
   // A floating preview over the lower half of the chat covers the timeline's last rows.
   const previewEndInset =
-    !frame || frame.y + frame.height / 2 < container.height / 2
-      ? null
-      : Math.ceil(container.height - frame.y);
+    !frame || frame.y + frame.height / 2 < height / 2 ? null : Math.ceil(height - frame.y);
   const timelineContext = { previewEndInset, registerTimeline };
   const htmlPreviewLane =
     layout.htmlPreview.width > layout.chat.width
@@ -220,7 +229,7 @@ export function ChatCanvas({
           {
             "--chat-timeline-gutter": `${measurements.timelineGutter}px`,
             "--chat-lane-inset-start": `${layout.chat.insetStart}px`,
-            "--chat-lane-inset-end": `${layout.chat.insetEnd}px`,
+            "--chat-lane-inset-end": model.chatLaneInsetEnd,
             ...htmlPreviewLane,
           } as CSSProperties
         }
@@ -234,6 +243,11 @@ export function ChatCanvas({
           ref={htmlPreviewWidthProbeRef}
           aria-hidden
           className="pointer-events-none invisible absolute h-0 w-(--html-preview-max-width)"
+        />
+        <div
+          ref={detailsCardWidthProbeRef}
+          aria-hidden
+          className="pointer-events-none invisible absolute h-0 w-(--thread-details-panel-width)"
         />
         <ChatCanvasTimelineContext value={timelineContext}>{children}</ChatCanvasTimelineContext>
       </div>

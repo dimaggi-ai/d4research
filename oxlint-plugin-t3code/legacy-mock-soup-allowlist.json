@@ -306,6 +306,7 @@
   "apps/web/src/components/chat/ProposedPlanCard.browser.test.tsx",
   "apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx",
   "apps/web/src/components/chat/ThreadAutomationsPanel.permissions.browser.test.tsx",
+  "apps/web/src/components/chat/ThreadDetailsCard.browser.test.tsx",
   "apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx",
   "apps/web/src/components/chat/ThreadDetailsPrRow.browser.test.tsx",
   "apps/web/src/components/chat/ThreadRelationshipsControl.browser.test.tsx",

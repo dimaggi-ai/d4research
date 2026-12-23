@@ -10,7 +10,6 @@ import {
   type ReactNode,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -386,21 +385,6 @@ function MiniPlayerShell({
   const container = canvas?.container ?? null;
   const sourceKey = previewMiniPlayerSourceKey(miniPlayer.source);
   const heldSourceKey = streamedSourceKey(threadRef, sourceKey);
-  const heldSource = useHeldSourceSize((state) =>
-    state?.key === heldSourceKey ? state.source : null,
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the preview with the retained canvas before it computes the player's layout
-  useLayoutEffect(() => {
-    canvas?.reportPreview({
-      key: sourceKey,
-      width: miniPlayer.width,
-      position: miniPlayer.position,
-      source: heldSource ?? sourceSize,
-    });
-  });
-  const clearPreview = useEffectEvent((key: string) => canvas?.clearPreview(key));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the canvas preview registration when its source changes or the player unmounts
-  useEffect(() => () => clearPreview(sourceKey), [sourceKey]);
   const frame = canvas?.previewKey === sourceKey ? canvas.layout.frame : null;
 
   const radius = frame ? cornerRadius(frame) : PREVIEW_MINI_PLAYER_CORNER_RADIUS;

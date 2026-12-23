@@ -9,7 +9,6 @@ import {
 } from "@d4research/client-runtime/environment-access";
 import { AuthAccessReadScope, AuthAccessWriteScope } from "@d4research/contracts/auth";
 import type { EnvironmentId } from "@d4research/contracts/baseSchemas";
-import { DEFAULT_HOSTED_APP_URL } from "@d4research/shared/connectAuth";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages } from "gt-react-native";
@@ -83,7 +82,7 @@ export function usePairingShareOptions(
         messages,
       ),
       credential,
-      hostedAppUrl: DEFAULT_HOSTED_APP_URL,
+      hostedAppUrl: null,
     },
     messages,
   );

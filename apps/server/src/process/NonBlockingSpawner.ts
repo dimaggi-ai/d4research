@@ -21,8 +21,14 @@ const DEFAULT_PATH = "/usr/bin:/bin";
 // per directory and two at a time overall; the rest wait without holding a thread.
 const CHECK_LIMIT = 2;
 const directoryTails = new Map<string, Promise<unknown>>();
+// Checks that have not started, so a burst of the same command shares one.
+const queuedChecks = new Map<string, Promise<NodeJS.ErrnoException | undefined>>();
 const waiting: Array<() => void> = [];
 let running = 0;
+
+// Binaries that passed, by the state they passed in: any write, chmod or replacement changes it.
+const passed = new Map<string, string>();
+const fileState = ({ dev, ino, ctimeMs }: NodeFS.Stats) => `${dev}:${ino}:${ctimeMs}`;
 
 // The `#!` interpreter of a script.
 const shebangInterpreter = async (path: string | Buffer) => {
@@ -53,6 +59,11 @@ const access = async (path: string, mode: number, cwd: string | undefined) => {
   if (running < CHECK_LIMIT) running++;
   else await new Promise<void>((resume) => waiting.push(resume));
   try {
+    if (mode === NodeFS.constants.X_OK && passed.has(path)) {
+      const state = await NodeFSP.stat(path).then(fileState, () => undefined);
+      if (state === passed.get(path)) return undefined;
+      passed.delete(path);
+    }
     // Follows `#!` interpreters, each of which execve fails on as it would on the script itself.
     for (let depth = 0, target: string | Buffer = path; ; depth++) {
       await NodeFSP.access(target, mode);
@@ -69,7 +80,11 @@ const access = async (path: string, mode: number, cwd: string | undefined) => {
         return Object.assign(new Error(`access '${target.toString()}'`), { code: "ELOOP" });
       }
       const interpreter = await shebangInterpreter(target);
-      if (interpreter === undefined) return undefined;
+      if (interpreter === undefined) {
+        // A script also depends on its interpreters.
+        if (depth === 0) passed.set(path, fileState(stats));
+        return undefined;
+      }
       target =
         cwd === undefined || interpreter[0] === 0x2f
           ? interpreter
@@ -85,17 +100,25 @@ const access = async (path: string, mode: number, cwd: string | undefined) => {
   }
 };
 
-/** The errno error of `access(path, mode)`, or undefined when it passes. */
-const check = (directory: string, path: string, mode: number, cwd?: string) => {
-  const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() =>
-    access(path, mode, cwd),
-  );
+const queueCheck = (directory: string, path: string, mode: number, cwd?: string) => {
+  const key = `${mode}\0${path}\0${cwd ?? ""}`;
+  const queued = queuedChecks.get(key);
+  if (queued !== undefined) return queued;
+  const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() => {
+    queuedChecks.delete(key);
+    return access(path, mode, cwd);
+  });
+  queuedChecks.set(key, result);
   directoryTails.set(directory, result);
   void result.then(() => {
     if (directoryTails.get(directory) === result) directoryTails.delete(directory);
   });
-  return Effect.promise(() => result);
+  return result;
 };
+
+/** The errno error of `access(path, mode)`, or undefined when it passes. */
+const check = (directory: string, path: string, mode: number, cwd?: string) =>
+  Effect.promise(() => queueCheck(directory, path, mode, cwd));
 
 // The PATH the child searches, from the environment Effect's Node spawner gives it.
 const childPath = ({ env, extendEnv }: ChildProcess.CommandOptions) => {
@@ -242,10 +265,12 @@ const make = Effect.gen(function* () {
     const trampoline = envTrampoline(command.command, command.args, cwd);
     if (trampoline === undefined) return input;
     if (givenCwd !== undefined && cwd !== undefined) {
-      const error = yield* check(cwd, givenCwd, NodeFS.constants.F_OK);
-      if (error !== undefined) return yield* cwdFailure(givenCwd, error);
       // Resolving `.` fails as the child's chdir would: ENOTDIR on a file, EACCES unsearchable.
       const chdirError = yield* check(cwd, `${cwd}/.`, NodeFS.constants.F_OK);
+      if (chdirError !== undefined || givenCwd !== cwd) {
+        const error = yield* check(cwd, givenCwd, NodeFS.constants.F_OK);
+        if (error !== undefined) return yield* cwdFailure(givenCwd, error);
+      }
       if (chdirError?.code === "ENOTDIR") return yield* thrownSpawnFailure(command, "ENOTDIR");
       if (chdirError?.code === "EACCES") return yield* spawnFailure(command, "EACCES");
     }

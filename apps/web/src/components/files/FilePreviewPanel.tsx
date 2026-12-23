@@ -23,6 +23,7 @@ import { shortcutLabelForCommand } from "~/keybindings";
 import { type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { ScrollArea } from "~/components/ui/scroll-area";
 import { Button } from "~/components/ui/button";
 import { Spinner } from "~/components/ui/spinner";
 import {
@@ -121,6 +122,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { observeResize } from "~/lib/observeResize";
 import { useDiffThemeName } from "~/lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { cn } from "~/lib/utils";
@@ -2102,6 +2104,37 @@ function FilePreviewPanelContent({
   const previewRootRef = useRef<HTMLDivElement>(null);
   const symbolNavigationRequestRef = useRef(0);
 
+  const breadcrumbRef = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the breadcrumb DOM so the deepest and current crumbs are in view after commit and when it narrows
+  useEffect(() => {
+    const breadcrumbs = breadcrumbRef.current;
+    if (!breadcrumbs) return;
+    const current = () =>
+      breadcrumbs.querySelector<HTMLElement>("[data-current-file-crumb='true']");
+    const crumbs = breadcrumbs.querySelectorAll<HTMLElement>("[data-file-crumb]");
+    // Show the deepest crumb when it fits, but never at the cost of the current one.
+    crumbs[crumbs.length - 1]?.scrollIntoView({ block: "nearest", inline: "end" });
+    current()?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // Toolbar actions that appear once the file loads narrow the breadcrumbs; only a shrink
+    // that clips a current crumb the user could see scrolls, so widening keeps their place.
+    let width = breadcrumbs.getBoundingClientRect().width;
+    return observeResize(breadcrumbs, () => {
+      const bounds = breadcrumbs.getBoundingClientRect();
+      const element = current();
+      const crumb = element?.getBoundingClientRect();
+      if (
+        crumb &&
+        bounds.width < width &&
+        crumb.left >= bounds.left - 1 &&
+        crumb.right <= bounds.left + width + 1 &&
+        crumb.right > bounds.right + 1
+      ) {
+        element?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+      width = bounds.width;
+    });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new path or trail re-renders the crumbs, and read access mounts them, so the current one scrolls back into view.
+  }, [breadcrumbPath, breadcrumbTrail, canReadFiles]);
   const isMarkdown = previewPath ? isMarkdownPreviewFile(previewPath) : false;
   const isMermaid = previewPath !== null && /\.(mmd|mermaid)$/i.test(previewPath);
   const [renderMermaidPreferred, setRenderMermaidPreferred] = useLocalStorage(
@@ -2854,16 +2887,27 @@ function FilePreviewPanelContent({
               <TooltipPopup>Forward</TooltipPopup>
             </Tooltip>
           </div>
-          <FileBreadcrumbs
-            environmentId={environmentId}
-            cwd={activeCwd}
-            relativePath={breadcrumbPath}
-            trail={breadcrumbTrail}
-            onNavigateFolder={navigateToFolder}
-            projectName={projectName}
-            onOpenFile={(path) => onOpenFile(path, activeCwd)}
-            workspaceMutationId={active ? workspaceMutationId : null}
-          />
+          <ScrollArea
+            radius="none"
+            ref={breadcrumbRef}
+            hideScrollbars
+            scrollFade
+            className="min-w-0 flex-1"
+            data-file-breadcrumbs
+          >
+            <div className="flex h-full w-max min-w-full items-center text-xs">
+              <FileBreadcrumbs
+                environmentId={environmentId}
+                cwd={activeCwd}
+                relativePath={breadcrumbPath}
+                trail={breadcrumbTrail}
+                onNavigateFolder={navigateToFolder}
+                projectName={projectName}
+                onOpenFile={(path) => onOpenFile(path, activeCwd)}
+                workspaceMutationId={active ? workspaceMutationId : null}
+              />
+            </div>
+          </ScrollArea>
           {absolutePath &&
           (environmentId === primaryEnvironmentId ||
             environmentId === hostEnvironmentId ||
